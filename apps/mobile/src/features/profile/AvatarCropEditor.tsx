@@ -93,7 +93,7 @@ export function AvatarCropEditor({ visible, imageUrl, name, crop: initialCrop, s
           <Button
             label={saving ? 'Salvando…' : 'Usar avatar'}
             loading={saving}
-            icon={<Ionicons name="checkmark" size={15} color={colors.white} />}
+            icon={<Ionicons name="checkmark" size={15} color={colors.primaryOn} />}
             onPress={() => onSave(crop)}
             style={styles.actionButton}
           />

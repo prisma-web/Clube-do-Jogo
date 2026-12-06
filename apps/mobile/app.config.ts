@@ -81,6 +81,13 @@ const config: ExpoConfig = {
   android: {
     package: applicationId,
     versionCode,
+    adaptiveIcon: {
+      foregroundImage: './assets/brand/adaptive-foreground.png',
+      backgroundImage: './assets/brand/adaptive-background.png',
+      monochromeImage: './assets/brand/adaptive-monochrome.png',
+      backgroundColor: '#36354c',
+    },
+    softwareKeyboardLayoutMode: 'resize',
     ...(apkUpdates && { permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'] }),
   },
   plugins: [
@@ -92,13 +99,13 @@ const config: ExpoConfig = {
     './plugins/withNetworkTimeouts',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
-    ['expo-notifications', { defaultChannel: 'default', color: '#8b5cf6', enableBackgroundRemoteNotifications: false }],
+    ['expo-notifications', { icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#f5f5f7', enableBackgroundRemoteNotifications: false }],
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
     ['expo-font', {
       ios: { fonts: geistMonoFiles.map(file => file.path) },
       android: { fonts: [{ fontFamily: 'Geist Mono', fontDefinitions: geistMonoFiles }] },
     }],
-    ['expo-splash-screen', { backgroundColor: '#0c0a13', image: './assets/icon.png' }],
+    ['expo-splash-screen', { backgroundColor: '#0a0a0e', image: './assets/brand/logo.png', imageWidth: 140 }],
   ],
   experiments: { typedRoutes: true },
   ...((apkUpdates || productUpdates) && { extra: { ...(apkUpdates && { apkUpdates }), ...(productUpdates && { productUpdates }) } }),

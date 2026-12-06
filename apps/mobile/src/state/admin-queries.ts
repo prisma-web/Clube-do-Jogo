@@ -7,21 +7,29 @@ import {
 } from '@tanstack/react-query';
 import {
   createAdminDataClient,
+  type ClubAdminUser,
   type AdminRoleChangeResult,
+  type ClubMemberModerationAction,
+  type ClubMemberModerationResult,
   type ClubGameChangeMode,
   type ClubGameChangePreview,
   type ClubGameChangeResult,
   type ClubGameUndoPreview,
   type ClubGameUndoResult,
 } from '@clube-do-jogo/data';
-import type { AdminUser, AppRole, Game } from '@clube-do-jogo/domain';
-import { createMobileApiTransport, getMobileSupabaseClient } from '@/platform';
+import type { AppRole, Game } from '@clube-do-jogo/domain';
+import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
 import { dispatchClubGamePush } from '@/platform/club-push';
 import { useAppInternal } from './app-provider';
 
 export type AdminRoleVariables = {
   targetUserId: string;
   role: AppRole;
+};
+
+export type AdminMemberModerationVariables = {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
 };
 
 export type ClubGamePreviewVariables = {
@@ -54,10 +62,11 @@ function requireUser(userId: string | null): string {
 function useAdminDataClient() {
   const context = useAppInternal();
   const client = useMemo(() => createAdminDataClient({
-    supabase: getMobileSupabaseClient(),
+    supabase: getMobileClubSupabaseClient(context.clubId),
+    clubId: context.clubId,
     demo: context.dataClient.demo,
     demoScope: String(context.sessionEpoch),
-  }), [context.dataClient.demo, context.sessionEpoch]);
+  }), [context.clubId, context.dataClient.demo, context.sessionEpoch]);
   return { client, context };
 }
 
@@ -97,10 +106,10 @@ async function invalidateCycleQueries(context: ReturnType<typeof useAppInternal>
   ].map(prefix => context.queryClient.invalidateQueries({ queryKey: [prefix, epoch] })));
 }
 
-export function useAdminUsers(): UseQueryResult<AdminUser[], Error> {
+export function useAdminUsers(): UseQueryResult<ClubAdminUser[], Error> {
   const { client, context } = useAdminDataClient();
   const userId = context.userId;
-  return useQuery<AdminUser[], Error>({
+  return useQuery<ClubAdminUser[], Error>({
     queryKey: ['admin-users', context.sessionEpoch, userId, context.isDemo],
     enabled: context.ready && Boolean(userId) && context.isAdmin,
     queryFn: () => client.readAdminUsers({ userId: requireUser(userId), isDemo: context.isDemo }),
@@ -138,6 +147,18 @@ export function useSetAdminUserRole(): UseMutationResult<AdminRoleChangeResult, 
   });
 }
 
+export function useModerateAdminMember(): UseMutationResult<ClubMemberModerationResult, Error, AdminMemberModerationVariables> {
+  const { client, context } = useAdminDataClient();
+  const epoch = context.sessionEpoch;
+  return useMutation<ClubMemberModerationResult, Error, AdminMemberModerationVariables>({
+    mutationFn: input => {
+      requireCurrentSession(context, epoch);
+      return client.moderateMember({ ...scope(context), ...input });
+    },
+    onSuccess: () => invalidateRoleQueries(context, epoch, false),
+  });
+}
+
 export function usePreviewClubGameChange(): UseMutationResult<ClubGameChangePreview, Error, ClubGamePreviewVariables> {
   const { client, context } = useAdminDataClient();
   const epoch = context.sessionEpoch;
@@ -158,8 +179,9 @@ export function useSetClubGame(): UseMutationResult<ClubGameChangeResult, Error,
       return client.setClubGame({ ...scope(context), ...input });
     },
     onSuccess: (result, input) => {
-      if (!context.isDemo && context.isSessionCurrent(epoch)) {
+      if (!context.isDemo && context.clubId && result.outcome === 'applied' && context.isSessionCurrent(epoch)) {
         void dispatchClubGamePush(() => createMobileApiTransport(getMobileSupabaseClient()), {
+          clubId: context.clubId,
           gameId: result.gameId,
           month: result.month,
           mode: input.preview.mode,

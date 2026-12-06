@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { Button } from './Button';
-import { voteReasonLabels, type VoteReason } from '@clube-do-jogo/domain';
+import { VOTE_REASON_TEXT_MAX, voteReasonAnswer, voteReasonLabels, voteReasonNeedsText, type VoteReason } from '@clube-do-jogo/domain';
 
 export const voteReasons: Array<{ value: VoteReason; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { value: 'played_before', label: voteReasonLabels.played_before, icon: 'refresh-outline' },
   { value: 'cannot_run', label: voteReasonLabels.cannot_run, icon: 'desktop-outline' },
   { value: 'too_expensive', label: voteReasonLabels.too_expensive, icon: 'pricetag-outline' },
+  { value: 'too_long', label: voteReasonLabels.too_long, icon: 'hourglass-outline' },
+  { value: 'played_similar', label: voteReasonLabels.played_similar, icon: 'copy-outline' },
   { value: 'other', label: voteReasonLabels.other, icon: 'create-outline' },
 ];
 
@@ -26,18 +28,25 @@ export function VoteReasonSheet({ visible, initialReason, initialText, onClose, 
   const [text, setText] = useState(initialText || '');
   const colors = useThemeColors();
   const styles = useStyles();
-  const valid = Boolean(reason) && (reason !== 'other' || Boolean(text.trim()));
+  const needsText = reason !== null && voteReasonNeedsText(reason);
+  const answer = needsText ? voteReasonAnswer(reason, text) : null;
+  const dirty = needsText && text !== (initialText || '');
+
+  function pick(value: VoteReason) {
+    setReason(value);
+    if (!voteReasonNeedsText(value)) onConfirm(value, null);
+  }
 
   return (
-    <Sheet visible={visible} title="Por que você não jogaria?" onClose={onClose}>
-      <View style={styles.body}>
+    <Sheet visible={visible} title="Por que você não jogaria?" onClose={onClose} dirty={dirty}>
+      <SheetScrollView contentContainerStyle={styles.body}>
         {voteReasons.map(option => {
           const selected = reason === option.value;
           return (
             <Pressable
               key={option.value}
-              onPress={() => setReason(option.value)}
-              accessibilityRole="radio"
+              onPress={() => pick(option.value)}
+              accessibilityRole="button"
               accessibilityState={{ selected }}
               accessibilityLabel={option.label}
               style={[styles.option, selected && styles.optionSelected]}
@@ -48,32 +57,34 @@ export function VoteReasonSheet({ visible, initialReason, initialText, onClose, 
             </Pressable>
           );
         })}
-        {reason === 'other' ? (
-          <TextInput
-            value={text}
-            onChangeText={value => setText(value.slice(0, 150))}
-            placeholder="Conte o motivo"
-            placeholderTextColor={colors.zinc600}
-            multiline
-            numberOfLines={3}
-            style={styles.textInput}
-            accessibilityLabel="Motivo detalhado"
-          />
-        ) : null}
-        {reason === 'other' ? (
-          <Text style={styles.counter} accessibilityLabel={`${text.length} de 150 caracteres`}>{text.length}/150</Text>
+        {needsText ? (
+          <>
+            <TextInput
+              value={text}
+              onChangeText={value => setText(value.slice(0, VOTE_REASON_TEXT_MAX))}
+              placeholder="Conte o motivo"
+              placeholderTextColor={colors.zinc600}
+              multiline
+              numberOfLines={3}
+              style={styles.textInput}
+              accessibilityLabel="Motivo detalhado"
+            />
+            <Text style={styles.counter} accessibilityLabel={`${text.length} de ${VOTE_REASON_TEXT_MAX} caracteres`}>{text.length}/{VOTE_REASON_TEXT_MAX}</Text>
+          </>
         ) : null}
         <View style={styles.actions}>
           <Button label="Cancelar" variant="secondary" onPress={onClose} style={styles.actionButton} />
-          <Button
-            label="Confirmar Não"
-            variant="danger"
-            disabled={!valid}
-            onPress={() => reason && onConfirm(reason, reason === 'other' ? text.trim() : null)}
-            style={styles.actionButton}
-          />
+          {needsText ? (
+            <Button
+              label="Enviar"
+              variant="danger"
+              disabled={!answer}
+              onPress={() => answer && onConfirm(answer.reason, answer.text)}
+              style={styles.actionButton}
+            />
+          ) : null}
         </View>
-      </View>
+      </SheetScrollView>
     </Sheet>
   );
 }
@@ -105,7 +116,7 @@ const useStyles = themedStyles(colors => ({
     textAlignVertical: 'top',
     ...typography.body,
   },
-  counter: { fontSize: 9, fontWeight: '700', color: colors.zinc600, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  counter: { fontSize: 9, fontWeight: '700', color: colors.zinc500, textAlign: 'right', fontVariant: ['tabular-nums'] },
   actions: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.sm },
   actionButton: { flex: 1 },
 }));

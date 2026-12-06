@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { ClubGameUndoPreview } from '@clube-do-jogo/data';
-import { gameCoverUrl } from '@clube-do-jogo/domain';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth, formatShortDate } from '@/lib/format';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
@@ -9,6 +9,7 @@ import { useGameOfMonth } from '@/state/queries';
 import { usePreviewClubGameUndo, useRedoClubGameChange } from '@/state/admin-queries';
 import { useApp } from '@/state/app-provider';
 import { themedStyles, radii, spacing, typography } from '@/theme';
+import { SecretVotingSetting } from './SecretVotingSetting';
 import { ClubGameChangeSheet } from './ClubGameChangeSheet';
 import { UndoConfirmSheet } from './UndoConfirmSheet';
 import { usePersistedClubDecision, type RecentDecision } from './use-persisted-club-decision';
@@ -33,14 +34,14 @@ export function AdminClubPanel() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.cardLabel}>Jogo do mês</Text>
+        <Text style={styles.cardLabel}>Jogo do ciclo</Text>
         {gameOfMonthQuery.isLoading ? (
           <LoadingState label="Carregando ciclo atual…" />
         ) : gameOfMonthQuery.isError ? (
           <ErrorState message={gameOfMonthQuery.error.message} onRetry={() => void gameOfMonthQuery.refetch()} />
         ) : gameOfMonthQuery.data ? (
           <View style={styles.currentGameRow}>
-            <Image source={{ uri: gameCoverUrl(gameOfMonthQuery.data.image_url) }} style={styles.currentGameCover} />
+            <GameCoverImage game={gameOfMonthQuery.data} style={styles.currentGameCover} />
             <View style={styles.currentGameInfo}>
               <Text style={styles.currentGameTitle} numberOfLines={2}>{gameOfMonthQuery.data.title}</Text>
               <Text style={styles.currentGameMeta}>Ciclo de {formatMonth(activeMonth)}</Text>
@@ -88,6 +89,8 @@ export function AdminClubPanel() {
           onDismiss={() => setRecentDecision(null)}
         />
       ) : null}
+
+      {isDemo ? null : <SecretVotingSetting />}
 
       {changeSheetOpen ? (
         <ClubGameChangeSheet
@@ -137,6 +140,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
         </Text>
         {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
         <View style={styles.bannerActions}>
+          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
           {canUndo ? (
             <Button
               label="Desfazer"
@@ -146,7 +150,6 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
               onPress={() => onUndo(result.undoEventId as string)}
             />
           ) : null}
-          <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         </View>
       </View>
     );
@@ -169,15 +172,7 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
       {undoError ? <Text style={styles.bannerError} accessibilityRole="alert">{undoError}</Text> : null}
       {redoError ? <Text style={styles.bannerError} accessibilityRole="alert">{redoError}</Text> : null}
       <View style={styles.bannerActions}>
-        {canRedo ? (
-          <Button
-            label="Refazer"
-            variant="ghost"
-            loading={redoPending}
-            accessibilityLabel="Refazer decisão de ciclo"
-            onPress={() => onRedo(result.redoEventId as string)}
-          />
-        ) : null}
+        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
         {canContinueUndo ? (
           <Button
             label="Continuar voltando"
@@ -187,7 +182,15 @@ function DecisionBanner({ decision, undoPending, undoError, redoError, redoPendi
             onPress={() => onUndo(result.previousUndoEventId as string)}
           />
         ) : null}
-        <Button label="Fechar" variant="ghost" disabled={dismissDisabled} onPress={onDismiss} />
+        {canRedo ? (
+          <Button
+            label="Refazer"
+            variant="ghost"
+            loading={redoPending}
+            accessibilityLabel="Refazer decisão de ciclo"
+            onPress={() => onRedo(result.redoEventId as string)}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -208,7 +211,7 @@ const useStyles = themedStyles(colors => ({
   currentGameCover: { width: 52, height: 70, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
   currentGameInfo: { flex: 1, gap: 4 },
   currentGameTitle: { ...typography.h3, color: colors.foreground },
-  currentGameMeta: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
+  currentGameMeta: { ...typography.tiny, color: colors.zinc500 },
   storageErrorRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -229,7 +232,7 @@ const useStyles = themedStyles(colors => ({
     gap: spacing.sm,
   },
   bannerTitle: { ...typography.small, color: colors.foreground, fontWeight: '700', lineHeight: 18 },
-  bannerSubtitle: { ...typography.tiny, color: colors.zinc400, textTransform: 'none' },
-  bannerError: { ...typography.tiny, color: colors.red300, textTransform: 'none' },
+  bannerSubtitle: { ...typography.tiny, color: colors.zinc400 },
+  bannerError: { ...typography.tiny, color: colors.red300 },
   bannerActions: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'flex-end' },
 }));

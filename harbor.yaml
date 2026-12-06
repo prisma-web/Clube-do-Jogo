@@ -4,30 +4,252 @@ name: Clube do Jogo
 description: Local development environment for Clube do Jogo.
 
 environments:
-  local:
-    label: Local development
+  catalog-rollout:
+    label: Catálogo local · coleta e refino até 1500 fichas
     mode: development
     components:
-      web:
-        label: Next.js web app
+      worker:
+        label: Lote serial retomável · sem LLM
         adapter: command
-        command: [npm, run, dev, --, --webpack, --hostname, 127.0.0.1, --port, "43122"]
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/refine-batch.mjs, --target-ready, "1500", --execute]
         cwd: .
-        env:
-          NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
-          NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
         match:
           cwd: .
-          commandIncludes: [next-server]
+          commandIncludes: [scripts/catalog-mvp/refine-batch.mjs]
+  catalog-review:
+    label: Catálogo local · Refino LLM pelo Codex
+    mode: development
+    components:
+      reviewer:
+        label: Revisão visual · Codex CLI · até 30 jogos por execução
+        adapter: command
+        command: [node, --max-old-space-size=256, scripts/catalog-mvp/review-batch.mjs, --limit, "30", --target-media-version, "3", --concurrency, "1", --execute]
+        cwd: .
+        env:
+          CATALOG_LLM_PROVIDER: codex
+          CATALOG_MODEL: gpt-6-luna
+          CATALOG_REASONING_EFFORT: high
+          CATALOG_LLM_BUDGET_USD: "3"
+        match:
+          cwd: .
+          commandIncludes: [scripts/catalog-mvp/review-batch.mjs]
+  fullstack:
+    label: Clube do Jogo · app completo local
+    description: App web com Supabase local (migrations + conta de revisão) e catálogo local. Ambiente de revisão.
+    mode: development
+    components:
+      database:
+        label: Supabase local · migrations e dados de revisão
+        adapter: command
+        command: [node, infra/local-supabase/service.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/local-supabase/service.mjs]
+        ports:
+          - host: 127.0.0.1
+            port: 54381
+        health:
+          - type: http
+            url: http://127.0.0.1:54381/auth/v1/health
+            timeoutMs: 5000
+        links:
+          - label: Caixa de e-mails local (Mailpit)
+            url: http://127.0.0.1:54384
+      web:
+        label: Clube do Jogo · Next.js
+        adapter: command
+        command: [node, infra/fullstack-local.mjs]
+        cwd: .
+        dependsOn: [database]
+        match:
+          cwd: .
+          commandIncludes: [infra/fullstack-local.mjs]
         ports:
           - host: 127.0.0.1
             port: 43122
         health:
           - type: http
-            url: http://127.0.0.1:43122/
+            url: http://127.0.0.1:43122/api/health
+            timeoutMs: 10000
+        links:
+          - label: Entrar no clube local
+            url: http://127.0.0.1:43122/entrar
+  mvp:
+    label: Catálogo · Estúdio local — painel, filtros, revisão por jogo e aprovação de sinopses
+    mode: development
+    components:
+      web:
+        label: Catálogo · Estúdio local
+        adapter: command
+        command:
+          [
+            node,
+            --max-old-space-size=1536,
+            ../../node_modules/next/dist/bin/next,
+            dev,
+            --webpack,
+            --hostname,
+            127.0.0.1,
+            --port,
+            "43125",
+          ]
+        cwd: apps/web
+        env:
+          LOCAL_CATALOG_MVP: "true"
+          CATALOG_LOCAL_DIR: ../../.local/catalog-mvp
+          CATALOG_PILOT_DIR: ../../.local/catalog-mvp/pilot/2026-11-23
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
+          NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
+        match:
+          cwd: apps/web
+          commandIncludes: [next, "43125"]
+        ports:
+          - host: 127.0.0.1
+            port: 43125
+        health:
+          - type: http
+            url: http://127.0.0.1:43125/api/local-catalog
+            timeoutMs: 10000
+        links:
+          - label: Estúdio · visão geral
+            url: http://127.0.0.1:43125/mvp/catalog
+          - label: Estúdio · jogos revisados por LLM
+            url: http://127.0.0.1:43125/mvp/games?llm=reviewed
+          - label: Estúdio · capas no app (vertical, horizontal, pacotes de edições)
+            url: http://127.0.0.1:43125/mvp/covers
+          - label: Estúdio · fichas sem capa vertical
+            url: http://127.0.0.1:43125/mvp/games?cover=without-vertical
+  smoke:
+    label: Build de produção somente local
+    mode: development
+    components:
+      web:
+        label: PWA e offline no build compilado
+        adapter: command
+        command: [node, infra/smoke-server.mjs]
+        cwd: .
+        match:
+          cwd: .
+          commandIncludes: [infra/smoke-server.mjs]
+        ports:
+          - host: 127.0.0.1
+            port: 43123
+        health:
+          - type: http
+            url: http://127.0.0.1:43123/api/health
+  catalog:
+    label: Pesquisa local do catálogo (usa a conta CLI)
+    mode: development
+    components:
+      publisher:
+        label: Publicação de candidatos aprovados (sem pesquisa)
+        adapter: command
+        command:
+          [
+            node,
+            --experimental-strip-types,
+            apps/catalog-worker/src/daemon.ts,
+            publish,
+          ]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-worker/src/daemon.ts, publish]
+      worker:
+        label: Fila de pesquisa e revisão
+        adapter: command
+        command:
+          [
+            node,
+            --experimental-strip-types,
+            apps/catalog-worker/src/daemon.ts,
+            research,
+          ]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+          CATALOG_MODEL: gpt-5.6-luna
+          CATALOG_REASONING_EFFORT: high
+          CATALOG_COHORT: enrichment-v1
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-worker/src/daemon.ts, research]
+  local:
+    label: Local development
+    mode: development
+    components:
+      database:
+        label: PostgreSQL local isolado
+        adapter: docker-compose
+        files: [compose.yaml]
+        services: [database]
+        project: clube-public-local
+        ports:
+          - host: 127.0.0.1
+            port: 55482
+      web:
+        label: Next.js · adapter Postgres (alternativo)
+        adapter: command
+        command:
+          [
+            npm,
+            run,
+            dev,
+            --workspace,
+            "@clube/web",
+            --,
+            --webpack,
+            --hostname,
+            127.0.0.1,
+            --port,
+            "43126",
+          ]
+        cwd: .
+        env:
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:43126
+          NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: "false"
+          NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW: "false"
+        match:
+          cwd: .
+          commandIncludes: [npm, "43126"]
+        ports:
+          - host: 127.0.0.1
+            port: 43126
+        health:
+          - type: http
+            url: http://127.0.0.1:43126/
             timeoutMs: 5000
             bodyIncludes: Clube do Jogo
             followRedirects: true
         links:
           - label: Clube do Jogo
-            url: http://127.0.0.1:43122/
+            url: http://127.0.0.1:43126/
+      studio:
+        label: Catalog Studio interno
+        adapter: command
+        required: false
+        command: [npm, run, dev, --workspace, "@clube/catalog-studio"]
+        cwd: .
+        env:
+          CATALOG_DATABASE_URL: postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog
+          CATALOG_STUDIO_LOCAL: "true"
+          CATALOG_STUDIO_TOKENS: '{"local-catalog-operator":"operator"}'
+          CATALOG_MODEL: gpt-5.6-luna
+          CATALOG_REASONING_EFFORT: high
+          CATALOG_COHORT: enrichment-v1
+        match:
+          cwd: .
+          commandIncludes: [apps/catalog-studio/src/server.ts]
+        ports:
+          - host: 127.0.0.1
+            port: 43124
+        health:
+          - type: http
+            url: http://127.0.0.1:43124/health/ready
+        links:
+          - label: Catalog Studio
+            url: http://127.0.0.1:43124/

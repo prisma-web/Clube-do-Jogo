@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import type { GotyCategory, GotyFullState } from '@clube-do-jogo/domain';
 import { useSetGotyCategoryWinner, useSyncGotyCovers, useUpdateGotyEvent } from '@/state/goty-queries';
 import {
@@ -90,7 +91,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
         </View>
         <Text style={styles.title}>Abertura, encerramento e apuração oficial</Text>
         <Text style={styles.text}>
-          Controle quando o Bolão aceita palpites e registre os vencedores oficiais após a cerimônia. O placar do clube atualiza automaticamente.
+          Controle quando o Bolão aceita palpites e registre os vencedores oficiais após a cerimônia. O placar atualiza automaticamente.
         </Text>
         <GotyButton
           label={syncCovers.isPending ? 'Buscando capas…' : 'Sincronizar capas via IGDB'}
@@ -220,7 +221,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
         description={winnerCategory?.name}
       >
         {winnerCategory ? (
-          <ScrollView contentContainerStyle={styles.sheetList}>
+          <SheetScrollView contentContainerStyle={styles.sheetList}>
             <WinnerOption
               label="— Ainda não definido —"
               active={!winnerCategory.winner_nominee_id}
@@ -235,7 +236,7 @@ export function GotyBolaoAdmin({ state, announcedCount }: { state: GotyFullState
                 onPress={() => void chooseWinner(winnerCategory, nominee.id)}
               />
             ))}
-          </ScrollView>
+          </SheetScrollView>
         ) : null}
       </GotySheet>
     </View>
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     padding: 12,
   },
-  panelLabel: { color: '#b8aa8c', fontSize: 10, fontWeight: '900', letterSpacing: 1.2, textTransform: 'uppercase' },
+  panelLabel: { color: '#b8aa8c', fontSize: 11, fontWeight: '900' },
   panelHint: { color: gotyColors.textSubtle, fontSize: 11 },
   statusRow: { flexDirection: 'row', gap: 6 },
   statusOption: {
@@ -342,7 +343,7 @@ const styles = StyleSheet.create({
     backgroundColor: gotyColors.surfaceRow,
     padding: 12,
   },
-  winnerCategory: { color: '#c7b483', fontSize: 10, fontWeight: '900', letterSpacing: 1, textTransform: 'uppercase' },
+  winnerCategory: { color: '#c7b483', fontSize: 11, fontWeight: '900' },
   winnerName: { color: '#faf4e4', fontSize: 14, fontWeight: '800', marginTop: 2 },
   winnerValue: { color: gotyColors.goldText, fontSize: 12, fontWeight: '700', marginTop: 3 },
   winnerUnset: { color: gotyColors.textSubtle, fontWeight: '600' },

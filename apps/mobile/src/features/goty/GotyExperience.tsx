@@ -1,12 +1,23 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, StyleSheet, Text, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { computeBolaoLeaderboard, GOTY_2026_SOURCE } from '@clube-do-jogo/domain';
+import {
+  computeBolaoLeaderboard,
+  GOTY_2026_SOURCE,
+  gotyAudienceLabels,
+  gotyAudiences,
+  gotyAudienceView,
+  withGotyPerson,
+  type GotyAudience,
+  type GotyFullState,
+} from '@clube-do-jogo/domain';
+import { KeyboardAwareScrollView } from '@/components/Screen';
+import { SwipePanels } from '@/components/SwipeTabs';
 import { useApp } from '@/state/app-provider';
-import { useGotyAutoResolveCovers, useGotyState } from '@/state/goty-queries';
+import { useGotyAutoResolveCovers, useGotyLiveEdition, useGotyPerson, useGotyState } from '@/state/goty-queries';
 import { formatCeremonyDate, parseGotyTab, type BolaoView, type GotyTab } from './goty-logic';
 import { gotyColors, gotyShared } from './goty-theme';
 import { GotyBolaoDock, GotyBolaoTab, useBolaoSummary } from './GotyBolaoTab';
@@ -15,15 +26,34 @@ import { GotyButton, GotyFeedbackProvider, GotySegmented } from './GotyUi';
 import { TgaEmblem } from './TgaEmblem';
 
 const DOCK_HEIGHT = 74;
+const GOTY_TABS: readonly GotyTab[] = ['bolao', 'seu-goty'];
 
 export function GotyExperience() {
-  const { userId, isAdmin } = useApp();
-  const params = useLocalSearchParams<{ tab?: string | string[] }>();
+  const { userId } = useApp();
+  const params = useLocalSearchParams<{ tab?: string | string[]; pessoa?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const query = useGotyState();
-  const state = query.data;
-  useGotyAutoResolveCovers(state);
+  const all = query.data;
+  useGotyAutoResolveCovers(all);
+  useGotyLiveEdition();
+
+  const [picked, setPicked] = useState<GotyAudience | null>(null);
+  const audiences = useMemo(() => (all ? gotyAudiences(all.circle) : []), [all]);
+  const audience = picked && audiences.includes(picked) ? picked : audiences[0] ?? 'clubs';
+  const state = useMemo(() => (all && userId ? gotyAudienceView(all, audience, userId) : all), [all, audience, userId]);
+  const personId = params.pessoa ?? null;
+  const known = !personId || !all || all.profiles.some(profile => profile.id === personId);
+  const person = useGotyPerson(known ? null : personId);
+  const everyone = useMemo(() => all && withGotyPerson(all, person), [all, person]);
+  const audienceFilter = audiences.length > 1 ? (
+    <GotySegmented
+      accessibilityLabel="De quem são os palpites e as escolhas"
+      value={audience}
+      onChange={setPicked}
+      options={audiences.map(value => ({ value, label: gotyAudienceLabels[value], icon: value === 'clubs' ? 'people' : 'person' }))}
+    />
+  ) : null;
 
   const [activeTab, setActiveTab] = useState<GotyTab>(() => parseGotyTab(params.tab));
   const [seenTabParam, setSeenTabParam] = useState(params.tab);
@@ -38,12 +68,11 @@ export function GotyExperience() {
     if (params.tab !== undefined) setActiveTab(parseGotyTab(params.tab));
   }
 
-  const bolaoView: BolaoView = !isAdmin && selectedBolaoView === 'admin' ? 'ballot' : selectedBolaoView;
+  const bolaoView: BolaoView = !state?.canManage && selectedBolaoView === 'admin' ? 'ballot' : selectedBolaoView;
 
   const handleTabChange = useCallback((next: GotyTab) => {
     setActiveTab(next);
     router.setParams({ tab: next });
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [router]);
 
   const scrollToNode = useCallback((node: ViewInstance | null) => {
@@ -73,7 +102,7 @@ export function GotyExperience() {
       <View style={styles.stage}>
         <StatusBar style="light" />
         <View style={styles.spotlight} pointerEvents="none" />
-        <ScrollView
+        <KeyboardAwareScrollView
           ref={scrollRef}
           contentContainerStyle={[
             styles.scrollContent,
@@ -110,7 +139,7 @@ export function GotyExperience() {
                 </View>
               </View>
               <Text style={styles.subtitle}>
-                Participe do Bolão oficial com as {state?.categories.length ?? 30} categorias do The Game Awards 2026 e celebre os jogos que marcaram o seu ano no mural coletivo do clube.
+                Participe do Bolão oficial com as {state?.categories.length ?? 30} categorias do The Game Awards 2026 e celebre os jogos que marcaram o seu ano no mural.
               </Text>
               <Pressable
                 onPress={() => void Linking.openURL(sourceUrl)}
@@ -146,24 +175,29 @@ export function GotyExperience() {
                     { value: 'seu-goty', label: 'Seu GOTY', icon: 'heart' },
                   ]}
                 />
-                {activeTab === 'bolao' ? (
-                  <GotyBolaoTab
-                    state={state}
-                    userId={userId}
-                    isAdmin={isAdmin}
-                    view={bolaoView}
-                    onViewChange={setBolaoView}
-                    reviewOpen={reviewOpen}
-                    onReviewOpenChange={setReviewOpen}
-                    scrollToNode={scrollToNode}
-                  />
-                ) : (
-                  <GotyPersonalTab state={state} userId={userId} />
-                )}
+                <SwipePanels tabs={GOTY_TABS} value={activeTab} onChange={handleTabChange}>
+                  {tab => tab === 'bolao' ? (
+                    <GotyBolaoTab
+                      state={state}
+                      userId={userId}
+                      everyone={everyone ?? state}
+                      audienceFilter={audienceFilter}
+                      personId={personId}
+                      onPersonChange={id => router.setParams({ pessoa: id ?? undefined })}
+                      view={bolaoView}
+                      onViewChange={setBolaoView}
+                      reviewOpen={reviewOpen}
+                      onReviewOpenChange={setReviewOpen}
+                      scrollToNode={scrollToNode}
+                    />
+                  ) : (
+                    <GotyPersonalTab state={state} audienceFilter={audienceFilter} userId={userId} />
+                  )}
+                </SwipePanels>
               </View>
             ) : null}
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {showDock && state && userId ? (
           <DockContainer state={state} userId={userId} bottomInset={insets.bottom} onReview={() => setReviewOpen(true)} />
@@ -179,7 +213,7 @@ function DockContainer({
   bottomInset,
   onReview,
 }: {
-  state: NonNullable<ReturnType<typeof useGotyState>['data']>;
+  state: GotyFullState;
   userId: string;
   bottomInset: number;
   onReview: () => void;
@@ -253,7 +287,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 2,
   },
-  specialPillText: { color: gotyColors.goldPale, fontSize: 9, fontWeight: '900', letterSpacing: 1.6, textTransform: 'uppercase' },
+  specialPillText: { color: gotyColors.goldPale, fontSize: 11, fontWeight: '900' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dateText: { color: '#a99c7f', fontSize: 11, fontWeight: '700' },
   title: { color: '#f1d483', fontSize: 30, fontWeight: '900', letterSpacing: -0.8, marginTop: 4 },

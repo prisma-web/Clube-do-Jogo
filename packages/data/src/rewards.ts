@@ -2,7 +2,7 @@ import type {
   RealtimeChannel,
   RealtimePostgresChangesPayload,
 } from '@supabase/supabase-js';
-import type { DataSupabaseClient } from './supabase';
+import { uniqueTopic, type DataSupabaseClient } from './supabase';
 import {
   demoGames,
   demoMonths,
@@ -46,7 +46,7 @@ export interface RewardsClientOptions {
 type Row = Record<string, unknown>;
 type Cycle = NonNullable<RewardGrant['reward']['cycle']>;
 
-const REWARD_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, eligibility, cycle:club_months(month, game:games(title, image_url)))';
+const REWARD_SELECT = 'id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, eligibility, cycle:club_cycles(month, game:games(title, image_url)))';
 const DEMO_REWARD_MONTH = demoMonths[1];
 const DEMO_CURRENT_MONTH_START = `${shiftMonth(DEMO_REWARD_MONTH, 1)}-01T00:00:00.000Z`;
 const DEMO_REWARD_ID = 'demo-ori-reward';
@@ -181,11 +181,11 @@ function demoGrant(seen: boolean): RewardGrant {
     reward: {
       id: DEMO_THEME_REWARD_ID,
       club_month: DEMO_REWARD_MONTH,
-      code: `${DEMO_REWARD_MONTH}-theme-ori`,
+      code: `${DEMO_REWARD_MONTH}-theme-luminous-grove`,
       kind: 'theme',
-      name: 'Tema Floresta de Nibel',
+      name: 'Tema Bosque Luminoso',
       description: 'Uma floresta noturna iluminada por espíritos e vida bioluminescente.',
-      theme_id: 'ori',
+      theme_id: 'luminous-grove',
       image_url: null,
       cycle: {
         month: DEMO_REWARD_MONTH,
@@ -227,7 +227,6 @@ type RewardSubscription = {
 };
 
 const subscriptions = new WeakMap<DataSupabaseClient, Map<string, RewardSubscription>>();
-let subscriptionId = 0;
 
 function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptionOptions): () => void {
   let accounts = subscriptions.get(supabase);
@@ -244,7 +243,7 @@ function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptio
     subscription = created;
     accounts.set(input.userId, created);
     created.channel = supabase
-      .channel(`reward-grants:${input.userId}:${++subscriptionId}`)
+      .channel(uniqueTopic(`reward-grants:${input.userId}`))
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'user_reward_grants', filter: `user_id=eq.${input.userId}`,
       }, payload => {

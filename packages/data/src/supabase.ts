@@ -6,6 +6,12 @@ export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './datab
 
 export type DataSupabaseClient = SupabaseClient<Database>;
 
+let topics = 0;
+
+export function uniqueTopic(name: string): string {
+  return `${name}:${++topics}`;
+}
+
 type DatabaseFunctions = Database['public']['Functions'];
 type RpcArgs<Fn extends keyof DatabaseFunctions> = DatabaseFunctions[Fn]['Args'];
 
@@ -23,10 +29,22 @@ export function rpcArgsAcceptingNull<
   return args as RpcArgs<Fn>;
 }
 
+export type RpcArgsWithNulls<Fn extends keyof DatabaseFunctions> = {
+  [P in keyof RpcArgs<Fn>]: RpcArgs<Fn>[P] | null;
+};
+
+export function rpcArgsWithNulls<Fn extends keyof DatabaseFunctions>(args: RpcArgsWithNulls<Fn>): RpcArgs<Fn> {
+  return args as RpcArgs<Fn>;
+}
+
 export function gameRowAsDomain(row: Tables<'games'>): Game {
   return row as Game;
 }
 
 export function gameRowsAsDomain(rows: Tables<'games'>[]): Game[] {
   return rows as Game[];
+}
+
+export function untypedClient(client: DataSupabaseClient): SupabaseClient {
+  return client as unknown as SupabaseClient;
 }

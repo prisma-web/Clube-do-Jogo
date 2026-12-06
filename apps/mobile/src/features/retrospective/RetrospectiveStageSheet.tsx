@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { GameCoverImage } from '@/components/GameCoverImage';
+import { useOpenGame } from '@/components/game-link';
+import { SheetScrollView } from '@/components/Sheet';
 import {
+  formatRating,
   gameCoverUrl,
   progressStatusLabels,
   ratingCriterionLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoicesByEra,
   voteReasonLabel,
   type RatingScale,
   type RetrospectivePersonalStage,
@@ -17,6 +22,7 @@ import {
   type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { voteChoiceIcon } from '@/components/vote-choice-options';
 import { radii, spacing, themedStyles, typography, useThemeColors, type ThemeColors } from '@/theme';
 import {
   barPercent,
@@ -29,12 +35,6 @@ import {
 } from './retrospective-format';
 import { AnimatedFill, useStepEntrance } from './retrospective-motion';
 
-const ERA_CHOICES: Readonly<Record<RetrospectiveStage['voteEra'], readonly VoteChoice[]>> = {
-  legacy: ['would_play'],
-  binary: ['would_play', 'would_not_play'],
-  ternary: ['would_play', 'neutral', 'would_not_play'],
-};
-
 function choiceColor(choice: VoteChoice, colors: ThemeColors): string {
   if (choice === 'would_play') return colors.supportVote;
   return choice === 'neutral' ? colors.zinc500 : colors.supportDanger;
@@ -44,30 +44,25 @@ export function stageSheetTitle(stage: RetrospectiveStage): string {
   return `Ciclo ${stage.index + 1} · ${stageMonthTag(stage)}`;
 }
 
-export function RetrospectiveStageView({ stages, index, member, scale, onChangeIndex, onOpenGame, onSelectMember }: {
+export function RetrospectiveStageView({ stages, index, member, scale, onChangeIndex, onSelectMember }: {
   stages: readonly RetrospectiveStage[];
   index: number;
   member: RetrospectivePersonalSummary | null;
   scale: RatingScale;
   onChangeIndex: (index: number) => void;
-  onOpenGame: (gameId: string) => void;
   onSelectMember: (memberId: string) => void;
 }) {
   const styles = useStyles();
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const [shown, setShown] = useState<{ index: number; direction: 1 | -1 }>({ index, direction: 1 });
   if (shown.index !== index) setShown({ index, direction: index > shown.index ? 1 : -1 });
   const entering = useStepEntrance(shown.direction);
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [index]);
   const stage = stages[index];
   if (!stage) return null;
   const personalStage = member?.stages.find(item => item.month === stage.month) ?? null;
   return (
     <>
-      <ScrollView
-        ref={scrollRef}
+      <SheetScrollView
+        key={index}
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator
@@ -76,7 +71,7 @@ export function RetrospectiveStageView({ stages, index, member, scale, onChangeI
         bounces
       >
         <Animated.View key={stage.month} entering={entering} style={styles.stepBody}>
-          <StageHero stage={stage} scale={scale} onOpenGame={() => onOpenGame(stage.game.id)} />
+          <StageHero stage={stage} scale={scale} />
           {stage.gameChange ? <GameChangeCallout previousTitle={stage.gameChange.previousTitle} /> : null}
           <VoteEraBar stage={stage} />
           {member && personalStage ? <PersonalDetails member={member} stage={personalStage} scale={scale} /> : null}
@@ -84,15 +79,16 @@ export function RetrospectiveStageView({ stages, index, member, scale, onChangeI
           <MemberPills stage={stage} highlightId={member?.profile.id ?? null} scale={scale} onSelect={onSelectMember} />
           <TimelineCounts stage={stage} />
         </Animated.View>
-      </ScrollView>
+      </SheetScrollView>
       <StageStepper index={index} total={stages.length} onChangeIndex={onChangeIndex} />
     </>
   );
 }
 
-function StageHero({ stage, scale, onOpenGame }: { stage: RetrospectiveStage; scale: RatingScale; onOpenGame: () => void }) {
+function StageHero({ stage, scale }: { stage: RetrospectiveStage; scale: RatingScale }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const openGame = useOpenGame();
   const cover = gameCoverUrl(stage.game.image_url);
   const backdrop = stage.game.screenshot_urls?.find(url => url.trim()) ?? cover;
   return (
@@ -100,7 +96,7 @@ function StageHero({ stage, scale, onOpenGame }: { stage: RetrospectiveStage; sc
       <Image source={{ uri: backdrop }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={8} accessible={false} />
       <View style={[StyleSheet.absoluteFill, styles.heroShade]} />
       <View style={styles.heroRow}>
-        <Image source={{ uri: cover }} style={styles.poster} contentFit="cover" accessibilityLabel={`Capa de ${stage.game.title}`} />
+        <GameCoverImage game={stage.game} style={styles.poster} />
         <View style={styles.heroText}>
           <Text style={styles.heroCycle}>{stage.label}</Text>
           <Text style={styles.heroTitle} numberOfLines={2}>{stage.game.title}</Text>
@@ -119,7 +115,7 @@ function StageHero({ stage, scale, onOpenGame }: { stage: RetrospectiveStage; sc
             ) : null}
             <Text style={styles.heroMeta}>{stage.finishersCount}/{stage.memberCount} zeraram</Text>
           </View>
-          <Pressable onPress={onOpenGame} accessibilityRole="button" accessibilityLabel={`Abrir ${stage.game.title}`} style={styles.openButton}>
+          <Pressable onPress={() => openGame(stage.game.id)} accessibilityRole="button" accessibilityLabel={`Abrir ${stage.game.title}`} style={styles.openButton}>
             <Ionicons name="game-controller-outline" size={14} color={colors.primaryOn} />
             <Text style={styles.openButtonLabel}>Abrir jogo</Text>
           </Pressable>
@@ -148,7 +144,7 @@ function GameChangeCallout({ previousTitle }: { previousTitle: string | null }) 
 function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const choices = ERA_CHOICES[stage.voteEra];
+  const choices = voteChoicesByEra[stage.voteEra];
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
@@ -165,10 +161,10 @@ function VoteEraBar({ stage }: { stage: RetrospectiveStage }) {
             </AnimatedFill>
           </View>
           <View style={styles.legend}>
-            {choices.map(choice => (
+            {choices.filter(choice => stage.voteCounts[choice] > 0).map(choice => (
               <View key={choice} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: choiceColor(choice, colors) }]} />
-                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} · {stage.voteCounts[choice]}</Text>
+                <Ionicons name={voteChoiceIcon(choice)} size={14} color={choiceColor(choice, colors)} />
+                <Text style={styles.legendLabel}>{voteChoiceLabels[choice]} <Text style={styles.legendCount}>{stage.voteCounts[choice]}</Text></Text>
               </View>
             ))}
           </View>
@@ -204,9 +200,9 @@ function PersonalDetails({ member, stage, scale }: { member: RetrospectivePerson
         label="Nota"
         value={stage.rating === null
           ? 'Sem nota'
-          : `${formatScore(stage.rating, scale)}${stage.ratingDelta !== null ? ` (${formatSignedScore(stage.ratingDelta, scale)} vs clube)` : ''}`}
+          : `${formatRating(stage.rating, scale)}${stage.ratingDelta !== null ? ` (${formatSignedScore(stage.ratingDelta, scale)} vs clube)` : ''}`}
       />
-      <DetailRow icon="checkbox-outline" label="Voto" value={showReason ? `${voteLabel} · ${voteReasonLabel(stage.myVoteReason)}` : voteLabel} />
+      <DetailRow icon={stage.myVote ? voteChoiceIcon(stage.myVote) : 'ellipse-outline'} label="Voto" value={showReason ? `${voteLabel} · ${voteReasonLabel(stage.myVoteReason)}` : voteLabel} />
       {member.isSelf ? (
         <DetailRow icon="lock-closed-outline" label="Anotações privadas" value={String(stage.notesCount ?? 0)} />
       ) : (
@@ -302,7 +298,7 @@ function MemberPills({ stage, highlightId, scale, onSelect }: {
       <View style={styles.pills}>
         {members.map(member => {
           const name = firstName(member.profile);
-          const score = member.rating !== null ? formatScore(member.rating, scale) : progressStatusLabels[member.status];
+          const score = member.rating !== null ? formatRating(member.rating, scale) : progressStatusLabels[member.status];
           return (
             <Pressable
               key={member.profile.id}
@@ -314,7 +310,7 @@ function MemberPills({ stage, highlightId, scale, onSelect }: {
               <Avatar uri={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={24} />
               <Text style={styles.memberName} numberOfLines={1}>{name}</Text>
               {member.rating !== null ? (
-                <Text style={styles.memberScore}>{formatScore(member.rating, scale)}</Text>
+                <Text style={styles.memberScore}>{formatRating(member.rating, scale)}</Text>
               ) : (
                 <Ionicons name={statusIcon(member.status)} size={13} color={colors.zinc500} />
               )}
@@ -426,8 +422,9 @@ const useStyles = themedStyles(colors => ({
   voteTrack: { height: 10, borderRadius: radii.full, overflow: 'hidden', backgroundColor: colors.zinc800 },
   voteBar: { flexDirection: 'row', height: 10, gap: 2 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 8, height: 8, borderRadius: radii.full },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendCount: { fontWeight: '800', color: colors.foreground },
   legendLabel: { ...typography.small, color: colors.zinc400 },
   runnerUp: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   runnerUpLabel: { ...typography.small, color: colors.zinc400, flex: 1 },

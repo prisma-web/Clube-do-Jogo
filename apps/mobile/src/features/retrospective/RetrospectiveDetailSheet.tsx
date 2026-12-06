@@ -1,8 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
+import { SheetScrollView } from '@/components/Sheet';
 import {
+  formatRating,
   formatMonth,
   gameCoverUrl,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
@@ -12,6 +15,7 @@ import {
   type RetrospectiveAffinity,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameInfoButton } from '@/components/GameCoverImage';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
   affinityContextNote,
@@ -40,7 +44,7 @@ export function RetrospectiveDetailView({ detail, scale, onOpenMonth, onCompare 
 }) {
   const styles = useStyles();
   return (
-    <ScrollView
+    <SheetScrollView
       style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator
@@ -53,7 +57,7 @@ export function RetrospectiveDetailView({ detail, scale, onOpenMonth, onCompare 
       ) : (
         <AffinityDetail detail={detail} scale={scale} onOpenMonth={onOpenMonth} onCompare={onCompare} />
       )}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 
@@ -71,6 +75,7 @@ function KpiDetail({ kpi, onOpenMonth }: { kpi: RetrospectiveKpi; onOpenMonth: (
             key={`${entry.month}-${entry.gameTitle}`}
             index={index}
             month={entry.month}
+            gameId={entry.gameId}
             title={entry.gameTitle}
             coverUrl={entry.coverUrl}
             onPress={() => onOpenMonth(entry.month)}
@@ -138,10 +143,11 @@ function AffinityDetail({ detail, scale, onOpenMonth, onCompare }: {
           key={`${game.month}-${game.gameId}`}
           index={index}
           month={game.month}
+          gameId={game.gameId}
           title={game.gameTitle}
           coverUrl={game.coverUrl}
           onPress={() => onOpenMonth(game.month)}
-          subtitle={`${leftName} ${formatScore(game.leftRating, scale)} · ${rightName} ${formatScore(game.rightRating, scale)}`}
+          subtitle={`${leftName} ${formatRating(game.leftRating, scale)} · ${rightName} ${formatRating(game.rightRating, scale)}`}
           trailing={<Text style={[styles.metric, game.absDelta === 0 && styles.metricEven]}>{game.delta === 0 ? 'Igual' : formatSignedScore(game.delta, scale)}</Text>}
         />
       ))}
@@ -149,8 +155,9 @@ function AffinityDetail({ detail, scale, onOpenMonth, onCompare }: {
   );
 }
 
-function GameRow({ index, month, title, coverUrl, subtitle, trailing, onPress }: {
+function GameRow({ index, month, gameId, title, coverUrl, subtitle, trailing, onPress }: {
   index: number;
+  gameId?: string;
   month: string;
   title: string;
   coverUrl: string | null;
@@ -163,22 +170,24 @@ function GameRow({ index, month, title, coverUrl, subtitle, trailing, onPress }:
   const entering = useStaggeredEntrance(index);
   const monthLabel = formatMonth(month, { includeYear: false });
   return (
-    <AnimatedPressable
-      entering={entering}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${monthLabel}${subtitle ? `. ${subtitle}` : ''}. Abrir o ciclo`}
-      style={styles.row}
-    >
-      <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
-      <View style={styles.rowText}>
-        <Text style={styles.rowKicker}>{monthLabel}</Text>
-        <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={styles.muted} numberOfLines={1}>{subtitle}</Text> : null}
-      </View>
-      {trailing}
-      <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-    </AnimatedPressable>
+    <Animated.View entering={entering} style={styles.row}>
+      <AnimatedPressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${monthLabel}${subtitle ? `. ${subtitle}` : ''}. Abrir o ciclo`}
+        style={styles.rowPress}
+      >
+        <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
+        <View style={styles.rowText}>
+          <Text style={styles.rowKicker}>{monthLabel}</Text>
+          <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={styles.muted} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        {trailing}
+        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+      </AnimatedPressable>
+      {gameId ? <GameInfoButton game={{ id: gameId, title }} /> : null}
+    </Animated.View>
   );
 }
 
@@ -200,7 +209,8 @@ const useStyles = themedStyles(colors => ({
   compareButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: 44, borderRadius: radii.full, backgroundColor: colors.violet600, paddingHorizontal: spacing.md },
   compareLabel: { ...typography.small, fontWeight: '800', color: colors.primaryOn },
   pressed: { opacity: 0.8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 56, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.sm },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowText: { flex: 1, gap: 2 },
   rowKicker: { ...typography.tiny, color: colors.violet300 },
   rowTitle: { ...typography.h3, color: colors.foreground },

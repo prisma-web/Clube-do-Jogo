@@ -1,0 +1,73 @@
+import { CalendarDays, NotebookPen, Vote } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export function BrandMark({ className = "size-16" }: { className?: string }) {
+  return <img src="/brand/logo.svg" alt="" draggable={false} className={cn("inline-block shrink-0", className)} />;
+}
+
+const features = [
+  { Icon: Vote, title: "Votem no próximo jogo", text: "A cada ciclo o clube escolhe um jogo e joga junto." },
+  { Icon: CalendarDays, title: "Marquem os encontros", text: "Datas, lugar e quem vai, no mesmo lugar da conversa." },
+  { Icon: NotebookPen, title: "Guardem o diário", text: "Notas, resenhas, listas e os favoritos de cada um." },
+] as const;
+
+function Showcase() {
+  return (
+    <aside className="relative isolate m-3 hidden overflow-hidden rounded-[calc(var(--r-card)+10px)] bg-bg-2 min-[900px]:flex min-[900px]:flex-col min-[900px]:justify-between min-[900px]:p-12">
+      <div aria-hidden className="theme-pattern absolute inset-0 -z-10" />
+      <div className="flex items-center gap-3">
+        <BrandMark className="size-10" />
+        <span className="font-display text-title3 text-label">Clube do Jogo</span>
+      </div>
+      <div className="my-auto max-w-md">
+        <p className="font-display text-[2.75rem] font-bold leading-[1.05] tracking-[var(--display-tracking)] text-label">
+          Um jogo por ciclo.
+          <br />
+          <span className="text-accent-text">Muitas histórias</span> para compartilhar.
+        </p>
+        <ul className="mt-10 space-y-6">
+          {features.map(({ Icon, title, text }) => (
+            <li key={title} className="flex gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-[calc(var(--r-control)+2px)] bg-accent-soft text-accent-text">
+                <Icon aria-hidden className="size-5" />
+              </span>
+              <span className="pt-0.5">
+                <span className="block text-headline text-label">{title}</span>
+                <span className="block text-subhead text-label-2">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  );
+}
+
+export function AuthFrame({
+  title,
+  subtitle,
+  children,
+  footer,
+}: {
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  return (
+    <main className="relative isolate min-h-svh overflow-hidden bg-bg text-label min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.05fr)_minmax(28rem,1fr)]">
+      <Showcase />
+      <div className="relative flex min-h-svh flex-col items-center justify-center px-5 py-[max(2.5rem,env(safe-area-inset-top))]">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex flex-col items-center text-center">
+            <BrandMark className="size-[4.5rem] min-[900px]:hidden" />
+            <h1 className="font-display mt-5 text-large-title text-label min-[900px]:mt-0">{title}</h1>
+            {subtitle && <p className="mt-2 max-w-xs text-body text-label-2">{subtitle}</p>}
+          </div>
+          {children}
+          {footer && <div className="mt-8 flex flex-col items-center gap-1 text-center">{footer}</div>}
+        </div>
+      </div>
+    </main>
+  );
+}

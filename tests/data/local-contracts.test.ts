@@ -17,7 +17,9 @@ type DataClient = {
   setVote(input: { userId: string; isDemo: boolean; month: string; historical?: boolean; gameId: string; choice: 'would_play' | 'neutral' | 'would_not_play' | null; reason?: 'other'; reasonText?: string }): Promise<void>;
   setProgress(input: { userId: string; isDemo: boolean; gameId: string; status: 'started' | 'finished' }): Promise<void>;
 };
-type DataModule = { createDataClient(options: { supabase: SupabaseClient }): DataClient; DataError: new (...args: never[]) => Error };
+type DataModule = { createDataClient(options: { supabase: SupabaseClient; clubId?: string | null }): DataClient; DataError: new (...args: never[]) => Error };
+
+const LEGACY_CLUB = '00000000-0000-4000-8000-000000000001';
 
 const fixtureGameIds = [
   '00000000-0000-4000-a000-000000000001',
@@ -153,7 +155,7 @@ let dataModule: DataModule | undefined;
 
 async function realDataClient(supabase: SupabaseClient): Promise<DataClient> {
   dataModule ||= await import('@clube-do-jogo/data') as unknown as DataModule;
-  return dataModule.createDataClient({ supabase });
+  return dataModule.createDataClient({ supabase, clubId: LEGACY_CLUB });
 }
 
 async function signIn(configValue: LocalConfig, fixture: FixtureUser, scope: string): Promise<Account> {
@@ -268,17 +270,17 @@ test('conta autenticada lê perfis, jogos, ciclos e voto do mês 10', { skip: co
   const gameRows = noError(await member.client.from('games').select('id,title').in('id', [...fixtureGameIds]), 'leitura dos jogos');
   assert.deepEqual(new Set(gameRows.map(row => row.id)), new Set(fixtureGameIds));
 
-  const cycles = noError(await member.client.from('club_months').select('month,game_id,status').in('month', [...fixtureCycleMonths]), 'leitura dos ciclos');
+  const cycles = noError(await member.client.from('club_cycles').select('month,game_id,status').eq('club_id', LEGACY_CLUB).in('month', [...fixtureCycleMonths]), 'leitura dos ciclos');
   const cycleByMonth = new Map(cycles.map(row => [row.month, row]));
   assert.equal(cycleByMonth.get('2026-08')?.status, 'closed');
   assert.equal(cycleByMonth.get('2026-08')?.game_id, fixtureGameIds[2]);
   assert.equal(cycleByMonth.get('2026-09')?.status, 'active');
   assert.equal(cycleByMonth.get('2026-09')?.game_id, fixtureGameIds[0]);
 
-  const seededVote = noError(await member.client.from('votes').select('user_id,game_id,vote_month,choice').eq('vote_month', '2026-10').eq('game_id', fixtureGameIds[1]), 'leitura dos votos de outubro');
+  const seededVote = noError(await member.client.from('votes').select('user_id,game_id,vote_month,choice').eq('club_id', LEGACY_CLUB).eq('vote_month', '2026-10').eq('game_id', fixtureGameIds[1]), 'leitura dos votos de outubro');
   assert.ok(seededVote.some(row => row.user_id === other.id && row.choice === 'would_play'));
-  const roles = noError(await member.client.from('user_roles').select('user_id,role').eq('user_id', admin.id).maybeSingle(), 'leitura do papel admin');
-  assert.equal(roles?.role, 'admin');
+  const roles = noError(await member.client.from('club_memberships').select('user_id,role').eq('club_id', LEGACY_CLUB).eq('user_id', admin.id).maybeSingle(), 'leitura do cargo admin no clube');
+  assert.ok(roles?.role === 'admin' || roles?.role === 'owner');
 
   const dataClient = await realDataClient(member.client);
   const cycleState = await dataClient.readCycles(false);
@@ -308,6 +310,7 @@ test('voto permite primeiro, troca e remoção e rejeita outro mês', { skip: co
   rejected(await member.client.from('votes').update({ reason: 'other' }).eq('user_id', member.id).eq('game_id', testGameId).eq('vote_month', testVoteMonth), 'voto neutro com motivo');
 
   const otherMonth = await member.client.from('votes').insert({
+    club_id: LEGACY_CLUB,
     user_id: member.id,
     game_id: testGameId,
     vote_month: previousMonth(testVoteMonth),
@@ -326,12 +329,12 @@ test('voto permite primeiro, troca e remoção e rejeita outro mês', { skip: co
   assert.equal(removed, null);
 });
 
-test('upsert do web troca voto existente e não move nem transfere o voto', { skip: config ? false : localSkip, concurrency: false }, async () => {
+test('upsert por clube troca voto existente e não move nem transfere o voto', { skip: config ? false : localSkip, concurrency: false }, async () => {
   const { accounts: current } = await readyOwnData();
   const { member } = current;
   const upsertVote = (voteMonth: string, choice: 'would_play' | 'neutral' | 'would_not_play') => member.client.from('votes').upsert(
-    { user_id: member.id, game_id: testGameId, vote_month: voteMonth, choice, reason: null, reason_text: null },
-    { onConflict: 'user_id,game_id,vote_month' },
+    { club_id: LEGACY_CLUB, user_id: member.id, game_id: testGameId, vote_month: voteMonth, choice, reason: null, reason_text: null },
+    { onConflict: 'club_id,user_id,game_id,vote_month' },
   );
 
   try {
@@ -417,6 +420,7 @@ test('RLS limita escrita à conta e oculta notas alheias', { skip: config ? fals
   assert.equal(unchanged.rating, null);
 
   rejected(await other.client.from('votes').insert({
+    club_id: LEGACY_CLUB,
     user_id: member.id,
     game_id: testGameId,
     vote_month: testVoteMonth,

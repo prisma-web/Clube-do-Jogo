@@ -1,5 +1,5 @@
 import type { Game } from './types';
-import { isThemeId, type ThemeId } from './themes';
+import { resolveTheme, type ThemeId } from './themes';
 
 export type RewardKind = 'theme';
 export type RewardEligibility = 'finished' | 'all_members';
@@ -36,7 +36,7 @@ export function isRewardEligibility(value: unknown): value is RewardEligibility 
 export function themeIdFromReward(
   reward: Pick<ClubReward, 'kind' | 'theme_id'> | null | undefined,
 ): ThemeId | null {
-  return reward?.kind === 'theme' && isThemeId(reward.theme_id) ? reward.theme_id : null;
+  return reward?.kind === 'theme' ? resolveTheme(reward.theme_id) : null;
 }
 
 export function unlockedThemeIds(grants: readonly RewardGrant[]): ThemeId[] {

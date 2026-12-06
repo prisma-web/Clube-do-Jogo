@@ -1,0 +1,121 @@
+import type {
+  CommunityHome,
+  CommunityList,
+  CommunityPerson,
+  ExploreFriends,
+  ExploreHome,
+  ExplorePage,
+  ExploreSearch,
+  StaffPost,
+} from '@clube-do-jogo/domain';
+import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
+import { readApiJson, type ApiTransport } from './api';
+import { apiRoutes } from './api-contracts';
+import { DataError, withDataErrors } from './errors';
+import type { DataSupabaseClient, Json } from './supabase';
+
+export type ListSort = 'recent' | 'size';
+export type PeopleSort = 'active' | 'name' | 'suggested';
+
+export interface ListSearch {
+  search?: string;
+  genre?: number;
+  platform?: number;
+  yearFrom?: number;
+  yearTo?: number;
+  sort?: ListSort;
+  offset?: number;
+  limit?: number;
+}
+
+export interface PeopleSearch {
+  search?: string;
+  sort?: PeopleSort;
+  offset?: number;
+  limit?: number;
+}
+
+const answer = <T>({ data, error }: { data: Json | null; error: unknown }): T => {
+  if (error) throw error;
+  return data as unknown as T;
+};
+
+const page = <T>({ items, has_more }: { items: T[]; has_more: boolean }): ExplorePage<T> => ({ items, hasMore: has_more });
+
+export async function searchLists(supabase: DataSupabaseClient, query: ListSearch = {}): Promise<ExplorePage<CommunityList>> {
+  return page(answer(await supabase.rpc('search_lists', {
+    search: query.search,
+    genre_patterns: query.genre === undefined ? undefined : genreFilters[query.genre]?.map(name => `%${name}%`) ?? [],
+    platform_patterns: query.platform === undefined ? undefined : platformCatalog.find(({ id }) => id === query.platform)?.aliases ?? [],
+    year_from: query.yearFrom,
+    year_to: query.yearTo,
+    sort: query.sort,
+    page_offset: query.offset,
+    page_size: query.limit,
+  })));
+}
+
+export async function searchPeople(supabase: DataSupabaseClient, query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
+  return page(answer(await supabase.rpc('search_people', {
+    search: query.search,
+    sort: query.sort,
+    page_offset: query.offset,
+    page_size: query.limit,
+  })));
+}
+
+export async function readCommunityHome(supabase: DataSupabaseClient): Promise<CommunityHome> {
+  return answer(await supabase.rpc('explore_home'));
+}
+
+export class ExploreDataClient {
+  private readonly supabase: DataSupabaseClient | null;
+  private readonly api: ApiTransport | null;
+
+  constructor(supabase: DataSupabaseClient | null, api: ApiTransport | null) {
+    this.supabase = supabase;
+    this.api = api;
+  }
+
+  private read<T>(operation: string, message: string, task: (supabase: DataSupabaseClient) => Promise<T>): Promise<T> {
+    return withDataErrors(operation, message, async () => {
+      if (!this.supabase) throw new DataError(operation, 'Configure o Supabase para explorar a comunidade.');
+      return task(this.supabase);
+    });
+  }
+
+  private request<T>(operation: string, message: string, path: string): Promise<T> {
+    return withDataErrors(operation, message, async () => {
+      if (!this.api) throw new DataError(operation, 'Configure a URL da API para explorar jogos.');
+      return readApiJson<T>(this.api, path);
+    });
+  }
+
+  readHome(): Promise<ExploreHome> {
+    return this.request('ler início público', 'Não foi possível carregar o Início.', apiRoutes.exploreHome.path);
+  }
+
+  searchAll(query: string): Promise<ExploreSearch> {
+    return this.request('buscar em tudo', 'Não foi possível buscar agora.', apiRoutes.searchAll.path({ q: query }));
+  }
+
+  readFriends(): Promise<ExploreFriends> {
+    return this.read('ler amigos', 'Não foi possível carregar o que seus amigos jogam.', async supabase => answer(await supabase.rpc('explore_friends')));
+  }
+
+  searchLists(query: ListSearch = {}): Promise<ExplorePage<CommunityList>> {
+    return this.read('buscar listas', 'Não foi possível carregar as listas.', supabase => searchLists(supabase, query));
+  }
+
+  searchPeople(query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
+    return this.read('buscar pessoas', 'Não foi possível carregar as pessoas.', supabase => searchPeople(supabase, query));
+  }
+
+  readStaffPost(postId: string): Promise<StaffPost | null> {
+    return this.read('ler novidade da equipe', 'Não foi possível carregar o texto.', async supabase => {
+      const { data, error } = await supabase.from('staff_posts').select('*').eq('id', postId).maybeSingle();
+      if (error) throw error;
+      return data;
+    });
+  }
+}

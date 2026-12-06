@@ -1,0 +1,51 @@
+"use client";
+
+import { useApp } from "@/components/app-provider";
+import { TabBar } from "@/components/ui/segmented";
+import { TabPanel } from "@/components/ui/tab-swipe";
+import { useTabParam } from "@/components/ui/use-tab-param";
+import { ClubStrip } from "./club-strip";
+import { EveryoneFeed } from "./everyone-feed";
+import { FriendsFeed } from "./friends-feed";
+import { PendingVotesCard } from "./pending-votes-card";
+
+const TABS = ["todos", "amigos"] as const;
+
+export function HomeScreen() {
+  const { user } = useApp();
+  const [tab, setTab] = useTabParam("ver", TABS, "todos");
+  if (!user)
+    return (
+      <div className="mx-auto w-full max-w-5xl">
+        <h1 className="sr-only">Início</h1>
+        <EveryoneFeed />
+      </div>
+    );
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-4">
+      <h1 className="sr-only">Início</h1>
+      <TabBar
+        id="inicio"
+        label="De quem"
+        value={tab}
+        onChange={setTab}
+        className="flex w-full sm:max-w-sm"
+        options={[
+          { value: "todos", label: "Todos" },
+          { value: "amigos", label: "Amigos" },
+        ]}
+      />
+      <TabPanel id="inicio" tabs={TABS} value={tab} className="min-h-[60svh]">
+        {tab === "todos" ? (
+          <div className="space-y-4">
+            <ClubStrip />
+            <PendingVotesCard />
+            <EveryoneFeed />
+          </div>
+        ) : (
+          <FriendsFeed />
+        )}
+      </TabPanel>
+    </div>
+  );
+}

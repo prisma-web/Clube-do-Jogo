@@ -26,17 +26,26 @@ export interface ThemeDecorShadows {
   readonly dialog: string;
 }
 
+export interface ThemeDecorRim {
+  readonly width: number;
+  readonly color: string;
+}
+
+export interface ThemeDecorOutline {
+  readonly width: number;
+  readonly style: 'solid' | 'dashed';
+}
+
 export interface ThemeDecor {
+  readonly square: boolean;
+  readonly rim: ThemeDecorRim | null;
+  readonly outline: ThemeDecorOutline;
   readonly ink: string;
   readonly onInk: string;
   readonly panel: string;
   readonly panelDeep: string;
   readonly ownedPanel: string;
   readonly line: string;
-  readonly accentWidth: number;
-  readonly dialogAccentWidth: number;
-  readonly medals: readonly [string, string, string];
-  readonly medalEdge: string;
   readonly shadows: ThemeDecorShadows;
 }
 
@@ -55,26 +64,29 @@ function inkShadow(offset: number, alpha: number): string {
   return `${offset}px ${offset}px 0 rgba(75, 65, 61, ${alpha / 100})`;
 }
 
+function stepShadow(offset: number, alpha: number): string {
+  return `0px ${offset}px 0px rgba(142, 112, 66, ${alpha / 100})`;
+}
+
 export const themeShapes: Record<ThemeId, ThemeShape> = {
   original: standardShape,
-  zelda: standardShape,
-  nier: {
+  deluxe: standardShape,
+  'retro-tech': {
     font: 'mono',
     corners: { from: 12, radius: 2 },
     button: { letterSpacingEm: 0.045 },
     tab: { fontSize: 10, letterSpacingEm: 0.012 },
     title: { fontSize: 24, letterSpacingEm: -0.025 },
     decor: {
+      square: true,
+      rim: null,
+      outline: { width: 1, style: 'solid' },
       ink: '#4b413d',
       onInk: '#e3deca',
       panel: '#d8d2bc',
       panelDeep: '#c9c3ad',
       ownedPanel: '#bfc1aa',
       line: 'rgba(75, 65, 61, 0.42)',
-      accentWidth: 4,
-      dialogAccentWidth: 5,
-      medals: ['#4b413d', '#70665e', '#805746'],
-      medalEdge: '#c7c1aa',
       shadows: {
         card: inkShadow(5, 16),
         control: inkShadow(3, 18),
@@ -85,42 +97,32 @@ export const themeShapes: Record<ThemeId, ThemeShape> = {
       },
     },
   },
-  crossing: standardShape,
-  ori: standardShape,
+  'peaceful-island': {
+    font: 'sans',
+    corners: { from: 20, radius: 28 },
+    button: null,
+    tab: null,
+    title: null,
+    decor: {
+      square: false,
+      rim: { width: 3, color: '#ffffff' },
+      outline: { width: 2, style: 'dashed' },
+      ink: '#f7d154',
+      onInk: '#4a3726',
+      panel: '#fff8e7',
+      panelDeep: '#f5e9c8',
+      ownedPanel: '#e6f2d2',
+      line: '#9c7650',
+      shadows: {
+        card: stepShadow(4, 22),
+        control: stepShadow(3, 26),
+        chip: stepShadow(2, 22),
+        cover: stepShadow(3, 24),
+        hero: stepShadow(5, 22),
+        dialog: stepShadow(6, 20),
+      },
+    },
+  },
+  'luminous-grove': standardShape,
   'cosmic-campfire': standardShape,
 };
-
-const webRoundedClasses: readonly (readonly [string, number])[] = [
-  ['.rounded-3xl', 24], ['.rounded-2xl', 16], ['.rounded-xl', 12],
-  ['.rounded-\\[30px\\]', 30], ['.rounded-\\[32px\\]', 32], ['.rounded-\\[28px\\]', 28],
-];
-
-const webFontFamilies: Record<ThemeFont, string | null> = {
-  sans: null,
-  mono: 'var(--font-geist-mono), monospace',
-};
-
-function cssEm(value: number): string {
-  return `${String(value).replace(/^0\./, '.')}em`;
-}
-
-export function renderThemeShapeCss(themeId: ThemeId): string[] {
-  const shape = themeShapes[themeId];
-  const root = `:root[data-theme='${themeId}']`;
-  const rules: string[] = [];
-  if (shape.corners) {
-    const { from, radius } = shape.corners;
-    const classes = webRoundedClasses.filter(([, px]) => px >= from).map(([selector]) => selector);
-    rules.push(`${root} :where(${classes.join(', ')}) { border-radius: ${radius}px !important; }`);
-  }
-  const family = webFontFamilies[shape.font];
-  if (family) rules.push(`${root} body { font-family: ${family}; }`);
-  if (shape.button) {
-    rules.push(`${root} :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: ${cssEm(shape.button.letterSpacingEm)}; }`);
-  }
-  if (shape.tab) {
-    const size = shape.tab.fontSize === undefined ? '' : ` font-size: ${shape.tab.fontSize}px !important;`;
-    rules.push(`${root} [role='tab'] {${size} text-transform: uppercase; letter-spacing: ${cssEm(shape.tab.letterSpacingEm)}; }`);
-  }
-  return rules;
-}

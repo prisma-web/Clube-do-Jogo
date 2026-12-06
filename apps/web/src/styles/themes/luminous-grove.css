@@ -1,0 +1,130 @@
+:root[data-theme='luminous-grove'] {
+  --bg: #030a16;
+  --bg-2: #061e33;
+  --bg-3: #0d2b43;
+  --bg-raised: #09263d;
+  --label: #e8fbff;
+  --accent: #40c9e3;
+  --accent-fg: #03111e;
+  --accent-text: #b7f3fb;
+  --label-2: color-mix(in srgb, var(--label) 76%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 62%, transparent);
+  --fill: color-mix(in srgb, var(--label) 21%, transparent);
+  --fill-2: color-mix(in srgb, var(--label) 16%, transparent);
+  --fill-3: color-mix(in srgb, var(--label) 12%, transparent);
+  --fill-4: color-mix(in srgb, var(--label) 8%, transparent);
+  --separator: color-mix(in srgb, var(--label) 17%, transparent);
+  --theme-font-display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --display-tracking: 0;
+  --r-control: 14px;
+  --r-card: 22px;
+  --r-sheet: 28px;
+
+  --spirit: #8fe9ff;
+  --spirit-core: #e6fbff;
+  --surface-card: linear-gradient(180deg, rgb(40 124 160 / 27%), transparent) 0 0 / 100% 72px no-repeat, rgb(7 33 55 / 84%);
+  --button-fill: radial-gradient(ellipse 72% 130% at 50% 36%, #c2f2ff, #62d0f7 46%, #2b9fe2) #62d0f7;
+  --button-ink: #03192c;
+  --button-soft-shadow: inset 0 1px 1px rgb(190 244 255 / 24%), 0 0 0 1px rgb(120 225 250 / 12%);
+  --button-shadow: inset 0 1px 1px rgb(255 255 255 / 80%), 0 0 0 1px rgb(120 225 250 / 35%), 0 0 18px rgb(56 182 240 / 48%);
+  --choice-shadow: inset 0 0 0 1px rgb(137 224 240 / 12%);
+  --choice-on-edge: 1px;
+  --medal-1: radial-gradient(circle at 34% 26%, #ffffff, #bff7ff 30%, #4cc4de 68%, #1a6f90);
+  --medal-1-ink: #042035;
+  --medal-2: radial-gradient(circle at 34% 26%, #eef5ff, #a5c0ee 46%, #5f7bb5);
+  --medal-2-ink: #07162e;
+  --medal-3: radial-gradient(circle at 34% 26%, #e6e2ff, #a397ea 46%, #5c50a8);
+  --medal-3-ink: #100c2d;
+  --medal-rest: rgb(13 49 72 / 80%);
+  --medal-rest-ink: #bff7ff;
+  --medal-radius: 52% 48% 55% 45% / 43% 57% 46% 54%;
+  --medal-shadow: inset 0 1px rgb(255 255 255 / 60%), 0 0 16px rgb(85 221 244 / 34%);
+  --theme-shadow: var(--card-shadow);
+  --card-shadow: inset 0 1px rgb(190 244 255 / 11%), 0 0 0 1px rgb(110 208 236 / 15%);
+  --theme-pattern: none;
+  --theme-pattern-size: cover;
+  --theme-pattern-opacity: 1;
+  --theme-ambient: none;
+  --glass-bg: var(--bg-raised);
+  --glass-bg-strong: var(--bg-raised);
+  --glass-blur: none;
+}
+:root[data-theme='luminous-grove'] .theme-pattern {
+  background-color: #030a16;
+  background-image:
+    radial-gradient(60vmax 40vmax at 50% 100%, rgb(64 190 235 / 9%), transparent 70%),
+    linear-gradient(180deg, rgb(1 7 16 / 52%), rgb(1 8 18 / 60%) 50%, rgb(2 9 20 / 80%)),
+    url('/themes/luminous-grove/forest-mobile.webp');
+  background-position: center, center, center bottom;
+  background-repeat: no-repeat;
+  background-size: auto, auto, cover;
+  opacity: 1;
+}
+@media (min-width: 720px) {
+  :root[data-theme='luminous-grove'] .theme-pattern {
+    background-image:
+      radial-gradient(60vmax 40vmax at 50% 100%, rgb(64 190 235 / 9%), transparent 70%),
+      linear-gradient(180deg, rgb(1 7 16 / 48%), rgb(1 8 18 / 56%) 50%, rgb(2 9 20 / 78%)),
+      url('/themes/luminous-grove/forest-desktop.webp');
+  }
+}
+:root[data-theme='luminous-grove'] .theme-effects { display: block; }
+:root[data-theme='luminous-grove'] .theme-ambient { display: none; }
+.grove-firefly {
+  position: absolute;
+  width: calc(var(--firefly) * 7);
+  height: calc(var(--firefly) * 7);
+  border-radius: 50%;
+  background: radial-gradient(circle, #f2fdff 0 7%, rgb(150 234 255 / 85%) 11%, rgb(64 190 240 / 30%) 26%, rgb(64 190 240 / 8%) 44%, transparent 70%);
+  animation: grove-drift 16s steps(80) infinite;
+}
+.grove-firefly:nth-child(3n + 2) { animation-name: grove-drift-left; animation-duration: 20s; animation-timing-function: steps(100); animation-delay: -7s; }
+.grove-firefly:nth-child(3n) { animation-duration: 24s; animation-timing-function: steps(120); animation-delay: -13s; }
+@keyframes grove-drift {
+  0%, 100% { opacity: .25; transform: translate3d(0, 10px, 0); }
+  25% { opacity: .95; transform: translate3d(18px, -14px, 0); }
+  50% { opacity: .45; transform: translate3d(-8px, -30px, 0); }
+  75% { opacity: .9; transform: translate3d(12px, -40px, 0); }
+}
+@keyframes grove-drift-left {
+  0%, 100% { opacity: .3; transform: translate3d(0, 8px, 0); }
+  25% { opacity: .9; transform: translate3d(-16px, -12px, 0); }
+  50% { opacity: .4; transform: translate3d(10px, -28px, 0); }
+  75% { opacity: .95; transform: translate3d(-14px, -42px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='luminous-grove'] .grove-firefly { animation: none !important; opacity: .7; }
+}
+:root[data-theme='luminous-grove'][data-reduce-motion='true'] .grove-firefly { animation: none !important; opacity: .7; }
+
+:root[data-theme='luminous-grove'] .theme-logo {
+  border-radius: 48% 52% 46% 54% / 55% 44% 56% 45% !important;
+  background: var(--spirit);
+  color: #04243a;
+  box-shadow: none;
+}
+:root[data-theme='luminous-grove'] :where(h1, h2) {
+  font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: .005em;
+}
+:root[data-theme='luminous-grove'] main :where(article, section[class*='border']) {
+  border-color: rgb(151 230 245 / 13%) !important;
+  background: var(--surface-card) !important;
+  box-shadow: var(--theme-shadow) !important;
+}
+
+:root[data-theme='luminous-grove'] .rating-star { color: var(--spirit); }
+:root[data-theme='luminous-grove'] .list-title { color: #9fe6f2; }
+
+:root[data-theme='luminous-grove'] .shell-topbar {
+  background: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 -1px 0 rgb(151 230 245 / 10%);
+}
+:root[data-theme='luminous-grove'] .shell-tab-indicator {
+  background: radial-gradient(closest-side, rgb(143 233 255 / 30%), rgb(64 190 240 / 12%) 55%, transparent);
+}
+:root[data-theme='luminous-grove'] .shell-tabbar a[aria-current='page'] { color: var(--spirit-core); }
+:root[data-theme='luminous-grove'] .shell-nav-indicator { background: rgb(64 190 240 / 16%); }

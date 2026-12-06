@@ -105,8 +105,8 @@ test('preference scopes separate accounts and demo from one another', () => {
   assert.notEqual(member, other);
   assert.notEqual(member, demo);
   assert.notEqual(mobilePreferencesStorageKey(null, false, 1), mobilePreferencesStorageKey(null, false, 2));
-  assert.deepEqual(normalizeMobilePreferences({ themeId: 'locked', reduceMotion: true, ratingScale: 7 }), {
-    themeId: 'original', reduceMotion: true, audioEnabled: false, ratingScale: 10,
+  assert.deepEqual(normalizeMobilePreferences({ themeId: 'locked', reduceMotion: true }), {
+    themeId: 'original', reduceMotion: true, audioEnabled: false,
   });
 });
 
@@ -145,4 +145,42 @@ test('logging out resolves a fresh anonymous key, never the previous account key
   const loggedOut = resolvePersistentStateKey('clube-do-jogo:mobile:library-playable', true, null, false, 2);
   assert.notEqual(loggedIn, loggedOut);
   assert.equal(loggedOut, 'clube-do-jogo:mobile:library-playable/account/anonymous-2');
+});
+
+test('a persisted tab is not hydrated until storage answers, so the screen can wait instead of painting the default', async () => {
+  const storage = new FakeStorage();
+  const store = createPersistentStateStore('clube-do-jogo:mobile:diary-tab', 'diario', { storage });
+  assert.equal(store.getStatus().hydrated, false);
+  store.hydrate();
+  assert.equal(store.getStatus().hydrated, false);
+  storage.reads.get('clube-do-jogo:mobile:diary-tab')!.resolve(JSON.stringify('listas'));
+  await flush();
+  assert.equal(store.getStatus().hydrated, true);
+  assert.equal(store.get(), 'listas');
+});
+
+test('an empty or unreadable storage still hydrates, with the default value', async () => {
+  const storage = new FakeStorage();
+  const empty = createPersistentStateStore('tab/empty', 'diario', { storage });
+  empty.hydrate();
+  storage.reads.get('tab/empty')!.resolve(null);
+  await flush();
+  assert.deepEqual([empty.getStatus().hydrated, empty.get()], [true, 'diario']);
+
+  const broken = createPersistentStateStore('tab/broken', 'diario', { storage });
+  broken.hydrate();
+  storage.reads.get('tab/broken')!.reject(new Error('storage indisponível'));
+  await flush();
+  assert.deepEqual([broken.getStatus().hydrated, broken.get()], [true, 'diario']);
+});
+
+test('choosing a tab before storage answers counts as hydrated and keeps the choice', async () => {
+  const storage = new FakeStorage();
+  const store = createPersistentStateStore('tab/early', 'diario', { storage });
+  store.hydrate();
+  store.set('favoritos');
+  assert.equal(store.getStatus().hydrated, true);
+  storage.reads.get('tab/early')!.resolve(JSON.stringify('listas'));
+  await flush();
+  assert.equal(store.get(), 'favoritos');
 });

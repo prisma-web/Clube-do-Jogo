@@ -5,7 +5,8 @@ import { buildClubShelf, monthClosingLabels } from '@clube-do-jogo/domain';
 import { Screen } from '@/components/Screen';
 import { EmptyState, ErrorState, LoadingState } from '@/components/StateViews';
 import { ClubShelf, MonthBackCover, MonthStory } from '@/features/month-closing';
-import { useClubCycles, useMonthClosing } from '@/state/month-closing-queries';
+import { useClubCycles } from '@/state/club-queries';
+import { useMonthClosing } from '@/state/month-closing-queries';
 import { spacing, themedStyles, typography } from '@/theme';
 
 export default function ClubShelfScreen() {
@@ -13,7 +14,7 @@ export default function ClubShelfScreen() {
   const router = useRouter();
   const { mes } = useLocalSearchParams<{ mes?: string }>();
   const cyclesQuery = useClubCycles();
-  const boxes = useMemo(() => buildClubShelf(cyclesQuery.data ?? []), [cyclesQuery.data]);
+  const boxes = useMemo(() => buildClubShelf(cyclesQuery.data?.cycles ?? []), [cyclesQuery.data]);
   const closedMonths = boxes.filter(box => box.closed && box.game).map(box => box.month);
   const month = mes && closedMonths.includes(mes) ? mes : closedMonths[closedMonths.length - 1] ?? null;
   const closingQuery = useMonthClosing(month);

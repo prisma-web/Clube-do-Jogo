@@ -1,6 +1,13 @@
 import type { Game, RankingFormula, RankingItem, VoteChoice, VoteParticipant } from './types';
+import type { RetrospectiveVoteEra } from './retrospective';
 
 export const voteChoices: readonly VoteChoice[] = ['would_not_play', 'neutral', 'would_play'];
+
+export const voteChoicesByEra: Readonly<Record<RetrospectiveVoteEra, readonly VoteChoice[]>> = {
+  legacy: ['would_play'],
+  binary: voteChoices.filter(choice => choice !== 'neutral'),
+  ternary: voteChoices,
+};
 
 export function isVoteChoice(value: unknown): value is VoteChoice {
   return voteChoices.includes(value as VoteChoice);
@@ -35,8 +42,8 @@ export function moveParticipant(
   return next;
 }
 
-export function legacyPlaytimePoints(hours: number): number {
-  if (hours < 8) return 1;
+export function legacyPlaytimePoints(hours: number | null): number {
+  if (hours === null || Number.isNaN(hours) || hours < 8) return 1;
   if (hours <= 15) return 3;
   if (hours <= 20) return 2;
   return 1;

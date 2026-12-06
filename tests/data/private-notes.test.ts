@@ -186,24 +186,33 @@ function localNote(userId: string, gameId: string, overrides: Partial<LocalNote>
   };
 }
 
-test('comentários constroem threads, perfis e reações pelo ciclo filtrado', async () => {
+const CLUB = '00000000-0000-4000-8000-0000000000c1';
+const OTHER_CLUB = '00000000-0000-4000-8000-0000000000c2';
+
+test('comentários constroem threads, perfis e reações pelo ciclo e clube filtrados', async () => {
   const member = 'member';
   const fake = fakeSupabase(member, {
     club_comments: [
-      { id: 'root', user_id: member, game_id: 'game-1', club_month: '2026-09', parent_id: null, body: 'raiz', created_at: '2026-09-10T10:00:00.000Z', updated_at: '2026-09-10T10:00:00.000Z' },
-      { id: 'reply', user_id: 'other', game_id: 'game-1', club_month: '2026-09', parent_id: 'root', body: 'resposta', created_at: '2026-09-10T11:00:00.000Z', updated_at: '2026-09-10T11:00:00.000Z' },
-      { id: 'wrong-month', user_id: 'other', game_id: 'game-1', club_month: '2026-08', parent_id: null, body: 'fora', created_at: '2026-09-10T09:00:00.000Z', updated_at: '2026-09-10T09:00:00.000Z' },
+      { id: 'root', club_id: CLUB, user_id: member, game_id: 'game-1', club_month: '2026-09', parent_id: null, body: 'raiz', created_at: '2026-09-10T10:00:00.000Z', updated_at: '2026-09-10T10:00:00.000Z' },
+      { id: 'reply', club_id: CLUB, user_id: 'other', game_id: 'game-1', club_month: '2026-09', parent_id: 'root', body: 'resposta', created_at: '2026-09-10T11:00:00.000Z', updated_at: '2026-09-10T11:00:00.000Z' },
+      { id: 'wrong-month', club_id: CLUB, user_id: 'other', game_id: 'game-1', club_month: '2026-08', parent_id: null, body: 'fora', created_at: '2026-09-10T09:00:00.000Z', updated_at: '2026-09-10T09:00:00.000Z' },
+      { id: 'other-club', club_id: OTHER_CLUB, user_id: 'other', game_id: 'game-1', club_month: '2026-09', parent_id: null, body: 'outro clube', created_at: '2026-09-10T09:30:00.000Z', updated_at: '2026-09-10T09:30:00.000Z' },
     ],
     comment_reactions: [
-      { id: 'reaction-1', comment_id: 'root', user_id: 'other', game_id: 'game-1', club_month: '2026-09', emoji: '🔥', created_at: '2026-09-10T12:00:00.000Z' },
-      { id: 'reaction-2', comment_id: 'root', user_id: member, game_id: 'game-1', club_month: '2026-09', emoji: '🔥', created_at: '2026-09-10T12:01:00.000Z' },
+      { id: 'reaction-1', club_id: CLUB, comment_id: 'root', user_id: 'other', game_id: 'game-1', club_month: '2026-09', emoji: '🔥', created_at: '2026-09-10T12:00:00.000Z' },
+      { id: 'reaction-2', club_id: CLUB, comment_id: 'root', user_id: member, game_id: 'game-1', club_month: '2026-09', emoji: '🔥', created_at: '2026-09-10T12:01:00.000Z' },
+      { id: 'reaction-3', club_id: OTHER_CLUB, comment_id: 'root', user_id: 'stranger', game_id: 'game-1', club_month: '2026-09', emoji: '🔥', created_at: '2026-09-10T12:02:00.000Z' },
     ],
     profiles: [
       { id: member, name: 'Membro', avatar_url: null, avatar_crop: null },
       { id: 'other', name: 'Outro', avatar_url: null, avatar_crop: null },
     ],
   });
-  const client = createCommentsClient({ supabase: fake.supabase });
+  await assert.rejects(
+    createCommentsClient({ supabase: fake.supabase }).read({ userId: member, isDemo: false, gameId: 'game-1', clubMonth: '2026-09' }),
+    /Escolha um clube/,
+  );
+  const client = createCommentsClient({ supabase: fake.supabase, clubId: CLUB });
   const comments = await client.read({ userId: member, isDemo: false, gameId: 'game-1', clubMonth: '2026-09' });
   assert.equal(comments.length, 1);
   assert.equal(comments[0]?.replies[0]?.body, 'resposta');
@@ -216,19 +225,18 @@ test('comentários rejeitam histórico, aplicam mutações próprias e deduplica
     club_comments: [],
     comment_reactions: [],
   });
-  const client = createCommentsClient({ supabase: fake.supabase });
+  const client = createCommentsClient({ supabase: fake.supabase, clubId: CLUB });
   await assert.rejects(
-    client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: 'histórico', spoiler: null, historical: true }),
+    client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: 'histórico', historical: true }),
     /somente leitura/i,
   );
-  const created = await client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: ' comentário novo ', spoiler: { hint: ' depois do Interloper ' } });
+  const created = await client.create({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', body: ' comentário novo ' });
   assert.equal(created.body, 'comentário novo');
-  assert.deepEqual(created.spoiler, { hint: 'depois do Interloper' });
-  const edited = await client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: ' comentário editado ', spoiler: null, expectedUpdatedAt: created.updated_at });
+  assert.equal(fake.rows.get('club_comments')?.[0]?.club_id, CLUB);
+  const edited = await client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: ' comentário editado ', expectedUpdatedAt: created.updated_at });
   assert.equal(edited.body, 'comentário editado');
-  assert.equal(edited.spoiler, null);
   await assert.rejects(
-    client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: 'versão obsoleta', spoiler: null, expectedUpdatedAt: created.updated_at }),
+    client.update({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, body: 'versão obsoleta', expectedUpdatedAt: created.updated_at }),
     /mudou/i,
   );
   await assert.rejects(
@@ -236,6 +244,7 @@ test('comentários rejeitam histórico, aplicam mutações próprias e deduplica
     /mudou/i,
   );
   await client.setReaction({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, emoji: '💜', enabled: true });
+  assert.equal(fake.rows.get('comment_reactions')?.[0]?.club_id, CLUB);
   await client.setReaction({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, emoji: '💜', enabled: false });
 
   const events: CommentRealtimeEvent[] = [];
@@ -272,11 +281,14 @@ test('notas preservam identidade, imagem e timestamps e leem snapshots sem escre
       created_at: note.createdAt, updated_at: note.updatedAt,
     }],
     cycle_note_snapshots: [{
-      cycle_month: '2026-08', note_id: note.id, user_id: note.userId, game_id: note.gameId, body: note.body,
+      club_id: CLUB, cycle_month: '2026-08', note_id: note.id, user_id: note.userId, game_id: note.gameId, body: note.body,
       image_data_url: note.imageDataUrl, created_at: note.createdAt, updated_at: note.updatedAt,
+    }, {
+      club_id: OTHER_CLUB, cycle_month: '2026-08', note_id: note.id, user_id: note.userId, game_id: note.gameId, body: 'snapshot de outro clube',
+      image_data_url: null, created_at: note.createdAt, updated_at: note.updatedAt,
     }],
   });
-  const client = createNotesClient({ supabase: fake.supabase });
+  const client = createNotesClient({ supabase: fake.supabase, clubId: CLUB });
   const current = await client.read({ userId: 'member', isDemo: false, gameId: 'game-1' });
   assert.deepEqual(current, [note]);
   const snapshot = await client.read({ userId: 'member', isDemo: false, gameId: 'game-1', snapshotMonth: '2026-08' });
@@ -352,6 +364,8 @@ function authClient(config: LocalConfig, key: string, scope: string) {
   });
 }
 
+const LEGACY_CLUB = '00000000-0000-4000-8000-000000000001';
+
 test('RLS mantém notas e snapshots privados durante troca de sessão', { skip: loadLocalConfig() ? false : 'SKIP: defina LOCAL_SUPABASE_TEST_CONFIG para a lane RLS', concurrency: false }, async () => {
   const config = loadLocalConfig();
   assert.ok(config);
@@ -368,7 +382,7 @@ test('RLS mantém notas e snapshots privados durante troca de sessão', { skip: 
   const noteId = randomUUID();
   const createdAt = new Date().toISOString();
   try {
-    const noteClient = createNotesClient({ supabase: memberSupabase });
+    const noteClient = createNotesClient({ supabase: memberSupabase, clubId: LEGACY_CLUB });
     const note = await noteClient.create({
       userId: memberFixture.id,
       isDemo: false,
@@ -379,12 +393,12 @@ test('RLS mantém notas e snapshots privados durante troca de sessão', { skip: 
     const confirmed = await noteClient.read({ userId: memberFixture.id, isDemo: false, gameId });
     assert.equal(confirmed.filter(item => item.id === noteId).length, 1);
     assert.equal(confirmed.find(item => item.id === noteId)?.body, 'nota privada EX06');
-    const otherClient = createNotesClient({ supabase: otherSupabase });
+    const otherClient = createNotesClient({ supabase: otherSupabase, clubId: LEGACY_CLUB });
     const otherNotes = await otherClient.read({ userId: otherFixture.id, isDemo: false, gameId });
     assert.equal(otherNotes.some(item => item.id === note.id || item.body === note.body), false);
 
     const snapshot = await service.from('cycle_note_snapshots').insert({
-      cycle_month: '2026-08', note_id: noteId, user_id: memberFixture.id, game_id: gameId, body: note.body,
+      club_id: LEGACY_CLUB, cycle_month: '2026-08', note_id: noteId, user_id: memberFixture.id, game_id: gameId, body: note.body,
       image_data_url: note.imageDataUrl, created_at: note.createdAt, updated_at: note.updatedAt,
     });
     assert.equal(snapshot.error, null);

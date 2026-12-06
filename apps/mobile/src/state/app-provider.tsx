@@ -5,27 +5,42 @@ import type { AppStateStatus } from 'react-native';
 import { onlineManager, focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import type { Session } from '@supabase/supabase-js';
-import { createDataClient, type DataClient } from '@clube-do-jogo/data';
+import {
+  chooseActiveClub,
+  createDataClient,
+  readClubMemberships,
+  readSessionAssurance,
+  type ClubMembership,
+  type ClubRole,
+  type CycleState,
+  type DataClient,
+} from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   bindSupabaseAppState,
   createMobileApiTransport,
+  getMobileClubSupabaseClient,
   getMobileSupabaseClient,
   getRankingFormula,
   nativeStorage,
   signOutCurrentDevice,
 } from '@/platform';
-import { createInitialSessionGate, shouldHydrateAuthSession } from './auth-lifecycle';
+import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSnapshot } from './auth-lifecycle';
 import { clearPushSession, preparePushSignOut } from './push-session';
 import { publishIdentity } from './identity-scope';
 import { authMessage } from './auth-messages';
+import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from './club-session';
 
-const SELECTED_MONTH_KEY = '@clube-do-jogo/selected-month';
+export interface MfaChallenge {
+  userId: string;
+  email: string | null;
+}
 
 interface SessionState {
   ready: boolean;
   userId: string | null;
+  mfaChallenge: MfaChallenge | null;
   profile: Profile | null;
   isDemo: boolean;
   isAdmin: boolean;
@@ -33,29 +48,47 @@ interface SessionState {
   selectedMonth: string;
   activeMonth: string;
   months: string[];
+  clubs: ClubMembership[];
+  clubId: string | null;
+  clubRole: ClubRole | null;
 }
 
 interface AppContextValue extends SessionState {
+  club: ClubMembership | null;
   isHistorical: boolean;
   sessionEpoch: number;
   isSessionCurrent(epoch: number): boolean;
   queryClient: QueryClient;
   dataClient: DataClient;
   setSelectedMonth(month: string): void;
+  selectClub(clubId: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signUp(name: string, email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
+  recheckSession(): void;
+  showSavedProfile(profile: Profile): void;
 }
 
+const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
+
 const AppContext = React.createContext<AppContextValue | null>(null);
+
+function authSnapshot(state: SessionState): AuthSessionSnapshot {
+  return { ready: state.ready, userId: state.userId, isDemo: state.isDemo, mfaUserId: state.mfaChallenge?.userId ?? null };
+}
+
+function mfaChallengeOf(session: Session): MfaChallenge {
+  return { userId: session.user.id, email: session.user.email ?? null };
+}
 
 function initialState(): SessionState {
   const month = monthKey();
   return {
     ready: false,
     userId: null,
+    mfaChallenge: null,
     profile: null,
     isDemo: false,
     isAdmin: false,
@@ -63,6 +96,9 @@ function initialState(): SessionState {
     selectedMonth: month,
     activeMonth: month,
     months: [month],
+    clubs: [],
+    clubId: null,
+    clubRole: null,
   };
 }
 
@@ -76,21 +112,51 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       },
     },
   }));
-  const [dataClient] = useState(() => {
-    const supabase = getMobileSupabaseClient();
-    return createDataClient({
-      supabase,
-      api: createMobileApiTransport(supabase),
+  const dataClients = useRef(new Map<string, DataClient>());
+  const dataClientFor = useCallback((clubId: string | null): DataClient => {
+    const key = clubId || '';
+    const cached = dataClients.current.get(key);
+    if (cached) return cached;
+    const created = createDataClient({
+      supabase: getMobileClubSupabaseClient(clubId),
+      api: createMobileApiTransport(getMobileSupabaseClient()),
       rankingFormula: getRankingFormula(),
+      clubId,
     });
-  });
+    dataClients.current.set(key, created);
+    return created;
+  }, []);
   const [state, setState] = useState<SessionState>(initialState);
+  const dataClient = useMemo(() => dataClientFor(state.clubId), [dataClientFor, state.clubId]);
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const sessionEpochRef = useRef(0);
   const generationRef = useRef(0);
   const stateRef = useRef(state);
+  const recheckRef = useRef<() => void>(() => undefined);
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
+
+  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string) => {
+    const [clubs, storedClubId] = await Promise.all([
+      readClubMemberships(getMobileSupabaseClient(), userId),
+      requestedClubId ? Promise.resolve(requestedClubId) : nativeStorage.getItem(activeClubStorageKey(userId)).catch(() => null),
+    ]);
+    const club = chooseActiveClub(clubs, storedClubId);
+    const client = dataClientFor(club?.id || null);
+    const [account, cycleState, storedMonth] = await Promise.all([
+      client.readSessionProfile(userId, false),
+      club ? client.readCycles(false) : Promise.resolve(NO_CYCLES),
+      requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(club?.id || null)).catch(() => null),
+    ]);
+    return {
+      profile: account.profile,
+      isAdmin: account.isAdmin,
+      clubRole: account.clubRole,
+      clubs,
+      clubId: club?.id || null,
+      ...resolveCycleSelection(club ? cycleState : null, storedMonth),
+    };
+  }, [dataClientFor]);
 
   useEffect(() => {
     publishIdentity({ userId: state.userId, isDemo: state.isDemo, sessionEpoch });
@@ -127,8 +193,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     }
     const stopRefresh = bindSupabaseAppState(supabase);
     let mounted = true;
+    let hydrateRequest = 0;
     const hydrate = async (session: Session | null) => {
-      if (!shouldHydrateAuthSession(session?.user.id || null, stateRef.current)) return;
+      const request = ++hydrateRequest;
+      const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
+      if (!mounted || request !== hydrateRequest) return;
+      if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
       void queryClient.cancelQueries();
       queryClient.clear();
@@ -143,35 +213,38 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         }));
         return;
       }
+      if (mfaPending) {
+        if (mounted) setState(current => ({
+          ...initialState(),
+          ready: true,
+          selectedMonth: current.selectedMonth,
+          mfaChallenge: mfaChallengeOf(session),
+        }));
+        return;
+      }
       if (mounted) setState(current => ({
         ...current,
         ready: false,
         userId: session.user.id,
+        mfaChallenge: null,
         profile: null,
         isDemo: false,
         isAdmin: false,
         error: null,
+        clubs: [],
+        clubId: null,
+        clubRole: null,
       }));
       try {
-        const [account, cycleState, storedMonth] = await Promise.all([
-          dataClient.readSessionProfile(session.user.id, false),
-          dataClient.readCycles(false),
-          nativeStorage.getItem(SELECTED_MONTH_KEY),
-        ]);
+        const loaded = await loadClubSession(session.user.id, null);
         if (!mounted || generation !== generationRef.current) return;
-        const selectedMonth = storedMonth && cycleState.months.includes(storedMonth)
-          ? storedMonth
-          : cycleState.activeMonth || cycleState.months[0] || monthKey();
         setState({
           ready: true,
           userId: session.user.id,
-          profile: account.profile,
+          mfaChallenge: null,
           isDemo: false,
-          isAdmin: account.isAdmin,
           error: null,
-          selectedMonth,
-          activeMonth: cycleState.activeMonth || selectedMonth,
-          months: cycleState.months.length ? cycleState.months : [selectedMonth],
+          ...loaded,
         });
       } catch (error) {
         if (!mounted || generation !== generationRef.current) return;
@@ -186,6 +259,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         pendingHydration = null;
         void hydrate(session);
       }, 0);
+    };
+    recheckRef.current = () => {
+      void supabase.auth.getSession()
+        .then(({ data, error }) => { if (!error) scheduleHydrate(data.session); })
+        .catch(() => undefined);
     };
     const listener = supabase.auth.onAuthStateChange((_event, session) => {
       initialSessionGate.observeAuthEvent();
@@ -207,26 +285,49 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
+      recheckRef.current = () => undefined;
       stopRefresh();
     };
-  }, [dataClient, queryClient, supabase]);
+  }, [loadClubSession, queryClient, supabase]);
 
   const setSelectedMonth = useCallback((month: string) => {
     if (!stateRef.current.months.includes(month)) return;
     setState(current => ({ ...current, selectedMonth: month, error: null }));
-    void nativeStorage.setItem(SELECTED_MONTH_KEY, month);
+    void nativeStorage.setItem(selectedMonthStorageKey(stateRef.current.clubId), month);
   }, []);
+
+  const bumpSessionEpoch = useCallback(() => {
+    void queryClient.cancelQueries();
+    queryClient.clear();
+    const nextEpoch = sessionEpochRef.current + 1;
+    sessionEpochRef.current = nextEpoch;
+    setSessionEpoch(nextEpoch);
+  }, [queryClient]);
+
+  const selectClub = useCallback(async (clubId: string) => {
+    const current = stateRef.current;
+    if (current.isDemo || !current.userId || current.clubId === clubId) return;
+    if (!current.clubs.some(club => club.id === clubId)) throw new Error('Você não participa deste clube.');
+    const userId = current.userId;
+    const generation = ++generationRef.current;
+    const loaded = await loadClubSession(userId, clubId);
+    if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return;
+    if (loaded.clubId) await nativeStorage.setItem(activeClubStorageKey(userId), loaded.clubId).catch(() => undefined);
+    if (generation !== generationRef.current || stateRef.current.userId !== userId) return;
+    bumpSessionEpoch();
+    setState(previous => ({ ...previous, ready: true, error: null, ...loaded }));
+  }, [bumpSessionEpoch, loadClubSession]);
 
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
     void queryClient.cancelQueries();
     queryClient.clear();
-    dataClient.resetDemo();
+    dataClientFor(null).resetDemo();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
     setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth }));
-  }, [dataClient, queryClient]);
+  }, [dataClientFor, queryClient]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error('Configure o Supabase para entrar com uma conta.');
@@ -262,7 +363,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       return;
     }
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
-    if (!pushResult.unlinked && pushResult.reason !== 'stale') {
+    if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
     }
     try {
@@ -277,6 +378,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, [resetSessionBoundary, supabase]);
 
   const enterDemo = useCallback(async () => {
+    const dataClient = dataClientFor(null);
     const cycleState = await dataClient.readCycles(true);
     const profile = await dataClient.readProfile('demo-user', true);
     generationRef.current += 1;
@@ -289,6 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     setState({
       ready: true,
       userId: 'demo-user',
+      mfaChallenge: null,
       profile,
       isDemo: true,
       isAdmin: true,
@@ -296,11 +399,15 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       selectedMonth,
       activeMonth: cycleState.activeMonth || selectedMonth,
       months: cycleState.months.length ? cycleState.months : [selectedMonth],
+      clubs: [],
+      clubId: null,
+      clubRole: 'admin',
     });
-  }, [dataClient, queryClient]);
+  }, [dataClientFor, queryClient]);
 
   const refresh = useCallback(async (options?: { selectedMonth?: string }) => {
     if (stateRef.current.isDemo) {
+      const dataClient = dataClientFor(null);
       const generation = generationRef.current;
       const [cycleState, account] = await Promise.all([
         dataClient.readCycles(true),
@@ -331,46 +438,57 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       resetSessionBoundary();
       return;
     }
+    if (stateRef.current.mfaChallenge) return;
+    if ((await readSessionAssurance(supabase, data.session)) === 'mfa-required') {
+      const session = data.session;
+      generationRef.current += 1;
+      bumpSessionEpoch();
+      setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth, mfaChallenge: mfaChallengeOf(session) }));
+      return;
+    }
     const generation = generationRef.current;
     const refreshedUserId = data.session.user.id;
-    const [account, cycleState] = await Promise.all([
-      dataClient.readSessionProfile(refreshedUserId, false),
-      dataClient.readCycles(false),
-    ]);
+    const currentClubId = stateRef.current.clubId;
+    const loaded = await loadClubSession(
+      refreshedUserId,
+      currentClubId,
+      options?.selectedMonth || stateRef.current.selectedMonth,
+    );
     if (generation !== generationRef.current || stateRef.current.userId !== refreshedUserId || stateRef.current.isDemo) return;
-    const requestedMonth = options?.selectedMonth || stateRef.current.selectedMonth;
-    const selectedMonth = cycleState.months.includes(requestedMonth)
-      ? requestedMonth
-      : cycleState.activeMonth || cycleState.months[0] || monthKey();
+    if (loaded.clubId !== currentClubId) bumpSessionEpoch();
     setState(current => ({
       ...current,
       ready: true,
       userId: refreshedUserId,
-      profile: account.profile,
-      isAdmin: account.isAdmin,
       error: null,
-      selectedMonth,
-      activeMonth: cycleState.activeMonth || selectedMonth,
-      months: cycleState.months.length ? cycleState.months : [selectedMonth],
+      ...loaded,
     }));
-  }, [dataClient, resetSessionBoundary, supabase]);
+  }, [bumpSessionEpoch, dataClientFor, loadClubSession, resetSessionBoundary, supabase]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
+  const recheckSession = useCallback(() => recheckRef.current(), []);
+  const showSavedProfile = useCallback((profile: Profile) => {
+    setState(current => (current.userId === profile.id ? { ...current, profile } : current));
+  }, []);
 
   const value = useMemo<AppContextValue>(() => ({
     ...state,
+    club: state.clubs.find(club => club.id === state.clubId) || null,
     sessionEpoch,
     isSessionCurrent,
     queryClient,
     dataClient,
     isHistorical: state.selectedMonth !== state.activeMonth,
     setSelectedMonth,
+    selectClub,
     signIn,
     signUp,
     signOut,
     enterDemo,
     refresh,
-  }), [dataClient, enterDemo, isSessionCurrent, queryClient, refresh, sessionEpoch, setSelectedMonth, signIn, signOut, signUp, state]);
+    recheckSession,
+    showSavedProfile,
+  }), [dataClient, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, showSavedProfile, signIn, signOut, signUp, state]);
 
   return (
     <QueryClientProvider client={queryClient}>

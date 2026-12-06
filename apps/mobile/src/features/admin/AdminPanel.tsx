@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Chip } from '@/components/Chip';
+import { SwipeTabs, type SwipeTabOption } from '@/components/SwipeTabs';
 import { Section } from '@/components/StateViews';
 import { useAppInternal } from '@/state/app-provider';
 import { themedStyles, useThemeColors, spacing, typography } from '@/theme';
@@ -9,6 +9,11 @@ import { AdminAccessPanel } from './AdminAccessPanel';
 import { AdminClubPanel } from './AdminClubPanel';
 
 type AdminTab = 'club' | 'access';
+
+const ADMIN_TABS: ReadonlyArray<SwipeTabOption<AdminTab>> = [
+  { value: 'club', label: 'Clube do jogo' },
+  { value: 'access', label: 'Cargos e acesso' },
+];
 
 export function AdminPanel() {
   const colors = useThemeColors();
@@ -23,21 +28,19 @@ export function AdminPanel() {
         <Text style={styles.title}>Administração</Text>
       </View>
 
-      <View style={styles.tabs}>
-        <Chip label="Clube do jogo" selected={tab === 'club'} onPress={() => setTab('club')} />
-        <Chip label="Cargos e acesso" selected={tab === 'access'} onPress={() => setTab('access')} />
-      </View>
-
-      <Section>
-        {tab === 'club' ? <AdminClubPanel key={sessionEpoch} /> : <AdminAccessPanel />}
-      </Section>
+      <SwipeTabs options={ADMIN_TABS} value={tab} onChange={setTab} accessibilityLabel="Seções da administração">
+        {item => (
+          <Section>
+            {item === 'club' ? <AdminClubPanel key={sessionEpoch} /> : <AdminAccessPanel />}
+          </Section>
+        )}
+      </SwipeTabs>
     </View>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  container: { gap: spacing.md, marginBottom: spacing.lg },
+  container: { gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   title: { ...typography.h2, color: colors.foreground },
-  tabs: { flexDirection: 'row', gap: spacing.sm },
 }));

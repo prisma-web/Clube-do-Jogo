@@ -1,0 +1,321 @@
+:root[data-theme='cosmic-campfire'] {
+  --bg: #010205;
+  --bg-2: #161517;
+  --bg-3: #1f2023;
+  --bg-raised: #191a1d;
+  --label: #f3ead9;
+  --label-3: color-mix(in srgb, var(--label) 60%, transparent);
+  --accent: #efa15a;
+  --accent-fg: #1c1007;
+  --accent-text: #f5c48d;
+  --separator: rgb(224 187 138 / 13%);
+  --card-shadow: inset 0 -1px rgb(255 168 92 / 34%), 0 0 0 1px rgb(224 187 138 / 9%);
+  --theme-font-display: var(--font-nunito), var(--font-geist-sans), sans-serif;
+  --display-tracking: -0.01em;
+  --r-control: 10px;
+  --r-card: 16px;
+  --r-sheet: 24px;
+
+  --surface-card: linear-gradient(0deg, rgb(255 138 54 / 17%), rgb(226 104 34 / 5%) 55%, transparent) 0 100% / 100% 72px no-repeat, rgb(25 24 27 / 86%);
+  --button-fill: linear-gradient(180deg, #f9bd7c, #eb9650 48%, #d4732f) #eb9650;
+  --button-ink: #231105;
+  --button-soft-shadow: inset 0 1px rgb(255 231 197 / 16%), inset 0 -8px 12px -8px rgb(226 112 38 / 26%);
+  --button-shadow: inset 0 1px rgb(255 238 210 / 60%), inset 0 -8px 12px -8px rgb(255 214 120 / 55%), 0 4px 18px rgb(226 112 38 / 30%);
+  --choice-shadow: inset 0 0 0 1px rgb(228 188 136 / 12%);
+  --choice-on-edge: 1px;
+  --medal-1: radial-gradient(circle at 22% 14%, #ffd79a, #cf6a28 11%, #94401c 27%, #5e2116 66%, #1d0a0a);
+  --medal-1-ink: #fff8e8;
+  --medal-2: radial-gradient(circle at 22% 14%, #c4f5e2, #2b9090 11%, #0f5a6c 27%, #0b3a52 66%, #061a2b);
+  --medal-2-ink: #f4fffb;
+  --medal-3: radial-gradient(circle at 22% 14%, #d5e8a0, #56884e 11%, #30593c 27%, #22484a 66%, #0d2230);
+  --medal-3-ink: #fbfff0;
+  --medal-rest: rgb(34 33 34 / 86%);
+  --medal-rest-ink: #f5c48d;
+  --medal-radius: 999px;
+  --medal-shadow: inset -5px -6px 10px rgb(0 0 0 / 42%);
+  --medal-ring: 1px solid rgb(190 220 222 / 26%);
+}
+
+:root[data-theme='cosmic-campfire'] {
+  --theme-shadow: var(--card-shadow);
+  --glass-bg: var(--bg-raised);
+  --glass-bg-strong: var(--bg-raised);
+  --glass-blur: none;
+  --theme-ambient: none;
+}
+:root[data-theme='cosmic-campfire'] body {
+  font-family: var(--font-geist-sans), sans-serif;
+  background: #010205;
+}
+:root[data-theme='cosmic-campfire'] :is(.theme-pattern, .theme-ambient) { display: none; }
+:root[data-theme='cosmic-campfire'] .theme-logo {
+  position: relative;
+  border-radius: 50% 48% 46% 52% !important;
+  background: var(--accent) !important;
+  color: var(--accent-fg);
+  box-shadow: none !important;
+}
+:root[data-theme='cosmic-campfire'] :where(h1, h2) {
+  font-family: var(--font-nunito), var(--font-geist-sans), sans-serif;
+  letter-spacing: -.025em;
+}
+:root[data-theme='cosmic-campfire'] h1 { text-wrap: balance; text-shadow: 0 2px 18px rgb(0 0 0 / 55%); }
+:root[data-theme='cosmic-campfire'] :where(.uppercase, [class*='tracking-']) { font-family: var(--font-geist-mono), monospace; }
+:root[data-theme='cosmic-campfire'] main :where(article, section[class*='border']) {
+  border-color: rgb(228 188 136 / 17%) !important;
+  background: var(--surface-card) !important;
+  box-shadow: var(--theme-shadow) !important;
+}
+.cosmic-volume-slider {
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.cosmic-volume-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border: 1px solid rgb(225 184 132 / 15%);
+  border-radius: 0;
+  background: rgb(224 145 75 / 42%);
+}
+.cosmic-volume-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  appearance: none;
+  border: 1px solid rgb(255 210 150 / 58%);
+  border-radius: 50%;
+  background: #d9813f;
+  box-shadow: 0 0 8px rgb(223 128 59 / 24%);
+}
+.cosmic-volume-slider::-moz-range-track {
+  height: 2px;
+  border: 1px solid rgb(225 184 132 / 15%);
+  border-radius: 0;
+  background: rgb(224 145 75 / 42%);
+}
+.cosmic-volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(255 210 150 / 58%);
+  border-radius: 50%;
+  background: #d9813f;
+  box-shadow: 0 0 8px rgb(223 128 59 / 24%);
+}
+.cosmic-volume-slider:focus-visible { outline: 2px dashed #76c8d1; outline-offset: -2px; }
+.cosmic-background-view,
+.cosmic-background-return {
+  border-color: rgb(229 182 122 / 27%);
+  border-radius: 50%;
+  background: rgb(3 10 15 / 76%);
+  color: #ddb27f;
+  box-shadow: 0 7px 24px rgb(0 0 0 / 48%), inset 0 0 0 1px rgb(119 197 205 / 7%);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  transition: border-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out, transform 90ms ease-out;
+}
+.cosmic-background-view:hover,
+.cosmic-background-return:hover { border-color: rgb(241 177 104 / 55%); color: #ffe0b7; box-shadow: 0 0 18px rgb(226 139 66 / 18%), inset 0 -10px 17px -14px rgb(238 151 76 / 90%); }
+.cosmic-background-view:active,
+.cosmic-background-return:active { transform: scale(.96); }
+.cosmic-background-view:focus-visible,
+.cosmic-background-return:focus-visible { outline: 2px dashed #76c8d1; outline-offset: -2px; }
+:root[data-cosmic-background-only='true'] {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+:root[data-cosmic-background-only='true'] body { overflow: hidden; }
+:root[data-cosmic-background-only='true'] .cosmic-background-only {
+  width: 100vw;
+  height: 100dvh;
+}
+.hearth-scene {
+  --hearth-image: url('/themes/cosmic-campfire/hearth-desktop-v2.webp');
+  --hearth-lift: 42px;
+  --hearth-dim: 20%;
+  --hearth-glow-y: calc(100% - 10.5vh);
+  --hearth-glow-size: 52vw 53vh;
+  background-color: #010205;
+  background-image:
+    radial-gradient(ellipse at 50% 76%, transparent 0 25%, rgb(0 0 0 / 10%) 59%, rgb(0 0 0 / 48%) 100%),
+    linear-gradient(180deg, rgb(3 9 16 / 22%), rgb(0 0 0 / 3%) 46%, rgb(0 0 0 / 16%) 68%, rgb(44 17 3 / 28%)),
+    radial-gradient(var(--hearth-glow-size) at 50% var(--hearth-glow-y), rgb(236 115 32 / 24%), rgb(174 62 13 / 9%) 38%, transparent 70%),
+    linear-gradient(rgb(1 2 5 / var(--hearth-dim)), rgb(1 2 5 / var(--hearth-dim))),
+    var(--hearth-image);
+  background-position: center, center, center, center, center calc(100% - var(--hearth-lift));
+  background-repeat: no-repeat;
+  background-size: auto, auto, auto, auto, cover;
+}
+.hearth-passing-planet {
+  position: absolute;
+  top: 12%;
+  left: 0;
+  display: block;
+  width: clamp(52px, 6.9vmax, 110px);
+  --still-x: 68vw;
+  aspect-ratio: 1;
+  background: url('/themes/cosmic-campfire/baked/hearth-planet.webp') center / contain no-repeat;
+  opacity: .65;
+  animation: hearth-planet 160s steps(1920) -72s infinite;
+}
+.hearth-fire {
+  position: absolute;
+  right: 50%;
+  bottom: max(6.2vh, 62px);
+  width: 112px;
+  height: 126px;
+  transform: translateX(50%);
+}
+.hearth-fire-glow {
+  position: absolute;
+  left: 50%;
+  bottom: -38px;
+  width: 260px;
+  height: 190px;
+  margin-left: -130px;
+  opacity: .78;
+  background: radial-gradient(ellipse at 50% 72%, rgb(255 140 50 / 30%), rgb(214 84 20 / 10%) 42%, transparent 70%);
+  animation: hearth-glow 2.8s steps(28) infinite alternate;
+}
+.hearth-log {
+  position: absolute;
+  right: 50%;
+  bottom: 4px;
+  width: 84px;
+  height: 13px;
+  border: 1px solid rgb(222 137 72 / 22%);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #45241a, #190f0c 70%);
+  box-shadow: 0 5px 11px rgb(0 0 0 / 62%), inset 0 2px rgb(246 151 69 / 10%);
+}
+.hearth-log-a { transform: translateX(50%) rotate(17deg); }
+.hearth-log-b { transform: translateX(50%) rotate(-16deg); }
+.hearth-flame {
+  position: absolute;
+  right: 50%;
+  bottom: 13px;
+  display: block;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  opacity: .9;
+  transform: translateX(50%);
+  transform-origin: 50% 100%;
+}
+.hearth-flame-back {
+  width: 64px;
+  height: 88px;
+  background-image: url('/themes/cosmic-campfire/baked/hearth-flame-back.webp');
+  animation: hearth-flame-back 1.2s steps(24) infinite alternate;
+}
+.hearth-flame-main {
+  width: 44px;
+  height: 72px;
+  background-image: url('/themes/cosmic-campfire/baked/hearth-flame-main.webp');
+  animation: hearth-flame-main .8s steps(16) infinite alternate;
+}
+.hearth-flame-front {
+  width: 24px;
+  height: 49px;
+  background-image: url('/themes/cosmic-campfire/baked/hearth-flame-front.webp');
+  animation: hearth-flame-front .65s steps(13) infinite alternate-reverse;
+}
+.hearth-smoke {
+  position: absolute;
+  right: 50%;
+  bottom: 84px;
+  width: 42px;
+  height: 88px;
+  background: radial-gradient(ellipse at 55% 78%, rgb(186 188 178 / 9%), rgb(186 188 178 / 4%) 34%, transparent 62%);
+  transform: translateX(50%);
+  animation: hearth-smoke 6.4s infinite;
+}
+.hearth-ember {
+  position: absolute;
+  right: calc(50% + var(--ember-x));
+  bottom: 65px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffc469;
+  box-shadow: 0 0 7px rgb(255 119 30 / 88%);
+  opacity: 0;
+  animation: hearth-ember 5s var(--ember-delay) infinite;
+}
+
+.hearth-ember:nth-of-type(odd) { animation-name: hearth-ember-left; }
+
+@media (max-width: 520px) {
+  .hearth-scene {
+    --hearth-image: url('/themes/cosmic-campfire/hearth-mobile-v2.webp');
+    --hearth-lift: 58px;
+    --hearth-dim: 26%;
+    --hearth-glow-y: calc(100% - 3.4rem - 8.1vh - env(safe-area-inset-bottom));
+    --hearth-glow-size: 79vw 41vh;
+  }
+  .hearth-fire { bottom: calc(7.4rem + env(safe-area-inset-bottom)); transform: translateX(50%) scale(.82); }
+  .hearth-passing-planet { top: 16%; width: 19vw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='cosmic-campfire'] .hearth-passing-planet { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
+  :root[data-theme='cosmic-campfire'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember) { animation: none !important; }
+}
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] .hearth-passing-planet { animation: none !important; transform: translate3d(var(--still-x), 0, 0); }
+:root[data-theme='cosmic-campfire'][data-reduce-motion='true'] :is(.hearth-fire-glow, .hearth-flame, .hearth-smoke, .hearth-ember) { animation: none !important; }
+@keyframes hearth-planet {
+  0%, 16% { transform: translate3d(-24vw, 0, 0); }
+  76%, 100% { transform: translate3d(112vw, 0, 0); }
+}
+@keyframes hearth-glow {
+  0% { opacity: .62; }
+  50% { opacity: .86; }
+  100% { opacity: .72; }
+}
+@keyframes hearth-flame-back {
+  from { transform: translateX(50%) rotate(-5deg) scale(.92, .88); }
+  to { transform: translateX(50%) rotate(5deg) scale(1.08, 1.07); }
+}
+@keyframes hearth-flame-main {
+  from { transform: translateX(50%) rotate(3deg) scale(.94, 1.02); }
+  to { transform: translateX(50%) rotate(-4deg) scale(1.05, .91); }
+}
+@keyframes hearth-flame-front {
+  from { transform: translateX(50%) rotate(-4deg) scale(.92, .95); }
+  to { transform: translateX(50%) rotate(5deg) scale(1.06, 1.08); }
+}
+@keyframes hearth-smoke {
+  from { opacity: 0; transform: translate3d(50%, 12px, 0) scale(.7); animation-timing-function: steps(32); }
+  25% { opacity: .38; transform: translate3d(57%, -8px, 0) scale(.88); animation-timing-function: steps(96); }
+  to { opacity: 0; transform: translate3d(76%, -58px, 0) scale(1.35); }
+}
+@keyframes hearth-ember {
+  0%, 15% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); animation-timing-function: steps(10); }
+  25% { opacity: .9; transform: translate3d(3px, -26px, 0) scale(.46); animation-timing-function: steps(50); }
+  75% { opacity: .32; transform: translate3d(12px, -82px, 0) scale(.22); animation-timing-function: steps(25); }
+  100% { opacity: 0; transform: translate3d(15px, -96px, 0) scale(.15); }
+}
+@keyframes hearth-ember-left {
+  0%, 15% { opacity: 0; transform: translate3d(0, 0, 0) scale(.5); animation-timing-function: steps(10); }
+  25% { opacity: .9; transform: translate3d(-3px, -26px, 0) scale(.46); animation-timing-function: steps(50); }
+  75% { opacity: .32; transform: translate3d(-12px, -82px, 0) scale(.22); animation-timing-function: steps(25); }
+  100% { opacity: 0; transform: translate3d(-15px, -96px, 0) scale(.15); }
+}
+:root[data-theme='cosmic-campfire'] .shell-topbar {
+  background: var(--bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-theme='cosmic-campfire'] .list-title { color: #a9dbe0; font-family: var(--font-geist-mono), monospace; }
+:root[data-theme='cosmic-campfire'] .shell-tabbar {
+  border: 1px solid rgb(214 160 96 / 22%);
+  background: #1c130c;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+}
+:root[data-theme='cosmic-campfire'] .shell-tab-indicator { background: rgb(239 161 90 / 20%); }
+:root[data-theme='cosmic-campfire'] .shell-tabbar a[aria-current='page'] { color: #ffd6a0; }
+:root[data-theme='cosmic-campfire'] .shell-nav-indicator { background: rgb(239 161 90 / 16%); }
+@layer base {
+  :root[data-theme='cosmic-campfire'] :focus-visible { outline-color: #76c8d1; outline-style: dashed; }
+}

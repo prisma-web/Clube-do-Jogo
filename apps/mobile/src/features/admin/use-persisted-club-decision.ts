@@ -12,8 +12,8 @@ type StoredDecision = RecentDecision & { savedAt: number };
 
 const MAX_DECISION_AGE_MS = 24 * 60 * 60 * 1000;
 
-function storageKey(userId: string): string {
-  return `@clube-do-jogo/admin-club-decision:${userId}`;
+function storageKey(userId: string, clubId: string | null): string {
+  return clubId ? `@clube-do-jogo/admin-club-decision:${userId}:${clubId}` : `@clube-do-jogo/admin-club-decision:${userId}`;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -64,8 +64,8 @@ function parseDecision(raw: string): StoredDecision | null {
 }
 
 export function usePersistedClubDecision(userId: string | null, persist: boolean) {
-  const { sessionEpoch } = useAppInternal();
-  const key = persist && userId ? storageKey(userId) : `admin-decision-memory:${sessionEpoch}`;
+  const { sessionEpoch, clubId } = useAppInternal();
+  const key = persist && userId ? storageKey(userId, clubId) : `admin-decision-memory:${sessionEpoch}`;
   const options = useMemo(() => ({
     parse: parseDecision,
     storage: persist ? nativeStorage : memoryStorage,

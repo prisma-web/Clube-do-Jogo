@@ -1,0 +1,19 @@
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { option, serviceClient } from "./service.mjs";
+
+const args = process.argv.slice(2);
+const out = resolve(option(args, "out") || resolve(process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp", "club-requests.json"));
+const { client, target } = serviceClient(args);
+const { data, error } = await client.rpc("custom_game_suggestions");
+if (error) {
+  console.error(`custom_game_suggestions failed (${target}): ${error.message}`);
+  process.exit(1);
+}
+const file = { exported_at: new Date().toISOString(), source: target === "local" ? "local" : "production", requests: data || [] };
+await mkdir(dirname(out), { recursive: true });
+await writeFile(`${out}.tmp`, `${JSON.stringify(file, null, 2)}\n`);
+await rename(`${out}.tmp`, out);
+console.log(`${file.requests.length} pedido(s) de ${target} em ${out}`);
+for (const row of file.requests.slice(0, 10))
+  console.log(`  ${String(row.demand).padStart(5)}  ${row.title}${row.release_year ? ` (${row.release_year})` : ""} · ${row.clubs} clube(s), ${row.people} pessoa(s)`);

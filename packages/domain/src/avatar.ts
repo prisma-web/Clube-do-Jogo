@@ -1,3 +1,4 @@
+import { coverPanRoom, focusAfterZoom, type FrameSize } from './cover-framing';
 import type { AvatarCrop } from './types';
 
 export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: 1 };
@@ -40,15 +41,18 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
 export type AvatarImageSize = { width: number; height: number };
 type Offset = { x: number; y: number };
 
-function coverSize(frame: number, image: AvatarImageSize | null | undefined) {
-  if (!image || !(image.width > 0) || !(image.height > 0)) return { width: frame, height: frame };
-  const ratio = image.width / image.height;
-  return ratio >= 1 ? { width: frame * ratio, height: frame } : { width: frame, height: frame / ratio };
+const frameSize = (frame: number | FrameSize): FrameSize => (typeof frame === 'number' ? { width: frame, height: frame } : frame);
+
+function overflow(frame: number | FrameSize, image: AvatarImageSize | null | undefined, zoom: number): Offset {
+  return coverPanRoom(frameSize(frame), image, zoom);
 }
 
-function overflow(frame: number, image: AvatarImageSize | null | undefined, zoom: number): Offset {
-  const cover = coverSize(frame, image);
-  return { x: cover.width * zoom - frame, y: cover.height * zoom - frame };
+export function croppedImageArea(crop: Partial<AvatarCrop> | null | undefined, frame: FrameSize, image: AvatarImageSize) {
+  const next = normalizeAvatarCrop(crop);
+  const scale = Math.max(frame.width / image.width, frame.height / image.height) * next.zoom;
+  const width = frame.width / scale;
+  const height = frame.height / scale;
+  return { x: ((image.width - width) * next.x) / 100, y: ((image.height - height) * next.y) / 100, width, height };
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
@@ -59,9 +63,29 @@ export function avatarPreviewOffset(frame: number, image: AvatarImageSize | null
   return { x: round((room.x * (50 - next.x)) / 100), y: round((room.y * (50 - next.y)) / 100) };
 }
 
-export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number, image: AvatarImageSize | null | undefined): AvatarCrop {
+export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number | FrameSize, image: AvatarImageSize | null | undefined): AvatarCrop {
   const next = normalizeAvatarCrop(start);
   const room = overflow(frame, image, next.zoom);
   const move = (value: number, delta: number, space: number) => (space > 1e-6 ? value - (delta / space) * 100 : value);
   return normalizeAvatarCrop({ ...next, x: move(next.x, translation.x, room.x), y: move(next.y, translation.y, room.y) });
+}
+
+export function avatarCropAfterZoom(
+  start: Partial<AvatarCrop>,
+  zoom: number,
+  at: Offset,
+  frame: number | FrameSize,
+  image: AvatarImageSize | null | undefined,
+): AvatarCrop {
+  const next = normalizeAvatarCrop(start);
+  const target = normalizeAvatarCrop({ ...next, zoom }).zoom;
+  const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, frameSize(frame), image);
+  return normalizeAvatarCrop({ x: round(focus.x * 100), y: round(focus.y * 100), zoom: target });
+}
+
+export function largestImageUrl(url: string): string {
+  return url
+    .replace(/^(https:\/\/images\.igdb\.com\/igdb\/image\/upload\/)t_[a-z0-9_]+\//, '$1t_1080p/')
+    .replace(/^(https:\/\/lh3\.googleusercontent\.com\/.+)=s\d+(-c)?$/, '$1=s1024')
+    .replace(/^(https:\/\/cdn\.discordapp\.com\/[^?]+\?(?:.*&)?size=)\d+/, (_, start: string) => `${start}1024`);
 }

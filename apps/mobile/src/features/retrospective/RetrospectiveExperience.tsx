@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Pressable, Share, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import {
   computeRetrospectiveClubComparison,
   computeRetrospectiveMemberComparison,
@@ -40,7 +39,8 @@ import {
   type RetrospectiveKpiId,
   type RetrospectiveView,
 } from './retrospective-format';
-import { AnimatedPressable, useFadeEntrance, useSlidingIndicator, useStaggeredEntrance } from './retrospective-motion';
+import { AnimatedPressable, useFadeEntrance, useStaggeredEntrance } from './retrospective-motion';
+import { SwipePanels, useSlidingIndicator } from '@/components/SwipeTabs';
 import { useRetrospectiveFlag } from './use-retrospective-flag';
 
 const VIEWS: ReadonlyArray<{ id: RetrospectiveView; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
@@ -48,6 +48,7 @@ const VIEWS: ReadonlyArray<{ id: RetrospectiveView; label: string; icon: keyof t
   { id: 'personal', label: retrospectiveScopeLabels.personal, icon: 'person-outline' },
   { id: 'card', label: 'Cartão', icon: 'id-card-outline' },
 ];
+const VIEW_IDS = VIEWS.map(option => option.id);
 
 const KPI_ICONS: Readonly<Record<RetrospectiveKpiId, keyof typeof Ionicons.glyphMap>> = {
   cycles: 'map-outline',
@@ -94,7 +95,6 @@ function resolveComparison(
 
 function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, initialCompare, defaultYear }: ExperienceProps & { defaultYear: number }) {
   const styles = useStyles();
-  const router = useRouter();
   const { userId } = useApp();
   const [scale] = useRatingScale();
   const [year, setYear] = useState(() => initialYear ?? defaultYear);
@@ -130,8 +130,10 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
   const personalId = memberId ?? userId ?? data.members[0]?.id ?? null;
   const personal = personalId ? data.personalByUserId[personalId] ?? null : null;
   const cardMember = memberId ? data.personalByUserId[memberId] ?? null : null;
-  const target = view === 'personal' ? effectiveComparison(compareTarget, personalId, data.personalByUserId) : { kind: 'none' as const };
-  const comparison = resolveComparison(data, personal, target);
+  const personalTarget = effectiveComparison(compareTarget, personalId, data.personalByUserId);
+  const target = view === 'personal' ? personalTarget : { kind: 'none' as const };
+  const comparison = resolveComparison(data, personal, personalTarget);
+  const baseComparison = resolveComparison(data, personal, { kind: 'none' });
   const sheetMember = view === 'personal' ? personal : null;
   const shareMemberId = view === 'personal' ? personal?.profile.id ?? null : view === 'card' ? cardMember?.profile.id ?? null : null;
   const shareUrl = getCanonicalRetrospectiveUrl(year, shareMemberId, view === 'personal' ? retrospectiveCompareParam(target) : null);
@@ -162,11 +164,6 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
 
   function changeStage(index: number) {
     setOverlays(current => [...current.slice(0, -1), { kind: 'stage', index }]);
-  }
-
-  function openGame(gameId: string) {
-    closeOverlays();
-    router.push({ pathname: '/(app)/jogos/[id]', params: { id: gameId } });
   }
 
   function showMember(id: string) {
@@ -222,50 +219,54 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
       ) : null}
       {yearQuery.isError ? <ErrorState message={yearQuery.error.message} onRetry={refresh} /> : null}
 
-      <Animated.View key={`${view}-${year}`} entering={contentEntering}>
-        {view !== 'club' ? (
-          <View style={styles.block}>
-            <Text style={styles.blockLabel}>{view === 'card' ? 'Card de' : 'Membro'}</Text>
-            <MemberSelector
-              members={data.members}
-              selectedId={view === 'card' ? memberId : personalId}
-              onSelect={selectMember}
-              leading={view === 'card' ? { label: 'Clube', icon: 'earth-outline' } : undefined}
-            />
-          </View>
-        ) : null}
-        {view === 'personal' && personal ? (
-          <View style={styles.block}>
-            <Text style={styles.blockLabel}>Comparar com</Text>
-            <CompareSelector members={data.members} target={target} excludeId={personalId} onChange={setCompareTarget} />
-          </View>
-        ) : null}
+      <SwipePanels tabs={VIEW_IDS} value={view} onChange={setView}>
+        {tab => (
+          <Animated.View key={year} entering={contentEntering}>
+            {tab !== 'club' ? (
+              <View style={styles.block}>
+                <Text style={styles.blockLabel}>{tab === 'card' ? 'Card de' : 'Membro'}</Text>
+                <MemberSelector
+                  members={data.members}
+                  selectedId={tab === 'card' ? memberId : personalId}
+                  onSelect={selectMember}
+                  leading={tab === 'card' ? { label: 'Clube', icon: 'earth-outline' } : undefined}
+                />
+              </View>
+            ) : null}
+            {tab === 'personal' && personal ? (
+              <View style={styles.block}>
+                <Text style={styles.blockLabel}>Comparar com</Text>
+                <CompareSelector members={data.members} target={personalTarget} excludeId={personalId} onChange={setCompareTarget} />
+              </View>
+            ) : null}
 
-        {data.stages.length === 0 ? (
-          <EmptyState icon="map-outline" title={`Nenhum ciclo em ${data.year}`} description="Quando o clube fechar o primeiro jogo do mês, o mapa do ano aparece aqui." />
-        ) : view === 'card' ? (
-          <RetrospectivePassport data={data} member={cardMember} scale={scale} />
-        ) : (
-          <>
-            <KpiStrip kpis={retrospectiveKpis(data, view === 'personal' ? personal : null)} onOpen={openKpi} />
-            <RetrospectiveTrail
-              stages={data.stages}
-              member={view === 'personal' ? personal : null}
-              compare={comparison}
-              scale={scale}
-              endLabel={data.isPartialYear ? 'Próxima parada em breve' : `Fim de ${data.year}`}
-              onOpenStage={index => pushOverlay({ kind: 'stage', index })}
-            />
-            {view === 'club' ? (
-              <ClubOverview data={data} scale={scale} onOpenMonth={openMonth} />
-            ) : personal ? (
-              <PersonalOverview member={personal} comparison={comparison} scale={scale} onOpenMonth={openMonth} onOpenAffinity={openAffinity} />
+            {data.stages.length === 0 ? (
+              <EmptyState icon="map-outline" title={`Nenhum ciclo em ${data.year}`} description="Quando o clube fechar o primeiro jogo do mês, o mapa do ano aparece aqui." />
+            ) : tab === 'card' ? (
+              <RetrospectivePassport data={data} member={cardMember} scale={scale} />
             ) : (
-              <EmptyState icon="person-outline" title="Membro sem retrospectiva" description="Escolha outro membro para ver a jornada do ano." />
+              <>
+                <KpiStrip kpis={retrospectiveKpis(data, tab === 'personal' ? personal : null)} onOpen={openKpi} />
+                <RetrospectiveTrail
+                  stages={data.stages}
+                  member={tab === 'personal' ? personal : null}
+                  compare={tab === 'personal' ? comparison : baseComparison}
+                  scale={scale}
+                  endLabel={data.isPartialYear ? 'Próxima parada em breve' : `Fim de ${data.year}`}
+                  onOpenStage={index => pushOverlay({ kind: 'stage', index })}
+                />
+                {tab === 'club' ? (
+                  <ClubOverview data={data} scale={scale} onOpenMonth={openMonth} />
+                ) : personal ? (
+                  <PersonalOverview member={personal} comparison={comparison} scale={scale} onOpenMonth={openMonth} onOpenAffinity={openAffinity} />
+                ) : (
+                  <EmptyState icon="person-outline" title="Membro sem retrospectiva" description="Escolha outro membro para ver a jornada do ano." />
+                )}
+              </>
             )}
-          </>
+          </Animated.View>
         )}
-      </Animated.View>
+      </SwipePanels>
 
       <Sheet
         visible={top !== null}
@@ -281,7 +282,6 @@ function RetrospectiveJourney({ initialYear, initialScope, initialMemberId, init
             member={sheetMember}
             scale={scale}
             onChangeIndex={changeStage}
-            onOpenGame={openGame}
             onSelectMember={showMember}
           />
         ) : top?.kind === 'detail' ? (
@@ -324,7 +324,7 @@ function JourneyHeader({ data, onStart, onHelp, onShare }: {
             <Ionicons name="help-circle-outline" size={20} color={colors.zinc300} />
           </Pressable>
           {onShare ? (
-            <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel="Compartilhar o link público da retrospectiva" hitSlop={6} style={styles.iconButton}>
+            <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel="Compartilhar o link da retrospectiva" hitSlop={6} style={styles.iconButton}>
               <Ionicons name="share-outline" size={19} color={colors.zinc300} />
             </Pressable>
           ) : null}
@@ -432,7 +432,7 @@ const useStyles = themedStyles(colors => ({
   disabled: { opacity: 0.4 },
   segments: { borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: 4, marginBottom: spacing.md },
   segmentRow: { flexDirection: 'row' },
-  segmentIndicator: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.violet400 },
+  segmentIndicator: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.full, backgroundColor: colors.selected, borderWidth: 1, borderColor: colors.violet400 },
   segment: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, borderRadius: radii.full },
   segmentLabel: { ...typography.small, color: colors.zinc500 },
   segmentLabelActive: { color: colors.violet300, fontWeight: '800' },

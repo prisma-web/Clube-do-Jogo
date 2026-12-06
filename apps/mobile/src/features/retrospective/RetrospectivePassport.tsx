@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Pressable, Share, Switch, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  gameCoverUrl,
   type Game,
   type RatingScale,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { getCanonicalRetrospectiveUrl } from '@/features/media/canonical-url';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import { formatHours, formatScore } from './retrospective-format';
@@ -99,13 +98,13 @@ export function RetrospectivePassport({ data, member, scale }: {
           <View style={styles.headerText}>
             <Text style={styles.kicker}>{member ? `Passaporte ${data.year}` : `Clube do Jogo · ${data.year}`}</Text>
             <Text style={styles.title} numberOfLines={1}>{member ? name : 'Retrospectiva do clube'}</Text>
-            <Text style={styles.subtitle}>{data.stages.length} ciclos · {data.members.length} membros</Text>
+            <Text style={styles.subtitle}>{data.stages.length} {data.stages.length === 1 ? 'ciclo' : 'ciclos'}</Text>
           </View>
         </View>
         {games.length ? (
           <View style={styles.covers}>
             {games.map(game => (
-              <Image key={game.id} source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
+              <GameCoverImage key={game.id} game={game} style={styles.cover} />
             ))}
           </View>
         ) : null}

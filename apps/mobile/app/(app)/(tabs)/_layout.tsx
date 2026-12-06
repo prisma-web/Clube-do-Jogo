@@ -1,49 +1,29 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
-import { controlTextStyle, themeFontStyle, useNativeTheme } from '@/theme';
+import { MainHeader } from '@/components/MainHeader';
+import { MainTabBar } from '@/components/TabBar';
+import { UnderTabBarContext } from '@/hooks/use-scroll-bottom-space';
 import { useUiSignal } from '@/features/themes/scene-context';
+import { MAIN_TABS } from '@/lib/main-tabs';
+import { useNativeTheme } from '@/theme';
 
-function TabIcon({ name, color, size }: { name: ComponentProps<typeof Ionicons>['name']; color: ColorValue; size: number }) {
-  return <Ionicons name={name} size={size} color={typeof color === 'string' ? color : undefined} />;
-}
+export const unstable_settings = { initialRouteName: 'inicio' };
 
 export default function TabsLayout() {
-  const { colors, shape } = useNativeTheme();
+  const { colors, scene } = useNativeTheme();
   const playSignal = useUiSignal();
 
   return (
-    <Tabs
-      screenListeners={{ tabPress: () => playSignal('navigate') }}
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.violet400,
-        tabBarInactiveTintColor: colors.zinc500,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.hairline, borderTopWidth: 1 },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '700', ...themeFontStyle(shape), ...controlTextStyle(shape.tab, 10) },
-      }}
-    >
-      <Tabs.Screen
-        name="jogo-do-mes"
-        options={{ title: 'Jogo do mês', tabBarIcon: props => <TabIcon name="game-controller" {...props} /> }}
-      />
-      <Tabs.Screen
-        name="ranking"
-        options={{ title: 'Ranking', tabBarIcon: props => <TabIcon name="trophy" {...props} /> }}
-      />
-      <Tabs.Screen
-        name="jogos"
-        options={{ title: 'Explorar', tabBarIcon: props => <TabIcon name="compass" {...props} /> }}
-      />
-      <Tabs.Screen
-        name="seus-jogos"
-        options={{ title: 'Meus jogos', tabBarIcon: props => <TabIcon name="library" {...props} /> }}
-      />
-      <Tabs.Screen
-        name="perfil"
-        options={{ title: 'Perfil', tabBarIcon: props => <TabIcon name="person" {...props} /> }}
-      />
-    </Tabs>
+    <UnderTabBarContext value>
+      <Tabs
+        tabBar={props => <MainTabBar {...props} />}
+        screenListeners={{ tabPress: () => playSignal('navigate') }}
+        screenOptions={{
+          header: ({ options }) => <MainHeader title={options.title ?? ''} action={options.headerRight?.({ canGoBack: false })} />,
+          sceneStyle: { backgroundColor: scene === 'none' ? colors.background : 'transparent' },
+        }}
+      >
+        {MAIN_TABS.map(tab => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />)}
+      </Tabs>
+    </UnderTabBarContext>
   );
 }

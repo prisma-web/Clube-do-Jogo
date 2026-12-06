@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { ThemeId, ThemeShape } from '@clube-do-jogo/domain';
 import { DEFAULT_THEME, themeShapes } from '@clube-do-jogo/domain';
 import { useMobilePreferences } from '@/hooks/use-mobile-preferences';
+import { themeFinishes, type ThemeFinish } from './finish';
 import { lightThemeIds, themePalettes, type ThemeColors } from './palette';
 import { useAppActive, useSystemReduceMotion } from './system-state';
 
@@ -22,10 +23,20 @@ export interface NativeTheme {
 }
 
 const scenes: Partial<Record<ThemeId, ThemeSceneId>> = {
-  crossing: 'crossing',
-  ori: 'ori',
+  'peaceful-island': 'crossing',
+  'luminous-grove': 'ori',
   'cosmic-campfire': 'cosmic',
 };
+
+function themeLook(id: ThemeId) {
+  return {
+    id,
+    colors: themePalettes[id],
+    shape: themeShapes[id],
+    isLight: lightThemeIds.includes(id),
+    scene: scenes[id] || 'none',
+  } satisfies Partial<NativeTheme>;
+}
 
 function buildTheme(
   id: ThemeId,
@@ -34,11 +45,7 @@ function buildTheme(
   const reduceMotion = options.userReduceMotion || options.systemReduceMotion;
   const usesAudio = id === 'cosmic-campfire';
   return {
-    id,
-    colors: themePalettes[id],
-    shape: themeShapes[id],
-    isLight: lightThemeIds.includes(id),
-    scene: scenes[id] || 'none',
+    ...themeLook(id),
     usesAudio,
     appActive: options.appActive,
     systemReduceMotion: options.systemReduceMotion,
@@ -56,6 +63,7 @@ const fallbackTheme = buildTheme(DEFAULT_THEME, {
 });
 
 const ThemeContext = React.createContext<NativeTheme>(fallbackTheme);
+const ThemeIdContext = React.createContext<ThemeId>(DEFAULT_THEME);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const preferences = useMobilePreferences();
@@ -70,7 +78,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     }),
     [appActive, preferences.audioEnabled, preferences.reduceMotion, preferences.themeId, systemReduceMotion],
   );
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+  return <ThemeContexts theme={theme}>{children}</ThemeContexts>;
+}
+
+export function ThemeScope({ themeId, children }: { themeId: ThemeId; children: React.ReactNode }): React.ReactElement {
+  const outer = useNativeTheme();
+  const theme = React.useMemo(() => ({ ...outer, ...themeLook(themeId) }), [outer, themeId]);
+  return <ThemeContexts theme={theme}>{children}</ThemeContexts>;
+}
+
+function ThemeContexts({ theme, children }: { theme: NativeTheme; children: React.ReactNode }) {
+  return (
+    <ThemeIdContext.Provider value={theme.id}>
+      <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>
+    </ThemeIdContext.Provider>
+  );
 }
 
 export function useNativeTheme(): NativeTheme {
@@ -78,13 +100,17 @@ export function useNativeTheme(): NativeTheme {
 }
 
 export function useThemeColors(): ThemeColors {
-  return React.useContext(ThemeContext).colors;
+  return themePalettes[useThemeId()];
 }
 
 export function useThemeDecor(): ThemeShape['decor'] {
-  return React.useContext(ThemeContext).shape.decor;
+  return themeShapes[useThemeId()].decor;
 }
 
 export function useThemeId(): ThemeId {
-  return React.useContext(ThemeContext).id;
+  return React.useContext(ThemeIdContext);
+}
+
+export function useThemeFinish(): ThemeFinish {
+  return themeFinishes[useThemeId()];
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { Image } from 'expo-image';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { UseMutationResult } from '@tanstack/react-query';
 import type { ClubGameChangePreview, ClubGameChangeResult } from '@clube-do-jogo/data';
-import { gameCoverUrl, type Game } from '@clube-do-jogo/domain';
+import { type Game } from '@clube-do-jogo/domain';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { GameListRow } from '@/components/GameListRow';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { EmptyState } from '@/components/StateViews';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useApp } from '@/state/app-provider';
@@ -27,6 +28,7 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   const [phase, setPhase] = useState<Phase>(() => initialPhaseFor(initialGame));
   const [decision, setDecision] = useState<RecentDecision | null>(null);
   const [flowBusy, setFlowBusy] = useState(false);
+  const [query, setQuery] = useState('');
   const setClubGame = useSetClubGame();
   const committing = phase.step === 'confirm' && setClubGame.isPending;
 
@@ -45,11 +47,11 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   };
 
   return (
-    <Sheet visible={visible} title={title} onClose={guardedClose} avoidKeyboard={!decision && phase.step === 'pick-game'}>
+    <Sheet visible={visible} title={title} onClose={guardedClose} fullHeight={!decision && phase.step === 'pick-game'}>
       {decision ? (
         <ClubGameDecisionFlow decision={decision} onDecision={record} onClose={guardedClose} onBusyChange={setFlowBusy} />
       ) : phase.step === 'pick-game' ? (
-        <GamePicker onSelect={game => setPhase({ step: 'choose-mode', game })} />
+        <GamePicker query={query} onQueryChange={setQuery} onSelect={game => setPhase({ step: 'choose-mode', game })} />
       ) : phase.step === 'choose-mode' ? (
         <ModeChoice
           game={phase.game}
@@ -69,10 +71,9 @@ export function ClubGameChangeSheet({ visible, initialGame, onClose, onDecision 
   );
 }
 
-function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
+function GamePicker({ query, onQueryChange, onSelect }: { query: string; onQueryChange: (query: string) => void; onSelect: (game: Game) => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
-  const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 350);
   const catalog = useAdminGameOptions(debouncedQuery);
   const results = catalog.data || [];
@@ -81,7 +82,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
     <View style={styles.pickerBody}>
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={onQueryChange}
         placeholder="Buscar jogo…"
         placeholderTextColor={colors.zinc600}
         style={styles.search}
@@ -89,7 +90,7 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
         testID="admin-club-game-search"
         returnKeyType="search"
       />
-      <ScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
+      <SheetScrollView style={styles.pickerList} keyboardShouldPersistTaps="handled">
         {catalog.isLoading ? (
           <ActivityIndicator color={colors.violet400} style={styles.pickerLoading} />
         ) : catalog.isError ? (
@@ -98,21 +99,18 @@ function GamePicker({ onSelect }: { onSelect: (game: Game) => void }) {
           <EmptyState icon="game-controller-outline" title="Nenhum jogo encontrado" description="Busque por outro título." />
         ) : (
           results.map(item => (
-            <Pressable
+            <GameListRow
               key={item.id}
+              game={item}
               onPress={() => onSelect(item)}
-              accessibilityRole="button"
               accessibilityLabel={`Selecionar ${item.title} como jogo do clube`}
               testID={`admin-club-game-${item.id}`}
-              style={({ pressed }) => [styles.gameRow, pressed && styles.gameRowPressed]}
-            >
-              <Image source={{ uri: gameCoverUrl(item.image_url) }} style={styles.gameCover} contentFit="cover" />
-              <Text style={styles.gameTitle} numberOfLines={2}>{item.title}</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.zinc600} />
-            </Pressable>
+              info
+              trailing={<Ionicons name="chevron-forward" size={18} color={colors.zinc600} />}
+            />
           ))
         )}
-      </ScrollView>
+      </SheetScrollView>
     </View>
   );
 }
@@ -132,7 +130,7 @@ function ModeChoice({ game, onBack, onPreviewed }: {
   return (
     <View style={styles.modeBody}>
       <View style={styles.selectedGameRow}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.gameCover} contentFit="cover" />
+        <GameCoverImage game={game} style={styles.gameCover} />
         <Text style={styles.selectedGameTitle} numberOfLines={2}>{game.title}</Text>
       </View>
 
@@ -221,9 +219,9 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
       : `${game.title} será o jogo deste ciclo.`;
 
   return (
-    <ScrollView contentContainerStyle={styles.confirmBody} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.confirmBody} keyboardShouldPersistTaps="handled">
       <View style={styles.selectedGameRow}>
-        <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.gameCover} contentFit="cover" />
+        <GameCoverImage game={game} style={styles.gameCover} />
         <Text style={styles.selectedGameTitle} numberOfLines={2}>{game.title}</Text>
       </View>
 
@@ -251,12 +249,12 @@ function ConfirmChange({ game, preview, setClubGame, onBack, onApplied }: {
           onPress={() => setClubGame.mutate({ preview }, { onSuccess: onApplied })}
         />
       </View>
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  pickerBody: { padding: spacing.lg, gap: spacing.md, maxHeight: '100%' },
+  pickerBody: { padding: spacing.lg, gap: spacing.md, flex: 1 },
   search: {
     height: 44,
     borderRadius: radii.md,
@@ -269,20 +267,7 @@ const useStyles = themedStyles(colors => ({
   },
   pickerList: { gap: spacing.sm },
   pickerLoading: { marginTop: spacing.lg },
-  gameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairlineSoft,
-    backgroundColor: colors.surfaceSofter,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  gameRowPressed: { opacity: 0.8 },
   gameCover: { width: 40, height: 54, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
-  gameTitle: { flex: 1, ...typography.small, color: colors.foreground, fontWeight: '700' },
   modeBody: { padding: spacing.lg, gap: spacing.md },
   selectedGameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   selectedGameTitle: { flex: 1, ...typography.h3, color: colors.foreground },
@@ -300,7 +285,7 @@ const useStyles = themedStyles(colors => ({
   choiceIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(251,191,36,0.12)' },
   choiceTexts: { flex: 1, gap: 4 },
   choiceTitle: { ...typography.small, color: colors.foreground, fontWeight: '800' },
-  choiceDescription: { ...typography.tiny, color: colors.amber200, textTransform: 'none', lineHeight: 15 },
+  choiceDescription: { ...typography.tiny, color: colors.amber200, lineHeight: 15 },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingVertical: spacing.sm },
   backLinkText: { ...typography.small, color: colors.violet300, fontWeight: '700' },
   confirmBody: { padding: spacing.lg, gap: spacing.md },

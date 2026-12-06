@@ -5,6 +5,7 @@ import { themeIdFromReward, type RewardGrant, type ThemeId } from '@clube-do-jog
 import { useMobilePreferences } from '@/hooks/use-mobile-preferences';
 import { useRewardGrants } from '@/state/reward-queries';
 import { formatMonth, formatShortDate } from '@/lib/format';
+import { imageArrival } from '@/lib/image-arrival';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function ReceivedRewards({ title = 'Recompensas recebidas' }: { title?: string }) {
@@ -42,7 +43,7 @@ export function ReceivedRewards({ title = 'Recompensas recebidas' }: { title?: s
 
       {!grants.isPending && !grants.isError && (grants.data?.length ?? 0) === 0 ? (
         <Text style={styles.empty}>
-          Nenhuma recompensa por enquanto. Termine o jogo do mês para receber a próxima.
+          Nenhuma recompensa por enquanto. Finalize o jogo do ciclo para receber a próxima.
         </Text>
       ) : null}
 
@@ -75,7 +76,7 @@ function RewardRow({ grant, currentThemeId, disabled, onUseTheme }: {
     <View style={styles.row} testID={`reward-item-${grant.id}`}>
       <View style={styles.thumb}>
         {grant.reward.image_url ? (
-          <Image source={{ uri: grant.reward.image_url }} style={styles.thumbImage} contentFit="contain" transition={180} />
+          <Image source={{ uri: grant.reward.image_url }} style={styles.thumbImage} contentFit="contain" {...imageArrival(grant.reward.image_url)} />
         ) : (
           <Ionicons name="gift-outline" size={18} color={colors.violet300} />
         )}
@@ -118,7 +119,6 @@ const useStyles = themedStyles(colors => ({
     backgroundColor: colors.surfaceSofter,
     padding: spacing.lg,
     gap: spacing.md,
-    marginBottom: spacing.lg,
   },
   title: { ...typography.h3, color: colors.foreground },
   state: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
@@ -163,5 +163,5 @@ const useStyles = themedStyles(colors => ({
   useButtonDisabled: { opacity: 0.5 },
   useLabel: { fontSize: 11, fontWeight: '800', color: colors.violet300 },
   inUse: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  inUseLabel: { fontSize: 11, fontWeight: '800', color: colors.emerald400 },
+  inUseLabel: { fontSize: 11, fontWeight: '800', color: colors.emerald300 },
 }));

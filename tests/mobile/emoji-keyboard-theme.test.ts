@@ -5,31 +5,31 @@ import { themePalettes } from '../../apps/mobile/src/theme/palette';
 
 test('emojiKeyboardTheme maps the dark original palette onto every keyboard slot', () => {
   assert.deepEqual(emojiKeyboardTheme(themePalettes.original), {
-    container: '#101014',
+    container: '#121216',
     header: '#a1a1aa',
-    skinTonesContainer: 'rgba(255,255,255,0.035)',
+    skinTonesContainer: '#232329',
     category: {
-      icon: '#71717a',
-      iconActive: '#ffffff',
-      container: 'rgba(255,255,255,0.025)',
-      containerActive: '#8b5cf6',
+      icon: '#8e8e97',
+      iconActive: '#0a0a0e',
+      container: '#1b1b20',
+      containerActive: '#e4e4e7',
     },
     search: {
-      background: 'rgba(255,255,255,0.025)',
+      background: '#1b1b20',
       text: '#f4f4f5',
-      placeholder: '#71717a',
+      placeholder: '#8e8e97',
       icon: '#a1a1aa',
     },
   });
 });
 
 test('emojiKeyboardTheme follows a light palette instead of hardcoding dark', () => {
-  const light = emojiKeyboardTheme(themePalettes.crossing);
-  assert.equal(light.container, '#fff8df');
-  assert.equal(light.search.text, '#3f5f56');
-  assert.equal(light.search.placeholder, '#6e837a');
-  assert.equal(light.search.background, '#f6ead0');
-  assert.equal(light.category.containerActive, '#45ab9e');
+  const light = emojiKeyboardTheme(themePalettes['peaceful-island']);
+  assert.equal(light.container, '#fff8e7');
+  assert.equal(light.search.text, '#4a3726');
+  assert.equal(light.search.placeholder, '#715b45');
+  assert.equal(light.search.background, '#fffbef');
+  assert.equal(light.category.containerActive, '#17766c');
   assert.equal(light.category.iconActive, '#ffffff');
 });
 

@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  formatRating,
   formatMonth,
   gameCoverUrl,
   progressStatusLabels,
@@ -12,6 +14,7 @@ import {
   retrospectiveHighlightLabels,
   retrospectiveRatingCriteria,
   voteChoiceLabels,
+  voteChoices,
   type Profile,
   type RatingScale,
   type RetrospectiveAffinity,
@@ -20,9 +23,10 @@ import {
   type RetrospectiveMemberComparison,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
-  type VoteChoice,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameInfoButton } from '@/components/GameCoverImage';
+import { voteChoiceIcon } from '@/components/vote-choice-options';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 import {
   barPercent,
@@ -36,7 +40,6 @@ import {
 } from './retrospective-format';
 import { AnimatedFill, AnimatedPressable, useStaggeredEntrance } from './retrospective-motion';
 
-const VOTE_CHOICES: readonly VoteChoice[] = ['would_play', 'neutral', 'would_not_play'];
 
 export type RetrospectiveResolvedComparison =
   | { kind: 'none' }
@@ -140,8 +143,9 @@ function OverviewCard({ icon, title, index, children }: { icon: keyof typeof Ion
   );
 }
 
-function GameCompareRow({ month, title, coverUrl, left, right, delta, onPress }: {
+function GameCompareRow({ month, gameId, title, coverUrl, left, right, delta, onPress }: {
   month: string;
+  gameId: string;
   title: string;
   coverUrl: string | null;
   left: string;
@@ -153,49 +157,58 @@ function GameCompareRow({ month, title, coverUrl, left, right, delta, onPress }:
   const styles = useStyles();
   const monthLabel = formatMonth(month, { includeYear: false });
   return (
-    <AnimatedPressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${monthLabel}. ${left}. ${right}${delta ? `. Diferença ${delta}` : ''}. Abrir o ciclo`}
-      style={styles.row}
-    >
-      <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumbSmall} contentFit="cover" accessible={false} />
-      <View style={styles.rowText}>
-        <Text style={styles.rowKicker}>{monthLabel}</Text>
-        <Text style={styles.rowTitleSmall} numberOfLines={1}>{title}</Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>{left}</Text>
-        <Text style={styles.rowMetaCompare} numberOfLines={1}>{right}</Text>
-      </View>
-      {delta ? <Text style={styles.delta}>{delta}</Text> : null}
-      <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-    </AnimatedPressable>
+    <View style={styles.row}>
+      <AnimatedPressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${monthLabel}. ${left}. ${right}${delta ? `. Diferença ${delta}` : ''}. Abrir o ciclo`}
+        style={styles.rowPress}
+      >
+        <Image source={{ uri: gameCoverUrl(coverUrl) }} style={styles.thumbSmall} contentFit="cover" accessible={false} />
+        <View style={styles.rowText}>
+          <Text style={styles.rowKicker}>{monthLabel}</Text>
+          <Text style={styles.rowTitleSmall} numberOfLines={1}>{title}</Text>
+          <Text style={styles.rowMeta} numberOfLines={1}>{left}</Text>
+          <Text style={styles.rowMetaCompare} numberOfLines={1}>{right}</Text>
+        </View>
+        {delta ? <Text style={styles.delta}>{delta}</Text> : null}
+        <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+      </AnimatedPressable>
+      <GameInfoButton game={{ id: gameId, title }} />
+    </View>
   );
 }
 
 export function ClubOverview({ data, scale, onOpenMonth }: { data: RetrospectiveYearData; scale: RatingScale; onOpenMonth: (month: string) => void }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const gameIdByMonth = new Map(data.stages.map(stage => [stage.month, stage.game.id]));
   return (
     <>
       {data.highlights.length ? (
-        <OverviewCard icon="sparkles-outline" title="Destaques do ano" index={0}>
-          {data.highlights.map(highlight => (
-            <AnimatedPressable
-              key={`${highlight.kind}-${highlight.month}`}
-              onPress={() => onOpenMonth(highlight.month)}
-              accessibilityRole="button"
-              accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
-              style={styles.row}
-            >
-              <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
-              <View style={styles.rowText}>
-                <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
-                <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
-                <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+        <OverviewCard icon="trophy-outline" title="Destaques do ano" index={0}>
+          {data.highlights.map(highlight => {
+            const gameId = gameIdByMonth.get(highlight.month);
+            return (
+              <View key={`${highlight.kind}-${highlight.month}`} style={styles.row}>
+                <AnimatedPressable
+                  onPress={() => onOpenMonth(highlight.month)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${retrospectiveHighlightLabels[highlight.kind]}: ${highlight.gameTitle}`}
+                  style={styles.rowPress}
+                >
+                  <Image source={{ uri: gameCoverUrl(highlight.coverUrl) }} style={styles.thumb} contentFit="cover" accessible={false} />
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowKicker}>{retrospectiveHighlightLabels[highlight.kind]}</Text>
+                    <Text style={styles.rowTitle} numberOfLines={1}>{highlight.gameTitle}</Text>
+                    <Text style={styles.rowMeta} numberOfLines={2}>{highlight.valueLabel} · {highlight.detail}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
+                </AnimatedPressable>
+                {gameId ? <GameInfoButton game={{ id: gameId, title: highlight.gameTitle }} /> : null}
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.zinc600} />
-            </AnimatedPressable>
-          ))}
+            );
+          })}
         </OverviewCard>
       ) : null}
       {data.criteriaLeaders.length ? (
@@ -341,9 +354,10 @@ function ClubCompareCard({ member, club, scale, onOpenMonth }: {
             <GameCompareRow
               key={stage.month}
               month={stage.month}
+              gameId={stage.gameId}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
-              left={`${subject}: ${progressStatusLabels[stage.myStatus]}${stage.myRating !== null ? ` · ${formatScore(stage.myRating, scale)}` : ''}`}
+              left={`${subject}: ${progressStatusLabels[stage.myStatus]}${stage.myRating !== null ? ` · ${formatRating(stage.myRating, scale)}` : ''}`}
               right={`Clube: ${stage.clubAverageRating !== null ? `${formatScore(stage.clubAverageRating, scale)} · ` : ''}${stage.clubFinishersCount}/${stage.clubMemberCount} zeraram`}
               delta={stage.ratingDelta === null ? null : formatSignedScore(stage.ratingDelta, scale)}
               onPress={() => onOpenMonth(stage.month)}
@@ -414,9 +428,18 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
             { label: 'Favoritos', left: String(member.favoritesCount), right: String(compare.favoritesCount) },
           ]}
         />
-        <Text style={styles.rowMeta}>
-          Zeraram juntos: {comparison.bothFinishedCount} · só {member.isSelf ? 'você' : leftName}: {comparison.leftOnlyFinishedCount} · só {rightName}: {comparison.rightOnlyFinishedCount}
-        </Text>
+        <View style={styles.sharedCounts}>
+          {[
+            { label: `Só ${member.isSelf ? 'você' : leftName}`, value: comparison.leftOnlyFinishedCount },
+            { label: 'Zeraram juntos', value: comparison.bothFinishedCount },
+            { label: `Só ${rightName}`, value: comparison.rightOnlyFinishedCount },
+          ].map(item => (
+            <View key={item.label} style={styles.sharedCount}>
+              <Text style={styles.sharedCountValue}>{item.value}</Text>
+              <Text style={styles.sharedCountLabel} numberOfLines={1}>{item.label}</Text>
+            </View>
+          ))}
+        </View>
       </OverviewCard>
       {comparison.stageComparisons.length ? (
         <OverviewCard icon="list-outline" title="Jogo a jogo" index={1}>
@@ -424,10 +447,11 @@ function MemberCompareCard({ member, compare, comparison, scale, onOpenMonth, on
             <GameCompareRow
               key={stage.month}
               month={stage.month}
+              gameId={stage.gameId}
               title={stage.gameTitle}
               coverUrl={stage.coverUrl}
-              left={`${leftName}: ${progressStatusLabels[stage.leftStatus]}${stage.leftRating !== null ? ` · ${formatScore(stage.leftRating, scale)}` : ''}`}
-              right={`${rightName}: ${progressStatusLabels[stage.rightStatus]}${stage.rightRating !== null ? ` · ${formatScore(stage.rightRating, scale)}` : ''}`}
+              left={`${leftName}: ${progressStatusLabels[stage.leftStatus]}${stage.leftRating !== null ? ` · ${formatRating(stage.leftRating, scale)}` : ''}`}
+              right={`${rightName}: ${progressStatusLabels[stage.rightStatus]}${stage.rightRating !== null ? ` · ${formatRating(stage.rightRating, scale)}` : ''}`}
               delta={stage.ratingDelta === null ? null : formatSignedScore(stage.ratingDelta, scale)}
               onPress={() => onOpenMonth(stage.month)}
             />
@@ -533,8 +557,9 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
       ) : null}
       <OverviewCard icon="checkbox-outline" title="Resumo de votos" index={3}>
         <View style={styles.voteGrid}>
-          {VOTE_CHOICES.map(choice => (
+          {voteChoices.map(choice => (
             <View key={choice} style={styles.voteCell}>
+              <Ionicons name={voteChoiceIcon(choice)} size={16} color={colors.zinc400} />
               <Text style={styles.voteValue}>{member.voteCounts[choice]}</Text>
               <Text style={styles.voteLabel}>{voteChoiceLabels[choice]}</Text>
             </View>
@@ -559,7 +584,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
           </View>
           <Text style={styles.rowTitle}>{outlier.gameTitle}</Text>
           <Text style={styles.rowMeta}>
-            Nota {formatScore(outlier.myRating, scale)} contra {formatScore(outlier.clubAverage, scale)} do clube ({formatSignedScore(outlier.delta, scale)})
+            Nota {formatRating(outlier.myRating, scale)} contra {formatScore(outlier.clubAverage, scale)} do clube ({formatSignedScore(outlier.delta, scale)})
           </Text>
         </AnimatedPressable>
       ) : null}
@@ -584,7 +609,7 @@ export function PersonalOverview({ member, comparison, scale, onOpenMonth, onOpe
 const useStyles = themedStyles(colors => ({
   selector: { gap: spacing.sm, paddingVertical: spacing.xs },
   selectorPill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingLeft: 6, paddingRight: spacing.md, maxWidth: 150 },
-  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.surface },
+  selectorPillActive: { borderColor: colors.violet400, backgroundColor: colors.selected },
   selectorPillHighlight: { borderColor: 'rgba(56,189,248,0.45)', backgroundColor: 'rgba(56,189,248,0.08)' },
   selectorIconHighlight: { backgroundColor: 'rgba(56,189,248,0.16)' },
   selectorLabelHighlight: { color: colors.sky400, fontWeight: '800' },
@@ -618,9 +643,14 @@ const useStyles = themedStyles(colors => ({
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardTitle: { ...typography.h3, color: colors.foreground },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
   rowText: { flex: 1, gap: 2 },
   rowKicker: { ...typography.tiny, color: colors.violet300 },
   rowTitle: { ...typography.h3, color: colors.foreground },
+  sharedCounts: { flexDirection: 'row', gap: spacing.sm },
+  sharedCount: { flex: 1, alignItems: 'center' },
+  sharedCountValue: { ...typography.h3, color: colors.foreground },
+  sharedCountLabel: { ...typography.small, color: colors.zinc400 },
   rowMeta: { ...typography.small, color: colors.zinc500 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   thumb: { width: 40, height: 52, borderRadius: radii.sm, backgroundColor: colors.zinc800 },

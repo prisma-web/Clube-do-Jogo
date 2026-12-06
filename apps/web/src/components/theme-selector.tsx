@@ -1,0 +1,138 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Check, Volume2 } from 'lucide-react';
+import { getSelectableThemes } from '@/lib/themes';
+import { COSMIC_AMBIENCE_EVENT, COSMIC_AMBIENCE_VOLUME_EVENT, getCosmicAmbienceVolume, isCosmicAmbienceEnabled, setCosmicAmbienceEnabled, setCosmicAmbienceVolume } from '@/lib/cosmic-ambience';
+import { COSMIC_SOUND_EVENT, isCosmicSoundEnabled, playCosmicSignal, setCosmicSoundEnabled } from '@/lib/cosmic-sound';
+import { cn } from '@/lib/utils';
+import { useApp } from './app-provider';
+import { ListRow, ListSection } from './ui/list';
+import { Switch } from './ui/switch';
+
+export function ThemeColors({ colors, className }: { colors: readonly string[]; className?: string }) {
+  return (
+    <span className={cn('flex gap-1.5', className)} aria-hidden="true">
+      {colors.map((color) => (
+        <span key={color} className="size-5 rounded-full shadow-[inset_0_0_0_1px_var(--separator)]" style={{ backgroundColor: color }} />
+      ))}
+    </span>
+  );
+}
+
+export function ThemeSelector() {
+  const { theme, setTheme, unlockedThemeIds } = useApp();
+  const selectableThemes = getSelectableThemes(unlockedThemeIds);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [ambienceEnabled, setAmbienceEnabled] = useState(false);
+  const [ambienceVolume, setAmbienceVolumeState] = useState(0.8);
+
+  useEffect(() => {
+    const syncSound = () => setSoundEnabled(isCosmicSoundEnabled());
+    syncSound();
+    window.addEventListener(COSMIC_SOUND_EVENT, syncSound);
+    window.addEventListener('storage', syncSound);
+    return () => {
+      window.removeEventListener(COSMIC_SOUND_EVENT, syncSound);
+      window.removeEventListener('storage', syncSound);
+    };
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      setAmbienceEnabled(isCosmicAmbienceEnabled());
+      setAmbienceVolumeState(getCosmicAmbienceVolume());
+    };
+    sync();
+    window.addEventListener(COSMIC_AMBIENCE_EVENT, sync);
+    window.addEventListener(COSMIC_AMBIENCE_VOLUME_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(COSMIC_AMBIENCE_EVENT, sync);
+      window.removeEventListener(COSMIC_AMBIENCE_VOLUME_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const toggleSound = (next: boolean) => {
+    setCosmicSoundEnabled(next);
+    setSoundEnabled(next);
+    if (next) playCosmicSignal('enable');
+  };
+
+  const toggleAmbience = (next: boolean) => {
+    setCosmicAmbienceEnabled(next);
+    setAmbienceEnabled(next);
+  };
+
+  const changeAmbienceVolume = (value: number) => {
+    const next = value / 100;
+    setCosmicAmbienceVolume(next);
+    setAmbienceVolumeState(next);
+  };
+
+  return (
+    <ListSection title="Tema">
+      <li className="p-3">
+        <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
+          {selectableThemes.map((option) => {
+            const selected = option.id === theme;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setTheme(option.id)}
+                className={cn(
+                  "relative min-w-0 overflow-hidden rounded-control p-3 text-left transition-colors duration-150",
+                  selected
+                    ? "bg-accent-soft shadow-[inset_0_0_0_1.5px_var(--accent)]"
+                    : "bg-fill-4 hover:bg-fill-3",
+                )}
+              >
+                {selected && (
+                  <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-accent-solid text-accent-fg">
+                    <Check aria-hidden className="size-3.5" />
+                  </span>
+                )}
+                <ThemeColors colors={option.colors} className="mb-2" />
+                <span className="block truncate text-subhead font-semibold text-label">{option.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </li>
+      {theme === "cosmic-campfire" && (
+        <li className="p-3">
+          <ul className="divide-y divide-separator overflow-hidden rounded-control bg-fill-4">
+            <ListRow
+              title="Fogueira ambiente"
+              subtitle="Crepitar baixo e orgânico"
+              trailing={<Switch label="Fogueira ambiente" checked={ambienceEnabled} onCheckedChange={toggleAmbience} />}
+            />
+            <li className="flex min-h-11 items-center gap-3 px-4 text-label-2">
+              <Volume2 aria-hidden className="size-4 shrink-0" />
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value={Math.round(ambienceVolume * 100)}
+                onChange={(event) => changeAmbienceVolume(Number(event.target.value))}
+                aria-label="Volume do som ambiente"
+                className="cosmic-volume-slider min-w-0 flex-1"
+              />
+              <span className="tabular w-10 text-right text-footnote">{Math.round(ambienceVolume * 100)}%</span>
+            </li>
+            <ListRow
+              title="Sons do comunicador"
+              subtitle="Sinais em todos os controles interativos"
+              trailing={<Switch label="Sons do comunicador" checked={soundEnabled} onCheckedChange={toggleSound} />}
+            />
+          </ul>
+        </li>
+      )}
+    </ListSection>
+  );
+}

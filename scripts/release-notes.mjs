@@ -17,6 +17,7 @@ if (!process.features.typescript && !process.env[RELAUNCHED]) {
 const {
   assembleProductUpdate,
   compareReleaseTags,
+  isMinorNote,
   parseReleaseNote,
   PRODUCT_UPDATE_HISTORY_RELEASES,
   RELEASE_TAG,
@@ -27,6 +28,7 @@ const NOTES_DIR = 'updates/notes';
 const NOTE_FILE = /^updates\/notes\/([^/]+)\.(json|webp)$/;
 const MAX_IMAGE_BYTES = 300 * 1024;
 const GUIDE = '.claude/skills/release-note/SKILL.md';
+const FEATURED_LIMIT = 5;
 const OPT_OUT_LABEL = 'sem-novidade';
 
 function git(args, encoding = 'utf8') {
@@ -71,7 +73,7 @@ function readNote(rev, slug) {
   }
   const parsed = parseReleaseNote(json, slug);
   if (!parsed.ok) return { errors: parsed.errors.map(error => `${path}: ${error}`) };
-  const { image } = parsed.value;
+  const image = isMinorNote(parsed.value) ? undefined : parsed.value.image;
   if (!image) return { note: parsed.value };
   const imagePath = `${NOTES_DIR}/${image.file}`;
   const bytes = blob(rev, imagePath);
@@ -98,7 +100,7 @@ function check(base, head, optOut) {
     .map(line => line.split('\t'));
   const errors = [];
   const slugs = new Set();
-  let addsNote = false;
+  const added = new Set();
   for (const [status, ...paths] of changes) {
     for (const path of paths) {
       const slug = NOTE_FILE.exec(path)?.[1];
@@ -108,8 +110,10 @@ function check(base, head, optOut) {
     if (current && !NOTE_FILE.test(current)) {
       errors.push(`${current} não pertence a updates/notes/. Ali só entram <slug>.json e a captura <slug>.webp.`);
     }
-    if (status === 'A' && NOTE_FILE.exec(current)?.[2] === 'json') addsNote = true;
+    if (status === 'A' && NOTE_FILE.exec(current)?.[2] === 'json') added.add(NOTE_FILE.exec(current)[1]);
   }
+  const addsNote = added.size > 0;
+  let featured = 0;
   for (const slug of slugs) {
     const json = `${NOTES_DIR}/${slug}.json`;
     if (!exists(head, json) && !exists(head, `${NOTES_DIR}/${slug}.webp`)) {
@@ -118,7 +122,13 @@ function check(base, head, optOut) {
     }
     const result = readNote(head, slug);
     if (result.errors) errors.push(...result.errors);
-    else console.log(`✓ ${json}`);
+    else {
+      console.log(`✓ ${json}`);
+      if (added.has(slug) && !isMinorNote(result.note)) featured += 1;
+    }
+  }
+  if (featured > FEATURED_LIMIT) {
+    errors.push(`Este PR adiciona ${featured} destaques e o limite é ${FEATURED_LIMIT}. Junte os parecidos e passe o resto para uma nota "minor", como explica ${GUIDE}.`);
   }
   if (!addsNote && !optOut) {
     errors.push([
@@ -199,7 +209,7 @@ function assemble(tag, released, out, historyOut) {
     return 0;
   }
   writeJson(historyOut, history);
-  console.log(`${historyOut}: ${history.releases.map(release => `${release.id} (${release.steps.length})`).join(', ')}.`);
+  console.log(`${historyOut}: ${history.releases.map(release => `${release.id} (${release.steps.length} + ${release.minor?.length ?? 0})`).join(', ')}.`);
   return 0;
 }
 

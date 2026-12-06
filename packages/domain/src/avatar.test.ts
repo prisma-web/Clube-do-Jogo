@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   avatarCropAfterPan,
+  avatarCropAfterZoom, croppedImageArea,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
   DEFAULT_AVATAR_CROP,
   normalizeAvatarCrop,
+  largestImageUrl,
 } from './avatar';
 import type { AvatarCrop } from './types';
 
@@ -157,4 +159,43 @@ test('num eixo sem sobra o arrasto não muda o recorte', () => {
 
 test('o arrasto para na borda da imagem', () => {
   assert.deepEqual(avatarCropAfterPan({ x: 50, y: 50, zoom: 2 }, { x: 1000, y: -1000 }, FRAME, SQUARE), { x: 0, y: 100, zoom: 2 });
+});
+
+test('o zoom com pinça mantém o ponto entre os dedos no lugar', () => {
+  for (const image of [SQUARE, LANDSCAPE, PORTRAIT]) {
+    const start = { x: 40, y: 60, zoom: 1.2 };
+    const at = { x: 70, y: 150 };
+    const before = rendererRect(image, start);
+    const content = { x: (at.x - before.left) / before.width, y: (at.y - before.top) / before.height };
+    const zoomed = avatarCropAfterZoom(start, 2, at, FRAME, image);
+    const after = rendererRect(image, zoomed);
+    assert.equal(zoomed.zoom, 2);
+    assert.ok(Math.abs(after.left + content.x * after.width - at.x) < 1e-3, `${image.width}x${image.height}: x`);
+    assert.ok(Math.abs(after.top + content.y * after.height - at.y) < 1e-3, `${image.width}x${image.height}: y`);
+  }
+  assert.equal(avatarCropAfterZoom({ x: 50, y: 50, zoom: 2 }, 9, { x: 0, y: 0 }, FRAME, SQUARE).zoom, 2.5);
+});
+
+test('a crop dragged in a wide frame follows the finger on each axis', () => {
+  const frame = { width: 360, height: 160 };
+  const image = { width: 1000, height: 1000 };
+  const start = { x: 50, y: 50, zoom: 1 };
+  assert.deepEqual(avatarCropAfterPan(start, { x: 0, y: 100 }, frame, image), { x: 50, y: 0, zoom: 1 });
+  assert.deepEqual(avatarCropAfterPan(start, { x: 40, y: 0 }, frame, image), start);
+});
+
+test('a área cortada da imagem é a mesma que o editor mostra na moldura', () => {
+  const frame = { width: 300, height: 400 };
+  assert.deepEqual(croppedImageArea({ x: 50, y: 50, zoom: 1 }, frame, { width: 1000, height: 400 }), { x: 350, y: 0, width: 300, height: 400 });
+  assert.deepEqual(croppedImageArea({ x: 100, y: 0, zoom: 2 }, frame, { width: 300, height: 400 }), { x: 150, y: 0, width: 150, height: 200 });
+});
+
+test('the enlarged photo asks the host for its large version, and leaves other links alone', () => {
+  for (const [small, large] of [
+    ['https://images.igdb.com/igdb/image/upload/t_cover_big/co65ac.jpg', 'https://images.igdb.com/igdb/image/upload/t_1080p/co65ac.jpg'],
+    ['https://lh3.googleusercontent.com/a/AbC-12=s96-c', 'https://lh3.googleusercontent.com/a/AbC-12=s1024'],
+    ['https://cdn.discordapp.com/avatars/1/a.png?size=128', 'https://cdn.discordapp.com/avatars/1/a.png?size=1024'],
+    ['https://cdn.discordapp.com/avatars/1/a.png', 'https://cdn.discordapp.com/avatars/1/a.png'],
+    ['https://example.com/t_thumb/a.webp', 'https://example.com/t_thumb/a.webp'],
+  ]) assert.equal(largestImageUrl(small), large);
 });

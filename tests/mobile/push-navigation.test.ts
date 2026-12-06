@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import {
   notificationResponseKey,
   parsePushDestination,
+  pushDestinationClubSlug,
   PushNavigationCoordinator,
   PushResponseInbox,
   resolvePushDestination,
 } from '../../apps/mobile/src/platform/push-navigation';
+import { currentAppPath, resolveNavIntent } from '../../apps/mobile/src/lib/nav-intent';
 import type { NativeNotificationResponse } from '../../apps/mobile/src/platform/push-controller';
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
@@ -15,12 +17,17 @@ function response(identifier: string, url: unknown, actionIdentifier = DEFAULT_A
   return { identifier, actionIdentifier, data: { url } };
 }
 
-test('accepts only known internal destinations and preserves timeline intent', () => {
-  assert.deepEqual(parsePushDestination('/jogo-do-mes?section=timeline'), {
-    pathname: '/(app)/(tabs)/jogo-do-mes', params: { section: 'timeline' },
-  });
-  assert.deepEqual(parsePushDestination('/ranking'), { pathname: '/(app)/(tabs)/ranking' });
-  assert.deepEqual(parsePushDestination('/perfil'), { pathname: '/(app)/(tabs)/perfil' });
+test('accepts only known internal destinations; the old cycle conversation opens the club conversation', () => {
+  assert.deepEqual(parsePushDestination('/jogo-do-mes?section=timeline'), { pathname: '/(app)/clube/conversa' });
+  assert.deepEqual(parsePushDestination('/jogo-do-mes'), { pathname: '/(app)/(tabs)/clube' });
+  assert.deepEqual(parsePushDestination('/ranking'), { pathname: '/(app)/clube/votacao' });
+  assert.deepEqual(parsePushDestination('/perfil'), { pathname: '/(app)/perfil' });
+  assert.deepEqual(parsePushDestination('/diario'), { pathname: '/(app)/biblioteca/diario' });
+  assert.deepEqual(parsePushDestination('/atividade'), { pathname: '/(app)/atividade' });
+  assert.deepEqual(parsePushDestination('/novidades/post-1'), { pathname: '/(app)/novidades/[id]', params: { id: 'post-1' } });
+  assert.deepEqual(parsePushDestination('/jogos/game-1/anotacoes'), { pathname: '/(app)/anotacoes/[id]', params: { id: 'game-1' } });
+  assert.equal(parsePushDestination('/jogos/%2F/anotacoes'), null);
+  assert.deepEqual(parsePushDestination('/listas/list-1'), { pathname: '/(app)/listas/[id]', params: { id: 'list-1' } });
   assert.deepEqual(parsePushDestination('/jogos/game%2F42'), {
     pathname: '/(app)/jogos/[id]', params: { id: 'game/42' },
   });
@@ -31,16 +38,38 @@ test('accepts only known internal destinations and preserves timeline intent', (
   ]) assert.equal(parsePushDestination(malicious), null);
 });
 
-test('accepts every game-of-month section and the remaining in-app destinations', () => {
+test('club notification links (/c/<slug>/...) open the same screens and name their club', () => {
+  assert.deepEqual(parsePushDestination('/c/clube-do-jogo/jogo-do-mes?section=timeline'), { pathname: '/(app)/clube/conversa' });
+  assert.deepEqual(parsePushDestination('/c/retro-local/ranking'), { pathname: '/(app)/clube/votacao' });
+  assert.deepEqual(parsePushDestination('/c/retro-local/conversa'), { pathname: '/(app)/clube/conversa' });
+  assert.deepEqual(parsePushDestination('/c/retro-local/ciclos/2026-08'), {
+    pathname: '/(app)/clube/ciclos/[month]', params: { month: '2026-08' },
+  });
+  assert.deepEqual(parsePushDestination('/c/retro-local'), { pathname: '/(app)/(tabs)/clube' });
+  assert.deepEqual(parsePushDestination('/c/retro-local/jogos/game-1'), {
+    pathname: '/(app)/jogos/[id]', params: { id: 'game-1' },
+  });
+  assert.equal(pushDestinationClubSlug('/c/retro-local/ranking'), 'retro-local');
+  assert.equal(pushDestinationClubSlug('/perfil'), null);
+  for (const malformed of [
+    '/c/', '/c/ab/ranking', '/c/Retro/ranking', '/c/retro-local?x=1', '/c/retro-local/c/other/ranking',
+    '/c/retro-local/ranking?next=https://evil.test', '//c/retro-local/ranking', '/c/retro-local/../ranking',
+  ]) {
+    assert.equal(parsePushDestination(malformed), null, malformed);
+    assert.equal(pushDestinationClubSlug(malformed), null, malformed);
+  }
+});
+
+test('accepts every old game-of-month section and the remaining in-app destinations', () => {
   for (const section of ['timeline', 'progress', 'notes']) {
     assert.deepEqual(parsePushDestination(`/jogo-do-mes?section=${section}`), {
-      pathname: '/(app)/(tabs)/jogo-do-mes', params: { section },
+      pathname: section === 'timeline' ? '/(app)/clube/conversa' : '/(app)/(tabs)/clube',
     });
   }
   assert.deepEqual(parsePushDestination('/configuracoes'), { pathname: '/(app)/configuracoes' });
-  assert.deepEqual(parsePushDestination('/seus-jogos'), { pathname: '/(app)/(tabs)/seus-jogos' });
+  assert.deepEqual(parsePushDestination('/seus-jogos'), { pathname: '/(app)/biblioteca/jogos' });
   assert.deepEqual(parsePushDestination('/jogos'), { pathname: '/(app)/(tabs)/jogos' });
-  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/(tabs)/jogo-do-mes' });
+  assert.deepEqual(parsePushDestination('/goty-2026'), { pathname: '/(app)/goty-2026' });
   for (const rejected of [
     '/jogo-do-mes?section=other', '/jogo-do-mes?section=notes&next=evil', '/jogo-do-mes?section=',
     '/configuracoes?next=https://evil.test', '/seus-jogos?x=1', '/jogos?q=a', '/goty-2026?x=1',
@@ -56,13 +85,30 @@ test('new destinations are accepted by the inbox and resolve without existence l
   }
 });
 
+test('old and site links open the screens that replaced them', () => {
+  for (const [link, pathname, path] of [
+    ['clubedojogo://diario', '/(app)/biblioteca/diario', '/biblioteca/diario'],
+    ['/seus-jogos', '/(app)/biblioteca/jogos', '/biblioteca/jogos'],
+    ['/jogo-do-mes', '/(app)/(tabs)/clube', '/clube'],
+    ['/ranking', '/(app)/clube/votacao', '/clube/votacao'],
+    ['/conta', '/(app)/configuracoes', '/configuracoes'],
+    ['/atividade', '/(app)/atividade', '/atividade'],
+  ]) {
+    assert.deepEqual(resolveNavIntent(link), { pathname }, link);
+    assert.equal(currentAppPath(link), path, link);
+  }
+  for (const untouched of ['/', '/jogos/abc', 'clubedojogo://auth/callback?code=1', 'https://evil.test/diario']) {
+    assert.equal(currentAppPath(untouched), untouched);
+  }
+});
+
 test('removed game/profile destinations fall back to a recoverable home route', async () => {
   const missing = { game: async () => false, profile: async () => false };
   assert.deepEqual(await resolvePushDestination('/jogos/old-game', missing), {
-    pathname: '/(app)/(tabs)/jogo-do-mes',
+    pathname: '/(app)/(tabs)/inicio',
   });
   assert.deepEqual(await resolvePushDestination('/perfil/old-profile', missing), {
-    pathname: '/(app)/(tabs)/jogo-do-mes',
+    pathname: '/(app)/(tabs)/inicio',
   });
   const present = { game: async (id: string) => id === 'game-1', profile: async () => true };
   assert.deepEqual(await resolvePushDestination('/jogos/game-1', present), {

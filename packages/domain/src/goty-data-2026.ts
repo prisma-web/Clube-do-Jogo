@@ -1160,5 +1160,7 @@ export function createDemoGotyState(): GotyFullState {
     personalCategories,
     personalPicks,
     profiles: demoProfiles.map(profile => ({ ...profile })),
+    circle: { clubs: demoMembers.map(member => member.id), following: demoMembers.slice(0, 2).map(member => member.id) },
+    canManage: true,
   };
 }

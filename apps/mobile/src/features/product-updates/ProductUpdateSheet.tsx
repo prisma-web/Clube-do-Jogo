@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  MINOR_CHANGES_TITLE,
   moreProductUpdatesLabel,
-  productUpdateSteps,
+  productUpdateSlides,
   productUpdateTitle,
   type ProductUpdateDigest,
+  type ProductUpdateImage,
 } from '@clube-do-jogo/domain';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Button } from '@/components/Button';
-import { ProductUpdateVisual } from './ProductUpdateVisual';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
@@ -33,9 +35,9 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
 
   const lastPage = digest.pages.length - 1;
   const page = digest.pages[Math.min(pageIndex, lastPage)];
-  const steps = productUpdateSteps(page);
-  const step = steps[Math.min(stepIndex, steps.length - 1)];
-  const finalStep = stepIndex >= steps.length - 1;
+  const slides = productUpdateSlides(page);
+  const { version, step, minor } = slides[Math.min(stepIndex, slides.length - 1)];
+  const finalStep = stepIndex >= slides.length - 1;
   const more = finalStep ? moreProductUpdatesLabel(digest.pages.slice(pageIndex + 1)) : null;
   const showMore = () => {
     setPageIndex(current => Math.min(lastPage, current + 1));
@@ -44,17 +46,37 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
 
   return (
     <Sheet visible={visible} title={productUpdateTitle(page)} onClose={onClose}>
-      <ScrollView
+      <SheetScrollView
         style={styles.scroll}
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.progress}>{step.version} · {stepIndex + 1} de {steps.length}</Text>
-        <ProductUpdateVisual key={`${pageIndex}-${stepIndex}`} step={step} version={step.version} />
-        <Text style={styles.eyebrow}>{step.eyebrow}</Text>
-        <Text style={styles.title} accessibilityRole="header">{step.title}</Text>
-        <Text style={styles.description}>{step.body}</Text>
-        {step.highlights ? (
+        <Text style={styles.progress}>{version}, {stepIndex + 1} de {slides.length}</Text>
+        {minor ? (
+          <>
+            <Text style={styles.minorTitle} accessibilityRole="header">{MINOR_CHANGES_TITLE}</Text>
+            {minor.map(release => (
+              <View key={release.version} style={styles.minor}>
+                {minor.length > 1 ? <Text style={styles.progress}>{release.version}</Text> : null}
+                {release.changes.map(change => (
+                  <View key={change} style={styles.highlightRow}>
+                    <Text style={styles.minorText}>•</Text>
+                    <Text style={[styles.minorText, styles.minorChange]}>{change}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </>
+        ) : null}
+        {step ? (
+          <>
+            {step.image ? <UpdateImage key={`${pageIndex}-${stepIndex}`} image={step.image} /> : null}
+            <Text style={styles.eyebrow}>{step.eyebrow}</Text>
+            <Text style={styles.title} accessibilityRole="header">{step.title}</Text>
+            <Text style={styles.description}>{step.body}</Text>
+          </>
+        ) : null}
+        {step?.highlights ? (
           <View style={styles.highlights}>
             {step.highlights.map(highlight => (
               <View key={highlight} style={styles.highlightRow}>
@@ -64,16 +86,16 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
             ))}
           </View>
         ) : null}
-      </ScrollView>
+      </SheetScrollView>
 
       <View style={styles.footer}>
-        <View style={styles.dots} accessibilityLabel={`Passo ${stepIndex + 1} de ${steps.length}`}>
-          {steps.map((item, index) => (
+        <View style={styles.dots} accessibilityLabel={`Passo ${stepIndex + 1} de ${slides.length}`}>
+          {slides.map((slide, index) => (
             <Pressable
               key={`${pageIndex}-${index}`}
               onPress={() => setStepIndex(index)}
               accessibilityRole="button"
-              accessibilityLabel={`Ir para o passo ${index + 1}: ${item.version}, ${item.eyebrow}`}
+              accessibilityLabel={`Ir para o passo ${index + 1}: ${slide.version}, ${slide.label}`}
               accessibilityState={{ selected: index === stepIndex }}
               hitSlop={{ top: 12, bottom: 12 }}
               style={styles.dotHit}
@@ -101,7 +123,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
           />
           {finalStep ? (
             <Button
-              label={`Explorar a ${digest.id}`}
+              label="Começar"
               variant="primary"
               onPress={onFinish}
               style={styles.actionButton}
@@ -110,7 +132,7 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
             <Button
               label="Próximo"
               variant="primary"
-              onPress={() => setStepIndex(current => Math.min(steps.length - 1, current + 1))}
+              onPress={() => setStepIndex(current => Math.min(slides.length - 1, current + 1))}
               accessibilityLabel="Próximo passo"
               style={styles.actionButton}
             />
@@ -121,16 +143,34 @@ export function ProductUpdateSheet({ digest, visible, onClose, onFinish }: {
   );
 }
 
+function UpdateImage({ image }: { image: ProductUpdateImage }) {
+  const styles = useStyles();
+  return (
+    <Image
+      source={{ uri: image.src }}
+      style={[styles.image, { aspectRatio: image.width / image.height }]}
+      contentFit="cover"
+      contentPosition={image.position ?? 'center'}
+      accessibilityLabel={image.alt}
+    />
+  );
+}
+
 const useStyles = themedStyles(colors => ({
   scroll: { flexShrink: 1 },
   body: { padding: spacing.lg, gap: spacing.sm },
-  progress: { ...typography.tiny, color: colors.zinc600 },
+  progress: { ...typography.tiny, color: colors.zinc500 },
   eyebrow: { ...typography.tiny, color: colors.violet300, marginTop: spacing.sm },
   title: { ...typography.h2, color: colors.foreground, marginTop: spacing.xs },
   description: { ...typography.body, color: colors.zinc400, lineHeight: 20, marginTop: spacing.sm },
   highlights: { gap: spacing.sm, marginTop: spacing.md },
   highlightRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   highlightText: { ...typography.small, color: colors.zinc300, flex: 1, lineHeight: 17 },
+  minorTitle: { ...typography.h3, color: colors.foreground, marginTop: spacing.xs },
+  minor: { gap: spacing.sm, marginTop: spacing.xs },
+  minorText: { ...typography.body, color: colors.zinc300, lineHeight: 20 },
+  minorChange: { flex: 1 },
+  image: { width: '100%', borderRadius: radii.xl, backgroundColor: colors.surfaceDeep },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md },
   dots: { flexDirection: 'row', gap: spacing.xs },
   dotHit: { flex: 1, justifyContent: 'center', height: 20 },

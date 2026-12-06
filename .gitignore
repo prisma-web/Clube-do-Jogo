@@ -1,7 +1,10 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
+apps/*/.next*/
+apps/*/next-env.d.ts
+.local/
 /.pnp
 .pnp.*
 .yarn/*
@@ -46,6 +49,8 @@ yarn-error.log*
 # local database dumps / migration archives
 *.zip
 /supabase/.temp/
+infra/local-supabase/supabase/.temp/
+infra/local-supabase/supabase/.branches/
 
 # typescript
 *.tsbuildinfo
@@ -67,5 +72,3 @@ apps/mobile/fastlane/report.xml
 /evidence/
 /state/
 
-# fixture Supabase local (scripts/local-supabase.sh)
-/.local-supabase/

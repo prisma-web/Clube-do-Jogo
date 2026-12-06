@@ -30,5 +30,5 @@ export const typography = {
   h3: { fontSize: 16, fontWeight: fontWeights.extrabold },
   body: { fontSize: 14, fontWeight: '500' as const },
   small: { fontSize: 12, fontWeight: '600' as const },
-  tiny: { fontSize: 10, fontWeight: fontWeights.extrabold, letterSpacing: 0.6, textTransform: 'uppercase' as const },
+  tiny: { fontSize: 11, fontWeight: fontWeights.bold },
 } as const;

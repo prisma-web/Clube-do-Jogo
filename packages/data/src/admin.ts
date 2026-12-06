@@ -2,8 +2,11 @@ import type { DataSupabaseClient } from './supabase';
 import { demoProfiles } from '@clube-do-jogo/domain/demo';
 import { monthKey, shiftMonth } from '@clube-do-jogo/domain';
 import type { AdminUser, AppRole, ClubCycle, Game } from '@clube-do-jogo/domain';
+import { PUBLIC_PROFILE_COLUMNS } from './client';
+import { CLUB_REQUIRED_MESSAGE } from './club-scope';
+import type { ClubRole } from './clubs';
 import { DemoStore } from './demo';
-import { DataError, withDataErrors } from './errors';
+import { DataError, describeServerError, withDataErrors } from './errors';
 
 export interface AdminScope {
   userId: string;
@@ -11,6 +14,11 @@ export interface AdminScope {
 }
 
 export type AdminMutationOutcome = 'applied' | 'reconciled';
+
+export interface ClubAdminUser extends AdminUser {
+  clubRole: ClubRole;
+  status?: 'banned';
+}
 export type ClubGameChangeMode = 'current' | 'next';
 
 export interface AdminRoleChangeInput extends AdminScope {
@@ -21,6 +29,19 @@ export interface AdminRoleChangeInput extends AdminScope {
 export interface AdminRoleChangeResult {
   targetUserId: string;
   role: AppRole;
+  outcome: AdminMutationOutcome;
+}
+
+export type ClubMemberModerationAction = 'banned' | 'unban';
+
+export interface ModerateClubMemberInput extends AdminScope {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
+}
+
+export interface ClubMemberModerationResult {
+  targetUserId: string;
+  action: ClubMemberModerationAction;
   outcome: AdminMutationOutcome;
 }
 
@@ -70,6 +91,7 @@ export interface ClubGameUndoPreview {
   progress_snapshots: number;
   note_snapshots: number;
   reward_grants: number;
+  blocked?: boolean;
 }
 
 export interface PreviewClubGameUndoInput extends AdminScope {
@@ -96,6 +118,7 @@ export interface RedoClubGameChangeInput extends AdminScope {
 
 export interface AdminDataClientOptions {
   supabase?: DataSupabaseClient | null;
+  clubId?: string | null;
   demo?: DemoStore;
   demoScope?: string;
   now?: () => Date;
@@ -103,6 +126,7 @@ export interface AdminDataClientOptions {
 }
 
 type ActiveCycleRow = {
+  id?: string;
   month: string;
   game_id: string;
   updated_at: string | null;
@@ -179,11 +203,22 @@ function responseError(response: { error: unknown }): void {
   if (response.error) throw response.error;
 }
 
+const SERVER_MESSAGES: Array<[RegExp, string]> = [
+  [/Admin required|Owner required|Action not permitted|Membership required/i, 'Somente administradores do clube podem concluir esta ação.'],
+  [/Redo expired or superseded/i, 'O prazo para refazer esta decisão expirou.'],
+  [/Only latest change can be undone/i, 'Somente a decisão mais recente do clube pode ser desfeita.'],
+  [/Cycle has contributions/i, 'O ciclo já tem participação dos membros. Modere os comentários antes de desfazer.'],
+  [/Cycle changed/i, 'O ciclo mudou desde a decisão. Atualize antes de desfazer.'],
+];
+
 function rpcError(operation: string, fallback: string, value: unknown): DataError {
+  const described = describeServerError(value);
+  if (described) return new DataError(operation, described.message, value, described.code);
   const message = value && typeof value === 'object' && 'message' in value
     ? String((value as { message: unknown }).message)
     : '';
-  return new DataError(operation, message || fallback, value);
+  const translated = SERVER_MESSAGES.find(([pattern]) => pattern.test(message))?.[1];
+  return new DataError(operation, translated || message || fallback, value);
 }
 
 function requiredString(value: unknown, operation: string, field: string): string {
@@ -228,63 +263,60 @@ function parseUndoPreview(value: unknown): ClubGameUndoPreview | null {
     progress_snapshots: count(row.progress_snapshots, 'pré-visualizar reversão', 'snapshots de progresso'),
     note_snapshots: count(row.note_snapshots, 'pré-visualizar reversão', 'snapshots de notas'),
     reward_grants: count(row.reward_grants ?? 0, 'pré-visualizar reversão', 'recompensas'),
+    ...(typeof row.blocked === 'boolean' ? { blocked: row.blocked } : {}),
   };
+}
+
+type CycleSnapshot = { id?: unknown; month?: unknown; game_id?: unknown };
+
+function parseCycleChanges(values: unknown[]): CycleEventRow[] {
+  const rows = values.flatMap(value => {
+    if (!value || typeof value !== 'object') return [];
+    const row = value as Record<string, unknown>;
+    const before = (row.before_cycle && typeof row.before_cycle === 'object' ? row.before_cycle : null) as CycleSnapshot | null;
+    const after = (row.after_cycle && typeof row.after_cycle === 'object' ? row.after_cycle : null) as CycleSnapshot | null;
+    if (typeof row.id !== 'string' || typeof row.created_at !== 'string' || !after
+      || typeof after.month !== 'string' || typeof after.game_id !== 'string') return [];
+    const replaced = Boolean(before && typeof before.id === 'string' && before.id === after.id);
+    return [{
+      id: row.id,
+      cycle_month: after.month,
+      action: replaced ? 'game_changed' as const : 'created' as const,
+      previous_game_id: replaced && typeof before?.game_id === 'string' ? before.game_id : null,
+      game_id: after.game_id,
+      created_at: row.created_at,
+      reverted_at: typeof row.reverted_at === 'string' ? row.reverted_at : null,
+      redo_invalidated_at: null as string | null,
+    }];
+  }).sort((left, right) => right.created_at.localeCompare(left.created_at));
+  for (const row of rows) {
+    if (!row.reverted_at) continue;
+    const newer = rows.filter(candidate => !candidate.reverted_at && candidate.created_at > (row.reverted_at as string));
+    row.redo_invalidated_at = newer.length ? newer[newer.length - 1].created_at : null;
+  }
+  return rows;
 }
 
 function sameUndoPreview(left: ClubGameUndoPreview, right: ClubGameUndoPreview): boolean {
   return Object.keys(left).every(key => left[key as keyof ClubGameUndoPreview] === right[key as keyof ClubGameUndoPreview]);
 }
 
-function parseCycleEvent(value: unknown): CycleEventRow | null {
-  if (!value || typeof value !== 'object') return null;
-  const row = value as Record<string, unknown>;
-  if (row.action !== 'created' && row.action !== 'game_changed' && row.action !== 'closed') return null;
-  if (typeof row.id !== 'string' || typeof row.cycle_month !== 'string' || typeof row.game_id !== 'string' || typeof row.created_at !== 'string') return null;
-  return {
-    id: row.id,
-    cycle_month: row.cycle_month,
-    action: row.action,
-    previous_game_id: typeof row.previous_game_id === 'string' ? row.previous_game_id : null,
-    game_id: row.game_id,
-    created_at: row.created_at,
-    reverted_at: typeof row.reverted_at === 'string' ? row.reverted_at : null,
-    redo_invalidated_at: typeof row.redo_invalidated_at === 'string' ? row.redo_invalidated_at : null,
-  };
-}
 
-function parseChangeResult(value: unknown, operation: string, outcome: AdminMutationOutcome): ClubGameChangeResult {
+
+function parseScopedChangeResult(value: unknown, gameId: string, operation: string): ClubGameChangeResult {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new DataError(operation, 'O servidor não confirmou a decisão de ciclo.');
   }
   const row = value as Record<string, unknown>;
-  if (row.status !== 'active') throw new DataError(operation, 'O servidor retornou um estado de ciclo inválido.');
   return {
     month: requiredString(row.month, operation, 'o mês'),
-    gameId: requiredString(row.game_id, operation, 'o jogo'),
+    gameId,
     status: 'active',
     undoEventId: optionalString(row.undo_event_id),
-    outcome,
-  };
-}
-
-function parseUndoResult(value: unknown): ClubGameUndoResult {
-  const operation = 'desfazer decisão de ciclo';
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new DataError(operation, 'O servidor não confirmou a reversão.');
-  }
-  const row = value as Record<string, unknown>;
-  if (row.status !== 'active' && row.status !== 'removed') {
-    throw new DataError(operation, 'O servidor retornou um estado de reversão inválido.');
-  }
-  return {
-    month: optionalString(row.month),
-    status: row.status,
-    redoEventId: requiredString(row.redo_event_id, operation, 'o evento de redo'),
-    previousUndoEventId: optionalString(row.previous_undo_event_id),
-    redoExpiresAt: requiredString(row.redo_expires_at, operation, 'o prazo de redo'),
     outcome: 'applied',
   };
 }
+
 
 function cycleBaseline(row: ActiveCycleRow | null): ClubGameCycleBaseline | null {
   return row ? { month: row.month, gameId: row.game_id, updatedAt: row.updated_at } : null;
@@ -326,6 +358,7 @@ function once<T>(owner: object, key: string, task: () => Promise<T>): Promise<T>
 
 export class AdminDataClient {
   private readonly supabase: DataSupabaseClient | null;
+  private readonly clubId: string | null;
   private readonly demo: DemoStore;
   private readonly demoScope: string;
   private readonly now: () => Date;
@@ -333,6 +366,7 @@ export class AdminDataClient {
 
   constructor(options: AdminDataClientOptions = {}) {
     this.supabase = options.supabase || null;
+    this.clubId = options.clubId || null;
     this.demo = options.demo || new DemoStore();
     this.demoScope = options.demoScope || 'default';
     this.now = options.now || (() => new Date());
@@ -344,8 +378,14 @@ export class AdminDataClient {
     return this.supabase;
   }
 
+  private club(operation: string): string {
+    if (!this.clubId) throw new DataError(operation, CLUB_REQUIRED_MESSAGE);
+    return this.clubId;
+  }
+
   private async authenticatedClient(operation: string, userId: string): Promise<DataSupabaseClient> {
     const client = this.client(operation);
+    this.club(operation);
     const response = await client.auth.getUser();
     responseError(response);
     if (!response.data.user || response.data.user.id !== userId) {
@@ -354,10 +394,27 @@ export class AdminDataClient {
     return client;
   }
 
-  private async requireAdmin(client: DataSupabaseClient, operation: string): Promise<void> {
-    const response = await client.rpc('is_admin');
-    if (response.error) throw rpcError(operation, 'Não foi possível confirmar seu acesso administrativo.', response.error);
-    if (response.data !== true) throw new DataError(operation, 'Somente administradores podem concluir esta ação.');
+  private async clubRole(client: DataSupabaseClient, userId: string): Promise<ClubRole | null> {
+    const response = await client.from('club_memberships')
+      .select('role')
+      .eq('club_id', this.club('ler cargo no clube'))
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .maybeSingle();
+    responseError(response);
+    const role = (response.data as { role?: unknown } | null)?.role;
+    return role === 'owner' || role === 'admin' || role === 'member' ? role : null;
+  }
+
+  private async requireAdmin(client: DataSupabaseClient, operation: string, userId: string): Promise<ClubRole> {
+    let role: ClubRole | null;
+    try {
+      role = await this.clubRole(client, userId);
+    } catch (error) {
+      throw rpcError(operation, 'Não foi possível confirmar seu acesso administrativo.', error);
+    }
+    if (role !== 'owner' && role !== 'admin') throw new DataError(operation, 'Somente administradores do clube podem concluir esta ação.');
+    return role;
   }
 
   private demoState(): DemoAdminState {
@@ -385,70 +442,103 @@ export class AdminDataClient {
   }
 
   private async readRole(client: DataSupabaseClient, targetUserId: string): Promise<AppRole> {
-    const response = await client.from('user_roles').select('role').eq('user_id', targetUserId).maybeSingle();
-    responseError(response);
-    return parseRole((response.data as { role?: unknown } | null)?.role);
+    const role = await this.clubRole(client, targetUserId);
+    if (role === 'owner') throw new DataError('alterar cargo', 'O cargo do dono do clube não pode ser alterado aqui.');
+    return parseRole(role);
   }
 
   private async readActiveCycle(client: DataSupabaseClient): Promise<ActiveCycleRow | null> {
-    const response = await client.from('club_months')
-      .select('month, game_id, updated_at')
+    const response = await client.from('club_cycles')
+      .select('id, month, game_id, started_at')
+      .eq('club_id', this.club('ler ciclo ativo'))
       .eq('status', 'active')
       .maybeSingle();
     responseError(response);
     if (!response.data) return null;
     const row = response.data as Record<string, unknown>;
     return {
+      id: typeof row.id === 'string' ? row.id : undefined,
       month: requiredString(row.month, 'ler ciclo ativo', 'o mês'),
       game_id: requiredString(row.game_id, 'ler ciclo ativo', 'o jogo'),
-      updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
+      updated_at: typeof row.started_at === 'string' ? row.started_at : null,
     };
   }
 
   private async readEvents(client: DataSupabaseClient): Promise<CycleEventRow[]> {
-    const response = await client.from('club_cycle_events')
-      .select('id, cycle_month, action, previous_game_id, game_id, created_at, reverted_at, redo_invalidated_at')
-      .order('created_at', { ascending: false });
+    const response = await client.from('club_cycle_changes')
+      .select('id, before_cycle, after_cycle, created_at, reverted_at')
+      .eq('club_id', this.club('ler decisões de ciclo'))
+      .order('created_at', { ascending: false })
+      .limit(50);
     responseError(response);
-    return (Array.isArray(response.data) ? response.data : []).flatMap(value => {
-      const event = parseCycleEvent(value);
-      return event ? [event] : [];
-    });
+    return parseCycleChanges(Array.isArray(response.data) ? response.data : []);
   }
 
   private async liveUndoPreview(client: DataSupabaseClient, eventId: string): Promise<ClubGameUndoPreview | null> {
-    const response = await client.rpc('get_club_game_undo_preview', { change_event_id: eventId });
+    const response = await client.rpc('scoped_cycle_undo_preview', { change_event_id: eventId });
     if (response.error) throw rpcError('pré-visualizar reversão', 'Não foi possível carregar a prévia de reversão.', response.error);
     return parseUndoPreview(response.data);
   }
 
-  async readAdminUsers(scope: AdminScope): Promise<AdminUser[]> {
+  async readAdminUsers(scope: AdminScope): Promise<ClubAdminUser[]> {
     if (scope.isDemo) {
       const state = this.demoState();
       this.requireDemoAdmin(state, scope.userId, 'ler usuários administrativos');
-      return state.users.map(cloneAdminUser);
+      return state.users.map(user => ({ ...cloneAdminUser(user), clubRole: user.role }));
     }
     return withDataErrors('ler usuários administrativos', 'Não foi possível carregar os usuários.', async () => {
       const client = await this.authenticatedClient('ler usuários administrativos', scope.userId);
-      await this.requireAdmin(client, 'ler usuários administrativos');
-      const [profiles, roles] = await Promise.all([
-        client.from('profiles').select('id, name, email, avatar_url, avatar_crop, bio, created_at').order('name'),
-        client.from('user_roles').select('user_id, role'),
-      ]);
-      responseError(profiles);
-      responseError(roles);
-      const roleMap = new Map((Array.isArray(roles.data) ? roles.data : []).flatMap(value => {
+      await this.requireAdmin(client, 'ler usuários administrativos', scope.userId);
+      const memberships = await client.from('club_memberships')
+        .select('user_id, role, status')
+        .eq('club_id', this.club('ler usuários administrativos'))
+        .in('status', ['active', 'banned']);
+      responseError(memberships);
+      const membershipMap = new Map((Array.isArray(memberships.data) ? memberships.data : []).flatMap(value => {
         if (!value || typeof value !== 'object') return [];
         const row = value as Record<string, unknown>;
-        return typeof row.user_id === 'string' ? [[row.user_id, parseRole(row.role)] as const] : [];
+        const role = row.role === 'owner' || row.role === 'admin' || row.role === 'member' ? row.role : null;
+        const status = row.status === 'banned' ? 'banned' : 'active';
+        return typeof row.user_id === 'string' && role ? [[row.user_id, { role, status }] as const] : [];
       }));
+      if (!membershipMap.size) return [];
+      const profiles = await client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).in('id', Array.from(membershipMap.keys())).order('name');
+      responseError(profiles);
       return (Array.isArray(profiles.data) ? profiles.data : []).flatMap(value => {
         if (!value || typeof value !== 'object') return [];
         const row = value as Partial<AdminUser>;
-        if (typeof row.id !== 'string') return [];
-        return [{ ...row, id: row.id, name: row.name ?? null, avatar_url: row.avatar_url ?? null, role: roleMap.get(row.id) || 'member' } as AdminUser];
+        const membership = typeof row.id === 'string' ? membershipMap.get(row.id) : undefined;
+        if (typeof row.id !== 'string' || !membership) return [];
+        return [{
+          ...row,
+          id: row.id,
+          name: row.name ?? null,
+          avatar_url: row.avatar_url ?? null,
+          role: membership.role === 'member' ? 'member' : 'admin',
+          clubRole: membership.role,
+          ...(membership.status === 'banned' ? { status: 'banned' as const } : {}),
+        } as ClubAdminUser];
       });
     });
+  }
+
+  async moderateMember(input: ModerateClubMemberInput): Promise<ClubMemberModerationResult> {
+    const operation = input.action === 'unban' ? 'remover banimento' : 'banir membro';
+    if (input.isDemo) {
+      throw new DataError(operation, 'A moderação de membros não está disponível no modo demonstração.');
+    }
+    const owner = this.client(operation);
+    return once(owner, `moderate:${input.userId}:${input.targetUserId}:${input.action}`, () => withDataErrors(operation, 'Não foi possível atualizar o membro.', async () => {
+      const client = await this.authenticatedClient(operation, input.userId);
+      await this.requireAdmin(client, operation, input.userId);
+      const response = await client.rpc('manage_club_member', {
+        target_club: this.club(operation),
+        target_user: input.targetUserId,
+        action: input.action,
+      });
+      if (response.error) throw rpcError(operation, 'Não foi possível atualizar o membro.', response.error);
+      return { targetUserId: input.targetUserId, action: input.action, outcome: 'applied' };
+    }));
   }
 
   async readGameOptions(input: AdminGameOptionsQuery): Promise<Game[]> {
@@ -468,7 +558,7 @@ export class AdminDataClient {
     }
     return withDataErrors(operation, 'Não foi possível buscar jogos no catálogo.', async () => {
       const client = await this.authenticatedClient(operation, input.userId);
-      await this.requireAdmin(client, operation);
+      await this.requireAdmin(client, operation, input.userId);
       let query = client.from('games').select('*');
       if (search) query = query.ilike('title', `%${escapeIlike(search)}%`);
       const response = await query
@@ -497,11 +587,16 @@ export class AdminDataClient {
     const owner = this.client('alterar cargo');
     return once(owner, `role:${input.userId}:${input.targetUserId}:${input.role}`, () => withDataErrors('alterar cargo', 'Não foi possível alterar o cargo.', async () => {
       const client = await this.authenticatedClient('alterar cargo', input.userId);
-      await this.requireAdmin(client, 'alterar cargo');
+      const actor = await this.requireAdmin(client, 'alterar cargo', input.userId);
       if (await this.readRole(client, input.targetUserId) === input.role) {
         return { targetUserId: input.targetUserId, role: input.role, outcome: 'reconciled' };
       }
-      const response = await client.rpc('set_user_role', { target_user_id: input.targetUserId, new_role: input.role });
+      if (actor !== 'owner') throw new DataError('alterar cargo', 'Somente o dono do clube pode alterar cargos.');
+      const response = await client.rpc('manage_club_member', {
+        target_club: this.club('alterar cargo'),
+        target_user: input.targetUserId,
+        action: input.role,
+      });
       if (response.error) {
         if (await this.readRole(client, input.targetUserId) === input.role) {
           return { targetUserId: input.targetUserId, role: input.role, outcome: 'reconciled' };
@@ -528,7 +623,7 @@ export class AdminDataClient {
     }
     return withDataErrors('pré-visualizar decisão de ciclo', 'Não foi possível preparar a decisão de ciclo.', async () => {
       const client = await this.authenticatedClient('pré-visualizar decisão de ciclo', input.userId);
-      await this.requireAdmin(client, 'pré-visualizar decisão de ciclo');
+      await this.requireAdmin(client, 'pré-visualizar decisão de ciclo', input.userId);
       const active = await this.readActiveCycle(client);
       return {
         gameId: input.gameId,
@@ -536,7 +631,7 @@ export class AdminDataClient {
         activeCycle: cycleBaseline(active),
         targetMonth: active
           ? input.mode === 'next' ? shiftMonth(active.month, 1) : active.month
-          : shiftMonth(monthKey(this.now()), input.mode === 'next' ? 1 : 0),
+          : monthKey(this.now()),
       };
     });
   }
@@ -550,7 +645,7 @@ export class AdminDataClient {
 
   private async setClubGameLive(input: SetClubGameInput): Promise<ClubGameChangeResult> {
     const client = await this.authenticatedClient('definir jogo do clube', input.userId);
-    await this.requireAdmin(client, 'definir jogo do clube');
+    await this.requireAdmin(client, 'definir jogo do clube', input.userId);
     const active = await this.readActiveCycle(client);
     if (matchesChange(input.preview, active)) {
       const alreadyApplied = this.reconciledChange(input.preview, active, await this.readEvents(client));
@@ -559,7 +654,8 @@ export class AdminDataClient {
     if (!sameBaseline(input.preview.activeCycle, active)) {
       throw new DataError('definir jogo do clube', 'O ciclo mudou desde a prévia. Revise a decisão antes de confirmar.');
     }
-    const response = await client.rpc('set_club_game', {
+    const response = await client.rpc('set_scoped_club_game', {
+      target_club: this.club('definir jogo do clube'),
       selected_game_id: input.preview.gameId,
       mode: input.preview.mode,
     });
@@ -568,7 +664,7 @@ export class AdminDataClient {
       if (reconciled) return reconciled;
       throw rpcError('definir jogo do clube', 'Não foi possível definir o jogo do clube.', response.error);
     }
-    return parseChangeResult(response.data, 'definir jogo do clube', 'applied');
+    return parseScopedChangeResult(response.data, input.preview.gameId, 'definir jogo do clube');
   }
 
   private setClubGameDemo(input: SetClubGameInput): ClubGameChangeResult {
@@ -653,7 +749,7 @@ export class AdminDataClient {
     }
     return withDataErrors('pré-visualizar reversão', 'Não foi possível carregar a prévia de reversão.', async () => {
       const client = await this.authenticatedClient('pré-visualizar reversão', input.userId);
-      await this.requireAdmin(client, 'pré-visualizar reversão');
+      await this.requireAdmin(client, 'pré-visualizar reversão', input.userId);
       return this.liveUndoPreview(client, input.eventId);
     });
   }
@@ -682,27 +778,53 @@ export class AdminDataClient {
     };
   }
 
+  private liveReconciledUndo(events: CycleEventRow[], active: ActiveCycleRow | null, eventId: string, outcome: AdminMutationOutcome): ClubGameUndoResult | null {
+    const event = events.find(candidate => candidate.id === eventId);
+    if (!event?.reverted_at) return null;
+    const previous = events.find(candidate => candidate.id !== event.id && candidate.reverted_at === null && candidate.created_at < event.created_at);
+    return {
+      status: active ? 'active' : 'removed',
+      month: active?.month,
+      redoEventId: event.id,
+      previousUndoEventId: previous?.id,
+      redoExpiresAt: plusFiveMinutes(event.reverted_at),
+      outcome,
+    };
+  }
+
   private async undoLive(input: UndoClubGameChangeInput): Promise<ClubGameUndoResult> {
     const client = await this.authenticatedClient('desfazer decisão de ciclo', input.userId);
-    await this.requireAdmin(client, 'desfazer decisão de ciclo');
+    await this.requireAdmin(client, 'desfazer decisão de ciclo', input.userId);
     const [events, active] = await Promise.all([this.readEvents(client), this.readActiveCycle(client)]);
-    const reconciled = this.reconciledUndo(events, active, input.preview.event_id);
+    const reconciled = this.liveReconciledUndo(events, active, input.preview.event_id, 'reconciled');
     if (reconciled) return reconciled;
     const currentPreview = await this.liveUndoPreview(client, input.preview.event_id);
     if (!currentPreview || !sameUndoPreview(input.preview, currentPreview)) {
       throw new DataError('desfazer decisão de ciclo', 'A prévia mudou. Revise os dados antes de confirmar a reversão.');
     }
-    const response = await client.rpc('undo_club_game_change', {
+    if (currentPreview.blocked) {
+      throw new DataError('desfazer decisão de ciclo', 'O ciclo já tem participação dos membros. Modere os comentários antes de desfazer.');
+    }
+    const response = await client.rpc('scoped_cycle_undo', {
       change_event_id: input.preview.event_id,
       force_delete: input.forceDelete,
     });
+    const [nextEvents, nextActive] = await Promise.all([this.readEvents(client), this.readActiveCycle(client)]);
     if (response.error) {
-      const [nextEvents, nextActive] = await Promise.all([this.readEvents(client), this.readActiveCycle(client)]);
-      const afterError = this.reconciledUndo(nextEvents, nextActive, input.preview.event_id);
+      const afterError = this.liveReconciledUndo(nextEvents, nextActive, input.preview.event_id, 'reconciled');
       if (afterError) return afterError;
       throw rpcError('desfazer decisão de ciclo', 'Não foi possível desfazer a decisão de ciclo.', response.error);
     }
-    return parseUndoResult(response.data);
+    const data = (response.data && typeof response.data === 'object' ? response.data : {}) as Record<string, unknown>;
+    const applied = this.liveReconciledUndo(nextEvents, nextActive, input.preview.event_id, 'applied');
+    return {
+      status: nextActive ? 'active' : 'removed',
+      month: nextActive?.month,
+      redoEventId: requiredString(data.redo_event_id, 'desfazer decisão de ciclo', 'o evento de redo'),
+      previousUndoEventId: applied?.previousUndoEventId,
+      redoExpiresAt: requiredString(data.redo_expires_at, 'desfazer decisão de ciclo', 'o prazo de redo'),
+      outcome: 'applied',
+    };
   }
 
   private undoDemo(input: UndoClubGameChangeInput): ClubGameUndoResult {
@@ -762,20 +884,31 @@ export class AdminDataClient {
     return { month: active.month, gameId: active.game_id, status: 'active', undoEventId: currentEvent.id, outcome: 'reconciled' };
   }
 
+  private liveReconciledRedo(events: CycleEventRow[], active: ActiveCycleRow | null, eventId: string): ClubGameChangeResult | null {
+    const event = events.find(candidate => candidate.id === eventId);
+    if (!event || event.reverted_at || !active) return null;
+    if (active.month !== event.cycle_month || active.game_id !== event.game_id) return null;
+    const replay = events.find(candidate => candidate.reverted_at === null && candidate.created_at > event.created_at);
+    if (!replay || replay.game_id !== event.game_id || replay.cycle_month !== event.cycle_month) return null;
+    return { month: active.month, gameId: active.game_id, status: 'active', undoEventId: replay.id, outcome: 'reconciled' };
+  }
+
   private async redoLive(input: RedoClubGameChangeInput): Promise<ClubGameChangeResult> {
     const client = await this.authenticatedClient('refazer decisão de ciclo', input.userId);
-    await this.requireAdmin(client, 'refazer decisão de ciclo');
+    await this.requireAdmin(client, 'refazer decisão de ciclo', input.userId);
     const [events, active] = await Promise.all([this.readEvents(client), this.readActiveCycle(client)]);
-    const reconciled = this.reconciledRedo(events, active, input.eventId);
+    const reconciled = this.liveReconciledRedo(events, active, input.eventId);
     if (reconciled) return reconciled;
-    const response = await client.rpc('redo_club_game_change', { change_event_id: input.eventId });
+    const event = events.find(candidate => candidate.id === input.eventId);
+    if (!event) throw new DataError('refazer decisão de ciclo', 'Esta decisão não está disponível para refazer.');
+    const response = await client.rpc('scoped_cycle_redo', { change_event_id: input.eventId });
     if (response.error) {
       const [nextEvents, nextActive] = await Promise.all([this.readEvents(client), this.readActiveCycle(client)]);
-      const afterError = this.reconciledRedo(nextEvents, nextActive, input.eventId);
+      const afterError = this.liveReconciledRedo(nextEvents, nextActive, input.eventId);
       if (afterError) return afterError;
       throw rpcError('refazer decisão de ciclo', 'Não foi possível refazer a decisão de ciclo.', response.error);
     }
-    return parseChangeResult(response.data, 'refazer decisão de ciclo', 'applied');
+    return parseScopedChangeResult(response.data, event.game_id, 'refazer decisão de ciclo');
   }
 
   private redoDemo(input: RedoClubGameChangeInput): ClubGameChangeResult {

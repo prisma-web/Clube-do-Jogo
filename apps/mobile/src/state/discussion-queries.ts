@@ -15,6 +15,7 @@ import {
   apiRoutes,
   createCommentsClient,
   createNotesClient,
+  isNoteImageRejection,
   NotesConflictError,
   type CommentDeleteInput,
   type CommentInput,
@@ -26,7 +27,7 @@ import {
   type ApiRequestBody,
   type NoteDeleteInput,
 } from '@clube-do-jogo/data';
-import { createMobileApiTransport, getMobileSupabaseClient, nativeStorage } from '@/platform';
+import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient, nativeStorage } from '@/platform';
 import { useAppInternal } from './app-provider';
 import {
   clearConflict,
@@ -35,6 +36,8 @@ import {
   enqueue as enqueueNote,
   markAttempt,
   markConflict,
+  markRejected,
+  withoutImage,
   serializeQueue,
   type NoteConflictsByNoteId,
   type PendingLocalNote,
@@ -129,8 +132,8 @@ type NoteMutationContext = {
 
 let demoCommentsClient: CommentsClient | undefined;
 let demoNotesClient: NotesClient | undefined;
-let liveCommentsClient: CommentsClient | undefined;
-let liveNotesClient: NotesClient | undefined;
+const liveCommentsClients = new Map<string, CommentsClient>();
+const liveNotesClients = new Map<string, NotesClient>();
 
 const draftWrites = new Map<string, Promise<void>>();
 
@@ -145,22 +148,32 @@ function enqueueDraftWrite(key: string, operation: () => Promise<void>) {
   return next;
 }
 
-function getCommentsClient(isDemo: boolean): CommentsClient {
+function getCommentsClient(isDemo: boolean, clubId: string | null): CommentsClient {
   if (isDemo) {
     demoCommentsClient ||= createCommentsClient({ demo: true });
     return demoCommentsClient;
   }
-  liveCommentsClient ||= createCommentsClient({ supabase: getMobileSupabaseClient() });
-  return liveCommentsClient;
+  const key = clubId || '';
+  let client = liveCommentsClients.get(key);
+  if (!client) {
+    client = createCommentsClient({ supabase: getMobileClubSupabaseClient(clubId), clubId });
+    liveCommentsClients.set(key, client);
+  }
+  return client;
 }
 
-function getNotesClient(isDemo: boolean): NotesClient {
+function getNotesClient(isDemo: boolean, clubId: string | null): NotesClient {
   if (isDemo) {
     demoNotesClient ||= createNotesClient({ demo: true });
     return demoNotesClient;
   }
-  liveNotesClient ||= createNotesClient({ supabase: getMobileSupabaseClient() });
-  return liveNotesClient;
+  const key = clubId || '';
+  let client = liveNotesClients.get(key);
+  if (!client) {
+    client = createNotesClient({ supabase: getMobileClubSupabaseClient(clubId), clubId });
+    liveNotesClients.set(key, client);
+  }
+  return client;
 }
 
 function requireUser(userId: string | null) {
@@ -329,7 +342,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
   const context = useAppInternal();
   const clubMonth = monthFor(context, month);
   const key = React.useMemo(() => commentKey(context, gameId, clubMonth), [context, gameId, clubMonth]);
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   const epoch = context.sessionEpoch;
 
   React.useEffect(() => {
@@ -352,7 +365,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
 
   return useQuery<ClubComment[], Error>({
     queryKey: key,
-    enabled: context.ready && Boolean(context.userId) && Boolean(gameId) && Boolean(clubMonth),
+    enabled: context.ready && Boolean(context.userId) && Boolean(gameId) && Boolean(clubMonth) && (context.isDemo || Boolean(context.clubId)),
     queryFn: () => client.read({
       userId: requireUser(context.userId),
       isDemo: context.isDemo,
@@ -365,7 +378,7 @@ export function useComments(gameId: string, month?: string): UseQueryResult<Club
 export function useCreateComment(): UseMutationResult<ClubComment, Error, CommentVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<ClubComment, Error, CommentVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -414,7 +427,7 @@ export function useCreateComment(): UseMutationResult<ClubComment, Error, Commen
 export function useUpdateComment(): UseMutationResult<ClubComment, Error, CommentUpdateVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<ClubComment, Error, CommentUpdateVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -448,7 +461,7 @@ export function useUpdateComment(): UseMutationResult<ClubComment, Error, Commen
 export function useDeleteComment(): UseMutationResult<void, Error, CommentDeleteVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<void, Error, CommentDeleteVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -478,7 +491,7 @@ export function useDeleteComment(): UseMutationResult<void, Error, CommentDelete
 export function useSetCommentReaction(): UseMutationResult<void, Error, ReactionVariables, CommentMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getCommentsClient(context.isDemo);
+  const client = getCommentsClient(context.isDemo, context.clubId);
   return useMutation<void, Error, ReactionVariables, CommentMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -513,7 +526,7 @@ export function useNotes(gameId: string, options?: { snapshotMonth?: string | nu
   const context = useAppInternal();
   const snapshotMonth = snapshotFor(options);
   const key = React.useMemo(() => notesKey(context, gameId, snapshotMonth), [context, gameId, snapshotMonth]);
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   return useQuery<LocalNote[], Error>({
     queryKey: key,
     enabled: context.ready && Boolean(context.userId) && Boolean(gameId),
@@ -529,7 +542,7 @@ export function useNotes(gameId: string, options?: { snapshotMonth?: string | nu
 export function useDeleteNote(): UseMutationResult<void, Error, NoteDeleteVariables, NoteMutationContext> {
   const context = useAppInternal();
   const epoch = context.sessionEpoch;
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   return useMutation<void, Error, NoteDeleteVariables, NoteMutationContext>({
     mutationFn: input => {
       if (!context.isSessionCurrent(epoch)) throw new Error('Sua sessão mudou. Tente novamente.');
@@ -682,6 +695,8 @@ export interface NotesPendingQueueState {
   submitUpdate(note: LocalNote, expectedUpdatedAt: string): void;
   resolveUseRemote(noteId: string): void;
   resolveKeepAsNew(noteId: string): void;
+  retryWithoutImage(noteId: string): void;
+  discardPending(noteId: string): void;
   resolveUseLocal(noteId: string): void;
   resolveAcceptDeletion(noteId: string): void;
   retryAll(): void;
@@ -691,7 +706,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const context = useAppInternal();
   const userId = context.userId;
   const epoch = context.sessionEpoch;
-  const client = getNotesClient(context.isDemo);
+  const client = getNotesClient(context.isDemo, context.clubId);
   const key = userId && gameId ? pendingNotesKey(userId, gameId) : null;
 
   const store = React.useMemo(() => key ? sharedPendingNotesStore(key) : unsavedPendingNotesStore(), [key]);
@@ -722,7 +737,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     for (let again = true; again;) {
       if (!context.isSessionCurrent(epoch) || store.getSnapshot().conflicts.has(noteId)) return;
       const entry = store.getSnapshot().queue.get(noteId);
-      if (!entry || !store.flushGate.begin(noteId)) return;
+      if (!entry || entry.rejectedReason || !store.flushGate.begin(noteId)) return;
       try {
         const resolvedUserId = requireUser(context.userId);
         if (entry.origin === 'update') {
@@ -741,7 +756,10 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
             ? { kind: 'changed', local: entry.note, remote: error.remote }
             : { kind: 'deleted', local: entry.note }));
         }
-        store.setQueue(markAttempt(store.getSnapshot().queue, noteId, error instanceof Error ? error.message : 'Não foi possível enviar a anotação.'));
+        const message = error instanceof Error ? error.message : 'Não foi possível enviar a anotação.';
+        store.setQueue(isNoteImageRejection(error)
+          ? markRejected(store.getSnapshot().queue, noteId, message)
+          : markAttempt(store.getSnapshot().queue, noteId, message));
       } finally {
         again = store.flushGate.finish(noteId);
       }
@@ -793,6 +811,19 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     void flushOne(fresh.note.id);
   }, [flushOne, store]);
 
+  const retryWithoutImage = React.useCallback((noteId: string) => {
+    const entry = store.getSnapshot().queue.get(noteId);
+    const next = entry ? withoutImage(entry) : null;
+    if (!next) return;
+    store.setQueue(enqueueNote(store.getSnapshot().queue, next));
+    void flushOne(noteId);
+  }, [flushOne, store]);
+
+  const discardPending = React.useCallback((noteId: string) => {
+    store.setQueue(dequeueNote(store.getSnapshot().queue, noteId));
+    store.setConflicts(clearConflict(store.getSnapshot().conflicts, noteId));
+  }, [store]);
+
   const resolveUseLocal = React.useCallback((noteId: string) => {
     const entry = store.getSnapshot().queue.get(noteId);
     const conflict = store.getSnapshot().conflicts.get(noteId);
@@ -826,6 +857,8 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     submitUpdate,
     resolveUseRemote,
     resolveKeepAsNew,
+    retryWithoutImage,
+    discardPending,
     resolveUseLocal,
     resolveAcceptDeletion,
     retryAll,

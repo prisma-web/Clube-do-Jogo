@@ -1,17 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderThemeShapeCss } from './theme-shapes';
+import { themeShapes } from './theme-shapes';
 import { themes } from './themes';
 
-test('só o NieR gera regras de forma para a web', () => {
-  for (const theme of themes.filter(item => item.id !== 'nier')) assert.deepEqual(renderThemeShapeCss(theme.id), [], theme.id);
+const shapedThemes: readonly string[] = ['retro-tech', 'peaceful-island'];
+
+test('só o Retro Tech e a Ilha Pacífica mudam a forma do app', () => {
+  for (const theme of themes.filter(item => !shapedThemes.includes(item.id))) {
+    assert.deepEqual(themeShapes[theme.id], { font: 'sans', corners: null, button: null, tab: null, title: null, decor: null }, theme.id);
+  }
 });
 
-test('NieR na web: fonte mono, cantos de rounded-xl para cima em 2px, botões e abas em caixa alta', () => {
-  assert.deepEqual(renderThemeShapeCss('nier'), [
-    ":root[data-theme='nier'] :where(.rounded-3xl, .rounded-2xl, .rounded-xl, .rounded-\\[30px\\], .rounded-\\[32px\\], .rounded-\\[28px\\]) { border-radius: 2px !important; }",
-    ":root[data-theme='nier'] body { font-family: var(--font-geist-mono), monospace; }",
-    ":root[data-theme='nier'] :where(button, [role='menuitem']) { text-transform: uppercase; letter-spacing: .045em; }",
-    ":root[data-theme='nier'] [role='tab'] { font-size: 10px !important; text-transform: uppercase; letter-spacing: .012em; }",
-  ]);
+test('Retro Tech no app: fonte mono, cantos de 12px para cima em 2px, botões e abas espaçados', () => {
+  const shape = themeShapes['retro-tech'];
+  assert.equal(shape.font, 'mono');
+  assert.deepEqual(shape.corners, { from: 12, radius: 2 });
+  assert.deepEqual(shape.button, { letterSpacingEm: 0.045 });
+  assert.deepEqual(shape.tab, { fontSize: 10, letterSpacingEm: 0.012 });
+  assert.equal(shape.decor?.ink, '#4b413d');
+});
+
+test('Ilha Pacífica no app: bolha arredondada, aro branco, sombra em degrau e contorno tracejado', () => {
+  const shape = themeShapes['peaceful-island'];
+  assert.deepEqual(shape.corners, { from: 20, radius: 28 });
+  assert.equal(shape.decor?.square, false);
+  assert.deepEqual(shape.decor?.rim, { width: 3, color: '#ffffff' });
+  assert.deepEqual(shape.decor?.outline, { width: 2, style: 'dashed' });
+  assert.match(shape.decor?.shadows.card ?? '', /^0px 4px 0px rgba\(/);
+  assert.equal(shape.decor?.panel, '#fff8e7');
 });

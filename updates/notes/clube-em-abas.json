@@ -1,0 +1,16 @@
+{
+  "eyebrow": "CLUBE",
+  "title": "O clube cabe em quatro abas",
+  "body": "Agora, Votação, Membros e Estante: cada parte do clube tem a sua aba, e deslizar o dedo troca entre elas. O tema do app é sempre o seu, em qualquer clube.",
+  "highlights": [
+    "Cada mensagem da conversa tem o próprio balão, inclusive nos ciclos passados.",
+    "Nos ajustes, enquadre a foto do clube antes de salvar."
+  ],
+  "image": {
+    "file": "clube-em-abas.webp",
+    "alt": "Página do clube com as abas Agora, Votação, Membros e Estante.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}

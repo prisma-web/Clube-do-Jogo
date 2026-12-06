@@ -1,0 +1,11 @@
+{
+  "eyebrow": "JOGOS",
+  "title": "Registros no lugar do status",
+  "body": "Na página do jogo, toque no que aconteceu: comecei a jogar, pausei, terminei ou larguei. O status muda junto, e cada vez que você joga vira um registro.",
+  "highlights": [
+    "Datas, nota e resenha são opcionais e podem mudar depois.",
+    "A nota do registro vale também no clube.",
+    "Veja os registros de quem você segue na página do jogo."
+  ],
+  "image": { "file": "registros.webp", "alt": "Página de um jogo com os botões Larguei, Pausei e Terminei e o registro mais recente.", "width": 780, "height": 560, "position": "top" }
+}

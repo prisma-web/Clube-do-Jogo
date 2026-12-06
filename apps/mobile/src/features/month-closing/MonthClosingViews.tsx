@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
+  formatRating,
   buildClubShelf,
   formatClosingScore,
-  gameCoverUrl,
   monthClosingHighlightText,
   monthClosingLabels,
   monthClosingNextText,
@@ -17,12 +16,15 @@ import {
   type ClubShelfBox,
   type MonthClosing,
   type MonthStoryMilestone,
+  type MonthStoryMilestoneKind,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/Avatar';
+import { GameCoverImage } from '@/components/GameCoverImage';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useApp } from '@/state/app-provider';
-import { useClubCycles, useMonthClosing } from '@/state/month-closing-queries';
-import { decorInk, decorInkText, decorPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
+import { useClubCycles } from '@/state/club-queries';
+import { useMonthClosing } from '@/state/month-closing-queries';
+import { decorInk, decorInkText, decorPanel, decorSquare, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
 
 export function openShelf(router: ReturnType<typeof useRouter>, month?: string) {
   router.push({ pathname: '/(app)/estante', params: month ? { mes: month } : {} });
@@ -36,31 +38,26 @@ export function MonthClosingPost({ month }: { month: string }) {
   if (!closing) return null;
   return (
     <View accessibilityLabel={`Fechamento de ${closing.label}`} testID="month-closing-post">
-      <View style={styles.divider}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>{closing.monthName} fechou</Text>
-        <View style={styles.dividerLine} />
-      </View>
       <View style={styles.post}>
         <View style={styles.postHeader}>
-          <Image source={{ uri: gameCoverUrl(closing.game.image_url) }} style={styles.postCover} contentFit="cover" />
+          <GameCoverImage game={closing.game} style={styles.postCover} />
           <View style={styles.flex}>
-            <Text style={styles.postAuthor}>{monthClosingLabels.author}</Text>
-            <Text style={styles.muted}>{closing.game.title} terminou em {closing.monthName.toLowerCase()}</Text>
+            <Text style={styles.postAuthor}>{closing.monthName} fechou</Text>
+            <Text style={styles.muted}>{closing.game.title}</Text>
           </View>
         </View>
         <Text style={styles.body}>{monthClosingResult(closing, scale)}{closing.highlight ? ` ${monthClosingHighlightText(closing.highlight)}` : ''}</Text>
-        {closing.finishers.length || closing.stillPlaying.length ? (
+        {closing.finishers.length ? (
           <View style={styles.chips}>
             {closing.finishers.map(finisher => (
               <View key={finisher.profile.id} style={styles.chip}>
                 <Avatar uri={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} size={20} />
-                <Text style={styles.chipText}>{finisher.rating === null ? monthClosingLabels.noRatings : formatClosingScore(finisher.rating, scale)}</Text>
+                <Text style={styles.chipText}>{finisher.rating === null ? monthClosingLabels.noRatings : formatRating(finisher.rating, scale)}</Text>
               </View>
             ))}
-            {closing.stillPlaying.length ? <View style={[styles.chip, styles.chipPlain]}><Text style={styles.chipMuted}>{monthClosingStillPlayingText(closing.stillPlaying)}</Text></View> : null}
           </View>
         ) : null}
+        {closing.stillPlaying.length ? <Text style={styles.muted}>{monthClosingStillPlayingText(closing.stillPlaying)}</Text> : null}
         {closing.next ? <Text style={styles.body}>{monthClosingNextText(closing.next)}</Text> : null}
         <Pressable onPress={() => openShelf(router, closing.month)} accessibilityRole="button" accessibilityLabel={monthClosingLabels.openShelf} testID="month-closing-open-shelf" style={styles.cta}>
           <Text style={styles.ctaText}>{monthClosingLabels.openShelf}</Text>
@@ -75,19 +72,19 @@ export function ClubShelfEntry() {
   const styles = useStyles();
   const colors = useThemeColors();
   const router = useRouter();
-  const { data: cycles } = useClubCycles();
+  const { data } = useClubCycles();
+  const cycles = data?.cycles;
   const closed = useMemo(() => buildClubShelf(cycles ?? []).filter(box => box.closed && box.game), [cycles]);
   if (!closed.length) return null;
   const last = closed[closed.length - 1];
   return (
     <Pressable onPress={() => openShelf(router)} accessibilityRole="button" accessibilityLabel={`${monthClosingLabels.shelf}, ${closed.length} ${closed.length === 1 ? 'mês fechado' : 'meses fechados'}`} testID="club-shelf-entry" style={styles.entry}>
-      <View style={styles.entryIcon}><Ionicons name="library-outline" size={18} color={colors.violet300} /></View>
       <View style={styles.flex}>
-        <Text style={styles.entryTitle}>{monthClosingLabels.shelf}</Text>
-        <Text style={styles.muted} numberOfLines={1}>{closed.length} {closed.length === 1 ? 'mês fechado' : 'meses fechados'} · {last.game!.title} foi o último</Text>
+        <Text style={styles.entryTitle}>{monthClosingLabels.shelf} <Text style={styles.entryCount}>{closed.length}</Text></Text>
+        <Text style={styles.muted} numberOfLines={1}>Último: {last.game!.title}</Text>
       </View>
       <View style={styles.entryCovers}>
-        {closed.slice(-3).map((box, index) => <Image key={box.month} source={{ uri: gameCoverUrl(box.game!.image_url) }} style={[styles.entryCover, index > 0 && styles.entryCoverOverlap]} contentFit="cover" />)}
+        {closed.slice(-3).map((box, index) => <GameCoverImage key={box.month} game={box.game!} opens={false} style={[styles.entryCover, index > 0 && styles.entryCoverOverlap]} />)}
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.zinc500} />
     </Pressable>
@@ -106,7 +103,7 @@ export function ClubShelf({ boxes, selectedMonth, onSelect }: { boxes: ClubShelf
             <View key={box.month} style={styles.shelfSlot}>
               {box.closed && box.game ? (
                 <Pressable onPress={() => onSelect(box.month)} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${box.label}: ${box.game.title}`} testID={`shelf-box-${box.month}`} style={[styles.shelfBox, selected && styles.shelfBoxSelected]}>
-                  <Image source={{ uri: gameCoverUrl(box.game.image_url) }} style={styles.fill} contentFit="cover" />
+                  <GameCoverImage game={box.game} opens={false} style={styles.fill} />
                 </Pressable>
               ) : (
                 <View accessible accessibilityLabel={`${box.label}: em andamento`} style={[styles.shelfBox, styles.shelfBoxOpen]}>
@@ -136,12 +133,12 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
   const [scale] = useRatingScale();
   function openDiscussion() {
     setSelectedMonth(closing.month);
-    router.navigate({ pathname: '/(app)/(tabs)/jogo-do-mes', params: { section: 'timeline' } });
+    router.navigate('/(app)/clube/conversa');
   }
   return (
     <View accessibilityLabel={`Contracapa de ${closing.label}`} testID="month-back-cover" style={styles.backCover}>
       <View style={styles.backTop}>
-        <Image source={{ uri: gameCoverUrl(closing.game.image_url) }} style={styles.backImage} contentFit="cover" />
+        <GameCoverImage game={closing.game} style={styles.backImage} testID="month-back-cover-game" />
         <View style={[styles.flex, styles.backInfo]}>
           <Text style={styles.muted}>{monthClosingSubtitle(closing)}</Text>
           <Text style={styles.backTitle}>{closing.game.title}</Text>
@@ -172,8 +169,15 @@ export function MonthBackCover({ closing }: { closing: MonthClosing }) {
 const CHART_HEIGHT = 120;
 const MARK_ROOM = 22;
 
+const milestoneIcon: Readonly<Record<MonthStoryMilestoneKind, keyof typeof Ionicons.glyphMap>> = {
+  first_finish: 'flag',
+  discussion_peak: 'chatbubble',
+  closed: 'lock-closed',
+};
+
 export function MonthStory({ closing }: { closing: MonthClosing }) {
   const styles = useStyles();
+  const colors = useThemeColors();
   const [scale] = useRatingScale();
   const { story } = closing;
   const room = CHART_HEIGHT - MARK_ROOM;
@@ -199,7 +203,7 @@ export function MonthStory({ closing }: { closing: MonthClosing }) {
           return (
             <View key={day.day} style={styles.chartColumn}>
               {dayMarks ? <View style={styles.markLine} /> : null}
-              {dayMarks ? <Text style={styles.markEmoji}>{dayMarks.map(item => item.emoji).join('')}</Text> : null}
+              {dayMarks ? <View style={styles.marks}>{dayMarks.map(item => <Ionicons key={item.kind} name={milestoneIcon[item.kind]} size={12} color={colors.zinc400} />)}</View> : null}
               {day.comments ? <View style={[styles.commentBar, { height: (day.comments / Math.max(1, story.peakComments)) * room * 0.7 }]} /> : null}
               <View style={[styles.playingStep, { bottom: (day.playing / Math.max(1, story.peakPlaying)) * room }]} />
             </View>
@@ -210,8 +214,8 @@ export function MonthStory({ closing }: { closing: MonthClosing }) {
       {story.milestones.map(milestone => (
         <View key={milestone.kind} style={styles.milestone}>
           <Text style={styles.milestoneDay}>{milestone.dayLabel}</Text>
-          {milestone.profile ? <Avatar uri={milestone.profile.avatar_url} crop={milestone.profile.avatar_crop} name={milestone.profile.name} size={24} /> : <Text style={styles.milestoneEmoji}>{milestone.emoji}</Text>}
-          <Text style={[styles.body, styles.flex]}>{milestone.profile ? `${milestone.emoji} ` : ''}{monthStoryMilestoneText(milestone, closing, scale)}</Text>
+          {milestone.profile ? <Avatar uri={milestone.profile.avatar_url} crop={milestone.profile.avatar_crop} name={milestone.profile.name} size={24} /> : <View style={styles.milestoneIcon}><Ionicons name={milestoneIcon[milestone.kind]} size={14} color={colors.zinc400} /></View>}
+          <Text style={[styles.body, styles.flex]}>{monthStoryMilestoneText(milestone, closing, scale)}</Text>
         </View>
       ))}
     </View>
@@ -223,22 +227,17 @@ const useStyles = themedStyles((colors, { decor }) => ({
   fill: { width: '100%', height: '100%' },
   muted: { ...typography.small, fontWeight: '500', color: colors.zinc400 },
   body: { ...typography.body, color: colors.zinc300, lineHeight: 20 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, marginBottom: spacing.md },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.hairline },
-  dividerText: { ...typography.tiny, color: colors.zinc500 },
-  post: { gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.violet500, backgroundColor: colors.surfaceSoft, padding: spacing.lg, ...decorPanel(decor), ...(decor && { borderLeftWidth: decor.accentWidth, borderLeftColor: decor.ink }) },
+  post: { gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, padding: spacing.lg, marginTop: spacing.lg, ...decorPanel(decor) },
   postHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  postCover: { width: 36, height: 48, borderRadius: radii.sm },
-  postAuthor: { ...typography.small, fontWeight: '800', color: colors.foreground },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radii.full, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSofter, paddingVertical: 2, paddingLeft: 2, paddingRight: spacing.sm, ...(decor && { borderRadius: 0 }) },
-  chipPlain: { paddingLeft: spacing.sm },
+  postCover: { width: 48, height: 64, borderRadius: radii.sm },
+  postAuthor: { ...typography.h3, color: colors.foreground },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   chipText: { ...typography.small, fontWeight: '800', color: colors.zinc300 },
-  chipMuted: { ...typography.small, fontWeight: '500', color: colors.zinc400 },
   cta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.full, backgroundColor: colors.violet600, paddingHorizontal: spacing.lg, ...decorInk(decor) },
   ctaText: { ...typography.small, fontWeight: '800', color: colors.primaryOn, ...decorInkText(decor) },
   entry: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.xl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceSoft, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, ...decorPanel(decor) },
-  entryIcon: { width: 36, height: 36, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSofter },
+  entryCount: { fontWeight: '400', color: colors.zinc400 },
   entryTitle: { ...typography.small, fontWeight: '800', color: colors.foreground },
   entryCovers: { flexDirection: 'row' },
   entryCover: { width: 24, height: 32, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline },
@@ -250,7 +249,7 @@ const useStyles = themedStyles((colors, { decor }) => ({
   shelfBoxOpen: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.zinc700, opacity: 1 },
   shelfLabel: { ...typography.tiny, color: colors.zinc500 },
   shelfLabelSelected: { color: colors.violet300 },
-  plank: { height: 8, marginTop: spacing.xs, borderRadius: radii.full, backgroundColor: colors.surfaceSofter, ...(decor && { borderRadius: 0, backgroundColor: decor.ink }) },
+  plank: { height: 8, marginTop: spacing.xs, borderRadius: radii.full, backgroundColor: colors.surfaceSofter, ...(decor && { ...decorSquare(decor), backgroundColor: decor.ink }) },
   backCover: { gap: spacing.md, borderRadius: radii.xxl, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surfaceDeep, padding: spacing.lg, ...decorPanel(decor) },
   backTop: { flexDirection: 'row', gap: spacing.md },
   backImage: { width: 96, height: 128, borderRadius: radii.md },
@@ -258,15 +257,15 @@ const useStyles = themedStyles((colors, { decor }) => ({
   backTitle: { ...typography.h2, color: colors.foreground },
   stats: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   statValue: { fontSize: 20, fontWeight: '900', color: colors.foreground },
-  statLabel: { fontSize: 10, fontWeight: '600', lineHeight: 12, color: colors.zinc400 },
+  statLabel: { fontSize: 11, fontWeight: '500', lineHeight: 14, color: colors.zinc400 },
   faces: { flexDirection: 'row', marginTop: spacing.xs },
   faceOverlap: { marginLeft: -8 },
-  quote: { gap: spacing.xs, borderLeftWidth: 2, borderLeftColor: colors.violet400, paddingLeft: spacing.md },
-  quoteText: { ...typography.body, fontStyle: 'italic', color: colors.zinc300, lineHeight: 20 },
-  secondary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.md, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md, ...(decor && { borderRadius: 0 }) },
+  quote: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: spacing.md },
+  quoteText: { fontSize: 18, fontWeight: '700', color: colors.foreground, lineHeight: 25 },
+  secondary: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs, minHeight: 36, borderRadius: radii.md, backgroundColor: colors.surfaceSofter, paddingHorizontal: spacing.md, ...decorSquare(decor) },
   secondaryText: { ...typography.small, fontWeight: '800', color: colors.zinc300 },
   story: { gap: spacing.sm, marginTop: spacing.lg },
-  storyTitle: { ...typography.tiny, color: colors.zinc500 },
+  storyTitle: { ...typography.h3, color: colors.foreground },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   legendLine: { width: 14, height: 3, borderRadius: 2, backgroundColor: colors.emerald400 },
@@ -276,10 +275,10 @@ const useStyles = themedStyles((colors, { decor }) => ({
   commentBar: { width: '62%', borderTopLeftRadius: 2, borderTopRightRadius: 2, backgroundColor: colors.violet400, opacity: 0.5 },
   playingStep: { position: 'absolute', left: 0, right: 0, height: 3, backgroundColor: colors.emerald400 },
   markLine: { position: 'absolute', top: MARK_ROOM - 4, bottom: 0, width: 1, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: colors.zinc600 },
-  markEmoji: { position: 'absolute', top: 0, minWidth: 24, width: 42, textAlign: 'center', fontSize: 12 },
+  marks: { position: 'absolute', top: 0, width: 42, flexDirection: 'row', justifyContent: 'center', gap: 2 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   axisText: { fontSize: 10, fontWeight: '600', color: colors.zinc500 },
   milestone: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.hairline, paddingVertical: spacing.sm },
   milestoneDay: { width: 44, paddingTop: 2, fontSize: 11, fontWeight: '600', color: colors.zinc500 },
-  milestoneEmoji: { width: 24, textAlign: 'center', fontSize: 14 },
+  milestoneIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
 }));

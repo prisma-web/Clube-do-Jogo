@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "@/components/app-link";
+import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
+import { Poster } from "@/components/ui/poster";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { DiaryGame } from "@/lib/diary";
+import { gameHref } from "@/lib/sections";
+import { cn } from "@/lib/utils";
+
+const FAN_MAX = 3;
+const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
+const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
+
+const cardWidth: Record<number, string> = {
+  1: "[--card:min(36vw,calc(17*var(--svh)),10rem)] sm:[--card:12.5rem]",
+  2: "[--card:min(34vw,calc(17*var(--svh)),9.5rem)] sm:[--card:11.5rem]",
+  3: "[--card:min(32.5vw,calc(17*var(--svh)),8.75rem)] sm:[--card:10.5rem]",
+};
+
+const handWidth = "[--card:min(32.5vw,calc(17*var(--svh)),8.75rem)] sm:[--card:8.75rem]";
+
+function fan(index: number, count: number) {
+  const offset = index - (count - 1) / 2;
+  const tilt = count === 1 ? -2 : offset * 3;
+  return {
+    "--tilt": tilt,
+    "--drop": offset * offset * 4,
+    marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
+  } as React.CSSProperties;
+}
+
+const row = "flex justify-center pb-2 pt-1 [--gap:0.75rem] sm:[--gap:1.25rem]";
+const card =
+  "relative w-[var(--card)] shrink-0 origin-bottom [transform:translateY(calc(var(--drop)*1px))_rotate(calc(var(--tilt)*1deg))] transition-transform duration-200 hover:[transform:translateY(-6px)] focus-within:[transform:translateY(-6px)] motion-reduce:transition-none";
+
+function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
+  return (
+    <Link href={gameHref(game.id)} className={cn("block", coverRadius)} title={game.title} aria-label={game.title} draggable={false}>
+      <Poster
+        src={game.image_url}
+        title={game.title}
+        className={cn("w-full ring-1 ring-[rgb(255_255_255/0.1)] press:scale-[0.97]", coverDepth)}
+      />
+      <span className={cn("mt-2 block text-center", !titled && "max-sm:sr-only")}>
+        <span className="line-clamp-2 text-footnote font-medium leading-tight text-label [overflow-wrap:anywhere] sm:text-subhead">
+          {game.title}
+        </span>
+        {game.release_year && (
+          <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">{game.release_year}</span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
+export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
+  const count = games.length;
+  if (!count) return null;
+  if (count > FAN_MAX)
+    return (
+      <section aria-label="Jogos favoritos">
+        <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1", handWidth)} fade={28}>
+          <ul className="mx-auto flex w-max px-4">
+            {games.map((game) => (
+              <li
+                key={game.id}
+                className="favorite-hand-card relative w-[var(--card)] shrink-0 origin-bottom [&+&]:-ml-3.5"
+              >
+                <div className="transition-transform duration-200 hover:-translate-y-1.5 focus-within:-translate-y-1.5 motion-reduce:transition-none">
+                  <Card game={game} titled={false} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </HorizontalScroller>
+      </section>
+    );
+  return (
+    <section aria-label="Jogos favoritos">
+      <ul className={cn(row, cardWidth[count])}>
+        {games.map((game, index) => (
+          <li key={game.id} className={card} style={fan(index, count)}>
+            <Card game={game} titled={count <= 2} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function FavoritesShowcaseSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Carregando favoritos" className={cn(row, cardWidth[3])}>
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className={card} style={fan(index, 3)}>
+          <Skeleton className={cn("aspect-[3/4] w-full", coverRadius)} />
+        </div>
+      ))}
+    </div>
+  );
+}

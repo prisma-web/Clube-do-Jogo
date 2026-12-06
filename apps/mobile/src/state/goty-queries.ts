@@ -19,6 +19,7 @@ import {
 import {
   GOTY_2026_EDITION_YEAR,
   type GotyFullState,
+  type GotyPersonAnswers,
   type GotySearchGameResult,
 } from '@clube-do-jogo/domain';
 import { getMobileApiTransport } from '@/platform';
@@ -274,4 +275,31 @@ export function useGotyGameSearch(params: {
       }
     },
   });
+}
+
+export function useGotyLiveEdition(): void {
+  const { isDemo, userId, sessionEpoch, queryClient, dataClient } = useAppInternal();
+  useEffect(() => {
+    if (isDemo || !userId) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unwatch = dataClient.goty.watchEdition(GOTY_2026_EDITION_YEAR, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: gotyQueryKey(sessionEpoch, userId, isDemo) }), 500);
+    });
+    return () => {
+      clearTimeout(timer);
+      unwatch();
+    };
+  }, [dataClient, isDemo, queryClient, sessionEpoch, userId]);
+}
+
+export function useGotyPerson(personId: string | null): GotyPersonAnswers | null {
+  const { isDemo, sessionEpoch, userId, dataClient } = useAppInternal();
+  const person = useQuery<GotyPersonAnswers | null, Error>({
+    queryKey: ['goty-2026', sessionEpoch, userId, isDemo, 'person', personId],
+    enabled: Boolean(userId && personId),
+    staleTime: 20_000,
+    queryFn: () => dataClient.goty.readPerson(personId!, { isDemo }),
+  });
+  return person.data ?? null;
 }

@@ -1,7 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { backdropScrimImage } from '@/theme/backdrop';
 import { themedStyles, useNativeTheme } from '@/theme';
+import { themeImages } from './assets';
 import { CosmicScene } from './scenes/CosmicScene';
-import { CrossingScene } from './scenes/CrossingScene';
 import { OriScene } from './scenes/OriScene';
 
 export function ThemeBackdrop() {
@@ -11,15 +12,25 @@ export function ThemeBackdrop() {
   if (scene === 'none') return null;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {scene === 'crossing' ? <CrossingScene /> : null}
-      {scene === 'ori' ? <OriScene /> : null}
-      {scene === 'cosmic' ? <CosmicScene /> : null}
-      <View style={styles.scrim} />
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {scene === 'ori' ? <OriScene live={false} /> : null}
+      {scene === 'cosmic' ? <CosmicScene live={false} /> : null}
+      {scene === 'crossing'
+        ? <Image source={themeImages.islandWaves} resizeMode="repeat" style={styles.pattern} />
+        : <View style={styles.scrim} />}
     </View>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.background, opacity: 0.86 },
+  pattern: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  scrim: {
+    ...StyleSheet.absoluteFill,
+    experimental_backgroundImage: backdropScrimImage(colors.background),
+  },
 }));

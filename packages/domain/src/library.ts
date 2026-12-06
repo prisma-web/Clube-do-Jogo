@@ -31,8 +31,8 @@ export function selectLibraryGames(
   return [...matches].sort((a, b) => {
     if (selection.sortMode === 'title_asc') return a.game.title.localeCompare(b.game.title, 'pt-BR');
     if (selection.sortMode === 'title_desc') return b.game.title.localeCompare(a.game.title, 'pt-BR');
-    if (selection.sortMode === 'duration_asc') return a.game.duration_hours - b.game.duration_hours;
-    if (selection.sortMode === 'duration_desc') return b.game.duration_hours - a.game.duration_hours;
+    if (selection.sortMode === 'duration_asc') return (a.game.duration_hours ?? Infinity) - (b.game.duration_hours ?? Infinity) || 0;
+    if (selection.sortMode === 'duration_desc') return (b.game.duration_hours ?? -Infinity) - (a.game.duration_hours ?? -Infinity) || 0;
     if (selection.sortMode === 'rating_desc') return Number(b.game.average_rating ?? -Infinity) - Number(a.game.average_rating ?? -Infinity);
     if (selection.sortMode === 'rating_asc') return Number(a.game.average_rating ?? Infinity) - Number(b.game.average_rating ?? Infinity);
     if (selection.sortMode === 'updated_asc') return (a.updatedAt || '').localeCompare(b.updatedAt || '');

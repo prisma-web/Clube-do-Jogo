@@ -91,7 +91,6 @@ export function trailSegment(from: TrailNodeLayout, to: TrailNodeLayout, thickne
 }
 
 export const RETROSPECTIVE_SEASON_BADGE = 'Até 31 jan 2027';
-export const RETROSPECTIVE_SEASON_HINT = 'Disponível até 31 jan 2027';
 
 export function firstName(profile: Pick<Profile, 'name'>): string {
   return profile.name?.split(' ')[0] || 'Membro';
@@ -143,6 +142,7 @@ export type RetrospectiveKpiId = 'cycles' | 'finished' | 'hours' | 'comments';
 
 export interface RetrospectiveKpiEntry {
   month: string;
+  gameId: string;
   gameTitle: string;
   coverUrl: string | null;
   value: string;
@@ -165,6 +165,7 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
     const subject = member.isSelf ? 'você' : firstName(member.profile);
     const entry = (stage: RetrospectivePersonalSummary['stages'][number], value: string): RetrospectiveKpiEntry => ({
       month: stage.month,
+      gameId: stage.game.id,
       gameTitle: stage.game.title,
       coverUrl: stage.game.image_url,
       value,
@@ -190,7 +191,7 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
         label: 'Horas',
         value: formatHours(member.estimatedHours),
         description: 'Estimativa: soma da duração média de cada jogo zerado.',
-        entries: finished.filter(stage => stage.game.duration_hours > 0).map(stage => entry(stage, formatHours(stage.game.duration_hours))),
+        entries: finished.flatMap(stage => stage.game.duration_hours ? [entry(stage, formatHours(stage.game.duration_hours))] : []),
       },
       {
         id: 'comments',
@@ -203,6 +204,7 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
   }
   const entry = (stage: RetrospectiveStage, value: string): RetrospectiveKpiEntry => ({
     month: stage.month,
+    gameId: stage.game.id,
     gameTitle: stage.game.title,
     coverUrl: stage.game.image_url,
     value,
@@ -228,9 +230,10 @@ export function retrospectiveKpis(data: RetrospectiveYearData, member: Retrospec
       label: 'Horas',
       value: formatHours(data.totalEstimatedHours),
       description: 'Estimativa: duração média de cada jogo vezes quantos membros o zeraram.',
-      entries: finished
-        .filter(stage => stage.game.duration_hours > 0)
-        .map(stage => entry(stage, `${formatHours(stage.finishersCount * stage.game.duration_hours)} · ${stage.finishersCount} × ${formatHours(stage.game.duration_hours)}`)),
+      entries: finished.flatMap(stage => {
+        const hours = stage.game.duration_hours;
+        return hours ? [entry(stage, `${formatHours(stage.finishersCount * hours)} · ${stage.finishersCount} × ${formatHours(hours)}`)] : [];
+      }),
     },
     {
       id: 'comments',

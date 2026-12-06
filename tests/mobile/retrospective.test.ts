@@ -40,6 +40,15 @@ test('every club KPI tile opens the cycles that add up to its number', () => {
   for (const kpi of Object.values(kpis)) assert.ok(kpi.description.length > 0);
 });
 
+test('every KPI entry names the game of its cycle so its cover can open the game', () => {
+  const gameByMonth = new Map(data.stages.map(stage => [stage.month, stage.game.id]));
+  for (const member of [null, other]) {
+    for (const kpi of retrospectiveKpis(data, member)) {
+      for (const entry of kpi.entries) assert.equal(entry.gameId, gameByMonth.get(entry.month));
+    }
+  }
+});
+
 test('personal KPI tiles list only that member’s contributing cycles', () => {
   const kpis = Object.fromEntries(retrospectiveKpis(data, other).map(kpi => [kpi.id, kpi]));
   assert.equal(kpis.finished.entries.length, other.finishedCount);

@@ -80,6 +80,6 @@ Ao construir diretamente com `xcodebuild`, preserve a assinatura local para o si
 
 ## Assets dos temas
 
-`node scripts/generate-mobile-audio.mjs` gera os WAVs locais a partir das frequências e envelopes usados na web. `node scripts/migrate-native-theme.mjs --check` identifica consumidores que ainda dependem de cores estáticas; sem `--check`, aplica a conversão para os hooks de paleta. Os arquivos de imagem continuam compartilhados com `public/themes`.
+`node scripts/generate-mobile-audio.mjs` gera os sinais em WAV e as ambiências em AAC (`.m4a`, codificadas com `ffmpeg`) a partir das frequências e envelopes usados na web. `node scripts/migrate-native-theme.mjs --check` identifica consumidores que ainda dependem de cores estáticas; sem `--check`, aplica a conversão para os hooks de paleta. As imagens dos temas que o app usa ficam em `apps/mobile/assets/themes/`, cópias dos arquivos de `apps/web/public/themes`: o app não importa nada de `apps/web`.
 
 O áudio é opt-in. Somente o tema Fogueira Cósmica usa a trilha e os sinais. Preferências são locais e separadas por conta; a lista de temas desbloqueados vem das recompensas confirmadas pelo servidor.

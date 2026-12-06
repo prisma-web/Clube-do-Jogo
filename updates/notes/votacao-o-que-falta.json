@@ -1,0 +1,9 @@
+{
+  "eyebrow": "VOTAÇÃO",
+  "title": "Veja o que falta votar",
+  "body": "Na votação, filtre pelos jogos em que você ainda não votou ou abra a votação rápida quando quiser. Quando votar em todos, você recebe um aviso.",
+  "highlights": [
+    "Administradores veem quem ainda não votou em cada jogo, sem ver o voto.",
+    "O voto secreto agora é ligado e desligado só nas configurações do clube."
+  ]
+}

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useNativeTheme } from '@/theme';
@@ -32,6 +32,8 @@ const stars = [
   { x: 0.88, y: 0.5, size: 1.5, group: 1 },
   { x: 0.38, y: 0.52, size: 1.5, group: 2 },
 ];
+
+const PLANET_PASS_MS = 160000;
 
 export const celestialBodies = [
   {
@@ -74,16 +76,10 @@ export const celestialBodies = [
 
 type BodyId = (typeof celestialBodies)[number]['id'];
 
-const passes: { image: number; top: DimensionValue; size: number; duration: number; offset: number; opacity: number }[] = [
-  { image: themeImages.giantsDeep, top: '-6%', size: 190, duration: 74000, offset: 0.1, opacity: 0.5 },
-  { image: themeImages.brittleHollow, top: '48%', size: 96, duration: 58000, offset: 0.55, opacity: 0.45 },
-  { image: themeImages.darkBramble, top: '18%', size: 60, duration: 92000, offset: 0.8, opacity: 0.35 },
-];
-
-export function CosmicScene({ interactive = false, focused = true }: { interactive?: boolean; focused?: boolean }) {
+export function CosmicScene({ interactive = false, live = true }: { interactive?: boolean; live?: boolean }) {
   const { animated: themeAnimated } = useNativeTheme();
-  const animated = themeAnimated && focused;
-  const { mode, audio } = useThemeScene();
+  const animated = themeAnimated && live;
+  const { audio } = useThemeScene();
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [focus, setFocus] = useState<BodyId | null>(null);
 
@@ -105,22 +101,15 @@ export function CosmicScene({ interactive = false, focused = true }: { interacti
 
   return (
     <View style={styles.root} onLayout={event => setBounds(event.nativeEvent.layout)}>
-      {mode === 'hearth' ? (
-        <Image source={themeImages.cosmicHearth} style={StyleSheet.absoluteFill} contentFit="cover" transition={260} />
-      ) : (
-        <Image source={themeImages.cosmicObservatory} style={StyleSheet.absoluteFill} contentFit="cover" transition={260} />
-      )}
+      <Image source={themeImages.cosmicHearth} style={StyleSheet.absoluteFill} contentFit="cover" transition={260} />
       <View style={styles.veil} />
 
       {stars.map(star => (
         <Star key={`${star.x}-${star.y}`} {...star} bounds={bounds} pulse={twinkles[star.group]} />
       ))}
 
-      {mode === 'spaceflight'
-        ? passes.map(pass => (
-            <Pass key={String(pass.top)} {...pass} animated={animated} width={bounds.width} />
-          ))
-        : <Campfire flame={flame} />}
+      <PassingPlanet animated={animated} width={bounds.width} />
+      <Campfire flame={flame} />
 
       {interactive ? (
         <View style={styles.panel} pointerEvents="box-none">
@@ -134,9 +123,7 @@ export function CosmicScene({ interactive = false, focused = true }: { interacti
             </View>
           ) : (
             <Text style={styles.hint} testID="theme-scene-cosmic-hint">
-              {mode === 'hearth'
-                ? 'Você está no acampamento. Escolha um corpo celeste para consultar o mapa.'
-                : 'Travessia em curso. Escolha um corpo celeste para consultar o mapa.'}
+              Você está no acampamento. Escolha um corpo celeste para consultar o mapa.
             </Text>
           )}
           <ScrollView
@@ -191,26 +178,15 @@ function Star({ x, y, size, bounds, pulse }: {
   );
 }
 
-function Pass({ image, top, size, duration, offset, opacity, animated, width }: {
-  image: number;
-  top: DimensionValue;
-  size: number;
-  duration: number;
-  offset: number;
-  opacity: number;
-  animated: boolean;
-  width: number;
-}) {
-  const progress = useLoop(animated, duration, offset);
+function PassingPlanet({ animated, width }: { animated: boolean; width: number }) {
+  const size = width * 0.19;
+  const progress = useLoop(animated, PLANET_PASS_MS, 0.45);
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: interpolate(progress.value % 1, [0, 1], [width + size, -size * 1.4]) }],
+    transform: [{ translateX: interpolate(progress.value % 1, [0, 1], [-size, width + size]) }],
   }));
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.pass, { top, width: size, height: size, opacity }, style]}
-    >
-      <Image source={image} style={StyleSheet.absoluteFill} contentFit="contain" />
+    <Animated.View pointerEvents="none" style={[styles.planet, { width: size, height: size }, style]}>
+      <Image source={themeImages.hearthPlanet} style={StyleSheet.absoluteFill} contentFit="contain" />
     </Animated.View>
   );
 }
@@ -237,7 +213,7 @@ const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, overflow: 'hidden', backgroundColor: scene.space },
   veil: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(1,2,5,0.5)' },
   star: { position: 'absolute', backgroundColor: scene.star },
-  pass: { position: 'absolute', left: 0 },
+  planet: { position: 'absolute', left: 0, top: '16%', opacity: 0.65 },
   campfire: { position: 'absolute', left: 0, right: 0, bottom: '16%', alignItems: 'center', justifyContent: 'flex-end', height: 90 },
   campfireGlow: { position: 'absolute', bottom: 0, width: 150, height: 90, borderRadius: 75, backgroundColor: scene.emberSoft },
   campfireCore: { width: 26, height: 40, borderTopLeftRadius: 16, borderTopRightRadius: 16, borderBottomLeftRadius: 10, borderBottomRightRadius: 10, backgroundColor: scene.ember },

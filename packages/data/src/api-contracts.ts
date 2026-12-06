@@ -1,12 +1,13 @@
 import type {
   DiscoverItem,
   DiscoverSource,
+  ExploreHome,
+  ExploreSearch,
   Game,
   GameMugshot,
   GotySearchGameResult,
   ProductUpdate,
   ProductUpdateHistory,
-  RetrospectiveYearData,
 } from '@clube-do-jogo/domain';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
@@ -24,6 +25,7 @@ export interface DiscoverRequestQuery {
   month?: string;
   offset?: string;
   limit?: string;
+  club_id?: string;
 }
 
 export interface DiscoverResponse {
@@ -98,8 +100,8 @@ export interface PushUnchanged {
 }
 
 export type PushVotingThresholdRequest =
-  | { action: 'opened' | 'closed'; voteMonth: string }
-  | { action: 'vote-saved'; voteMonth: string; gameId: string };
+  | { clubId: string; action: 'opened' | 'closed'; voteMonth: string }
+  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId: string };
 
 export type PushVotingThresholdResponse =
   | { changed: boolean }
@@ -108,6 +110,7 @@ export type PushVotingThresholdResponse =
   | { changed: boolean; recipients: number; deliveries: PushDispatchResult[] };
 
 export interface PushClubGameRequest {
+  clubId: string;
   gameId: string;
   month: string;
 }
@@ -125,6 +128,7 @@ export interface PushCommentRequest {
 export type PushCommentResponse = PushNotConfigured | PushDispatchResult;
 
 export interface PushRankingLeaderRequest {
+  clubId: string;
   voteMonth: string;
   previousLeaderId: string | null;
   leaderId: string | null;
@@ -136,6 +140,7 @@ export type PushRankingLeaderResponse =
   | (PushDispatchResult & { changed?: boolean });
 
 export interface PushRewardsRequest {
+  clubId: string;
   clubMonth: string;
 }
 
@@ -183,6 +188,8 @@ interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
 export interface ApiContracts {
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
   searchGames: RouteTypes<SearchGamesRequestQuery, never, Game[], 400 | 401 | 500>;
+  searchAll: RouteTypes<SearchGamesRequestQuery, never, ExploreSearch, 400 | 503>;
+  exploreHome: RouteTypes<never, never, ExploreHome, 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
@@ -194,10 +201,9 @@ export interface ApiContracts {
   pushComment: RouteTypes<never, PushCommentRequest, PushCommentResponse, 400 | 401 | 404>;
   pushRankingLeader: RouteTypes<never, PushRankingLeaderRequest, PushRankingLeaderResponse, 400 | 401 | 500>;
   pushRewards: RouteTypes<never, PushRewardsRequest, PushRewardsResponse, 400 | 401 | 403 | 500>;
-  pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 500 | 503>;
-  pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 500>;
+  pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
+  pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
-  retrospectivePublic: RouteTypes<never, never, RetrospectiveYearData, 400 | 410 | 500 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -222,6 +228,10 @@ export interface ApiSearchParams<K extends ApiRouteKey> {
   get(name: Extract<keyof ApiRequestQuery<K>, string>): string | null;
 }
 
+export function isSearchableQuery(query: string): boolean {
+  return query.length >= 2 && query.length <= 120;
+}
+
 export function normalizeSearchQuery(value: unknown): string {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 }
@@ -241,6 +251,8 @@ function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
 export const apiRoutes = {
   discover: { method: 'GET', path: (query: DiscoverRequestQuery) => withQuery('/api/discover', query) },
   searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', { q: normalizeSearchQuery(query.q) }) },
+  searchAll: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search/all', { q: normalizeSearchQuery(query.q) }) },
+  exploreHome: { method: 'GET', path: '/api/explore' },
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
@@ -255,5 +267,4 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
-  retrospectivePublic: { method: 'GET', path: (year: number) => `/api/retrospective/${encodeURIComponent(String(year))}` },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

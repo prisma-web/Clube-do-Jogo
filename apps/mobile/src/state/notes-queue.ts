@@ -7,6 +7,7 @@ export interface PendingLocalNote {
   generation: number;
   lastAttemptAt?: string;
   lastError?: string;
+  rejectedReason?: string;
 }
 
 export type NoteConflict =
@@ -43,6 +44,21 @@ export function markAttempt(queue: PendingNotesQueue, noteId: string, lastError?
   const next = new Map(queue);
   next.set(noteId, { ...current, generation: current.generation + 1, lastAttemptAt: new Date().toISOString(), lastError });
   return next;
+}
+
+export function markRejected(queue: PendingNotesQueue, noteId: string, reason: string): PendingNotesQueue {
+  const current = queue.get(noteId);
+  if (!current) return queue;
+  const next = new Map(queue);
+  next.set(noteId, { ...current, generation: current.generation + 1, lastAttemptAt: new Date().toISOString(), lastError: reason, rejectedReason: reason });
+  return next;
+}
+
+export function withoutImage(entry: PendingLocalNote): PendingLocalNote | null {
+  if (!entry.note.body.trim()) return null;
+  const { rejectedReason: _rejected, ...rest } = entry;
+  const { imageDataUrl: _image, ...note } = entry.note;
+  return { ...rest, note, generation: entry.generation + 1, lastError: undefined };
 }
 
 export function markConflict(conflicts: NoteConflictsByNoteId, noteId: string, conflict: NoteConflict): NoteConflictsByNoteId {
@@ -91,6 +107,7 @@ function recoverPendingLocalNote(value: unknown): PendingLocalNote | null {
     generation: typeof entry.generation === 'number' ? entry.generation : 0,
     lastAttemptAt: typeof entry.lastAttemptAt === 'string' ? entry.lastAttemptAt : undefined,
     lastError: typeof entry.lastError === 'string' ? entry.lastError : undefined,
+    ...(typeof entry.rejectedReason === 'string' ? { rejectedReason: entry.rejectedReason } : {}),
   };
 }
 

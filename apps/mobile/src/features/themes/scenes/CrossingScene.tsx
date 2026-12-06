@@ -13,25 +13,38 @@ import { useNativeTheme } from '@/theme';
 import { useLoop, usePulse } from '../animation';
 
 const scene = {
-  skyHigh: '#a4dced',
-  skyLow: '#dcefe2',
-  sun: '#fbe6a6',
-  cloud: '#fdfbf2',
-  hillBack: '#9ecb78',
-  hillFront: '#74b354',
-  water: '#79c9d9',
-  sand: '#f1e3ba',
+  sky: 'linear-gradient(180deg, #8ed6d3 0%, #bfe8e4 62%, #e9f4d8 100%)',
+  sun: '#f7d154',
+  sunRim: 'rgba(255,255,255,0.55)',
+  cloud: '#ffffff',
+  sea: '#5cc0c4',
+  foam: '#d9f3ef',
+  hillBack: '#b6dd8a',
+  hillFront: '#9bcf6e',
   trunk: '#8a5a34',
-  canopy: '#4f9138',
-  canopyLight: '#63a745',
-  leaf: '#c9a44c',
-  ink: '#3d5248',
+  canopy: '#2f7d32',
+  canopyLight: '#4f9a3a',
+  leaf: '#e3b341',
+  flower: '#f08db0',
+  flowerSoft: '#f6c6d6',
+  bloom: '#f7d154',
+  ink: '#4a3726',
+  wood: '#8a5a34',
+  caption: 'rgba(255,248,231,0.94)',
 };
 
 const clouds: { top: DimensionValue; size: number; duration: number; offset: number }[] = [
-  { top: '10%', size: 54, duration: 46000, offset: 0 },
-  { top: '22%', size: 38, duration: 62000, offset: 0.45 },
-  { top: '5%', size: 30, duration: 78000, offset: 0.72 },
+  { top: '9%', size: 64, duration: 46000, offset: 0.2 },
+  { top: '24%', size: 44, duration: 62000, offset: 0.62 },
+  { top: '4%', size: 34, duration: 78000, offset: 0.86 },
+];
+
+const flowers: { left: DimensionValue; bottom: DimensionValue; color: string }[] = [
+  { left: '8%', bottom: '14%', color: scene.flower },
+  { left: '17%', bottom: '8%', color: scene.bloom },
+  { left: '74%', bottom: '18%', color: scene.flowerSoft },
+  { left: '86%', bottom: '9%', color: scene.flower },
+  { left: '63%', bottom: '6%', color: scene.bloom },
 ];
 
 const leaves: { left: DimensionValue; drift: number; delay: number }[] = [
@@ -48,9 +61,9 @@ const shakeMessages = [
   'A copa farfalhou e devolveu a calmaria.',
 ];
 
-export function CrossingScene({ interactive = false, focused = true }: { interactive?: boolean; focused?: boolean }) {
+export function CrossingScene({ interactive = false, live = true }: { interactive?: boolean; live?: boolean }) {
   const { animated: themeAnimated } = useNativeTheme();
-  const animated = themeAnimated && focused;
+  const animated = themeAnimated && live;
   const [width, setWidth] = useState(0);
   const [shakes, setShakes] = useState(0);
   const canopySway = useSharedValue(0);
@@ -79,36 +92,35 @@ export function CrossingScene({ interactive = false, focused = true }: { interac
     transform: [{ rotate: `${canopySway.get() * 4}deg` }],
   }));
 
-  const waterStyle = useAnimatedStyle(() => ({ opacity: 0.55 + shimmer.value * 0.35 }));
+  const seaStyle = useAnimatedStyle(() => ({ opacity: 0.8 + shimmer.value * 0.2 }));
 
   return (
     <View style={styles.root} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      <View style={styles.skyHigh} />
-      <View style={styles.skyLow} />
       <Sun animated={animated} />
       {clouds.map(cloud => (
         <Cloud key={String(cloud.top)} {...cloud} animated={animated} width={width} />
       ))}
+      <Animated.View style={[styles.sea, seaStyle]} />
+      <View style={styles.foam} />
       <View style={styles.hillBack} />
       <View style={styles.hillFront} />
-      <View style={styles.sand} />
-      <Animated.View style={[styles.water, waterStyle]} />
-
-      <View style={styles.tree} pointerEvents="box-none">
-        <Animated.View style={[styles.canopyGroup, canopyStyle]}>
-          <View style={[styles.canopy, styles.canopyLeft]} />
-          <View style={[styles.canopy, styles.canopyRight]} />
-          <View style={[styles.canopy, styles.canopyTop]} />
-        </Animated.View>
-        <View style={styles.trunk} />
-      </View>
-
-      {leaves.map(leaf => (
-        <Leaf key={String(leaf.left)} {...leaf} progress={fall} />
+      {flowers.map(flower => (
+        <View key={`${flower.left}-${flower.bottom}`} style={[styles.flower, { left: flower.left, bottom: flower.bottom, backgroundColor: flower.color }]} />
       ))}
 
       {interactive ? (
         <>
+          <View style={styles.tree} pointerEvents="box-none">
+            <Animated.View style={[styles.canopyGroup, canopyStyle]}>
+              <View style={[styles.canopy, styles.canopyLeft]} />
+              <View style={[styles.canopy, styles.canopyRight]} />
+              <View style={[styles.canopy, styles.canopyTop]} />
+            </Animated.View>
+            <View style={styles.trunk} />
+          </View>
+          {leaves.map(leaf => (
+            <Leaf key={String(leaf.left)} {...leaf} progress={fall} />
+          ))}
           <Pressable
             style={styles.treeTarget}
             onPress={handleShake}
@@ -178,17 +190,17 @@ function Leaf({ left, drift, delay, progress }: {
 }
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFill, overflow: 'hidden', backgroundColor: scene.skyLow },
-  skyHigh: { position: 'absolute', left: 0, right: 0, top: 0, height: '62%', backgroundColor: scene.skyHigh },
-  skyLow: { position: 'absolute', left: 0, right: 0, top: '46%', height: '20%', backgroundColor: scene.skyLow, opacity: 0.75 },
-  sun: { position: 'absolute', right: '12%', top: '8%', width: 46, height: 46, borderRadius: 23, backgroundColor: scene.sun },
-  cloud: { position: 'absolute', left: 0 },
+  root: { ...StyleSheet.absoluteFill, overflow: 'hidden', experimental_backgroundImage: scene.sky },
+  sun: { position: 'absolute', right: '12%', top: '7%', width: 52, height: 52, borderRadius: 26, borderWidth: 4, borderColor: scene.sunRim, backgroundColor: scene.sun },
+  cloud: { position: 'absolute', left: 0, opacity: 0.92 },
   cloudPuff: { position: 'absolute', backgroundColor: scene.cloud },
+  sea: { position: 'absolute', left: 0, right: 0, top: '50%', height: '16%', backgroundColor: scene.sea },
+  foam: { position: 'absolute', left: 0, right: 0, top: '50%', height: 3, backgroundColor: scene.foam },
   hillBack: {
     position: 'absolute',
-    left: '-30%',
-    right: '-30%',
-    top: '48%',
+    left: '-35%',
+    right: '15%',
+    top: '58%',
     height: '90%',
     borderTopLeftRadius: 600,
     borderTopRightRadius: 600,
@@ -196,16 +208,15 @@ const styles = StyleSheet.create({
   },
   hillFront: {
     position: 'absolute',
-    left: '-20%',
-    right: '-45%',
-    top: '62%',
+    left: '-10%',
+    right: '-40%',
+    top: '66%',
     height: '80%',
     borderTopLeftRadius: 500,
     borderTopRightRadius: 500,
     backgroundColor: scene.hillFront,
   },
-  sand: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '13%', backgroundColor: scene.sand },
-  water: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '7%', backgroundColor: scene.water },
+  flower: { position: 'absolute', width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: scene.cloud },
   tree: { position: 'absolute', left: '36%', top: '30%', width: 90, height: 120, alignItems: 'center' },
   canopyGroup: { width: 90, height: 66 },
   canopy: { position: 'absolute', backgroundColor: scene.canopy },
@@ -220,12 +231,14 @@ const styles = StyleSheet.create({
     left: 10,
     right: 10,
     bottom: 10,
-    borderRadius: 14,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: scene.cloud,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: 'rgba(253,251,242,0.86)',
+    backgroundColor: scene.caption,
     gap: 2,
   },
   captionText: { fontSize: 12, fontWeight: '700', color: scene.ink },
-  captionCount: { fontSize: 10, fontWeight: '800', color: scene.trunk, letterSpacing: 0.4 },
+  captionCount: { fontSize: 10, fontWeight: '800', color: scene.wood, letterSpacing: 0.4 },
 });

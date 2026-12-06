@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import brandLogo from '../../assets/brand/logo.png';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/Button';
 import { useApp } from '@/state/app-provider';
@@ -54,14 +55,12 @@ export default function LoginScreen() {
   const busy = submitting || enteringDemo;
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.flex}>
       <Screen edges={['top', 'bottom']} contentContainerStyle={styles.content}>
         <View style={styles.brand}>
-          <View style={styles.logo}>
-            <Ionicons name="game-controller" size={30} color={colors.white} />
-          </View>
+          <Image source={brandLogo} style={styles.logo} accessibilityIgnoresInvertColors />
           <Text style={styles.brandTitle}>Clube do Jogo</Text>
-          <Text style={styles.brandSubtitle}>Um jogo por mês. Muitas histórias para compartilhar.</Text>
+          <Text style={styles.brandSubtitle}>Um jogo por ciclo. Muitas histórias para compartilhar.</Text>
         </View>
 
         <View style={styles.card}>
@@ -138,11 +137,10 @@ export default function LoginScreen() {
         </View>
 
         <Pressable onPress={startDemo} disabled={busy} accessibilityRole="button" accessibilityLabel="Entrar no modo demonstração" style={styles.demoButton}>
-          <Ionicons name="sparkles-outline" size={16} color={colors.violet300} />
           <Text style={styles.demoButtonText}>{enteringDemo ? 'Entrando…' : 'Explorar no modo demonstração'}</Text>
         </Pressable>
       </Screen>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -151,12 +149,8 @@ const useStyles = themedStyles(colors => ({
   content: { flexGrow: 1, justifyContent: 'center', gap: spacing.xl },
   brand: { alignItems: 'center', gap: spacing.sm },
   logo: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.xl,
-    backgroundColor: colors.violet600,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 76,
+    height: 76,
     marginBottom: spacing.sm,
   },
   brandTitle: { ...typography.h1, color: colors.foreground },

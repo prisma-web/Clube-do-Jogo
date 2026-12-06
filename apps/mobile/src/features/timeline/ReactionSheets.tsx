@@ -1,6 +1,6 @@
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { Avatar } from '@/components/Avatar';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 import type { ClubComment } from '@clube-do-jogo/domain';
@@ -17,7 +17,7 @@ export function ReactionPickerSheet({ visible, notice, onSelect, onClose }: {
   const { height } = useWindowDimensions();
 
   return (
-    <Sheet visible={visible} title="Adicionar reação" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar reação" onClose={onClose}>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <View style={{ height: Math.min(420, height * 0.6), flexShrink: 1 }}>
         <EmojiKeyboard
@@ -43,7 +43,7 @@ export function ReactionsListSheet({ visible, comment, onClose }: {
   const people = comment?.reactions.flatMap(reaction => reaction.users.map(user => ({ user, emoji: reaction.emoji }))) ?? [];
   return (
     <Sheet visible={visible} title="Reações" onClose={onClose}>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+      <SheetScrollView style={styles.list} contentContainerStyle={styles.listContent}>
         {people.length === 0 ? (
           <Text style={styles.empty}>Ninguém reagiu ainda.</Text>
         ) : people.map(({ user, emoji }, index) => (
@@ -53,7 +53,7 @@ export function ReactionsListSheet({ visible, comment, onClose }: {
             <Text style={styles.personEmoji}>{emoji}</Text>
           </View>
         ))}
-      </ScrollView>
+      </SheetScrollView>
     </Sheet>
   );
 }
@@ -71,7 +71,7 @@ const useStyles = themedStyles(colors => ({
   },
   list: { maxHeight: 360 },
   listContent: { padding: spacing.md, gap: spacing.xs },
-  empty: { ...typography.small, color: colors.zinc600, textAlign: 'center', paddingVertical: spacing.xl },
+  empty: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingVertical: spacing.xl },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm },
   personName: { ...typography.body, color: colors.foreground, flex: 1 },
   personEmoji: { fontSize: 20 },

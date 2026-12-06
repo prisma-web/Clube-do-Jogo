@@ -1,0 +1,17 @@
+{
+  "eyebrow": "PERFIL",
+  "title": "Seu perfil já nasce com capa",
+  "body": "Todos os seus favoritos aparecem no perfil, e eles montam a capa sozinhos. Quando quiser do seu jeito, edite arrastando os jogos na própria capa: ela fica como você deixou.",
+  "highlights": [
+    "Esconda um favorito tocando no olho e mude a ordem arrastando.",
+    "“Restaurar capa automática” volta a acompanhar seus favoritos.",
+    "O botão de compartilhar manda o link do seu perfil."
+  ],
+  "image": {
+    "file": "perfil-com-capa-automatica.webp",
+    "alt": "Perfil com capa feita dos jogos favoritos e as cartas dos favoritos embaixo.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}

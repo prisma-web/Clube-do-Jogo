@@ -6,17 +6,28 @@ import {
   clubBadgeKindLabels,
   clubBadgesEmptyLabel,
   clubBadgeTitle,
+  dateChoiceLabels,
   discoverSourceLabels,
+  exploreSource,
+  followActionLabel,
+  followLabels,
+  followRequestLabels,
+  followResultLabel,
+  gameActionLabels,
   gameDescriptionFallback,
+  gotyAudienceLabels,
   gotyCategorySectionLabels,
   gotyEventStatusLabels,
   libraryQuickFilterLabels,
   librarySortModeLabels,
   missingVoteReasonLabel,
   monthClosingLabels,
-  monthClosingMilestoneEmoji,
+  openGameLabel,
+  openGameShortLabel,
   progressStatusLabels,
   ratingCriterionLabels,
+  ratingScaleLabels,
+  registroLabels,
   RETROSPECTIVE_AFFINITY_EXPLANATION,
   retrospectiveAffinityRoleLabels,
   retrospectiveHighlightLabels,
@@ -25,19 +36,27 @@ import {
   spoilerNotificationLabel,
   spoilerTagLabel,
   spoilerVeilLabel,
+  pendingVotesLabel,
+  pendingVotesMessage,
+  quickVotingLimitMessage,
+  secretVotingLabels,
+  votingProgressLabels,
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
+import { DIARY_VISIBILITY_LABELS } from './diary';
 import type { VoteReason } from './types';
 
 test('pins the visible names of domain concepts', () => {
   assert.deepEqual(voteChoiceLabels, { would_play: 'Jogaria', neutral: 'Neutro', would_not_play: 'Não' });
   assert.deepEqual(voteReasonLabels, {
-    played_before: 'Já joguei e não quero de novo',
+    played_before: 'Já joguei e prefiro não repetir',
     cannot_run: 'Não consigo rodar',
     too_expensive: 'Muito caro',
+    too_long: 'Longo demais para o ciclo',
+    played_similar: 'Jogamos um parecido há pouco tempo',
     other: 'Outro',
   });
   assert.equal(missingVoteReasonLabel, 'Sem motivo informado');
@@ -59,9 +78,11 @@ test('pins the visible names of domain concepts', () => {
     rating_desc: 'Maior nota',
     rating_asc: 'Menor nota',
   });
-  assert.deepEqual(discoverSourceLabels, { popular: 'Populares', rated: 'Melhores notas', recent: 'Lançamentos', anticipated: 'Em breve' });
+  assert.deepEqual(discoverSourceLabels, { recent: 'Lançamentos', rated: 'Melhores notas', anticipated: 'Futuros' });
+  assert.deepEqual(['popular', 'rated', ''].map(exploreSource), ['recent', 'rated', 'recent']);
   assert.deepEqual(ratingCriterionLabels, { graphics: 'Gráficos', gameplay: 'Gameplay', story: 'História', music: 'Música', fun: 'Diversão' });
   assert.deepEqual(appRoleLabels, { admin: 'Admin', member: 'Usuário comum' });
+  assert.deepEqual(gotyAudienceLabels, { clubs: 'Meus clubes', following: 'Quem eu sigo' });
   assert.deepEqual(gotyCategorySectionLabels, {
     main: 'Principais',
     craft: 'Arte & Técnica',
@@ -90,7 +111,6 @@ test('pins the visible names of domain concepts', () => {
 });
 
 test('pins the wording of the month closing', () => {
-  assert.deepEqual(monthClosingMilestoneEmoji, { first_finish: '🏁', discussion_peak: '💬', closed: '🔒' });
   assert.deepEqual(monthClosingLabels, {
     author: 'Clube do Jogo',
     shelf: 'Estante do clube',
@@ -126,19 +146,19 @@ test('pins the spoiler wording with and without a hint', () => {
     reveal: 'toque para ver',
     notification: 'Comentário com spoiler',
   });
-  assert.equal(spoilerVeilLabel('depois do Interloper'), '⚠️ Spoiler · depois do Interloper · toque para ver');
-  assert.equal(spoilerVeilLabel(null), '⚠️ Spoiler · toque para ver');
-  assert.equal(spoilerTagLabel('final do jogo'), '⚠️ spoiler · final do jogo');
-  assert.equal(spoilerTagLabel(null), '⚠️ spoiler');
+  assert.equal(spoilerVeilLabel('depois do Interloper'), 'Spoiler · depois do Interloper · toque para ver');
+  assert.equal(spoilerVeilLabel(null), 'Spoiler · toque para ver');
+  assert.equal(spoilerTagLabel('final do jogo'), 'Spoiler · final do jogo');
+  assert.equal(spoilerTagLabel(null), 'Spoiler');
   assert.equal(spoilerNotificationLabel('final do jogo'), 'Comentário com spoiler · final do jogo');
   assert.equal(spoilerNotificationLabel(null), 'Comentário com spoiler');
 });
 
 test('pins how badges are named and explained', () => {
   assert.deepEqual(clubBadgeKindLabels, {
-    finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
-    first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
-    comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+    finish_streak: 'Meses seguidos',
+    first_finisher: 'Terminou primeiro',
+    comment_of_month: 'Comentário do mês',
   });
   const game = { id: 'hades', title: 'Hades', image_url: null };
   const streak: ClubBadge = { id: 's', kind: 'finish_streak', userId: 'u', month: '2026-09', game, months: 3, firstMonth: '2026-07' };
@@ -151,4 +171,51 @@ test('pins how badges are named and explained', () => {
     'Comentário que recebeu reações de mais gente em setembro de 2026: 4 pessoas.',
   ]);
   assert.equal(clubBadgesEmptyLabel, 'Nenhum selo ainda. Termine o jogo do mês, de preferência antes de todo mundo.');
+});
+
+test('registro wording', () => {
+  assert.deepEqual(Object.values(gameActionLabels), ['Comecei a jogar', 'Já joguei', 'Larguei', 'Pausei', 'Terminei', 'Voltei a jogar', 'Fiz 100%', 'Jogar de novo', 'Jogar do zero', 'Dar nota']);
+  assert.deepEqual(Object.values(dateChoiceLabels), ['Hoje', 'Ontem', 'Outro dia', 'Só o mês', 'Só o ano', 'Não lembro']);
+  assert.deepEqual(ratingScaleLabels, { 5: 'Estrelas', 10: 'De 0 a 10' });
+  assert.deepEqual([registroLabels.section, registroLabels.undated, registroLabels.undo], ['Seus registros', 'Sem data', 'Desfazer']);
+});
+
+test('pins how following and asking to follow are named', () => {
+  assert.deepEqual(followLabels, { open: 'Seguir', locked: 'Pedir para seguir', requested: 'Pedido enviado', following: 'Seguindo' });
+  assert.deepEqual([followRequestLabels.refuse, followRequestLabels.accept], ['Recusar', 'Aceitar']);
+  assert.equal(followActionLabel('requested', 'Ana'), 'Pedido enviado para Ana. Cancelar pedido');
+  assert.equal(followResultLabel('open', 'following', 'Ana'), 'Você segue Ana');
+  assert.equal(followResultLabel('locked', 'requested', 'Ana'), 'Pedido enviado');
+  assert.equal(followResultLabel('requested', 'locked', 'Ana'), 'Pedido cancelado');
+  assert.equal(followResultLabel('following', 'locked', 'Ana'), 'Você deixou de seguir Ana');
+});
+
+test('pins who can see a record or a list', () => {
+  assert.deepEqual(DIARY_VISIBILITY_LABELS, { public: 'Todos', followers: 'Seguidores', private: 'Só eu' });
+});
+
+test('secret voting wording', () => {
+  assert.equal(secretVotingLabels.setting, 'Voto secreto');
+  assert.equal(secretVotingLabels.reveal, 'Revelar votos');
+  assert.equal(secretVotingLabels.hide, 'Esconder e destrancar');
+  assert.equal(secretVotingLabels.hiddenTitle, 'Votação secreta');
+  assert.equal(secretVotingLabels.revealedTitle, 'Votos revelados');
+});
+
+test('voting progress wording', () => {
+  assert.equal(votingProgressLabels.unvotedFilter, 'Não votei');
+  assert.equal(votingProgressLabels.allVotedTitle, 'Você votou em todos os jogos');
+  assert.equal(pendingVotesLabel(1), 'Falta 1 jogo');
+  assert.equal(pendingVotesLabel(3), 'Faltam 3 jogos');
+  assert.equal(pendingVotesMessage(1), 'Falta 1 jogo para você votar');
+  assert.equal(pendingVotesMessage(2), 'Faltam 2 jogos para você votar');
+  assert.equal(votingProgressLabels.quickVotingAction, 'Votar rápido');
+  assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
+  assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');
+  assert.equal(quickVotingLimitMessage(3), 'Limite de 3 “Jogaria”. Troque no ranking.');
+});
+
+test('cover link wording', () => {
+  assert.equal(openGameShortLabel, 'Ver jogo');
+  assert.equal(openGameLabel('Hades'), 'Ver o jogo Hades');
 });

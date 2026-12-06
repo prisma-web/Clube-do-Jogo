@@ -359,35 +359,3 @@ export function hashString(value: string): number {
   }
   return Math.abs(hash);
 }
-
-export function shouldShowGotyBadge(pathname: string): boolean {
-  return !(pathname === '/goty-2026' || pathname.startsWith('/goty-2026/'));
-}
-
-export function isGotyBadgeVisible(pathname: string, keyboardVisible: boolean): boolean {
-  return shouldShowGotyBadge(pathname) && !keyboardVisible;
-}
-
-const TAB_ROUTES = new Set(['/', '/jogo-do-mes', '/ranking', '/jogos', '/seus-jogos', '/perfil']);
-
-export function isTabBarRoute(pathname: string): boolean {
-  return TAB_ROUTES.has(pathname);
-}
-
-export const GOTY_BADGE_TAB_BAR_HEIGHT = 56;
-export const GOTY_BADGE_GAP = 12;
-export const GOTY_BADGE_HEIGHT = 48;
-
-export function gotyBadgeBottomOffset(pathname: string, insetBottom: number): number {
-  return isTabBarRoute(pathname)
-    ? insetBottom + GOTY_BADGE_TAB_BAR_HEIGHT + GOTY_BADGE_GAP
-    : Math.max(16, insetBottom + GOTY_BADGE_GAP);
-}
-
-export function gotyBadgeClearance(pathname: string, insetBottom: number): number {
-  if (!shouldShowGotyBadge(pathname)) return 0;
-  const aboveContentEnd = isTabBarRoute(pathname)
-    ? GOTY_BADGE_GAP
-    : gotyBadgeBottomOffset(pathname, insetBottom);
-  return aboveContentEnd + GOTY_BADGE_HEIGHT + GOTY_BADGE_GAP;
-}

@@ -6,8 +6,9 @@ import { themedStyles, useThemeColors } from '@/theme';
 export default function Index() {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { ready, userId } = useApp();
+  const { ready, userId, mfaChallenge } = useApp();
 
+  if (ready && mfaChallenge) return <Redirect href="/verificar" />;
   if (ready && !userId) return <Redirect href="/(auth)/login" />;
 
   return (

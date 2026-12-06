@@ -1,4 +1,3 @@
-export type CosmicSceneMode = 'hearth' | 'spaceflight';
 export type ThemeAudioSignal = 'enable' | 'press' | 'select' | 'open' | 'close' | 'navigate';
 
 export interface ThemeAudioPlayerStatus {
@@ -31,7 +30,7 @@ export interface ThemeAudioControllerSnapshot {
 }
 
 export interface ThemeAudioController {
-  activate(mode: CosmicSceneMode): void;
+  activate(): void;
   deactivate(): void;
   dispose(): void;
   retry(): void;
@@ -40,14 +39,13 @@ export interface ThemeAudioController {
   setAmbienceEnabled(enabled: boolean): void;
   setAmbienceVolume(volume: number): void;
   setSignalsEnabled(enabled: boolean): void;
-  isModeActive(mode: CosmicSceneMode): boolean;
   subscribe(listener: () => void): () => void;
   getSnapshot(): ThemeAudioControllerSnapshot;
 }
 
 interface ControllerOptions {
   platform: ThemeAudioPlatform;
-  ambienceSources: Record<CosmicSceneMode, number>;
+  ambienceSource: number;
   signalSources: Record<ThemeAudioSignal, number>;
   now?: () => number;
 }
@@ -94,15 +92,14 @@ function releaseResources(resources: PlayerResources | null): void {
 
 export function createThemeAudioController({
   platform,
-  ambienceSources,
+  ambienceSource,
   signalSources,
   now = Date.now,
 }: ControllerOptions): ThemeAudioController {
   let snapshot: ThemeAudioControllerSnapshot = { ready: false, error: null };
-  let desiredMode: CosmicSceneMode | null = null;
+  let desired = false;
   let epoch = 0;
   let resources: PlayerResources | null = null;
-  let pendingModeSignal = false;
   let ambienceEnabled = true;
   let ambienceVolume = DEFAULT_AMBIENCE_VOLUME;
   let signalsEnabled = true;
@@ -134,7 +131,7 @@ export function createThemeAudioController({
 
   function isCurrent(targetEpoch: number, targetResources?: PlayerResources): boolean {
     return (
-      desiredMode !== null &&
+      desired &&
       epoch === targetEpoch &&
       (targetResources === undefined || resources === targetResources)
     );
@@ -144,27 +141,6 @@ export function createThemeAudioController({
     if (!isCurrent(targetEpoch, targetResources)) return;
     invalidate();
     publish({ ready: false, error: describe(failure) });
-  }
-
-  function maybePlayModeSignal(targetResources: PlayerResources): void {
-    const player = targetResources.signals.navigate;
-    if (!signalsEnabled) {
-      pendingModeSignal = false;
-      return;
-    }
-    if (
-      !pendingModeSignal ||
-      !player ||
-      !targetResources.loadedPlayers.has(player) ||
-      !snapshot.ready ||
-      !isCurrent(targetResources.epoch, targetResources)
-    ) {
-      return;
-    }
-    pendingModeSignal = false;
-    const token = signalTokens.navigate + 1;
-    signalTokens.navigate = token;
-    void restartSignal('navigate', player, targetResources, token);
   }
 
   function updatePlayerStatus(
@@ -196,7 +172,6 @@ export function createThemeAudioController({
         error: null,
       });
     }
-    maybePlayModeSignal(targetResources);
     flushQueuedSignal();
   }
 
@@ -225,14 +200,14 @@ export function createThemeAudioController({
     playSignal(signal);
   }
 
-  async function prepare(targetEpoch: number, mode: CosmicSceneMode): Promise<void> {
+  async function prepare(targetEpoch: number): Promise<void> {
     try {
       await platform.configureMode();
     } catch (failure) {
       fail(targetEpoch, failure);
       return;
     }
-    if (!isCurrent(targetEpoch) || desiredMode !== mode) return;
+    if (!isCurrent(targetEpoch)) return;
 
     const created: PlayerResources = {
       epoch: targetEpoch,
@@ -245,7 +220,7 @@ export function createThemeAudioController({
       released: false,
     };
     try {
-      const ambience = platform.createPlayer(ambienceSources[mode]);
+      const ambience = platform.createPlayer(ambienceSource);
       created.players.push(ambience);
       created.ambience = ambience;
       ambience.loop = true;
@@ -265,7 +240,7 @@ export function createThemeAudioController({
         created.subscriptions.push(subscription);
       }
 
-      if (!isCurrent(targetEpoch) || desiredMode !== mode) {
+      if (!isCurrent(targetEpoch)) {
         releaseResources(created);
         return;
       }
@@ -280,22 +255,19 @@ export function createThemeAudioController({
     }
   }
 
-  function startSession(mode: CosmicSceneMode): void {
+  function startSession(): void {
     const targetEpoch = invalidate();
-    desiredMode = mode;
+    desired = true;
     publish({ ready: false, error: null });
-    void prepare(targetEpoch, mode);
+    void prepare(targetEpoch);
   }
 
-  function activate(mode: CosmicSceneMode): void {
-    if (desiredMode === mode) return;
-    pendingModeSignal = desiredMode !== null;
-    startSession(mode);
+  function activate(): void {
+    if (!desired) startSession();
   }
 
   function deactivate(): void {
-    desiredMode = null;
-    pendingModeSignal = false;
+    desired = false;
     invalidate();
     publish({ ready: false, error: null });
   }
@@ -354,8 +326,7 @@ export function createThemeAudioController({
   }
 
   function retry(): void {
-    if (desiredMode === null) return;
-    startSession(desiredMode);
+    if (desired) startSession();
   }
 
   function setAmbienceEnabled(enabled: boolean): void {
@@ -382,8 +353,7 @@ export function createThemeAudioController({
 
   function setSignalsEnabled(enabled: boolean): void {
     signalsEnabled = enabled;
-    if (!enabled) pendingModeSignal = false;
-    else flushQueuedSignal();
+    if (enabled) flushQueuedSignal();
   }
 
   function setAmbienceVolume(volume: number): void {
@@ -401,7 +371,6 @@ export function createThemeAudioController({
     setAmbienceEnabled,
     setAmbienceVolume,
     setSignalsEnabled,
-    isModeActive: mode => desiredMode === mode,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

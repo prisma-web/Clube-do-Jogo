@@ -1,38 +1,45 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-const scoreboardOrder = ['would_not_play', 'neutral', 'would_play'];
-
-function choiceOrder(scope: Locator) {
-  return scope.locator('[data-choice]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-choice')));
-}
+import { expect, test, type Page } from '@playwright/test';
 
 async function closeQuickVoting(page: Page) {
-  await page.getByRole('dialog').getByRole('button', { name: /Agora não|Fechar novidades/ }).first().click({ timeout: 2_000 }).catch(() => undefined);
-  const close = page.getByRole('button', { name: 'Fechar votação rápida' });
-  await close.click({ timeout: 5_000 }).catch(() => undefined);
-  await expect(close).toBeHidden();
+  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
+  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
+    await page.keyboard.press('Escape');
+    await expect(deck).toBeHidden();
+  }
 }
 
-async function expectScoreboardOrder(summary: Locator, picker: Locator) {
-  await expect(summary.locator('[data-choice]')).toHaveCount(3);
-  expect(await choiceOrder(summary)).toEqual(scoreboardOrder);
-  expect(await choiceOrder(picker)).toEqual(scoreboardOrder);
-  await summary.locator('[data-choice="neutral"]').click();
-  const dialog = summary.page().getByRole('dialog', { name: 'Escolhas do clube' });
-  await expect(dialog.getByRole('tab')).toHaveText([/^Não · \d+$/, /^Neutro · \d+$/, /^Jogaria · \d+$/]);
-  await expect(dialog.getByRole('tab', { selected: true })).toHaveText(/^Neutro · /);
-}
-
-test('no ranking, contador, botão e abas seguem a ordem do placar', async ({ page }) => {
-  await page.goto('/ranking');
+test('na votação, os botões de cada jogo seguem a ordem do placar', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
   await closeQuickVoting(page);
-  const card = page.locator('article.ranking-card', { hasText: 'Cocoon' });
-  await expectScoreboardOrder(card.locator('.preference-summary'), card.locator('.preference-picker'));
+  const card = page.locator('li', { hasText: 'Cocoon' }).first();
+  const choices = card.getByRole('button', { name: /^(Não|Neutro|Jogaria)(:|$)/ });
+  await expect(choices).toHaveCount(3);
+  const labels = await choices.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')?.split(':')[0]));
+  expect(labels).toEqual(['Não', 'Neutro', 'Jogaria']);
 });
 
-test('na página do jogo, contador, botão e abas seguem a ordem do placar', async ({ page }) => {
-  await page.goto('/jogos/cocoon');
-  await closeQuickVoting(page);
-  await expect(page.getByRole('heading', { name: 'Cocoon', level: 1 })).toBeVisible();
-  await expectScoreboardOrder(page.locator('.preference-summary'), page.locator('.preference-picker'));
+test.describe('no celular', () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+  test('jogos empatados ficam no mesmo grupo e os botões de voto são baixos, iguais e fáceis de tocar', async ({ page }) => {
+    await page.goto('/c/clube-do-jogo?aba=votacao');
+    await closeQuickVoting(page);
+    const medals = page.locator('[data-placement]');
+    await expect(medals.first()).toBeVisible();
+    const placements = await medals.evaluateAll(nodes => nodes.map(node => Number(node.getAttribute('data-placement'))));
+    expect(placements).toEqual(placements.map((_, index) => index + 1));
+
+    const groupSizes = await page.locator('section:has([data-placement])').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('li').length));
+    expect(Math.max(...groupSizes)).toBeGreaterThan(1);
+
+    const sizes = await page.getByRole('main').getByRole('button', { name: /^(Não|Neutro|Jogaria):/ }).evaluateAll(nodes => nodes.map(node => {
+      const { width, height } = node.getBoundingClientRect();
+      return { width: Math.round(width), height: Math.round(height), target: parseFloat(getComputedStyle(node, '::after').height), cut: [...node.querySelectorAll('span')].some(label => label.scrollWidth > label.clientWidth) };
+    }));
+    expect(new Set(sizes.map(size => size.height)).size).toBe(1);
+    expect(Math.max(...sizes.map(size => size.width)) - Math.min(...sizes.map(size => size.width))).toBeLessThanOrEqual(1);
+    expect(Math.max(...sizes.map(size => size.height))).toBeLessThanOrEqual(40);
+    expect(Math.min(...sizes.map(size => size.target))).toBeGreaterThanOrEqual(44);
+    expect(sizes.some(size => size.cut)).toBe(false);
+  });
 });

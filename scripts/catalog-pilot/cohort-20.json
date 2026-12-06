@@ -1,0 +1,144 @@
+[
+  {
+    "name": "Hollow Knight",
+    "qid": "Q29300592",
+    "group": "steam",
+    "match": "Hollow Knight",
+    "reject": ["silksong"]
+  },
+  {
+    "name": "Stardew Valley",
+    "qid": "Q23013817",
+    "group": "steam",
+    "match": "Stardew Valley"
+  },
+  {
+    "name": "Portal 2",
+    "qid": "Q279446",
+    "group": "steam",
+    "match": "Portal 2"
+  },
+  {
+    "name": "Disco Elysium",
+    "qid": "Q71693825",
+    "group": "steam",
+    "match": "Disco Elysium"
+  },
+  {
+    "name": "Outer Wilds",
+    "qid": "Q19631660",
+    "group": "steam",
+    "match": "Outer Wilds",
+    "reject": ["echoes of the eye"],
+    "official": "https://www.mobiusdigitalgames.com/outer-wilds.html"
+  },
+  {
+    "name": "Sekiro: Shadows Die Twice",
+    "qid": "Q54906424",
+    "group": "steam",
+    "match": "Sekiro",
+    "official": "https://www.sekirothegame.com/"
+  },
+  {
+    "name": "Dave the Diver",
+    "qid": "Q114995908",
+    "group": "steam",
+    "match": "Dave the Diver",
+    "official": "https://mintrocketgames.com/en/DaveTheDiver"
+  },
+  {
+    "name": "Cuphead",
+    "qid": "Q18149495",
+    "group": "steam",
+    "match": "Cuphead",
+    "reject": ["delicious last course", "dlc"]
+  },
+  {
+    "name": "Hades II",
+    "qid": "Q115641620",
+    "group": "steam",
+    "match": "Hades II"
+  },
+  {
+    "name": "Hollow Knight: Silksong",
+    "qid": "Q63294487",
+    "group": "steam",
+    "match": "Silksong"
+  },
+  {
+    "name": "The Legend of Zelda: Breath of the Wild",
+    "qid": "Q17185964",
+    "group": "non-steam",
+    "match": "Breath of the Wild",
+    "reject": ["tears of the kingdom", "switch 2"]
+  },
+  {
+    "name": "The Legend of Zelda: Tears of the Kingdom",
+    "qid": "Q64577191",
+    "group": "non-steam",
+    "match": "Tears of the Kingdom",
+    "official": "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-games/The-Legend-of-Zelda-Tears-of-the-Kingdom-1576884.html",
+    "reject": ["switch 2"]
+  },
+  {
+    "name": "Super Mario Odyssey",
+    "qid": "Q28234671",
+    "group": "non-steam",
+    "match": "Super Mario Odyssey",
+    "official": "https://www.nintendo.com/en-gb/Games/Nintendo-Switch/Super-Mario-Odyssey-1173332.html"
+  },
+  {
+    "name": "Super Mario Bros. Wonder",
+    "qid": "Q119819453",
+    "group": "non-steam",
+    "match": "Super Mario Bros Wonder",
+    "reject": ["switch 2"]
+  },
+  {
+    "name": "Animal Crossing: New Horizons",
+    "qid": "Q64566657",
+    "group": "non-steam",
+    "match": "Animal Crossing New Horizons",
+    "official": "https://animalcrossing.nintendo.com/new-horizons/",
+    "reject": ["happy home paradise", "update", "switch 2"]
+  },
+  {
+    "name": "Metroid Dread",
+    "qid": "Q17006956",
+    "group": "non-steam",
+    "match": "Metroid Dread",
+    "official": "https://metroid.nintendo.com/dread/pt/"
+  },
+  {
+    "name": "Pokémon Legends: Arceus",
+    "qid": "Q105688771",
+    "group": "non-steam",
+    "match": "Pokemon Legends Arceus",
+    "official": "https://legends.arceus.pokemon.com/en-us/"
+  },
+  {
+    "name": "Bloodborne",
+    "qid": "Q17154554",
+    "group": "non-steam",
+    "match": "Bloodborne",
+    "official": "https://www.playstation.com/pt-br/games/bloodborne/",
+    "reject": ["old hunters", "dlc"]
+  },
+  {
+    "name": "Astro Bot",
+    "qid": "Q126199700",
+    "group": "non-steam",
+    "match": "Astro Bot",
+    "official": "https://www.playstation.com/pt-br/games/astro-bot/",
+    "reject": ["rescue mission", "playroom", "update", "speedrun"]
+  },
+  {
+    "name": "Fortnite",
+    "qid": "Q349375",
+    "group": "non-steam",
+    "match": "Fortnite",
+    "official": "https://www.fortnite.com/?lang=pt-BR",
+    "reject": ["chapter", "season", "capítulo", "temporada"],
+    "note": "Jogo de serviço contínuo: uma arte de temporada pode envelhecer rapidamente; não tratá-la como capa permanente sem revisão."
+  }
+]

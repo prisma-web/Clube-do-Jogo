@@ -1,0 +1,68 @@
+:root[data-theme='deluxe'] {
+  --bg: #070807;
+  --bg-2: #181911;
+  --bg-3: #24251b;
+  --bg-raised: #1e1f16;
+  --label: #efe6cf;
+  --separator: rgb(211 181 99 / 16%);
+  --card-shadow: 0 0 0 1px rgb(211 181 99 / 15%);
+  --accent: #c9a24a;
+  --accent-fg: #171006;
+  --accent-text: #ead58e;
+  --theme-font-display: Georgia, 'Times New Roman', serif;
+  --display-tracking: 0.005em;
+  --r-control: 8px;
+  --r-card: 14px;
+  --r-sheet: 18px;
+  --r-button: 8px;
+
+  --surface-card: linear-gradient(180deg, rgb(211 181 99 / 6%), transparent) 0 0 / 100% 72px no-repeat, var(--bg-2);
+  --button-fill: linear-gradient(106deg, transparent 34%, rgb(255 252 230 / 36%) 45%, transparent 56%), linear-gradient(180deg, #f3dc94, #d9b254 42%, #bb8a31) #d9b254;
+  --button-ink: #1f1404;
+  --button-soft-shadow: inset 0 0 0 1px rgb(216 186 105 / 30%), inset 0 1px 0 rgb(255 248 214 / 14%);
+  --button-shadow: inset 0 0 0 1px #8f661f, inset 0 2px 0 rgb(255 248 214 / 72%), inset 0 -2px 0 rgb(104 69 14 / 45%);
+  --choice-shadow: inset 0 0 0 1px rgb(211 181 99 / 16%);
+  --choice-on-edge: 1px;
+  --medal-1: linear-gradient(145deg, #f8e7ab, #cfa147 55%, #8a611d);
+  --medal-1-ink: #1f1404;
+  --medal-2: linear-gradient(145deg, #f4f3ec, #acada5 58%, #74756f);
+  --medal-2-ink: #181915;
+  --medal-3: linear-gradient(145deg, #ecb683, #b87b46 58%, #6b3f1e);
+  --medal-3-ink: #1a0b02;
+  --medal-rest: #171811;
+  --medal-rest-ink: #d7bb6f;
+  --medal-radius: 32% 32% 50% 50% / 28% 28% 60% 60%;
+  --medal-shadow: inset 1px 1px 1px rgb(255 250 218 / 62%), inset -2px -3px 5px rgb(70 44 10 / 42%);
+}
+
+:root[data-theme='deluxe'] {
+  --theme-shadow: 0 18px 46px rgb(0 0 0 / 42%);
+  --theme-pattern: url('/patterns/deluxe-lattice.svg');
+  --theme-pattern-size: 120px 120px;
+  --theme-pattern-opacity: .5;
+  --theme-ambient: linear-gradient(180deg, rgb(197 160 64 / 6%), transparent 22%);
+}
+:root[data-theme='deluxe'] :where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\]) { border-radius: 14px !important; }
+:root[data-theme='deluxe'] :where(h1, h2) { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .01em; }
+:root[data-theme='deluxe'] main :where(article, section[class*='border']) {
+  border-color: rgb(211 181 99 / 18%) !important;
+  background: var(--surface-card) !important;
+  box-shadow: 0 18px 44px rgb(0 0 0 / 38%) !important;
+}
+:root[data-theme='deluxe'] .theme-logo {
+  border: 1px solid rgb(224 195 113 / 55%);
+  background: #0d0f0d;
+  color: #d8ba69;
+  box-shadow: none;
+}
+
+:root[data-theme='deluxe'] .shell-tab-indicator { background: rgb(201 162 74 / 20%); }
+:root[data-theme='deluxe'] .shell-topbar { box-shadow: inset 0 -1px 0 rgb(211 181 99 / 22%); }
+:root[data-theme='deluxe'] .list-title {
+  color: #d8ba69;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant: small-caps;
+  letter-spacing: .14em;
+  text-transform: lowercase;
+}
+:root[data-theme='deluxe'] .rating-star { color: #d8ba69; }

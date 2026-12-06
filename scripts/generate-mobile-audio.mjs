@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SAMPLE_RATE = 22050;
 const TEXTURE_PLAYBACK_RATE = 0.73;
-const BLOOM_START_FRACTION = 0.22;
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const outIndex = process.argv.indexOf('--out');
 const outDir = resolve(repoRoot, outIndex === -1 ? 'apps/mobile/assets/audio' : process.argv[outIndex + 1]);
@@ -183,49 +184,6 @@ function renderHearth(seconds) {
   return crossfadeLoop(raw, 0.9);
 }
 
-function renderSpaceflight(seconds) {
-  const random = mulberry32(0x53504143);
-  const total = Math.ceil(seconds * SAMPLE_RATE);
-  const raw = new Float64Array(total);
-  const voices = [
-    { frequency: 43.65, gain: 0.05, drift: 1.4 },
-    { frequency: 65.41, gain: 0.021, drift: 2.1 },
-    { frequency: 87.31, gain: 0.009, drift: 2.8 },
-    { frequency: 130.81, gain: 0.004, drift: 3.8 },
-    { frequency: 196.31, gain: 0.002, drift: 4.6 },
-  ];
-  const detune = [-3, 2, -5, 7, -8];
-
-  voices.forEach((voice, index) => {
-    let phase = 0;
-    for (let sample = 0; sample < total; sample += 1) {
-      const time = sample / SAMPLE_RATE;
-      const cents = detune[index] + voice.drift * Math.sin(2 * Math.PI * (0.004 + index * 0.0017) * time);
-      const frequency = voice.frequency * 2 ** (cents / 1200);
-      phase += frequency / SAMPLE_RATE;
-      raw[sample] += (index === 1 ? triangle(phase) : sine(phase)) * voice.gain;
-    }
-  });
-
-  const wash = brownNoise(total, random);
-  const washLowpass = biquad('lowpass', 118, 0.2);
-  const washHighpass = biquad('highpass', 24, 0.7071);
-  for (let sample = 0; sample < total; sample += 1) {
-    raw[sample] += washHighpass(washLowpass(wash[sample])) * 0.0045;
-  }
-
-  const bloomFrequencies = [207.65, 233.08, 293.66, 311.13];
-  const bloomStart = Math.floor(seconds * BLOOM_START_FRACTION * SAMPLE_RATE);
-  const bloomFrequency = bloomFrequencies[Math.floor(random() * bloomFrequencies.length)];
-  let bloomPhase = 0;
-  for (let sample = bloomStart; sample < total; sample += 1) {
-    const progress = (sample - bloomStart) / (total - bloomStart);
-    bloomPhase += bloomFrequency / SAMPLE_RATE;
-    raw[sample] += sine(bloomPhase) * 0.0032 * Math.sin(Math.PI * progress);
-  }
-  return crossfadeLoop(raw, 1.2);
-}
-
 function normalize(data, peak) {
   let maximum = 0;
   for (const sample of data) maximum = Math.max(maximum, Math.abs(sample));
@@ -272,10 +230,15 @@ for (const signal of signals) {
   written.push(file);
 }
 
-for (const [name, data] of [['ambience-hearth', renderHearth(11)], ['ambience-spaceflight', renderSpaceflight(13)]]) {
+for (const [name, data] of [['ambience-hearth', renderHearth(11)]]) {
   const normalized = normalize(data, 0.72);
-  const file = resolve(outDir, `${name}.wav`);
-  writeFileSync(file, encodeWav(normalized.data, normalized.scale));
+  const scratch = mkdtempSync(join(tmpdir(), 'clube-audio-'));
+  const wav = join(scratch, `${name}.wav`);
+  const file = resolve(outDir, `${name}.m4a`);
+  writeFileSync(wav, encodeWav(normalized.data, normalized.scale));
+  const encoded = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '64k', '-ac', '1', '-movflags', '+faststart', file], { stdio: 'inherit' });
+  rmSync(scratch, { recursive: true, force: true });
+  if (encoded.status !== 0) throw new Error(`ffmpeg falhou ao gerar ${file}`);
   written.push(file);
 }
 

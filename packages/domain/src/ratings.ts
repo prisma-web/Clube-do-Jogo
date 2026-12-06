@@ -11,3 +11,17 @@ export function ratingFromScale(value: number, scale: RatingScale): number {
 export function formatScore(value: number): string {
   return value.toFixed(1).replace('.', ',');
 }
+
+export const DEFAULT_RATING_SCALE: RatingScale = 5;
+
+export function formatRating(value: number, scale: RatingScale): string {
+  return ratingForScale(Math.round(value), scale).toLocaleString('pt-BR');
+}
+
+export function formatAverageRating(value: number, scale: RatingScale): string {
+  return formatScore(ratingForScale(value, scale));
+}
+
+export function spokenRating(value: number, scale: RatingScale): string {
+  return `${formatRating(value, scale)} de ${scale}${scale === 5 ? ' estrelas' : ''}`;
+}

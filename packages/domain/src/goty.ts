@@ -189,6 +189,52 @@ export interface GotyFullState {
   personalCategories: GotyPersonalCategory[];
   personalPicks: GotyPersonalPick[];
   profiles: Profile[];
+  circle: GotyCircle;
+  canManage: boolean;
+}
+
+export type GotyAudience = 'clubs' | 'following';
+
+export type GotyCircle = Readonly<Record<GotyAudience, readonly string[]>>;
+
+export interface GotyPersonAnswers {
+  profile: Profile;
+  votes: GotyBolaoVote[];
+  submission: GotyBolaoSubmission | null;
+  picks: GotyPersonalPick[];
+}
+
+export function gotyAudiences(circle: GotyCircle): GotyAudience[] {
+  return (['clubs', 'following'] as const).filter(audience => circle[audience].length > 0);
+}
+
+type GotyAnswers = Pick<GotyFullState, 'bolaoVotes' | 'bolaoSubmissions' | 'personalPicks' | 'profiles'>;
+
+export function gotyAnswersOf<T extends GotyAnswers>(state: T, userIds: Iterable<string>): T {
+  const ids = new Set(userIds);
+  return {
+    ...state,
+    bolaoVotes: state.bolaoVotes.filter(vote => ids.has(vote.user_id)),
+    bolaoSubmissions: state.bolaoSubmissions.filter(item => ids.has(item.user_id)),
+    personalPicks: state.personalPicks.filter(pick => ids.has(pick.user_id)),
+    profiles: state.profiles.filter(profile => ids.has(profile.id)),
+  };
+}
+
+export function gotyAudienceView(state: GotyFullState, audience: GotyAudience, userId: string): GotyFullState {
+  return gotyAnswersOf(state, [userId, ...state.circle[audience]]);
+}
+
+export function withGotyPerson(state: GotyFullState, person: GotyPersonAnswers | null | undefined): GotyFullState {
+  if (!person) return state;
+  const others = gotyAnswersOf(state, state.profiles.filter(profile => profile.id !== person.profile.id).map(profile => profile.id));
+  return {
+    ...others,
+    bolaoVotes: [...others.bolaoVotes, ...person.votes],
+    bolaoSubmissions: person.submission ? [...others.bolaoSubmissions, person.submission] : others.bolaoSubmissions,
+    personalPicks: [...others.personalPicks, ...person.picks],
+    profiles: [...others.profiles, person.profile],
+  };
 }
 
 export interface ReleaseDateCandidate {
@@ -454,6 +500,33 @@ export function evaluate2026ReleaseEligibility(
     label: 'Sem data confirmada',
     reason: 'Sem data efetiva de lançamento comercial registrada.',
   };
+}
+
+export interface CatalogGotyEligibilityInput {
+  releaseYear: number | null;
+  gameType?: 'main_game' | 'dlc' | 'expansion' | 'remake' | 'remaster' | 'edition' | 'bundle' | 'unknown' | null;
+}
+
+export function evaluateCatalogGotyEligibility(
+  input: CatalogGotyEligibilityInput,
+  targetYear = 2026,
+): Pick<ReleaseEligibilityEvaluation, 'eligibility' | 'eligible' | 'effectiveYear' | 'label'> {
+  const year = input.releaseYear ?? null;
+  const kind = input.gameType ?? 'unknown';
+  if (kind === 'dlc' || kind === 'edition' || kind === 'bundle') {
+    const label = kind === 'dlc' ? 'Conteúdo adicional' : kind === 'edition' ? 'Edição alternativa' : 'Coletânea';
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label };
+  }
+  if (year !== targetYear) {
+    return { eligibility: 'ineligible', eligible: false, effectiveYear: year, label: year ? `Lançado em ${year}` : 'Sem data confirmada' };
+  }
+  if (kind === 'remake' || kind === 'remaster') {
+    return { eligibility: 'remake_remaster_2026', eligible: true, effectiveYear: year, label: kind === 'remake' ? `Remake de ${year}` : `Remaster de ${year}` };
+  }
+  if (kind === 'expansion') {
+    return { eligibility: 'standalone_expansion_2026', eligible: true, effectiveYear: year, label: `Expansão de ${year}` };
+  }
+  return { eligibility: 'commercial_2026', eligible: true, effectiveYear: year, label: `Lançamento ${year}` };
 }
 
 export function isBolaoVotingOpen(event: GotyEventConfig, now = new Date()): boolean {
@@ -728,4 +801,10 @@ export function computePersonalCommunityWall(
     totalParticipants: memberShowcases.length,
     totalPicks: picks.length,
   };
+}
+
+const CATALOG_GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function gotyGamePageId(gameId: string | null | undefined): string | null {
+  return gameId && CATALOG_GAME_ID.test(gameId) ? gameId : null;
 }

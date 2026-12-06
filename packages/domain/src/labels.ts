@@ -1,9 +1,13 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
+import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
-import type { GotyCategorySection, GotyEventStatus } from './goty';
+import type { FollowState } from './follow';
+import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
-import type { MonthStoryMilestoneKind } from './month-closing';
+import type { DateChoice, GameActionId } from './registros';
+import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
+import type { ProfileNumber } from './profile-view';
 import type { AppRole, DiscoverSource, ProgressStatus, RatingCriterion, VoteChoice, VoteReason } from './types';
 
 export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
@@ -13,9 +17,11 @@ export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
 };
 
 export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
-  played_before: 'Já joguei e não quero de novo',
+  played_before: 'Já joguei e prefiro não repetir',
   cannot_run: 'Não consigo rodar',
   too_expensive: 'Muito caro',
+  too_long: 'Longo demais para o ciclo',
+  played_similar: 'Jogamos um parecido há pouco tempo',
   other: 'Outro',
 };
 
@@ -31,6 +37,83 @@ export const progressStatusLabels: Readonly<Record<ProgressStatus, string>> = {
   not_started: 'Não iniciado',
   started: 'Comecei',
   finished: 'Finalizado',
+};
+
+export const cycleNextStepLabels: Readonly<Record<CycleNextStep, string>> = {
+  start: 'Começar a jogar',
+  resume: 'Voltar a jogar',
+  log: 'Registrar',
+  rate: 'Dar minha nota',
+  done: 'Registrar',
+};
+
+export const gameActionLabels: Readonly<Record<GameActionId, string>> = {
+  start: 'Comecei a jogar',
+  add: 'Já joguei',
+  drop: 'Larguei',
+  pause: 'Pausei',
+  finish: 'Terminei',
+  resume: 'Voltei a jogar',
+  complete: 'Fiz 100%',
+  replay: 'Jogar de novo',
+  restart: 'Jogar do zero',
+  rate: 'Dar nota',
+};
+
+export const gameActionShortLabels: Partial<Record<GameActionId, string>> = {
+  start: 'Comecei',
+  replay: 'De novo',
+  restart: 'Do zero',
+  resume: 'Voltei',
+};
+
+export const dateChoiceLabels: Readonly<Record<DateChoice, string>> = {
+  today: 'Hoje',
+  yesterday: 'Ontem',
+  day: 'Outro dia',
+  month: 'Só o mês',
+  year: 'Só o ano',
+  none: 'Não lembro',
+};
+
+export const ratingScaleLabels: Readonly<Record<RatingScale, string>> = {
+  5: 'Estrelas',
+  10: 'De 0 a 10',
+};
+
+export const registroLabels = {
+  section: 'Seus registros',
+  all: 'Ver todos',
+  followed: 'Quem você segue',
+  add: 'Adicionar',
+  edit: 'Editar registro',
+  remove: 'Apagar registro',
+  undo: 'Desfazer',
+  undated: 'Sem data',
+  started: 'Comecei',
+  finished: 'Terminei',
+  dropped: 'Larguei',
+  result: 'Até onde fui',
+  rating: 'Nota',
+  review: 'O que você achou?',
+  dropReview: 'O que fez você parar?',
+  platform: 'Plataforma',
+  visibility: 'Quem vê',
+} as const;
+
+export const registroMessages = {
+  start: 'Começou hoje',
+  replay: 'Começou de novo',
+  restart: 'Começou do zero',
+  pause: 'Pausado',
+  resume: 'De volta ao jogo',
+  saved: 'Registro salvo',
+  removed: 'Registro apagado',
+} as const;
+
+export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; many: string }>> = {
+  followers: { one: 'seguidor', many: 'seguidores' },
+  following: { one: 'seguindo', many: 'seguindo' },
 };
 
 export const libraryQuickFilterLabels: Readonly<Record<LibraryQuickFilter, string>> = {
@@ -52,13 +135,16 @@ export const librarySortModeLabels: Readonly<Record<LibrarySortMode, string>> = 
   rating_asc: 'Menor nota',
 };
 
-export type CatalogDiscoverSource = Exclude<DiscoverSource, 'friends' | 'ranking'>;
+export type CatalogDiscoverSource = Exclude<DiscoverSource, 'popular' | 'friends' | 'ranking'>;
+
+export function exploreSource(saved: string): CatalogDiscoverSource {
+  return saved in discoverSourceLabels ? (saved as CatalogDiscoverSource) : 'recent';
+}
 
 export const discoverSourceLabels: Readonly<Record<CatalogDiscoverSource, string>> = {
-  popular: 'Populares',
-  rated: 'Melhores notas',
   recent: 'Lançamentos',
-  anticipated: 'Em breve',
+  rated: 'Melhores notas',
+  anticipated: 'Futuros',
 };
 
 export const ratingCriterionLabels: Readonly<Record<RatingCriterion, string>> = {
@@ -87,6 +173,11 @@ export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly 
   results_published: { label: 'Apurado', description: 'Resultados finais' },
 };
 
+export const gotyAudienceLabels: Readonly<Record<GotyAudience, string>> = {
+  clubs: 'Meus clubes',
+  following: 'Quem eu sigo',
+};
+
 export const retrospectiveScopeLabels: Readonly<Record<RetrospectiveScope, string>> = {
   club: 'Clube',
   personal: 'Pessoal',
@@ -110,14 +201,14 @@ export const retrospectiveAffinityRoleLabels: Readonly<Record<RetrospectiveAffin
 
 export const RETROSPECTIVE_AFFINITY_EXPLANATION = 'Mede o quanto as notas de vocês batem nos jogos que ambos avaliaram: 100% significa notas idênticas e cada 1 ponto de diferença média reduz 10%.';
 
-export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, { readonly emoji: string; readonly name: string }>> = {
-  finish_streak: { emoji: '🔥', name: 'Meses seguidos' },
-  first_finisher: { emoji: '🏁', name: 'Terminou primeiro' },
-  comment_of_month: { emoji: '💬', name: 'Comentário do mês' },
+export const clubBadgeKindLabels: Readonly<Record<ClubBadgeKind, string>> = {
+  finish_streak: 'Meses seguidos',
+  first_finisher: 'Terminou primeiro',
+  comment_of_month: 'Comentário do mês',
 };
 
 export function clubBadgeTitle(badge: ClubBadge): string {
-  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind].name;
+  return badge.kind === 'finish_streak' ? `${badge.months} meses seguidos` : clubBadgeKindLabels[badge.kind];
 }
 
 export function clubBadgeDescription(badge: ClubBadge): string {
@@ -136,6 +227,12 @@ export const clubBadgesEmptyLabel = 'Nenhum selo ainda. Termine o jogo do mês, 
 
 export const gameDescriptionFallback = 'Sem descrição disponível.';
 
+export const openGameShortLabel = 'Ver jogo';
+
+export function openGameLabel(title: string): string {
+  return `Ver o jogo ${title}`;
+}
+
 export const spoilerLabels = {
   toggle: 'Contém spoiler',
   hintPlaceholder: 'Até onde? (opcional)',
@@ -148,22 +245,16 @@ function withHint(prefix: string, hint: string | null, suffix?: string) {
 }
 
 export function spoilerVeilLabel(hint: string | null): string {
-  return withHint('⚠️ Spoiler', hint, spoilerLabels.reveal);
+  return withHint('Spoiler', hint, spoilerLabels.reveal);
 }
 
 export function spoilerTagLabel(hint: string | null): string {
-  return withHint('⚠️ spoiler', hint);
+  return withHint('Spoiler', hint);
 }
 
 export function spoilerNotificationLabel(hint: string | null): string {
   return withHint(spoilerLabels.notification, hint);
 }
-
-export const monthClosingMilestoneEmoji: Readonly<Record<MonthStoryMilestoneKind, string>> = {
-  first_finish: '🏁',
-  discussion_peak: '💬',
-  closed: '🔒',
-};
 
 export const monthClosingLabels = {
   author: 'Clube do Jogo',
@@ -179,3 +270,120 @@ export const monthClosingLabels = {
   openShelf: 'Ver na estante',
   noRatings: 'sem notas',
 } as const;
+
+export const CLUB_TABS = ['agora', 'votacao', 'membros', 'estante'] as const;
+export type ClubTab = (typeof CLUB_TABS)[number];
+export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
+  agora: 'Agora',
+  votacao: 'Votação',
+  membros: 'Membros',
+  estante: 'Estante',
+};
+
+export const followLabels: Readonly<Record<FollowState, string>> = {
+  open: 'Seguir',
+  locked: 'Pedir para seguir',
+  requested: 'Pedido enviado',
+  following: 'Seguindo',
+};
+
+export function followActionLabel(state: FollowState, name: string): string {
+  switch (state) {
+    case 'open': return `Seguir ${name}`;
+    case 'locked': return `Pedir para seguir ${name}`;
+    case 'requested': return `Pedido enviado para ${name}. Cancelar pedido`;
+    case 'following': return `Seguindo ${name}. Deixar de seguir`;
+  }
+}
+
+export function followResultLabel(before: FollowState, after: FollowState, name: string): string {
+  if (after === 'following') return `Você segue ${name}`;
+  if (after === 'requested') return followLabels.requested;
+  return before === 'requested' ? 'Pedido cancelado' : `Você deixou de seguir ${name}`;
+}
+
+export const followRequestLabels = {
+  title: 'Pedidos para seguir',
+  refuse: 'Recusar',
+  accept: 'Aceitar',
+  accepted: 'Pedido aceito',
+  refused: 'Pedido recusado',
+  remove: 'Remover dos meus seguidores',
+} as const;
+
+export function followerRemovedLabel(name: string): string {
+  return `${name} não segue mais você`;
+}
+
+export const lockedProfileLabels = {
+  title: 'Este perfil é fechado',
+  message: 'Só seguidores veem jogos, listas e favoritos.',
+  unavailableTitle: 'Perfil indisponível',
+  unavailable: 'Você não pode ver este perfil.',
+} as const;
+
+export const privacyLabels = {
+  locked: 'Perfil fechado',
+  lockedNote: 'Só quem você aceitar vê seu perfil. Os outros veem foto, nome, frase e número de seguidores. Nada muda nos seus clubes.',
+  audience: 'Quem pode ver',
+  newItems: 'Novos registros e listas',
+  library: 'Status e consoles',
+  notes: 'Anotações são sempre privadas.',
+} as const;
+
+export const libraryVisibilityLabels: Readonly<Record<'private' | 'club_members', string>> = {
+  club_members: 'Meus clubes',
+  private: 'Só eu',
+};
+
+export const secretVotingLabels = {
+  setting: 'Voto secreto',
+  settingDescription:
+    'Cada pessoa vê só os próprios votos. A colocação e os votos dos outros aparecem quando um administrador revelar, e aí os votos ficam trancados.',
+  hiddenTitle: 'Votação secreta',
+  hiddenMessage: 'Você vê só os seus votos. O ranking aparece quando um administrador revelar.',
+  revealedTitle: 'Votos revelados',
+  revealedMessage: 'Os votos estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
+  hiddenVotes: 'Votos secretos',
+  reveal: 'Revelar votos',
+  hide: 'Esconder e destrancar',
+  revealConfirmTitle: 'Revelar os votos?',
+  revealConfirmMessage: 'Todos passam a ver o ranking e os votos, que ficam trancados até você esconder de novo. O clube recebe um aviso.',
+  hideConfirmTitle: 'Esconder os votos?',
+  hideConfirmMessage: 'O ranking volta a ficar secreto e todos podem mudar o voto de novo.',
+  disableConfirmTitle: 'Desligar o voto secreto?',
+  disableConfirmMessage: 'Os votos de todos, inclusive os já feitos, ficam visíveis para o clube.',
+  disable: 'Desligar',
+  revealed: 'Votos revelados. O clube foi avisado.',
+  hidden: 'Votos escondidos. A votação está aberta de novo.',
+  enabled: 'Voto secreto ativado.',
+  disabled: 'Voto aberto ativado.',
+} as const;
+
+export const votingProgressLabels = {
+  unvotedFilter: 'Não votei',
+  quickVoting: 'Votação rápida',
+  quickVotingAction: 'Votar rápido',
+  allVotedTitle: 'Você votou em todos os jogos',
+  allVotedMessage: 'Quando entrar um jogo novo na votação, ele aparece aqui.',
+  noneUnvoted: 'Você já votou em todos os jogos.',
+  participation: 'Quem falta votar',
+  participationDescription: 'Só administradores veem. Mostra quem ainda não votou em cada jogo, não o voto.',
+  everyoneVoted: 'Todo mundo votou em todos os jogos.',
+  memberDone: 'Votou em todos',
+  expandAll: 'Expandir todos',
+  collapseAll: 'Recolher todos',
+} as const;
+
+export function quickVotingLimitMessage(limit: number): string {
+  return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
+}
+
+export function pendingVotesLabel(count: number): string {
+  return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
+}
+
+export function pendingVotesMessage(count: number): string {
+  return `${pendingVotesLabel(count)} para você votar`;
+}
+

@@ -1,7 +1,6 @@
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { useThemeScene } from './scene-context';
 import { useCosmicAmbiencePreference } from './cosmic-ambience-preference';
 
 const VOLUME_STEP = 0.1;
@@ -9,10 +8,7 @@ const VOLUME_STEP = 0.1;
 export function CosmicAmbienceSettings() {
   const colors = useThemeColors();
   const styles = useStyles();
-  const { mode } = useThemeScene();
   const ambience = useCosmicAmbiencePreference();
-  const label = mode === 'hearth' ? 'Fogueira ambiente' : 'Ambiente espacial';
-  const hint = mode === 'hearth' ? 'Crepitar baixo e orgânico.' : 'Um vazio calmo e inquietante.';
   const percent = Math.round(ambience.volume * 100);
 
   function adjustVolume(delta: number) {
@@ -26,13 +22,13 @@ export function CosmicAmbienceSettings() {
           <Ionicons name="bonfire-outline" size={16} color={colors.violet300} />
         </View>
         <View style={styles.rowText}>
-          <Text style={styles.rowTitle}>{label}</Text>
-          <Text style={styles.rowHint}>{hint}</Text>
+          <Text style={styles.rowTitle}>Fogueira ambiente</Text>
+          <Text style={styles.rowHint}>Crepitar baixo e orgânico.</Text>
         </View>
         <Switch
           value={ambience.enabled}
           onValueChange={ambience.setEnabled}
-          accessibilityLabel={label}
+          accessibilityLabel="Fogueira ambiente"
           accessibilityState={{ checked: ambience.enabled }}
           trackColor={{ false: colors.zinc700, true: colors.violet600 }}
           thumbColor={colors.white}
@@ -72,11 +68,11 @@ export function CosmicAmbienceSettings() {
 const useStyles = themedStyles(colors => ({
   card: {
     gap: spacing.md,
-    borderRadius: radii.lg,
+    borderRadius: radii.xxl,
     borderWidth: 1,
     borderColor: colors.hairline,
-    backgroundColor: colors.surfaceSoft,
-    padding: spacing.md,
+    backgroundColor: colors.surfaceSofter,
+    padding: spacing.lg,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowIcon: {

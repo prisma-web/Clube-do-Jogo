@@ -267,14 +267,14 @@ export function createDemoRetrospectiveInput(year: number, viewerUserId: string 
       created_at: '2026-09-02T15:00:00.000Z',
     }],
     rewards: [
-      { id: 'demo-retro-reward-ori', club_month: '2026-07', code: '2026-07-theme-ori', name: 'Floresta de Nibel', description: 'Tema desbloqueado por quem zerou o ciclo de julho.', theme_id: 'ori' },
+      { id: 'demo-retro-reward-ori', club_month: '2026-07', code: '2026-07-theme-luminous-grove', name: 'Bosque Luminoso', description: 'Tema desbloqueado por quem zerou o ciclo de julho.', theme_id: 'luminous-grove' },
       { id: 'demo-retro-reward-cosmic', club_month: '2026-08', code: '2026-08-theme-cosmic-campfire', name: 'Fogueira Cósmica', description: 'Tema desbloqueado por quem zerou o ciclo de agosto.', theme_id: 'cosmic-campfire' },
     ],
     favorites: demoFavorites.map(([member, gameId]) => ({ user_id: idOf(member), game_id: gameId })),
     gotyCategories: GOTY_2026_PERSONAL_CATEGORIES.map(category => ({ id: category.id, name: category.name, display_order: category.display_order })),
     gotyPicks: demoGotyPicks.map(([member, categoryId, gameId]) => {
       const game = demoGames.find(item => item.id === gameId);
-      return { user_id: idOf(member), category_id: categoryId, game_title: game?.title ?? gameId, game_image_url: game?.image_url ?? null };
+      return { user_id: idOf(member), category_id: categoryId, game_id: game?.id ?? null, game_title: game?.title ?? gameId, game_image_url: game?.image_url ?? null };
     }),
     ...(viewerUserId === null ? {} : demoPrivateRows(viewerUserId)),
   };

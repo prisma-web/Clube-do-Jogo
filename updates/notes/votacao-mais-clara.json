@@ -1,0 +1,12 @@
+{
+  "eyebrow": "VOTAÇÃO",
+  "title": "Empatou? Divide o degrau",
+  "body": "Na votação do jogo do mês, jogos com a mesma pontuação ficam juntos na mesma colocação. Os botões têm o mesmo tamanho e a mesma ordem em todo lugar: à esquerda o “não”, à direita o “sim”.",
+  "image": {
+    "file": "votacao-mais-clara.webp",
+    "alt": "Votação do clube com jogos empatados agrupados na mesma colocação.",
+    "width": 860,
+    "height": 500,
+    "position": "top"
+  }
+}

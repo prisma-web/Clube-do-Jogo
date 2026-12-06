@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ClubGameUndoPreview, ClubGameUndoResult } from '@clube-do-jogo/data';
 import { formatMonth } from '@/lib/format';
 import { Button } from '@/components/Button';
-import { Sheet } from '@/components/Sheet';
+import { Sheet, SheetScrollView } from '@/components/Sheet';
 import { useUndoClubGameChange } from '@/state/admin-queries';
 import { themedStyles, useThemeColors, radii, spacing, typography } from '@/theme';
 
@@ -54,7 +54,7 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
   const affectedTotal = AFFECTED_LABELS.reduce((sum, item) => sum + preview[item.key], 0);
 
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <SheetScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <Text style={styles.description}>
         {willDelete
           ? `O ciclo de ${formatMonth(preview.cycle_month)} será removido junto com tudo o que foi registrado nele.`
@@ -93,7 +93,11 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
         </Pressable>
       ) : null}
 
-      {undoChange.isError ? (
+      {preview.blocked ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          Os membros já participaram deste ciclo. Para preservar a conversa e os votos, ele não pode ser desfeito.
+        </Text>
+      ) : undoChange.isError ? (
         <Text style={styles.error} accessibilityRole="alert">{undoChange.error.message}</Text>
       ) : null}
 
@@ -103,7 +107,7 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
           label="Desfazer"
           variant="danger"
           loading={undoChange.isPending}
-          disabled={willDelete && !confirmDeletion}
+          disabled={preview.blocked === true || (willDelete && !confirmDeletion)}
           accessibilityLabel="Confirmar desfazer decisão de ciclo"
           style={styles.actionButton}
           onPress={() => undoChange.mutate(
@@ -112,7 +116,7 @@ export function UndoConfirmBody({ preview, onCancel, onUndone, onPendingChange }
           )}
         />
       </View>
-    </ScrollView>
+    </SheetScrollView>
   );
 }
 
@@ -129,7 +133,7 @@ const useStyles = themedStyles(colors => ({
   },
   affectedTitle: { ...typography.tiny, color: colors.zinc500, marginBottom: spacing.xs },
   affectedRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  affectedLabel: { ...typography.small, color: colors.zinc300, textTransform: 'none' },
+  affectedLabel: { ...typography.small, color: colors.zinc300 },
   affectedCount: { ...typography.small, color: colors.foreground, fontWeight: '800' },
   checkboxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   checkbox: {
@@ -143,7 +147,7 @@ const useStyles = themedStyles(colors => ({
     marginTop: 1,
   },
   checkboxChecked: { backgroundColor: colors.red400, borderColor: colors.red400 },
-  checkboxLabel: { flex: 1, ...typography.small, color: colors.zinc300, textTransform: 'none', lineHeight: 17 },
+  checkboxLabel: { flex: 1, ...typography.small, color: colors.zinc300, lineHeight: 17 },
   error: { ...typography.small, color: colors.red300, lineHeight: 16 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   actionButton: { flex: 1 },

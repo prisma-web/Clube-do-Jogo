@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GameListRow } from './GameListRow';
 import { PreferenceButtons } from './PreferenceButtons';
-import { Sheet } from './Sheet';
+import { Sheet, SheetScrollView } from './Sheet';
 import { ErrorState, LoadingState } from './StateViews';
 import { useGameSearch } from '@/state/queries';
 import { normalizeSearchQuery } from '@clube-do-jogo/data';
@@ -27,7 +27,7 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
   const games = useMemo(() => (hasQuery ? searchQuery.data ?? [] : []), [hasQuery, searchQuery.data]);
 
   return (
-    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose} avoidKeyboard>
+    <Sheet visible={visible} title="Adicionar jogo à votação" onClose={onClose} fullHeight>
       <View style={styles.body}>
         <View style={styles.searchField}>
           <Ionicons name="search" size={16} color={colors.zinc600} />
@@ -38,11 +38,10 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
             placeholderTextColor={colors.zinc600}
             style={styles.searchInput}
             accessibilityLabel="Nome do jogo"
-            autoFocus
           />
         </View>
 
-        <ScrollView style={styles.results} contentContainerStyle={styles.resultsContent} keyboardShouldPersistTaps="handled">
+        <SheetScrollView style={styles.results} contentContainerStyle={styles.resultsContent} keyboardShouldPersistTaps="handled">
           {!hasQuery ? (
             <Text style={styles.emptyText}>Busque pelo nome do jogo.</Text>
           ) : searchQuery.isLoading ? (
@@ -65,14 +64,14 @@ export function AddGameToVoteSheet({ visible, onClose, ranking, onChoose }: {
               );
             })
           )}
-        </ScrollView>
+        </SheetScrollView>
       </View>
     </Sheet>
   );
 }
 
 const useStyles = themedStyles(colors => ({
-  body: { padding: spacing.lg, gap: spacing.md },
+  body: { flex: 1, padding: spacing.lg, gap: spacing.md },
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -85,7 +84,7 @@ const useStyles = themedStyles(colors => ({
     paddingHorizontal: spacing.md,
   },
   searchInput: { flex: 1, color: colors.foreground, fontSize: 14 },
-  results: { maxHeight: 420 },
+  results: { flex: 1 },
   resultsContent: { gap: spacing.sm },
   resultCard: { gap: spacing.sm },
   emptyText: { ...typography.small, color: colors.zinc500, textAlign: 'center', paddingVertical: spacing.xxl },

@@ -2,6 +2,7 @@ export interface AuthSessionSnapshot {
   ready: boolean;
   userId: string | null;
   isDemo: boolean;
+  mfaUserId?: string | null;
 }
 
 export interface InitialSessionGate {
@@ -24,6 +25,9 @@ export function createInitialSessionGate(): InitialSessionGate {
 export function shouldHydrateAuthSession(
   nextUserId: string | null,
   current: AuthSessionSnapshot,
+  nextMfaPending = false,
 ): boolean {
-  return !current.ready || current.isDemo || current.userId !== nextUserId;
+  const currentMfaPending = Boolean(current.mfaUserId);
+  const currentUserId = current.mfaUserId || current.userId;
+  return !current.ready || current.isDemo || currentUserId !== nextUserId || currentMfaPending !== nextMfaPending;
 }

@@ -1,85 +1,70 @@
-import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Image } from 'expo-image';
+import { memo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RatingValue } from '@/components/RatingValue';
-import { decorAccentPanel, radii, spacing, themedStyles, typography, useThemeColors } from '@/theme';
-import { gameCoverUrl, type Game } from '@clube-do-jogo/domain';
+import { gameStatusMeta } from '@/features/diary/status-meta';
+import { pressedStyle, radii, spacing, themedStyles, useThemeColors } from '@/theme';
+import type { GameItem, GameItemHandlers } from './GameCard';
+import { HOLD_MS } from '@/lib/motion';
+import { GameCoverImage, GameInfoButton } from './GameCoverImage';
+import { GameMeta } from './GameMeta';
 
-export function GameListRow({ game, onPress, action, subtitle }: {
-  game: Game;
-  onPress?: () => void;
-  action?: ReactNode;
-  subtitle?: ReactNode;
+export const GameListRow = memo(function GameListRow({ game, status, rating, rank, note, leading, meta, trailing, onPress, onMenu, info = false, coverOpens = !onPress, accessibilityLabel, testID }: Omit<GameItem, 'key'> & GameItemHandlers & {
+  info?: boolean;
+  coverOpens?: boolean;
+  leading?: ReactNode;
+  meta?: ReactNode;
+  trailing?: ReactNode;
+  accessibilityLabel?: string;
+  testID?: string;
 }) {
   const colors = useThemeColors();
   const styles = useStyles();
+  const state = status ? gameStatusMeta(colors)[status] : null;
   const details = (
     <>
-      <Image source={{ uri: gameCoverUrl(game.image_url) }} style={styles.cover} contentFit="cover" accessibilityLabel={`Capa de ${game.title}`} />
-      <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={2}>{game.title}</Text>
-        <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name="time-outline" size={12} color={colors.zinc500} />
-            <Text style={styles.metaText}>{game.duration_hours} h</Text>
-          </View>
-          {game.average_rating != null ? <RatingValue value={game.average_rating / 10} size={12} /> : null}
-          {game.release_year ? (
-            <View style={styles.metaItem}>
-              <Ionicons name="calendar-outline" size={12} color={colors.zinc500} />
-              <Text style={styles.metaText}>{game.release_year}</Text>
-            </View>
-          ) : null}
-        </View>
-        {subtitle}
+      {leading}
+      {rank ? <Text style={styles.rank}>{rank}</Text> : null}
+      <GameCoverImage game={game} opens={coverOpens} arrival recycle style={styles.cover} />
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>{game.title}</Text>
+        {meta ?? <GameMeta year={game.release_year} rating={rating} note={note} />}
       </View>
+      {state ? <Ionicons name={state.icon} size={17} color={state.color} accessibilityLabel={state.label} /> : null}
+      {trailing}
     </>
   );
-  if (!onPress) {
-    return (
-      <View style={styles.card}>
-        <View style={styles.row}>
-          {details}
-          {action ? <View style={styles.action}>{action}</View> : null}
-        </View>
-      </View>
-    );
-  }
   return (
-    <View style={styles.card}>
-      <View style={styles.row}>
+    <View style={styles.row}>
+      {onPress ? (
         <Pressable
-          onPress={onPress}
+          onPress={() => onPress(game)}
+          delayLongPress={HOLD_MS}
+          onLongPress={onMenu ? () => onMenu(game) : undefined}
+          testID={testID}
           accessibilityRole="button"
-          accessibilityLabel={`Ver detalhes de ${game.title}`}
-          style={({ pressed }) => [styles.detailsPressable, pressed && styles.pressed]}
+          accessibilityLabel={accessibilityLabel ?? [rank ? `${rank}º` : null, game.title, state?.label].filter(Boolean).join(', ')}
+          style={pressedStyle(styles.details)}
         >
           {details}
         </Pressable>
-        {action ? <View style={styles.action}>{action}</View> : null}
-      </View>
+      ) : <View style={styles.details}>{details}</View>}
+      {info ? <GameInfoButton game={game} style={styles.info} /> : null}
+      {onMenu ? (
+        <Pressable onPress={() => onMenu(game)} accessibilityRole="button" accessibilityLabel={`Ações de ${game.title}`} style={pressedStyle(styles.menu)}>
+          <Ionicons name="ellipsis-horizontal" size={18} color={colors.zinc400} />
+        </Pressable>
+      ) : null}
     </View>
   );
-}
+});
 
-const useStyles = themedStyles((colors, { decor }) => ({
-  card: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.hairlineSoft,
-    backgroundColor: colors.surfaceSofter,
-    padding: spacing.md,
-    ...decorAccentPanel(decor),
-  },
-  pressed: { opacity: 0.85 },
-  row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  detailsPressable: { flex: 1, flexDirection: 'row', gap: spacing.md, alignItems: 'center', minWidth: 0 },
-  cover: { width: 56, height: 76, borderRadius: radii.sm, backgroundColor: colors.zinc900 },
-  info: { flex: 1, gap: 6, minWidth: 0 },
-  title: { ...typography.h3, fontSize: 14, color: colors.foreground },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.md, rowGap: 4 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { ...typography.tiny, color: colors.zinc500, textTransform: 'none' },
-  action: { alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xs },
+const useStyles = themedStyles(colors => ({
+  row: { flexDirection: 'row', alignItems: 'center', height: 66, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+  details: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: '100%' },
+  rank: { minWidth: 22, textAlign: 'center', fontSize: 15, fontWeight: '800', color: colors.zinc300, fontVariant: ['tabular-nums'] },
+  cover: { width: 40, height: 54, borderRadius: radii.sm - 2, backgroundColor: colors.zinc900 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  title: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.foreground },
+  menu: { width: 44, height: 44, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
+  info: { marginRight: -spacing.sm },
 }));

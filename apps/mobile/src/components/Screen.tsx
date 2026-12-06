@@ -1,15 +1,29 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance, type ScrollViewProps, type ViewInstance } from 'react-native';
-import { useAnimatedRef, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useScrollToTop } from 'expo-router';
+import { HeaderShownContext } from 'expo-router/react-navigation';
+import { RefreshControl, TextInput, View, type ScrollViewProps, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import Animated, {
+  scrollTo,
+  useAnimatedReaction,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useDerivedValue,
+  useScrollOffset,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { SafeAreaView, useSafeAreaFrame } from 'react-native-safe-area-context';
 import { spacing, themedStyles, useNativeTheme } from '@/theme';
-import { useGotyBadgeClearance } from '@/features/goty/GotyFloatingBadge';
 import { NierBackdrop } from '@/features/themes/NierBackdrop';
-
-const SCROLL_BOTTOM_PADDING = spacing.xxxl * 2;
-const KEYBOARD_GAP = spacing.md;
+import { keyboardOverlap, revealOffset } from '@/hooks/keyboard-core';
+import { panelStartOffset } from './swipe-tabs-core';
+import { useScrollBottomSpace } from '@/hooks/use-scroll-bottom-space';
+import { usePressCancelledByDrag } from '@/hooks/use-press-cancelled-by-drag';
+import { KeyboardState, useKeyboardHeight } from '@/hooks/use-keyboard-height';
 
 type FormTarget = RefObject<ViewInstance | null>;
+type Measurable = Pick<ViewInstance, 'measureLayout'>;
 
 const KeyboardFormContext = createContext<(form: FormTarget | null) => void>(() => {});
 
@@ -17,6 +31,7 @@ export type ScreenScroll = {
   offset: SharedValue<number>;
   viewportHeight: SharedValue<number>;
   scrollTo: (y: number) => void;
+  revealPanel: (panel: ViewInstance | null) => void;
   setFocusScrollPaused: (paused: boolean) => void;
 };
 
@@ -41,121 +56,173 @@ export function Screen({ children, scroll = true, contentContainerStyle, onRefre
 }) {
   const theme = useNativeTheme();
   const styles = useStyles();
-  const badgeClearance = useGotyBadgeClearance();
+  const headerShown = useContext(HeaderShownContext);
+  const safeEdges = edges ?? (headerShown ? [] : ['top' as const]);
+  const pressGuard = usePressCancelledByDrag();
   const safeArea = [styles.safeArea, theme.scene !== 'none' && styles.safeAreaScenic];
-  const { scrollRef, contentRef, setFocusedForm, onScrollLayout } = useFormAboveKeyboard();
-  const { attachScroll, screenScroll, onViewportLayout, focusScrollPaused } = useScreenScrollState(scrollRef, scroll);
   const shapeKey = `${theme.shape.font}-${theme.shape.decor ? 'decor' : 'plain'}`;
-  const backdrop = theme.id === 'nier' ? <NierBackdrop /> : null;
+  const backdrop = theme.id === 'retro-tech' ? <NierBackdrop /> : null;
 
   if (!scroll) {
     return (
-      <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+      <SafeAreaView key={shapeKey} {...pressGuard} style={safeArea} edges={safeEdges}>
         {backdrop}
         <View style={[styles.content, contentContainerStyle as object]}>{children}</View>
       </SafeAreaView>
     );
   }
   return (
-    <SafeAreaView key={shapeKey} style={safeArea} edges={edges ?? ['top']}>
+    <SafeAreaView key={shapeKey} {...pressGuard} style={safeArea} edges={safeEdges}>
       {backdrop}
-      <KeyboardAvoidingView style={styles.keyboardArea} behavior="height" enabled={Platform.OS === 'android'}>
-        <ScrollView
-          ref={attachScroll}
-          innerViewRef={contentRef}
-          onLayout={event => {
-            onViewportLayout(event);
-            void onScrollLayout();
-          }}
-          scrollEventThrottle={16}
-          scrollsChildToFocus={!focusScrollPaused}
-          contentContainerStyle={[styles.content, { paddingBottom: Math.max(SCROLL_BOTTOM_PADDING, badgeClearance) }, contentContainerStyle as object]}
-          refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.violet400} /> : undefined}
-          automaticallyAdjustKeyboardInsets
-          keyboardShouldPersistTaps="handled"
-        >
-          <ScreenScrollContext.Provider value={screenScroll}>
-            <KeyboardFormContext.Provider value={setFocusedForm}>{children}</KeyboardFormContext.Provider>
-          </ScreenScrollContext.Provider>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <ScreenScrollBody contentContainerStyle={contentContainerStyle} onRefresh={onRefresh} refreshing={refreshing}>
+        {children}
+      </ScreenScrollBody>
     </SafeAreaView>
   );
 }
 
-function useScreenScrollState(scrollRef: RefObject<ScrollViewInstance | null>, scroll: boolean) {
-  const animatedRef = useAnimatedRef<ScrollViewInstance>();
-  const offset = useScrollOffset(scroll ? animatedRef : null);
+function ScreenScrollBody({ children, contentContainerStyle, onRefresh, refreshing }: {
+  children: ReactNode;
+  contentContainerStyle?: ScrollViewProps['contentContainerStyle'];
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
+  const theme = useNativeTheme();
+  const styles = useStyles();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const paddingBottom = useScrollBottomSpace();
+  useScrollToTop(scrollRef);
+  return (
+    <KeyboardAwareScrollView
+      ref={scrollRef}
+      contentContainerStyle={[styles.content, { paddingBottom }, contentContainerStyle as object]}
+      refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.violet400} /> : undefined}
+    >
+      {children}
+    </KeyboardAwareScrollView>
+  );
+}
+
+export function KeyboardAwareScrollView({ ref, children, ...props }: Omit<ScrollViewProps, 'children'> & {
+  ref?: Ref<ScrollViewInstance | null>;
+  children: ReactNode;
+}) {
+  const frame = useSafeAreaFrame();
+  const keyboard = useKeyboardHeight();
+  const animatedRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollRef = useRef<Animated.ScrollView | null>(null);
+  const contentRef = useRef<ViewInstance>(null) as RefObject<ViewInstance>;
+  const offset = useScrollOffset(animatedRef);
   const viewportHeight = useSharedValue(0);
+  const viewBottom = useSharedValue(0);
+  const targetTop = useSharedValue(-1);
+  const targetBottom = useSharedValue(-1);
+  const focusedForm = useRef<FormTarget | null>(null);
   const [focusScrollPaused, setFocusScrollPaused] = useState(false);
-  const attachScroll = useCallback((node: ScrollViewInstance | null) => {
+  const windowHeight = frame.y + frame.height;
+
+  const overlap = useDerivedValue(() => keyboardOverlap(keyboard.height.get(), windowHeight, viewBottom.get()));
+  const spacerStyle = useAnimatedStyle(() => ({ height: overlap.get() }));
+
+  const attachScroll = useCallback((node: Animated.ScrollView | null) => {
     scrollRef.current = node;
     animatedRef(node);
-  }, [animatedRef, scrollRef]);
+    if (typeof ref === 'function') ref(node as unknown as ScrollViewInstance | null);
+    else if (ref) ref.current = node as unknown as ScrollViewInstance | null;
+  }, [animatedRef, ref]);
+
+  const measureViewport = useCallback(() => {
+    const node = scrollRef.current;
+    node?.measureInWindow((_x, y, _width, height) => {
+      viewportHeight.set(height);
+      viewBottom.set(y + height);
+    });
+  }, [viewBottom, viewportHeight]);
+
+  const clearTarget = useCallback(() => {
+    targetTop.set(-1);
+    targetBottom.set(-1);
+  }, [targetBottom, targetTop]);
+
+  const measureTarget = useCallback(() => {
+    const content = contentRef.current;
+    const target: Measurable | null = focusedForm.current?.current ?? (TextInput.State.currentlyFocusedInput() as Measurable | null);
+    if (!content || !target) {
+      clearTarget();
+      return;
+    }
+    target.measureLayout(content, (_x, y, _width, height) => {
+      targetTop.set(y);
+      targetBottom.set(y + height);
+    }, clearTarget);
+  }, [clearTarget, targetBottom, targetTop]);
+
+  useAnimatedReaction(
+    () => keyboard.state.get(),
+    (state, previous) => {
+      if (state === previous) return;
+      if (state === KeyboardState.OPENING) scheduleOnRN(measureTarget);
+      if (state === KeyboardState.CLOSED) {
+        targetTop.set(-1);
+        targetBottom.set(-1);
+      }
+    },
+  );
+
+  useAnimatedReaction(
+    () => [overlap.get(), targetTop.get(), targetBottom.get(), keyboard.state.get()] as const,
+    ([currentOverlap, top, bottom, state]) => {
+      if (bottom < 0 || currentOverlap <= 0) return;
+      const next = revealOffset({ offset: offset.get(), viewport: viewportHeight.get(), overlap: currentOverlap, top, bottom });
+      if (next !== null) scrollTo(animatedRef, 0, next, state === KeyboardState.OPEN);
+    },
+  );
+
+  const setFocusedForm = useCallback((form: FormTarget | null) => {
+    focusedForm.current = form;
+    measureTarget();
+  }, [measureTarget]);
+
   const screenScroll = useMemo<ScreenScroll>(() => ({
     offset,
     viewportHeight,
     scrollTo: y => scrollRef.current?.scrollTo({ y, animated: true }),
+    revealPanel: panel => {
+      if (!panel) return;
+      panel.measureLayout(contentRef.current, (_x, top) => {
+        const next = panelStartOffset(offset.get(), top);
+        if (next !== null) scrollRef.current?.scrollTo({ y: next, animated: false });
+      }, () => undefined);
+    },
     setFocusScrollPaused,
-  }), [offset, scrollRef, viewportHeight]);
-  const onViewportLayout = useCallback((event: LayoutChangeEvent) => {
-    viewportHeight.set(event.nativeEvent.layout.height);
-  }, [viewportHeight]);
-  return { attachScroll, screenScroll, onViewportLayout, focusScrollPaused };
-}
+  }), [offset, viewportHeight]);
 
-type Box = { y: number; height: number };
-
-function measureInWindow(view: Pick<ViewInstance, 'measureInWindow'>): Promise<Box> {
-  return new Promise(resolve => view.measureInWindow((_x, y, _width, height) => resolve({ y, height })));
-}
-
-function useFormAboveKeyboard() {
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const contentRef = useRef<ViewInstance>(null);
-  const focusedForm = useRef<FormTarget | null>(null);
-  const keyboardTop = useRef<number | null>(null);
-
-  const reveal = useCallback(async () => {
-    const scroll = scrollRef.current;
-    const viewport = scroll?.getNativeScrollRef();
-    const content = contentRef.current;
-    const form = focusedForm.current?.current;
-    const top = keyboardTop.current;
-    if (!scroll || !viewport || !content || !form || top === null) return;
-    const [formBox, scrollBox, contentBox] = await Promise.all([measureInWindow(form), measureInWindow(viewport), measureInWindow(content)]);
-    const visibleBottom = Math.min(top, scrollBox.y + scrollBox.height);
-    const overlap = formBox.y + formBox.height + KEYBOARD_GAP - visibleBottom;
-    if (overlap <= 0) return;
-    scroll.scrollTo({ y: scrollBox.y - contentBox.y + overlap, animated: true });
-  }, []);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const shown = Keyboard.addListener(showEvent, event => {
-      keyboardTop.current = event.endCoordinates.screenY;
-      void reveal();
-    });
-    const hidden = Keyboard.addListener(hideEvent, () => {
-      keyboardTop.current = null;
-    });
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, [reveal]);
-
-  const setFocusedForm = useCallback((form: FormTarget | null) => {
-    focusedForm.current = form;
-    void reveal();
-  }, [reveal]);
-
-  return { scrollRef, contentRef, setFocusedForm, onScrollLayout: reveal };
+  return (
+    <Animated.ScrollView
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      {...props}
+      ref={attachScroll}
+      innerViewRef={contentRef}
+      onLayout={event => {
+        measureViewport();
+        props.onLayout?.(event);
+      }}
+      onContentSizeChange={(width, height) => {
+        if (keyboard.state.get() === KeyboardState.OPEN) measureTarget();
+        props.onContentSizeChange?.(width, height);
+      }}
+      scrollsChildToFocus={!focusScrollPaused}
+    >
+      <ScreenScrollContext.Provider value={screenScroll}>
+        <KeyboardFormContext.Provider value={setFocusedForm}>{children}</KeyboardFormContext.Provider>
+      </ScreenScrollContext.Provider>
+      <Animated.View style={spacerStyle} />
+    </Animated.ScrollView>
+  );
 }
 
 const useStyles = themedStyles(colors => ({
-  keyboardArea: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: colors.background },
   safeAreaScenic: { backgroundColor: 'transparent' },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, flexGrow: 1 },

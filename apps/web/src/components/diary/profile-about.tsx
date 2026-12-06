@@ -1,0 +1,82 @@
+"use client";
+
+import { useState } from "react";
+import { formatAverageRating, isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { Star } from "lucide-react";
+import { Chip } from "@/components/ui/chip";
+import { Poster } from "@/components/ui/poster";
+import { useRatingScale } from "@/hooks/use-rating-scale";
+import type { UserPlatform } from "@/lib/types";
+import { latestPerGame, useDiaryLogs, useProfileStats } from "./profile-diary-sections";
+import { personal } from "./scope";
+
+const FINISHED_COVERS = 4;
+const CHIPS_SHOWN = 6;
+
+export const ProfileFinished = personal(function ProfileFinished({ profileId }: { profileId: string }) {
+  const stats = useProfileStats(profileId);
+  const diary = useDiaryLogs(profileId);
+  const [scale] = useRatingScale();
+  if (!stats.data?.visible) return null;
+  const { finished } = profileHighlights(stats.data);
+  const average = stats.data.average_rating;
+  if (!finished) return null;
+  const covers = latestPerGame((diary.data?.entries ?? []).filter((entry) => isFinishedStatus(entry.status_after)))
+    .filter((entry) => entry.game.image_url)
+    .slice(0, FINISHED_COVERS);
+  return (
+    <section aria-label="Jogos finalizados" className="card mx-auto flex min-h-16 w-full max-w-md items-center gap-3 px-4 py-2">
+      <span className="font-display tabular text-large-title leading-none text-label">{finished.value}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-subhead font-medium text-label">{finished.label}</span>
+        {average !== null && (
+          <span className="tabular flex items-center gap-1 text-footnote text-label-2">
+            <Star aria-hidden className="size-3 fill-current text-accent-text" strokeWidth={0} />
+            {formatAverageRating(average, scale)} de média
+          </span>
+        )}
+      </span>
+      <span className="flex shrink-0 -space-x-2.5">
+        {covers.map((entry) => (
+          <Poster key={entry.id} src={entry.game.image_url} title={entry.game.title} gameId={entry.game.id} thumb className="w-9 shadow-[0_0_0_2px_var(--bg-2)]" />
+        ))}
+      </span>
+    </section>
+  );
+});
+
+function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: string | number; label: string }> }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  const rest = items.length - CHIPS_SHOWN;
+  const shown = open || rest <= 1 ? items : items.slice(0, CHIPS_SHOWN);
+  return (
+    <section aria-label={title} className="min-w-0 flex-1 basis-72">
+      <h2 className="text-title3 text-label">{title}</h2>
+      <ul className="mt-2.5 flex flex-wrap gap-2">
+        {shown.map((item) => (
+          <li key={item.key} className="inline-flex h-9 items-center rounded-button bg-fill-3 px-3.5 text-subhead text-label">
+            {item.label}
+          </li>
+        ))}
+        {shown.length < items.length && (
+          <li>
+            <Chip aria-label={`Mostrar mais ${rest}`} onClick={() => setOpen(true)}>
+              +{rest}
+            </Chip>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
+export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileGenre[]; platforms: readonly UserPlatform[] }) {
+  if (!genres.length && !platforms.length) return null;
+  return (
+    <div className="flex flex-wrap gap-x-8 gap-y-6">
+      <Chips title="Gêneros preferidos" items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
+      <Chips title="Consoles" items={platforms.map((item) => ({ key: item.igdb_platform_id, label: item.name }))} />
+    </div>
+  );
+}

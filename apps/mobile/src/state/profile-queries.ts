@@ -104,6 +104,7 @@ export function useUpdateProfile(): UseMutationResult<Profile, Error, ProfileVar
     onSuccess: profile => {
       if (!context.isSessionCurrent(epoch)) return;
       context.queryClient.setQueryData<ProfileWithGames>(key, current => current ? { ...current, profile } : current);
+      context.showSavedProfile(profile);
     },
     onError: (_error, _patch, rollback) => {
       if (context.isSessionCurrent(epoch) && rollback?.previous) context.queryClient.setQueryData(rollback.queryKey, rollback.previous);

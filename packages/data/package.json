@@ -5,7 +5,8 @@
   "type": "module",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./club-scope": "./src/club-scope.ts"
   },
   "dependencies": {
     "@clube-do-jogo/domain": "0.1.0",

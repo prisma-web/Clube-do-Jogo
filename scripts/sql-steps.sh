@@ -1,30 +1,30 @@
 # shellcheck shell=bash
 
 SQL_STEPS=(
-  schema.sql
-  migration_remove_vote_month.sql
-  migration_add_completed_games.sql
-  migration_add_game_rating_release_year.sql
-  migration_add_igdb_id.sql
-  migration_monthly_club.sql
-  migration_add_game_taxonomy.sql
-  migration_add_user_platforms.sql
-  migration_admin_cycles_game_data.sql
-  migration_rewards.sql
+  infra/app-db/legacy/schema.sql
+  infra/app-db/legacy/migration_remove_vote_month.sql
+  infra/app-db/legacy/migration_add_completed_games.sql
+  infra/app-db/legacy/migration_add_game_rating_release_year.sql
+  infra/app-db/legacy/migration_add_igdb_id.sql
+  infra/app-db/legacy/migration_monthly_club.sql
+  infra/app-db/legacy/migration_add_game_taxonomy.sql
+  infra/app-db/legacy/migration_add_user_platforms.sql
+  infra/app-db/legacy/migration_admin_cycles_game_data.sql
+  infra/app-db/legacy/migration_rewards.sql
   seed:cycle-2026-07
-  migration_reward_ori.sql
-  migration_detailed_ratings.sql
-  migration_timeline_realtime.sql
-  migration_rating_scale_0_to_10.sql
-  migration_push_notifications.sql
-  migration_preferences_favorites.sql
+  infra/app-db/legacy/migration_reward_ori.sql
+  infra/app-db/legacy/migration_detailed_ratings.sql
+  infra/app-db/legacy/migration_timeline_realtime.sql
+  infra/app-db/legacy/migration_rating_scale_0_to_10.sql
+  infra/app-db/legacy/migration_push_notifications.sql
+  infra/app-db/legacy/migration_preferences_favorites.sql
   supabase/migrations/20260801150000_rating_scale_preferences.sql
   seed:cycle-2026-08
   supabase/migrations/20260829160000_cosmic_campfire_reward.sql
   supabase/migrations/20260829164500_reward_eligibility.sql
-  migration_push_notification_events.sql
-  migration_user_platforms_visibility.sql
-  migration_avatar_crop.sql
+  infra/app-db/legacy/migration_push_notification_events.sql
+  infra/app-db/legacy/migration_user_platforms_visibility.sql
+  infra/app-db/legacy/migration_avatar_crop.sql
   supabase/migrations/20260910143000_native_push_delivery.sql
   supabase/migrations/20261027090000_vote_threshold_notifications.sql
   supabase/migrations/20261123120000_votes_update_policy.sql
@@ -33,6 +33,11 @@ SQL_STEPS=(
   supabase/migrations/20261128120000_vote_threshold_month_check.sql
   supabase/migrations/20261129120000_comment_spoilers.sql
 )
+
+while IFS= read -r sql_step_file; do
+  [[ " ${SQL_STEPS[*]} " == *" supabase/migrations/$sql_step_file "* ]] || SQL_STEPS+=("supabase/migrations/$sql_step_file")
+done < <(find "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/supabase/migrations" -maxdepth 1 -name '*.sql' -printf '%f\n' | LC_ALL=C sort)
+unset sql_step_file
 
 sql_step_seed() {
   case "$1" in

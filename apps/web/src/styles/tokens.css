@@ -1,0 +1,188 @@
+@custom-variant coarse (@media (pointer: coarse));
+@custom-variant press {
+  @media (pointer: coarse) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0a0a0e;
+  --bg-2: #1c1c24;
+  --bg-3: #272731;
+  --bg-raised: #222229;
+  --label: #f5f5f7;
+  --accent: #f5f5f7;
+  --accent-fg: #0a0a0e;
+  --accent-text: light-dark(#1c1c1e, #f5f5f7);
+  --font-body: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --theme-font-display: var(--font-body);
+  --display-tracking: -0.022em;
+  --r-control: 12px;
+  --r-card: 18px;
+  --r-sheet: 28px;
+  --r-button: 999px;
+  --r-field: var(--r-button);
+
+  --label-2: color-mix(in srgb, var(--label) 70%, transparent);
+  --label-3: color-mix(in srgb, var(--label) 56%, transparent);
+  --label-4: color-mix(in srgb, var(--label) 42%, transparent);
+
+  --fill: color-mix(in srgb, var(--label) 17%, transparent);
+  --fill-2: color-mix(in srgb, var(--label) 13%, transparent);
+  --fill-3: color-mix(in srgb, var(--label) 9%, transparent);
+  --fill-4: color-mix(in srgb, var(--label) 6%, transparent);
+  --separator: color-mix(in srgb, var(--label) 13%, transparent);
+
+  --red: light-dark(#ff3b30, #ff453a);
+  --orange: light-dark(#ff9500, #ff9f0a);
+  --yellow: light-dark(#ffcc00, #ffd60a);
+  --green: light-dark(#34c759, #30d158);
+  --mint: light-dark(#00c7be, #63e6e2);
+  --teal: light-dark(#30b0c7, #40c8e0);
+  --blue: light-dark(#007aff, #0a84ff);
+  --indigo: light-dark(#5856d6, #5e5ce6);
+  --purple: light-dark(#af52de, #bf5af2);
+  --pink: light-dark(#ff2d55, #ff375f);
+  --gray: #8e8e93;
+  --red-solid: light-dark(#d70015, #d92d20);
+
+  --accent-solid: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --sheet: var(--bg);
+  --surface-card: var(--bg-2);
+  --bubble-mine: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
+
+  --button-fill: linear-gradient(180deg, #ffffff, #f5f5f7 45%, #dcdce2) #f5f5f7;
+  --button-ink: var(--accent-fg);
+  --button-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 14px rgb(255 255 255 / 22%);
+  --button-soft-shadow: inset 0 1px 0 rgb(255 255 255 / 9%);
+  --choice-shadow: none;
+  --choice-on-edge: 0px;
+
+  --medal-1: linear-gradient(145deg, #fff0b3, #f5b82e 55%, #c97f0a);
+  --medal-1-ink: #2a1600;
+  --medal-2: linear-gradient(145deg, #ffffff, #bcc4d4 55%, #858fa3);
+  --medal-2-ink: #12151d;
+  --medal-3: linear-gradient(145deg, #ffc79a, #d9793a 55%, #a34f1c);
+  --medal-3-ink: #210b00;
+  --medal-rest: var(--fill-2);
+  --medal-rest-ink: var(--label);
+  --medal-radius: 999px;
+  --medal-shadow: inset 0 0 0 1px rgb(255 255 255 / 38%), 0 4px 12px rgb(0 0 0 / 38%);
+  --medal-ring: none;
+
+  --glass-bg: color-mix(in srgb, var(--bg-raised) 74%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--bg-raised) 90%, transparent);
+  --glass-edge: color-mix(in srgb, var(--label) 9%, transparent);
+  --glass-highlight: inset 0 0.5px 0 light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.1)),
+    inset 0 0 0 0.5px light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.035));
+  --glass-shadow: 0 8px 32px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4)),
+    0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3));
+  --glass-shadow-lg: 0 24px 64px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)),
+    0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35));
+  --glass-blur: blur(28px) saturate(190%);
+  --card-shadow: light-dark(0 0.5px 0 rgb(0 0 0 / 0.04), none), light-dark(0 1px 2px rgb(0 0 0 / 0.04), none);
+  --scrim: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.55));
+
+  --background: var(--bg);
+  --theme-shadow: none;
+  --theme-pattern: none;
+  --theme-pattern-size: auto;
+  --theme-pattern-opacity: 0;
+  --theme-ambient: none;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --tabbar-h: 52px;
+  --tabbar-gap: max(0.5rem, calc(env(safe-area-inset-bottom) - 0.5rem));
+  --sidebar-w: 248px;
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--theme-font-display);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--label);
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-raised: var(--bg-raised);
+  --color-label: var(--label);
+  --color-label-2: var(--label-2);
+  --color-label-3: var(--label-3);
+  --color-label-4: var(--label-4);
+  --color-fill: var(--fill);
+  --color-fill-2: var(--fill-2);
+  --color-fill-3: var(--fill-3);
+  --color-fill-4: var(--fill-4);
+  --color-separator: var(--separator);
+  --color-accent: var(--accent);
+  --color-accent-solid: var(--accent-solid);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-sys-red: var(--red);
+  --color-sys-red-solid: var(--red-solid);
+  --color-sys-orange: var(--orange);
+  --color-sys-yellow: var(--yellow);
+  --color-sys-green: var(--green);
+  --color-sys-teal: var(--teal);
+  --color-sys-blue: var(--blue);
+  --color-sys-pink: var(--pink);
+  --color-sys-gray: var(--gray);
+
+  --text-large-title: 2rem;
+  --text-large-title--line-height: 2.5rem;
+  --text-large-title--letter-spacing: -0.024em;
+  --text-large-title--font-weight: 700;
+  --text-title1: 1.625rem;
+  --text-title1--line-height: 2rem;
+  --text-title1--letter-spacing: -0.021em;
+  --text-title1--font-weight: 700;
+  --text-title2: 1.3125rem;
+  --text-title2--line-height: 1.625rem;
+  --text-title2--letter-spacing: -0.018em;
+  --text-title2--font-weight: 700;
+  --text-title3: 1.125rem;
+  --text-title3--line-height: 1.5rem;
+  --text-title3--letter-spacing: -0.014em;
+  --text-title3--font-weight: 600;
+  --text-headline: 1rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--letter-spacing: -0.011em;
+  --text-headline--font-weight: 600;
+  --text-body: 1rem;
+  --text-body--line-height: 1.375rem;
+  --text-body--letter-spacing: -0.011em;
+  --text-callout: 0.9375rem;
+  --text-callout--line-height: 1.25rem;
+  --text-callout--letter-spacing: -0.009em;
+  --text-subhead: 0.875rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-subhead--letter-spacing: -0.006em;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+  --text-footnote--letter-spacing: -0.003em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0em;
+  --text-caption2: 0.6875rem;
+  --text-caption2--line-height: 0.8125rem;
+  --text-caption2--letter-spacing: 0.006em;
+
+  --radius-control: var(--r-control);
+  --radius-card: var(--r-card);
+  --radius-sheet: var(--r-sheet);
+  --radius-button: var(--r-button);
+  --radius-field: var(--r-field);
+
+  --ease-smooth: var(--ease-out-soft);
+}

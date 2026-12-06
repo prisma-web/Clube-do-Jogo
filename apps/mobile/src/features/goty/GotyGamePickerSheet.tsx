@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { GotyPersonalCategory, GotySearchGameResult } from '@clube-do-jogo/domain';
+import { GameInfoButton } from '@/components/GameCoverImage';
+import { SheetFlatList } from '@/components/Sheet';
+import { formatAverageRating, type GotyPersonalCategory, type GotySearchGameResult } from '@clube-do-jogo/domain';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useRatingScale } from '@/hooks/use-rating-scale';
 import { useGotyGameSearch } from '@/state/goty-queries';
+import { isUuid } from './goty-logic';
 import { gotyColors, gotyShared } from './goty-theme';
 import { GotyPosterArt } from './GotyPosterArt';
 import { GotyPill, GotySheet } from './GotyUi';
@@ -20,6 +24,7 @@ export function GotyGamePickerSheet({
   onSelect: (game: GotySearchGameResult) => Promise<boolean>;
 }) {
   const open = Boolean(category);
+  const [scale] = useRatingScale();
   const [draftQuery, setDraftQuery] = useState('');
   const [includeAllYears, setIncludeAllYears] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -53,7 +58,7 @@ export function GotyGamePickerSheet({
       onClose={close}
       title={category ? `Escolher jogo · ${category.name}` : 'Escolher jogo de 2026'}
       description={category?.description}
-      avoidKeyboard
+     
       fullHeight
     >
       <View style={styles.controls}>
@@ -65,7 +70,6 @@ export function GotyGamePickerSheet({
             placeholder="Buscar jogos de 2026 (ex: GTA VI, Cairn…)"
             placeholderTextColor="#8d8267"
             style={styles.searchInput}
-            autoFocus
             autoCorrect={false}
             returnKeyType="search"
             accessibilityLabel="Buscar jogos lançados em 2026"
@@ -103,14 +107,14 @@ export function GotyGamePickerSheet({
         </View>
       ) : results.length === 0 ? (
         <View style={styles.center}>
-          <Ionicons name="sparkles" size={24} color="#c4a657" />
+          <Ionicons name="search" size={24} color="#c4a657" />
           <Text style={styles.emptyTitle}>Nenhum lançamento comercial de 2026 encontrado</Text>
           <Text style={styles.centerText}>
             Tente outro título ou ative “Incluir outros anos” se a data comercial do jogo ainda não estiver catalogada na IGDB.
           </Text>
         </View>
       ) : (
-        <FlatList
+        <SheetFlatList
           data={results}
           keyExtractor={game => `${game.id}:${game.igdb_id ?? ''}`}
           keyboardShouldPersistTaps="handled"
@@ -119,38 +123,42 @@ export function GotyGamePickerSheet({
             const isCurrent = selectedTitle?.toLowerCase() === game.title.toLowerCase();
             const isSaving = savingId === game.id;
             const meta = [...(game.genres || []).slice(0, 2), ...(game.platforms || []).slice(0, 2)].join(' · ');
+            const inCatalog = isUuid(game.id);
             return (
-              <Pressable
-                onPress={() => void handleChoose(game)}
-                disabled={Boolean(savingId)}
-                accessibilityRole="button"
-                accessibilityLabel={`Escolher ${game.title}${isCurrent ? ', escolha atual' : ''}`}
-                style={({ pressed }) => [styles.result, isCurrent && styles.resultCurrent, Boolean(savingId) && !isSaving && gotyShared.disabled, pressed && gotyShared.pressed]}
-              >
-                <GotyPosterArt title={game.title} imageUrl={game.image_url} compact style={styles.resultPoster} />
-                <View style={styles.flex1}>
-                  <View style={styles.resultTop}>
-                    <Text style={styles.resultTitle} numberOfLines={2}>{game.title}</Text>
-                    {isSaving ? (
-                      <ActivityIndicator size="small" color={gotyColors.goldStrong} />
-                    ) : isCurrent ? (
-                      <View style={styles.currentBadge}>
-                        <Ionicons name="checkmark" size={12} color={gotyColors.onGold} />
-                      </View>
-                    ) : null}
+              <View>
+                <Pressable
+                  onPress={() => void handleChoose(game)}
+                  disabled={Boolean(savingId)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Escolher ${game.title}${isCurrent ? ', escolha atual' : ''}`}
+                  style={({ pressed }) => [styles.result, inCatalog && styles.resultWithInfo, isCurrent && styles.resultCurrent, Boolean(savingId) && !isSaving && gotyShared.disabled, pressed && gotyShared.pressed]}
+                >
+                  <GotyPosterArt title={game.title} imageUrl={game.image_url} compact style={styles.resultPoster} />
+                  <View style={styles.flex1}>
+                    <View style={styles.resultTop}>
+                      <Text style={styles.resultTitle} numberOfLines={2}>{game.title}</Text>
+                      {isSaving ? (
+                        <ActivityIndicator size="small" color={gotyColors.goldStrong} />
+                      ) : isCurrent ? (
+                        <View style={styles.currentBadge}>
+                          <Ionicons name="checkmark" size={12} color={gotyColors.onGold} />
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.resultTags}>
+                      <GotyPill tone={game.is_eligible_2026 ? 'gold' : 'muted'} label={game.eligibility_label} />
+                      {game.average_rating != null ? (
+                        <View style={styles.rating}>
+                          <Ionicons name="star" size={10} color={gotyColors.goldStrong} />
+                          <Text style={styles.ratingText}>{formatAverageRating(game.average_rating / 10, scale)}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    {meta ? <Text style={styles.resultMeta} numberOfLines={1}>{meta}</Text> : null}
                   </View>
-                  <View style={styles.resultTags}>
-                    <GotyPill tone={game.is_eligible_2026 ? 'gold' : 'muted'} label={game.eligibility_label} />
-                    {game.average_rating != null ? (
-                      <View style={styles.rating}>
-                        <Ionicons name="star" size={10} color={gotyColors.goldStrong} />
-                        <Text style={styles.ratingText}>{game.average_rating}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  {meta ? <Text style={styles.resultMeta} numberOfLines={1}>{meta}</Text> : null}
-                </View>
-              </Pressable>
+                </Pressable>
+                {inCatalog ? <GameInfoButton game={game} color={gotyColors.goldText} style={styles.resultInfo} /> : null}
+              </View>
             );
           }}
         />
@@ -209,6 +217,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#121118',
     padding: 10,
   },
+  resultWithInfo: { paddingRight: 44 },
+  resultInfo: { position: 'absolute', right: 0, bottom: 0 },
   resultCurrent: { borderColor: gotyColors.goldBorderStrong, backgroundColor: '#181620' },
   resultPoster: { width: 56, height: 78, borderRadius: 10, borderWidth: 1, borderColor: gotyColors.hairline },
   resultTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },

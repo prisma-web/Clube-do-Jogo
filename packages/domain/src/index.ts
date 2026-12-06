@@ -1,11 +1,21 @@
 export * from './types';
 export * from './ranking';
+export * from './ranking-view';
 export * from './progress';
 export * from './dates';
 export * from './ratings';
 export * from './library';
+export * from './shelf-filters';
 export * from './demo';
 export * from './game-cover';
+export * from './game-facts';
+export * from './cycle-name';
+export * from './cover-tone';
+export * from './contrast';
+export * from './backdrop-tones';
+export * from './backdrop-layout';
+export * from './cover-framing';
+export * from './reorder';
 export * from './game-description';
 export * from './avatar';
 export * from './product-updates';
@@ -18,27 +28,31 @@ export * from './retrospective-demo';
 export * from './month-closing';
 export * from './badges';
 export * from './badges-demo';
-export { DEFAULT_THEME, getSelectableThemes, isThemeId, themes, THEME_STORAGE_KEY } from './themes';
+export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, REWARD_THEME_IDS, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
-export { renderThemeShapeCss, themeShapes } from './theme-shapes';
-export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';
-export {
-  formatThemeColor,
-  parseThemeColor,
-  resolveThemePalette,
-  sharedThemeColor,
-  themeColorTokens,
-  themePaletteSource,
-  webThemeColorProperty,
-} from './theme-palettes';
-export type {
-  PlatformThemeColor,
-  ThemeColorPlatform,
-  ThemeColorToken,
-  ThemeColorValue,
-  ThemePaletteId,
-  ThemePaletteSource,
-  ThemeRgba,
-} from './theme-palettes';
+export { themeShapes } from './theme-shapes';
+export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorOutline, ThemeDecorRim, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';
 export { isRewardEligibility, themeIdFromReward, unlockedThemeIds } from './rewards';
 export type { RewardEligibility } from './rewards';
+export * from './invites';
+export * from './meetings';
+export * from './mentions';
+export * from './notifications';
+export * from './diary';
+export * from './explore';
+export * from './follow';
+export * from './log-platform';
+export * from './stable-errors';
+export * from './diary-view';
+export * from './registros';
+export * from './profile-genres';
+export * from './profile-view';
+export * from './club-view';
+export * from './vote-privacy';
+export * from './quick-voting';
+export * from './quick-voting-card';
+export * from './vote-reason';
+export * from './swipe-dismiss';
+export * from './voting-progress';
+export * from './id-set';
+export * from './vote-ledger';
