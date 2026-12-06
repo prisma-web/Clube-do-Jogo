@@ -81,7 +81,7 @@ function ClubPage() {
   const { hidden, isLoading: privacyLoading } = useVotePrivacy();
   const leaders = useMemo(() => {
     const items = ranking.data ?? [];
-    if (hidden) return (rankingGroups(items, 'ranking', '', { secret: true })[0]?.items ?? []).slice(0, 3).map(item => ({ ...item, rank: 0 }));
+    if (hidden) return rankingGroups(items, 'recent').flatMap(group => group.items).slice(0, 3).map(item => ({ ...item, rank: 0 }));
     const placements = rankingPlacements(items);
     return items.slice(0, 3).map(item => ({ ...item, rank: placements.get(item.game.id)! }));
   }, [hidden, ranking.data]);

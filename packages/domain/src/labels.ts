@@ -345,8 +345,6 @@ export const secretVotingLabels = {
   revealedTitle: 'Votos revelados',
   revealedMessage: 'Os votos estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
   hiddenVotes: 'Votos secretos',
-  alphabeticalView: 'A–Z',
-  listTitle: 'Jogos na votação',
   reveal: 'Revelar votos',
   hide: 'Esconder e destrancar',
   revealConfirmTitle: 'Revelar os votos?',

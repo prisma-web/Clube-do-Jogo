@@ -32,6 +32,8 @@ import {
   allVoted,
   emptyChoiceProfiles,
   rankingGroups,
+  rankingViewsFor,
+  shownRankingView,
   rankingPointsUnit,
   secretVotingLabels,
   voteChoices,
@@ -48,8 +50,6 @@ const rankingViews: Array<{ value: RankingView; label: string; icon: keyof typeo
   { value: 'ranking', label: 'Ranking atual', icon: 'reorder-four-outline' },
   { value: 'recent', label: 'Adicionados recentemente', icon: 'calendar-outline' },
 ];
-
-const RANKING_VIEWS = rankingViews.map(({ value }) => value);
 
 const rankingFormula = getRankingFormula();
 
@@ -140,10 +140,12 @@ function RankingContent() {
     }
   }
 
+  const views = rankingViewsFor({ hidden, locked });
+  const shownView = shownRankingView(rankingView, views);
   const groupsByView = useMemo<Record<RankingView, RankingGroup[]>>(() => ({
-    ranking: rankingGroups(ranking, 'ranking', rankingSearch, { secret: hidden }),
-    recent: rankingGroups(ranking, 'recent', rankingSearch, { secret: hidden }),
-  }), [hidden, ranking, rankingSearch]);
+    ranking: rankingGroups(ranking, 'ranking', rankingSearch),
+    recent: rankingGroups(ranking, 'recent', rankingSearch),
+  }), [ranking, rankingSearch]);
 
   function changeSearch(value: string) {
     setRankingSearch(value);
@@ -404,21 +406,23 @@ function RankingContent() {
                   accessibilityLabel="Buscar no ranking"
                 />
               </View>
-              <View style={styles.chipsRow}>
-                {rankingViews.map(item => (
-                  <Chip
-                    key={item.value}
-                    label={hidden && item.value === 'ranking' ? secretVotingLabels.alphabeticalView : item.label}
-                    icon={item.icon}
-                    selected={rankingView === item.value}
-                    onPress={() => changeView(item.value)}
-                  />
-                ))}
-              </View>
+              {views.length > 1 ? (
+                <View style={styles.chipsRow}>
+                  {rankingViews.map(item => (
+                    <Chip
+                      key={item.value}
+                      label={item.label}
+                      icon={item.icon}
+                      selected={shownView === item.value}
+                      onPress={() => changeView(item.value)}
+                    />
+                  ))}
+                </View>
+              ) : null}
             </>
           ) : null}
         </View>
-        <SwipePanels fill tabs={showFilters ? RANKING_VIEWS : [rankingView]} value={rankingView} onChange={changeView}>
+        <SwipePanels fill tabs={showFilters ? views : [shownView]} value={shownView} onChange={changeView}>
           {renderView}
         </SwipePanels>
 
