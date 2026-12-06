@@ -27,6 +27,8 @@ import {
   allVoted,
   pendingVotesMessage,
   rankingGroups,
+  rankingViewsFor,
+  shownRankingView,
   rankingPointsUnit,
   secretVotingLabels,
   takeRankingGroups,
@@ -325,10 +327,10 @@ export function VotingTab() {
   const voteDialog = useUrlDialog("vote-game");
   const progress = votingProgress(ranking);
   const filterUnvoted = onlyUnvoted && !isHistorical;
-  const groups = useMemo(() => {
-    const all = rankingGroups(ranking, rankingView, rankingSearch, { secret: secretHidden });
-    return filterUnvoted ? unvotedGroups(all) : all;
-  }, [filterUnvoted, ranking, rankingSearch, rankingView, secretHidden]);
+  const views = rankingViewsFor({ hidden: secretHidden, locked });
+  const shownView = shownRankingView(rankingView, views);
+  const allGroups = rankingGroups(ranking, shownView, rankingSearch);
+  const groups = filterUnvoted ? unvotedGroups(allGroups) : allGroups;
   const visibleGroups = takeRankingGroups(groups, limit);
   const lastVote = useRef<{ gameId: string; choice: VoteChoice } | null>(null);
   useEffect(() => {
@@ -661,19 +663,21 @@ export function VotingTab() {
             value={rankingSearch}
             onValueChange={(value) => setListParams({ busca: value || null })}
           />
-          <Segmented
-            label="Ordem da lista"
-            value={rankingView}
-            onChange={(value) => {
-              setRankingView(value);
-              setListParams({});
-            }}
-            options={[
-              { value: "ranking", label: secretHidden ? secretVotingLabels.alphabeticalView : "Ranking" },
-              { value: "recent", label: "Recém-adicionados" },
-            ]}
-            className="flex w-full"
-          />
+          {views.length > 1 && (
+            <Segmented
+              label="Ordem da lista"
+              value={shownView}
+              onChange={(value) => {
+                setRankingView(value);
+                setListParams({});
+              }}
+              options={[
+                { value: "ranking", label: "Ranking" },
+                { value: "recent", label: "Recém-adicionados" },
+              ]}
+              className="flex w-full"
+            />
+          )}
           {onBallot && (
             <div className="flex items-center justify-between gap-2">
               <Chip
@@ -744,7 +748,7 @@ export function VotingTab() {
                 className={cn("space-y-6 transition-opacity duration-200", stale && "pointer-events-none opacity-50")}
               >
                 {visibleGroups.map((group) => (
-                  <section key={`${rankingView}-${group.key}`} className={cn("min-w-0", group.placement !== null && GROUP_LAYOUT)}>
+                  <section key={`${shownView}-${group.key}`} className={cn("min-w-0", group.placement !== null && GROUP_LAYOUT)}>
                     <GroupHeader group={group} />
                     <ul className="card divide-y divide-separator overflow-hidden">
                       {group.items.map((item) => (

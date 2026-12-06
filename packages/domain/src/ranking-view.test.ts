@@ -8,6 +8,8 @@ import {
   rankingGroups,
   rankingPlacements,
   rankingPointsUnit,
+  rankingViewsFor,
+  shownRankingView,
   startsPlacement,
   takeRankingGroups,
 } from './ranking-view';
@@ -164,18 +166,11 @@ test('startsPlacement marks only the first row of each tie', () => {
   assert.deepEqual(rows.map((_, index) => startsPlacement(rows, index)), [true, false, true, true, false]);
 });
 
-test('a secret ballot lists the games A–Z in one group, with no placement or points', () => {
-  const items = [
-    makeItem({ id: 'z', title: 'Zelda', totalPoints: 5 }),
-    makeItem({ id: 'a', title: 'Ábzu', totalPoints: 0 }),
-    makeItem({ id: 'c', title: 'celeste', totalPoints: 9 }),
-  ];
-  const groups = rankingGroups(items, 'ranking', '', { secret: true });
-  assert.equal(groups.length, 1);
-  assert.deepEqual(groups[0].items.map(item => item.game.id), ['a', 'c', 'z']);
-  assert.equal(groups[0].placement, null);
-  assert.equal(groups[0].points, null);
-  assert.equal(groups[0].label, 'Jogos na votação');
-  assert.deepEqual(rankingGroups([], 'ranking', '', { secret: true }), []);
-  assert.equal(rankingGroups(items, 'recent', '', { secret: true })[0].placement, null);
+test('a secret ballot has one list: newest first while hidden, the ranking once revealed', () => {
+  assert.deepEqual(rankingViewsFor({ hidden: true, locked: false }), ['recent']);
+  assert.deepEqual(rankingViewsFor({ hidden: false, locked: true }), ['ranking']);
+  assert.deepEqual(rankingViewsFor({ hidden: false, locked: false }), ['ranking', 'recent']);
+  assert.equal(shownRankingView('ranking', ['recent']), 'recent');
+  assert.equal(shownRankingView('recent', ['ranking']), 'ranking');
+  assert.equal(shownRankingView('recent', ['ranking', 'recent']), 'recent');
 });
