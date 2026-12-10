@@ -86,6 +86,7 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
   const [showRating, setShowRating] = useState(true);
   const [busy, setBusy] = useState(false);
   const card = useRef<Card>(null);
+  const lastCapture = useRef<string | null>(null);
   const activeSubject = personal ? subject : 'club';
   const model = useMemo(() => buildRetrospectivePassportModel(data, personal, activeSubject, showRating, scale), [activeSubject, data, personal, scale, showRating]);
 
@@ -97,13 +98,11 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
 
   async function shareImage() {
     if (!(await Sharing.isAvailableAsync())) return false;
+    if (lastCapture.current) releaseCapture(lastCapture.current);
     const uri = await captureCard(card, model.fileName).catch(() => null);
+    lastCapture.current = uri;
     if (!uri) return false;
-    try {
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: retrospectiveCopy.passportTitle(data.year) });
-    } finally {
-      releaseCapture(uri);
-    }
+    await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: retrospectiveCopy.passportTitle(data.year) });
     return true;
   }
 
