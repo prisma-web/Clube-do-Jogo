@@ -172,7 +172,7 @@ export function createSnapshotReader(directory: string) {
     if (
       value.schema !== 1 ||
       !Array.isArray(value.games) ||
-      value.games.length > 10000 ||
+      value.games.length > 50000 ||
       !value.stats ||
       typeof value.stats !== "object" ||
       value.games.some(
