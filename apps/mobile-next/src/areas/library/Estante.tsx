@@ -9,7 +9,6 @@ import { Icon, Text, type IconName } from '@/ui/base';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { ListTitle, SectionHeader } from '@/ui/list';
 import { Poster } from '@/ui/media';
-import { Screen } from '@/ui/screen';
 
 const badgeTone: Readonly<Record<ClubBadgeKind, string>> = { finish_streak: 'bg-sys-green', first_finisher: 'bg-sys-yellow', comment_of_month: 'bg-sys-blue' };
 const badgeIcon: Readonly<Record<ClubBadgeKind, IconName>> = { finish_streak: 'flame', first_finisher: 'flag', comment_of_month: 'message-circle' };
@@ -89,15 +88,5 @@ export function ClubShelfGames() {
         <GameCollection entries={games} signedIn={!!userId || isDemo} />
       </View>
     </View>
-  );
-}
-
-export function EstantePage() {
-  const { userId, club } = useApp();
-  return (
-    <Screen title={monthClosingLabels.shelf} subtitle={club?.name} back="/clube">
-      <ClubShelfGames />
-      {userId ? <BadgeShelf userId={userId} own /> : null}
-    </Screen>
   );
 }

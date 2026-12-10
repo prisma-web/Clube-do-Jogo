@@ -1,5 +1,6 @@
-import { EstantePage } from '@/areas/library/Estante';
+import { Redirect, type Href } from 'expo-router';
+import { resolvePath } from '@/lib/nav';
 
 export default function EstanteRoute() {
-  return <EstantePage />;
+  return <Redirect href={resolvePath('/estante') as Href} />;
 }

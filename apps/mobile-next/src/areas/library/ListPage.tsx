@@ -156,25 +156,23 @@ function Detail({ detail }: { detail: ListDetail }) {
         {list.description ? <Text className="mt-3 text-callout text-label-2">{list.description}</Text> : null}
       </View>
 
-      <View className="min-h-11 flex-row items-center gap-2">
-        {editMode ? (
-          <Button title={listLabels.reorderDone} onPress={() => setOrdering(false)} />
-        ) : own ? (
-          <>
-            <Button variant="tinted" icon="plus" title={listLabels.addGame} onPress={() => setAdding(true)} />
-            {items.length > 0 ? <Button variant="gray" title={listLabels.reorder} onPress={() => setOrdering(true)} /> : null}
-          </>
-        ) : (
-          <>
-            {owner ? <FollowButton userId={owner.id} name={owner.name} /> : null}
-            {list.visibility === 'public' ? <Button variant="gray" icon="share-2" title={listLabels.share} onPress={() => void share()} /> : null}
-          </>
-        )}
-        {!editMode && items.length > 0 ? (
-          <View className="ml-auto">
-            <GameDisplayMenu />
-          </View>
-        ) : null}
+      <View className="min-h-11 flex-row items-start gap-2">
+        <View className="min-w-0 flex-1 flex-row flex-wrap gap-2">
+          {editMode ? (
+            <Button title={listLabels.reorderDone} onPress={() => setOrdering(false)} />
+          ) : own ? (
+            <>
+              <Button variant="tinted" icon="plus" title={listLabels.addGame} onPress={() => setAdding(true)} />
+              {items.length > 0 ? <Button variant="gray" title={listLabels.reorder} onPress={() => setOrdering(true)} /> : null}
+            </>
+          ) : (
+            <>
+              {owner ? <FollowButton userId={owner.id} name={owner.name} /> : null}
+              {list.visibility === 'public' ? <Button variant="gray" icon="share-2" title={listLabels.share} onPress={() => void share()} /> : null}
+            </>
+          )}
+        </View>
+        {!editMode && items.length > 0 ? <GameDisplayMenu /> : null}
       </View>
 
       {items.length > 0 ? (
