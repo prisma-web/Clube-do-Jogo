@@ -86,7 +86,7 @@ function Steps({ digest, onFinish }: { digest: ProductUpdateDigest; onFinish: ()
     setStepIndex(next);
   };
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       <View className="min-h-14 flex-row items-center gap-3 pl-4 pr-3" style={{ paddingTop: top + 4, paddingBottom: 4 }}>
         <View className="min-w-0 flex-1">
           <Text accessibilityRole="header" numberOfLines={1} className="text-headline text-label">
@@ -148,7 +148,7 @@ export function ProductUpdatesPage() {
   useEffect(() => () => seen.current(), []);
   if (!digest)
     return (
-      <View className="flex-1 bg-bg">
+      <View className="flex-1">
         <TopBar back="/conta" title="Novidades" />
         <EmptyState icon="sparkles" title="Sem novidades por enquanto" message="As novidades de cada versão do app aparecem aqui." />
       </View>
