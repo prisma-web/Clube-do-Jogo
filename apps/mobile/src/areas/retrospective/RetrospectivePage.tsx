@@ -301,7 +301,6 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
           title={retrospectiveCopy.title(data.year)}
           subtitle={retrospectiveSubtitle(view, personal)}
           back="/inicio"
-          switcher="segmented"
           label={retrospectiveCopy.modesLabel}
           tabs={tabs}
           value={view}
