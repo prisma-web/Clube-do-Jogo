@@ -15,12 +15,16 @@ import {
   voteReasonLabel,
   type RatingDetails,
   type RatingScale,
-  type RetrospectiveHighlight,
   type RetrospectivePersonalSummary,
   type RetrospectiveScope,
   type RetrospectiveStage,
   type RetrospectiveYearData,
   type VoteChoice,
+  retrospectiveComparisonMember,
+  formatRetrospectiveCount,
+  retrospectiveMemberName,
+  type ResolvedRetrospectiveComparison,
+  retrospectiveHighlightText,
 } from '@clube-do-jogo/domain';
 import { GameInfoLink } from '@/components/game/game-info-link';
 import { Avatar } from '@/components/ui/avatar';
@@ -30,14 +34,14 @@ import { gameHref } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { CompareSection } from './retrospective-compare';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
-import { AnimatedBar, comparisonMember, CoverImage, formatCount, memberName, MemberPicker, SectionTitle, type ResolvedComparison } from './retrospective-shared';
+import { AnimatedBar, CoverImage, MemberPicker, SectionTitle } from './retrospective-shared';
 
 interface RetrospectiveDetailPanelProps {
   data: RetrospectiveYearData;
   stage: RetrospectiveStage | null;
   scope: RetrospectiveScope;
   personal: RetrospectivePersonalSummary | null;
-  comparison: ResolvedComparison;
+  comparison: ResolvedRetrospectiveComparison;
   scale: RatingScale;
   onSelectStage: (month: string | null) => void;
   onSelectMember: (id: string) => void;
@@ -50,21 +54,6 @@ const voteBarClass: Record<VoteChoice, string> = {
   neutral: 'bg-sys-gray',
   would_not_play: 'bg-sys-red',
 };
-
-function highlightText(highlight: RetrospectiveHighlight, stage: RetrospectiveStage | undefined, scale: RatingScale) {
-  if (!stage) return { value: highlight.valueLabel, detail: highlight.detail };
-  if (highlight.kind === 'top_rated' && stage.averageRating !== null) {
-    return { value: formatAverageRating(stage.averageRating, scale), detail: highlight.detail };
-  }
-  if (highlight.kind === 'most_divisive' && stage.ratingStdDev !== null) {
-    const ratings = stage.members.flatMap(member => member.rating === null ? [] : [member.rating]);
-    return {
-      value: `±${formatAverageRating(stage.ratingStdDev, scale)}`,
-      detail: ratings.length ? `Notas de ${formatRating(Math.min(...ratings), scale)} a ${formatRating(Math.max(...ratings), scale)}` : highlight.detail,
-    };
-  }
-  return { value: highlight.valueLabel, detail: highlight.detail };
-}
 
 function Card({ children, className }: { children: React.ReactNode; className?: string }) {
   return <section className={cn('card p-4 sm:p-5', className)}>{children}</section>;
@@ -95,7 +84,7 @@ function HighlightsSection({ data, scale, onSelectStage }: { data: Retrospective
       <SectionTitle>Destaques do ano</SectionTitle>
       <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2 xl:grid-cols-1">
         {data.highlights.map(highlight => {
-          const text = highlightText(highlight, stagesByMonth.get(highlight.month), scale);
+          const text = retrospectiveHighlightText(highlight, stagesByMonth.get(highlight.month), scale);
           return (
             <div key={highlight.kind} className="-mx-2 flex min-w-0 items-center gap-1">
               <button type="button" onClick={() => onSelectStage(highlight.month)} className="flex min-w-0 flex-1 items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-fill-4">
@@ -145,10 +134,10 @@ function ClubOverview({ data, scale, onSelectStage }: { data: RetrospectiveYearD
       <Card>
         <SectionTitle>Créditos do ano</SectionTitle>
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <StatTile label="Zeradas" value={formatCount(data.totalFinishes)} />
-          <StatTile label="Horas estimadas" value={`${formatCount(data.totalEstimatedHours)} h`} />
-          <StatTile label="Comentários" value={formatCount(data.totalComments)} />
-          <StatTile label="Reações" value={formatCount(data.totalReactions)} />
+          <StatTile label="Zeradas" value={formatRetrospectiveCount(data.totalFinishes)} />
+          <StatTile label="Horas estimadas" value={`${formatRetrospectiveCount(data.totalEstimatedHours)} h`} />
+          <StatTile label="Comentários" value={formatRetrospectiveCount(data.totalComments)} />
+          <StatTile label="Reações" value={formatRetrospectiveCount(data.totalReactions)} />
         </div>
       </Card>
     </div>
@@ -157,15 +146,15 @@ function ClubOverview({ data, scale, onSelectStage }: { data: RetrospectiveYearD
 
 function PrivateSection({ personal }: { personal: RetrospectivePersonalSummary }) {
   if (!personal.isSelf) {
-    return <Card><SectionTitle>Diário e recompensas</SectionTitle><PrivateNotice name={memberName(personal.profile)} /></Card>;
+    return <Card><SectionTitle>Diário e recompensas</SectionTitle><PrivateNotice name={retrospectiveMemberName(personal.profile)} /></Card>;
   }
   const rewards = personal.privateRewardsUnlocked ?? [];
   return (
     <Card>
       <div className="flex items-baseline justify-between gap-2"><SectionTitle>Diário e recompensas</SectionTitle><SelfOnlyBadge /></div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-        <StatTile label="Anotações" value={formatCount(personal.privateNotesCount ?? 0)} />
-        <StatTile label="Recompensas" value={formatCount(rewards.length)} />
+        <StatTile label="Anotações" value={formatRetrospectiveCount(personal.privateNotesCount ?? 0)} />
+        <StatTile label="Recompensas" value={formatRetrospectiveCount(rewards.length)} />
       </div>
       {rewards.length > 0 && (
         <p className="mt-3 text-subhead text-label-2">{rewards.map(reward => reward.name).join(', ')}</p>
@@ -174,7 +163,7 @@ function PrivateSection({ personal }: { personal: RetrospectivePersonalSummary }
   );
 }
 
-function PersonalOverview({ data, personal, comparison, scale, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (param: string | null) => void }) {
+function PersonalOverview({ data, personal, comparison, scale, onSelectStage, onSelectMember, onSelectCompare }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary; comparison: ResolvedRetrospectiveComparison; scale: RatingScale; onSelectStage: (month: string) => void; onSelectMember: (id: string) => void; onSelectCompare: (param: string | null) => void }) {
   const outlier = personal.biggestOutlier;
   return (
     <div className="space-y-4">
@@ -188,7 +177,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <StatTile label="Finalizados" value={`${personal.finishedCount}/${personal.totalCycles}`} />
           <StatTile label="Maior sequência" value={`${personal.longestStreak} ${personal.longestStreak === 1 ? 'ciclo' : 'ciclos'}`} />
-          <StatTile label="Horas estimadas" value={`${formatCount(personal.estimatedHours)} h`} />
+          <StatTile label="Horas estimadas" value={`${formatRetrospectiveCount(personal.estimatedHours)} h`} />
           <StatTile label="Nota média" value={personal.averageRating === null ? '–' : formatAverageRating(personal.averageRating, scale)} />
         </div>
         {personal.gotyPersonalPicks.length > 0 && (
@@ -237,12 +226,12 @@ function VoteBlock({ stage }: { stage: RetrospectiveStage }) {
     <Card>
       <SectionTitle>Como chegou aqui</SectionTitle>
       {stage.voteEra === 'legacy' ? (
-        <p className="text-subhead font-semibold text-label"><strong className="text-title2 font-semibold tabular text-accent-text">{formatCount(stage.voteCounts.would_play || stage.voteTotal)}</strong> {(stage.voteCounts.would_play || stage.voteTotal) === 1 ? 'voto' : 'votos'} de apoio</p>
+        <p className="text-subhead font-semibold text-label"><strong className="text-title2 font-semibold tabular text-accent-text">{formatRetrospectiveCount(stage.voteCounts.would_play || stage.voteTotal)}</strong> {(stage.voteCounts.would_play || stage.voteTotal) === 1 ? 'voto' : 'votos'} de apoio</p>
       ) : (
         <ul className="space-y-2">
           {choices.map((choice, index) => (
             <li key={choice}>
-              <span className="flex items-baseline justify-between text-footnote font-semibold"><span className="text-label">{voteChoiceLabels[choice]}</span><span className="tabular text-label-2">{formatCount(stage.voteCounts[choice])}</span></span>
+              <span className="flex items-baseline justify-between text-footnote font-semibold"><span className="text-label">{voteChoiceLabels[choice]}</span><span className="tabular text-label-2">{formatRetrospectiveCount(stage.voteCounts[choice])}</span></span>
               <AnimatedBar percent={(stage.voteCounts[choice] / total) * 100} className={voteBarClass[choice]} index={index} />
             </li>
           ))}
@@ -265,9 +254,9 @@ function PlayersBlock({ stage, scale, onOpenMember }: { stage: RetrospectiveStag
         <ul className="flex flex-wrap gap-x-5">
           {players.map(member => (
             <li key={member.profile.id}>
-              <button type="button" onClick={() => onOpenMember(member.profile.id)} title={`Ver a jornada de ${memberName(member.profile)}`} className="inline-flex min-h-11 items-center gap-2 rounded-button text-subhead transition-colors hover:text-accent-text">
+              <button type="button" onClick={() => onOpenMember(member.profile.id)} title={`Ver a jornada de ${retrospectiveMemberName(member.profile)}`} className="inline-flex min-h-11 items-center gap-2 rounded-button text-subhead transition-colors hover:text-accent-text">
               <Avatar src={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} className="size-7 text-[9px]" />
-              <span className="max-w-24 truncate">{memberName(member.profile)}</span>
+              <span className="max-w-24 truncate">{retrospectiveMemberName(member.profile)}</span>
               {member.status === 'finished' ? <CheckCircle2 aria-label="Finalizou" className="size-3.5 tone-positive tone-text" /> : <span className="text-footnote text-label-2">{progressStatusLabels.started}</span>}
               {member.rating !== null && <span className="inline-flex items-center gap-0.5 tabular text-label-2"><Star className="rating-star size-3 fill-current" />{formatRating(member.rating, scale)}</span>}
               {member.favorite && <Heart aria-label="Favorito" className="size-3 fill-current text-sys-pink" />}
@@ -320,8 +309,8 @@ function TimelineBlock({ stage }: { stage: RetrospectiveStage }) {
     <Card>
       <SectionTitle>Discussão e recompensa</SectionTitle>
       <div className="grid grid-cols-3 gap-2.5">
-        <StatTile label="Comentários" value={formatCount(stage.commentsCount)} />
-        <StatTile label="Reações" value={formatCount(stage.reactionsCount)} />
+        <StatTile label="Comentários" value={formatRetrospectiveCount(stage.commentsCount)} />
+        <StatTile label="Reações" value={formatRetrospectiveCount(stage.reactionsCount)} />
         <StatTile label="Mais usada" value={stage.topReaction ? `${stage.topReaction.emoji} ${stage.topReaction.count}` : '–'} />
       </div>
       {stage.reward && (
@@ -334,11 +323,11 @@ function TimelineBlock({ stage }: { stage: RetrospectiveStage }) {
   );
 }
 
-function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; comparison: ResolvedComparison; scale: RatingScale }) {
-  const compare = comparisonMember(comparison);
+function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: RetrospectiveStage; personal: RetrospectivePersonalSummary; comparison: ResolvedRetrospectiveComparison; scale: RatingScale }) {
+  const compare = retrospectiveComparisonMember(comparison);
   const mine = personal.stages.find(item => item.month === stage.month);
   const theirs = compare?.stages.find(item => item.month === stage.month) ?? null;
-  const name = memberName(personal.profile);
+  const name = retrospectiveMemberName(personal.profile);
   return (
     <Card>
       <div className="mb-3 flex items-center gap-2.5">
@@ -351,15 +340,15 @@ function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: Ret
         {mine?.clubAverageRating != null && <div><dt>Nota do clube</dt><dd className="tabular">{formatAverageRating(mine.clubAverageRating, scale)}</dd></div>}
         <div><dt>Voto</dt><dd>{mine?.myVote ? voteChoiceLabels[mine.myVote] : 'Sem voto registrado'}{mine?.myVote === 'would_not_play' && <span className="text-label-2"> · {voteReasonLabel(mine.myVoteReason)}</span>}</dd></div>
         {comparison.kind === 'club' && <div><dt>Clube</dt><dd className="tabular">{stage.finishersCount} de {stage.memberCount} zeraram</dd></div>}
-        {compare && <div><dt className="truncate">{memberName(compare.profile)}</dt><dd className="tabular">{progressStatusLabels[theirs?.status ?? 'not_started']} · {theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</dd></div>}
-        {personal.isSelf && <div><dt className="flex items-center gap-2">Anotações <SelfOnlyBadge /></dt><dd className="tabular">{formatCount(mine?.notesCount ?? 0)}</dd></div>}
+        {compare && <div><dt className="truncate">{retrospectiveMemberName(compare.profile)}</dt><dd className="tabular">{progressStatusLabels[theirs?.status ?? 'not_started']} · {theirs?.rating == null ? '–' : formatRating(theirs.rating, scale)}</dd></div>}
+        {personal.isSelf && <div><dt className="flex items-center gap-2">Anotações <SelfOnlyBadge /></dt><dd className="tabular">{formatRetrospectiveCount(mine?.notesCount ?? 0)}</dd></div>}
       </dl>
       {!personal.isSelf && <div className="mt-3"><PrivateNotice name={name} /></div>}
     </Card>
   );
 }
 
-function StageDetail({ stage, scope, personal, comparison, scale, onBack, onOpenMember }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedComparison; scale: RatingScale; onBack: () => void; onOpenMember: (id: string) => void }) {
+function StageDetail({ stage, scope, personal, comparison, scale, onBack, onOpenMember }: { stage: RetrospectiveStage; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedRetrospectiveComparison; scale: RatingScale; onBack: () => void; onOpenMember: (id: string) => void }) {
   const isPersonal = scope === 'personal' && personal;
   const personalDetails = isPersonal ? personal.stages.find(item => item.month === stage.month)?.ratingDetails ?? null : null;
   return (
@@ -372,7 +361,7 @@ function StageDetail({ stage, scope, personal, comparison, scale, onBack, onOpen
       {isPersonal && <PersonalStageBlock stage={stage} personal={personal} comparison={comparison} scale={scale} />}
       <VoteBlock stage={stage} />
       <PlayersBlock stage={stage} scale={scale} onOpenMember={onOpenMember} />
-      <CriteriaBlock stage={stage} personalDetails={personalDetails} personalName={isPersonal ? memberName(personal.profile) : null} scale={scale} />
+      <CriteriaBlock stage={stage} personalDetails={personalDetails} personalName={isPersonal ? retrospectiveMemberName(personal.profile) : null} scale={scale} />
       <TimelineBlock stage={stage} />
     </div>
   );

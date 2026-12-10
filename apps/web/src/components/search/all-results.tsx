@@ -12,7 +12,7 @@ import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CatalogGames, readGamesPage } from "./catalog-games";
 import { CommunityLists, CommunityPeople } from "./community-results";
-import type { SearchKind } from "./filters";
+import type { SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { LoadFailure } from "./paged-results";
 
 const GAMES = 4;
