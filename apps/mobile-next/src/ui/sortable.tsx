@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type Animated from 'react-native-reanimated';
 import type { AnimatedRef } from 'react-native-reanimated';
@@ -22,7 +22,6 @@ export interface SortableProps {
 }
 
 export function Sortable({ items, onOrderChange, renderItem, scrollRef, className = '' }: SortableProps) {
-  const [dragging, setDragging] = useState(false);
   const screen = useScreenScroll();
   const scroller = scrollRef ?? screen;
   const data = useMemo(() => [...items], [items]);
@@ -34,7 +33,7 @@ export function Sortable({ items, onOrderChange, renderItem, scrollRef, classNam
     onOrderChange(moveItem(items, from, to), { id: key, from, to });
   };
   return (
-    <View className={`rounded-card bg-surface-card ${dragging ? 'overflow-visible' : 'overflow-hidden'} ${className}`}>
+    <View collapsable={false} className={`overflow-hidden rounded-card bg-surface-card ${className}`}>
       <View style={{ marginTop: -StyleSheet.hairlineWidth }}>
         <SortableLib.Grid
           columns={1}
@@ -53,13 +52,9 @@ export function Sortable({ items, onOrderChange, renderItem, scrollRef, classNam
           itemEntering={null}
           itemExiting={null}
           {...(scroller && { scrollableRef: scroller })}
-          onDragStart={() => {
-            setDragging(true);
-            haptic.lift();
-          }}
+          onDragStart={() => haptic.lift()}
           onOrderChange={() => haptic.tick()}
           onDragEnd={({ data, fromIndex, toIndex }) => {
-            setDragging(false);
             if (fromIndex === toIndex) return;
             haptic.light();
             onOrderChange(data, { id: data[toIndex], from: fromIndex, to: toIndex });
