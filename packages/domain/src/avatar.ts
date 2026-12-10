@@ -151,7 +151,9 @@ export function avatarCropPlacement(crop: Partial<AvatarCrop> | null | undefined
 }
 
 export function cropFrameSize(available: number, aspect: number, maxWidth?: number): FrameSize {
-  const width = Math.max(1, Math.min(available, maxWidth ?? available));
+  const cap = maxWidth !== undefined && Number.isFinite(maxWidth) ? maxWidth : Infinity;
+  const room = Number.isFinite(available) ? available : Number.isFinite(cap) ? cap : 1;
+  const width = Math.max(1, Math.min(room, cap));
   const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   return { width, height: round(width / ratio) };
 }

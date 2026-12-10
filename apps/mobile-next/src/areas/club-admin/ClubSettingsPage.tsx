@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useClientSession, useClubSettings } from '@clube-do-jogo/client';
-import { apiRoutes, archiveClub, errorText, saveClubSettings, setClubArt, setClubPicture, setClubPictureCrop, type ClubMembership, type ClubPhoto, type ClubPictureResponse } from '@clube-do-jogo/data';
+import { apiRoutes, archiveClub, clubPictureError, errorText, saveClubSettings, setClubArt, setClubPicture, setClubPictureCrop, type ClubAppearance, type ClubMembership, type ClubPhoto, type ClubPictureResponse } from '@clube-do-jogo/data';
 import {
   automaticClubArt,
   canArchiveClub,
@@ -68,22 +68,26 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const look = useClubLook(club);
-  const [picture, setPicture] = useState<ClubPhoto | null | undefined>(undefined);
   const [art, setArt] = useState<number | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [framing, setFraming] = useState<Framing | null>(null);
   const [framingOpen, setFramingOpen] = useState(false);
-  const shownPicture = picture === undefined ? look.picture : picture;
+  const [queued, setQueued] = useState(false);
+  const shownPicture = look.picture;
   const shownUri = imageUrl(shownPicture?.url);
-  const hasPicture = picture === undefined ? !!look.pictureVersion : !!picture;
+  const hasPicture = !!look.pictureVersion;
   const chosenArt = art === undefined ? (isClubArt(look.art) ? look.art : null) : art;
   const automatic = automaticClubArt(club.id);
   const uploads = mediaUploadsEnabled() && !session.isDemo;
   const settle = () => queryClient.invalidateQueries({ queryKey: ['club-appearance'] });
 
   function keepPicture(next: ClubPhoto | null) {
-    setPicture(next);
+    queryClient.setQueriesData<Record<string, ClubAppearance>>({ queryKey: ['club-appearance'] }, (looks) => {
+      const current = looks?.[club.id];
+      if (!looks || !current) return looks;
+      return { ...looks, [club.id]: { ...current, picture: next, pictureVersion: next ? (current.pictureVersion ?? new Date().toISOString()) : null } };
+    });
     void settle();
   }
 
@@ -93,8 +97,16 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
   }
 
   function frame(next: Framing) {
-    setChoosing(false);
     setFraming(next);
+    if (choosing) {
+      setQueued(true);
+      setChoosing(false);
+    } else setFramingOpen(true);
+  }
+
+  function choosingClosed() {
+    if (!queued) return;
+    setQueued(false);
     setFramingOpen(true);
   }
 
@@ -128,7 +140,7 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
       setFramingOpen(false);
       toast({ message: clubPictureLabels.updated });
     } catch (error) {
-      showError(error, 'Não foi possível salvar a imagem do clube.');
+      showError(error, clubPictureError(null));
     } finally {
       setBusy(false);
     }
@@ -183,7 +195,7 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
         ) : null}
         <ListRow leading={<Icon name="images" color="accent-text" />} title={<Text className="text-body text-accent-text">{clubPictureLabels.replace}</Text>} onPress={busy ? undefined : () => setChoosing(true)} />
       </ListSection>
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title={clubPictureLabels.section} size="full">
+      <Sheet open={choosing} onClose={() => setChoosing(false)} onClosed={choosingClosed} title={clubPictureLabels.section} size="full">
         <View className="gap-6 pt-1">
           {uploads || hasPicture ? (
             <ListSection>

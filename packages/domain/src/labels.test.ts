@@ -589,12 +589,27 @@ test('pins the use-as-avatar copy', () => {
 });
 
 test('pins the club picture copy', () => {
-  assert.equal(clubPictureLabels.adjust, 'Ajustar foto');
-  assert.equal(clubPictureLabels.upload, 'Enviar foto');
-  assert.equal(clubPictureLabels.uploadAnother, 'Enviar outra foto');
-  assert.equal(clubPictureLabels.save, 'Usar foto');
-  assert.equal(clubPictureLabels.updated, 'Foto do clube atualizada');
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(clubPictureLabels).filter(([, value]) => typeof value === 'string')),
+    {
+      section: 'Imagem do clube',
+      sectionFooter: 'Aparece na lista de clubes e no seletor de clubes.',
+      adjust: 'Ajustar foto',
+      replace: 'Trocar imagem',
+      upload: 'Enviar foto',
+      uploadAnother: 'Enviar outra foto',
+      types: 'PNG, JPEG ou WebP',
+      remove: 'Remover foto',
+      arts: 'Artes',
+      artGroup: 'Arte do clube',
+      automatic: 'Automática',
+      photoFirst: 'A foto tem prioridade: a arte aparece se ela for removida.',
+      save: 'Usar foto',
+      updated: 'Foto do clube atualizada',
+      removed: 'Foto removida. O clube volta a usar a arte.',
+      demo: 'Disponível após configurar autenticação local.',
+    },
+  );
   assert.equal(clubPictureLabels.photoOf('Clube Neon'), 'Foto de Clube Neon');
   assert.equal(clubPictureLabels.automaticArt('Aurora'), 'Automática usa a arte sorteada para este clube (Aurora), a mesma para todos.');
-  assert.equal(clubPictureLabels.removed, 'Foto removida. O clube volta a usar a arte.');
 });

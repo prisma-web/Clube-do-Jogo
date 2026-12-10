@@ -299,6 +299,9 @@ test('a crop frame fills the room up to its widest size and keeps its aspect rat
   assert.deepEqual(cropFrameSize(360, 9 / 4), { width: 360, height: 160 });
   assert.deepEqual(cropFrameSize(300, 0), { width: 300, height: 300 });
   assert.deepEqual(cropFrameSize(-5, 1), { width: 1, height: 1 });
+  assert.deepEqual(cropFrameSize(NaN, 1), { width: 1, height: 1 });
+  assert.deepEqual(cropFrameSize(Infinity, 1, 272), { width: 272, height: 272 });
+  assert.deepEqual(cropFrameSize(300, 1, NaN), { width: 300, height: 300 });
 });
 
 test('two crops are the same when they frame the image the same way', () => {

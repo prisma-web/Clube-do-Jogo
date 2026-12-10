@@ -8,7 +8,7 @@ import { haptic } from './base';
 
 const THUMB = 1.5 * REM;
 
-export type SliderValue = number | SharedValue<number> | DerivedValue<number>;
+type SliderValue = number | SharedValue<number> | DerivedValue<number>;
 
 function snap(value: number, min: number, max: number, step: number) {
   'worklet';
@@ -70,7 +70,7 @@ export function Slider({
     else scheduleOnRN(onChange, next);
   };
   const drag = usePanGesture({
-    activeOffsetX: [-2, 2],
+    activeOffsetX: [-4, 4],
     failOffsetY: [-12, 12],
     onActivate: (e) => {
       pick(e.x);
