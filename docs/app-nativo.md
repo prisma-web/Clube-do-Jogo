@@ -61,6 +61,7 @@ and the app on an emulator) in every theme the change touches.
 | Push | Web Push | native push | platform |
 | Buying club premium | checkout in the page | Only the sideloaded Android APK (`EXPO_PUBLIC_DISTRIBUTION` unset or `apk`) sells premium, opening the checkout in the browser. Play builds (`play`) and every iOS build show only the plan state as "Plano do clube": no offers, prices, purchase history, renewal prompts or pointers to paying on the site | store rules on digital goods and on steering to outside payment |
 | Date and time of a meeting | calendar popover and a typed time | kit calendar and a typed time | no native time picker in the app yet |
+| Full-screen photo viewer over a screen | lightbox in the page | RN `Modal` (`PhotoViewer` in `src/areas/games/ImageViewer.tsx`) hosting the shared `ImageViewer` | the viewer must cover the status bar and tab bar and close in place without a route; kit sheets and overlays keep the chrome. Everything else uses the kit |
 
 ## Decisions
 

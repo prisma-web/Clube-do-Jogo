@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture, useExclusiveGestures } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture, useExclusiveGestures } from 'react-native-gesture-handler';
 import PagerView from 'react-native-pager-view';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { swipeDismissDirection } from '@clube-do-jogo/domain';
 import { goBack } from '@/lib/nav';
+import { imageUrl } from '@/platform/config';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 
@@ -20,7 +21,7 @@ function clamp(value: number, limit: number) {
   return Math.min(limit, Math.max(-limit, value));
 }
 
-function ZoomableImage({ uri, label, width, height, onZoomChange, onDismiss, onTap }: { uri: string; label: string; width: number; height: number; onZoomChange: (zoomed: boolean) => void; onDismiss: () => void; onTap: () => void }) {
+function ZoomableImage({ uri, fallback, label, width, height, onZoomChange, onDismiss, onTap }: { uri: string; fallback?: string; label: string; width: number; height: number; onZoomChange: (zoomed: boolean) => void; onDismiss: () => void; onTap: () => void }) {
   const scale = useSharedValue(1);
   const start = useSharedValue(1);
   const x = useSharedValue(0);
@@ -29,6 +30,7 @@ function ZoomableImage({ uri, label, width, height, onZoomChange, onDismiss, onT
   const fromY = useSharedValue(0);
   const drop = useSharedValue(0);
   const [zoomed, setZoomed] = useState(false);
+  const [shown, setShown] = useState(uri);
 
   const report = (next: boolean) => {
     setZoomed(next);
@@ -119,7 +121,7 @@ function ZoomableImage({ uri, label, width, height, onZoomChange, onDismiss, onT
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel={label}>
         <Animated.View style={[{ width, height }, style]}>
-          <Image source={uri} contentFit="contain" style={{ width, height }} priority="high" />
+          <Image source={shown} contentFit="contain" style={{ width, height }} priority="high" onError={() => fallback && shown !== fallback && setShown(fallback)} />
         </Animated.View>
       </View>
     </GestureDetector>
@@ -140,7 +142,7 @@ export interface ViewerAction {
   onSelect: (index: number) => void;
 }
 
-export function ImageViewer({ images, title, initial = 0, action, labelFor }: { images: readonly string[]; title: string; initial?: number; action?: ViewerAction; labelFor: (index: number) => string }) {
+export function ImageViewer({ images, title, initial = 0, action, labelFor, fallback, onClose }: { images: readonly string[]; title: string; initial?: number; action?: ViewerAction; labelFor: (index: number) => string; fallback?: string; onClose?: () => void }) {
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const start = Math.min(Math.max(0, initial), Math.max(0, images.length - 1));
@@ -157,7 +159,8 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor }: { 
   const close = () => {
     if (closing.current) return;
     closing.current = true;
-    goBack();
+    if (onClose) onClose();
+    else goBack();
   };
 
   return (
@@ -166,7 +169,7 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor }: { 
       <PagerView style={{ flex: 1 }} initialPage={start} scrollEnabled={!zoomed} onPageSelected={(e) => setIndex(e.nativeEvent.position)}>
         {images.map((uri, i) => (
           <View key={`${uri}-${i}`} collapsable={false} style={{ width, height }}>
-            <ZoomableImage uri={uri} label={labelFor(i)} width={width} height={height} onZoomChange={setZoomed} onDismiss={close} onTap={() => setChrome((v) => !v)} />
+            <ZoomableImage uri={uri} fallback={fallback} label={labelFor(i)} width={width} height={height} onZoomChange={setZoomed} onDismiss={close} onTap={() => setChrome((v) => !v)} />
           </View>
         ))}
       </PagerView>
@@ -192,5 +195,26 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor }: { 
         </>
       ) : null}
     </View>
+  );
+}
+
+export function PhotoViewer({ src, largeSrc = src, label, title, children }: { src: string | null | undefined; largeSrc?: string | null; label: string; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const small = imageUrl(src);
+  const large = imageUrl(largeSrc) ?? small;
+  if (!small || !large) return children;
+  return (
+    <>
+      <Press label={label} feedback="scale" onPressIn={() => void Image.prefetch(large, 'memory-disk')} onPress={() => setOpen(true)} className="rounded-full">
+        {children}
+      </Press>
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
+        {open ? (
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <ImageViewer images={[large]} fallback={small} title={title} labelFor={() => title} onClose={() => setOpen(false)} />
+          </GestureHandlerRootView>
+        ) : null}
+      </Modal>
+    </>
   );
 }

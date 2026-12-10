@@ -60,7 +60,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections } from './ProfileSections';
 import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
-import { ZoomablePhoto } from './ZoomablePhoto';
+import { PhotoViewer } from '../games/ImageViewer';
 
 
 function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
@@ -112,11 +112,11 @@ function Identity({ person, name }: { person: { avatar_url: string | null; avata
   const photo = useLoadablePhoto(person.avatar_url);
   return (
     <View className="items-center">
-      <ZoomablePhoto src={photo} largeSrc={photo && largestImageUrl(photo)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>
+      <PhotoViewer src={photo} largeSrc={photo && largestImageUrl(photo)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>
         <View className="rounded-full" style={{ borderWidth: 4, borderColor: bg }}>
           <Avatar src={person.avatar_url} crop={person.avatar_crop} name={name} size={PORTRAIT} />
         </View>
-      </ZoomablePhoto>
+      </PhotoViewer>
       <Text accessibilityRole="header" display className="mt-2 max-w-full text-center text-title2 text-label">
         {name}
       </Text>

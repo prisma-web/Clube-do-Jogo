@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFavoriteActions, useGameSearch, useOwnShowcaseActions, useProfileFavorites, useSaveProfile, useSelectableThemes } from '@clube-do-jogo/client';
-import type { DiaryGame, FavoriteEntry, PublicProfile } from '@clube-do-jogo/data';
+import { apiRoutes, type DiaryGame, type FavoriteEntry, type PublicProfile } from '@clube-do-jogo/data';
 import {
+  AVATAR_IMAGE,
   avatarContentPosition,
   avatarNativeTransform,
   avatarUrlProblem,
@@ -40,8 +41,8 @@ import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ThemeColors } from '@/components/ThemeSelector';
-import { AvatarCropSheet } from '@/components/AvatarCropSheet';
-import { pickAvatar, prepareAvatar, uploadAvatar, type PreparedAvatar } from './avatar-upload';
+import { AvatarCropSheet } from '@/components/ImageCropEditor';
+import { pickImage, prepareImage, uploadImage, type PreparedImage } from '@/components/image-upload';
 
 export type OwnSheet = 'identity' | 'favorites' | 'cover' | 'genres' | 'platforms' | 'theme';
 
@@ -73,7 +74,7 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
   const [broken, setBroken] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [framing, setFraming] = useState<{ uri: string; upload: PreparedAvatar | null } | null>(null);
+  const [framing, setFraming] = useState<{ uri: string; upload: PreparedImage | null } | null>(null);
   const [framingOpen, setFramingOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -104,7 +105,7 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
     }
   };
 
-  const frame = (next: { uri: string; upload: PreparedAvatar | null }) => {
+  const frame = (next: { uri: string; upload: PreparedImage | null }) => {
     setFraming(next);
     setFramingOpen(true);
   };
@@ -112,10 +113,10 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
   const pickPhoto = async () => {
     setError('');
     try {
-      const picked = await pickAvatar();
+      const picked = await pickImage();
       if (!picked) return;
       setPreparing(true);
-      const upload = await prepareAvatar(picked);
+      const upload = await prepareImage(picked, AVATAR_IMAGE);
       frame({ uri: upload.uri, upload });
     } catch (failure) {
       setError(userErrorMessage(failure, mediaImageLabels.unreadable));
@@ -133,7 +134,7 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
     }
     setUploading(true);
     try {
-      setAvatar(await uploadAvatar(framing.upload));
+      setAvatar((await uploadImage(framing.upload, apiRoutes.mediaAvatar.path)).url);
       setCrop(next);
       setBroken(null);
     } catch (failure) {

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, normalizeAvatarCrop, sameAvatarUrl, userErrorMessage, type AvatarCrop } from '@clube-do-jogo/domain';
 import { useAppInternal } from '@/boot/app-provider';
-import { AvatarCropSheet } from '@/components/AvatarCropSheet';
+import { AvatarCropSheet } from '@/components/ImageCropEditor';
 import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { haptic } from '@/ui/base';
 import { toast } from '@/ui/overlayStore';

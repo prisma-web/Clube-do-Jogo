@@ -2,23 +2,31 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useClientSession, useClubSettings } from '@clube-do-jogo/client';
-import { archiveClub, errorText, saveClubSettings, setClubArt, setClubPicture, type ClubMembership } from '@clube-do-jogo/data';
+import { apiRoutes, archiveClub, errorText, saveClubSettings, setClubArt, setClubPicture, setClubPictureCrop, type ClubMembership, type ClubPhoto, type ClubPictureResponse } from '@clube-do-jogo/data';
 import {
   automaticClubArt,
   canArchiveClub,
   canManageClub,
   CLUB_CYCLE_DAYS_RANGE,
+  CLUB_PICTURE_IMAGE,
+  clubPictureLabels,
   CLUB_SETTINGS_DEFAULTS,
   CLUB_TIMEZONE_OPTIONS,
   CLUB_VOTE_LIMIT_RANGE,
   clubSettingsChanged,
+  DEFAULT_AVATAR_CROP,
   isClubArt,
+  mediaImageLabels,
   opensSecretVotes,
+  sameAvatarCrop,
   secretVotingLabels,
+  type AvatarCrop,
   type ClubSettingsForm,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
+import { ImageCropSheet } from '@/components/ImageCropEditor';
 import { go } from '@/lib/nav';
+import { imageUrl, mediaUploadsEnabled } from '@/platform/config';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Switch } from '@/ui/controls';
@@ -28,6 +36,7 @@ import { confirm, toast } from '@/ui/overlayStore';
 import { RowSelect } from '@/ui/select';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
+import { pickImage, prepareImage, uploadImage, type PreparedImage } from '@/components/image-upload';
 import { CLUB_ARTS, ClubArtwork } from './club-art';
 import { ClubCover, SELLS_PREMIUM, useClubLook, writer } from './pieces';
 
@@ -37,28 +46,101 @@ function showError(error: unknown, fallback: string) {
   toast({ message: errorText(error, fallback), tone: 'error' });
 }
 
+const CENTERED = DEFAULT_AVATAR_CROP;
+const SHADE = { experimental_backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0) 60%)' };
+
+type Framing = { url: string; uri: string; crop: AvatarCrop; upload: PreparedImage | null };
+
+function ClubNameOverlay({ name }: { name: string }) {
+  return (
+    <>
+      <View className="absolute inset-0" style={SHADE} />
+      <View className="absolute inset-x-4 bottom-3">
+        <Text display numberOfLines={1} className="text-title2 text-white">
+          {name}
+        </Text>
+      </View>
+    </>
+  );
+}
+
 function ClubPictureSettings({ club }: { club: ClubMembership }) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const look = useClubLook(club);
+  const [picture, setPicture] = useState<ClubPhoto | null | undefined>(undefined);
   const [art, setArt] = useState<number | null | undefined>(undefined);
-  const [removed, setRemoved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const picture = removed ? null : look.picture;
-  const hasPicture = !removed && !!look.pictureVersion;
+  const [framing, setFraming] = useState<Framing | null>(null);
+  const [framingOpen, setFramingOpen] = useState(false);
+  const shownPicture = picture === undefined ? look.picture : picture;
+  const shownUri = imageUrl(shownPicture?.url);
+  const hasPicture = picture === undefined ? !!look.pictureVersion : !!picture;
   const chosenArt = art === undefined ? (isClubArt(look.art) ? look.art : null) : art;
   const automatic = automaticClubArt(club.id);
+  const uploads = mediaUploadsEnabled() && !session.isDemo;
   const settle = () => queryClient.invalidateQueries({ queryKey: ['club-appearance'] });
+
+  function keepPicture(next: ClubPhoto | null) {
+    setPicture(next);
+    void settle();
+  }
+
+  async function storeCrop(url: string, crop: AvatarCrop) {
+    await setClubPictureCrop(writer(session), club.id, crop);
+    keepPicture({ url, crop });
+  }
+
+  function frame(next: Framing) {
+    setChoosing(false);
+    setFraming(next);
+    setFramingOpen(true);
+  }
+
+  async function pickPhoto() {
+    try {
+      const picked = await pickImage();
+      if (!picked) return;
+      setBusy(true);
+      const upload = await prepareImage(picked, CLUB_PICTURE_IMAGE);
+      frame({ url: upload.uri, uri: upload.uri, crop: CENTERED, upload });
+    } catch (error) {
+      showError(error, mediaImageLabels.unreadable);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveFraming(crop: AvatarCrop) {
+    if (!framing) return;
+    setBusy(true);
+    try {
+      if (framing.upload) {
+        const stored = await uploadImage<ClubPictureResponse>(framing.upload, apiRoutes.clubPicture.path(club.id));
+        keepPicture({ url: stored.url, crop: null });
+        setFraming({ ...framing, url: stored.url, crop, upload: null });
+        if (!sameAvatarCrop(crop, CENTERED)) await storeCrop(stored.url, crop);
+      } else {
+        await storeCrop(framing.url, crop);
+      }
+      haptic.done();
+      setFramingOpen(false);
+      toast({ message: clubPictureLabels.updated });
+    } catch (error) {
+      showError(error, 'Não foi possível salvar a imagem do clube.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function remove() {
     setBusy(true);
     try {
       await setClubPicture(writer(session), club.id, null);
-      setRemoved(true);
+      keepPicture(null);
       setChoosing(false);
-      void settle();
-      toast({ message: 'Foto removida. O clube volta a usar a arte.' });
+      toast({ message: clubPictureLabels.removed });
     } catch (error) {
       showError(error, 'Não foi possível remover a foto.');
     } finally {
@@ -83,33 +165,44 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
 
   return (
     <>
-      <ListSection title="Imagem do clube" footer="Aparece na lista de clubes e no seletor de clubes.">
+      <ListSection title={clubPictureLabels.section} footer={clubPictureLabels.sectionFooter}>
         <View className="p-3">
           <View className="overflow-hidden rounded-[12px]">
             <View style={{ aspectRatio: 9 / 4 }}>
-              <ClubCover clubId={club.id} art={chosenArt ?? automatic} picture={picture} className="absolute inset-0" />
+              <ClubCover clubId={club.id} art={chosenArt ?? automatic} picture={shownPicture} className="absolute inset-0" />
             </View>
-            <View className="absolute inset-x-4 bottom-3">
-              <Text display numberOfLines={1} className="text-title2 text-white" style={{ textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 }}>
-                {club.name}
-              </Text>
-            </View>
+            <ClubNameOverlay name={club.name} />
           </View>
         </View>
-        <ListRow leading={<Icon name="images" color="accent-text" />} title={<Text className="text-body text-accent-text">Trocar imagem</Text>} onPress={busy ? undefined : () => setChoosing(true)} />
+        {shownPicture && shownUri ? (
+          <ListRow
+            leading={<Icon name="crop" color="accent-text" />}
+            title={<Text className="text-body text-accent-text">{clubPictureLabels.adjust}</Text>}
+            onPress={busy ? undefined : () => frame({ url: shownPicture.url, uri: shownUri, crop: shownPicture.crop ?? CENTERED, upload: null })}
+          />
+        ) : null}
+        <ListRow leading={<Icon name="images" color="accent-text" />} title={<Text className="text-body text-accent-text">{clubPictureLabels.replace}</Text>} onPress={busy ? undefined : () => setChoosing(true)} />
       </ListSection>
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Imagem do clube" size="full">
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title={clubPictureLabels.section} size="full">
         <View className="gap-6 pt-1">
-          {hasPicture ? (
+          {uploads || hasPicture ? (
             <ListSection>
-              <ListRow leading={<Icon name="trash-2" color="sys-red" />} title="Remover foto" destructive onPress={busy ? undefined : () => void remove()} />
+              {uploads ? (
+                <ListRow
+                  leading={<Icon name="image-plus" color="accent-text" />}
+                  title={<Text className="text-body text-accent-text">{hasPicture ? clubPictureLabels.uploadAnother : clubPictureLabels.upload}</Text>}
+                  subtitle={clubPictureLabels.types}
+                  onPress={busy ? undefined : () => void pickPhoto()}
+                />
+              ) : null}
+              {hasPicture ? <ListRow leading={<Icon name="trash-2" color="sys-red" />} title={clubPictureLabels.remove} destructive onPress={busy ? undefined : () => void remove()} /> : null}
             </ListSection>
           ) : null}
-          <ListSection title="Artes" footer={hasPicture ? 'A foto tem prioridade: a arte aparece se ela for removida.' : `Automática usa a arte sorteada para este clube (${CLUB_ARTS[automatic].name}), a mesma para todos.`}>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Arte do clube" className="flex-row flex-wrap gap-2 p-3">
+          <ListSection title={clubPictureLabels.arts} footer={hasPicture ? clubPictureLabels.photoFirst : clubPictureLabels.automaticArt(CLUB_ARTS[automatic].name)}>
+            <View accessibilityRole="radiogroup" accessibilityLabel={clubPictureLabels.artGroup} className="flex-row flex-wrap gap-2 p-3">
               {ART_OPTIONS.map((option) => {
                 const selected = option === chosenArt;
-                const name = option === null ? 'Automática' : CLUB_ARTS[option].name;
+                const name = option === null ? clubPictureLabels.automatic : CLUB_ARTS[option].name;
                 return (
                   <Press
                     key={option ?? 'auto'}
@@ -136,6 +229,23 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
           </ListSection>
         </View>
       </Sheet>
+      <ImageCropSheet
+        open={framingOpen}
+        title={clubPictureLabels.adjust}
+        uri={framing?.uri ?? null}
+        name={clubPictureLabels.photoOf(club.name)}
+        shape="rect"
+        aspect={9 / 4}
+        overlay={<ClubNameOverlay name={club.name} />}
+        initial={framing?.crop ?? CENTERED}
+        centered={CENTERED}
+        saveTitle={clubPictureLabels.save}
+        saving={busy}
+        onClose={() => {
+          if (!busy) setFramingOpen(false);
+        }}
+        onSave={(crop) => void saveFraming(crop)}
+      />
     </>
   );
 }

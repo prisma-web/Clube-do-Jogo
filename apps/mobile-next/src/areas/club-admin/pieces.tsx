@@ -5,7 +5,7 @@ import { account, useClubAppearance, type ClientSession } from '@clube-do-jogo/c
 import { DEMO_CLUB, type ClubAppearance, type ClubMembership, type ClubPhoto, type DataSupabaseClient } from '@clube-do-jogo/data';
 import {
   appSellsPremium,
-  avatarNativeTransform,
+  avatarCropPlacement,
   clubArt,
   clubHomeHref,
   isClubArt,
@@ -298,24 +298,31 @@ export function useClubLook(club: ClubMembership): ClubAppearance & { ready: boo
 
 export function ClubCover({ clubId, art, picture, className = '' }: { clubId: string; art: number | null; picture: ClubPhoto | null; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const [width, setWidth] = useState(0);
+  const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
+  const [image, setImage] = useState<{ width: number; height: number } | null>(null);
   const url = imageUrl(picture?.url);
   const photo = picture && url && url !== failed ? { ...picture, url } : null;
+  const at = frame && image ? avatarCropPlacement(photo?.crop, frame, image) : null;
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onLayout={(event) => setFrame({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
       className={`overflow-hidden bg-fill-3 ${className}`}
     >
       <ClubArtwork art={isClubArt(art) ? art : clubArt({ id: clubId, art })} />
       {photo ? (
-        <Image
-          source={photo.url}
-          contentFit="cover"
-          onError={() => setFailed(photo.url)}
-          style={{ position: 'absolute', inset: 0, transform: width ? avatarNativeTransform(photo.crop, width) : undefined }}
-        />
+        <View style={[{ position: 'absolute', left: 0, top: 0, opacity: at ? 1 : 0 }, at ? { width: at.width, height: at.height, transform: [{ translateX: at.translateX }, { translateY: at.translateY }, { scale: at.scale }] } : { width: '100%', height: '100%' }]}>
+          <Image
+            source={photo.url}
+            contentFit="cover"
+            onLoad={(e) => {
+              if (e.source.width > 0 && e.source.height > 0) setImage({ width: e.source.width, height: e.source.height });
+            }}
+            onError={() => setFailed(photo.url)}
+            style={{ width: '100%', height: '100%' }}
+          />
+        </View>
       ) : null}
     </View>
   );

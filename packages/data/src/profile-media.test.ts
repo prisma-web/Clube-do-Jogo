@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { mediaImageLabels } from '@clube-do-jogo/domain';
-import { ApiError, DataError, apiRoutes, createDataClient, uploadMediaPicture } from './index';
+import { ApiError, DataError, apiRoutes, createDataClient, uploadMediaPicture, type ClubPictureResponse } from './index';
 
 const userId = 'demo-user';
 
@@ -151,6 +151,19 @@ test('a picture upload posts the bytes with their type and returns the stored ur
   assert.equal(calls[0].init?.method, 'POST');
   assert.equal(new Headers(calls[0].init?.headers).get('Content-Type'), 'image/webp');
   assert.equal(calls[0].init?.body, body);
+});
+
+test('a club picture upload posts to the club route and returns the url with the new version', async () => {
+  const calls: string[] = [];
+  const transport = {
+    request: async (path: string) => {
+      calls.push(path);
+      return Response.json({ url: 'https://media.example.test/clubs/c1/abc.webp', updatedAt: '2026-12-10T12:00:00Z' });
+    },
+  };
+  const stored = await uploadMediaPicture<ClubPictureResponse>(transport, apiRoutes.clubPicture.path('c 1'), new Uint8Array([1]), 'image/jpeg');
+  assert.deepEqual(stored, { url: 'https://media.example.test/clubs/c1/abc.webp', updatedAt: '2026-12-10T12:00:00Z' });
+  assert.deepEqual(calls, ['/api/clubs/c%201/picture']);
 });
 
 test('a refused picture upload surfaces the server message, or the shared one when there is none', async () => {

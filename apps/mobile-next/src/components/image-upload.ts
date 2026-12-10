@@ -1,18 +1,18 @@
 import * as ImagePicker from 'expo-image-picker';
-import { ApiError, apiRoutes, uploadMediaPicture } from '@clube-do-jogo/data';
-import { AVATAR_IMAGE, checkMediaImage, imageBytesProblem, imageSideProblem, mediaImageLabels, mediaImageType, toUserError, UserFacingError, type AvatarImageSize, type MediaImageType } from '@clube-do-jogo/domain';
+import { ApiError, uploadMediaPicture, type MediaPictureResponse } from '@clube-do-jogo/data';
+import { checkMediaImage, imageBytesProblem, imageSideProblem, mediaImageLabels, mediaImageType, toUserError, UserFacingError, type AvatarImageSize, type MediaImageRule, type MediaImageType } from '@clube-do-jogo/domain';
 import { getMobileApiTransport } from '@/platform/api-transport';
 
-export type PickedAvatar = Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height' | 'mimeType' | 'fileSize'>;
+export type PickedImage = Pick<ImagePicker.ImagePickerAsset, 'uri' | 'width' | 'height' | 'mimeType' | 'fileSize'>;
 
-export interface PreparedAvatar {
+export interface PreparedImage {
   uri: string;
   bytes: Uint8Array<ArrayBuffer>;
   type: MediaImageType;
   size: AvatarImageSize;
 }
 
-export async function pickAvatar(): Promise<PickedAvatar | null> {
+export async function pickImage(): Promise<PickedImage | null> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], exif: false });
   return result.canceled ? null : (result.assets?.[0] ?? null);
 }
@@ -36,22 +36,21 @@ async function readBytes(uri: string): Promise<Uint8Array<ArrayBuffer>> {
   return bytes;
 }
 
-export async function prepareAvatar(asset: PickedAvatar): Promise<PreparedAvatar> {
+export async function prepareImage(asset: PickedImage, rule: MediaImageRule): Promise<PreparedImage> {
   if (asset.mimeType && !mediaImageType(asset.mimeType)) throw new UserFacingError(mediaImageLabels.wrongType);
-  if (Math.max(asset.width, asset.height) > AVATAR_IMAGE.maxSide) throw new UserFacingError(imageSideProblem(AVATAR_IMAGE));
-  if (asset.fileSize && asset.fileSize > AVATAR_IMAGE.maxBytes) throw new UserFacingError(imageBytesProblem(AVATAR_IMAGE));
+  if (Math.max(asset.width, asset.height) > rule.maxSide) throw new UserFacingError(imageSideProblem(rule));
+  if (asset.fileSize && asset.fileSize > rule.maxBytes) throw new UserFacingError(imageBytesProblem(rule));
   const bytes = await readBytes(asset.uri).catch((error: unknown) => {
     throw error instanceof UserFacingError ? error : new UserFacingError(mediaImageLabels.unreadable);
   });
-  const checked = checkMediaImage(bytes, AVATAR_IMAGE);
+  const checked = checkMediaImage(bytes, rule);
   if ('problem' in checked) throw new UserFacingError(checked.problem);
   return { uri: asset.uri, bytes, type: checked.image.type, size: { width: checked.image.width, height: checked.image.height } };
 }
 
-export async function uploadAvatar(avatar: PreparedAvatar): Promise<string> {
+export async function uploadImage<T extends MediaPictureResponse = MediaPictureResponse>(image: PreparedImage, path: string): Promise<T> {
   try {
-    const { url } = await uploadMediaPicture(getMobileApiTransport(), apiRoutes.mediaAvatar.path, avatar.bytes, avatar.type);
-    return url;
+    return await uploadMediaPicture<T>(getMobileApiTransport(), path, image.bytes, image.type);
   } catch (error) {
     throw error instanceof ApiError ? new UserFacingError(error.message) : toUserError(error, mediaImageLabels.uploadFailed);
   }

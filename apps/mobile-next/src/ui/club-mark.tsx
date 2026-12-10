@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { imageUrl } from '@/platform/config';
 import Svg, { Circle, Rect } from 'react-native-svg';
-import { avatarNativeTransform, clubArt, initials, type AvatarCrop, type ClubArtSource } from '@clube-do-jogo/domain';
+import { avatarContentPosition, avatarNativeTransform, clubArt, initials, type AvatarCrop, type ClubArtSource } from '@clube-do-jogo/domain';
 import { Text } from './base';
 
 interface ArtColors {
@@ -64,7 +64,7 @@ export function ClubMark({ club, picture, size = 36, className = '' }: { club: {
       style={{ width: size, height: size, borderRadius: radius }}
     >
       {photo ? (
-        <Image source={photo.url} contentFit="cover" onError={() => setFailed(photo.url)} style={{ width: size, height: size, transform: avatarNativeTransform(photo.crop, size) }} />
+        <Image source={photo.url} contentFit="cover" contentPosition={avatarContentPosition(photo.crop)} onError={() => setFailed(photo.url)} style={{ width: size, height: size, transform: avatarNativeTransform(photo.crop, size) }} />
       ) : (
         <>
           <Artwork art={clubArt({ id: club.id, art: club.art })} />

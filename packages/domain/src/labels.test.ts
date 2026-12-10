@@ -16,6 +16,7 @@ import {
   clubGameDescription,
   catalogPendingLabels,
   imageAvatarLabels,
+  clubPictureLabels,
   catalogRequestMessage,
   catalogStateMessage,
   tabMenuLabels,
@@ -585,4 +586,15 @@ test('pins the use-as-avatar copy', () => {
   assert.equal(imageAvatarLabels.portraitDone('Zagreus'), 'Zagreus agora representa seu perfil.');
   assert.equal(imageAvatarLabels.portraitUse('Zagreus'), 'Usar Zagreus como avatar');
   assert.equal(imageAvatarLabels.editorTitle, 'Ajustar avatar');
+});
+
+test('pins the club picture copy', () => {
+  assert.equal(clubPictureLabels.adjust, 'Ajustar foto');
+  assert.equal(clubPictureLabels.upload, 'Enviar foto');
+  assert.equal(clubPictureLabels.uploadAnother, 'Enviar outra foto');
+  assert.equal(clubPictureLabels.save, 'Usar foto');
+  assert.equal(clubPictureLabels.updated, 'Foto do clube atualizada');
+  assert.equal(clubPictureLabels.photoOf('Clube Neon'), 'Foto de Clube Neon');
+  assert.equal(clubPictureLabels.automaticArt('Aurora'), 'Automática usa a arte sorteada para este clube (Aurora), a mesma para todos.');
+  assert.equal(clubPictureLabels.removed, 'Foto removida. O clube volta a usar a arte.');
 });
