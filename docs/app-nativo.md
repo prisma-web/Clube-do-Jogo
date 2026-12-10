@@ -41,6 +41,10 @@ and the app on an emulator) in every theme the change touches.
 
 | PR | Change | Missing on | Why it waits |
 | --- | --- | --- | --- |
+| kit (Dec 2026) | Calendar maths and date labels in `packages/domain/src/calendar.ts` | web (`components/ui/date-picker.tsx` keeps its own copy) | The app lane may not edit `apps/web`; switch the web to the package |
+| kit (Dec 2026) | `catalog-cover.ts`, `club-art.ts`, `voteChoiceAriaLabel`, `voteLimitReachedHint` in `packages/domain` | web (keeps its own copies) | Same; switch the web to the package |
+| kit (Dec 2026) | Per-theme tables `medalLooks` (`medal.tsx`), `choiceLooks` (`vote.tsx`), `clubArtColors` (`club-mark.tsx`) typed in the app | both | Move them to the generated theme source when "temas: fonte única" lands |
+| kit (Dec 2026) | Owned platforms in the registro form's platform list | app | No client hook for the member's platforms yet; the app offers the game's platforms and "Outra" |
 
 ## Differences on purpose
 
@@ -81,6 +85,9 @@ reason here, and remove the one it replaces.
 | Theme | Device preference in MMKV (`clube-do-jogo:theme`), a profile page paints its owner's theme while open; set before first paint | Same rule as the web; no account or club theme exists there | Theme stored on the account |
 | Shared hooks | `packages/client`: session context, query keys, game, registro, favorite and reward hooks | Web-shaped logic without React Native; the web can adopt it | Copies inside each app |
 | Dev data | No `EXPO_PUBLIC_SUPABASE_*` in a dev build → demo mode | A dev build never reaches production data | Dev builds pointed at production |
+| Pickers and anchored panels | One popover layer in the top layer (`showPopover` in `overlayStore.ts`, `Popover`, `Select`, `DatePicker`, `TitleMenu`) with the web's look; it measures its content, flips above the anchor when there is no room below and scrolls when taller than the room | Same look as the web's popovers, above sheets, closes on Back | Android's spinner and date dialogs (other look, a new window that closes the sheet's keyboard) |
+| Calendar | Days, months and weeks computed in `packages/domain/src/calendar.ts`; month change by swipe on the UI thread | Same weeks (Monday first) and labels as the web | A calendar library |
+| Discard guard | `useDiscardGuard(value)` inside a `Sheet`, like the web's; the sheet stops being dismissible while a part is dirty and asks on Back, drag and Cancelar | The web's rule: only what the member typed asks | A `dirty` flag computed by each form |
 
 ## Uniwind spike (December 2026)
 
@@ -111,5 +118,18 @@ reason here, and remove the one it replaces.
   `.ref` read from an object returned by a hook: write refs in `useLayoutEffect`, destructure hook results.
 - `expo export` of both platforms at once runs out of memory beside other builds: export one platform at a time with
   `--max-workers 2`.
+- Metro's `rem` is 17 px here: a JS size written as 44 for `h-11` is 46.75 on screen and clips the last row of a
+  calendar or list. Compute with `REM` from `@/theme`.
+- Yoga stretches the `grow` children of a row that shrinks to its content to the width it is offered: a `Segmented`
+  in a `ListRow` pushed the title off screen. Give such controls explicit widths.
+- Android ellipsizes single-line text in a box measured to its exact width (sub-pixel rounding): size with
+  `Math.ceil(width) + 1`, and reserve the bold width with a hidden zero-height copy when the weight changes.
+- TrueSheet scrolls only the caret line above the keyboard: a multiline field stayed mostly hidden until the sheet
+  passed `scrollableOptions.keyboardScrollOffset` (6 rem).
+- agent-device installs its own input method, which never draws a keyboard. To check keyboard behaviour, switch to
+  Gboard (`adb shell ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME`); every
+  `agent-device open` switches back.
+- Editing a module the root imports (overlays, controls, sheet, theme) reloads the whole app to `/entrar`; demo mode
+  is not persisted, so enter it again.
 - Behaviour that depends on the phone maker (audio, system settings) is checked on the real phone; the emulator runs
   stock Android and hides it.
