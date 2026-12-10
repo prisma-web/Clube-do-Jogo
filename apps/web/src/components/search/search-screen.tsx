@@ -11,7 +11,7 @@ import { useTabParam } from "@/components/ui/use-tab-param";
 import { useGameView } from "@/hooks/use-game-view";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { AllResults } from "./all-results";
-import { SEARCH_KINDS, type SearchKind } from "./filters";
+import { SEARCH_KINDS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { GamesResults } from "./games-results";
 import { ListsResults } from "./lists-results";
 import { PeopleResults } from "./people-results";

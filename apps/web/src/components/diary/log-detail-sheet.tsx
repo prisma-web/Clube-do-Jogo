@@ -9,7 +9,7 @@ import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { replaceUrlParams, useUrlDialog } from "@/hooks/use-url-state";
-import type { DiaryEntry } from "@/lib/diary";
+import type { DiaryEntry } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import { ReviewText } from "./parts";
 import { useProfileAudience } from "./profile-audience";

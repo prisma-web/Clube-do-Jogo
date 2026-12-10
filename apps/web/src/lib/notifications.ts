@@ -8,7 +8,6 @@ import { dayKey, formatDayHeading } from "./when";
 
 export type { NotificationEntry, NotificationKind, UserNotification };
 
-export const NOTIFICATIONS_KEY = "notifications";
 export const NOTIFICATIONS_PAGE = 60;
 
 export interface UnreadSummary {

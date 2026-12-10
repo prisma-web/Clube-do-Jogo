@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { useGameView, type GameView } from "@/hooks/use-game-view";
 import { useGradualList } from "@/hooks/use-gradual-list";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";

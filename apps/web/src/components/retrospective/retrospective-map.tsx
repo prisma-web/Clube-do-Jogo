@@ -4,34 +4,27 @@ import { useMemo } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, Gift } from 'lucide-react';
 import {
-  formatAverageRating,
-  formatRating,
   computeRetrospectiveMapPoints,
   gameCoverUrl,
-  progressStatusLabels,
   type RatingScale,
   type RetrospectiveMapPoint,
   type RetrospectivePersonalSummary,
   type RetrospectiveScope,
   type RetrospectiveStage,
+  retrospectiveOriginLabel,
+  type ResolvedRetrospectiveComparison,
+  type RetrospectiveMapNode,
+  buildRetrospectiveMapNodes,
 } from '@clube-do-jogo/domain';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
-import { comparisonMember, CoverImage, memberName, originLabel, ProgressRing, stageTone, type ResolvedComparison, type StageTone } from './retrospective-shared';
-
-interface MapNode {
-  stage: RetrospectiveStage;
-  ratio: number;
-  tone: StageTone;
-  meta: string;
-  against: string | null;
-}
+import { CoverImage, ProgressRing } from './retrospective-shared';
 
 interface RetrospectiveMapProps {
   stages: RetrospectiveStage[];
   scope: RetrospectiveScope;
   personal: RetrospectivePersonalSummary | null;
-  comparison: ResolvedComparison;
+  comparison: ResolvedRetrospectiveComparison;
   selectedMonth: string | null;
   scale: RatingScale;
   onSelect: (month: string) => void;
@@ -41,35 +34,6 @@ const ROW_HEIGHT = 208;
 const DESKTOP_SIZE = 84;
 const MOBILE_SIZE = 60;
 const CURVE_REACH = 16;
-
-function buildNodes(stages: RetrospectiveStage[], scope: RetrospectiveScope, personal: RetrospectivePersonalSummary | null, comparison: ResolvedComparison, scale: RatingScale): MapNode[] {
-  const compare = comparisonMember(comparison);
-  return stages.map(stage => {
-    const ratingText = (value: number | null | undefined) => (value == null ? 'sem nota' : formatRating(value, scale));
-    if (scope === 'personal' && personal) {
-      const mine = personal.stages.find(item => item.month === stage.month);
-      const status = mine?.status ?? 'not_started';
-      const tone = stageTone(status);
-      return {
-        stage,
-        ratio: tone === 'finished' ? 1 : tone === 'started' ? 0.5 : 0,
-        tone,
-        meta: status === 'not_started' ? 'Pulou este ciclo' : [progressStatusLabels[status], ...(mine?.rating == null ? [] : [formatRating(mine.rating, scale)])].join(' · '),
-        against: compare
-          ? `${memberName(compare.profile)}: ${ratingText(compare.stages.find(item => item.month === stage.month)?.rating)}`
-          : comparison.kind === 'club' ? `Clube: ${ratingText(stage.averageRating)}` : null,
-      };
-    }
-    const percent = Math.round(stage.completionRatio * 100);
-    return {
-      stage,
-      ratio: stage.completionRatio,
-      tone: stage.finishersCount > 0 ? 'finished' : 'skipped',
-      against: stage.averageRating === null ? null : `Média ${formatAverageRating(stage.averageRating, scale)}`,
-      meta: `${percent}% zeraram`,
-    };
-  });
-}
 
 function trailPath(points: RetrospectiveMapPoint[]): string {
   if (!points.length) return '';
@@ -81,7 +45,7 @@ function trailPath(points: RetrospectiveMapPoint[]): string {
   }, `M ${points[0].x} ${points[0].y}`);
 }
 
-function MedallionVisual({ node, size, selected, scope }: { node: MapNode; size: number; selected: boolean; scope: RetrospectiveScope }) {
+function MedallionVisual({ node, size, selected, scope }: { node: RetrospectiveMapNode; size: number; selected: boolean; scope: RetrospectiveScope }) {
   const { stage } = node;
   const inset = Math.round(size * 0.09);
   return (
@@ -101,10 +65,10 @@ function MedallionVisual({ node, size, selected, scope }: { node: MapNode; size:
 }
 
 function OriginLabel({ stage }: { stage: RetrospectiveStage }) {
-  return <span className="whitespace-nowrap text-footnote text-label-2">{originLabel(stage)}</span>;
+  return <span className="whitespace-nowrap text-footnote text-label-2">{retrospectiveOriginLabel(stage)}</span>;
 }
 
-function DesktopMap({ nodes, points, scope, selectedMonth, reduced, onSelect }: { nodes: MapNode[]; points: RetrospectiveMapPoint[]; scope: RetrospectiveScope; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
+function DesktopMap({ nodes, points, scope, selectedMonth, reduced, onSelect }: { nodes: RetrospectiveMapNode[]; points: RetrospectiveMapPoint[]; scope: RetrospectiveScope; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
   const rows = new Set(points.map(point => point.y)).size;
   const first = points[0];
   return (
@@ -146,7 +110,7 @@ function DesktopMap({ nodes, points, scope, selectedMonth, reduced, onSelect }: 
   );
 }
 
-function MobileTrail({ nodes, scope, selectedMonth, reduced, onSelect }: { nodes: MapNode[]; scope: RetrospectiveScope; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
+function MobileTrail({ nodes, scope, selectedMonth, reduced, onSelect }: { nodes: RetrospectiveMapNode[]; scope: RetrospectiveScope; selectedMonth: string | null; reduced: boolean; onSelect: (month: string) => void }) {
   return (
     <div className="sm:hidden">
       <div className="flex flex-col items-start pl-1">
@@ -186,7 +150,7 @@ function MobileTrail({ nodes, scope, selectedMonth, reduced, onSelect }: { nodes
 
 export function RetrospectiveMap({ stages, scope, personal, comparison, selectedMonth, scale, onSelect }: RetrospectiveMapProps) {
   const reduced = useRetrospectiveReducedMotion();
-  const nodes = useMemo(() => buildNodes(stages, scope, personal, comparison, scale), [comparison, personal, scale, scope, stages]);
+  const nodes = useMemo(() => buildRetrospectiveMapNodes(stages, scope, personal, comparison, scale), [comparison, personal, scale, scope, stages]);
   const points = useMemo(() => computeRetrospectiveMapPoints(stages.length), [stages.length]);
   if (!nodes.length) return null;
   return (

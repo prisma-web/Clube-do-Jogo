@@ -18,7 +18,9 @@ import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
-import { countGames, diaryErrorMessage, diaryKeys, fetchDiaryVisibility, fetchLists, listPath, type DiaryGame, type ListSummary } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import { countGames, listPath } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
@@ -32,7 +34,7 @@ export function useLists(ownerId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<ListSummary[]>(
-    key(diaryKeys.lists(ownerId || "")),
+    key(queryKeys.diary.lists(ownerId || "")),
     () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!, audience)),
     Boolean(ownerId),
     { isEmpty: (lists) => lists.length === 0 },
@@ -41,18 +43,17 @@ export function useLists(ownerId: string | null) {
 
 export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]; className?: string }) {
   return (
-    <span className={cn("flex", className)}>
+    <span aria-hidden className={cn("pointer-events-none flex", className)}>
       {Array.from({ length: 5 }).map((_, index) => {
         const game = covers[index];
         return (
           <span
             key={game?.id || index}
-            aria-hidden={!game || undefined}
             style={{ zIndex: 5 - index }}
-            className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]", !game && "pointer-events-none")}
+            className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]")}
           >
             {game ? (
-              <Poster src={game.image_url} title={game.title} gameId={game.id} thumb className="w-full" />
+              <Poster src={game.image_url} title={game.title} thumb className="w-full" />
             ) : (
               <span className="block aspect-[3/4] w-full rounded-[8px] bg-bg-3 shadow-[inset_0_0_0_0.5px_var(--separator)]" />
             )}
@@ -119,7 +120,7 @@ function ListForm({
   const { supabase, userId, isDemo } = useDiary();
   const actions = useDiaryActions();
   const preferred = useStaleQuery<DiaryVisibility>(
-    diaryKeys.visibility,
+    queryKeys.diary.visibility,
     () => (isDemo ? Promise.resolve("public") : fetchDiaryVisibility(supabase, userId!)),
     Boolean(userId) && !list,
     { staleTime: 300_000, persist: true },

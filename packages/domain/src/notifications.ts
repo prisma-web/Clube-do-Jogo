@@ -147,12 +147,16 @@ export type ThreadKind = 'cycle' | 'meeting';
 export type ThreadNotificationLevel = 'all' | 'replies' | 'mentions' | 'muted';
 export const DEFAULT_THREAD_NOTIFICATION_LEVEL: ThreadNotificationLevel = 'replies';
 
-export const THREAD_NOTIFICATION_LEVELS: ReadonlyArray<{ level: ThreadNotificationLevel; label: string }> = [
-  { level: 'all', label: 'Todas as mensagens' },
-  { level: 'replies', label: 'Respostas e menções' },
-  { level: 'mentions', label: 'Só menções' },
-  { level: 'muted', label: 'Silenciada' },
-];
+export const threadNotificationLevelLabels: Readonly<Record<ThreadNotificationLevel, string>> = {
+  all: 'Todas as mensagens',
+  replies: 'Respostas e menções',
+  mentions: 'Só menções',
+  muted: 'Silenciada',
+};
+
+export const THREAD_NOTIFICATION_LEVELS: ReadonlyArray<{ level: ThreadNotificationLevel; label: string }> = (
+  ['all', 'replies', 'mentions', 'muted'] as const
+).map(level => ({ level, label: threadNotificationLevelLabels[level] }));
 
 export function isThreadNotificationLevel(value: unknown): value is ThreadNotificationLevel {
   return value === 'all' || value === 'replies' || value === 'mentions' || value === 'muted';

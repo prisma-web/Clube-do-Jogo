@@ -1,6 +1,15 @@
 "use client";
 
-import { GOTY_2026_OFFICIAL_CATEGORIES, gotyGamePageId, type GotyNominee } from "@clube-do-jogo/domain";
+import { queryKeys } from "@clube-do-jogo/data";
+import {
+  GOTY_2026_OFFICIAL_CATEGORIES,
+  GOTY_MAIN_CATEGORY,
+  GOTY_PATH,
+  gotyGamePageId,
+  gotyPhase,
+  gotyTiming,
+  type GotyNominee,
+} from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,7 +17,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
-import { GOTY_MAIN_CATEGORY, GOTY_PATH, gotyPhase, gotyTiming, useGotyClient, useGotyEdition } from "./use-goty";
+import { useGotyClient, useGotyEdition } from "./use-goty";
 
 type CardData = { answered: number; nominees: Pick<GotyNominee, "id" | "title" | "image_url" | "nominee_kind" | "game_id">[] };
 
@@ -18,7 +27,7 @@ export function GotyClubCard() {
   const goty = useGotyClient();
   const event = edition.data;
   const data = useStaleQuery<CardData>(
-    `goty-card:${event?.edition_year}`,
+    queryKeys.gotyCard(event?.edition_year),
     async () => {
       const year = event!.edition_year;
       if (isDemo) {

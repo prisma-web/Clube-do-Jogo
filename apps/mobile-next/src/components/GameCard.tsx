@@ -1,0 +1,91 @@
+import { View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys, useClientSession } from '@clube-do-jogo/client';
+import { GAME_STATUS_LABELS, gameHref, openGameLabel, type GameRegistros } from '@clube-do-jogo/domain';
+import { go } from '@/lib/nav';
+import { useRadius } from '@/theme';
+import { Icon, Press, Text } from '@/ui/base';
+import { holdList } from '@/ui/hold-list';
+import { useHoldWheel } from '@/ui/hold-wheel';
+import { useFrame } from '@/ui/measure';
+import { Poster } from '@/ui/media';
+import { statusIcons } from './game-icons';
+import { useGameMenu, type GameMenuSubject } from './game-menu';
+import type { RegistroGame } from './registro-store';
+
+function useSubject(game: RegistroGame) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  return (): GameMenuSubject => ({
+    game,
+    status: queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id))?.status ?? null,
+    favorite: queryClient.getQueryData<boolean>(keys.favorite(session, game.id)) ?? false,
+  });
+}
+
+export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boolean }) {
+  const menu = useGameMenu();
+  const subject = useSubject(game);
+  const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
+  const { ref: moreRef, onLayout: moreLayout, measure: moreMeasure, get: moreGet } = useFrame();
+  const card = useRadius('card');
+  const radius = Math.max(0, Math.min(12, card - 6));
+  const status = signedIn ? subject().status : null;
+  return (
+    <View className="min-w-0 flex-1">
+      <GestureDetector gesture={wheel}>
+        <Press feedback="scale" label={openGameLabel(game.title)} onPress={() => go(gameHref(game.id))}>
+          <View style={{ borderRadius: radius, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } }}>
+            <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
+          </View>
+          <View className="pr-8 pt-2">
+            <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
+              {game.title}
+            </Text>
+            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">{game.release_year ? <Text className="tabular text-caption text-label-2">{game.release_year}</Text> : null}</View>
+          </View>
+        </Press>
+      </GestureDetector>
+      {status ? (
+        <View accessibilityRole="image" accessibilityLabel={`Status: ${GAME_STATUS_LABELS[status]}`} className="absolute right-1.5 top-1.5 size-6 items-center justify-center rounded-full bg-black/65">
+          <Icon name={statusIcons[status]} size={14} strokeWidth={2.4} color="#ffffff" />
+        </View>
+      ) : null}
+      {signedIn ? (
+        <View ref={moreRef} onLayout={moreLayout} collapsable={false} className="absolute -right-0.5" style={{ bottom: 18 }}>
+          <Press
+            feedback="none"
+            hitSlop={8}
+            label={`Ações rápidas de ${game.title}`}
+            onPress={() => {
+              moreMeasure();
+              const f = moreGet();
+              if (f) holdList.openFrom(menu(subject()), f);
+            }}
+            className="size-7 items-center justify-center rounded-full"
+          >
+            <Icon name="ellipsis" size={16} color="label-3" />
+          </Press>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function GameGrid({ games, signedIn }: { games: readonly RegistroGame[]; signedIn: boolean }) {
+  const rows: RegistroGame[][] = [];
+  for (let i = 0; i < games.length; i += 2) rows.push(games.slice(i, i + 2));
+  return (
+    <View className="gap-4">
+      {rows.map((row) => (
+        <View key={row[0].id} className="flex-row gap-3">
+          {row.map((g) => (
+            <GameCard key={g.id} game={g} signedIn={signedIn} />
+          ))}
+          {row.length === 1 ? <View className="flex-1" /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}

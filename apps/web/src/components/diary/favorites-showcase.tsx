@@ -4,7 +4,7 @@ import Link from "@/components/app-link";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 

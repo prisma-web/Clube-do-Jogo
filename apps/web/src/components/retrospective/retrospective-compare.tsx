@@ -18,6 +18,14 @@ import {
   type RetrospectiveMemberComparison,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
+  RETROSPECTIVE_CLUB_COMPARE_PARAM,
+  formatRetrospectiveCount,
+  formatRetrospectiveDecimal,
+  formatRetrospectiveSignedRating,
+  retrospectiveMemberName,
+  type ResolvedRetrospectiveComparison,
+  retrospectiveSelfLabel,
+  retrospectiveRatingOrDash,
 } from '@clube-do-jogo/domain';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -27,15 +35,9 @@ import { cn } from '@/lib/utils';
 import { EASE_OUT, useRetrospectiveReducedMotion } from './retrospective-motion';
 import {
   AnimatedBar,
-  CLUB_COMPARE_PARAM,
-  formatCount,
-  formatDecimal,
-  formatSignedRating,
   GameRowButton,
-  memberName,
   MemberPicker,
   SectionTitle,
-  type ResolvedComparison,
 } from './retrospective-shared';
 
 const STILL_CLOSE_PERCENT = 85;
@@ -45,24 +47,16 @@ type AffinityDialogState = { kind: 'detail'; affinity: RetrospectiveAffinity } |
 interface CompareSectionProps {
   data: RetrospectiveYearData;
   personal: RetrospectivePersonalSummary;
-  comparison: ResolvedComparison;
+  comparison: ResolvedRetrospectiveComparison;
   scale: RatingScale;
   onSelectCompare: (param: string | null) => void;
   onSelectStage: (month: string) => void;
-}
-
-function selfLabel(personal: RetrospectivePersonalSummary): string {
-  return personal.isSelf ? 'Você' : memberName(personal.profile);
 }
 
 function statusTone(status: ProgressStatus): string {
   if (status === 'finished') return 'tone-positive tone-text';
   if (status === 'started') return 'tone-warning tone-text';
   return 'text-label-2';
-}
-
-function ratingOrDash(value: number | null, scale: RatingScale): string {
-  return value === null ? '–' : formatRating(value, scale);
 }
 
 function AffinityNumbers({ affinity, scale }: { affinity: RetrospectiveAffinity; scale: RatingScale }) {
@@ -80,7 +74,7 @@ function AffinityCard({ role, affinity, scale, onOpen }: { role: 'closest' | 'fu
       <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-10" />
       <span className="min-w-0 flex-1">
         <span className="block text-footnote text-label-2">{retrospectiveAffinityRoleLabels[role]}</span>
-        <span className="block truncate text-subhead font-semibold text-label">{memberName(affinity.profile)}</span>
+        <span className="block truncate text-subhead font-semibold text-label">{retrospectiveMemberName(affinity.profile)}</span>
         <AffinityNumbers affinity={affinity} scale={scale} />
         {role === 'furthest' && affinity.affinityPercent >= STILL_CLOSE_PERCENT && <span className="mt-1 block whitespace-normal text-footnote tone-positive tone-text">Mesmo sendo o mais diferente do grupo, vocês ainda concordaram bastante.</span>}
         <span className="mt-1.5 inline-flex items-center gap-1 text-footnote font-semibold text-accent-text">Ver jogos em comum<ChevronRight className="size-3.5" /></span>
@@ -90,8 +84,8 @@ function AffinityCard({ role, affinity, scale, onOpen }: { role: 'closest' | 'fu
 }
 
 function AffinityDetail({ personal, affinity, scale, onCompare, onSelectStage }: { personal: RetrospectivePersonalSummary; affinity: RetrospectiveAffinity; scale: RatingScale; onCompare: () => void; onSelectStage: (month: string) => void }) {
-  const left = selfLabel(personal);
-  const right = memberName(affinity.profile);
+  const left = retrospectiveSelfLabel(personal);
+  const right = retrospectiveMemberName(affinity.profile);
   return (
     <div className="max-h-[min(64dvh,560px)] overflow-y-auto px-6 py-4">
       <div>
@@ -111,7 +105,7 @@ function AffinityDetail({ personal, affinity, scale, onCompare, onSelectStage }:
               <span className="grid shrink-0 grid-cols-[3rem_3rem_3.25rem] gap-2 text-right text-footnote font-semibold tabular">
                 <span className="text-accent-text">{formatRating(game.leftRating, scale)}</span>
                 <span className="text-label">{formatRating(game.rightRating, scale)}</span>
-                <span className={cn(game.absDelta === 0 ? 'tone-positive tone-text' : 'text-label-2')}>{game.absDelta === 0 ? 'igual' : formatSignedRating(game.delta, scale)}</span>
+                <span className={cn(game.absDelta === 0 ? 'tone-positive tone-text' : 'text-label-2')}>{game.absDelta === 0 ? 'igual' : formatRetrospectiveSignedRating(game.delta, scale)}</span>
               </span>
             </GameRowButton>
           </li>
@@ -133,7 +127,7 @@ function AllAffinities({ affinities, scale, onOpen }: { affinities: Retrospectiv
               <span className="w-5 shrink-0 text-center text-footnote font-semibold tabular text-label-3">{index + 1}</span>
               <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} className="size-9 text-[10px]" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-subhead font-semibold text-label">{memberName(affinity.profile)}</span>
+                <span className="block truncate text-subhead font-semibold text-label">{retrospectiveMemberName(affinity.profile)}</span>
                 <span className="block truncate text-footnote text-label-2">{affinity.commonGames} jogos em comum · diferença média de {formatAverageRating(affinity.meanDelta, scale)}</span>
               </span>
               <strong className="shrink-0 text-headline font-semibold tabular text-accent-text">{affinity.affinityPercent}%</strong>
@@ -182,7 +176,7 @@ function GameByGame({ count, children }: { count: number; children: React.ReactN
 }
 
 function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { personal: RetrospectivePersonalSummary; club: RetrospectiveClubComparison; scale: RatingScale; onSelectStage: (month: string) => void }) {
-  const left = selfLabel(personal);
+  const left = retrospectiveSelfLabel(personal);
   const criteria = retrospectiveRatingCriteria.filter(criterion => personal.criteriaAverages[criterion] !== undefined || club.clubCriteriaAverages[criterion] !== undefined);
   return (
     <div className="mt-5 pt-4 hairline-t">
@@ -192,15 +186,15 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
         leftLabel={left}
         rightLabel="Clube"
         rows={[
-          { label: 'Jogos finalizados', left: formatCount(personal.finishedCount), right: formatDecimal(club.clubAvgFinished), note: `${club.finishesRank}º de ${club.memberCount}` },
-          { label: 'Horas estimadas', left: `${formatCount(personal.estimatedHours)} h`, right: `${formatDecimal(club.clubAvgHours)} h` },
+          { label: 'Jogos finalizados', left: formatRetrospectiveCount(personal.finishedCount), right: formatRetrospectiveDecimal(club.clubAvgFinished), note: `${club.finishesRank}º de ${club.memberCount}` },
+          { label: 'Horas estimadas', left: `${formatRetrospectiveCount(personal.estimatedHours)} h`, right: `${formatRetrospectiveDecimal(club.clubAvgHours)} h` },
           {
             label: 'Nota média',
-            left: ratingOrDash(personal.averageRating, scale),
-            right: ratingOrDash(club.clubAverageRating, scale),
-            note: club.ratingDelta === null ? undefined : club.ratingDelta === 0 ? 'igual ao clube' : `${formatSignedRating(club.ratingDelta, scale)} vs clube`,
+            left: retrospectiveRatingOrDash(personal.averageRating, scale),
+            right: retrospectiveRatingOrDash(club.clubAverageRating, scale),
+            note: club.ratingDelta === null ? undefined : club.ratingDelta === 0 ? 'igual ao clube' : `${formatRetrospectiveSignedRating(club.ratingDelta, scale)} vs clube`,
           },
-          { label: 'Comentários', left: formatCount(personal.commentsCount), right: formatDecimal(club.clubAvgComments) },
+          { label: 'Comentários', left: formatRetrospectiveCount(personal.commentsCount), right: formatRetrospectiveDecimal(club.clubAvgComments) },
         ]}
       />
       {criteria.length > 0 && (
@@ -229,8 +223,8 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
           <li key={`${stage.month}-${stage.gameId}`}>
             <GameRowButton month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
               <span className="shrink-0 text-right text-footnote">
-                <span className={cn('block', statusTone(stage.myStatus))}>{progressStatusLabels[stage.myStatus]} · <strong className="tabular text-accent-text">{ratingOrDash(stage.myRating, scale)}</strong></span>
-                <span className="block text-label-2">Clube <strong className="tabular text-label">{ratingOrDash(stage.clubAverageRating, scale)}</strong></span>
+                <span className={cn('block', statusTone(stage.myStatus))}>{progressStatusLabels[stage.myStatus]} · <strong className="tabular text-accent-text">{retrospectiveRatingOrDash(stage.myRating, scale)}</strong></span>
+                <span className="block text-label-2">Clube <strong className="tabular text-label">{retrospectiveRatingOrDash(stage.clubAverageRating, scale)}</strong></span>
                 <span className="tabular block text-label-2">{stage.clubFinishersCount} de {stage.clubMemberCount} zeraram</span>
               </span>
             </GameRowButton>
@@ -242,8 +236,8 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
 }
 
 function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity, onSelectStage }: { personal: RetrospectivePersonalSummary; member: RetrospectivePersonalSummary; result: RetrospectiveMemberComparison; scale: RatingScale; onOpenAffinity: (affinity: RetrospectiveAffinity) => void; onSelectStage: (month: string) => void }) {
-  const left = selfLabel(personal);
-  const right = memberName(member.profile);
+  const left = retrospectiveSelfLabel(personal);
+  const right = retrospectiveMemberName(member.profile);
   const affinity = result.affinity;
   return (
     <div className="mt-3 space-y-3">
@@ -260,10 +254,10 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
           leftLabel={left}
           rightLabel={right}
           rows={[
-            { label: 'Finalizados', left: formatCount(personal.finishedCount), right: formatCount(member.finishedCount) },
-            { label: 'Horas estimadas', left: `${formatCount(personal.estimatedHours)} h`, right: `${formatCount(member.estimatedHours)} h` },
-            { label: 'Nota média', left: ratingOrDash(personal.averageRating, scale), right: ratingOrDash(member.averageRating, scale) },
-            { label: 'Comentários', left: formatCount(personal.commentsCount), right: formatCount(member.commentsCount) },
+            { label: 'Finalizados', left: formatRetrospectiveCount(personal.finishedCount), right: formatRetrospectiveCount(member.finishedCount) },
+            { label: 'Horas estimadas', left: `${formatRetrospectiveCount(personal.estimatedHours)} h`, right: `${formatRetrospectiveCount(member.estimatedHours)} h` },
+            { label: 'Nota média', left: retrospectiveRatingOrDash(personal.averageRating, scale), right: retrospectiveRatingOrDash(member.averageRating, scale) },
+            { label: 'Comentários', left: formatRetrospectiveCount(personal.commentsCount), right: formatRetrospectiveCount(member.commentsCount) },
           ]}
         />
         <ul className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -273,7 +267,7 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
             { label: `Só ${right}`, value: result.rightOnlyFinishedCount },
           ].map(item => (
             <li key={item.label} className="min-w-0">
-              <span className="block text-headline tabular text-label">{formatCount(item.value)}</span>
+              <span className="block text-headline tabular text-label">{formatRetrospectiveCount(item.value)}</span>
               <span className="block text-footnote text-label-2 [overflow-wrap:anywhere]">{item.label}</span>
             </li>
           ))}
@@ -283,8 +277,8 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
             <li key={`${stage.month}-${stage.gameId}`}>
               <GameRowButton month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onClick={() => onSelectStage(stage.month)}>
                 <span className="shrink-0 text-right text-footnote">
-                  <span className={cn('block', statusTone(stage.leftStatus))}><span className="text-accent-text">{left}</span> · {progressStatusLabels[stage.leftStatus]} · <strong className="tabular text-accent-text">{ratingOrDash(stage.leftRating, scale)}</strong></span>
-                  <span className={cn('block', statusTone(stage.rightStatus))}><span className="text-label-2">{right}</span> · {progressStatusLabels[stage.rightStatus]} · <strong className="tabular text-label">{ratingOrDash(stage.rightRating, scale)}</strong></span>
+                  <span className={cn('block', statusTone(stage.leftStatus))}><span className="text-accent-text">{left}</span> · {progressStatusLabels[stage.leftStatus]} · <strong className="tabular text-accent-text">{retrospectiveRatingOrDash(stage.leftRating, scale)}</strong></span>
+                  <span className={cn('block', statusTone(stage.rightStatus))}><span className="text-label-2">{right}</span> · {progressStatusLabels[stage.rightStatus]} · <strong className="tabular text-label">{retrospectiveRatingOrDash(stage.rightRating, scale)}</strong></span>
                 </span>
               </GameRowButton>
             </li>
@@ -311,7 +305,7 @@ export function CompareSection({ data, personal, comparison, scale, onSelectComp
     <section className="card p-4 sm:p-5">
       <SectionTitle>Comparar com</SectionTitle>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={clubActive} onClick={() => onSelectCompare(clubActive ? null : CLUB_COMPARE_PARAM)} className={cn('inline-flex min-h-11 items-center rounded-button px-4 text-subhead transition-colors', clubActive ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label')}>
+        <button type="button" aria-pressed={clubActive} onClick={() => onSelectCompare(clubActive ? null : RETROSPECTIVE_CLUB_COMPARE_PARAM)} className={cn('inline-flex min-h-11 items-center rounded-button px-4 text-subhead transition-colors', clubActive ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label')}>
           Média do clube
         </button>
         <MemberPicker members={others} selectedId={compareMemberId} onSelect={id => onSelectCompare(id === compareMemberId ? null : id)} label="Comparar com um membro" />
@@ -342,7 +336,7 @@ export function CompareSection({ data, personal, comparison, scale, onSelectComp
       )}
 
       {dialog?.kind === 'detail' && (
-        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title={`Afinidade com ${memberName(dialog.affinity.profile)}`} description="Notas de cada jogo que vocês dois avaliaram.">
+        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title={`Afinidade com ${retrospectiveMemberName(dialog.affinity.profile)}`} description="Notas de cada jogo que vocês dois avaliaram.">
           <AffinityDetail
             personal={personal}
             affinity={dialog.affinity}
@@ -353,7 +347,7 @@ export function CompareSection({ data, personal, comparison, scale, onSelectComp
         </Sheet>
       )}
       {dialog?.kind === 'all' && (
-        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title="Todas as afinidades" description={`Do mais parecido ao mais diferente de ${personal.isSelf ? 'você' : memberName(personal.profile)}.`}>
+        <Sheet open onOpenChange={open => { if (!open) setDialog(null); }} title="Todas as afinidades" description={`Do mais parecido ao mais diferente de ${personal.isSelf ? 'você' : retrospectiveMemberName(personal.profile)}.`}>
           <AllAffinities affinities={personal.affinities} scale={scale} onOpen={affinity => setDialog({ kind: 'detail', affinity })} />
         </Sheet>
       )}

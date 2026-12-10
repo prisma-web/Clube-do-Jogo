@@ -6,6 +6,7 @@ import { themes } from "@/lib/themes";
 import { useApp } from "./app-provider";
 import { Button, IconButton } from "./ui/button";
 import { SectionHeader } from "./ui/page";
+import { queryKeys } from "@clube-do-jogo/data";
 
 type Purchase = {
   id: string;
@@ -34,7 +35,7 @@ const tones: Record<string, string> = {
 export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume: (order: Purchase) => void }) {
   const { user } = useApp();
   const query = useStaleQuery<Purchase[]>(
-    `purchases:${clubId}`,
+    queryKeys.purchases(clubId),
     async () => {
       const { data, error } = await createClient()
         .from("checkout_orders")

@@ -5,6 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
+import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { ProfileNumber } from './profile-view';
@@ -160,12 +161,71 @@ export const appRoleLabels: Readonly<Record<AppRole, string>> = {
   member: 'Usuário comum',
 };
 
+export const gotyCategorySectionOrder: readonly GotyCategorySection[] = ['main', 'craft', 'genre', 'community_esports'];
+
 export const gotyCategorySectionLabels: Readonly<Record<GotyCategorySection, string>> = {
   main: 'Principais',
-  craft: 'Arte & Técnica',
+  craft: 'Arte e técnica',
   genre: 'Gêneros',
-  community_esports: 'Comunidade & Esports',
+  community_esports: 'Comunidade e esports',
 };
+
+export type GotyBallotFilter = 'all' | 'pending' | 'answered' | GotyCategorySection;
+
+export const gotyBallotFilterLabels: Readonly<Record<GotyBallotFilter, string>> = {
+  all: 'Todas',
+  pending: 'Pendentes',
+  answered: 'Respondidas',
+  ...gotyCategorySectionLabels,
+};
+
+const pluralOf = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+export const gotyCopy = {
+  resultsPublished: 'Resultados publicados',
+  votingClosed: 'Palpites encerrados',
+  votingOpen: 'Palpites abertos',
+  votingOpensAt: (when: string) => `Palpites abrem em ${when}`,
+  votingClosesInDays: (days: number) => `Palpites fecham em ${days} dias`,
+  votingClosesTomorrow: (clock: string) => `Palpites fecham amanhã, ${clock}`,
+  votingClosesToday: (clock: string) => `Palpites fecham hoje, ${clock}`,
+  ceremonyHost: 'The Game Awards',
+  noGuess: 'Sem palpite',
+  winnerLine: (title: string) => `Vencedor: ${title}`,
+  winnerBadge: 'Vencedor',
+  hit: 'Acertou',
+  miss: 'Errou',
+  missingCategories: (count: number) => pluralOf(count, 'Falta 1 categoria', `Faltam ${count} categorias`),
+  allGuessed: 'Todas as categorias têm palpite',
+  guessIntro: 'Um palpite por categoria. Cada um fica salvo na hora.',
+  votingNotOpenYet: 'Os palpites ainda não abriram',
+  noGuessesGiven: 'Você não deu palpites',
+  awaitingWinners: 'Aguardando os vencedores',
+  hitMainCategory: 'Você acertou o Jogo do Ano',
+  confirmedAt: (when: string) => `Confirmado em ${when}`,
+  confirmed: 'Confirmado',
+  correctCount: (count: number) => pluralOf(count, 'acerto', 'acertos'),
+  announcedCount: (count: number) => pluralOf(count, 'apurada', 'apuradas'),
+  announcedFraction: (announced: number, total: number) => `${announced}/${total} apuradas`,
+  confirmWithBlanksTitle: 'Confirmar com categorias em branco?',
+  confirmWithBlanksMessage: (missing: number) =>
+    `${pluralOf(missing, 'Falta 1 categoria', `Faltam ${missing} categorias`)}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`,
+  guessersLine: (count: number) => pluralOf(count, 'pessoa palpitou', 'pessoas palpitaram'),
+  heroCaptionWinner: (title: string) => `Jogo do Ano: ${title}`,
+  heroCaptionChosen: (title: string) => `Seu Jogo do Ano: ${title}`,
+  heroCaptionEmpty: 'Jogo do Ano: sem palpite',
+  rankingTitle: 'Ranking',
+  guessingTitle: 'Quem está palpitando',
+  rankingEmpty: 'Ninguém deu palpites ainda.',
+  rankingFooterScored: 'Toque em alguém para ver os palpites.',
+  rankingFooterUnscored: 'A pontuação começa quando os vencedores forem registrados. Toque em alguém para ver os palpites.',
+  rankingHitMainCategory: 'Acertou o Jogo do Ano',
+  guessesUnit: 'palpites',
+  statusHelp: 'Aberto aceita palpites até o prazo. Encerrado trava os palpites. Apurado mostra os resultados como finais.',
+  deadlineFormatError: 'Use o formato DD/MM/AAAA HH:mm.',
+  deadlineInvalidError: 'Data ou horário inválido.',
+  deadlineMissingDayError: 'Data inexistente no calendário.',
+} as const;
 
 export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly label: string; readonly description: string }>> = {
   open: { label: 'Aberto', description: 'Aceita votos' },
@@ -345,6 +405,9 @@ export const secretVotingLabels = {
   revealedTitle: 'Votos revelados',
   revealedMessage: 'Os votos estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
   hiddenVotes: 'Votos secretos',
+  seeVotes: 'Ver votos',
+  yourVote: 'Seu voto',
+  noVote: 'Você não votou',
   reveal: 'Revelar votos',
   hide: 'Esconder e destrancar',
   revealConfirmTitle: 'Revelar os votos?',
@@ -385,5 +448,63 @@ export function pendingVotesLabel(count: number): string {
 
 export function pendingVotesMessage(count: number): string {
   return `${pendingVotesLabel(count)} para você votar`;
+}
+
+
+export const errorLabels = {
+  generic: 'Não foi possível concluir. Tente de novo.',
+  action: 'Não foi possível concluir a ação.',
+  forbidden: 'Você não tem permissão para fazer isso.',
+  offline: 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
+  sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
+} as const;
+
+export type ListSortOrder = 'recent' | 'size';
+
+export const listSortLabels: Readonly<Record<ListSortOrder, string>> = {
+  recent: 'Mais recentes',
+  size: 'Mais jogos',
+};
+export function pendingVotesCall(count: number): string {
+  return count === 1 ? 'Vote em 1 jogo' : `Vote em ${count} jogos`;
+}
+
+export const addToVoteLabels = {
+  action: 'Adicionar à votação',
+  short: 'Votação',
+  title: 'Adicionar à votação',
+  description: 'Seu voto “Jogaria” coloca o jogo na votação de cada clube escolhido.',
+  done: 'Concluir',
+  noClubs: 'Entre em um clube para votar.',
+  demo: 'A votação fica nos clubes de verdade.',
+  loadFailed: 'Não foi possível ver a votação deste clube.',
+  states: {
+    open: 'Votação aberta',
+    voted: 'Você já votou',
+    limit: 'Seus votos “Jogaria” acabaram',
+    closed: 'Sem votação aberta',
+    locked: 'Votos revelados e trancados',
+  } satisfies Record<AddToVoteState, string>,
+  outcomes: {
+    added: 'Adicionado',
+    already: 'Já estava na votação',
+    limit: 'Limite de votos atingido',
+    blocked: 'Não permitido',
+    failed: 'Não deu certo. Tente de novo.',
+  } satisfies Record<AddToVoteOutcome, string>,
+} as const;
+
+export function addToVoteConfirmLabel(count: number): string {
+  if (count === 0) return 'Escolha um clube';
+  return count === 1 ? 'Adicionar a 1 clube' : `Adicionar a ${count} clubes`;
+}
+
+export function addToVoteStateLabel(state: AddToVoteState, myChoice: VoteChoice | null): string {
+  return state === 'voted' && myChoice ? `Você votou ${voteChoiceLabels[myChoice]}` : addToVoteLabels.states[state];
+}
+
+export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clubName: string): string {
+  if (outcome === 'added') return `${gameTitle} entrou na votação · ${clubName}`;
+  return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 

@@ -11,6 +11,7 @@ import type { AvatarCrop } from "@/lib/types";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
+import { progressRank } from "@clube-do-jogo/domain";
 import { progressMeta, ProgressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -20,6 +21,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@clube-do-jogo/data";
 
 type Member = {
   user_id: string;
@@ -32,7 +34,6 @@ type Member = {
 type Action = "admin" | "member" | "transfer" | "removed" | "banned" | "unban" | "leave";
 
 const roleLabel: Record<Club["role"], string | null> = { owner: "Dono", admin: "Admin", member: null };
-const progressOrder = { finished: 0, started: 1, not_started: 2 } as const;
 
 function ProgressLine({ row }: { row: ClassProgressRow }) {
   const meta = progressMeta[row.status];
@@ -102,7 +103,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   const manager = club?.role === "owner" || club?.role === "admin";
   const [pending, setPending] = useState<{ member: Member; action: Action } | null>(null);
   const query = useStaleQuery<Member[]>(
-    `club-members:${manager}`,
+    queryKeys.clubMembersByRole(manager),
     async () => {
       if (isDemo) {
         const { demoProfiles } = await import("@/lib/demo-data");
@@ -153,7 +154,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   );
   if (!club) return null;
   const people = query.data || [];
-  const standing = (member: Member) => progressOrder[progressByMember.get(member.user_id)?.status ?? "not_started"];
+  const standing = (member: Member) => progressRank(progressByMember.get(member.user_id)?.status ?? "not_started");
   const members = people
     .filter((person) => person.status === "active")
     .sort((left, right) => standing(left) - standing(right));

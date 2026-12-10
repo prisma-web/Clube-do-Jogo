@@ -1,5 +1,6 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
 import { formatPartialDate, todayISO, type NoteSeparator } from "@clube-do-jogo/domain";
@@ -153,7 +154,7 @@ function Journal({ gameId }: { gameId: string }) {
   const { notes, sync } = state;
   const periods = useCyclePeriods(gameId);
   const registros = useGameRegistros(gameId).data?.registros;
-  const gameQuery = useStaleQuery(`game:${gameId}`, () => fetchGame(createClient(), gameId, isDemo));
+  const gameQuery = useStaleQuery(queryKeys.game(gameId), () => fetchGame(createClient(), gameId, isDemo));
   const game = gameQuery.data;
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const [dockHeight, setDockHeight] = useState(0);

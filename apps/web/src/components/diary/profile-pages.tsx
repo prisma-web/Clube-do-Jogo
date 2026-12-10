@@ -10,16 +10,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import {
-  diaryErrorMessage,
-  diaryKeys,
-  fetchDiaryPage,
-  fetchFollowPeople,
-  fetchPublicProfile,
-  type FollowDirection,
-  type FollowPeople,
-  type PublicProfile,
-} from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryPage, fetchFollowPeople, fetchPublicProfile, type FollowDirection, type FollowPeople, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
@@ -32,7 +24,7 @@ import { personal, useDiary } from "./scope";
 function usePerson(profileId: string) {
   const { supabase, isDemo } = useDiary();
   return useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(profileId),
+    queryKeys.diary.publicProfile(profileId),
     () => fetchPublicProfile(supabase, profileId),
     !isDemo,
   );
@@ -84,7 +76,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
   const { supabase, userId, isDemo } = useDiary();
   const person = usePerson(profileId);
   const people = useStaleQuery<FollowPeople | null>(
-    diaryKeys.people(profileId, direction),
+    queryKeys.diary.people(profileId, direction),
     () => (isDemo ? Promise.resolve({ people: [], total: 0, hidden: 0 }) : fetchFollowPeople(supabase, profileId, direction)),
   );
   const self = profileId === userId;

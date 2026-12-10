@@ -73,9 +73,13 @@ const DEMO_CLUBS: Club[] = [
 ];
 const NO_CLUBS: Club[] = [];
 
+export function clubSlugFromPath(pathname: string) {
+  return pathname.match(/^\/c\/([^/]+)/)?.[1];
+}
+
 export function ClubProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const slug = pathname.match(/^\/c\/([^/]+)/)?.[1];
+  const slug = clubSlugFromPath(pathname);
   const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL;
   const cached = useSyncExternalStore(noSubscription, readClubsCache, () => null);
   const [session, setSession] = useState<{ accountId: string | null } | null>(

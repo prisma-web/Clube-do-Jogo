@@ -43,7 +43,7 @@ export function measureCovers(sources: readonly (string | null)[]) {
   }
 }
 
-function subscribe(listener: () => void) {
+function subscribeCoverRatios(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -51,5 +51,5 @@ function subscribe(listener: () => void) {
 }
 
 export function useCoverRatiosVersion() {
-  return useSyncExternalStore(subscribe, () => version, () => version);
+  return useSyncExternalStore(subscribeCoverRatios, () => version, () => version);
 }

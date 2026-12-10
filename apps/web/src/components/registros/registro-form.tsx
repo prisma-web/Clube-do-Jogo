@@ -41,7 +41,7 @@ import { RowSelect } from "@/components/ui/select";
 import { useDiscardGuard } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useRatingScale } from "@/hooks/use-rating-scale";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { RegistroNotes } from "./registro-notes";
 import { closeRegistroSheet, type RegistroDraft } from "./registro-store";

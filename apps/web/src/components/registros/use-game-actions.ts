@@ -13,7 +13,8 @@ import {
   type GameLog,
 } from "@clube-do-jogo/domain";
 import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage, type DiaryGame } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { openRegistroSheet } from "./registro-store";
 import { useRegistroActions } from "./use-registros";
 

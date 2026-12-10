@@ -3,7 +3,8 @@
 import { CircleCheck, Crown, History } from "lucide-react";
 import { cycleGameName, cyclePeriod } from "@clube-do-jogo/domain";
 import { ListRow, ListSection } from "@/components/ui/list";
-import { parseDay, type GameClubRelation } from "@/lib/diary";
+import type { GameClubRelation } from "@clube-do-jogo/data";
+import { parseDay } from "@clube-do-jogo/domain";
 
 const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric" });
 

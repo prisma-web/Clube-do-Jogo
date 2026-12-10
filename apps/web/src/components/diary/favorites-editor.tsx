@@ -8,7 +8,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { GameRowBody } from "@/components/game/game-card";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
-import { diaryKeys, fetchFavorites, type FavoriteEntry } from "@/lib/diary";
+import { fetchFavorites, type FavoriteEntry, queryKeys } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { AfterFreshRead } from "./after-fresh-read";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
@@ -21,7 +21,7 @@ export function useFavorites(userId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<FavoriteEntry[]>(
-    key(diaryKeys.favorites(userId || "")),
+    key(queryKeys.diary.favorites(userId || "")),
     () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!, audience)),
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },

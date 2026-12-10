@@ -1,5 +1,6 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import { useMemo } from "react";
 import { CloudOff, NotebookPen } from "lucide-react";
 import { useApp } from "@/components/app-provider";
@@ -26,7 +27,7 @@ export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "t
   const userId = user?.id;
   const enabled = Boolean(userId && clubId) || isDemo;
   const query = useStaleQuery<LocalNote[]>(
-    `cycle-note-snapshots:${userId}:${month}:${game.id}`,
+    queryKeys.cycleNoteSnapshots(userId, month, game.id),
     async () => {
       if (isDemo) return [];
       const { data, error } = await createClient(clubId)

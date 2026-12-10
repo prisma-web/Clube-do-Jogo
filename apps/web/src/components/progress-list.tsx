@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { CheckCircle2, Circle, PlayCircle } from "lucide-react";
-import { compareClassProgress } from "@clube-do-jogo/domain/progress";
+import { CLUB_PROGRESS_EMPTY, CLUB_PROGRESS_LABELS, compareClassProgress, progressCountItems, progressCounts } from "@clube-do-jogo/domain";
 import { clubParticipantIds } from "@/lib/club-participants";
 import { useClub } from "@/components/club-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -16,11 +16,12 @@ import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { Counts } from "./ui/counts";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
-  not_started: { label: "Não começou", icon: Circle, tone: null },
-  started: { label: "Jogando", icon: PlayCircle, tone: "tone-info" },
-  finished: { label: "Finalizou", icon: CheckCircle2, tone: "tone-positive" },
+  not_started: { label: CLUB_PROGRESS_LABELS.not_started, icon: Circle, tone: null },
+  started: { label: CLUB_PROGRESS_LABELS.started, icon: PlayCircle, tone: "tone-info" },
+  finished: { label: CLUB_PROGRESS_LABELS.finished, icon: CheckCircle2, tone: "tone-positive" },
 };
 
 export interface ClassProgressRow {
@@ -47,7 +48,7 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   const { user, isDemo } = useApp();
   const revision = useSavedRegistros(snapshotMonth ? null : gameId);
   return useStaleQuery<ClassProgressRow[]>(
-    `class-progress:${gameId}:${snapshotMonth || "live"}`,
+    queryKeys.classProgress(gameId, snapshotMonth),
     async () => {
       if (isDemo) {
         const { demoProgress } = await import("@/lib/demo-data");
@@ -110,23 +111,15 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
 }
 
 export function ProgressCounts({ finished, playing, className }: { finished: number; playing: number; className?: string }) {
-  if (!finished && !playing) return <p className={cn("text-footnote text-label-2", className)}>Ninguém começou ainda</p>;
-  return (
-    <Counts
-      className={className}
-      items={[
-        { value: finished, label: finished === 1 ? "finalizou" : "finalizaram" },
-        { value: playing, label: "jogando" },
-      ]}
-    />
-  );
+  const items = progressCountItems(finished, playing);
+  if (!items) return <p className={cn("text-footnote text-label-2", className)}>{CLUB_PROGRESS_EMPTY}</p>;
+  return <Counts className={className} items={items} />;
 }
 
 export function ProgressSummary({ rows, className }: { rows: readonly ClassProgressRow[] | undefined; className?: string }) {
-  const count = (status: ProgressStatus) => rows?.filter((row) => row.status === status).length ?? 0;
   return (
     <div className={cn("min-h-[2.375rem]", className)}>
-      {rows && <ProgressCounts finished={count("finished")} playing={count("started")} />}
+      {rows && <ProgressCounts {...progressCounts(rows)} />}
     </div>
   );
 }

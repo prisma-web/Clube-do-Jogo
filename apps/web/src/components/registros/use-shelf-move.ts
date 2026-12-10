@@ -3,7 +3,8 @@
 import { useMemo, useRef } from "react";
 import { actionForm, canWant, isOpenRegistro, latestRegistro, todayISO, type GameStatus } from "@clube-do-jogo/domain";
 import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage, type DiaryGame } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { useGameActions } from "./use-game-actions";
 import { useRegistroActions } from "./use-registros";
 

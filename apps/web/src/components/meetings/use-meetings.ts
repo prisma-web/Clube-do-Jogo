@@ -8,10 +8,8 @@ import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import {
-  MEETINGS_KEY,
   fetchMeeting,
   fetchMeetings,
-  meetingKey,
   setOptionVote,
   setRsvp,
   withDetailRsvp,
@@ -21,7 +19,7 @@ import {
   type MeetingOption,
   type RsvpStatus,
 } from "@/lib/meetings";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { uniqueTopic, queryKeys } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { createClient } from "@/lib/supabase/client";
 
@@ -70,7 +68,7 @@ export function useMeetings() {
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const query = useStaleQuery<ClubMeetingSummary[]>(
-    MEETINGS_KEY,
+    queryKeys.meetings,
     () => (isDemo ? Promise.resolve([]) : fetchMeetings(supabase, clubId!)),
     Boolean(clubId),
     { staleTime: 0, persist: true, isEmpty: (items) => items.length === 0 },
@@ -115,7 +113,7 @@ export function useMeeting(meetingId: string) {
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const myId = user?.id || "";
   const query = useStaleQuery<ClubMeetingDetail | null>(
-    meetingKey(meetingId),
+    queryKeys.meeting(meetingId),
     () => fetchMeeting(supabase, meetingId),
     true,
     {

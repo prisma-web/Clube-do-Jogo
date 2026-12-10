@@ -12,6 +12,7 @@ import {
   productUpdateStorageKey,
   productUpdateSlides,
   productUpdateTitle,
+  shouldShowProductUpdate,
   type ProductUpdateDigest,
   type ProductUpdateImage,
 } from '@/lib/product-updates';
@@ -69,7 +70,13 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
         setStepIndex(initialStep);
         setOpen(true);
       });
-    } else if (AUTO_OPEN_PRODUCT_UPDATE && digest.pending && !alreadySeen(productUpdateStorageKey(digest.id))) {
+    } else if (shouldShowProductUpdate({
+      loading: false,
+      seen: !digest.pending || alreadySeen(productUpdateStorageKey(digest.id)),
+      reopenSignal: 0,
+      closedSignal: -1,
+      autoOpenEnabled: AUTO_OPEN_PRODUCT_UPDATE,
+    })) {
       queueMicrotask(showUpdate);
     }
     window.addEventListener(PRODUCT_UPDATE_EVENT, showUpdate);

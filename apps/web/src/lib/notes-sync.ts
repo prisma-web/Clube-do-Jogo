@@ -1,4 +1,14 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import {
+  buildNotesSyncResult,
+  noteFingerprint,
+  notesMatch,
+  toNoteConflict,
+  type NoteSyncOutcome,
+  type NotesConflictResolution,
+  type NotesSyncItem,
+  type NotesSyncResult,
+} from "@clube-do-jogo/domain/notes-sync";
 import type { LocalNote } from "./types";
 import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
@@ -12,6 +22,14 @@ import {
   type NoteConflictKind,
   type NoteSyncMetadata,
 } from "./local-notes";
+
+export {
+  noteFingerprint,
+  type NotesConflictResolution,
+  type NotesSyncConflict,
+  type NotesSyncItem,
+  type NotesSyncResult,
+} from "@clube-do-jogo/domain/notes-sync";
 
 export interface NotesSyncContext {
   userId: string;
@@ -74,47 +92,6 @@ interface SyncOneStores {
   gate: WriteGate;
 }
 
-export type NotesConflictResolution =
-  | "use-local"
-  | "use-remote"
-  | "restore-local"
-  | "accept-remote-deletion";
-
-export interface NotesSyncConflict {
-  noteId: string;
-  kind: NoteConflictKind;
-  local: LocalNote;
-  remote?: LocalNote;
-  resolutions: NotesConflictResolution[];
-}
-
-export interface NotesSyncItem {
-  noteId: string;
-  status: "pending" | "synced" | "conflict" | "error";
-  source: "local" | "remote" | "both";
-  error?: string;
-}
-
-export interface NotesSyncResult {
-  notes: LocalNote[];
-  items: NotesSyncItem[];
-  conflicts: NotesSyncConflict[];
-  summary: {
-    total: number;
-    pending: number;
-    synced: number;
-    conflicts: number;
-    errors: number;
-  };
-  remoteReadError?: string;
-}
-
-interface SyncOneResult {
-  note?: LocalNote;
-  item: NotesSyncItem;
-  conflict?: NotesSyncConflict;
-}
-
 const indexedDbNotesStore: NotesLocalStore = {
   listNotes: (context) => loadNotes(context.userId, context.gameId),
   saveNote,
@@ -124,41 +101,6 @@ const indexedDbNotesStore: NotesLocalStore = {
   saveMetadata: saveNoteSyncMetadata,
   forget: forgetLocalNote,
 };
-
-function normalizedTimestamp(value: string) {
-  const milliseconds = Date.parse(value);
-  return Number.isNaN(milliseconds)
-    ? value
-    : new Date(milliseconds).toISOString();
-}
-
-function canonicalNote(note: LocalNote) {
-  return JSON.stringify([
-    note.id,
-    note.userId,
-    note.gameId,
-    note.body,
-    note.imageDataUrl ?? null,
-    normalizedTimestamp(note.createdAt),
-    normalizedTimestamp(note.updatedAt),
-  ]);
-}
-
-export function noteFingerprint(note: LocalNote) {
-  const input = canonicalNote(note);
-  let first = 0x811c9dc5;
-  let second = 0x9e3779b9;
-  for (let index = 0; index < input.length; index += 1) {
-    const code = input.charCodeAt(index);
-    first = Math.imul(first ^ code, 0x01000193);
-    second = Math.imul(second ^ code, 0x85ebca6b);
-  }
-  return `v1:${(first >>> 0).toString(16).padStart(8, "0")}${(second >>> 0).toString(16).padStart(8, "0")}:${input.length}`;
-}
-
-function notesMatch(left: LocalNote, right: LocalNote) {
-  return noteFingerprint(left) === noteFingerprint(right);
-}
 
 function assertScope(note: LocalNote, context: NotesSyncContext) {
   if (note.userId !== context.userId || note.gameId !== context.gameId) {
@@ -173,28 +115,6 @@ function errorMessage(error: unknown) {
   if (error && typeof error === "object" && "message" in error)
     return String(error.message);
   return String(error || "Falha desconhecida ao sincronizar a anotação.");
-}
-
-function conflictResolutions(
-  kind: NoteConflictKind,
-): NotesConflictResolution[] {
-  return kind === "remote-deleted"
-    ? ["restore-local", "accept-remote-deletion"]
-    : ["use-local", "use-remote"];
-}
-
-function toConflict(
-  local: LocalNote,
-  kind: NoteConflictKind,
-  remote?: LocalNote,
-): NotesSyncConflict {
-  return {
-    noteId: local.id,
-    kind,
-    local,
-    remote,
-    resolutions: conflictResolutions(kind),
-  };
 }
 
 async function markConfirmed(
@@ -248,7 +168,7 @@ async function deferWrite(
   metadata: NoteSyncMetadata | undefined,
   stores: SyncOneStores,
   source: NotesSyncItem["source"],
-): Promise<SyncOneResult | undefined> {
+): Promise<NoteSyncOutcome | undefined> {
   if (
     !stores.gate.retryRejected &&
     metadata?.state === "error" &&
@@ -299,7 +219,7 @@ async function persistConflict(
     confirmedAt: previous?.confirmedAt,
     conflict: { kind, detectedAt: now, remote },
   });
-  return toConflict(local, kind, remote);
+  return toNoteConflict(local, kind, remote);
 }
 
 async function markError(
@@ -336,7 +256,7 @@ async function syncOne(
   remote: LocalNote | undefined,
   metadata: NoteSyncMetadata | undefined,
   stores: SyncOneStores,
-): Promise<SyncOneResult> {
+): Promise<NoteSyncOutcome> {
   const source = local && remote ? "both" : local ? "local" : "remote";
 
   if (
@@ -582,30 +502,6 @@ async function syncOne(
   }
 }
 
-function buildResult(
-  results: SyncOneResult[],
-  remoteReadError?: string,
-): NotesSyncResult {
-  const items = results.map((result) => result.item);
-  return {
-    notes: results
-      .flatMap((result) => (result.note ? [result.note] : []))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    items,
-    conflicts: results.flatMap((result) =>
-      result.conflict ? [result.conflict] : [],
-    ),
-    summary: {
-      total: items.length,
-      pending: items.filter((item) => item.status === "pending").length,
-      synced: items.filter((item) => item.status === "synced").length,
-      conflicts: items.filter((item) => item.status === "conflict").length,
-      errors: items.filter((item) => item.status === "error").length,
-    },
-    remoteReadError,
-  };
-}
-
 export async function syncNotes(
   context: NotesSyncContext,
   stores: NotesSyncStores,
@@ -628,7 +524,7 @@ export async function syncNotes(
         (note) =>
           note.userId === context.userId && note.gameId === context.gameId,
       )
-      .map<SyncOneResult>((note) => {
+      .map<NoteSyncOutcome>((note) => {
         const metadata = metadataRecords.find(
           (record) => record.noteId === note.id,
         );
@@ -645,7 +541,7 @@ export async function syncNotes(
               status: "conflict",
               source: metadata.conflict.remote ? "both" : "local",
             },
-            conflict: toConflict(
+            conflict: toNoteConflict(
               note,
               metadata.conflict.kind,
               metadata.conflict.remote,
@@ -662,7 +558,7 @@ export async function syncNotes(
           },
         };
       });
-    return buildResult(results, errorMessage(error));
+    return buildNotesSyncResult(results, errorMessage(error));
   }
 
   const localById = new Map(localNotes.map((note) => [note.id, note]));
@@ -677,7 +573,7 @@ export async function syncNotes(
     now,
     gate: { retryRejected: Boolean(options.retryRejected) },
   };
-  const results: SyncOneResult[] = [];
+  const results: NoteSyncOutcome[] = [];
   for (const id of ids) {
     results.push(
       await syncOne(
@@ -689,7 +585,7 @@ export async function syncNotes(
       ),
     );
   }
-  return buildResult(results);
+  return buildNotesSyncResult(results);
 }
 
 export class StaleNoteConflictError extends Error {

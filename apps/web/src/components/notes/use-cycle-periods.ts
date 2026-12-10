@@ -1,5 +1,6 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -9,9 +10,8 @@ import type { CyclePeriod } from "./periods";
 export function useCyclePeriods(gameId: string) {
   const { isDemo } = useApp();
   const { clubs } = useClub();
-  const clubKey = clubs.map((club) => club.id).sort().join(",");
   const query = useStaleQuery<CyclePeriod[]>(
-    `notes-cycle-periods:${gameId}:${clubKey}`,
+    queryKeys.notesCyclePeriods(gameId, clubs.map((club) => club.id)),
     async () => {
       const answers = await Promise.allSettled(
         clubs.map(async (club) => {

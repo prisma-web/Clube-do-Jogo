@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUrlText } from "@/hooks/use-url-state";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { useDiary } from "./scope";
 import { useShelves } from "./use-shelves";
