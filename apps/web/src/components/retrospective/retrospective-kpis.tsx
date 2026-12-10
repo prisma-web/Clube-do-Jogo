@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import {
   buildRetrospectiveKpis,
+  retrospectiveCopy,
   type RatingScale,
   type RetrospectiveKpiDefinition,
   type RetrospectivePersonalSummary,
@@ -53,7 +54,7 @@ export function KpiStrip({ data, personal, view, scale, onSelectStage }: { data:
             key={`${personalView ? 'personal' : 'club'}-${kpi.id}`}
             type="button"
             onClick={() => dialog.show({ item: kpi.id })}
-            aria-label={`${kpi.label}: ${kpi.value}. Ver detalhes`}
+            aria-label={retrospectiveCopy.kpiDetails(kpi.label, kpi.value)}
             initial={reduced ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={revealTransition(reduced, index)}

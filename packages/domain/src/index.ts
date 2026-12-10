@@ -26,6 +26,7 @@ export * from './goty-view';
 export * from './labels';
 export * from './spoilers';
 export * from './retrospective';
+export * from './retrospective-copy';
 export * from './retrospective-demo';
 export * from './month-closing';
 export * from './badges';

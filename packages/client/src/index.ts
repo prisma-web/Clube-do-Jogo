@@ -8,3 +8,4 @@ export * from './account';
 export * from './home';
 export * from './notifications';
 export * from './goty';
+export * from './retrospective';
