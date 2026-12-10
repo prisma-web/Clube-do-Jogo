@@ -16,6 +16,7 @@ import {
 import { ACCOUNT_MESSAGES, consoleLabels, diaryErrorMessage, orderUserPlatforms, unblockedMessage, withoutUserPlatform, withUserPlatform, type RatingScale, type UserPlatform } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useFollowRequests } from './notifications';
+import { writeQuery } from './query-cache';
 import { account, useClientSession } from './session';
 
 export function useAccountPreferences() {
@@ -120,7 +121,7 @@ export function useTogglePlatform() {
     return async (item: { id: number; name: string; abbreviation: string | null }, owned: boolean) => {
       const row: UserPlatform = { igdb_platform_id: item.id, name: item.name, abbreviation: item.abbreviation };
       const apply = (add: boolean) =>
-        queryClient.setQueryData<UserPlatform[]>(key, (current) => (add ? withUserPlatform(current ?? [], row) : withoutUserPlatform(current ?? [], item.id)));
+        writeQuery<UserPlatform[]>(queryClient, key, (current) => (add ? withUserPlatform(current ?? [], row) : withoutUserPlatform(current ?? [], item.id)));
       apply(!owned);
       try {
         if (owned) await session.dataClient.removeUserPlatform({ userId: session.userId!, isDemo: session.isDemo, igdbPlatformId: item.id });
@@ -141,7 +142,7 @@ export function useReorderPlatforms() {
   return useMemo(() => {
     const key = keys.platforms(session);
     return async (order: readonly number[]) => {
-      queryClient.setQueryData<UserPlatform[]>(key, (current) => orderUserPlatforms(current ?? [], order));
+      writeQuery<UserPlatform[]>(queryClient, key, (current) => orderUserPlatforms(current ?? [], order));
       const outcome = await platformOrderSaves(key.join('|'), () =>
         session.dataClient.reorderUserPlatforms({ userId: session.userId!, isDemo: session.isDemo, order }),
       );

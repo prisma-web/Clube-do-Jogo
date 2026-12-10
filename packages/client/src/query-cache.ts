@@ -30,6 +30,7 @@ const PERSISTED_HEADS: ReadonlySet<string> = new Set([
   'meetings',
   'retrospective',
   'club-appearance',
+  'notes-cycle-periods',
 ]);
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;

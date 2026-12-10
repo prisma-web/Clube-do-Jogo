@@ -244,7 +244,11 @@ export interface DataClientOptions {
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
   clubId?: string | null;
+  localCatalog?: boolean;
 }
+
+export const CATALOG_GAME_COLUMNS =
+  'id,igdb_id,title,duration_hours,average_rating,release_year,image_url,description,created_at,screenshot_urls,trailer_url,genres,platforms,platform_ids,custom_club_id';
 
 export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
 const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
@@ -742,6 +746,7 @@ export class DataClient {
   readonly clubId: string | null;
   private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
+  readonly localCatalog: boolean;
 
   constructor(options: DataClientOptions = {}) {
     this.supabase = options.supabase || null;
@@ -749,6 +754,7 @@ export class DataClient {
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
+    this.localCatalog = options.localCatalog === true;
     this.explore = new ExploreDataClient(this.supabase, this.api);
     this.catalogRequests = new CatalogRequestsClient(this.api);
     this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
@@ -1085,13 +1091,21 @@ export class DataClient {
 
   async readGame(input: GameQuery): Promise<Game | null> {
     if (input.isDemo) return this.demo.readGame(input.gameId);
+    if (this.localCatalog) return this.readLocalCatalogGame(input.gameId);
     return withDataErrors('ler jogo', 'Não foi possível carregar o jogo.', async () => {
-      const { data, error } = await this.client('ler jogo').from('games').select('*').eq('id', input.gameId).maybeSingle();
+      const { data, error } = await this.client('ler jogo').from('games').select(input.userId ? '*' : CATALOG_GAME_COLUMNS).eq('id', input.gameId).maybeSingle();
       if (error) throw error;
       return data as Game | null;
     });
   }
 
+
+  private async readLocalCatalogGame(gameId: string): Promise<Game | null> {
+    const response = await this.transport('ler jogo').request(apiRoutes.game.path(gameId), { method: apiRoutes.game.method, cache: 'no-store' });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new DataError('ler jogo', 'Jogo temporariamente indisponível.');
+    return (await response.json()) as Game;
+  }
 
   async readGameMedia(input: GameMediaQuery): Promise<Game | null> {
     if (!input.gameId.trim()) throw new DataError('carregar mídia', 'O jogo não foi informado.');

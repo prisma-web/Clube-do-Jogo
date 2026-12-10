@@ -20,6 +20,7 @@ function session(isDemo: boolean): ClientSession {
     sessionEpoch: 1,
     dataClient: createDataClient(),
     supabase: () => null,
+    clubSupabase: () => null,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },
   };

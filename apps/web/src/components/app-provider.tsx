@@ -532,6 +532,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       api: { request: (path, init) => apiFetch(path, init) },
       rankingFormula: ACTIVE_RANKING_FORMULA,
       clubId,
+      localCatalog: clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true",
     }),
     [clubId, supabase],
   );
@@ -543,6 +544,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sessionEpoch,
       dataClient,
       supabase: () => (isDemo ? null : createClient()),
+      clubSupabase: (id) => (isDemo ? null : createClient(id)),
       newId: () => crypto.randomUUID(),
       notify: { show: (next) => void toast.show(next), dismiss: () => toast.dismiss() },
     }),

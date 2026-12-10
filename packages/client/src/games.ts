@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchGameClubRelations, type GameClubRelation } from '@clube-do-jogo/data';
 import { gameNeedsMedia, type DiscoverItem, type DiscoverSource, type Game, type GameMugshot } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { writeQuery } from './query-cache';
 import { account, useClientSession } from './session';
 
 export function useGame(gameId: string) {
@@ -28,11 +29,11 @@ export function useGameMediaEnrichment(game: Game | null | undefined) {
   const needs = Boolean(game && gameNeedsMedia(game));
   useEffect(() => {
     const current = latest.current;
-    if (!id || !needs || current.isDemo || !current.userId || mediaRequested.has(id)) return;
+    if (!id || !needs || current.isDemo || !current.userId || current.dataClient.localCatalog || mediaRequested.has(id)) return;
     mediaRequested.add(id);
     void current.dataClient.readGameMedia({ gameId: id, userId: current.userId, isDemo: false }).then(
       (updated) => {
-        if (updated?.id === id && updated.title) queryClient.setQueryData<Game | null>(keys.game(current, id), updated);
+        if (updated?.id === id && updated.title) writeQuery<Game | null>(queryClient, keys.game(current, id), updated);
       },
       () => undefined,
     );
