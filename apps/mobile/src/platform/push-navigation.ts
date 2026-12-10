@@ -1,8 +1,15 @@
-import { DEFAULT_APP_ROUTE, GOTY_ROUTE, staticDestination, type PushNavIntent } from '../lib/nav-intent';
+import { appPath, HOME_PATH } from '../lib/nav-intent';
 import type { NativeNotificationResponse } from './push-controller';
 
-const SECTION_QUERY = /^\?section=(timeline|progress|notes)$/;
+export type PushNavIntent = string;
+
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
+const CLUB_LINK = /^\/c\/([a-z0-9][a-z0-9-]{2,63})(\/.*)?$/;
+
+export type PushDestinationExists = {
+  game(id: string): Promise<boolean>;
+  profile(id: string): Promise<boolean>;
+};
 
 function safeDecode(value: string): string | null {
   let id: string;
@@ -14,88 +21,29 @@ function safeDecode(value: string): string | null {
   return id && !/[\u0000-\u001f\u007f/]/.test(id) && id !== '..' && id !== '.' ? id : null;
 }
 
-export type PushDestinationExists = {
-  game(id: string): Promise<boolean>;
-  profile(id: string): Promise<boolean>;
-};
-
-function dynamicIntent(pathname: string): PushNavIntent | null {
-  const cycle = pathname.match(/^\/ciclos\/(\d{4}-\d{2})$/);
-  if (cycle) return { pathname: '/(app)/clube/ciclos/[month]', params: { month: cycle[1] } };
-  const notes = pathname.match(/^\/jogos\/([^/]+)\/anotacoes$/);
-  if (notes) {
-    const id = safeDecode(notes[1]);
-    return id ? { pathname: '/(app)/anotacoes/[id]', params: { id } } : null;
-  }
-  const list = pathname.match(/^\/listas\/([^/]+)$/);
-  if (list) {
-    const id = safeDecode(list[1]);
-    return id ? { pathname: '/(app)/listas/[id]', params: { id } } : null;
-  }
-  const post = pathname.match(/^\/novidades\/([^/]+)$/);
-  if (post) {
-    const id = safeDecode(post[1]);
-    return id ? { pathname: '/(app)/novidades/[id]', params: { id } } : null;
-  }
-  const match = pathname.match(/^\/(jogos|perfil)\/([^/]+)$/);
-  if (!match) return null;
-  let id: string;
-  try {
-    id = decodeURIComponent(match[2]);
-  } catch {
-    return null;
-  }
-  if (!id || /[\u0000-\u001f\u007f]/.test(id)) return null;
-  return match[1] === 'jogos'
-    ? { pathname: '/(app)/jogos/[id]', params: { id } }
-    : { pathname: '/(app)/perfil/[id]', params: { id } };
-}
-
-const CLUB_LINK = /^\/c\/([a-z0-9][a-z0-9-]{2,63})(\/.*)?$/;
-
-export function splitClubLink(rawUrl: string): { clubSlug: string | null; path: string } | null {
-  if (!rawUrl.startsWith('/c/')) return { clubSlug: null, path: rawUrl };
-  const match = rawUrl.match(CLUB_LINK);
-  if (!match) return null;
-  return { clubSlug: match[1], path: match[2] || '/clube' };
+export function parsePushDestination(rawUrl: unknown): PushNavIntent | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/') || rawUrl.startsWith('//')) return null;
+  if (rawUrl.includes('#') || rawUrl.includes('\\') || /[\u0000-\u001f\u007f]/.test(rawUrl)) return null;
+  if (rawUrl.startsWith('/c/') && !CLUB_LINK.test(rawUrl.split('?')[0])) return null;
+  const path = appPath(rawUrl);
+  if (!path) return null;
+  const ids = path.split('?')[0].split('/').slice(2);
+  return ids.every((id) => safeDecode(id) !== null) ? path : null;
 }
 
 export function pushDestinationClubSlug(rawUrl: unknown): string | null {
   if (parsePushDestination(rawUrl) === null) return null;
-  return splitClubLink(rawUrl as string)?.clubSlug ?? null;
-}
-
-export function parsePushDestination(rawUrl: unknown): PushNavIntent | null {
-  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/') || rawUrl.startsWith('//')) return null;
-  if (rawUrl.includes('#') || rawUrl.includes('\\') || /[\u0000-\u001f\u007f]/.test(rawUrl)) return null;
-  const link = splitClubLink(rawUrl);
-  if (!link) return null;
-  return parseAppPath(link.path);
-}
-
-function parseAppPath(rawUrl: string): PushNavIntent | null {
-  const queryAt = rawUrl.indexOf('?');
-  const pathname = queryAt === -1 ? rawUrl : rawUrl.slice(0, queryAt);
-  const search = queryAt === -1 ? '' : rawUrl.slice(queryAt);
-  if (pathname === '/jogo-do-mes' && search) {
-    if (search === '?section=timeline') return { pathname: '/(app)/clube/conversa' };
-    return SECTION_QUERY.test(search) ? staticDestination(pathname) : null;
-  }
-  if (search) return null;
-  if (pathname === '/goty-2026') return { pathname: GOTY_ROUTE };
-  return staticDestination(pathname) ?? dynamicIntent(pathname);
+  return (rawUrl as string).match(CLUB_LINK)?.[1] ?? null;
 }
 
 export async function resolvePushDestination(rawUrl: unknown, exists: PushDestinationExists): Promise<PushNavIntent> {
-  const intent = parsePushDestination(rawUrl);
-  if (!intent) return { pathname: DEFAULT_APP_ROUTE };
-  if (intent.pathname === '/(app)/jogos/[id]') {
-    return await exists.game(intent.params.id) ? intent : { pathname: DEFAULT_APP_ROUTE };
-  }
-  if (intent.pathname === '/(app)/perfil/[id]') {
-    return await exists.profile(intent.params.id) ? intent : { pathname: DEFAULT_APP_ROUTE };
-  }
-  return intent;
+  const path = parsePushDestination(rawUrl);
+  if (!path) return HOME_PATH;
+  const match = path.match(/^\/(jogos|perfil)\/([^/?]+)$/);
+  if (!match) return path;
+  const id = safeDecode(match[2])!;
+  const found = match[1] === 'jogos' ? await exists.game(id) : await exists.profile(id);
+  return found ? path : HOME_PATH;
 }
 
 export function notificationResponseKey(value: NativeNotificationResponse) {

@@ -1,3 +1,1 @@
-import { createVoteLedgerStore } from '@clube-do-jogo/domain';
-
-export const voteLedgerStore = createVoteLedgerStore();
+export { voteLedger as voteLedgerStore } from '@clube-do-jogo/client';
