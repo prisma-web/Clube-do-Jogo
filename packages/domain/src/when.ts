@@ -121,7 +121,7 @@ export function parseClockTime(text: string): number | null {
   if (!clean) return null;
   let hours: number;
   let minutes: number;
-  const separated = /^(\d{1,2})(?:h(\d{2})?|[:.](\d{2}))?(?:min)?$/.exec(clean);
+  const separated = /^(\d{1,2})(?:h(?:(\d{2})(?:min)?)?|[:.](\d{2})(?:min)?)?$/.exec(clean);
   const digits = /^\d{3,4}$/.test(clean);
   if (digits) {
     hours = Number(clean.slice(0, -2));

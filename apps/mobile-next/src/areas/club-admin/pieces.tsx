@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { account, useClubAppearance, type ClientSession } from '@clube-do-jogo/client';
 import { DEMO_CLUB, type ClubAppearance, type ClubMembership, type ClubPhoto, type DataSupabaseClient } from '@clube-do-jogo/data';
 import {
+  appSellsPremium,
   avatarNativeTransform,
   clubArt,
   clubHomeHref,
@@ -30,6 +31,8 @@ import { EmptyState, Skeleton } from '@/ui/feedback';
 import { TextField } from '@/ui/fields';
 import { Screen } from '@/ui/screen';
 import { ClubArtwork } from './club-art';
+
+export const SELLS_PREMIUM = appSellsPremium(Platform.OS, process.env.EXPO_PUBLIC_DISTRIBUTION);
 
 export function siteOrigin(): string {
   return (getMobileSiteUrl() || getApiBaseUrl() || 'https://clubedojogo.prismasoft.net').replace(/\/+$/, '');

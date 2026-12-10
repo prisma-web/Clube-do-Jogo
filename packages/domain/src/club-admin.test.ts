@@ -5,6 +5,8 @@ import {
   canArchiveClub,
   canCreateInvite,
   canManageClub,
+  appDistribution,
+  appSellsPremium,
   canResumePurchase,
   clubCycleTimeLeft,
   clubMembersCount,
@@ -35,11 +37,13 @@ test('role gates match the server: owner and admin manage, only the owner archiv
   assert.deepEqual((['owner', 'admin', 'member', null] as const).map(canArchiveClub), [true, false, false, false]);
 });
 
-test('members invite unless the club turned member invites off; managers always invite', () => {
+test('members invite only when the club turned member invites on; managers always invite', () => {
   assert.equal(canCreateInvite(true, false), true);
   assert.equal(canCreateInvite(false, false), false);
   assert.equal(canCreateInvite(false, true), true);
-  assert.equal(canCreateInvite(false, null), true, 'a club without a settings row keeps the default (invites on)');
+  assert.equal(canCreateInvite(false, null), false, 'an unknown setting (failed or missing query) never lets a member invite, as SQL coalesces it to false');
+  assert.equal(canCreateInvite(false, undefined), false);
+  assert.equal(canCreateInvite(true, null), true);
 });
 
 test('settings: only valid, changed forms can be saved', () => {
@@ -121,4 +125,15 @@ test('moderation: report rules, targets and resolution', () => {
   ]);
   const data = { reports: [{ id: 'r1', reason: 'x', resolved_at: null }, { id: 'r2', reason: 'y', resolved_at: null }], events: [], members: [] };
   assert.deepEqual(withReportResolved(data, 'r2', 'now').reports.map(r => r.resolved_at), [null, 'now']);
+});
+
+test('the app sells premium only in the sideloaded Android APK', () => {
+  assert.equal(appDistribution(undefined), 'apk', 'builds without the flag are the sideloaded APK');
+  assert.equal(appDistribution(' Play '), 'play');
+  assert.equal(appDistribution('outra'), 'apk');
+  assert.equal(appSellsPremium('android', undefined), true);
+  assert.equal(appSellsPremium('android', 'apk'), true);
+  assert.equal(appSellsPremium('android', 'play'), false, 'Play Store builds show no purchase');
+  assert.equal(appSellsPremium('ios', 'apk'), false, 'iOS never shows a purchase, whatever the flag');
+  assert.equal(appSellsPremium('ios', undefined), false);
 });

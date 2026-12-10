@@ -29,7 +29,7 @@ import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
-import { confirm, toast } from '@/ui/overlayStore';
+import { confirm, dismissToast, toast } from '@/ui/overlayStore';
 import { PersonAvatarStack } from '@/ui/people';
 import { Screen } from '@/ui/screen';
 import { CancelMeetingSheet, DecideSheet, MeetingEditSheet, RsvpReasonSheet, SuggestOptionSheet } from './meeting-sheets';
@@ -201,12 +201,13 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
   const announce = (status: RsvpStatus | null, previous: ClubMeetingDetail['my_rsvp']) =>
     toast({
       message: rsvpAnsweredMessage(status),
-      undo: () => void query.saveRsvp(previous?.status ?? null, previous?.reason ?? null, status ? { status, reason: null, updated_at: '' } : null),
+      undo: () => void query.saveRsvp(previous?.status ?? null, previous?.reason ?? null),
     });
   const choose = async (status: RsvpStatus) => {
     const previous = detail.my_rsvp;
+    dismissToast();
     if (previous?.status === status) return setReasonFor(status);
-    if (!(await query.saveRsvp(status, null, previous))) return;
+    if (!(await query.saveRsvp(status, null))) return;
     if (rsvpReasonSuggested(status)) {
       undoTo.current = { previous, status };
       setReasonFor(status);
@@ -375,7 +376,8 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
                   title="Limpar"
                   onPress={async () => {
                     const previous = detail.my_rsvp;
-                    if (await query.saveRsvp(null, null, previous)) announce(null, previous);
+                    dismissToast();
+                    if (await query.saveRsvp(null, null)) announce(null, previous);
                   }}
                 />
                 <Button variant="plain" size="sm" title={detail.my_rsvp.reason ? 'Editar' : 'Justificar'} onPress={() => setReasonFor(detail.my_rsvp!.status)} />
@@ -434,7 +436,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
           <SuggestOptionSheet kind={suggest} onClose={() => setSuggest(null)} meeting={meeting} onAdded={() => void refresh()} />
         </>
       ) : null}
-      <RsvpReasonSheet status={reasonFor} initial={detail.my_rsvp?.reason || ''} onClose={closeReason} onSave={(status, reason) => query.saveRsvp(status, reason.trim() || null, detail.my_rsvp)} />
+      <RsvpReasonSheet status={reasonFor} initial={detail.my_rsvp?.reason || ''} onClose={closeReason} onSave={(status, reason) => query.saveRsvp(status, reason.trim() || null)} />
     </Screen>
   );
 }

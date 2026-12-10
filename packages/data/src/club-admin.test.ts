@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CLUB_SETTINGS_DEFAULTS, errorLabels, OFFLINE_MESSAGE } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient } from './supabase';
+import { CLUB_SETTINGS_DEFAULTS, clubErrorMessage, errorLabels, OFFLINE_MESSAGE, userErrorMessage } from '@clube-do-jogo/domain';
+import { ApiError } from './api';
+import { createClient } from '@supabase/supabase-js';
+import type { Database, DataSupabaseClient } from './supabase';
 import {
   ClubRpcError,
   callRpc,
+  errorText,
   createInvite,
   createMeeting,
   decideMeeting,
@@ -20,14 +23,32 @@ import {
 } from './index';
 
 type Call = { name: string; args?: Record<string, unknown> };
+type Write = { table: string; op: string; payload?: unknown; filters: string[][] };
 
-function rpcClient(result: { data?: unknown; error?: unknown }, calls: Call[] = []) {
-  return {
-    rpc: async (name: string, args?: Record<string, unknown>) => {
-      calls.push({ name, args });
-      return { data: result.data ?? null, error: result.error ?? null };
-    },
-  } as unknown as DataSupabaseClient;
+const OPS: Record<string, string> = { GET: 'select', PATCH: 'update', POST: 'insert', DELETE: 'delete' };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+function fakeSupabase({ rpc, rows = {} }: { rpc?: { data?: unknown; error?: unknown; offline?: boolean }; rows?: Record<string, unknown[]> }, calls: Call[] = [], writes: Write[] = []): DataSupabaseClient {
+  const network: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const path = url.pathname.replace('/rest/v1/', '');
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    if (path.startsWith('rpc/')) {
+      calls.push({ name: path.slice(4), args: body });
+      if (rpc?.offline) throw new TypeError('Network request failed');
+      return rpc?.error ? json(rpc.error, 400) : json(rpc?.data ?? null);
+    }
+    const filters = [...url.searchParams.entries()].filter(([name]) => !['select', 'order', 'limit', 'columns'].includes(name));
+    writes.push({ table: path, op: OPS[init?.method ?? 'GET'], ...(body === undefined ? {} : { payload: body }), filters });
+    const found = rows[path] ?? [];
+    const single = new Headers(init?.headers).get('Accept')?.includes('vnd.pgrst.object');
+    return json(single ? found[0] ?? null : found);
+  };
+  return createClient<Database>('https://project.supabase.co', 'anon-key', { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: network } });
+}
+
+function rpcClient(result: { data?: unknown; error?: unknown; offline?: boolean }, calls: Call[] = []) {
+  return fakeSupabase({ rpc: result }, calls);
 }
 
 test('club RPC errors: stable keys use the server hint, forbidden is explained, offline is named', async () => {
@@ -38,7 +59,7 @@ test('club RPC errors: stable keys use the server hint, forbidden is explained, 
   assert.equal((await fail({ code: '42501', message: 'action not permitted' })).message, 'Apenas administradores do clube podem fazer isso.');
   assert.equal((await fail({ code: '42501', message: 'membership required' })).message, 'Você não participa deste clube, ou este item não existe mais.');
   assert.equal((await fail({ code: '42501', message: 'nope' })).message, errorLabels.forbidden);
-  assert.equal((await fail({ message: 'Network request failed' })).message, OFFLINE_MESSAGE);
+  assert.equal((await callRpc(rpcClient({ offline: true }), 'x', {}, 'Falhou.').then(() => assert.fail('should throw'), (e: unknown) => e as ClubRpcError)).message, OFFLINE_MESSAGE);
   assert.equal((await fail({ message: 'boom' })).message, 'Falhou.');
 });
 
@@ -64,43 +85,23 @@ test('meetings: blanks become null, decisions send either an option or free valu
   ]);
 });
 
-function tableClient(rows: Record<string, unknown[]>, writes: Array<{ table: string; op: string; payload?: unknown; filters: unknown[] }>) {
-  return {
-    from(table: string) {
-      const filters: unknown[] = [];
-      let op = 'select';
-      let payload: unknown;
-      const query = {
-        select: () => query,
-        eq: (column: string, value: unknown) => (filters.push([column, value]), query),
-        in: (column: string, value: unknown) => (filters.push([column, value]), query),
-        order: () => query,
-        limit: () => query,
-        update: (value: unknown) => ((op = 'update'), (payload = value), query),
-        insert: (value: unknown) => ((op = 'insert'), (payload = value), query),
-        then: (resolve: (value: unknown) => void) => {
-          writes.push({ table, op, payload, filters });
-          resolve({ data: rows[table] ?? [], error: null });
-        },
-      };
-      return query;
-    },
-  } as unknown as DataSupabaseClient;
+function tableClient(rows: Record<string, unknown[]>, writes: Write[]) {
+  return fakeSupabase({ rows }, [], writes);
 }
 
 test('settings save scopes the update to the club and keeps secret voting unless changed', async () => {
-  const writes: Array<{ table: string; op: string; payload?: unknown; filters: unknown[] }> = [];
+  const writes: Write[] = [];
   await saveClubSettings(tableClient({}, writes), 'club', { ...CLUB_SETTINGS_DEFAULTS, days: 21 }, CLUB_SETTINGS_DEFAULTS);
   assert.deepEqual(writes, [{
     table: 'club_settings',
     op: 'update',
     payload: { vote_limit: 3, vote_limit_custom: false, cycle_days: 21, timezone: 'America/Fortaleza', member_invites: true },
-    filters: [['club_id', 'club']],
+    filters: [['club_id', 'eq.club']],
   }]);
 });
 
 test('reports: the reporter is the caller; members never read the audit history', async () => {
-  const writes: Array<{ table: string; op: string; payload?: unknown; filters: unknown[] }> = [];
+  const writes: Write[] = [];
   const client = tableClient({ club_reports: [{ id: 'r' }], club_memberships: [{ user_id: 'u' }], profiles: [{ id: 'u', name: 'U' }] }, writes);
   await fileClubReport(client, { clubId: 'club', reporterId: 'me', targetUserId: '', reason: 'spam!' });
   assert.deepEqual(writes[0].payload, { club_id: 'club', reporter_id: 'me', target_user_id: null, reason: 'spam!' });
@@ -139,4 +140,19 @@ test('billing: products and checkout go through the API transport with the reque
   );
   assert.equal(calls[1].init?.method, 'POST');
   assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { clubId: 'club', product: 'premium', months: 3, requestId: 'req' });
+});
+
+test('API errors keep the server message in every shared error mapping', async () => {
+  const conflict = 'Esta compra já foi processada e precisa de conciliação. Fale com o suporte.';
+  const api = { request: async () => new Response(JSON.stringify({ error: conflict }), { status: 409 }) };
+  const error = await startPremiumCheckout(api, { clubId: 'club', product: 'premium', months: 3, requestId: 'req' }).then(
+    () => assert.fail('should throw'),
+    (failure: unknown) => failure,
+  );
+  assert.ok(error instanceof ApiError);
+  assert.equal(error.code, '409');
+  assert.equal(errorText(error, 'Tente novamente.'), conflict);
+  assert.equal(userErrorMessage(error, 'Tente novamente.'), conflict);
+  assert.equal(clubErrorMessage(error, 'Tente novamente.'), conflict);
+  assert.equal(errorText(new TypeError('Network request failed'), 'Tente novamente.'), OFFLINE_MESSAGE, 'a request that never reached the server is still offline');
 });

@@ -59,7 +59,7 @@ and the app on an emulator) in every theme the change touches.
 | Sheets, page stack, Back, keyboard, in-page tabs | imitated in DOM/CSS | system mechanisms | principle 3 |
 | Offline notes queue | none | durable queue with conflict UI (`formal-verify-pending-notes-mobile`) | the phone loses connection |
 | Push | Web Push | native push | platform |
-| Buying club premium | checkout in the page | Android opens the checkout in the browser; iOS shows the plan and history and points to the site | store rules on in-app purchases |
+| Buying club premium | checkout in the page | Only the sideloaded Android APK (`EXPO_PUBLIC_DISTRIBUTION` unset or `apk`) sells premium, opening the checkout in the browser. Play builds (`play`) and every iOS build show only the plan state as "Plano do clube": no offers, prices, purchase history, renewal prompts or pointers to paying on the site | store rules on digital goods and on steering to outside payment |
 | Date and time of a meeting | calendar popover and a typed time | kit calendar and a typed time | no native time picker in the app yet |
 
 ## Decisions

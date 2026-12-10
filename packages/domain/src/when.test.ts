@@ -23,6 +23,9 @@ test('typed clock times', () => {
   assert.equal(parseClockTime('7:05'), 7 * 60 + 5);
   assert.equal(parseClockTime('19.30'), 19 * 60 + 30);
   assert.equal(parseClockTime('23:59'), 23 * 60 + 59);
+  assert.equal(formatClockMinutes(parseClockTime('7h30min')!), '07:30');
+  assert.equal(parseClockTime('7min'), null, 'minutes alone are not a time of day');
+  assert.equal(parseClockTime('19h'), 19 * 60);
   assert.equal(formatClockMinutes(9 * 60 + 5), '09:05');
 });
 
