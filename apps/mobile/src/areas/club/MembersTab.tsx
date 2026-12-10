@@ -107,7 +107,6 @@ export function MembersTab({ slug }: { slug: string }) {
       return;
     }
     await refresh();
-    void queryClient.invalidateQueries({ queryKey: keys.club(session) });
     go('/clubes', { replace: true });
   };
 

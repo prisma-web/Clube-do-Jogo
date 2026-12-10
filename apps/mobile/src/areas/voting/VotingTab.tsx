@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useClientSession, useCustomGameIds, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import {
@@ -50,7 +50,9 @@ import { PlacementMedal } from '@/ui/medal';
 import { useTabState } from '@/ui/screen';
 import { CustomGameBadge } from '@/areas/games/GameSections';
 import { PersonAvatarStack } from '@/ui/people';
-import { localQuickVotingStore } from './quick-voting';
+import { BackSnapshot } from './deck/BackSnapshot';
+import { deckCardWidth } from './deck/entrance';
+import { localQuickVotingStore, warmQuickDeck } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
 import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
@@ -221,15 +223,19 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   }, [active, loaded, progress.pending, progress.total, progress.voted, progressKey]);
 
   const arrived = useRef<string | null>(null);
-  const deckReady = active && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
+  const focused = useIsFocused();
+  const deckReady = active && focused && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
   const pendingCards = deckReady ? quickDeckCards(ranking, ledger).length : 0;
+  useEffect(() => {
+    if (deckReady) void warmQuickDeck(quickDeckCards(ranking, ledger));
+  }, [deckReady, ledger, ranking]);
+  const viewport = useWindowDimensions();
   const openQuick = quick.open;
   const [deckWant] = useState(() => box(false));
   const deckWanted = deckWant.useValue();
   const deckTurn = useGateTurn('voting-deck', deckWanted && active);
   const deckOpened = useRef(false);
   const releaseDeck = useRef(() => {});
-  const focused = useIsFocused();
   const present = useRef(false);
   useEffect(() => {
     present.current = active && focused;
@@ -399,6 +405,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
               </View>
             </View>
+            <BackSnapshot width={deckCardWidth(viewport)} />
             <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
           </Card>
         ) : null

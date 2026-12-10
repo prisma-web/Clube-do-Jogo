@@ -1052,6 +1052,16 @@ export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
 };
 
 export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;
+export const sortLabels = {
+  hint: 'Arraste ou use ↑ ↓ para mover',
+  handle: 'alça de arrastar',
+  instructions: 'Use as setas para cima e para baixo para mover. Ou pressione Espaço para pegar, as setas para levar e Espaço de novo para soltar; Esc cancela.',
+  picked: (name: string, position: number, total: number) => `${name} pego na posição ${position} de ${total}.`,
+  over: (name: string, position: number, total: number) => `${name} na posição ${position} de ${total}.`,
+  dropped: (name: string, position: number, total: number) => `${name} solto na posição ${position} de ${total}.`,
+  moved: (name: string, position: number, total: number) => `${name} movido para a posição ${position} de ${total}.`,
+  cancelled: (name: string) => `Movimento cancelado. ${name} voltou ao lugar.`,
+} as const;
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',

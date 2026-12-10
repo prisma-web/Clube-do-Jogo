@@ -241,11 +241,12 @@ pelo `useModalCloseFallback` do shell, que aciona o botão "Fechar…" deles (ex
 completas em "Shell e navegação › Voltar fecha a camada do topo".
 
 `ImageViewer` (`components/image-viewer.tsx`; `ImageGalleryDialog` em `game-gallery.tsx` é o mesmo): a
-imagem em tela cheia de galeria, personagens e anotações. Abre do miniatura tocado e volta para ele; deslizar
-troca de imagem (com resistência nas pontas); pinça, toque duplo, roda/pinça do trackpad e clique duplo
-ampliam onde se aponta e arrastar move a imagem ampliada; arrastar para baixo ou tocar fora fecha; tocar na
-imagem esconde os controles. Teclado: ← →, + − 0, Esc. Contador "3 / 8" e botão de fechar sempre presentes;
-setas só com hover, faixa de miniaturas a partir de 640 px. Movimento reduzido: só esmaece. Na ficha do jogo a
+imagem em tela cheia de galeria, personagens e anotações, sobre `yet-another-react-lightbox` (plugin Zoom)
+montado dentro de um `Dialog` Radix (empilha sobre folhas, prende o foco, devolve o foco a quem abriu).
+Abre esmaecendo; deslizar troca de imagem; pinça, toque duplo, roda do mouse e os botões de zoom (só com
+hover) ampliam e arrastar move a imagem ampliada; arrastar para baixo ou tocar fora fecha. Teclado: ← →,
++ −, Esc. Contador "3 / 8", legenda, ação da imagem e botão de fechar sempre presentes; setas só com hover,
+faixa de miniaturas a partir de 640 px. Movimento reduzido (sistema ou preferência do app): sem animação. Na ficha do jogo a
 capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só capturas e some sem elas.
 
 ### Comportamento

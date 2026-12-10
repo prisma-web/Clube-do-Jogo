@@ -39,7 +39,6 @@ export function LibraryPage() {
       <TabScreen
         title={libraryLabels.title}
         trailing={<IconButton icon="plus" label={libraryLabels.add[tab]} variant="tinted" onPress={add[tab]} />}
-        switcher="segmented"
         label={libraryLabels.tabs}
         value={tab}
         onChange={(next) => router.setParams({ aba: next === 'jogos' ? undefined : next })}

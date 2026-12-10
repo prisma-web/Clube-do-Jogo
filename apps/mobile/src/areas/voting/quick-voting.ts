@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Image, type ImageRef } from 'expo-image';
-import { quickCardLayout, type QuickCardLayout, type QuickVotingStore, type RankingItem } from '@clube-do-jogo/domain';
+import { quickCardLayout, quickDeckEntranceArt, type QuickCardLayout, type QuickVotingStore, type RankingItem } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { getPref, setPref } from '@/lib/prefs';
 import { box } from '@/ui/overlayStore';
@@ -72,6 +72,10 @@ let chrome: Promise<unknown> | null = null;
 export function preloadDeckChrome(): Promise<unknown> {
   chrome ??= Promise.all([Image.loadAsync(cardBack), Image.loadAsync(cardMark)]).catch(() => undefined);
   return chrome;
+}
+
+export function warmQuickDeck(cards: readonly RankingItem[]): Promise<unknown> {
+  return Promise.all([preloadDeckChrome(), ...quickDeckEntranceArt(cards).map((item) => measureCover(cardCover(item)))]);
 }
 
 export const deckPreparing = box(false);

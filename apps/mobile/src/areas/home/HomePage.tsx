@@ -88,7 +88,6 @@ export function HomePage() {
   return (
     <TabScreen
       title="Início"
-      switcher="segmented"
       label="De quem"
       gap={16}
       value={tab}

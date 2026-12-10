@@ -30,7 +30,9 @@ the web (`apps/web`) and in the Expo app (`apps/mobile`). It follows what worked
    own only when no such library fits; record the choice in the Decisions table below.
 6. **Smooth first.** Nothing animates while what it shows is still loading: images, fonts and code an animation needs
    are prefetched and decoded before it starts (on entering the screen or on press-in), with a loading state if they
-   are not ready. Check animations in a release build on a device, not only in dev.
+   are not ready. Check animations in a release build on a device, not only in dev. Showpiece animations (the deck
+   deal, celebrations, theme scenes) follow [animacoes.md](./animacoes.md): prepare backstage, rasterize what flies,
+   one clock with a capped step, only `transform` and `opacity` per frame.
 7. **Platform-only features are allowed and recorded.** Push, haptics, the share sheet, the offline notes queue,
    pinch-zoom galleries exist where the platform gives them. List them under "Differences" below so nobody "fixes"
    them away.
@@ -78,6 +80,7 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
+| Main tabs | A pager: Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles (see "Navigation and caching") | The owner asked for tabs that slide with the finger like Instagram or YouTube, with the neighbour already drawn during the transition; React Navigation's maintained tab view, no hand-made glue | JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
@@ -87,12 +90,14 @@ reason here, and remove the one it replaces.
 | Lists | FlashList 2 | Recycles and measures itself | `FlatList` |
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
+| Animated props on Android | Reanimated static flag `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (`apps/mobile/package.json`, needs a native rebuild) | `transform` and `opacity` reach the native view without a shadow-tree commit per frame; Reanimated's documented fix for Fabric animation cost (`docs/animacoes.md`) | Per-frame commits of every animated view |
 | Styling | Uniwind (Tailwind 4) with the web's token names | Web class names mean the same; theme switches without re-render, right at first frame | StyleSheet + a hand-kept palette |
 | Themes | One source in `packages/domain/src/theme-tokens.ts`; `npm run themes:generate` writes the web's `themes.generated.css` and the app's `src/theme/themes.generated.css` (one Uniwind `@variant` per theme id, colours resolved, `light` = Retro Tech and `dark` = Clube Neon, `--button-fill` = the button's linear body gradient), `theme-shapes.generated.ts` (radii, fonts, shadows, pattern, scene, Ilha Pacífica's section colours, and every gradient as `paints` data for `react-native-svg`) and `theme-ids.generated.json` (Metro `extraThemes`); `Uniwind.setTheme(<theme id>)` | Identical values, no drift; same `--color-*` names, so `bg-bg-2` means the same on both | Hand-kept copies per app |
 | Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
+| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV in the cache directory with TanStack's `query-async-storage-persister`, written every 10 s at most and when the app goes to the background | A visited screen paints at once, also after a restart or a club switch; TanStack's persister handles restore, buster and storage-full retries; the write schedule is ours because TanStack's subscriber dehydrates on every cache event | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV; `persistQueryClientSubscribe` |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
 | Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
 | Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
@@ -116,6 +121,63 @@ reason here, and remove the one it replaces.
 | Web sheets | Base UI `Drawer` (`@base-ui/react` 1.9) under `Sheet` / `SheetFrame` in `components/ui/sheet.tsx`; our CSS animates its `data-starting-style` / `data-ending-style`; Back and Esc stay on `useBackDismiss` (the topmost sheet takes Esc before the layers under it); a Radix modal that opens sheets hosts them in its own DOM (`SheetHost`) | Spike at 390 px (10 Dec): drag to dismiss with velocity, inner scroll handing off to the drag at the top, horizontal rows keeping their gesture, a Radix menu and `Confirm` inside, typing, Esc, focus trap and Android `CloseWatcher` all passed; it is a full modal dialog (role, focus trap, scroll lock, outside press with `cancel()`, so `keepOpenOnToast` works) and a refused close (discard guard) springs back | `react-modal-sheet` 5.7: no dialog role, focus trap or Esc, so it needs Radix Dialog around it; in the spike that pairing crashed inside a Radix portal and, rendered inline, lost the menu item tap, the `Confirm` tap, typing and Esc. `vaul`: unmaintained. Our own drag physics (`sheet-motion.ts`, removed) |
 | Web in-page tabs | `embla-carousel-react` 8.6 under `TabPanel` (`components/ui/tab-swipe.tsx`); the panel takes `(tab) => content`, the neighbours mount at the first touch, the viewport takes the active panel's height, and the `TabBar` indicator follows the drag | The web counterpart of the app's pager-view: the finger drags real content, momentum and snap come from a maintained engine; scroll per tab stays ours (`tabScrollTarget`) | CSS scroll-snap (panels of different heights inside one page scroll), `swiper` (heavier), `keen-slider` (unmaintained), our own spring solver (removed) |
 | Web emoji picker | `frimousse`, data from `emojibase-data` served by `app/emojibase` (the CSP only allows our origin), in Portuguese | Unstyled, small, follows every theme | `emoji-picker-react` (large, own look); the library's default CDN |
+| Web image viewer | `yet-another-react-lightbox` 3.33 with its Zoom plugin, inside our Radix `Dialog` (`components/image-viewer.tsx`); counter, caption, per-image action and thumbnail strip are our controls; `useBackDismiss` closes it with Back | Spike (Dec 2026) at 390 px and desktop: both candidates passed pinch, double tap, swipe, pull down to close, keyboard and focus return. YARL is React-controlled (the `?image=` URL state drives it), needs no image sizes, marks the dialog modal, honours reduced motion and ships monthly. Cost: it opens with a fade, not by flying from the thumbnail | `photoswipe` 5.4 (best opening zoom, but every image needs width and height up front, its UI is DOM outside React, no `aria-modal`, last release May 2024); the hand-made viewer (about 840 lines of gesture physics) |
+| Web drag-to-reorder | `@dnd-kit/core` 6.3 + `@dnd-kit/sortable` 10 (`components/ui/sortable.tsx`: `SortableList`, `SortableItem`, `Grip`): mouse after 4 px, touch after a 180 ms press (a flick on the grip still scrolls), auto-scroll, keyboard (↑ ↓ on a grip moves at once; Space picks up, arrows carry, Space drops, Esc cancels), announcements in Portuguese (`sortLabels`); one save per drop | Frozen, complete API with sensors, auto-scroll and screen-reader support. Move to `@dnd-kit/react` when it reaches 1.0 | `@dnd-kit/react` 0.x; `@atlaskit/pragmatic-drag-and-drop` (HTML5 drag, weak on touch); motion `Reorder` (no auto-scroll); the hand-made `useSortable` |
+
+## Navigation and caching
+
+What makes the app feel fast between screens. Measured on the emulator with `EXPO_PUBLIC_NAV_PERF=1` (see
+"Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`.
+
+- **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
+  Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
+  and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). A swipe drags
+  the real neighbour page; a tap on the bar slides the pager the same way. A tap from a pushed page (game, profile)
+  switches without sliding under the page that closes (`slidesBetween` in `src/shell/tab-pager.ts`).
+- **Gesture handoff.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger
+  while it can still move that way; at its first or last page the main pager takes the drag. On Android
+  pager-view 10 resolves this natively (`ComposePagerView.resolveGesture` asks the deepest view under the finger
+  whether it can scroll in that direction). On iOS the inner pager does not bounce (`overdrag` off), so UIKit hands
+  the drag to the outer one at the edge; check it on an iPhone before an iOS release. No pager swipes while a hold
+  menu, popover, alert or sheet is open (`useAnyLayerOpen`): the finger belongs to that layer.
+- **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
+  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches its neighbours
+  not yet mounted (`router.prefetch`), one at a time, so the page the finger pulls in is already drawn. Only
+  neighbours: mounting every tab at once blocked the JS thread for up to 0.4 s per tab right after sign-in. Visited tabs stay mounted for the session, and so do visited pages of a
+  `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
+- **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
+  1 minute (`QUERY_TIMES.staleTime`) and kept for 30 minutes after its last screen closes (`gcTime`). A screen
+  always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
+  is any); hooks set a longer `staleTime` only for data that changes slowly. Never gate a screen on `isFetching`.
+- **Persisted cache.** The signed-in member's queries are saved to MMKV (`clube-do-jogo.queries`, key per user)
+  in the OS cache directory, which Android Auto Backup and iCloud skip and the OS may empty: it is a cache. TanStack's
+  persister and `persistQueryClientRestore` read and write it; `persistQueries` schedules the writes itself: at most
+  one every 10 s while queries change, and at once when the app leaves the foreground (`flush`). TanStack's own
+  subscriber dehydrates the whole cache on every cache event, which costs JS time on every fetch. Restore runs when
+  the session starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch,
+  drops entries of anyone else and marks every restored query invalidated: it paints at once and always refetches
+  when a screen mounts it. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
+  sessions, invites, billing, search, nor data that depends on the club without the club in its key (`discovery`).
+  The buster is the native version, build and update id (`src/boot/query-storage.ts`) plus
+  `PERSISTED_CACHE.version`: bump the version when a persisted query changes its data shape. Entries older than
+  3 days are discarded. Demo mode is never persisted.
+- **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
+  `drop` (sign-in, club switch, demo) stops persisting before it clears memory, or the cleared cache would be
+  saved over the stored one; `forget` stops persisting and deletes every stored copy whenever no member is signed
+  in by any path (sign-out, before its network calls; an expired or revoked session; MFA pending; no Supabase);
+  `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
+  the disk.
+
+### Measuring
+
+`EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one
+`[navperf]` line to logcat (`adb logcat -s ReactNativeJS`) with `route` (tap to the first frame after the path
+changed), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query was
+fetching, closed by 600 ms of quiet), `longestBlock`, the cost of one cache write at that moment (`persistMs`,
+`persistKB`, `persisted`), and in dev builds React commits, render time and render time per main tab (`tabs`).
+Measure with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times
+slower. Tabs out of focus are not frozen: in dev they re-render 3–25 ms while a pushed page opens, and a freeze
+would blank the neighbour during a swipe.
 
 ## Uniwind spike (December 2026)
 

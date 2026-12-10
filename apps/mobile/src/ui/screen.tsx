@@ -11,9 +11,9 @@ import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
 import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
-import { MAX_FONT_SCALE, Text, type IconName } from './base';
-import { IconButton } from './button';
-import { Chip, ChipRow, Segmented } from './controls';
+import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
+import { Segmented } from './controls';
+import { useAnyLayerOpen } from './presence';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
@@ -88,7 +88,9 @@ export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps
   const fallback = typeof back === 'string' ? back : undefined;
   return (
     <View className="flex-row items-center gap-1 border-b-hairline border-separator bg-bg px-1" style={[{ paddingTop: top, height: top + TOP_BAR }, ...themed]}>
-      <IconButton icon="chevron-left" label="Voltar" variant="plain" onPress={() => goBack(fallback)} />
+      <Press label="Voltar" feedback="scale" onPress={() => goBack(fallback)} className="size-11 items-center justify-center">
+        <Icon name="chevron-left" size={22} color="accent-text" strokeWidth={2.5} />
+      </Press>
       <View className="min-w-0 flex-1">
         {title ? (
           <Text accessibilityRole="header" display numberOfLines={1} maxFontSizeMultiplier={1.15} className="text-headline">
@@ -165,19 +167,16 @@ export function MediaScreen({ leading, trailing, onRefresh, children }: { leadin
   const { top } = useSafeAreaInsets();
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh, top);
-  const bg = useColor('bg').slice(0, 7);
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
   const barFill = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.get(), MEDIA_BAR_FADE, [0, 1], Extrapolation.CLAMP) }));
+  const barHeight = top + 2.25 * REM + 24;
   return (
     <View className="flex-1">
       <Animated.ScrollView onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
         {children}
       </Animated.ScrollView>
-      <Animated.View
-        pointerEvents="none"
-        style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 4.5 * REM, experimental_backgroundImage: `linear-gradient(to bottom, ${bg} 70%, ${bg}00)` }, barFill]}
-      />
+      <Animated.View pointerEvents="none" className="border-b-hairline border-separator bg-bg" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight }, barFill]} />
       <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
         {leading}
         {trailing}
@@ -209,10 +208,10 @@ export interface TabScreenProps<T extends string> extends HeaderProps {
   value: T;
   onChange: (value: T) => void;
   label?: string;
-  switcher?: 'chips' | 'segmented';
   accessory?: ReactNode;
   gap?: number;
   memory?: string;
+  loading?: ReactNode;
 }
 
 type PageMemory = Map<string, unknown>;
@@ -267,10 +266,13 @@ function TabPage({ active, gap, memory, onRefresh, children }: { active: boolean
   );
 }
 
-export function TabScreen<T extends string>({ tabs, value, onChange, label, switcher = 'chips', accessory, gap = 24, memory, ...header }: TabScreenProps<T>) {
+export function TabScreen<T extends string>({ tabs, value, onChange, label, accessory, gap = 24, memory, loading, ...header }: TabScreenProps<T>) {
   const [ownPages] = useState(() => new Map<string, PageMemory>());
   const pager = useRef<PagerView>(null);
+  const holding = useAnyLayerOpen();
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
+  const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
+  if (!visited.has(value)) setVisited(new Set([...visited, value]));
   const shown = useRef(index);
   useEffect(() => {
     if (shown.current === index) return;
@@ -284,39 +286,36 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
     <View className="flex-1">
       <TopBar {...header} />
       <View className="gap-3 px-4 pt-2">
-        {switcher === 'segmented' ? (
-          <Segmented block label={label} value={value} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
-        ) : (
-          <ChipRow label={label}>
-            {tabs.map((t) => (
-              <Chip key={t.value} role="tab" label={t.label} selected={t.value === value} onPress={() => pick(t.value)} />
-            ))}
-          </ChipRow>
-        )}
+        <Segmented block label={label} value={value} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
         {accessory}
       </View>
-      <PagerView
-        ref={pager}
-        style={{ flex: 1 }}
-        initialPage={index}
-        onPageSelected={(e) => {
-          const next = tabs[e.nativeEvent.position];
-          shown.current = e.nativeEvent.position;
-          if (next && next.value !== value) onChange(next.value);
-        }}
-      >
-        {tabs.map((t, i) =>
-          Math.abs(i - index) > 1 ? (
-            <View key={t.value} collapsable={false} />
-          ) : (
-            <View key={t.value} collapsable={false}>
-              <TabPage active={i === index} gap={gap} memory={memory ? pageMemory(keptPages, `${memory}:${t.value}`) : pageMemory(ownPages, t.value)} onRefresh={t.onRefresh}>
-                {t.content}
-              </TabPage>
-            </View>
-          ),
-        )}
-      </PagerView>
+      {loading !== undefined ? (
+        <View className="flex-1 px-4 pt-3">{loading}</View>
+      ) : (
+        <PagerView
+          ref={pager}
+          style={{ flex: 1 }}
+          initialPage={index}
+          scrollEnabled={!holding}
+          onPageSelected={(e) => {
+            const next = tabs[e.nativeEvent.position];
+            shown.current = e.nativeEvent.position;
+            if (next && next.value !== value) onChange(next.value);
+          }}
+        >
+          {tabs.map((t, i) =>
+            Math.abs(i - index) > 1 && !visited.has(t.value) ? (
+              <View key={t.value} collapsable={false} />
+            ) : (
+              <View key={t.value} collapsable={false}>
+                <TabPage active={i === index} gap={gap} memory={memory ? pageMemory(keptPages, `${memory}:${t.value}`) : pageMemory(ownPages, t.value)} onRefresh={t.onRefresh}>
+                  {t.content}
+                </TabPage>
+              </View>
+            ),
+          )}
+        </PagerView>
+      )}
     </View>
   );
 }
