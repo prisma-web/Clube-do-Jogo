@@ -9,6 +9,7 @@ import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
 import { REM, useColor } from '@/theme';
+import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { MAX_FONT_SCALE, Text } from './base';
 import { IconButton } from './button';
 import { Chip, ChipRow } from './controls';
@@ -27,11 +28,19 @@ export interface HeaderProps {
   back?: boolean | string;
 }
 
+function useTopBarStyle() {
+  const token = useThemeTokens();
+  const fill = token('topbar-fill');
+  const shadow = nativeShadow(token('topbar-shadow'));
+  return [fill ? { backgroundColor: fill } : null, shadow.inner || shadow.outer ? { boxShadow: [shadow.inner, shadow.outer].filter(Boolean).join(', ') } : null];
+}
+
 export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps) {
   const { top } = useSafeAreaInsets();
+  const themed = useTopBarStyle();
   if (!back && (title || heading))
     return (
-      <View className="flex-row items-center gap-1 bg-bg pl-4 pr-3" style={{ paddingTop: top, height: top + MAIN_BAR }}>
+      <View className="flex-row items-center gap-1 bg-bg pl-4 pr-3" style={[{ paddingTop: top, height: top + MAIN_BAR }, ...themed]}>
         <View className="min-w-0 flex-1">
           {heading ?? (
             <Text accessibilityRole="header" display numberOfLines={1} maxFontSizeMultiplier={1.15} className="text-title3">
@@ -46,7 +55,7 @@ export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps
   if (!back) return <View style={{ height: top }} />;
   const fallback = typeof back === 'string' ? back : undefined;
   return (
-    <View className="flex-row items-center gap-1 border-b-hairline border-separator bg-bg px-1" style={{ paddingTop: top, height: top + TOP_BAR }}>
+    <View className="flex-row items-center gap-1 border-b-hairline border-separator bg-bg px-1" style={[{ paddingTop: top, height: top + TOP_BAR }, ...themed]}>
       <IconButton icon="chevron-left" label="Voltar" variant="plain" onPress={() => goBack(fallback)} />
       <View className="min-w-0 flex-1">
         {title ? (
@@ -111,7 +120,7 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
     </Animated.ScrollView>
   );
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       {hero ? null : <TopBar {...header} />}
       {body}
     </View>
@@ -121,7 +130,7 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
 export function ScreenList<T>({ contentContainerStyle, ref, header, ...props }: FlashListProps<T> & { ref?: Ref<FlashListRef<T>>; header?: HeaderProps }) {
   const room = useBottomRoom();
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       <TopBar {...header} />
       <FlashList ref={ref} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, ...(contentContainerStyle as object) }} {...props} />
     </View>
@@ -139,7 +148,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, ...h
   const room = useBottomRoom();
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       <TopBar {...header} />
       <View className="px-4 pt-2">
         <ChipRow label={label}>

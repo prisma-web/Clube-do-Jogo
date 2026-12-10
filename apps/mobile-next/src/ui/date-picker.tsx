@@ -18,10 +18,11 @@ import {
   todayISODate,
   type ISODate,
 } from '@clube-do-jogo/domain';
-import { REM } from '@/theme';
+import { REM, useRadius } from '@/theme';
 import { timing } from '@/theme/motion';
 import { haptic, Icon, Press, Text, type IconName } from './base';
 import { useButtonFill } from './button';
+import { Paint } from './paint';
 import { Popover } from './popover';
 
 export type { ISODate };
@@ -47,9 +48,11 @@ function Step({ icon, label, disabled, onPress, size = 44 }: { icon: IconName; l
 
 function Cell({ label, selected, disabled, today, faded, round, onPress, spoken }: { label: string; selected: boolean; disabled?: boolean; today?: boolean; faded?: boolean; round?: boolean; onPress?: () => void; spoken?: string }) {
   const fill = useButtonFill();
+  const radius = useRadius('button');
   const tone = disabled ? 'text-label-4' : selected ? 'font-semibold' : today ? 'font-semibold text-accent-text' : faded ? 'text-label-3' : '';
   const body = (
-    <View className={`items-center justify-center ${round ? 'size-10 rounded-full' : 'h-11 rounded-button'} ${selected ? 'bg-accent' : ''}`} style={selected ? fill.style : undefined}>
+    <View className={`items-center justify-center ${round ? 'size-10 rounded-full' : 'h-11 rounded-button'} ${selected ? 'bg-accent' : ''}`}>
+      {selected && fill.fill ? <Paint fill={fill.fill} radius={round ? 999 : radius} /> : null}
       <Text className={`tabular text-body ${tone}`} style={selected ? { color: fill.ink } : undefined}>
         {label}
       </Text>

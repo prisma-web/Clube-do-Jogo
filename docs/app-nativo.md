@@ -43,7 +43,10 @@ and the app on an emulator) in every theme the change touches.
 | --- | --- | --- | --- |
 | kit (Dec 2026) | Calendar maths and date labels in `packages/domain/src/calendar.ts` | web (`components/ui/date-picker.tsx` keeps its own copy) | The app lane may not edit `apps/web`; switch the web to the package |
 | kit (Dec 2026) | `catalog-cover.ts`, `club-art.ts`, `voteChoiceAriaLabel`, `voteLimitReachedHint` in `packages/domain` | web (keeps its own copies) | Same; switch the web to the package |
-| kit (Dec 2026) | Per-theme tables `medalLooks` (`medal.tsx`), `choiceLooks` (`vote.tsx`), `clubArtColors` (`club-mark.tsx`) typed in the app | both | Move them to the generated theme source when "temas: fonte única" lands |
+| kit (Dec 2026) | Per-theme tables `choiceLooks` (`vote.tsx`), `clubArtColors` (`club-mark.tsx`) typed in the app (medals now read the generated theme) | both | Move them to the generated theme source |
+| theme material (Dec 2026) | Scene art copied into `apps/mobile-next/assets/themes/` (`luminous-grove/forest-mobile.webp`, `cosmic-campfire/hearth-mobile-v2.webp`, `hearth-planet.webp`, `hearth-flame-{back,main,front}.webp`) from `apps/web/public/themes/` | both | The assets should move to a shared package both apps read |
+| theme material (Dec 2026) | Scene layers (Bosque Luminoso's veil, glow and fireflies; Fogueira Cósmica's light layers, fire geometry and keyframes) typed in `apps/mobile-next/src/shell/scenes.tsx` from the web's `styles/themes/luminous-grove.css` and `cosmic-campfire.css` | both | Move the scene values into the theme source (`scripts/themes/tokens.mjs`) so both apps read them; needs a web change |
+| theme material (Dec 2026) | Ilha Pacífica's scalloped top-bar edge (`peaceful-island.css` `.shell-topbar::after`) and the bordered page panels (`panel-fill`, `panel-border`, `panel-edge` on `main article`/`section.border`) | app | No app piece is a page panel yet; the top bar shows `topbar-fill` without the scallop |
 | kit (Dec 2026) | Owned platforms in the registro form's platform list | app | No client hook for the member's platforms yet; the app offers the game's platforms and "Outra" |
 
 ## Differences on purpose
@@ -87,6 +90,8 @@ reason here, and remove the one it replaces.
 | Dev data | No `EXPO_PUBLIC_SUPABASE_*` in a dev build → demo mode | A dev build never reaches production data | Dev builds pointed at production |
 | Pickers and anchored panels | One popover layer in the top layer (`showPopover` in `overlayStore.ts`, `Popover`, `Select`, `DatePicker`, `TitleMenu`) with the web's look; it measures its content, flips above the anchor when there is no room below and scrolls when taller than the room | Same look as the web's popovers, above sheets, closes on Back | Android's spinner and date dialogs (other look, a new window that closes the sheet's keyboard) |
 | Calendar | Days, months and weeks computed in `packages/domain/src/calendar.ts`; month change by swipe on the UI thread | Same weeks (Monday first) and labels as the web | A calendar library |
+| Theme backdrop | Drawn per stack page by the root `screenLayout` (`stackPage` in `src/shell/PageFrame.tsx` → `ThemeBackdrop`): background colour, the theme's tiled pattern (`theme-patterns.generated.ts`, SVG `<pattern>` via `SvgXml`), `theme-ambient`, and the scene of Bosque Luminoso and Fogueira Cósmica (`src/shell/scenes.tsx`); page frames (`Screen`, `ScreenList`, `TabScreen`, tab scenes) are transparent. Scene animation runs only on the focused page and stops under reduced motion (system or the app preference) | Each page stays opaque, so the native push shows no page through another; the art is identical on every page | One backdrop behind a transparent stack (the page below shows through during every push and pop) |
+| Gradients and shadows | Paints are data (`themeShapes[id].paints`, parsed by the generator) drawn by `Paint` (react-native-svg); CSS shadows go to RN `boxShadow` after `nativeShadow` (colours to hex, `inset` split onto an overlay between the paint and the content); button looks per variant (`themeShapes[id].buttons`: stripes, soft fill, step shadows, press depth) come from the same helpers that write the web's hooks | One renderer for buttons, medals, cards, the tab indicator and scenes; repeating and radial gradients work | `experimental_backgroundImage` (Uniwind unwraps it and drops radial ones) |
 | Discard guard | `useDiscardGuard(value)` inside a `Sheet`, like the web's; the sheet stops being dismissible while a part is dirty and asks on Back, drag and Cancelar | The web's rule: only what the member typed asks | A `dirty` flag computed by each form |
 
 ## Uniwind spike (December 2026)
@@ -95,8 +100,8 @@ reason here, and remove the one it replaces.
   module load paints the stored theme in the first frame.
 - Uniwind always registers `light` and `dark` and logs an error unless they declare the same variables as the other
   themes: the theme CSS defines both (aliases of a dark and a light theme). It is a log, not a failure.
-- A gradient kept in a CSS variable comes back without its `linear-gradient(` wrapper: `useGradient` re-wraps it and
-  applies it with `experimental_backgroundImage`. Radial gradients are dropped: draw them with `react-native-svg`.
+- A gradient kept in a CSS variable comes back without its `linear-gradient(` wrapper, and radial gradients are dropped.
+  The kit therefore draws every theme gradient from the generated `paints` data with `Paint` (`src/ui/paint.tsx`).
 - An arbitrary `calc()` radius class is unreliable: read the token with `useRadius()` and compute in style.
 
 ## Pitfalls already paid (Simple Life, same SDK)
@@ -131,5 +136,11 @@ reason here, and remove the one it replaces.
   `agent-device open` switches back.
 - Editing a module the root imports (overlays, controls, sheet, theme) reloads the whole app to `/entrar`; demo mode
   is not persisted, so enter it again.
+- react-native-svg keeps a `ClipPath` or gradient by its id: when a theme change gives the same id a new outline (the
+  button radius from 8 to 999), the old clip stays. `Paint` keys its `Svg` and ids by a hash of the outline and paint.
+- RN draws an `inset` `boxShadow` as part of the view's background, under its children: a paint drawn as a child
+  covers it. Put inset shadows on an overlay view after the paint and before the content.
+- An outer `boxShadow` still shows on a view with `overflow: hidden` (the Deluxe card ring), so cards keep clipping
+  their rows.
 - Behaviour that depends on the phone maker (audio, system settings) is checked on the real phone; the emulator runs
   stock Android and hides it.

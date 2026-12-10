@@ -19,13 +19,18 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 - A flex row that shrinks to its content stretches its `grow` children to the space it is offered (Yoga). A control
   that must stay compact in a row (`Segmented`, chips) sets explicit widths or `self-start`.
 - Labels a member reads come from `packages/domain/src/labels.ts`; only demo strings in `src/dev` are typed here.
+- Theme material comes from the generated theme (`@/theme/surfaces`: `useFill`, `useThemeTokens`, `useThemeShape`,
+  `nativeShadow`), never from a table typed in a piece. Gradients are drawn by `Paint` (react-native-svg), CSS shadows
+  go through `nativeShadow` (outer on the view, inset on an overlay between the paint and the content). Ilha
+  Pacífica's per-section tokens follow the current path through `ThemeSection` (`SectionScope` in the root layout).
 
 ## Pieces
 
 | File | Pieces | Use it for |
 | --- | --- | --- |
 | `base.tsx` | `Text` (`display` for the theme's display font), `Icon` (Lucide names; `scripts/icons.mjs` regenerates `icons.gen.ts`), `Press` (tap, long-press `menu`, `menuOnTap`, `onMenuOpen`), `haptic` | Every text, icon and touch |
-| `button.tsx` | `Button` (filled, tinted, gray, plain, destructive, glass; sm/md/lg; `grow`, `loading`, `menu`, `textClassName`), `IconButton`, `ButtonRow`, `useButtonFill` | Actions |
+| `button.tsx` | `Button` (filled, tinted, gray, plain, destructive, glass; sm/md/lg; `grow`, `loading`, `menu`, `textClassName`), `IconButton`, `ButtonRow`, `useButtonFill` (`{ fill, ink }` for a selected cell painted like the filled button) | Actions. Fill, shadows, stripes and press depth per theme come from `themeShapes[id].buttons` |
+| `paint.tsx` | `Paint` (a theme paint or colour drawn as an absolutely filled SVG: linear angle, repeating stripes, radial shape/size/`at`, stop positions in px or %, `placement`), `Surface` (paint + CSS shadow + CSS border + radius), `roundedRect`, `cssLength`, `svgColor` | Any gradient the web draws with CSS: button fills, medals, card surfaces, tab indicator, scene layers |
 | `controls.tsx` | `Chip` (`size` sm/md), `ChipRow`, `Segmented` (sm/md, `block`), `Switch` | Filters, short exclusive choices, on/off |
 | `select.tsx` | `Select` (field with label), `RowSelect` (value at the end of a `ListRow`) | One choice out of a list; the list opens in a popover anchored to the field |
 | `date-picker.tsx` | `DatePicker` (row or field), `Calendar` (swipe or arrows between months), `MonthPicker`, `YearPicker`, `CalendarPanel` | Day, month or year; dates come from `@clube-do-jogo/domain/calendar` |
@@ -33,7 +38,7 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `fields.tsx` | `TextField` (`trailing`, `action`), `TextArea`, `SearchField` | Text input; keyboard-controller lifts only a covered field |
 | `form.tsx` | `Notice` (error, success, info), `Stepper`, `RowNumber`, `FormRow` | Form messages, numbers in rows, a row with its own error |
 | `disclosure.tsx` | `Disclosure` (summary, meta, controlled or not) | A row that expands in place |
-| `list.tsx` | `Card`, `ListTitle`, `ListSection`, `ListRow` (chevron, trailing, `menu`), `SectionHeader` | Grouped rows. Inside a sheet a `ListSection` goes full width with hairlines, like the web's phone sheet |
+| `list.tsx` | `Card` (the web's `.card`: `surface-card` paint, `card-shadow`, Ilha Pacífica's `main-card-border`), `ListTitle` (the theme's `list-title-*` colour, font, case, tracking), `ListSection`, `ListRow` (chevron, trailing, `menu`), `SectionHeader` | Grouped rows. Inside a sheet a `ListSection` goes full width with hairlines, like the web's phone sheet |
 | `sortable.tsx` | `Sortable`, `SortableGrip` | Reordering a list by its grip; auto-scrolls the `Screen` it sits in; accessibility actions move up and down |
 | `scroller.tsx` | `HorizontalScroller` | A row of cards that scrolls sideways, edge to edge |
 | `feedback.tsx` | `EmptyState`, `Skeleton`, `ListSkeleton`, `QueryState` (loading, error with "Tentar de novo", empty) | Every query on a screen |
@@ -41,7 +46,7 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `game-cover.tsx` | `GameCover` (editions pack, reflection) | Covers that show editions or sit on a floor |
 | `club-mark.tsx` | `ClubMark`, `ClubPhoto`, `clubArtColors` | A club's mark or photo |
 | `people.tsx` | `PersonAvatarStack` | Who voted, played or follows |
-| `medal.tsx` | `PlacementMedal`, `medalLooks` | Ranking places (radial material drawn with SVG) |
+| `medal.tsx` | `PlacementMedal`, `cssRadii` | Ranking places: `medal-N` paints, `medal-radius` (elliptical corners), `medal-shadow` and `medal-ring` from the generated theme |
 | `vote.tsx` | `VoteButtons`, `choiceLooks` | Não / Neutro / Jogaria, with counts or as the deck's round buttons |
 | `badges.tsx` | `Badge`, `Bubble`, `Counts`, `Indicator` | Unread counts, chat bubbles, stat pairs, dots |
 | `glass.tsx` | `Glass` | Floating surfaces over art |

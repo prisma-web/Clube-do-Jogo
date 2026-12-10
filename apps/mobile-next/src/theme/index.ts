@@ -76,12 +76,6 @@ export function useRadius(name: 'control' | 'card' | 'sheet' | 'button' | 'field
   return typeof raw === 'number' ? raw : parseFloat(String(raw ?? 0)) || 0;
 }
 
-export function useGradient(name: string): string | undefined {
-  const raw = useCSSVariable(`--${name}`);
-  if (typeof raw !== 'string' || !raw || raw === 'none') return undefined;
-  return /^[a-z-]+-gradient\(/.test(raw) ? raw : `linear-gradient(${raw})`;
-}
-
 export function hexMix(a: string, b: string, t: number): string {
   const parse = (h: string) => {
     const s = h.replace('#', '');
