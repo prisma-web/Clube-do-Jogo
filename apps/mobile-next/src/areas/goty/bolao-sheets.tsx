@@ -131,12 +131,7 @@ export function GuessSheet({ state, userId, phase, slug, onSlug, onClose, onSele
             {last ? (
               <Button title={gotyCopy.finish} onPress={close} />
             ) : (
-              <Button variant={chosenId || !open ? 'filled' : 'gray'} onPress={() => step(ordered[index + 1])}>
-                <View className="flex-row items-center gap-1">
-                  <Text className={`text-body font-semibold ${chosenId || !open ? 'text-accent-fg' : 'text-label'}`}>{chosenId || !open ? gotyCopy.nextCategory : gotyCopy.skipCategory}</Text>
-                  <Icon name="chevron-right" size={18} color={chosenId || !open ? 'accent-fg' : 'label'} />
-                </View>
-              </Button>
+              <Button variant={chosenId || !open ? 'filled' : 'gray'} title={chosenId || !open ? gotyCopy.nextCategory : gotyCopy.skipCategory} iconAfter="chevron-right" onPress={() => step(ordered[index + 1])} />
             )}
           </View>
         ) : null

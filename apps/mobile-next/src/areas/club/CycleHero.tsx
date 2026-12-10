@@ -10,7 +10,7 @@ import { RegistroActions } from '@/components/registros';
 import { go } from '@/lib/nav';
 import { useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
-import { Poster } from '@/ui/media';
+import { Poster, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { ClubFaces } from './ProgressBits';
 
@@ -60,6 +60,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
   actions?: ReactNode;
 }) {
   const ring = useColor('surface-card');
+  const posterRadius = usePosterRadius();
   const [broken, setBroken] = useState<string | null>(null);
   const screenshot = imageUrl(game.screenshot_urls?.[0]);
   const art = screenshot === broken ? null : screenshot;
@@ -82,7 +83,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
       ) : null}
       <View className="gap-4 p-4">
         <View className="flex-row gap-4">
-          <View style={art ? [styles.posterLift, { boxShadow: `0 0 0 3px ${ring}` }] : undefined} className="self-start rounded-poster">
+          <View style={[{ borderRadius: posterRadius }, art ? [styles.posterLift, { boxShadow: `0 0 0 3px ${ring}` }] : null]} className="self-start">
             <Poster src={game.image_url} title={game.title} width={112} onPress={open} />
           </View>
           <View className="min-w-0 flex-1">

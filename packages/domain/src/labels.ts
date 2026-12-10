@@ -1117,3 +1117,7 @@ export const searchKindLabels = {
   listas: { label: 'Listas', field: 'Buscar listas', placeholder: 'Nome da lista ou de quem criou' },
   pessoas: { label: 'Pessoas', field: 'Buscar pessoas', placeholder: 'Nome da pessoa' },
 } as const satisfies Record<'jogos' | 'tudo' | 'listas' | 'pessoas', { label: string; field: string; placeholder: string }>;
+
+export function countGames(count: number): string {
+  return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
+}

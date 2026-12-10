@@ -27,7 +27,7 @@ import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { Poster } from '@/ui/media';
 import { Badge } from '@/ui/badges';
-import { ClubMark } from '@/ui/club-mark';
+import { ClubMark } from '@/components/club-mark';
 import { Card } from '@/ui/list';
 
 export function ClubStrip() {

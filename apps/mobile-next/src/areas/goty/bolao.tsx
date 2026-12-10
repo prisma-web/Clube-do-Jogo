@@ -140,12 +140,7 @@ function Progress({ phase, state, userId, me, announced, onContinue, actions }: 
               <Button variant={missing ? 'gray' : 'filled'} grow={missing ? undefined : 1} title={missing ? gotyCopy.confirm : gotyCopy.confirmGuesses} onPress={() => void confirmGuesses()} />
             ) : null}
             {missing > 0 && !confirmedAt ? (
-              <Button grow={1} onPress={onContinue}>
-                <View className="flex-row items-center gap-1">
-                  <Text className="text-body font-semibold text-accent-fg">{progress.answered === 0 ? gotyCopy.start : gotyCopy.cardContinue}</Text>
-                  <Icon name="chevron-right" size={18} color="accent-fg" />
-                </View>
-              </Button>
+              <Button grow={1} title={progress.answered === 0 ? gotyCopy.start : gotyCopy.cardContinue} iconAfter="chevron-right" onPress={onContinue} />
             ) : null}
           </View>
         ) : null}

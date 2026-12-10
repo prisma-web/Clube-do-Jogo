@@ -222,7 +222,7 @@ function DissolveMasks({ width, height, prefix }: { width: number; height: numbe
         <Stop offset={0} stopColor="#fff" stopOpacity={0} />
         <Stop offset={1} stopColor="#fff" stopOpacity={1} />
       </LinearGradient>
-      <RadialGradient id={`${prefix}-hole`} cx={width / 2} cy={height} fx={width / 2} fy={height} rx={PORTRAIT * COVER_CURVE.radiusX} ry={PORTRAIT * COVER_CURVE.radiusY} gradientUnits="userSpaceOnUse">
+      <RadialGradient id={`${prefix}-hole`} cx={width / 2} cy="100%" fx={width / 2} fy="100%" rx={PORTRAIT * COVER_CURVE.radiusX} ry={PORTRAIT * COVER_CURVE.radiusY} gradientUnits="userSpaceOnUse">
         <Stop offset={COVER_CURVE.clear} stopColor="#fff" stopOpacity={0} />
         <Stop offset={1} stopColor="#fff" stopOpacity={1} />
       </RadialGradient>

@@ -1,17 +1,14 @@
 import { View } from 'react-native';
-import { useClubPicture } from '@clube-do-jogo/client';
 import type { ClubMembership } from '@clube-do-jogo/data';
 import { clubHomeHref, clubRoleLabels, clubTabHref, isClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { ListRow, ListSection } from '@/ui/list';
-import { ClubMark as KitClubMark } from '@/ui/club-mark';
+import { ClubMark } from '@/components/club-mark';
 import { Sheet } from '@/ui/sheet';
 
-export function ClubMark({ club, size = 36 }: { club: Pick<ClubMembership, 'id' | 'name' | 'art' | 'pictureVersion'>; size?: number }) {
-  return <KitClubMark club={club} picture={useClubPicture(club)} size={size} />;
-}
+export { ClubMark };
 
 export function ClubTitle({ name, onPress }: { name: string; onPress: () => void }) {
   return (

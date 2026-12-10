@@ -2,15 +2,16 @@ import { ScrollView, View, useWindowDimensions } from 'react-native';
 import type { DiaryGame } from '@clube-do-jogo/data';
 import { openGameLabel, profileLabels } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
-import { REM, useRadius } from '@/theme';
+import { REM } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
-import { Poster } from '@/ui/media';
+import { Poster, usePosterRadius } from '@/ui/media';
 import { gamePath } from './parts';
 
 const FAN_MAX = 3;
 const GAP = 0.75 * REM;
 const DEPTH = '0px 16px 30px -12px rgba(0,0,0,0.6), 0px 2px 6px rgba(0,0,0,0.22)';
+const DEPTH_ROOM = 36;
 const CARD: Record<number, [number, number]> = { 1: [0.36, 10], 2: [0.34, 9.5], 3: [0.325, 8.75] };
 
 function useCardWidth(count: number) {
@@ -26,7 +27,7 @@ function fan(index: number, count: number) {
 }
 
 function Card({ game, width, titled }: { game: DiaryGame; width: number; titled: boolean }) {
-  const radius = Math.max(0, useRadius('card') - 4);
+  const radius = usePosterRadius();
   return (
     <Press label={game.title} accessibilityHint={openGameLabel(game.title)} onPress={() => go(gamePath(game.id))} style={{ width }}>
       <View style={{ borderRadius: radius, boxShadow: DEPTH }}>
@@ -52,7 +53,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   if (count > FAN_MAX)
     return (
       <View accessibilityLabel={profileLabels.favorites}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, minWidth: screen, justifyContent: 'center' }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 16 - DEPTH_ROOM }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: DEPTH_ROOM, minWidth: screen, justifyContent: 'center' }}>
           {games.map((game, index) => (
             <View key={game.id} style={{ marginLeft: index ? -0.875 * REM : 0, zIndex: index }}>
               <Card game={game} width={width} titled={false} />

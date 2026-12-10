@@ -108,10 +108,6 @@ export function sortFavorites<T extends { position: number | null; created_at: s
   });
 }
 
-export function countGames(count: number): string {
-  return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
-}
-
 export function formatAgo(value: string, now = new Date()): string {
   const date = new Date(value);
   const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);

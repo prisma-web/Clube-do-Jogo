@@ -9,7 +9,7 @@ import { useColors, useRadius } from '@/theme';
 import { haptic, Icon, MAX_FONT_SCALE, Text } from './base';
 import { pickItem, useHoldGesture, type Frame, type QuickMenu } from './hold-press';
 import { box } from './overlayStore';
-import { useBackClose } from './overlays';
+import { useBackClose } from './back-close';
 
 const SLACK = 25;
 const BAND = 64;

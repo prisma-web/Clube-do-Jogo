@@ -17,7 +17,7 @@ import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabas
 import { voteLedgerStore } from '@/state/vote-ledger';
 import { Icon, Press, Text, haptic, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { ClubMark } from '@/ui/club-mark';
+import { ClubMark } from '@/components/club-mark';
 import { Skeleton } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { box, toast } from '@/ui/overlayStore';

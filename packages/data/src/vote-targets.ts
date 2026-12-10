@@ -10,7 +10,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { apiRoutes, type ApiRequestBody } from './api-contracts';
 import type { ApiTransport } from './api';
-import { voteRow } from './client';
+import { voteRow } from './vote-row';
 import { readClubVoteLimit } from './vote-limit';
 import { describeServerError } from './errors';
 import type { DataSupabaseClient } from './supabase';

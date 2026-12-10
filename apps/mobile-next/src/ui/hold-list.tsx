@@ -8,7 +8,7 @@ import { useRadius } from '@/theme';
 import { haptic, Icon, Press, Text } from './base';
 import { pickItem, useHoldGesture, type Frame, type QuickItem, type QuickMenu } from './hold-press';
 import { box } from './overlayStore';
-import { useBackClose } from './overlays';
+import { useBackClose } from './back-close';
 
 const ROW = 44;
 const MAX_ROWS = 6;

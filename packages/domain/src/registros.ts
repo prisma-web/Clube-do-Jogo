@@ -1,7 +1,6 @@
 import { dayKey, formatMonth, lastDayOfMonth, shiftDay } from './dates';
 import { isUndated, UNDATED_DAY, type DatePrecision, type DiaryVisibility, type GameLog, type GameStatus } from './diary';
-import { countGames } from './diary-view';
-import { gameActionLabels, registroLabels } from './labels';
+import { countGames, gameActionLabels, registroLabels } from './labels';
 import type { LocalNote, RatingDetails } from './types';
 
 export interface PartialDate {

@@ -29,7 +29,7 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | File | Pieces | Use it for |
 | --- | --- | --- |
 | `base.tsx` | `Text` (`display` for the theme's display font; `uppercase` or `tracking-*` text takes the theme's `caps-font`, like the web), `Icon` (Lucide names; `scripts/icons.mjs` regenerates `icons.gen.ts`), `Press` (tap, long-press `menu`, `menuOnTap`, `onMenuOpen` with the id of the opened menu), `haptic` | Every text, icon and touch |
-| `button.tsx` | `Button` (filled, tinted, gray, plain, destructive, glass; sm/md/lg; `grow`, `loading`, `menu`, `textClassName`), `IconButton`, `ButtonRow`, `useButtonFill` (`{ fill, ink }` for a selected cell painted like the filled button) | Actions. Fill, shadows, stripes and press depth per theme come from `themeShapes[id].buttons` |
+| `button.tsx` | `Button` (filled, tinted, gray, plain, destructive, glass; sm/md/lg; `iconAfter`, `grow`, `loading`, `menu`, `textClassName`), `IconButton`, `ButtonRow`, `useButtonFill` (`{ fill, ink }` for a selected cell painted like the filled button) | Actions. Fill, shadows, stripes and press depth per theme come from `themeShapes[id].buttons` |
 | `paint.tsx` | `Paint` (a theme paint or colour drawn as an absolutely filled SVG: linear angle, repeating stripes, radial shape/size/`at`, stop positions in px or %, `placement`), `Surface` (paint + CSS shadow + CSS border + radius), `roundedRect`, `cssLength`, `svgColor` | Any gradient the web draws with CSS: button fills, medals, card surfaces, tab indicator, scene layers |
 | `controls.tsx` | `Chip` (`size` sm/md), `ChipRow`, `Segmented` (sm/md, `block`, options with an `icon`), `Switch` | Filters, short exclusive choices, on/off |
 | `select.tsx` | `Select` (field with label), `RowSelect` (value at the end of a `ListRow`) | One choice out of a list; the list opens in a popover anchored to the field |
@@ -58,7 +58,8 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `screen.tsx` | `TopBar` (Ilha Pacífica's scalloped edge from `topbar-scallop`), `Screen` (scroll, keyboard, refresh, hero), `ScreenList` (FlashList), `TabScreen` (chips or `switcher="segmented"` with icons, `accessory` under the switcher, controlled by `value`/`onChange`, pages rendered only next to the current one, each page its own scroll with `onRefresh` and `ScreenScroll`), `useScreenScroll` | The frame of every page |
 | `page-tabs.tsx` | `PageTabs` (segmented tabs + a pager that sits inside a scrolling page, as tall as its page) | Tabs below other content of a page (GOTY) |
 | `presence.ts` | `anyLayerOpen()`, `useAnyLayerOpen()` | Whether a sheet, menu, popover, alert or hold menu is open (gates wait for it) |
-| `overlays.tsx`, `overlayStore.ts` | `menu`, `showPopover`, `confirm`, `choose`, `toast` (with undo), `OverlayHost`, `useBackClose`, `usePresence` | The top layer above sheets |
+| `overlays.tsx`, `overlayStore.ts` | `menu`, `showPopover`, `confirm`, `choose`, `toast` (with undo), `OverlayHost`, `usePresence` | The top layer above sheets |
+| `back-close.ts` | `useBackClose` | A layer that closes on Back before what is below it |
 | `hold-wheel.tsx` | `useHoldWheel(spec, { anchor })` | The web's hold wheel: long press, drag to pick, release |
 | `hold-list.tsx` | `useHoldList(menu, { measure })`, `holdList.openFrom(menu, frame)` | The web's hold list |
 | `hold-press.ts` | `QuickMenu`, `QuickItem`, `useHoldGesture` | Shared by both hold menus |

@@ -10,7 +10,6 @@ import {
   formatRegistroDay,
   formatShortDay,
   listPath,
-  countGames,
   formatAgo,
   groupEntriesByMonth,
   logSetsStatus,
@@ -21,6 +20,7 @@ import {
   todayISO,
   upsertEntry,
 } from './diary-view';
+import { countGames } from './labels';
 
 const log = (id: string, played_on: string, created_at = '2026-11-01T10:00:00Z', status_after: 'playing' | 'finished' | null = null) =>
   ({ id, played_on, created_at, status_after });
