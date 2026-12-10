@@ -110,6 +110,10 @@ reason here, and remove the one it replaces.
 | Loading placeholders | Kit `Skeleton`, `DelayedSkeleton`, `QueryState` on Reanimated; timings and the delay/minimum rule (`loaderStep`, 400 ms before showing, 500 ms minimum) in `packages/domain/src/loading.ts`, shared with the web's `useDelayedFlag` | The web's look is a plain opacity pulse, no shimmer; the delay/minimum rule is ours and no skeleton library carries it | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency, no delay rule) |
 | Game covers | Kit `Poster` and `GameCover` draw every cover through one `CoverArt`: expo-image, and covers wider than 0.82 (`shouldContain` in `packages/domain/src/catalog-cover.ts`, the web's rule) get the web's contained stage with reflections in react-native-svg; measured ratios are cached so a list never shows the cropped cover first | Same treatment as the web's `GameCover` on every screen | Cropping non-vertical covers like vertical ones |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
+| URL | Expo's built-in `URL`/`URLSearchParams` (SDK 58 winter runtime) | Already global | `react-native-url-polyfill` |
+| Haptics | `expo-haptics` through `src/ui/haptics.ts`; Android uses `performAndroidHapticsAsync`, with an older constant where the API level lacks one | The system's haptic constants and the member's touch-feedback setting | Vibrator-based calls on Android |
+| Web toasts | `sonner` (`toast.custom`, one visible toast) with our classes and `styles/toast.css` for placement | Swipe, timers and live region from a library | A hand-made toast |
+| Web emoji picker | `frimousse`, data from `emojibase-data` served by `app/emojibase` (the CSP only allows our origin), in Portuguese | Unstyled, small, follows every theme | `emoji-picker-react` (large, own look); the library's default CDN |
 
 ## Uniwind spike (December 2026)
 

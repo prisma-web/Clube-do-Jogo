@@ -53,14 +53,15 @@ test('/api/explore keeps community trends when there are enough and drops thin s
   assert.ok(!JSON.stringify(body.recent).includes('created_by'), 'a visitor gets the public columns only');
 });
 
-test('/api/explore falls back to the popular games of the catalog when the community is quiet or unavailable', async () => {
-  for (const answer of [{ data: community(3), error: null }, { data: null, error: { message: 'not migrated yet' } }]) {
-    rpc.explore_home = answer;
-    const response = await (await home).GET();
-    assert.equal(response.status, 200);
-    const body = await response.json();
-    assert.deepEqual([body.trending[0].game.id, body.trending[0].people], ['popular0', null]);
-  }
+test('/api/explore shows the saved trending list as it is and never fills it with arbitrary catalog games', async () => {
+  rpc.explore_home = { data: community(3), error: null };
+  let body = await (await (await home).GET()).json();
+  assert.deepEqual(body.trending, [], 'a thin list is hidden, not padded');
+  assert.ok(!searches.some(({ sort }) => sort === 'popular'));
+  rpc.explore_home = { data: null, error: { message: 'down' } };
+  const response = await (await home).GET();
+  body = await response.json();
+  assert.deepEqual([response.status, body.trending, body.recent.length], [200, [], 12]);
 });
 
 test('/api/explore answers 503 only when nothing can be read', async () => {

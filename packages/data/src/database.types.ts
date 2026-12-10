@@ -3159,6 +3159,7 @@ export type Database = {
           igdb_platform_id: number
           logo_url: string | null
           name: string
+          position: number | null
           user_id: string
         }
         Insert: {
@@ -3168,6 +3169,7 @@ export type Database = {
           igdb_platform_id: number
           logo_url?: string | null
           name: string
+          position?: number | null
           user_id: string
         }
         Update: {
@@ -3177,6 +3179,7 @@ export type Database = {
           igdb_platform_id?: number
           logo_url?: string | null
           name?: string
+          position?: number | null
           user_id?: string
         }
         Relationships: []
@@ -3969,6 +3972,10 @@ export type Database = {
         Args: { game_ids: string[]; target_list: string }
         Returns: undefined
       }
+      reorder_my_platforms: {
+        Args: { platform_ids: number[] }
+        Returns: undefined
+      }
       resolve_club_invite: { Args: { token_or_code: string }; Returns: string }
       revoke_club_invite: {
         Args: { target_invite: string }
@@ -3978,6 +3985,7 @@ export type Database = {
         Args: { expected_status?: string; registro: Json; target_game: string }
         Returns: Json
       }
+      save_trending_games: { Args: { entries: Json }; Returns: number }
       scoped_cycle_redo: { Args: { change_event_id: string }; Returns: Json }
       scoped_cycle_undo: {
         Args: { change_event_id: string; force_delete?: boolean }
@@ -4130,6 +4138,16 @@ export type Database = {
         Returns: Json
       }
       trending_games: { Args: { page_size?: number }; Returns: Json }
+      trending_signals: {
+        Args: {
+          at_most?: number
+          half_life_days: number
+          min_account_days: number
+          min_people: number
+          window_days: number
+        }
+        Returns: Json
+      }
       undo_club_game_change: {
         Args: { change_event_id: string; force_delete?: boolean }
         Returns: Json

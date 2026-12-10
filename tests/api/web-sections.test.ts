@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMainScreen, libraryHrefForDiary, sectionOf, showsPhoneTabBar } from "../../apps/web/src/lib/sections";
+import { isMainScreen, libraryHref, libraryHrefForDiary, libraryHrefForPath, libraryTabOf, sectionOf, showsPhoneTabBar } from "../../apps/web/src/lib/sections";
 
 test("the phone tab bar shows on main screens and where people keep wandering", () => {
   for (const path of [
@@ -42,11 +42,26 @@ test("each place belongs to one bar item", () => {
   assert.equal(sectionOf("/conta"), null);
 });
 
-test("old diary tabs open the matching library page and keep their filters", () => {
-  assert.equal(libraryHrefForDiary({ aba: "jogos" }), "/biblioteca/jogos");
-  assert.equal(libraryHrefForDiary({ aba: "jogos", prateleira: "playing" }), "/biblioteca/jogos?status=playing");
-  assert.equal(libraryHrefForDiary({ aba: "favoritos" }), "/biblioteca/jogos?favoritos=1");
-  assert.equal(libraryHrefForDiary({ aba: "listas" }), "/biblioteca/listas");
-  assert.equal(libraryHrefForDiary({ aba: "diario", registro: "abc" }), "/biblioteca/diario?registro=abc");
-  assert.equal(libraryHrefForDiary({}), "/biblioteca/diario");
+test("old diary tabs open the matching library tab and keep their filters", () => {
+  assert.equal(libraryHrefForDiary({ aba: "jogos" }), "/biblioteca");
+  assert.equal(libraryHrefForDiary({ aba: "jogos", prateleira: "playing" }), "/biblioteca?status=playing");
+  assert.equal(libraryHrefForDiary({ aba: "favoritos" }), "/biblioteca?favoritos=1");
+  assert.equal(libraryHrefForDiary({ aba: "listas" }), "/biblioteca?aba=listas");
+  assert.equal(libraryHrefForDiary({ aba: "diario", registro: "abc" }), "/biblioteca?aba=diario&registro=abc");
+  assert.equal(libraryHrefForDiary({}), "/biblioteca?aba=diario");
+});
+
+test("library tabs live on one page", () => {
+  assert.equal(libraryHref(), "/biblioteca");
+  assert.equal(libraryHref("jogos", { status: "playing", aba: "listas" }), "/biblioteca?status=playing");
+  assert.equal(libraryHref("listas"), "/biblioteca?aba=listas");
+  assert.equal(libraryTabOf("diario"), "diario");
+  assert.equal(libraryTabOf("anotacoes"), "jogos");
+  assert.equal(libraryTabOf(undefined), "jogos");
+  assert.equal(isMainScreen("/biblioteca"), true);
+  assert.equal(libraryHrefForPath("/biblioteca/jogos", { status: "want" }), "/biblioteca?status=want");
+  assert.equal(libraryHrefForPath("/biblioteca/diario"), "/biblioteca?aba=diario");
+  assert.equal(libraryHrefForPath("/biblioteca/listas/"), "/biblioteca?aba=listas");
+  assert.equal(libraryHrefForPath("/biblioteca/anotacoes"), "/biblioteca");
+  assert.equal(libraryHrefForPath("/biblioteca"), null);
 });

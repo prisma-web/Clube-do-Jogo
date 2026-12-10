@@ -93,6 +93,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   return (
     <View className="flex-1 bg-bg">
       <TabScreen
+        switcher="segmented"
         label="Seções do clube"
         memory={`club:${userId}:${club.id}`}
         value={tab}

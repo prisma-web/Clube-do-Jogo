@@ -5,7 +5,7 @@ import { connect, helpers, setup, teardown, world, type UserKey } from './phase2
 
 const w = world(9601);
 const db = connect();
-const { as, asRoot, attempt, call, failure, rows, resetLimits, step } = helpers(db, w);
+const { as, asRoot, asService, attempt, call, failure, rows, resetLimits, step } = helpers(db, w);
 const [G0, G1, G2, G3] = w.GAMES;
 const CUSTOM = w.id(250);
 const CLUB_NAME = 'Clube Fase 2';
@@ -16,7 +16,7 @@ interface ListCard { id: string; user: { id: string; name: string }; list: { tit
 interface LogCard { id: string; user: { id: string }; game: { id: string }; log: { review: string | null; spoiler: boolean; visibility: string } }
 interface Page<T> { items: T[]; has_more: boolean }
 interface Home { posts: Array<{ title: string }>; trending: Trend[]; reviews: LogCard[]; lists: ListCard[]; people: Person[] }
-interface Trend { people: number; game: { id: string } }
+interface Trend { people: number | null; game: { id: string } }
 interface Friends { friends: number; playing: Array<{ user: { id: string }; game: { id: string } }>; activity: LogCard[]; lists: ListCard[] }
 
 before(async () => {
@@ -186,25 +186,15 @@ step('reviews on the home are public, long enough, flagged when they have spoile
   }
 });
 
-step('trending counts two or more people and only what the reader may read', async () => {
+step('trending is the list saved by the daily job, the same for every reader, with only catalog games', async () => {
   await scene();
-  await signIn('D');
-  await log(G0, 'public', { rating: 7 });
-  await log(G1, 'private', { rating: 7 });
-  await db.query('INSERT INTO favorite_games(user_id, game_id, hidden) VALUES ($1, $2, true)', [w.U.D, G3]);
-  await db.query('INSERT INTO game_statuses(game_id, status) VALUES ($1, $2) ON CONFLICT (user_id, game_id) DO UPDATE SET status = EXCLUDED.status', [G2, 'playing']);
-  await asRoot();
-  await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id = ANY ($1)", [[w.U.C, w.U.D]]);
-  await signIn('C');
-  await db.query('INSERT INTO game_statuses(game_id, status) VALUES ($1, $2) ON CONFLICT (user_id, game_id) DO UPDATE SET status = EXCLUDED.status', [G2, 'playing']);
-  const trending = async (reader: UserKey | null) => {
+  await asService();
+  await call('save_trending_games($1::jsonb)', [JSON.stringify([{ game_id: G2, people: 4 }, { game_id: CUSTOM, people: 3 }, { game_id: G0, people: null }])]);
+  for (const reader of [null, 'F', 'A', 'D'] as const) {
     await as(reader);
-    return (await call<Trend[]>('trending_games()')).filter((item) => [...w.GAMES, CUSTOM].includes(item.game.id)).map((item) => `${w.GAMES.indexOf(item.game.id)}:${item.people}`);
-  };
-  assert.deepEqual(await trending(null), ['0:2'], 'signed out: private logs, hidden favorites and libraries do not count');
-  assert.deepEqual(await trending('F'), ['0:2']);
-  assert.deepEqual((await trending('A')).sort(), ['0:2', '2:2'], 'a clubmate also counts the open libraries');
-  assert.deepEqual(await trending('D'), [], 'my own activity is not a trend');
+    const trending = (await home()).trending.map((item) => `${w.GAMES.indexOf(item.game.id)}:${item.people}`);
+    assert.deepEqual(trending, ['2:4', '0:null'], `${reader ?? 'signed out'}`);
+  }
 });
 
 step('friends: followers-only rows need a follow, libraries need a shared club', async () => {

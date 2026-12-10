@@ -106,6 +106,7 @@ export async function proxy(request: NextRequest) {
     !(path === "/api/product-update" && request.method === "GET") &&
     path !== "/api/billing/webhook" &&
     path !== "/api/push/worker" &&
+    path !== "/api/explore/trending" &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
     const unauthorized = () =>

@@ -1,13 +1,16 @@
-import type {
-  CommunityHome,
-  CommunityList,
-  CommunityPerson,
-  ExploreFriends,
-  ExploreHome,
-  ExplorePage,
-  ExploreSearch,
-  ListSortOrder,
-  StaffPost,
+import {
+  TRENDING,
+  type CommunityHome,
+  type CommunityList,
+  type CommunityPerson,
+  type ExploreFriends,
+  type ExploreHome,
+  type ExplorePage,
+  type ExploreSearch,
+  type ListSortOrder,
+  type StaffPost,
+  type TrendingEntry,
+  type TrendingSignal,
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { readApiJson, type ApiTransport } from './api';
@@ -67,6 +70,20 @@ export async function searchPeople(supabase: DataSupabaseClient, query: PeopleSe
 
 export async function readCommunityHome(supabase: DataSupabaseClient): Promise<CommunityHome> {
   return answer(await supabase.rpc('explore_home'));
+}
+
+export async function readTrendingSignals(supabase: DataSupabaseClient): Promise<TrendingSignal[]> {
+  const rows = answer<Array<{ game_id: string; score: number | string; people: number }>>(await supabase.rpc('trending_signals', {
+    window_days: TRENDING.windowDays,
+    half_life_days: TRENDING.halfLifeDays,
+    min_people: TRENDING.minPeople,
+    min_account_days: TRENDING.minAccountDays,
+  }));
+  return rows.map(({ game_id, score, people }) => ({ game_id, score: Number(score), people }));
+}
+
+export async function saveTrendingGames(supabase: DataSupabaseClient, entries: readonly TrendingEntry[]): Promise<number> {
+  return answer<number>(await supabase.rpc('save_trending_games', { entries: entries as unknown as Json }));
 }
 
 export class ExploreDataClient {
