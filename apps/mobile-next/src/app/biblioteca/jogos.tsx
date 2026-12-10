@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { LibraryGames } from '@/areas/library/LibraryGames';
 
 export default function BibliotecaJogosRoute() {
-  return <Placeholder title="Jogos" />;
+  return <LibraryGames />;
 }

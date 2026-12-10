@@ -1,55 +1,189 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { uniqueTopic } from '@clube-do-jogo/data';
+import {
+  answerFollowRequest,
+  fetchFollowRequests,
+  fetchNotifications,
+  fetchUnreadSummary,
+  markNotificationsRead,
+  markNotificationsUnread,
+  removeFollower,
+  watchNotifications,
+  type FollowRequest,
+  type NotificationEntry,
+  type UnreadSummary,
+} from '@clube-do-jogo/data';
+import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { account, useClientSession } from './session';
+import { account, useClientSession, type ClientSession } from './session';
+
+const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
+const live = new Map<string, { count: number; stop: () => void }>();
+
+function signedIn(session: ClientSession) {
+  return session.ready && Boolean(session.userId) && !session.isDemo;
+}
+
+export function useNotifications() {
+  const session = useClientSession();
+  return useQuery<NotificationEntry[], Error>({
+    queryKey: keys.notificationList(session),
+    enabled: session.ready && Boolean(session.userId),
+    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchNotifications(account(session))),
+    staleTime: 0,
+  });
+}
+
+export function useUnreadSummary() {
+  const session = useClientSession();
+  return useQuery<UnreadSummary, Error>({
+    queryKey: keys.notificationSummary(session),
+    enabled: signedIn(session),
+    queryFn: () => fetchUnreadSummary(account(session)),
+    refetchInterval: 60_000,
+  });
+}
 
 export interface NotificationBadges {
   total: number;
   byClub: Record<string, number>;
 }
 
-const EMPTY: NotificationBadges = { total: 0, byClub: {} };
-
-function toBadges(data: unknown): NotificationBadges {
-  const summary = (data ?? {}) as { total?: unknown; clubs?: Record<string, unknown> };
-  const byClub: Record<string, number> = {};
-  for (const [clubId, count] of Object.entries(summary.clubs ?? {})) if (Number(count) > 0) byClub[clubId] = Number(count);
-  return { total: Number(summary.total) || 0, byClub };
+export function useNotificationBadges(): NotificationBadges {
+  useNotificationsLive();
+  const summary = useUnreadSummary().data ?? EMPTY_SUMMARY;
+  return { total: summary.total, byClub: summary.clubs };
 }
 
-export function useNotificationBadges(): NotificationBadges {
+export function useNotificationsLive() {
   const session = useClientSession();
   const queryClient = useQueryClient();
-  const { ready, userId, isDemo, sessionEpoch } = session;
-  const live = ready && Boolean(userId) && !isDemo;
-  const query = useQuery({
-    queryKey: keys.notificationBadges(session),
-    enabled: live,
-    refetchInterval: 60_000,
-    queryFn: async () => {
-      const { data, error } = await account(session).rpc('unread_notification_summary');
-      if (error) throw error;
-      return toBadges(data);
-    },
-  });
+  const enabled = signedIn(session);
+  const { userId, sessionEpoch, supabase: client } = session;
   useEffect(() => {
-    if (!live || !userId) return;
-    const supabase = session.supabase();
+    if (!enabled || !userId) return;
+    const supabase = client();
     if (!supabase) return;
-    const queryKey = keys.notificationBadges({ sessionEpoch, userId, isDemo });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const channel = supabase
-      .channel(uniqueTopic(`my-notifications:${userId}`))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${userId}` }, () => {
+    const scope = { userId, isDemo: false, sessionEpoch };
+    const id = `${sessionEpoch}:${userId}`;
+    const current = live.get(id);
+    if (current) current.count += 1;
+    else {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = watchNotifications(supabase, userId, () => {
         clearTimeout(timer);
-        timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey }), 150);
-      })
-      .subscribe();
+        timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: keys.notifications(scope) }), 150);
+      });
+      live.set(id, {
+        count: 1,
+        stop: () => {
+          clearTimeout(timer);
+          stop();
+        },
+      });
+    }
     return () => {
-      clearTimeout(timer);
-      void supabase.removeChannel(channel);
+      const entry = live.get(id);
+      if (!entry) return;
+      entry.count -= 1;
+      if (entry.count > 0) return;
+      entry.stop();
+      live.delete(id);
     };
-  }, [live, userId, isDemo, sessionEpoch, session, queryClient]);
-  return query.data ?? EMPTY;
+  }, [enabled, userId, sessionEpoch, client, queryClient]);
+}
+
+function adjustSummary(summary: UnreadSummary | undefined, changes: ReadonlyArray<{ clubId: string | null; delta: number }>): UnreadSummary {
+  const clubs = { ...(summary ?? EMPTY_SUMMARY).clubs };
+  let total = (summary ?? EMPTY_SUMMARY).total;
+  for (const { clubId, delta } of changes) {
+    total = Math.max(0, total + delta);
+    if (!clubId) continue;
+    const next = Math.max(0, (clubs[clubId] || 0) + delta);
+    if (next) clubs[clubId] = next;
+    else delete clubs[clubId];
+  }
+  return { total, clubs };
+}
+
+export function useNotificationActions() {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const listKey = keys.notificationList(session);
+  const summaryKey = keys.notificationSummary(session);
+  const setRead = (ids: ReadonlySet<string>, readAt: string | null) =>
+    queryClient.setQueryData<NotificationEntry[]>(listKey, (current) => (current ?? []).map((item) => (ids.has(item.id) ? { ...item, read_at: readAt } : item)));
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: keys.notifications(session) });
+
+  const markOpened = (notification: NotificationEntry) => {
+    if (notification.read_at || session.isDemo) return;
+    setRead(new Set([notification.id]), new Date().toISOString());
+    queryClient.setQueryData<UnreadSummary>(summaryKey, (summary) => adjustSummary(summary, [{ clubId: notification.club_id, delta: -1 }]));
+    void markNotificationsRead(account(session), [notification.id]).catch(refresh);
+  };
+
+  const markAll = async () => {
+    const targets = (queryClient.getQueryData<NotificationEntry[]>(listKey) ?? []).filter((item) => !item.read_at);
+    if (!targets.length || session.isDemo) return;
+    const ids = new Set(targets.map((item) => item.id));
+    const summary = queryClient.getQueryData<UnreadSummary>(summaryKey);
+    setRead(ids, new Date().toISOString());
+    queryClient.setQueryData<UnreadSummary>(summaryKey, EMPTY_SUMMARY);
+    const restore = () => {
+      setRead(ids, null);
+      queryClient.setQueryData<UnreadSummary>(summaryKey, summary ?? adjustSummary(undefined, targets.map((item) => ({ clubId: item.club_id, delta: 1 }))));
+    };
+    try {
+      await markNotificationsRead(account(session));
+      session.notify.show({
+        message: notificationCenterLabels.markedAll,
+        undo: () => {
+          restore();
+          void markNotificationsUnread(account(session), [...ids])
+            .catch(() => session.notify.show({ message: notificationCenterLabels.undoFailed, tone: 'error' }))
+            .finally(refresh);
+        },
+      });
+    } catch (error) {
+      restore();
+      refresh();
+      session.notify.show({ message: diaryErrorMessage(error, notificationCenterLabels.markAllFailed), tone: 'error' });
+    }
+  };
+
+  return { markOpened, markAll };
+}
+
+export function useFollowRequests<T = FollowRequest[]>(select?: (requests: FollowRequest[]) => T) {
+  const session = useClientSession();
+  return useQuery<FollowRequest[], Error, T>({
+    queryKey: keys.followRequests(session),
+    enabled: signedIn(session),
+    queryFn: () => fetchFollowRequests(account(session)),
+    staleTime: 0,
+    select,
+  });
+}
+
+export function useAnswerFollowRequest() {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const requestsKey = keys.followRequests(session);
+  const settle = async (save: Promise<void>, message: string, undo?: () => void) => {
+    try {
+      await save;
+      session.notify.show({ message, undo });
+    } catch (error) {
+      session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
+    }
+    void queryClient.invalidateQueries({ queryKey: keys.notifications(session) });
+    void queryClient.invalidateQueries({ queryKey: keys.diary(session) });
+  };
+  return (person: FollowRequest, accept: boolean) => {
+    queryClient.setQueryData<FollowRequest[]>(requestsKey, (current) => (current ?? []).filter((item) => item.id !== person.id));
+    const supabase = account(session);
+    return accept
+      ? settle(answerFollowRequest(supabase, person.id, true), followRequestLabels.accepted, () => void settle(removeFollower(supabase, person.id), followerRemovedLabel(person.name)))
+      : settle(answerFollowRequest(supabase, person.id, false), followRequestLabels.refused);
+  };
 }

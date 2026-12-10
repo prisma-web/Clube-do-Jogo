@@ -187,7 +187,6 @@ export const profileLabels = {
   seeGame: 'Ver o jogo',
   spoilers: 'Contém spoilers',
   reveal: 'Mostrar',
-  ranked: 'Ranqueada',
   searchGame: 'Buscar jogo',
   favoritesBack: 'Favoritos',
   genresGroup: 'Gêneros',

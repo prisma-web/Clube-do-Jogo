@@ -1,0 +1,177 @@
+import { useMemo } from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { createList, deleteList, deleteListItem, fetchListDetail, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type ListDetail, type ListEntry, type ListInput, type ListSummary } from '@clube-do-jogo/data';
+import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
+import { keys } from './keys';
+import { account, useClientSession, type ClientSession } from './session';
+
+type Quiet = { quiet?: boolean };
+
+export function useLists(ownerId: string | null) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const queryKey = keys.lists(session, ownerId ?? '');
+  return useQuery<ListSummary[], Error>({
+    queryKey,
+    enabled: session.ready && !!ownerId,
+    queryFn: () => (session.isDemo ? Promise.resolve(queryClient.getQueryData<ListSummary[]>(queryKey) ?? []) : fetchLists(account(session), ownerId!)),
+  });
+}
+
+export function useListDetail(listId: string) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const queryKey = keys.list(session, listId);
+  return useQuery<ListDetail | null, Error>({
+    queryKey,
+    enabled: session.ready && !!listId,
+    queryFn: () => {
+      if (session.isDemo) return Promise.resolve(queryClient.getQueryData<ListDetail | null>(queryKey) ?? null);
+      const client = session.supabase();
+      if (!client) throw new Error('Entre na sua conta para continuar.');
+      return fetchListDetail(client, listId);
+    },
+  });
+}
+
+export function listActions(session: ClientSession, queryClient: QueryClient) {
+  const me = session.userId ?? '';
+  const { show } = session.notify;
+  const report = (error: unknown) => show({ message: diaryErrorMessage(error), tone: 'error' });
+  const listsKey = keys.lists(session, me);
+  const detailKey = (listId: string) => keys.list(session, listId);
+
+  const patchLists = (update: (lists: ListSummary[]) => ListSummary[]) => queryClient.setQueryData<ListSummary[]>(listsKey, (lists) => (lists ? update(lists) : lists));
+  const patchListItems = (listId: string, update: (items: ListEntry[]) => ListEntry[]) => {
+    let next: ListEntry[] | null = null;
+    queryClient.setQueryData<ListDetail | null>(detailKey(listId), (detail) => {
+      if (!detail) return detail;
+      next = update(detail.items);
+      return { ...detail, items: next };
+    });
+    const items = next as ListEntry[] | null;
+    if (items) patchLists((lists) => lists.map((list) => (list.id === listId ? { ...list, ...listCoverSummary(items) } : list)));
+  };
+  const refreshStats = () => {
+    if (!session.isDemo) void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
+  };
+  const myCard = async (): Promise<PersonCard | null> =>
+    session.isDemo ? { id: me, name: listLabels.you, avatar_url: null, avatar_crop: null } : fetchPersonCard(account(session), me).catch(() => null);
+
+  async function addList(input: ListInput): Promise<GameList> {
+    const now = new Date().toISOString();
+    const list: GameList = session.isDemo ? { id: session.newId(), owner_id: me, ...input, created_at: now, updated_at: now } : await createList(account(session), input);
+    const created: ListSummary = { ...list, item_count: 0, covers: [] };
+    queryClient.setQueryData<ListSummary[]>(listsKey, (lists) => [created, ...(lists ?? [])]);
+    queryClient.setQueryData<ListDetail | null>(detailKey(list.id), { list, owner: await myCard(), items: [] });
+    refreshStats();
+    return list;
+  }
+
+  async function editList(list: GameList, input: ListInput): Promise<void> {
+    if (!session.isDemo) await updateList(account(session), list.id, input);
+    queryClient.setQueryData<ListDetail | null>(detailKey(list.id), (detail) => (detail ? { ...detail, list: { ...detail.list, ...input } } : detail));
+    patchLists((lists) => lists.map((item) => (item.id === list.id ? { ...item, ...input } : item)));
+    show({ message: listLabels.updated });
+  }
+
+  async function removeList(list: GameList): Promise<boolean> {
+    try {
+      if (!session.isDemo) await deleteList(account(session), list.id);
+    } catch (error) {
+      report(error);
+      return false;
+    }
+    patchLists((lists) => lists.filter((item) => item.id !== list.id));
+    queryClient.removeQueries({ queryKey: detailKey(list.id) });
+    show({ message: listLabels.deleted });
+    refreshStats();
+    return true;
+  }
+
+  async function removeListItem(list: GameList, entry: ListEntry, { quiet }: Quiet = {}): Promise<boolean> {
+    patchListItems(list.id, (items) => withoutListEntry(items, entry.game.id));
+    try {
+      if (!session.isDemo) await deleteListItem(account(session), list.id, entry.game.id);
+    } catch (error) {
+      patchListItems(list.id, (items) => [...items, entry].sort((a, b) => a.position - b.position));
+      report(error);
+      return false;
+    }
+    if (!quiet)
+      show({
+        message: listItemRemovedLabel(entry.game.title),
+        undo: () => void addListItem(list, entry.game, { quiet: true, position: entry.position, note: entry.note }),
+      });
+    return true;
+  }
+
+  async function addListItem(list: GameList, game: DiaryGame, { quiet, position, note = null }: Quiet & { position?: number; note?: string | null } = {}): Promise<boolean> {
+    let entry: ListEntry | null = null;
+    let duplicate = false;
+    patchListItems(list.id, (items) => {
+      const added = withListEntry<ListEntry>(items, { game, note }, position);
+      entry = added.entry;
+      duplicate = !added.entry;
+      return added.items;
+    });
+    if (duplicate) {
+      report({ code: '23505', message: 'game_list_items' });
+      return false;
+    }
+    try {
+      if (!session.isDemo) await insertListItem(account(session), list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) });
+    } catch (error) {
+      patchListItems(list.id, (items) => withoutListEntry(items, game.id));
+      report(error);
+      return false;
+    }
+    const added = entry as ListEntry | null;
+    if (!quiet)
+      show({
+        message: listItemAddedLabel(list.title),
+        undo: () => void (added && removeListItem(list, added, { quiet: true })),
+      });
+    return true;
+  }
+
+  async function setListItemNote(list: GameList, entry: ListEntry, note: string | null): Promise<boolean> {
+    const apply = (value: string | null) => patchListItems(list.id, (items) => items.map((item) => (item.game.id === entry.game.id ? { ...item, note: value } : item)));
+    apply(note);
+    try {
+      if (!session.isDemo) await saveListItemNote(account(session), list.id, entry.game.id, note);
+    } catch (error) {
+      apply(entry.note);
+      report(error);
+      return false;
+    }
+    return true;
+  }
+
+  async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
+    if (sameListOrder(next, previous)) return false;
+    patchListItems(list.id, () => renumberListEntries(next));
+    try {
+      if (!session.isDemo)
+        await reorderList(
+          account(session),
+          list.id,
+          next.map((item) => item.game.id),
+        );
+    } catch (error) {
+      patchListItems(list.id, () => [...previous]);
+      report(error);
+      return false;
+    }
+    if (!quiet) show({ message: listLabels.reordered, undo: () => void setListOrder(list, previous, renumberListEntries(next), { quiet: true }) });
+    return true;
+  }
+
+  return { addList, editList, removeList, addListItem, removeListItem, setListItemNote, setListOrder };
+}
+
+export function useListActions() {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  return useMemo(() => listActions(session, queryClient), [session, queryClient]);
+}

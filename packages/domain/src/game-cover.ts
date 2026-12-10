@@ -10,3 +10,11 @@ export function usableImageUrl(url: string | null | undefined): string | null {
   const value = url?.trim();
   return value && !value.endsWith(PLACEHOLDER_IMAGE) ? value : null;
 }
+
+export function absoluteImageUrl(url: string | null | undefined, siteUrl: string | null): string | null {
+  const value = usableImageUrl(url);
+  if (!value) return null;
+  if (value.startsWith('//')) return `https:${value}`;
+  if (!value.startsWith('/')) return value;
+  return siteUrl ? `${siteUrl.replace(/\/$/, '')}${value}` : null;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { arrangedFavorites as arranged, followResultLabel, followState, profileLabels, sortFavorites, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
+import { arrangeFavoriteEntries, followResultLabel, followState, listCoverSummary, profileLabels, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
 import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
@@ -11,10 +11,6 @@ import { patchQuery, refreshQuery, useDiary } from "./scope";
 import { keepDemoFavorite } from "./use-favorite";
 
 type Quiet = { quiet?: boolean };
-
-function renumber(items: readonly ListEntry[]): ListEntry[] {
-  return items.map((item, index) => ({ ...item, position: index + 1 }));
-}
 
 export function useDiaryActions() {
   const { supabase, userId, isDemo, cacheKey, me: myCard } = useDiary();
@@ -41,7 +37,7 @@ export function useDiaryActions() {
       if (items)
         await patchLists((lists) =>
           lists.map((list) =>
-            list.id === listId ? { ...list, item_count: items.length, covers: items.slice(0, 5).map((item) => item.game) } : list,
+            list.id === listId ? { ...list, ...listCoverSummary(items) } : list,
           ),
         );
     };
@@ -54,7 +50,7 @@ export function useDiaryActions() {
       const added = next.filter((entry) => !known.has(entry.game.id));
       await patchQuery<FavoriteEntry[]>(key, (entries) =>
         sortFavorites([
-          ...arranged(next),
+          ...arrangeFavoriteEntries(next),
           ...entries.filter((entry) => !listed.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
         ]),
       );
@@ -186,7 +182,7 @@ export function useDiaryActions() {
       if (!isDemo) await updateList(supabase, list.id, input);
       await patchList(list.id, (detail) => ({ ...detail, list: { ...detail.list, ...input } }));
       await patchLists((lists) => lists.map((item) => (item.id === list.id ? { ...item, ...input } : item)));
-      show({ message: "Lista atualizada" });
+      show({ message: listLabels.updated });
     }
 
     async function removeList(list: GameList): Promise<boolean> {
@@ -197,13 +193,13 @@ export function useDiaryActions() {
         return false;
       }
       await patchLists((lists) => lists.filter((item) => item.id !== list.id));
-      show({ message: "Lista excluída" });
+      show({ message: listLabels.deleted });
       refreshStats();
       return true;
     }
 
     async function removeListItem(list: GameList, entry: ListEntry, { quiet }: Quiet = {}): Promise<boolean> {
-      await patchListItems(list.id, (items) => items.filter((item) => item.game.id !== entry.game.id));
+      await patchListItems(list.id, (items) => withoutListEntry(items, entry.game.id));
       try {
         if (!isDemo) await deleteListItem(supabase, list.id, entry.game.id);
       } catch (error) {
@@ -213,7 +209,7 @@ export function useDiaryActions() {
       }
       if (!quiet)
         show({
-          message: `Removido da lista: ${entry.game.title}`,
+          message: listItemRemovedLabel(entry.game.title),
           undo: () => void addListItem(list, entry.game, { quiet: true, position: entry.position, note: entry.note }),
         });
       return true;
@@ -227,10 +223,10 @@ export function useDiaryActions() {
       let entry: ListEntry | null = null;
       let duplicate = false;
       await patchListItems(list.id, (items) => {
-        duplicate = items.some((item) => item.game.id === game.id);
-        if (duplicate) return items;
-        entry = { game, note, position: position ?? (items[items.length - 1]?.position ?? 0) + 1 };
-        return [...items, entry].sort((a, b) => a.position - b.position);
+        const added = withListEntry(items, { game, note }, position);
+        entry = added.entry;
+        duplicate = !added.entry;
+        return added.items;
       });
       if (duplicate) {
         report({ code: "23505", message: "game_list_items" });
@@ -239,14 +235,14 @@ export function useDiaryActions() {
       try {
         if (!isDemo) await insertListItem(supabase, list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) });
       } catch (error) {
-        await patchListItems(list.id, (items) => items.filter((item) => item.game.id !== game.id));
+        await patchListItems(list.id, (items) => withoutListEntry(items, game.id));
         report(error);
         return false;
       }
       const added = entry as ListEntry | null;
       if (!quiet)
         show({
-          message: `Adicionado a ${list.title}`,
+          message: listItemAddedLabel(list.title),
           undo: () => void (added && removeListItem(list, added, { quiet: true })),
         });
       return true;
@@ -267,8 +263,8 @@ export function useDiaryActions() {
     }
 
     async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
-      if (next.every((item, index) => item.game.id === previous[index]?.game.id)) return false;
-      await patchListItems(list.id, () => renumber(next));
+      if (sameListOrder(next, previous)) return false;
+      await patchListItems(list.id, () => renumberListEntries(next));
       try {
         if (!isDemo) await reorderList(supabase, list.id, next.map((item) => item.game.id));
       } catch (error) {
@@ -277,7 +273,7 @@ export function useDiaryActions() {
         return false;
       }
       if (!quiet)
-        show({ message: "Ordem da lista atualizada", undo: () => void setListOrder(list, previous, renumber(next), { quiet: true }) });
+        show({ message: listLabels.reordered, undo: () => void setListOrder(list, previous, renumberListEntries(next), { quiet: true }) });
       return true;
     }
 

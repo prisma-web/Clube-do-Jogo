@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { useGameSearch, useOwnShowcaseActions, useProfileFavorites, useSaveProfile, useSelectableThemes } from '@clube-do-jogo/client';
+import { useFavoriteActions, useGameSearch, useOwnShowcaseActions, useProfileFavorites, useSaveProfile, useSelectableThemes } from '@clube-do-jogo/client';
 import type { DiaryGame, FavoriteEntry, PublicProfile } from '@clube-do-jogo/data';
 import {
   avatarNativeTransform,
@@ -288,7 +288,7 @@ function FavoritesForm({ entries, onSave }: { entries: FavoriteEntry[]; onSave: 
 
 function FreshFavorites({ profileId, onClose }: { profileId: string; onClose: () => void }) {
   const favorites = useProfileFavorites(profileId, null);
-  const { arrangeFavorites } = useOwnShowcaseActions();
+  const { arrangeFavorites } = useFavoriteActions();
   const { refetch } = favorites;
   const [fresh, setFresh] = useState(false);
   useEffect(() => {

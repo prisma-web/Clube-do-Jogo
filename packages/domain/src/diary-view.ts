@@ -75,6 +75,11 @@ export function isFavoriteHidden(entry: { position: number | null; hidden?: bool
   return Boolean(entry.hidden) && !entry.position;
 }
 
+export function arrangeFavoriteEntries<T extends { position: number | null; hidden?: boolean }>(entries: readonly T[]): T[] {
+  let place = 0;
+  return entries.map((entry) => ({ ...entry, position: entry.hidden ? null : ++place }));
+}
+
 export function sortFavorites<T extends { position: number | null; created_at: string; hidden?: boolean }>(entries: readonly T[]): T[] {
   return [...entries].sort((a, b) => {
     if (a.position && b.position) return a.position - b.position;
@@ -82,11 +87,6 @@ export function sortFavorites<T extends { position: number | null; created_at: s
     if (b.position) return 1;
     return Number(isFavoriteHidden(a)) - Number(isFavoriteHidden(b)) || b.created_at.localeCompare(a.created_at);
   });
-}
-
-export function arrangedFavorites<T extends { hidden?: boolean; position: number | null }>(entries: readonly T[]): T[] {
-  let place = 0;
-  return entries.map(entry => ({ ...entry, position: entry.hidden ? null : ++place }));
 }
 
 export function countGames(count: number): string {

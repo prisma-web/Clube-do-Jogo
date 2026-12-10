@@ -1,5 +1,6 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { Redirect, type Href } from 'expo-router';
+import { resolvePath } from '@/lib/nav';
 
 export default function EstanteRoute() {
-  return <Placeholder title="Estante" />;
+  return <Redirect href={resolvePath('/estante') as Href} />;
 }

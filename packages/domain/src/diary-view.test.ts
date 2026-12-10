@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GameLog } from './diary';
 import {
+  arrangeFavoriteEntries,
   audienceCode,
   compareEntries,
   dayParts,
@@ -16,7 +17,6 @@ import {
   shelvesByStatus,
   isFavoriteHidden,
   sortFavorites,
-  arrangedFavorites,
   todayISO,
   upsertEntry,
 } from './diary-view';
@@ -114,11 +114,18 @@ test('feed times cross the hour and day boundaries', () => {
   assert.equal(formatAgo(new Date(2026, 10, 17, 12, 0).toISOString(), now), '17 de nov.');
 });
 
-test('arranged favorites number only the shown ones, in order', () => {
-  const entry = (id: string, hidden: boolean) => ({ id, hidden, position: 9 as number | null });
-  assert.deepEqual(arrangedFavorites([entry('a', false), entry('b', true), entry('c', false)]).map(item => [item.id, item.position]), [
-    ['a', 1],
-    ['b', null],
-    ['c', 2],
-  ]);
+test('arrangeFavoriteEntries numbers shown favorites in order and clears hidden ones', () => {
+  const entries = [
+    { id: 'a', position: 4, hidden: false },
+    { id: 'b', position: 1, hidden: true },
+    { id: 'c', position: null, hidden: false },
+  ];
+  assert.deepEqual(
+    arrangeFavoriteEntries(entries).map(({ id, position }) => [id, position]),
+    [
+      ['a', 1],
+      ['b', null],
+      ['c', 2],
+    ],
+  );
 });

@@ -215,6 +215,14 @@ export const gotyCopy = {
   correctCount: (count: number) => pluralOf(count, 'acerto', 'acertos'),
   announcedCount: (count: number) => pluralOf(count, 'apurada', 'apuradas'),
   announcedFraction: (announced: number, total: number) => `${announced}/${total} apuradas`,
+  cardFallback: 'Bolão e Seu GOTY',
+  cardAnswered: (answered: number, total: number) => `${answered} de ${total} palpites`,
+  cardGuess: 'Palpitar',
+  cardContinue: 'Continuar',
+  cardResults: 'Resultados',
+  cardOpen: 'Abrir',
+  cardOpenLabel: 'Abrir o GOTY',
+  cardInvite: 'Dê seus palpites para o The Game Awards',
   confirmWithBlanksTitle: 'Confirmar com categorias em branco?',
   confirmWithBlanksMessage: (missing: number) =>
     `${pluralOf(missing, 'Falta 1 categoria', `Faltam ${missing} categorias`)}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`,
@@ -531,6 +539,72 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
 }
 
 
+export const listLabels = {
+  create: 'Criar lista',
+  newTitle: 'Nova lista',
+  editTitle: 'Editar lista',
+  createAction: 'Criar',
+  saveAction: 'Salvar',
+  titleField: 'Título',
+  titlePlaceholder: 'Ex.: Metroidvanias essenciais',
+  descriptionField: 'Descrição',
+  descriptionPlaceholder: 'Do que é esta lista? (opcional)',
+  ranked: 'Lista ranqueada',
+  rankedTag: 'Ranqueada',
+  rankedHint: 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.',
+  titleRequired: 'Dê um título à lista.',
+  saveFailed: 'Não foi possível salvar a lista. Tente de novo.',
+  updated: 'Lista atualizada',
+  deleted: 'Lista excluída',
+  reordered: 'Ordem da lista atualizada',
+  linkCopied: 'Link da lista copiado',
+  shareFailed: 'Não foi possível compartilhar agora.',
+  options: 'Opções da lista',
+  share: 'Compartilhar',
+  delete: 'Excluir lista',
+  deleteTitle: 'Excluir esta lista?',
+  deleteConfirm: 'Excluir',
+  addGame: 'Adicionar jogo',
+  addSheet: 'Adicionar à lista',
+  reorder: 'Editar',
+  reorderDone: 'OK',
+  reorderHint: 'Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.',
+  you: 'Você',
+  empty: 'Lista vazia',
+  emptyOwn: 'Adicione o primeiro jogo.',
+  emptyOther: 'Ainda não há jogos nesta lista.',
+  noLists: 'Nenhuma lista ainda',
+  notFound: 'Lista não encontrada',
+  notFoundMessage: 'Ela pode ser privada, só para seguidores, ou ter sido excluída.',
+  seeLists: 'Ver listas',
+  loadFailed: 'Não foi possível abrir a lista',
+  loading: 'Carregando a lista',
+  noteTitle: 'Nota do item',
+  noteField: 'Por que este jogo está na lista?',
+  notePlaceholder: 'Uma nota curta (opcional)',
+  addNote: 'Adicionar nota',
+  editNote: 'Editar nota',
+  noteShort: 'Nota',
+  removeItem: 'Remover desta lista',
+  removeItemShort: 'Tirar',
+} as const;
+
+export function listItemRemovedLabel(title: string): string {
+  return `Removido da lista: ${title}`;
+}
+
+export function listItemAddedLabel(listTitle: string): string {
+  return `Adicionado a ${listTitle}`;
+}
+
+export function listDeleteMessage(title: string): string {
+  return `“${title}” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.`;
+}
+
+export function listNoteCountLabel(length: number, max: number): string {
+  return `${length} de ${max} caracteres`;
+}
+
 export const accountLabels = {
   title: 'Ajustes',
   viewProfile: 'Ver meu perfil',
@@ -546,6 +620,26 @@ export const accountLabels = {
   privacyPolicy: 'Política de privacidade',
   signOut: 'Sair da conta',
 } as const;
+
+
+export const notificationCenterLabels = {
+  title: 'Notificações',
+  markAll: 'Marcar todas como lidas',
+  allRead: 'Tudo lido',
+  markedAll: 'Tudo marcado como lido',
+  undoFailed: 'Não foi possível desfazer.',
+  markAllFailed: 'Não foi possível marcar como lidas.',
+  markOneFailed: 'Não foi possível marcar como lida. Tente novamente.',
+  loadFailed: 'Não foi possível carregar as notificações.',
+  errorTitle: 'Não foi possível carregar as notificações',
+  emptyTitle: 'Nenhuma notificação',
+  emptyMessage: 'Encontros, respostas, menções e novidades dos seus clubes aparecem aqui.',
+} as const;
+
+export function unreadNotificationsLabel(unread: number): string {
+  if (unread === 0) return notificationCenterLabels.allRead;
+  return unread === 1 ? '1 não lida' : `${unread} não lidas`;
+}
 
 export const gameMenuLabels = {
   log: 'Registrar',
@@ -575,4 +669,3 @@ export const tabMenuLabels = {
 export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
-

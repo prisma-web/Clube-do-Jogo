@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { LibraryDiary } from '@/areas/library/LibraryDiary';
 
 export default function BibliotecaDiarioRoute() {
-  return <Placeholder title="Diário" />;
+  return <LibraryDiary />;
 }

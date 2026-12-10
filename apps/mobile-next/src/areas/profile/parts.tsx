@@ -9,6 +9,7 @@ import {
   formatRegistroDay,
   groupEntriesByMonth,
   listPath,
+  listLabels,
   profileLabels,
   registroCount,
   registroDateLabel,
@@ -154,7 +155,7 @@ export function ListCard({ list }: { list: ListSummary }) {
           {list.ranked ? (
             <View className="flex-row items-center gap-1">
               <Icon name="list-ordered" size={14} color="label-2" />
-              <Text className="text-footnote text-label-2">{profileLabels.ranked}</Text>
+              <Text className="text-footnote text-label-2">{listLabels.rankedTag}</Text>
             </View>
           ) : null}
           <VisibilityTag visibility={list.visibility} />

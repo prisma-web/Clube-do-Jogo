@@ -16,18 +16,23 @@ import {
 } from "@/hooks/use-notification-badges";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
-import {
-  fetchNotifications,
-  groupByDay,
-  markNotificationsRead,
-  notificationHref,
-  type NotificationEntry,
-} from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { FollowRequests } from "./follow-requests";
 import { NotificationRow } from "./notification-row";
-import { queryKeys } from "@clube-do-jogo/data";
+import {
+  fetchNotifications,
+  markNotificationsRead,
+  markNotificationsUnread,
+  queryKeys,
+  type NotificationEntry,
+} from "@clube-do-jogo/data";
+import {
+  groupNotificationsByDay,
+  notificationCenterLabels,
+  notificationDestination,
+  unreadNotificationsLabel,
+} from "@clube-do-jogo/domain";
 
 function NotificationsSkeleton() {
   return (
@@ -50,12 +55,6 @@ function NotificationsSkeleton() {
       ))}
     </div>
   );
-}
-
-function destination(notification: NotificationEntry) {
-  const href = notificationHref(notification);
-  const meetingMessage = notification.kind.startsWith("message_") && notification.payload.thread_kind === "meeting";
-  return meetingMessage && !href.includes("?") ? `${href}?aba=conversa` : href;
 }
 
 export function NotificationCenter() {
@@ -102,14 +101,14 @@ export function NotificationCenter() {
     try {
       await markNotificationsRead(supabase);
       toast.show({
-        message: "Tudo marcado como lido",
+        message: notificationCenterLabels.markedAll,
         undo: async () => {
           restore();
-          const { error } = await supabase
-            .from("user_notifications")
-            .update({ read_at: null })
-            .in("id", [...ids]);
-          if (error) toast.show({ message: "Não foi possível desfazer.", tone: "error" });
+          try {
+            await markNotificationsUnread(supabase, [...ids]);
+          } catch {
+            toast.show({ message: notificationCenterLabels.undoFailed, tone: "error" });
+          }
           refreshNotificationBadges();
           void refresh();
         },
@@ -117,7 +116,7 @@ export function NotificationCenter() {
     } catch (error) {
       restore();
       refreshNotificationBadges();
-      toast.show({ message: errorText(error, "Não foi possível marcar como lidas."), tone: "error" });
+      toast.show({ message: errorText(error, notificationCenterLabels.markAllFailed), tone: "error" });
     }
   };
 
@@ -125,16 +124,10 @@ export function NotificationCenter() {
     <div className="space-y-4">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-1">
         <p className="tabular whitespace-nowrap text-subhead text-label-2" aria-live="polite">
-          {query.data === undefined
-            ? " "
-            : unread.length === 0
-              ? "Tudo lido"
-              : unread.length === 1
-                ? "1 não lida"
-                : `${unread.length} não lidas`}
+          {query.data === undefined ? " " : unreadNotificationsLabel(unread.length)}
         </p>
         <Button variant="plain" size="sm" className={cn("px-2", !unread.length && "invisible")} onClick={() => void markAll()}>
-          Marcar todas como lidas
+          {notificationCenterLabels.markAll}
         </Button>
       </div>
       <div className="min-h-[50svh] space-y-6">
@@ -142,20 +135,20 @@ export function NotificationCenter() {
         <QueryState
           query={query}
           skeleton={<NotificationsSkeleton />}
-          errorTitle="Não foi possível carregar as notificações"
+          errorTitle={notificationCenterLabels.errorTitle}
           empty={
             requests === 0 && (
               <EmptyState
                 icon={<Bell />}
-                title="Nenhuma notificação"
-                message="Encontros, respostas, menções e novidades dos seus clubes aparecem aqui."
+                title={notificationCenterLabels.emptyTitle}
+                message={notificationCenterLabels.emptyMessage}
               />
             )
           }
         >
           {(items) => (
             <div className="space-y-6">
-              {groupByDay(items.filter((item) => item.kind !== "follow_request")).map((group) => (
+              {groupNotificationsByDay(items.filter((item) => item.kind !== "follow_request")).map((group) => (
                 <section key={group.key} aria-label={group.heading}>
                   <h2 className="list-title mb-1.5 px-3">
                     {group.heading}
@@ -166,8 +159,8 @@ export function NotificationCenter() {
                         <NotificationRow
                           key={notification.id}
                           notification={notification}
-                          href={destination(notification)}
-                          today={group.heading === "Hoje"}
+                          href={notificationDestination(notification)}
+                          today={group.today}
                           club={clubs.length > 1}
                           onOpen={() => markOpened(notification)}
                         />
