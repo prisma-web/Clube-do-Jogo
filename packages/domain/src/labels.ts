@@ -641,6 +641,12 @@ export function unreadNotificationsLabel(unread: number): string {
   return unread === 1 ? '1 não lida' : `${unread} não lidas`;
 }
 
+export const addToListLabels = {
+  yourLists: 'Suas listas',
+  empty: 'Você ainda não tem listas',
+  loadFailed: 'Não foi possível carregar suas listas.',
+} as const;
+
 export const gameMenuLabels = {
   log: 'Registrar',
   favorite: 'Favoritar',

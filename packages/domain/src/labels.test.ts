@@ -6,6 +6,7 @@ import {
   notificationCenterLabels,
   unreadNotificationsLabel,
   gameMenuLabels,
+  addToListLabels,
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
@@ -408,6 +409,11 @@ test('pins the game and tab menu copy', () => {
     list: 'Adicionar a uma lista',
     listShort: 'Lista',
     registrosShort: 'Registros',
+  });
+  assert.deepEqual(addToListLabels, {
+    yourLists: 'Suas listas',
+    empty: 'Você ainda não tem listas',
+    loadFailed: 'Não foi possível carregar suas listas.',
   });
   assert.deepEqual(tabMenuLabels, {
     inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },

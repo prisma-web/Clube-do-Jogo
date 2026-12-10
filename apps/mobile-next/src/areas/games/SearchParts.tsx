@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { formatAverageRating, gameHref, openGameLabel, personDetail, type CommunityList, type CommunityPerson, type Game, type RatingScale } from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
 import { GameCard } from '@/components/GameCard';
 import type { RegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
@@ -9,6 +10,7 @@ import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { Card, ListRow, SectionHeader } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
+import { FollowButton } from '@/areas/library/FollowButton';
 import type { MenuItems } from '@/ui/overlayStore';
 
 export const registroGameOf = (game: Game): RegistroGame => ({ id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null });
@@ -126,6 +128,7 @@ export function CommunityLists({ lists }: { lists: readonly CommunityList[] }) {
 }
 
 export function CommunityPeople({ people }: { people: readonly CommunityPerson[] }) {
+  const signedIn = !!useApp().userId;
   return (
     <Card>
       {people.map((person, index) => {
@@ -133,7 +136,22 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
         return (
           <View key={person.id}>
             {index ? <View className="ml-4 h-hairline bg-separator" /> : null}
-            <ListRow onPress={() => go(`/perfil/${encodeURIComponent(person.id)}`)} leading={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />} title={person.name} subtitle={detail ?? undefined} />
+            <View className="min-h-16 flex-row items-center gap-3 pr-4">
+              <Press feedback="row" label={person.name} onPress={() => go(`/perfil/${encodeURIComponent(person.id)}`)} className="min-h-16 min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4">
+                <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
+                <View className="min-w-0 flex-1">
+                  <Text numberOfLines={1} className="text-body text-label">
+                    {person.name}
+                  </Text>
+                  {detail ? (
+                    <Text numberOfLines={1} className="text-footnote text-label-2">
+                      {detail}
+                    </Text>
+                  ) : null}
+                </View>
+              </Press>
+              {signedIn ? <FollowButton userId={person.id} name={person.name} locked={person.profile_locked} size="sm" /> : null}
+            </View>
           </View>
         );
       })}
