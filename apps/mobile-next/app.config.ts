@@ -88,6 +88,7 @@ const config: ExpoConfig = {
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
     ['expo-font', { android: { fonts }, ios: { fonts: fonts.flatMap((f) => f.fontDefinitions.map((d) => d.path)) } }],
     ['expo-navigation-bar', { enforceContrast: false }],
+    'expo-web-browser',
     ['expo-splash-screen', { backgroundColor: '#0a0a0e', image: './assets/brand/logo.png', imageWidth: 140 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
