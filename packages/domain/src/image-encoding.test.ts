@@ -8,6 +8,8 @@ import {
   NOTE_IMAGE_ENCODINGS,
   noteImageLabels,
   noteImageProblem,
+  noteImageType,
+  reencodedSourceType,
   scaledImageSize,
   smallestEncoding,
 } from './image-encoding';
@@ -39,11 +41,10 @@ test('encoding tries each setting in order and stops at the first result under t
   ]);
 });
 
-test('encoding keeps the smallest result, the original included', async () => {
+test('encoding keeps the smallest result it produced', async () => {
   const sizes = [30, 50, 20, 40, 25];
   let index = 0;
   assert.equal(await smallestEncoding(NOTE_IMAGE_ENCODINGS, 5, async () => 'x'.repeat(sizes[index++])), 'x'.repeat(20));
-  assert.equal(await smallestEncoding(NOTE_IMAGE_ENCODINGS, 5, async () => 'x'.repeat(40), 'x'.repeat(8)), 'x'.repeat(8));
   assert.equal(await smallestEncoding(NOTE_IMAGE_ENCODINGS, 5, async () => null), null);
 });
 
@@ -53,11 +54,25 @@ test('note images follow the web composer rules', () => {
   assert.equal(noteImageProblem({ type: 'image/gif', size: 1_000_000 }), null);
   assert.equal(noteImageProblem({ type: 'image/jpg', size: 25_000_001 }), 'Escolha uma imagem de até 25 MB.');
   assert.equal(noteImageProblem({ type: 'image/png', size: null }), null);
+  assert.equal(noteImageType(' IMAGE/GIF '), 'image/gif');
+  assert.equal(noteImageType('image/jpg'), 'image/jpeg');
 });
 
-test('location metadata is found in every format the app stores', () => {
+test('the app re-encodes HEIC photos, so it accepts them as sources and the web does not', () => {
+  assert.equal(noteImageProblem({ type: 'image/heic', size: 3_000_000 }, { reencoded: true }), null);
+  assert.equal(noteImageProblem({ type: 'IMAGE/HEIF', size: 3_000_000 }, { reencoded: true }), null);
+  assert.equal(noteImageProblem({ type: 'image/heic', size: 26_000_000 }, { reencoded: true }), noteImageLabels.sourceTooLarge);
+  assert.equal(noteImageProblem({ type: 'image/tiff', size: 10 }, { reencoded: true }), noteImageLabels.wrongType);
+  assert.equal(reencodedSourceType('image/heic'), 'image/heic');
+  assert.equal(reencodedSourceType('image/jpg'), 'image/jpeg');
+  assert.equal(reencodedSourceType('image/gif'), null);
+  assert.equal(reencodedSourceType(undefined), null);
+});
+
+test('location metadata, as EXIF or XMP, is found in every format the app stores', () => {
   for (const format of ['jpg', 'webp', 'png']) {
     assert.equal(imageHasMetadata(fixture(`gps.${format}`)), true, `gps.${format}`);
+    assert.equal(imageHasMetadata(fixture(`xmp.${format}`)), true, `xmp.${format}`);
     assert.equal(imageHasMetadata(fixture(`clean.${format}`)), false, `clean.${format}`);
     assert.deepEqual(probeImage(fixture(`clean.${format}`)), { type: probeImage(fixture(`gps.${format}`))?.type, width: 24, height: 16 });
   }

@@ -11,6 +11,7 @@ export const mediaImageLabels = {
   wrongType: 'Use uma imagem PNG, JPEG ou WebP.',
   unreadable: 'Não foi possível ler essa imagem. Escolha outra.',
   tooBigAfterEncoding: 'A imagem ficou grande demais. Escolha outra imagem.',
+  keptMetadata: 'Não foi possível tirar a localização e os dados da câmera desta imagem. Escolha outra imagem.',
   uploadFailed: 'Não foi possível enviar a foto agora.',
 } as const;
 

@@ -14,6 +14,7 @@ test('the limit messages name the rule of each kind of picture', () => {
   assert.equal(imageBytesProblem(AVATAR_IMAGE), 'A imagem passou de 200 KB. Escolha outra imagem.');
   assert.equal(imageSideProblem(AVATAR_IMAGE), 'A imagem passou de 512 px. Escolha outra imagem.');
   assert.equal(imageBytesProblem(CLUB_PICTURE_IMAGE), 'A imagem passou de 435 KB. Escolha outra imagem.');
+  assert.equal(mediaImageLabels.keptMetadata, 'Não foi possível tirar a localização e os dados da câmera desta imagem. Escolha outra imagem.');
 });
 
 test('the server check answers with the shared copy', () => {

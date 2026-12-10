@@ -5,7 +5,6 @@ import {
   CUSTOM_GAME_COVER_ENCODINGS,
   CUSTOM_GAME_COVER_FRAME,
   CUSTOM_GAME_COVER_MAX,
-  CUSTOM_GAME_COVER_TYPES,
   CUSTOM_GAME_LIMITS,
   customGameErrorMessage,
   customGameFields,
@@ -13,6 +12,8 @@ import {
   customGameYearInput,
   croppedImageFraction,
   DEFAULT_AVATAR_CROP,
+  reencodedSourceType,
+  UserFacingError,
   type AvatarCrop,
   type AvatarImageSize,
   type Game,
@@ -25,10 +26,9 @@ import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { ImageCropEditor } from '@/components/ImageCropEditor';
-import { encodeImage } from '@/components/image-encode';
+import { discardFile, encodeImage } from '@/components/image-encode';
 import { pickImage } from '@/components/image-upload';
 
-const ACCEPTED: readonly string[] = CUSTOM_GAME_COVER_TYPES;
 const PREVIEW_WIDTH = 180;
 
 type Photo = { uri: string; size: AvatarImageSize | null; crop: AvatarCrop };
@@ -73,7 +73,7 @@ function CustomGameForm({
       const asset = await pickImage();
       if (!asset) return;
       const type = asset.mimeType ?? 'image/jpeg';
-      if (!ACCEPTED.includes(type)) return setError(customGameLabels.coverType);
+      if (!reencodedSourceType(type)) return setError(customGameLabels.coverType);
       setPhoto({ uri: asset.uri, size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null, crop: DEFAULT_AVATAR_CROP });
       frame(true);
     } catch {
@@ -87,15 +87,17 @@ function CustomGameForm({
     setEncoding(true);
     setError('');
     try {
-      const encoded = (await encodeImage(photo.uri, CUSTOM_GAME_COVER_ENCODINGS, CUSTOM_GAME_COVER_MAX, croppedImageFraction(crop, CUSTOM_GAME_COVER_FRAME, size)))?.dataUrl;
+      const file = await encodeImage(photo.uri, CUSTOM_GAME_COVER_ENCODINGS, CUSTOM_GAME_COVER_MAX, croppedImageFraction(crop, CUSTOM_GAME_COVER_FRAME, size));
+      discardFile(file?.uri);
+      const encoded = file?.dataUrl;
       if (!encoded) setError(customGameLabels.coverUnreadable);
       else if (encoded.length > CUSTOM_GAME_COVER_MAX) setError(customGameLabels.coverTooLarge);
       else {
         setCover(encoded);
         setPhoto({ ...photo, crop });
       }
-    } catch {
-      setError(customGameLabels.coverUnreadable);
+    } catch (reason) {
+      setError(reason instanceof UserFacingError ? reason.message : customGameLabels.coverUnreadable);
     } finally {
       setEncoding(false);
       frame(false);
