@@ -8,9 +8,7 @@ import {
   AVATAR_ZOOM_STEP,
   avatarCropAfterPan,
   avatarCropAfterZoom,
-  cropFrameLabel,
-  cropZoomLabel,
-  imageCropLabels,
+  imageAvatarLabels,
   zoomValueLabel,
   type AvatarImageSize,
 } from "@clube-do-jogo/domain";
@@ -132,7 +130,7 @@ export function ImageCropEditor({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description={imageCropLabels.hint}
+      description={imageAvatarLabels.hint}
     >
       {imageUrl && (
         <div className="space-y-5 pt-1">
@@ -140,7 +138,7 @@ export function ImageCropEditor({
             ref={previewNode}
             tabIndex={0}
             role="group"
-            aria-label={cropFrameLabel(name)}
+            aria-label={imageAvatarLabels.frameOf(name)}
             onKeyDown={onKeyDown}
             className={cn(
               "relative mx-auto w-full cursor-grab touch-none select-none overflow-hidden bg-fill-3 focus-visible:outline-offset-[-3px] active:cursor-grabbing",
@@ -163,11 +161,11 @@ export function ImageCropEditor({
           {caption && <p className="text-center text-subhead text-label-2">{caption}</p>}
           <label className="block">
             <span className="mb-1 flex items-center justify-between px-1 text-footnote font-medium text-label-2">
-              {imageCropLabels.zoom}
+              {imageAvatarLabels.zoom}
               <span className="tabular text-label">{zoomValueLabel(crop.zoom)}</span>
             </span>
             <input
-              aria-label={cropZoomLabel(name)}
+              aria-label={imageAvatarLabels.zoomOf(name)}
               type="range"
               min={AVATAR_ZOOM_MIN}
               max={AVATAR_ZOOM_MAX}
@@ -180,7 +178,7 @@ export function ImageCropEditor({
           <div className="grid grid-cols-2 gap-3">
             <Button variant="gray" onClick={() => setCrop(centered)}>
               <RotateCcw aria-hidden />
-              {imageCropLabels.center}
+              {imageAvatarLabels.center}
             </Button>
             <Button loading={saving} onClick={() => onSave(crop)}>
               {saveLabel}

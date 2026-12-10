@@ -8,6 +8,7 @@ import { go } from '@/lib/nav';
 import { Icon } from '@/ui/base';
 import type { QuickItem, QuickMenu } from '@/ui/hold-press';
 import { toast } from '@/ui/overlayStore';
+import { useAddToList } from './add-to-list';
 import { useAddToVote } from './add-to-vote';
 import { actionIcons } from './game-icons';
 import type { RegistroGame } from './registro-store';
@@ -47,7 +48,6 @@ export function withExtras(menu: QuickMenu, extra?: readonly GameExtra[]): Quick
 
 const MENU_ICONS = { log: 'notebook-pen', favorite: 'heart', list: 'list-plus', vote: 'circle-check' } as const;
 
-export const LISTS_LATER = 'Listas chegam ao app em breve.';
 export const registrosHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/registros`;
 export const notesHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/anotacoes`;
 
@@ -57,10 +57,11 @@ function useMenuTools() {
   const { run, want } = useGameActions();
   const { clubs, isDemo } = useApp();
   const addToVote = useAddToVote();
-  return { registros, favorites, run, want, inClubs: clubs.length > 0 || isDemo, addToVote };
+  const addToList = useAddToList();
+  return { registros, favorites, run, want, inClubs: clubs.length > 0 || isDemo, addToVote, addToList };
 }
 
-function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, inClubs, addToVote }: ReturnType<typeof useMenuTools>): QuickMenu {
+function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, inClubs, addToVote, addToList }: ReturnType<typeof useMenuTools>): QuickMenu {
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const choices = gameActions(state.status, latestRegistro(state.registros));
     const wanted = state.status === 'want';
@@ -93,7 +94,7 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
         const known = registros.cached(game.id);
         if (known) next(registroMenu(known));
         else loading.then((state) => next(registroMenu(state)), (error) => toast({ message: diaryErrorMessage(error), tone: 'error' }));
-      } else if (key === 'list') toast({ message: LISTS_LATER });
+      } else if (key === 'list') addToList(game);
       else if (key === 'favorite') void favorites.setFavorite(game, !favorite);
       else if (key === 'vote') void addToVote(game);
     },

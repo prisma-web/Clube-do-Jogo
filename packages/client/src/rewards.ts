@@ -1,9 +1,14 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRewardsClient } from '@clube-do-jogo/data';
+import { markRewardGrantSeen, type RewardGrant } from '@clube-do-jogo/domain';
 import { getSelectableThemes, isThemeId, REWARD_THEME_IDS, type ThemeId } from '@clube-do-jogo/domain/themes';
 import { keys } from './keys';
-import { useClientSession } from './session';
+import { useClientSession, type ClientSession } from './session';
+
+const demoRewards = createRewardsClient({ demo: true });
+
+const rewardsClient = (session: ClientSession) => (session.isDemo ? demoRewards : createRewardsClient({ supabase: session.supabase() }));
 
 export function useRewardGrants() {
   const session = useClientSession();
@@ -11,8 +16,54 @@ export function useRewardGrants() {
   return useQuery({
     queryKey: keys.rewards(session),
     enabled: ready && Boolean(userId),
-    queryFn: () => createRewardsClient({ supabase: session.supabase(), demo: isDemo }).read({ userId: userId as string, isDemo }),
+    queryFn: () => rewardsClient(session).read({ userId: userId as string, isDemo }),
   });
+}
+
+export function useRewardGrantsRealtime() {
+  const session = useClientSession();
+  const cache = useQueryClient();
+  const { userId, isDemo, ready, sessionEpoch } = session;
+  const supabase = session.supabase;
+  useEffect(() => {
+    if (!ready || !userId || isDemo) return;
+    return createRewardsClient({ supabase: supabase() }).subscribe({
+      userId,
+      isDemo,
+      onEvent: () => void cache.invalidateQueries({ queryKey: keys.rewards({ userId, isDemo, sessionEpoch }) }),
+    });
+  }, [cache, isDemo, ready, sessionEpoch, supabase, userId]);
+}
+
+const acknowledgements = new Map<string, Promise<void>>();
+
+export function useAcknowledgeRewardGrant() {
+  const session = useClientSession();
+  const cache = useQueryClient();
+  return useCallback(
+    (grantId: string): Promise<void> => {
+      const { userId, isDemo } = session;
+      if (!userId) return Promise.resolve();
+      const key = `${session.sessionEpoch}:${userId}:${grantId}`;
+      let running = acknowledgements.get(key);
+      if (!running) {
+        running = rewardsClient(session)
+          .acknowledge({ userId, isDemo, grantId })
+          .then(
+            () => {
+              cache.setQueryData<RewardGrant[]>(keys.rewards(session), (grants) => grants && markRewardGrantSeen(grants, grantId, new Date().toISOString()));
+            },
+            (error: unknown) => {
+              acknowledgements.delete(key);
+              throw error;
+            },
+          );
+        acknowledgements.set(key, running);
+      }
+      return running;
+    },
+    [cache, session],
+  );
 }
 
 export function useSelectableThemes(unlockAll = false) {

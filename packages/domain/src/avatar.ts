@@ -8,22 +8,17 @@ export const AVATAR_ZOOM_STEP = 0.05;
 export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: AVATAR_ZOOM_MIN };
 export const DEFAULT_AVATAR_SELECTION_CROP: AvatarCrop = { ...DEFAULT_AVATAR_CROP, zoom: 1.1 };
 
-export const imageCropLabels = {
-  hint: 'Arraste para enquadrar.',
-  zoom: 'Zoom',
-  center: 'Centralizar',
-} as const;
-
-export function cropFrameLabel(name: string): string {
-  return `Enquadramento de ${name}. Setas movem, mais e menos mudam o zoom.`;
-}
-
-export function cropZoomLabel(name: string): string {
-  return `Zoom de ${name}`;
-}
-
 export function zoomValueLabel(zoom: number): string {
   return `${zoom.toFixed(2)}x`;
+}
+
+export function imageAvatarUrl(url: string, secureOrigin: string | null): string | null {
+  let absolute = url.trim();
+  if (absolute.startsWith('/') && !absolute.startsWith('//')) {
+    if (!secureOrigin?.startsWith('https://')) return null;
+    absolute = `${secureOrigin.replace(/\/$/, '')}${absolute}`;
+  }
+  return /^(https:)?\/\/\S+$/.test(absolute) && absolute.length <= 2048 ? absolute : null;
 }
 
 function finiteOr(value: number | undefined, fallback: number) {

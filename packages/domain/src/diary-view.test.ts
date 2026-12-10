@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { GameLog } from './diary';
 import {
   arrangeFavoriteEntries,
+  favoriteChanges,
   audienceCode,
   compareEntries,
   dayParts,
@@ -128,4 +129,17 @@ test('arrangeFavoriteEntries numbers shown favorites in order and clears hidden 
       ['c', 2],
     ],
   );
+});
+
+test('favoriteChanges names what the organiser added, took out, shows and hides', () => {
+  const entry = (id: string, hidden = false) => ({ game: { id, title: id }, position: null, hidden, created_at: '2026-12-01T00:00:00Z' });
+  const previous = [entry('hades'), entry('celeste'), entry('outer-wilds', true)];
+  const next = [entry('celeste'), entry('tunic'), entry('outer-wilds')];
+  assert.deepEqual(favoriteChanges(previous, next), {
+    added: ['tunic'],
+    removed: ['hades'],
+    shown: ['celeste', 'tunic', 'outer-wilds'],
+    hidden: [],
+  });
+  assert.deepEqual(favoriteChanges(next, previous), { added: ['hades'], removed: ['tunic'], shown: ['hades', 'celeste'], hidden: ['outer-wilds'] }, 'undo is the same diff reversed');
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { rpcArgsWithNulls } from "@clube-do-jogo/data";
+import { setClubArt, setClubPicture, setClubPictureCrop } from "@clube-do-jogo/data";
 import { useEffect, useRef, useState } from "react";
 import type { AvatarCrop } from "@clube-do-jogo/domain";
 import { Check, Crop, ImagePlus, Images, Trash2 } from "lucide-react";
@@ -28,14 +28,6 @@ const ENCODINGS: Array<[number, number]> = [
   [800, 0.65],
   [640, 0.6],
 ];
-
-function pictureError(error: { message?: string; hint?: string } | null) {
-  const text = `${error?.message || ""}`;
-  if (/club_pictures_image_valid/.test(text)) return "A imagem ficou grande demais. Escolha outra imagem.";
-  if (/rate_limited/.test(text)) return error?.hint || "Muitas alterações em pouco tempo. Aguarde um minuto.";
-  if (/club_admin_required/.test(text)) return "Só administradores trocam a imagem do clube.";
-  return "Não foi possível salvar a imagem do clube.";
-}
 
 const CENTERED = DEFAULT_AVATAR_CROP;
 const isCentered = (crop: AvatarCrop) => crop.x === CENTERED.x && crop.y === CENTERED.y && crop.zoom === CENTERED.zoom;
@@ -82,9 +74,8 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   async function storePicture(next: string | null) {
     if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-    const { data, error } = await createClient().rpc("set_club_picture", rpcArgsWithNulls<"set_club_picture">({ target_club: club.id, picture: next }));
-    if (error) throw new Error(pictureError(error));
-    keepPicture(next ? { url: next, crop: null } : null, data);
+    const version = await setClubPicture(createClient(), club.id, next);
+    keepPicture(next ? { url: next, crop: null } : null, version);
     return next;
   }
 
@@ -102,10 +93,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   async function storeCrop(url: string, crop: AvatarCrop) {
     if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-    const { x, y, zoom } = crop;
-    const { data, error } = await createClient().rpc("set_club_picture_crop", { target_club: club.id, picture_crop: { x, y, zoom } });
-    if (error) throw new Error(pictureError(error));
-    keepPicture({ url, crop }, data);
+    keepPicture({ url, crop }, await setClubPictureCrop(createClient(), club.id, crop));
   }
 
   function frame(next: Framing) {
@@ -162,10 +150,11 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     if (next === chosenArt || isDemo) return;
     const previous = chosenArt;
     setArt(next);
-    const { error } = await createClient().from("club_settings").update({ art: next }).eq("club_id", club.id);
-    if (error) {
+    try {
+      await setClubArt(createClient(), club.id, next);
+    } catch (error) {
       setArt(previous);
-      showError(new Error("Não foi possível trocar a arte do clube."));
+      showError(error);
       return;
     }
     refresh();

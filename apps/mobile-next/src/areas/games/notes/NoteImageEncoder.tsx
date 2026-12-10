@@ -5,13 +5,14 @@ import {
   NOTE_IMAGE_ENCODER_HTML,
   noteImageEncodeCall,
   parseNoteImageEncoderMessage,
+  type ImageEncoding,
 } from './note-image';
 
 const ENCODE_TIMEOUT_MS = 20_000;
 
-type Job = { id: string; source: string; resolve: (value: string | null) => void; timer: ReturnType<typeof setTimeout> };
+type Job = { id: string; source: string; encoding?: ImageEncoding; resolve: (value: string | null) => void; timer: ReturnType<typeof setTimeout> };
 
-export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(source: string): Promise<string | null> } {
+export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(source: string, encoding?: ImageEncoding): Promise<string | null> } {
   const [jobCount, setJobCount] = useState(0);
   const webViewRef = useRef<WebView<object> | null>(null);
   const readyRef = useRef(false);
@@ -27,13 +28,13 @@ export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(so
     setJobCount(count => Math.max(0, count - 1));
   }, []);
 
-  const encode = useCallback((source: string) => new Promise<string | null>(resolve => {
+  const encode = useCallback((source: string, encoding?: ImageEncoding) => new Promise<string | null>(resolve => {
     sequenceRef.current += 1;
     const id = `note-image-${sequenceRef.current}`;
     const timer = setTimeout(() => finish(id, null), ENCODE_TIMEOUT_MS);
-    jobsRef.current.set(id, { id, source, resolve, timer });
+    jobsRef.current.set(id, { id, source, encoding, resolve, timer });
     setJobCount(count => count + 1);
-    if (readyRef.current) webViewRef.current?.injectJavaScript(noteImageEncodeCall(id, source));
+    if (readyRef.current) webViewRef.current?.injectJavaScript(noteImageEncodeCall(id, source, encoding));
   }), [finish]);
 
   const attachWebView = useCallback((instance: WebView<object> | null) => {
@@ -54,7 +55,7 @@ export function useNoteImageEncoder(): { encoder: ReactElement | null; encode(so
     if (!message) return;
     if (message.type === 'ready') {
       readyRef.current = true;
-      for (const job of jobsRef.current.values()) webViewRef.current?.injectJavaScript(noteImageEncodeCall(job.id, job.source));
+      for (const job of jobsRef.current.values()) webViewRef.current?.injectJavaScript(noteImageEncodeCall(job.id, job.source, job.encoding));
       return;
     }
     finish(message.id, message.dataUrl);

@@ -76,12 +76,8 @@ export function useFollowActions() {
           message: followResultLabel(before, after, person.name || 'esta pessoa'),
           undo: () => void setFollow(person, !follow, { quiet: true }),
         });
-      if (!session.isDemo) {
-        void queryClient.invalidateQueries({ queryKey: keys.stats(session, id) });
-        void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
-        void queryClient.invalidateQueries({ queryKey: keys.followPeople(session) });
-        void queryClient.invalidateQueries({ queryKey: keys.publicProfile(session, id) });
-      }
+      if (!session.isDemo)
+        for (const queryKey of [graphKey, keys.stats(session, id), keys.stats(session, me), keys.followPeople(session), keys.publicProfile(session, id), keys.exploreFriends(session)]) void queryClient.invalidateQueries({ queryKey });
       return true;
     }
     return { setFollow };

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { imageAvatarLabels } from './labels';
 import {
   AVATAR_ZOOM_MAX,
   AVATAR_ZOOM_MIN,
   avatarContentPosition,
+  imageAvatarUrl,
   avatarCropAfterPan,
   avatarCropAfterZoom, croppedImageArea,
   avatarCropPlacement,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
-  cropFrameLabel,
-  cropZoomLabel,
   DEFAULT_AVATAR_CROP,
   DEFAULT_AVATAR_SELECTION_CROP,
   normalizeAvatarCrop,
@@ -36,8 +36,8 @@ test('the zoom limits are the ones the crop is clamped to, and a new pick starts
 test('crop copy names the person and shows the zoom with two decimals', () => {
   assert.equal(zoomValueLabel(1.1), '1.10x');
   assert.equal(zoomValueLabel(2.5), '2.50x');
-  assert.equal(cropZoomLabel('Sua foto'), 'Zoom de Sua foto');
-  assert.equal(cropFrameLabel('Sua foto'), 'Enquadramento de Sua foto. Setas movem, mais e menos mudam o zoom.');
+  assert.equal(imageAvatarLabels.zoomOf('Sua foto'), 'Zoom de Sua foto');
+  assert.equal(imageAvatarLabels.frameOf('Sua foto'), 'Enquadramento de Sua foto. Setas movem, mais e menos mudam o zoom.');
 });
 
 test('invalid avatar crop values fall back without producing NaN styles', () => {
@@ -261,4 +261,14 @@ test('the enlarged photo asks the host for its large version, and leaves other l
     ['https://cdn.discordapp.com/avatars/1/a.png', 'https://cdn.discordapp.com/avatars/1/a.png'],
     ['https://example.com/t_thumb/a.webp', 'https://example.com/t_thumb/a.webp'],
   ]) assert.equal(largestImageUrl(small), large);
+});
+
+test('an image becomes an avatar only through an https address', () => {
+  assert.equal(imageAvatarUrl('https://images.igdb.com/a.jpg', null), 'https://images.igdb.com/a.jpg');
+  assert.equal(imageAvatarUrl('//images.igdb.com/a.jpg', null), '//images.igdb.com/a.jpg');
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', 'https://clube.example/'), 'https://clube.example/api/local-catalog/x/cover.webp');
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', 'http://localhost:3000'), null);
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', null), null);
+  assert.equal(imageAvatarUrl('http://insecure.example/a.jpg', null), null);
+  assert.equal(imageAvatarUrl(`https://a.example/${'x'.repeat(2048)}`, null), null);
 });

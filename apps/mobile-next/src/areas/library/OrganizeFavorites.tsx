@@ -99,9 +99,16 @@ function OrganizeSheet({ open, onClose, onClosed, entries }: { open: boolean; on
 
 export function OrganizeFavorites({ open, onClose }: { open: boolean; onClose: () => void }) {
   const favorites = useFavoriteGames();
-  const [round, setRound] = useState(0);
-  if (!favorites.data) return open ? <Sheet open onClose={onClose} title="Favoritos do perfil">
+  const [phase, setPhase] = useState<'closed' | 'waiting' | 'editing'>('closed');
+  if (open && phase === 'closed') setPhase('waiting');
+  if (phase === 'waiting' && favorites.data && !favorites.isFetching) setPhase('editing');
+  if (phase === 'closed') return null;
+  const closed = () => setPhase('closed');
+  if (phase === 'waiting' || !favorites.data)
+    return (
+      <Sheet open={open} onClose={onClose} onClosed={closed} title="Favoritos do perfil">
         <ListSkeleton />
-      </Sheet> : null;
-  return <OrganizeSheet key={round} open={open} onClose={onClose} onClosed={() => setRound((n) => n + 1)} entries={favorites.data.map((entry) => ({ ...entry, hidden: isFavoriteHidden(entry) }))} />;
+      </Sheet>
+    );
+  return <OrganizeSheet open={open} onClose={onClose} onClosed={closed} entries={favorites.data.map((entry) => ({ ...entry, hidden: isFavoriteHidden(entry) }))} />;
 }

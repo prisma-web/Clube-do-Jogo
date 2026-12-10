@@ -334,8 +334,20 @@ export function deleteList(supabase: DataSupabaseClient, listId: string) {
   return done(supabase.from("game_lists").delete().eq("id", listId));
 }
 
-export function insertListItem(supabase: DataSupabaseClient, listId: string, gameId: string, extra: { position?: number; note?: string | null } = {}) {
-  return done(supabase.from("game_list_items").insert({ list_id: listId, game_id: gameId, ...extra } as TablesInsert<"game_list_items">));
+export function isListPositionTaken(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { code, message, details } = error as { code?: unknown; message?: unknown; details?: unknown };
+  return code === "23505" && /game_list_items_position_key/.test(`${message ?? ""} ${details ?? ""}`);
+}
+
+export async function insertListItem(supabase: DataSupabaseClient, listId: string, gameId: string, extra: { position?: number; note?: string | null } = {}): Promise<boolean> {
+  const { error } = await supabase.from("game_list_items").insert({ list_id: listId, game_id: gameId, ...extra } as TablesInsert<"game_list_items">);
+  if (error && extra.position && isListPositionTaken(error)) {
+    await insertListItem(supabase, listId, gameId, extra.note ? { note: extra.note } : {});
+    return false;
+  }
+  if (error) fail(error);
+  return true;
 }
 
 export function deleteListItem(supabase: DataSupabaseClient, listId: string, gameId: string) {

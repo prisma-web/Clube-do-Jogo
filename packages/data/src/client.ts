@@ -53,6 +53,7 @@ import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, readActiveMemberIds, readClubMeetings, readMyClubCards, type ClubCardSummary, type ClubRole } from './clubs';
 import { readComments } from './comments';
+import { CatalogRequestsClient } from './catalog-requests';
 import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
@@ -750,6 +751,7 @@ function libraryFromRows(
 export class DataClient {
   readonly demo: DemoStore;
   readonly explore: ExploreDataClient;
+  readonly catalogRequests: CatalogRequestsClient;
   readonly goty: GotyDataClient;
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
@@ -764,6 +766,7 @@ export class DataClient {
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.explore = new ExploreDataClient(this.supabase, this.api);
+    this.catalogRequests = new CatalogRequestsClient(this.api);
     this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
     this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
   }

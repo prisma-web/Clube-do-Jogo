@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
-import { matchesSearch, searchCustomGames, withCustomGames } from "@/lib/custom-games";
+import { searchCustomGames } from "@clube-do-jogo/data";
+import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import type { Game } from "@/lib/types";
 import { readJsonResponse, userErrorMessage } from "@/lib/user-errors";

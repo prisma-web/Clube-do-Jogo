@@ -164,8 +164,6 @@ export const profileLabels = {
   nameMissing: 'Informe um nome.',
   adjustPhoto: 'Ajustar foto',
   uploadPhoto: 'Enviar foto',
-  avatarCropTitle: 'Ajustar avatar',
-  avatarCropSave: 'Usar avatar',
   avatarCropCaption: 'Sua foto',
   saveChanges: 'Salvar alterações',
   favoritesTitle: 'Favoritos do perfil',

@@ -11,11 +11,9 @@ import {
   avatarCropAfterPan,
   avatarCropAfterZoom,
   avatarCropPlacement,
-  cropZoomLabel,
   DEFAULT_AVATAR_SELECTION_CROP,
-  imageCropLabels,
+  imageAvatarLabels,
   normalizeAvatarCrop,
-  profileLabels,
   zoomValueLabel,
   type AvatarCrop,
   type AvatarImageSize,
@@ -56,14 +54,14 @@ function ZoomSlider({ crop, zoomTo, zoom, name }: { crop: SharedValue<AvatarCrop
   return (
     <View>
       <View className="mb-1 flex-row items-center justify-between px-1">
-        <Text className="text-footnote font-medium text-label-2">{imageCropLabels.zoom}</Text>
+        <Text className="text-footnote font-medium text-label-2">{imageAvatarLabels.zoom}</Text>
         <Text className="tabular text-footnote font-medium text-label">{zoomValueLabel(zoom)}</Text>
       </View>
       <GestureDetector gesture={gesture}>
         <View
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={cropZoomLabel(name)}
+          accessibilityLabel={imageAvatarLabels.zoomOf(name)}
           accessibilityValue={{ min: AVATAR_ZOOM_MIN, max: AVATAR_ZOOM_MAX, now: zoom, text: zoomValueLabel(zoom) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => zoomTo(zoom + (e.nativeEvent.actionName === 'increment' ? AVATAR_ZOOM_STEP : -AVATAR_ZOOM_STEP))}
@@ -150,8 +148,8 @@ function CropBody({ uri, name, initial, saving, onSave }: { uri: string; name: s
       <Text className="text-center text-subhead text-label-2">{name}</Text>
       <ZoomSlider crop={crop} zoomTo={zoomTo} zoom={zoom} name={name} />
       <ButtonRow className="gap-3">
-        <Button grow={1} variant="gray" icon="rotate-ccw" title={imageCropLabels.center} onPress={() => crop.set(DEFAULT_AVATAR_SELECTION_CROP)} />
-        <Button grow={1} title={profileLabels.avatarCropSave} loading={saving} onPress={() => onSave(normalizeAvatarCrop(crop.get()))} />
+        <Button grow={1} variant="gray" icon="rotate-ccw" title={imageAvatarLabels.center} onPress={() => crop.set(DEFAULT_AVATAR_SELECTION_CROP)} />
+        <Button grow={1} title={imageAvatarLabels.save} loading={saving} onPress={() => onSave(normalizeAvatarCrop(crop.get()))} />
       </ButtonRow>
     </View>
   );
@@ -159,7 +157,7 @@ function CropBody({ uri, name, initial, saving, onSave }: { uri: string; name: s
 
 export function AvatarCropSheet({ open, uri, name, crop, saving, onClose, onSave }: { open: boolean; uri: string | null; name: string; crop: AvatarCrop; saving: boolean; onClose: () => void; onSave: (crop: AvatarCrop) => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title={profileLabels.avatarCropTitle} description={imageCropLabels.hint} scroll={false}>
+    <Sheet open={open} onClose={onClose} title={imageAvatarLabels.editorTitle} description={imageAvatarLabels.hint} scroll={false}>
       {open && uri ? <CropBody uri={uri} name={name} initial={crop} saving={saving} onSave={onSave} /> : null}
     </Sheet>
   );

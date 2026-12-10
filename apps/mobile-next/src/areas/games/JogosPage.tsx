@@ -18,6 +18,7 @@ import { EmptyState } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { SectionHeader } from '@/ui/list';
 import { TopBar } from '@/ui/screen';
+import { CatalogPending } from './CatalogPending';
 import { CommunityLists, CommunityPeople, FilterChip, GameCell, GameGridSkeleton, RowsSkeleton, SearchSection } from './SearchParts';
 
 const CONSOLES = platformCatalog.map(({ id, name }) => ({ value: String(id), label: name }));
@@ -57,7 +58,7 @@ interface Paged<T> {
   refetch: () => Promise<unknown>;
 }
 
-function PagedList<T extends { id: string }>({ query, header, skeleton, empty, errorTitle, columns = 1, renderItem }: { query: Paged<T>; header: ReactElement; skeleton: ReactNode; empty: ReactNode; errorTitle: string; columns?: number; renderItem: (item: T) => ReactElement }) {
+function PagedList<T extends { id: string }>({ query, header, footer, skeleton, empty, errorTitle, columns = 1, renderItem }: { query: Paged<T>; header: ReactElement; footer?: ReactNode; skeleton: ReactNode; empty: ReactNode; errorTitle: string; columns?: number; renderItem: (item: T) => ReactElement }) {
   const room = useBottomRoom();
   const tint = useColor('accent');
   const [refreshing, setRefreshing] = useState(false);
@@ -80,7 +81,12 @@ function PagedList<T extends { id: string }>({ query, header, skeleton, empty, e
       )}
       ListHeaderComponent={header}
       ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
-      ListFooterComponent={<Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />}
+      ListFooterComponent={
+        <>
+          <Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />
+          {footer}
+        </>
+      }
       onEndReachedThreshold={0.6}
       onEndReached={() => {
         if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage();
@@ -130,6 +136,7 @@ function GamesPanel({ search, filters, setFilters, view, onKind }: { search: str
       skeleton={<GameGridSkeleton count={8} />}
       empty={<NoGames search={search} filtered={filtered} onClear={() => setFilters({ console: '', genero: '', ano: '' })} onKind={onKind} />}
       renderItem={(game) => <GameCell game={game} scale={scale} signedIn={!!userId || isDemo} view={view} />}
+      footer={<CatalogPending search={search} enabled={!!userId && !isDemo} onPublished={query.refetch} />}
     />
   );
 }

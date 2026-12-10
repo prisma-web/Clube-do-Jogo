@@ -40,7 +40,7 @@ import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ThemeColors } from '@/components/ThemeSelector';
-import { AvatarCropSheet } from './AvatarCropSheet';
+import { AvatarCropSheet } from '@/components/AvatarCropSheet';
 import { pickAvatar, prepareAvatar, uploadAvatar, type PreparedAvatar } from './avatar-upload';
 
 export type OwnSheet = 'identity' | 'favorites' | 'cover' | 'genres' | 'platforms' | 'theme';

@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createList, deleteList, deleteListItem, fetchListDetail, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type ListDetail, type ListEntry, type ListInput, type ListSummary } from '@clube-do-jogo/data';
+import { createLatestSave, createList, deleteList, deleteListItem, fetchListDetail, fetchListMemberships, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type LatestSaveOutcome, type ListDetail, type ListEntry, type ListInput, type ListMembership, type ListSummary } from '@clube-do-jogo/data';
 import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession, type ClientSession } from './session';
 
 type Quiet = { quiet?: boolean };
+
+const orderSaves = createLatestSave();
 
 export function useLists(ownerId: string | null) {
   const session = useClientSession();
@@ -51,6 +53,10 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
     });
     const items = next as ListEntry[] | null;
     if (items) patchLists((lists) => lists.map((list) => (list.id === listId ? { ...list, ...listCoverSummary(items) } : list)));
+  };
+  const refetchList = (listId: string) => {
+    void queryClient.invalidateQueries({ queryKey: detailKey(listId) });
+    void queryClient.invalidateQueries({ queryKey: listsKey });
   };
   const refreshStats = () => {
     if (!session.isDemo) void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
@@ -120,7 +126,8 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
       return false;
     }
     try {
-      if (!session.isDemo) await insertListItem(account(session), list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) });
+      const placed = session.isDemo || (await insertListItem(account(session), list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) }));
+      if (!placed) refetchList(list.id);
     } catch (error) {
       patchListItems(list.id, (items) => withoutListEntry(items, game.id));
       report(error);
@@ -151,18 +158,14 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
   async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
     if (sameListOrder(next, previous)) return false;
     patchListItems(list.id, () => renumberListEntries(next));
-    try {
-      if (!session.isDemo)
-        await reorderList(
-          account(session),
-          list.id,
-          next.map((item) => item.game.id),
-        );
-    } catch (error) {
-      patchListItems(list.id, () => [...previous]);
-      report(error);
+    const order = next.map((item) => item.game.id);
+    const outcome: LatestSaveOutcome = session.isDemo ? { status: 'saved' } : await orderSaves(list.id, () => reorderList(account(session), list.id, order));
+    if (outcome.status === 'failed') {
+      refetchList(list.id);
+      report(outcome.error);
       return false;
     }
+    if (outcome.status === 'superseded') return true;
     if (!quiet) show({ message: listLabels.reordered, undo: () => void setListOrder(list, previous, renumberListEntries(next), { quiet: true }) });
     return true;
   }
@@ -174,4 +177,62 @@ export function useListActions() {
   const session = useClientSession();
   const queryClient = useQueryClient();
   return useMemo(() => listActions(session, queryClient), [session, queryClient]);
+}
+
+export function useListMemberships(gameId: string, enabled: boolean) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const queryKey = keys.listMemberships(session, gameId);
+  return useQuery<ListMembership[], Error>({
+    queryKey,
+    enabled: enabled && session.ready && !!session.userId && !!gameId,
+    queryFn: () => (session.isDemo ? Promise.resolve(queryClient.getQueryData<ListMembership[]>(queryKey) ?? []) : fetchListMemberships(account(session), session.userId!, gameId)),
+  });
+}
+
+export function useListMembershipActions(game: DiaryGame) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const actions = listActions(session, queryClient);
+    const key = keys.listMemberships(session, game.id);
+    const pending = new Set<string>();
+    const mark = (listId: string, entry: ListMembership | null) =>
+      queryClient.setQueryData<ListMembership[]>(key, (current) => [...(current ?? []).filter((item) => item.list_id !== listId), ...(entry ? [entry] : [])]);
+    const settle = () => {
+      if (session.isDemo) return;
+      void queryClient.invalidateQueries({ queryKey: keys.lists(session, session.userId ?? '') });
+      void queryClient.invalidateQueries({ queryKey: key });
+    };
+    const once = async (listId: string, run: () => Promise<void>) => {
+      if (pending.has(listId)) return;
+      pending.add(listId);
+      try {
+        await run();
+      } finally {
+        pending.delete(listId);
+        settle();
+      }
+    };
+    const toggle = (list: ListSummary) =>
+      once(list.id, async () => {
+        const existing = queryClient.getQueryData<ListMembership[]>(key)?.find((item) => item.list_id === list.id) ?? null;
+        if (existing) {
+          mark(list.id, null);
+          const removed = await actions.removeListItem(list, { game, position: existing.position, note: existing.note });
+          if (!removed) mark(list.id, existing);
+        } else {
+          mark(list.id, { list_id: list.id, position: list.item_count + 1, note: null });
+          const added = await actions.addListItem(list, game);
+          if (!added) mark(list.id, null);
+        }
+      });
+    const addToNew = (list: GameList) =>
+      once(list.id, async () => {
+        mark(list.id, { list_id: list.id, position: 1, note: null });
+        const added = await actions.addListItem(list, game);
+        if (!added) mark(list.id, null);
+      });
+    return { toggle, addToNew };
+  }, [game, queryClient, session]);
 }
