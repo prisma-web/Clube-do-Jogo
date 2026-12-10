@@ -9,7 +9,7 @@ export function useExploreHome() {
   return useQuery<ExploreHome, Error>({
     queryKey: keys.exploreHome(session),
     enabled: session.ready,
-    queryFn: () => session.dataClient.explore.readHome(),
+    queryFn: () => (session.isDemo ? Promise.resolve(session.dataClient.demo.readExploreHome()) : session.dataClient.explore.readHome()),
     staleTime: 120_000,
   });
 }
@@ -19,7 +19,7 @@ export function useExploreFriends() {
   return useQuery<ExploreFriends, Error>({
     queryKey: keys.exploreFriends(session),
     enabled: session.ready && Boolean(session.userId),
-    queryFn: () => session.dataClient.explore.readFriends(),
+    queryFn: () => (session.isDemo ? Promise.resolve(session.dataClient.demo.readExploreFriends()) : session.dataClient.explore.readFriends()),
     staleTime: 60_000,
   });
 }
