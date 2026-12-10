@@ -20,5 +20,7 @@ export const keys = {
   lists: (s: Scope, ownerId: string) => ['diary', ...scopeOf(s), 'lists', ownerId] as const,
   list: (s: Scope, listId: string) => ['diary', ...scopeOf(s), 'list', listId] as const,
   follows: (s: Scope) => ['diary', ...scopeOf(s), 'follows'] as const,
+  clubCycles: (s: Scope, clubId: string) => ['club', ...scopeOf(s), clubId, 'cycles'] as const,
+  clubBadges: (s: Scope, clubId: string) => ['club', ...scopeOf(s), clubId, 'badges'] as const,
   platforms: (s: Scope) => ['diary', ...scopeOf(s), 'platforms'] as const,
 };

@@ -7,3 +7,4 @@ export * from './rewards';
 export * from './library';
 export * from './lists';
 export * from './follows';
+export * from './club-shelf';

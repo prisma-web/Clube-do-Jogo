@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { EstantePage } from '@/areas/library/Estante';
 
 export default function EstanteRoute() {
-  return <Placeholder title="Estante" />;
+  return <EstantePage />;
 }
