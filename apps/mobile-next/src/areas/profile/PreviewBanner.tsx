@@ -34,7 +34,7 @@ export function PreviewBanner({ audience, onChange, onLeave }: { audience: Profi
       <Text className="pb-0.5 pl-6 text-footnote text-label-2">{closed ? profileLabels.previewClosed : current.hint}</Text>
       <Text className={`mt-1.5 pl-6 text-footnote text-label-2 ${preferences ? '' : 'opacity-0'}`}>
         {previewLibraryNote(preferences ?? DEFAULT_ACCOUNT_PREFERENCES)}{' '}
-        <Text className="font-semibold text-accent-text" onPress={preferences ? () => go('/conta/privacidade') : undefined}>
+        <Text accessibilityRole="link" className="font-semibold text-accent-text" onPress={preferences ? () => go('/conta/privacidade') : undefined}>
           {profileLabels.privacy}
         </Text>
       </Text>

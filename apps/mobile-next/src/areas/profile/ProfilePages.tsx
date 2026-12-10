@@ -12,9 +12,10 @@ import { EmptyState, QueryState, Skeleton } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { Screen } from '@/ui/screen';
-import { FollowButton } from './follow';
+import { FollowButton } from '@/components/FollowButton';
 import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
-import { DiaryMonths, ListGrid, profilePath, ReviewCards } from './parts';
+import { ListGrid } from '@/components/ListCard';
+import { DiaryMonths, profilePath, ReviewCards } from './parts';
 
 type Person = Pick<PublicProfile, 'id' | 'name'> & Partial<Pick<PublicProfile, 'can_view' | 'profile_locked' | 'profile_theme'>>;
 

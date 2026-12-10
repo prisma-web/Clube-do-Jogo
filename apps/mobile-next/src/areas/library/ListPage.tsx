@@ -18,9 +18,10 @@ import { confirm, toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
-import { FollowButton } from './FollowButton';
+import { FollowButton } from '@/components/FollowButton';
 import { GamePicker } from './GamePicker';
-import { ListEditorSheet, RankedTag, VisibilityTag } from './list-parts';
+import { RankedTag, VisibilityTag } from '@/components/ListCard';
+import { ListEditorSheet } from './list-parts';
 
 const LISTS_HREF = '/biblioteca/listas';
 const COMMUNITY_LISTS_HREF = '/jogos?em=listas';

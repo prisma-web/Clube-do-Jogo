@@ -1,21 +1,10 @@
 import { useRef, useState } from 'react';
-import {
-  DEFAULT_AVATAR_SELECTION_CROP,
-  imageAvatarLabels,
-  imageAvatarUrl,
-  sameAvatarUrl,
-  normalizeAvatarCrop,
-  userErrorMessage,
-  type AvatarCrop,
-} from '@clube-do-jogo/domain';
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, normalizeAvatarCrop, sameAvatarUrl, userErrorMessage, type AvatarCrop } from '@clube-do-jogo/domain';
 import { useAppInternal } from '@/boot/app-provider';
-import { getMobileSiteUrl } from '@/platform';
+import { AvatarCropSheet } from '@/components/AvatarCropSheet';
+import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { haptic } from '@/ui/base';
 import { toast } from '@/ui/overlayStore';
-import { Sheet } from '@/ui/sheet';
-import { ImageCropEditor } from './ImageCropEditor';
-
-const FRAME = { width: 232, height: 232 };
 
 type Target = { url: string; avatarUrl: string; name: string; done: string; crop: AvatarCrop };
 
@@ -57,22 +46,15 @@ export function useImageAvatar() {
   };
 
   const sheet = (
-    <Sheet open={open} onClose={() => !saving && setOpen(false)} onClosed={() => setTarget(null)} title={imageAvatarLabels.editorTitle}>
-      {target ? (
-        <ImageCropEditor
-          key={target.url}
-          source={target.url}
-          name={target.name}
-          initial={target.crop}
-          centered={DEFAULT_AVATAR_SELECTION_CROP}
-          frame={FRAME}
-          round
-          saveTitle={imageAvatarLabels.save}
-          saving={saving}
-          onSave={(crop) => void save(crop)}
-        />
-      ) : null}
-    </Sheet>
+    <AvatarCropSheet
+      open={open}
+      uri={target ? imageUrl(target.url) : null}
+      name={target?.name ?? ''}
+      crop={target?.crop ?? DEFAULT_AVATAR_SELECTION_CROP}
+      saving={saving}
+      onClose={() => !saving && setOpen(false)}
+      onSave={(crop) => void save(crop)}
+    />
   );
 
   return { enabled: !!userId, isCurrent, choose, sheet };

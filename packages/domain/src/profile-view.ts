@@ -162,6 +162,9 @@ export const profileLabels = {
   avatarHint: 'Ou escolha uma imagem na galeria de um jogo.',
   avatarBroken: 'Não foi possível exibir essa imagem. Use outro link ou escolha uma imagem na página de um jogo.',
   nameMissing: 'Informe um nome.',
+  adjustPhoto: 'Ajustar foto',
+  uploadPhoto: 'Enviar foto',
+  avatarCropCaption: 'Sua foto',
   saveChanges: 'Salvar alterações',
   favoritesTitle: 'Favoritos do perfil',
   favoritesHint: 'Todos aparecem no seu perfil. Toque no olho para esconder um jogo.',
@@ -254,6 +257,14 @@ export function avatarUrlProblem(value: string): string {
   } catch {
   }
   return 'Use um link de imagem que comece com https://.';
+}
+
+export function zoomPhotoLabel(name: string): string {
+  return `Ampliar foto de ${name}`;
+}
+
+export function photoTitle(name: string): string {
+  return `foto de ${name}`;
 }
 
 export function profileDisplayName(name: string | null | undefined): string {

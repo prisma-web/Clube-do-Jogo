@@ -1,26 +1,21 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { DiaryEntry, DiaryGame, ListSummary } from '@clube-do-jogo/data';
+import type { DiaryEntry, DiaryGame } from '@clube-do-jogo/data';
 import {
-  DIARY_VISIBILITY_LABELS,
   GAME_STATUS_LABELS,
-  countGames,
   dayParts,
   formatRegistroDay,
   groupEntriesByMonth,
-  listPath,
-  listLabels,
   profileLabels,
   registroCount,
   registroDateLabel,
   todayISO,
-  type DiaryVisibility,
   openGameLabel,
   type GameLog,
 } from '@clube-do-jogo/domain';
 import { REM } from '@/theme';
 import { go } from '@/lib/nav';
-import { Icon, Press, Text, type IconName } from '@/ui/base';
+import { Icon, Press, Text, } from '@/ui/base';
 import { Bubble } from '@/ui/badges';
 import { IconButton } from '@/ui/button';
 import { Card, ListTitle } from '@/ui/list';
@@ -31,17 +26,6 @@ export const gamePath = (gameId: string) => `/jogos/${encodeURIComponent(gameId)
 
 export function profilePath(profileId: string, me: string | null | undefined) {
   return profileId === me ? '/perfil' : `/perfil/${encodeURIComponent(profileId)}`;
-}
-
-const visibilityIcons: Record<DiaryVisibility, IconName> = { public: 'globe', followers: 'users-round', private: 'lock' };
-
-export function VisibilityTag({ visibility }: { visibility: DiaryVisibility }) {
-  return (
-    <View className="flex-row items-center gap-1">
-      <Icon name={visibilityIcons[visibility]} size={14} color="label-2" />
-      <Text className="text-footnote text-label-2">{DIARY_VISIBILITY_LABELS[visibility]}</Text>
-    </View>
-  );
 }
 
 export function LogMarks({ log }: { log: Pick<GameLog, 'rating' | 'review'> }) {
@@ -124,54 +108,6 @@ export function ReviewCards({ entries, onOpen, masked }: { entries: readonly Dia
         </View>
       ))}
     </Card>
-  );
-}
-
-function CoverStrip({ covers }: { covers: readonly DiaryGame[] }) {
-  return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-row">
-      {Array.from({ length: 5 }).map((_, index) => {
-        const game = covers[index];
-        return (
-          <View key={game?.id || index} style={{ zIndex: 5 - index, width: '22%', marginLeft: index ? '-2.5%' : 0 }} className="rounded-[8px] border-2 border-bg-2">
-            {game ? <Poster src={game.image_url} title={game.title} thumb /> : <View className="aspect-[3/4] w-full rounded-[8px] border-hairline border-separator bg-bg-3" />}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-export function ListCard({ list }: { list: ListSummary }) {
-  return (
-    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list.id))}>
-      <Card className="p-3">
-        <CoverStrip covers={list.covers} />
-        <Text numberOfLines={1} className="mt-3 text-headline text-label">
-          {list.title}
-        </Text>
-        <View className="mt-0.5 min-w-0 flex-row flex-wrap items-center" style={{ columnGap: 10, rowGap: 2 }}>
-          <Text className="tabular text-footnote text-label-2">{countGames(list.item_count)}</Text>
-          {list.ranked ? (
-            <View className="flex-row items-center gap-1">
-              <Icon name="list-ordered" size={14} color="label-2" />
-              <Text className="text-footnote text-label-2">{listLabels.rankedTag}</Text>
-            </View>
-          ) : null}
-          <VisibilityTag visibility={list.visibility} />
-        </View>
-      </Card>
-    </Press>
-  );
-}
-
-export function ListGrid({ lists }: { lists: readonly ListSummary[] }) {
-  return (
-    <View className="gap-3">
-      {lists.map((list) => (
-        <ListCard key={list.id} list={list} />
-      ))}
-    </View>
   );
 }
 

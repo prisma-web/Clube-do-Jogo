@@ -917,6 +917,8 @@ export const imageAvatarLabels = {
   zoomOf: (name: string) => `Zoom de ${name}`,
   zoomIn: 'Aumentar zoom',
   zoomOut: 'Diminuir zoom',
+  hint: 'Arraste para enquadrar.',
+  frameOf: (name: string) => `Enquadramento de ${name}. Setas movem, mais e menos mudam o zoom.`,
 } as const;
 
 export const addToListLabels = {

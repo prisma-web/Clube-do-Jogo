@@ -80,3 +80,7 @@ export function getMobileSiteUrl(): string | null {
 export function imageUrl(src: string | null | undefined): string | null {
   return absoluteImageUrl(src, getMobileSiteUrl());
 }
+
+export function mediaUploadsEnabled() {
+  return process.env.EXPO_PUBLIC_MEDIA_UPLOADS === '1';
+}

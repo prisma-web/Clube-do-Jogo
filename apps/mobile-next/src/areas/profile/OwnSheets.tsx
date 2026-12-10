@@ -4,13 +4,16 @@ import { Image } from 'expo-image';
 import { useFavoriteActions, useGameSearch, useOwnShowcaseActions, useProfileFavorites, useSaveProfile, useSelectableThemes } from '@clube-do-jogo/client';
 import type { DiaryGame, FavoriteEntry, PublicProfile } from '@clube-do-jogo/data';
 import {
+  avatarContentPosition,
   avatarNativeTransform,
   avatarUrlProblem,
   bioTooLong,
+  DEFAULT_AVATAR_SELECTION_CROP,
   FAVORITE_GENRES_MAX,
   genresHint,
   initials,
   isFavoriteHidden,
+  mediaImageLabels,
   moveLabel,
   pickGameLabel,
   PROFILE_AVATAR_URL_MAX,
@@ -20,6 +23,7 @@ import {
   profileLabels,
   toggleGenre,
   userErrorMessage,
+  type AvatarCrop,
   type ProfileGenre,
   type ThemeId,
 } from '@clube-do-jogo/domain';
@@ -30,14 +34,16 @@ import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/controls';
 import { SearchField, TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
-import { imageUrl } from '@/platform/config';
+import { imageUrl, mediaUploadsEnabled } from '@/platform/config';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ThemeColors } from '@/components/ThemeSelector';
+import { AvatarCropSheet } from '@/components/AvatarCropSheet';
+import { pickAvatar, prepareAvatar, uploadAvatar, type PreparedAvatar } from './avatar-upload';
 
-export type OwnSheet = 'identity' | 'favorites' | 'genres' | 'platforms' | 'theme';
+export type OwnSheet = 'identity' | 'favorites' | 'cover' | 'genres' | 'platforms' | 'theme';
 
 const unlockAll = __DEV__ && process.env.EXPO_PUBLIC_UNLOCK_ALL_THEMES === 'true';
 const PREVIEW = 4.25 * REM;
@@ -48,7 +54,7 @@ function AvatarPreview({ url, crop, name, onBroken }: { url: string | null; crop
   return (
     <View className="items-center justify-center overflow-hidden rounded-full bg-fill-2" style={{ width: PREVIEW, height: PREVIEW }}>
       {url ? (
-        <Image source={imageUrl(url)} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => onBroken(url)} style={{ width: PREVIEW, height: PREVIEW, transform: avatarNativeTransform(crop, PREVIEW) }} />
+        <Image source={imageUrl(url)} accessibilityLabel={name || 'Avatar'} contentFit="cover" contentPosition={avatarContentPosition(crop)} onError={() => onBroken(url)} style={{ width: PREVIEW, height: PREVIEW, transform: avatarNativeTransform(crop, PREVIEW) }} />
       ) : (
         <Text className="text-title3 font-semibold text-label-2">{initials(name)}</Text>
       )}
@@ -57,7 +63,7 @@ function AvatarPreview({ url, crop, name, onBroken }: { url: string | null; crop
 }
 
 function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }) {
-  const { showSavedProfile } = useApp();
+  const { showSavedProfile, isDemo } = useApp();
   const save = useSaveProfile();
   const savedBio = person.bio || '';
   const [name, setName] = useState(person.name || '');
@@ -67,6 +73,11 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
   const [broken, setBroken] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [framing, setFraming] = useState<{ uri: string; upload: PreparedAvatar | null } | null>(null);
+  const [framingOpen, setFramingOpen] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const uploads = mediaUploadsEnabled() && !isDemo;
   const typed = avatar.trim();
   const changed = typed !== (person.avatar_url || '');
   const problem = changed ? avatarUrlProblem(typed) : '';
@@ -93,10 +104,53 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
     }
   };
 
+  const frame = (next: { uri: string; upload: PreparedAvatar | null }) => {
+    setFraming(next);
+    setFramingOpen(true);
+  };
+
+  const pickPhoto = async () => {
+    setError('');
+    try {
+      const picked = await pickAvatar();
+      if (!picked) return;
+      setPreparing(true);
+      const upload = await prepareAvatar(picked);
+      frame({ uri: upload.uri, upload });
+    } catch (failure) {
+      setError(userErrorMessage(failure, mediaImageLabels.unreadable));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const saveFraming = async (next: AvatarCrop) => {
+    if (!framing) return;
+    if (!framing.upload) {
+      setCrop(next);
+      setFramingOpen(false);
+      return;
+    }
+    setUploading(true);
+    try {
+      setAvatar(await uploadAvatar(framing.upload));
+      setCrop(next);
+      setBroken(null);
+    } catch (failure) {
+      setError(userErrorMessage(failure, mediaImageLabels.uploadFailed));
+    } finally {
+      setFramingOpen(false);
+      setUploading(false);
+    }
+  };
+
+  const typedUri = !problem && !isBroken ? imageUrl(typed) : null;
+
   return (
     <View className="gap-4 pt-1">
-      <View className="items-center">
+      <View className="items-center gap-1">
         <AvatarPreview url={problem ? null : typed || null} crop={crop} name={name} onBroken={setBroken} />
+        {typedUri ? <Button variant="plain" size="sm" icon="crop" title={profileLabels.adjustPhoto} onPress={() => frame({ uri: typedUri, upload: null })} /> : null}
       </View>
       <TextField
         label={profileLabels.name}
@@ -122,11 +176,23 @@ function IdentityForm({ person, onDone }: { person: Person; onDone: () => void }
           setCrop(null);
           setError('');
         }}
-        hint={profileLabels.avatarHint}
+        hint={mediaUploadsEnabled() ? profileLabels.avatarHintUploads : profileLabels.avatarHint}
         error={problem || (changed && isBroken ? profileLabels.avatarBroken : undefined)}
       />
+      {uploads ? <Button variant="tinted" block icon="image-plus" title={profileLabels.uploadPhoto} loading={preparing || uploading} onPress={() => void pickPhoto()} /> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Button block size="lg" title={profileLabels.saveChanges} loading={saving} onPress={() => void submit()} />
+      <Button block size="lg" title={profileLabels.saveChanges} loading={saving} disabled={uploading} onPress={() => void submit()} />
+      <AvatarCropSheet
+        open={framingOpen}
+        uri={framing?.uri ?? null}
+        name={profileLabels.avatarCropCaption}
+        crop={(!framing?.upload && crop) || DEFAULT_AVATAR_SELECTION_CROP}
+        saving={uploading}
+        onClose={() => {
+          if (!uploading) setFramingOpen(false);
+        }}
+        onSave={(next) => void saveFraming(next)}
+      />
     </View>
   );
 }

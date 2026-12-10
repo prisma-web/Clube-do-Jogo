@@ -4,6 +4,7 @@ import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_SHOWCASE,
   DIARY_PAGE_SIZE,
+  NO_COVER,
   fetchAccountPreferences,
   fetchDiaryPage,
   fetchFavorites,
@@ -17,6 +18,7 @@ import {
   reportMember,
   saveBlock,
   saveFavoriteGenres,
+  saveProfileShowcase,
   saveProfileTheme,
   type AccountPreferences,
   type DiaryEntry,
@@ -25,6 +27,7 @@ import {
   type FollowDirection,
   type FollowPeople,
   type ListSummary,
+  type ProfileCover,
   type ProfilePatch,
   type ProfileShowcase,
   type PublicProfile,
@@ -32,6 +35,7 @@ import {
 import {
   audienceCode,
   blockResultLabel,
+  coverEditorLabels,
   diaryErrorMessage,
   followerRemovedLabel,
   profileLabels,
@@ -253,7 +257,27 @@ export function useOwnShowcaseActions() {
         session.notify.show({ message: diaryErrorMessage(error, profileLabels.themeFailed), tone: 'error' });
       }
     }
-    return { saveGenres, setTheme };
+    const coverOf = ({ gameIds, games, tone, framing, intensity, cuts }: ProfileCover): ProfileCover => ({ gameIds, games, tone, framing, intensity, cuts });
+    async function writeCover(next: ProfileCover, message: string): Promise<void> {
+      const client = session.isDemo ? null : account(session);
+      if (!me) return;
+      const key = profileKeys.showcase(session, me);
+      const previous = coverOf(queryClient.getQueryData<ProfileShowcase>(key) ?? DEFAULT_SHOWCASE);
+      const show = (cover: ProfileCover) => queryClient.setQueryData<ProfileShowcase>(key, (current) => ({ ...(current ?? DEFAULT_SHOWCASE), ...coverOf(cover) }));
+      if (client) await saveProfileShowcase(client, me, next);
+      show(next);
+      session.notify.show({
+        message,
+        undo: () =>
+          void (client ? saveProfileShowcase(client, me, previous) : Promise.resolve()).then(
+            () => show(previous),
+            () => session.notify.show({ message: coverEditorLabels.undoFailed, tone: 'error' }),
+          ),
+      });
+    }
+    const saveCover = (next: ProfileCover) => writeCover(next, coverEditorLabels.saved);
+    const restoreCover = () => writeCover(NO_COVER, coverEditorLabels.restored);
+    return { saveGenres, setTheme, saveCover, restoreCover };
   }, [queryClient, session]);
 }
 

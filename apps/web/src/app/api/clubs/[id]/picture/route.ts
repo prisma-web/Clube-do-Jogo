@@ -1,7 +1,7 @@
 import { uuidPattern } from "@clube/catalog-contracts";
 import { createClient } from "@/lib/supabase/server";
 import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
-import { CLUB_PICTURE_IMAGE } from "@/lib/media-image";
+import { CLUB_PICTURE_IMAGE, mediaImageLabels } from "@clube-do-jogo/domain";
 import { readBodyCapped, serverMedia, storePicture } from "@/lib/media";
 
 export const runtime = "nodejs";
@@ -27,7 +27,7 @@ export async function POST(
     return Response.json({ error: "Só administradores trocam a imagem do clube." }, { status: 403 });
   const bytes = await readBodyCapped(request, CLUB_PICTURE_IMAGE.maxBytes);
   if (!bytes)
-    return Response.json({ error: "A imagem ficou grande demais. Escolha outra imagem." }, { status: 413 });
+    return Response.json({ error: mediaImageLabels.tooBigAfterEncoding }, { status: 413 });
   let url: string;
   try {
     const stored = await storePicture("clubs", id, bytes, CLUB_PICTURE_IMAGE);
@@ -35,7 +35,7 @@ export async function POST(
     url = stored.url;
   } catch (error) {
     console.error("Club picture upload failed:", error instanceof Error ? error.message : "unknown error");
-    return Response.json({ error: "Não foi possível enviar a foto agora." }, { status: 502 });
+    return Response.json({ error: mediaImageLabels.uploadFailed }, { status: 502 });
   }
   const { data, error } = await db.rpc("set_club_picture_url", { target_club: id, picture_url: url });
   if (error) {

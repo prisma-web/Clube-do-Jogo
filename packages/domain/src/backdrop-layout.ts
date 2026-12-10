@@ -1,5 +1,6 @@
 import { FRAMING_ZOOM_MAX, FRAMING_ZOOM_MIN, type BackdropFraming } from './backdrop-tones';
 import { coverSize, focusAfterPan, focusAfterZoom, type FramePoint, type FrameSize } from './cover-framing';
+import type { CoverTone } from './cover-tone';
 
 export const BACKDROP_BASE_SCALE = 1.1;
 
@@ -51,6 +52,7 @@ export function backdropLeans(count: number, seed: string, cuts?: readonly numbe
 }
 
 export function leanCut(leans: readonly number[], index: number, lean: number): number[] {
+  'worklet';
   return leans.map((current, at) => Math.round(Math.min(CUT_LIMIT, Math.max(-CUT_LIMIT, (at === index ? lean : current) * 100))));
 }
 
@@ -94,6 +96,7 @@ export function leanAfterDrag(band: BackdropBand, lean: number, dx: number): num
 }
 
 export function backdropPanelOutline(band: BackdropBand, index: number): FramePoint[] {
+  'worklet';
   return [
     { x: seam(band, index, 0), y: 0 },
     { x: seam(band, index + 1, 0), y: 0 },
@@ -142,4 +145,45 @@ export function framingAfterZoom(
   const next = Math.min(FRAMING_ZOOM_MAX, Math.max(framingZoomMin(frame, image), zoom));
   const focus = focusAfterZoom(framing, backdropScale(framing.zoom, frame, image), backdropScale(next, frame, image), at, frame, image);
   return { x: focus.x, y: focus.y, zoom: next };
+}
+
+const TARGET_LUMINANCE = 0.3;
+const UNSAMPLED_LEVEL = 0.9;
+
+export function backdropLevel(sample: Pick<CoverTone, 'luminance'> | null | undefined): number {
+  return sample ? Math.min(1.7, Math.max(0.6, TARGET_LUMINANCE / Math.max(0.04, sample.luminance))) : UNSAMPLED_LEVEL;
+}
+
+export const BACKDROP_GAPS_BLUR = 12;
+export const BACKDROP_GAPS_DIM = 0.55;
+export const BACKDROP_WHOLE_SHADOW = { blur: 28, opacity: 0.7 } as const;
+
+export interface BackdropRect extends FramePoint, FrameSize {}
+
+export function backdropCoverRect(box: FrameSize, image: FrameSize, framing: BackdropFraming): BackdropRect {
+  'worklet';
+  const cover = coverSize(box, image);
+  const originX = box.width * framing.x;
+  const originY = box.height * framing.y;
+  const x = (box.width - cover.width) * framing.x;
+  const y = (box.height - cover.height) * framing.y;
+  const zoom = BACKDROP_BASE_SCALE * framing.zoom;
+  return { x: originX + (x - originX) * zoom, y: originY + (y - originY) * zoom, width: cover.width * zoom, height: cover.height * zoom };
+}
+
+export function backdropBackRect(box: FrameSize, image: FrameSize): BackdropRect {
+  'worklet';
+  const cover = coverSize(box, image);
+  const width = cover.width * BACKDROP_BASE_SCALE;
+  const height = cover.height * BACKDROP_BASE_SCALE;
+  return { x: (box.width - width) / 2, y: (box.height - height) / 2, width, height };
+}
+
+export function backdropWholeRect(box: FrameSize, image: FrameSize, framing: BackdropFraming, cut: number): BackdropRect {
+  'worklet';
+  const ratio = image.width > 0 && image.height > 0 ? image.width / image.height : 1;
+  const scaled = Math.max(box.width, box.height * ratio) * BACKDROP_BASE_SCALE * framing.zoom;
+  const width = Math.max(scaled, Math.min(box.width - 4 * cut, box.height * ratio));
+  const height = width / ratio;
+  return { x: (box.width - width) * framing.x, y: (box.height - height) * framing.y, width, height };
 }

@@ -1,9 +1,16 @@
-import { coverPanRoom, focusAfterZoom, type FrameSize } from './cover-framing';
+import { coverPanRoom, coverSize, focusAfterZoom, type FrameSize } from './cover-framing';
 import type { AvatarCrop } from './types';
 
-export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: 1 };
+export const AVATAR_ZOOM_MIN = 1;
+export const AVATAR_ZOOM_MAX = 2.5;
+export const AVATAR_ZOOM_STEP = 0.05;
+
+export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: AVATAR_ZOOM_MIN };
 export const DEFAULT_AVATAR_SELECTION_CROP: AvatarCrop = { ...DEFAULT_AVATAR_CROP, zoom: 1.1 };
-export const AVATAR_ZOOM_STEP = 0.1;
+
+export function zoomValueLabel(zoom: number): string {
+  return `${zoom.toFixed(2)}x`;
+}
 
 export function imageAvatarUrl(url: string, secureOrigin: string | null): string | null {
   let absolute = url.trim();
@@ -22,18 +29,21 @@ export function sameAvatarUrl(saved: string | null | undefined, candidate: strin
 }
 
 function finiteOr(value: number | undefined, fallback: number) {
+  'worklet';
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function clamp(value: number | undefined, minimum: number, maximum: number, fallback: number) {
+  'worklet';
   return Math.max(minimum, Math.min(maximum, finiteOr(value, fallback)));
 }
 
 export function normalizeAvatarCrop(crop?: Partial<AvatarCrop> | null): AvatarCrop {
+  'worklet';
   return {
     x: clamp(crop?.x, 0, 100, DEFAULT_AVATAR_CROP.x),
     y: clamp(crop?.y, 0, 100, DEFAULT_AVATAR_CROP.y),
-    zoom: clamp(crop?.zoom, 1, 2.5, DEFAULT_AVATAR_CROP.zoom),
+    zoom: clamp(crop?.zoom, AVATAR_ZOOM_MIN, AVATAR_ZOOM_MAX, DEFAULT_AVATAR_CROP.zoom),
   };
 }
 
@@ -59,9 +69,13 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
 export type AvatarImageSize = { width: number; height: number };
 type Offset = { x: number; y: number };
 
-const frameSize = (frame: number | FrameSize): FrameSize => (typeof frame === 'number' ? { width: frame, height: frame } : frame);
+function frameSize(frame: number | FrameSize): FrameSize {
+  'worklet';
+  return typeof frame === 'number' ? { width: frame, height: frame } : frame;
+}
 
 function overflow(frame: number | FrameSize, image: AvatarImageSize | null | undefined, zoom: number): Offset {
+  'worklet';
   return coverPanRoom(frameSize(frame), image, zoom);
 }
 
@@ -78,7 +92,10 @@ export function croppedImageFraction(crop: Partial<AvatarCrop> | null | undefine
   return { x: area.x / image.width, y: area.y / image.height, width: area.width / image.width, height: area.height / image.height };
 }
 
-const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
+function round(value: number) {
+  'worklet';
+  return Math.round(value * 1e6) / 1e6 + 0;
+}
 
 export function avatarPreviewOffset(frame: number | FrameSize, image: AvatarImageSize | null | undefined, crop: Partial<AvatarCrop> | null | undefined): Offset {
   const next = normalizeAvatarCrop(crop);
@@ -87,6 +104,7 @@ export function avatarPreviewOffset(frame: number | FrameSize, image: AvatarImag
 }
 
 export function avatarCropAfterPan(start: Partial<AvatarCrop>, translation: Offset, frame: number | FrameSize, image: AvatarImageSize | null | undefined): AvatarCrop {
+  'worklet';
   const next = normalizeAvatarCrop(start);
   const room = overflow(frame, image, next.zoom);
   const move = (value: number, delta: number, space: number) => (space > 1e-6 ? value - (delta / space) * 100 : value);
@@ -100,10 +118,35 @@ export function avatarCropAfterZoom(
   frame: number | FrameSize,
   image: AvatarImageSize | null | undefined,
 ): AvatarCrop {
+  'worklet';
   const next = normalizeAvatarCrop(start);
   const target = normalizeAvatarCrop({ ...next, zoom }).zoom;
   const focus = focusAfterZoom({ x: next.x / 100, y: next.y / 100 }, next.zoom, target, at, frameSize(frame), image);
   return normalizeAvatarCrop({ x: round(focus.x * 100), y: round(focus.y * 100), zoom: target });
+}
+
+export function avatarCropPlacement(crop: Partial<AvatarCrop> | null | undefined, frame: number | FrameSize, image: AvatarImageSize | null | undefined) {
+  'worklet';
+  const next = normalizeAvatarCrop(crop);
+  const box = frameSize(frame);
+  const cover = coverSize(box, image);
+  const along = (length: number, coverLength: number, percent: number) => {
+    const origin = (length * percent) / 100;
+    const start = ((length - coverLength) * percent) / 100;
+    return origin + next.zoom * (start - origin) - (coverLength * (1 - next.zoom)) / 2;
+  };
+  return {
+    width: cover.width,
+    height: cover.height,
+    translateX: round(along(box.width, cover.width, next.x)),
+    translateY: round(along(box.height, cover.height, next.y)),
+    scale: next.zoom,
+  };
+}
+
+export function avatarContentPosition(crop: Partial<AvatarCrop> | null | undefined) {
+  const next = normalizeAvatarCrop(crop);
+  return { left: `${next.x}%`, top: `${next.y}%` } as const;
 }
 
 export function largestImageUrl(url: string): string {

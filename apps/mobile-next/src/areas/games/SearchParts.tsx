@@ -10,7 +10,7 @@ import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { Card, ListRow, SectionHeader } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
-import { FollowButton } from '@/areas/library/FollowButton';
+import { FollowButton } from '@/components/FollowButton';
 import type { MenuItems } from '@/ui/overlayStore';
 
 export const registroGameOf = (game: Game): RegistroGame => ({ id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null });

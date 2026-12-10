@@ -9,11 +9,10 @@ import { largestImageUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
 import { fetchPublicProfile, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
-import { audienceCode, avatarUrlProblem, bioTooLong, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, type ProfileAudience } from "@clube-do-jogo/domain";
+import { audienceCode, AVATAR_IMAGE, avatarUrlProblem, bioTooLong, DEFAULT_AVATAR_SELECTION_CROP, MEDIA_IMAGE_TYPES, mediaImageLabels, mediaImageType, photoTitle, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, zoomPhotoLabel, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
-import { DEFAULT_AVATAR_SELECTION_CROP } from "@clube-do-jogo/domain";
 import { AvatarCropEditor } from "./avatar-crop-editor";
 import { ZoomableImage } from "./zoomable-image";
 import { Avatar } from "./ui/avatar";
@@ -29,7 +28,6 @@ import { ClosedProfileHero, ProfileHero } from "./diary/profile-hero";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
-import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const SAME_READ_MS = 3_000;
@@ -162,8 +160,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   function pickPhoto(file: File | undefined) {
     if (!file) return;
     setFormError("");
-    if (!(MEDIA_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-      setFormError("Use uma imagem PNG, JPEG ou WebP.");
+    if (!mediaImageType(file.type)) {
+      setFormError(mediaImageLabels.wrongType);
       return;
     }
     frame({ url: URL.createObjectURL(file), file });
@@ -184,7 +182,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       setBrokenAvatar(null);
       setFramingOpen(false);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Não foi possível enviar a foto agora.");
+      setFormError(error instanceof Error ? error.message : mediaImageLabels.uploadFailed);
       setFramingOpen(false);
     } finally {
       setUploading(false);
@@ -220,8 +218,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         source="profile-photo"
         src={photo}
         largeSrc={photo && largestImageUrl(photo)}
-        label={`Ampliar foto de ${displayName}`}
-        title={`foto de ${displayName}`}
+        label={zoomPhotoLabel(displayName)}
+        title={photoTitle(displayName)}
         className="flex rounded-full"
       >
         <Avatar
@@ -293,7 +291,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               {typedAvatar && !avatarProblem && !avatarBroken && (
                 <Button variant="plain" size="sm" onClick={() => frame({ url: typedAvatar, file: null })}>
                   <Crop aria-hidden />
-                  Ajustar foto
+                  {profileLabels.adjustPhoto}
                 </Button>
               )}
             </div>
@@ -344,7 +342,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               <>
                 <Button variant="tinted" block loading={uploading} onClick={() => avatarFile.current?.click()}>
                   <ImagePlus aria-hidden className="size-5" />
-                  Enviar foto
+                  {profileLabels.uploadPhoto}
                 </Button>
                 <input
                   ref={avatarFile}
@@ -370,7 +368,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       {own && (
         <AvatarCropEditor
           imageUrl={framing?.url ?? null}
-          name="Sua foto"
+          name={profileLabels.avatarCropCaption}
           crop={(!framing?.file && avatarCrop) || DEFAULT_AVATAR_SELECTION_CROP}
           open={framingOpen}
           saving={uploading}
