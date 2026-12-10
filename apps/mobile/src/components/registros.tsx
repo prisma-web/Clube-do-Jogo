@@ -8,7 +8,7 @@ import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { LikeButton } from '@/ui/like';
-import { ListRow } from '@/ui/list';
+import { Card, ListRow } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { useAddToList } from './add-to-list';
@@ -80,7 +80,7 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
   const addToList = useAddToList();
   const wanted = status === 'want';
   return (
-    <View className="flex-row overflow-hidden rounded-card bg-surface-card">
+    <Card className="flex-row overflow-hidden">
       {canWant(status) ? (
         <Tile wide label={GAME_STATUS_LABELS.want} selected={wanted} onPress={() => void want(game, !wanted)}>
           <Icon name="bookmark" size={22} fill={wanted} color={wanted ? 'accent-text' : 'label'} />
@@ -104,6 +104,6 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
         <Icon name="notebook-pen" size={22} />
         <Text className="text-caption text-label-2">Anotar</Text>
       </Tile>
-    </View>
+    </Card>
   );
 }
