@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { fetchEnabledOAuthProviders } from '@clube-do-jogo/data';
 import type { OAuthProvider } from '@clube-do-jogo/domain';
 import { getMobileSupabaseClient, getSupabaseConfig } from '@/platform';
+import { go } from '@/lib/nav';
+import { beginAuthSession, endAuthSession } from './auth-session';
 import { appCallbackUrl } from './links';
+
+WebBrowser.maybeCompleteAuthSession();
 
 let request: Promise<OAuthProvider[]> | undefined;
 
@@ -36,5 +40,12 @@ export async function startOAuth(provider: OAuthProvider, next: string): Promise
   if (!supabase) throw new Error('unavailable');
   const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: appCallbackUrl(next), skipBrowserRedirect: true } });
   if (error || !data.url) throw error ?? new Error('unavailable');
-  await Linking.openURL(data.url);
+  beginAuthSession();
+  let result: WebBrowser.WebBrowserAuthSessionResult = { type: WebBrowser.WebBrowserResultType.CANCEL };
+  try {
+    result = await WebBrowser.openAuthSessionAsync(data.url, appCallbackUrl());
+  } finally {
+    const callback = endAuthSession(result);
+    if (callback) go(callback);
+  }
 }

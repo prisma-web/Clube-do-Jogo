@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useCustomGameActions } from '@clube-do-jogo/client';
 import {
   CUSTOM_GAME_COVER_ENCODINGS,
@@ -26,18 +25,13 @@ import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { ImageCropEditor } from '@/components/ImageCropEditor';
-import { useNoteImageEncoder } from './notes/NoteImageEncoder';
-import type { ImageEncoding } from './notes/note-image';
+import { encodeImage } from '@/components/image-encode';
+import { pickImage } from '@/components/image-upload';
 
-const COVER_ENCODING: ImageEncoding = {
-  encodings: CUSTOM_GAME_COVER_ENCODINGS.map(([side, quality]) => [Math.min(side, CUSTOM_GAME_COVER_FRAME.height), quality] as const),
-  target: CUSTOM_GAME_COVER_MAX,
-};
 const ACCEPTED: readonly string[] = CUSTOM_GAME_COVER_TYPES;
-const PICK_QUALITY = 0.7;
 const PREVIEW_WIDTH = 180;
 
-type Photo = { uri: string; data: string; size: AvatarImageSize | null; crop: AvatarCrop };
+type Photo = { uri: string; size: AvatarImageSize | null; crop: AvatarCrop };
 const THIS_YEAR = new Date().getFullYear();
 
 function CustomGameForm({
@@ -54,7 +48,6 @@ function CustomGameForm({
   onFraming: (framing: boolean) => void;
 }) {
   const actions = useCustomGameActions();
-  const { encoder, encode } = useNoteImageEncoder();
   const [title, setTitle] = useState(game?.title || initialTitle.trim());
   const [year, setYear] = useState(game?.release_year ? String(game.release_year) : '');
   const [platform, setPlatform] = useState(game?.platforms?.[0] || '');
@@ -77,12 +70,11 @@ function CustomGameForm({
   async function chooseCover() {
     setError('');
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, base64: true, quality: PICK_QUALITY });
-      const asset = result.canceled ? null : result.assets?.[0];
-      if (!asset?.base64) return;
+      const asset = await pickImage();
+      if (!asset) return;
       const type = asset.mimeType ?? 'image/jpeg';
       if (!ACCEPTED.includes(type)) return setError(customGameLabels.coverType);
-      setPhoto({ uri: asset.uri, data: `data:${type};base64,${asset.base64}`, size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null, crop: DEFAULT_AVATAR_CROP });
+      setPhoto({ uri: asset.uri, size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null, crop: DEFAULT_AVATAR_CROP });
       frame(true);
     } catch {
       setError(customGameLabels.coverUnreadable);
@@ -95,7 +87,7 @@ function CustomGameForm({
     setEncoding(true);
     setError('');
     try {
-      const encoded = await encode(photo.data, { ...COVER_ENCODING, area: croppedImageFraction(crop, CUSTOM_GAME_COVER_FRAME, size) });
+      const encoded = (await encodeImage(photo.uri, CUSTOM_GAME_COVER_ENCODINGS, CUSTOM_GAME_COVER_MAX, croppedImageFraction(crop, CUSTOM_GAME_COVER_FRAME, size)))?.dataUrl;
       if (!encoded) setError(customGameLabels.coverUnreadable);
       else if (encoded.length > CUSTOM_GAME_COVER_MAX) setError(customGameLabels.coverTooLarge);
       else {
@@ -146,7 +138,6 @@ function CustomGameForm({
           onSave={(crop, shown) => void applyFraming(crop, shown)}
         />
         <Button block variant="plain" disabled={encoding} title={customGameLabels.backToForm} onPress={() => frame(false)} />
-        {encoder}
       </View>
     );
   }
@@ -170,7 +161,6 @@ function CustomGameForm({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!game ? <Text className="px-4 text-footnote text-label-2">{customGameLabels.addNote}</Text> : null}
       <Button block loading={busy} disabled={encoding || !title.trim()} title={game ? customGameLabels.save : customGameLabels.add} onPress={() => void save()} />
-      {encoder}
     </View>
   );
 }

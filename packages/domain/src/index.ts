@@ -89,3 +89,4 @@ export * from './legal';
 export * from './hold-wheel';
 export * from './game-menu';
 export * from './game-page';
+export * from './image-encoding';
