@@ -68,6 +68,7 @@ export type Undo = () => Promise<void>;
 
 export interface SaveOptions {
   onFail?: (message: string) => void;
+  onSaved?: () => void;
   quiet?: boolean;
 }
 
@@ -110,14 +111,17 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     }
   }
 
-  function change(gameId: string, before: GameRegistros, next: GameRegistros, send: () => Promise<RegistroResult>, message: string, { onFail, quiet }: SaveOptions = {}): Undo {
+  function change(gameId: string, before: GameRegistros, next: GameRegistros, send: () => Promise<RegistroResult>, message: string, { onFail, onSaved, quiet }: SaveOptions = {}): Undo {
     const fail = (error: unknown) => show({ message: diaryErrorMessage(error), tone: 'error' });
     const sending = commit(gameId, before, next, session.isDemo ? () => Promise.resolve({ ...next, undo: null }) : send, (result) => result);
-    sending.catch((error) => {
-      if (!onFail) return fail(error);
-      dismiss();
-      onFail(diaryErrorMessage(error));
-    });
+    sending.then(
+      () => onSaved?.(),
+      (error) => {
+        if (!onFail) return fail(error);
+        dismiss();
+        onFail(diaryErrorMessage(error));
+      },
+    );
     const undo = () =>
       commit(
         gameId,
@@ -158,9 +162,9 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     return change(gameId, before, { status, registros }, () => removeRegistro(account(session), target(gameId), registro.id), registroMessages.removed);
   }
 
-  async function setWant(gameId: string, want: boolean, options: SaveOptions = {}): Promise<void> {
+  async function setWant(gameId: string, want: boolean, options: SaveOptions = {}): Promise<boolean> {
     const before = await load(gameId);
-    if (before.status && before.status !== 'want') return;
+    if (before.status && before.status !== 'want') return false;
     const status: GameStatus | null = want ? 'want' : null;
     if (!options.quiet)
       show({
@@ -168,8 +172,12 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
         undo: () => void setWant(gameId, !want, { quiet: true }),
       });
     const next = { ...before, status };
-    await commit(gameId, before, next, () => (session.isDemo ? Promise.resolve() : saveWant(account(session), target(gameId), want)), () => next).catch((error) =>
-      show({ message: diaryErrorMessage(error), tone: 'error' }),
+    return commit(gameId, before, next, () => (session.isDemo ? Promise.resolve() : saveWant(account(session), target(gameId), want)), () => next).then(
+      () => true,
+      (error) => {
+        show({ message: diaryErrorMessage(error), tone: 'error' });
+        return false;
+      },
     );
   }
 

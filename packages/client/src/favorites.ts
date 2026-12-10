@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { addFavorite, fetchFavorites, fetchIsFavorite, removeFavorite, saveFavoriteArrangement, type FavoriteEntry, type FavoritePlace } from '@clube-do-jogo/data';
-import { arrangeFavoriteEntries, diaryErrorMessage, sortFavorites } from '@clube-do-jogo/domain';
+import { addFavorite, fetchIsFavorite, removeFavorite, saveFavoriteArrangement, type FavoriteEntry, type FavoritePlace } from '@clube-do-jogo/data';
+import { arrangeFavoriteEntries, diaryErrorMessage, favoriteChanges, sortFavorites } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
 
@@ -45,36 +45,36 @@ export function useFavoriteActions() {
     }
     async function arrangeFavorites(next: readonly FavoriteEntry[], previous: readonly FavoriteEntry[], { quiet }: { quiet?: boolean } = {}): Promise<boolean> {
       const key = keys.favorites(session);
-      const idsOf = (entries: readonly FavoriteEntry[]) => entries.map((entry) => entry.game.id);
-      const known = new Set(idsOf(previous));
-      const listed = new Set(idsOf(next));
-      const added = next.filter((entry) => !known.has(entry.game.id));
+      const changes = favoriteChanges(previous, next);
+      const listed = new Set(next.map((entry) => entry.game.id));
+      const gone = new Set(changes.removed);
+      const touched = [...changes.added, ...changes.removed];
       queryClient.setQueryData<FavoriteEntry[]>(key, (entries) =>
-        sortFavorites([...arrangeFavoriteEntries(next), ...(entries ?? []).filter((entry) => !listed.has(entry.game.id)).map((entry) => ({ ...entry, position: null }))]),
+        sortFavorites([
+          ...arrangeFavoriteEntries(next),
+          ...(entries ?? []).filter((entry) => !listed.has(entry.game.id) && !gone.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
+        ]),
       );
-      for (const entry of added) queryClient.setQueryData<boolean>(keys.favorite(session, entry.game.id), true);
+      for (const id of changes.added) queryClient.setQueryData<boolean>(keys.favorite(session, id), true);
+      for (const id of changes.removed) queryClient.setQueryData<boolean>(keys.favorite(session, id), false);
       try {
-        if (session.isDemo) for (const entry of added) demoFavorites.add(entry.game.id);
-        else
-          await saveFavoriteArrangement(account(session), session.userId!, {
-            added: idsOf(added),
-            shown: idsOf(next.filter((entry) => !entry.hidden)),
-            hidden: idsOf(next.filter((entry) => entry.hidden)),
-          });
+        if (session.isDemo) {
+          for (const id of changes.added) demoFavorites.add(id);
+          for (const id of changes.removed) demoFavorites.delete(id);
+        } else await saveFavoriteArrangement(account(session), session.userId!, changes);
       } catch (error) {
         queryClient.setQueryData<FavoriteEntry[]>(key, [...previous]);
-        if (!session.isDemo) void queryClient.fetchQuery({ queryKey: key, queryFn: () => fetchFavorites(account(session), session.userId!) }).catch(() => undefined);
+        void queryClient.invalidateQueries({ queryKey: key });
+        for (const id of changes.added) queryClient.setQueryData<boolean>(keys.favorite(session, id), false);
+        for (const id of changes.removed) queryClient.setQueryData<boolean>(keys.favorite(session, id), true);
+        for (const id of touched) void queryClient.invalidateQueries({ queryKey: keys.favorite(session, id) });
         session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
         return false;
       }
       if (!quiet)
         session.notify.show({
           message: 'Favoritos do perfil atualizados',
-          undo: () =>
-            void (async () => {
-              if (!(await arrangeFavorites(previous, next, { quiet: true }))) return;
-              for (const entry of added) await setFavorite(entry.game, false, { quiet: true });
-            })(),
+          undo: () => void arrangeFavorites(previous, next, { quiet: true }),
         });
       return true;
     }
