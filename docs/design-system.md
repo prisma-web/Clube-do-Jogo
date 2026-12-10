@@ -24,17 +24,17 @@ o `color-scheme` do tema. `npm run themes:generate` escreve:
 
 - `apps/web/src/styles/themes.generated.css`: o `@theme inline` das cores e raios, o `:root` padrão, um bloco
   `:root[data-theme='<id>']` por tema e as regras de componente só dos temas que mudam aquele componente;
-- `apps/mobile-next/src/theme/themes.generated.css`: um `@variant <id>` do Uniwind por tema, mais `light` (o
+- `apps/mobile/src/theme/themes.generated.css`: um `@variant <id>` do Uniwind por tema, mais `light` (o
   primeiro tema claro, Retro Tech) e `dark` (Clube Neon), que o Uniwind sempre registra e exige com as mesmas
   variáveis. Toda cor vem resolvida, com os mesmos nomes `--color-*` da web; `--color-surface-card` e
   `--color-button-fill` são a cor de base dessas superfícies, e `--button-fill` é o degradê linear do corpo do
   botão (`none` quando não há), que `useGradient` reembrulha;
-- `apps/mobile-next/src/theme/theme-shapes.generated.ts`: o que não é cor (raios, fontes, sombras, padrão de
+- `apps/mobile/src/theme/theme-shapes.generated.ts`: o que não é cor (raios, fontes, sombras, padrão de
   fundo, cena, cores por seção), a lista de arquivos de fonte e `paints`: cada valor com degradê (superfícies,
   botões, medalhas, indicador de aba) como dados — cor de base e camadas `linear`/`radial` com ângulo ou forma,
   tamanho e centro, paradas de cor e posição — para o app desenhar com `react-native-svg` o que o Uniwind
   descarta (radial, repetido, várias camadas);
-- `apps/mobile-next/src/theme/theme-ids.generated.json`: os ids, para o `extraThemes` do Metro.
+- `apps/mobile/src/theme/theme-ids.generated.json`: os ids, para o `extraThemes` do Metro.
 
 Nunca edite um `*.generated.*`: mude a fonte e rode o gerador. `npm run test:domain` (e o CI) falha se a saída
 estiver velha (`npm run themes:check`). `styles/tokens.css` guarda só o que não é de tema: tipo, curvas e
@@ -100,7 +100,7 @@ define. O que é só da web (cenas animadas, imagens de fundo, quadros-chave, o 
 
 Fontes iguais nos dois apps: Georgia virou Gelasio (métricas da Georgia) no Deluxe, e Palatino virou Domitian
 (Palatino aberto, derivado do URW Palladio) no Bosque Luminoso, na web também, porque Android não tem nenhuma das
-duas. Os TTF de todas as famílias, com licença, ficam em `apps/mobile-next/assets/fonts/` (todas SIL OFL 1.1;
+duas. Os TTF de todas as famílias, com licença, ficam em `apps/mobile/assets/fonts/` (todas SIL OFL 1.1;
 Domitian é OFL/AGPL/LPPL à escolha, usado como OFL); a web carrega Domitian de `apps/web/src/fonts/`.
 
 | Tema | Esquema | Identidade |
@@ -174,9 +174,8 @@ Android), é um **ciano elétrico**, `#18e0ff`, usado chapado: HUD de jogo, flip
 - Tokens: `--accent` `#18e0ff`; `--accent-fg` `#0a0a0e` (12,4:1); `--accent-text` `#18e0ff` no escuro
   (10–11:1 nos fundos) e `#006b85` em fundo claro (6,1:1 sobre branco), via `light-dark()`; `--accent-solid` =
   o próprio acento; `--accent-soft` 18%. Não existe `--accent-2`: a marca tem uma cor só.
-- App Expo: os slots `violet300…600` do `original` em `apps/mobile/src/theme/palette.ts` guardam a escala do
-  ciano (os nomes ficaram por histórico) e `primaryOn` é escuro; conteúdo sobre o acento usa `primaryOn`,
-  nunca `white`. "Comecei" (`sky400`) é azul, pelo mesmo motivo da web.
+- App Expo: lê os mesmos tokens, gerados em `apps/mobile/src/theme/themes.generated.css`; conteúdo sobre o
+  acento usa `accent-fg`, nunca branco.
 
 ### Degradês
 
@@ -588,7 +587,7 @@ padrão, preferência de movimento reduzido).
 ## Movimento
 
 Tudo que responde a um toque usa curva de saída rápida, sem passar do ponto: tokens em `styles/tokens.css`,
-`motionTokens` em `lib/motion.ts` e, no app, `apps/mobile/src/lib/motion.ts`. Mola só para continuar o movimento
+`motionTokens` em `lib/motion.ts` e, no app, as curvas de `apps/mobile/src/theme/motion.ts`. Mola só para continuar o movimento
 de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem quique.
 
 | Cenário | Comportamento |

@@ -44,9 +44,9 @@ and the app on an emulator) in every theme the change touches.
 | kit (Dec 2026) | Calendar maths and date labels in `packages/domain/src/calendar.ts` | web (`components/ui/date-picker.tsx` keeps its own copy) | The app lane may not edit `apps/web`; switch the web to the package |
 | kit (Dec 2026) | `catalog-cover.ts`, `club-art.ts`, `voteChoiceAriaLabel`, `voteLimitReachedHint` in `packages/domain` | web (keeps its own copies) | Same; switch the web to the package |
 | kit (Dec 2026) | Per-theme tables `choiceLooks` (`vote.tsx`), `clubArtColors` (`club-mark.tsx`) typed in the app (medals now read the generated theme) | both | Move them to the generated theme source |
-| theme material (Dec 2026) | Scene art copied into `apps/mobile-next/assets/themes/` (`luminous-grove/forest-mobile.webp`, `cosmic-campfire/hearth-mobile-v2.webp`, `hearth-planet.webp`, `hearth-flame-{back,main,front}.webp`) from `apps/web/public/themes/` | both | The assets should move to a shared package both apps read |
-| theme material (Dec 2026) | Scene layers (Bosque Luminoso's veil, glow and fireflies; Fogueira Cósmica's light layers, fire geometry and keyframes) typed in `apps/mobile-next/src/shell/scenes.tsx` from the web's `styles/themes/luminous-grove.css` and `cosmic-campfire.css` | both | Move the scene values into the theme source (`scripts/themes/tokens.mjs`) so both apps read them; needs a web change |
-| theme material (Dec 2026) | Ilha Pacífica's scallop geometry (15 × 8 px tile, 7.5 px circles, 2 px lift) in `SCALLOP` (`apps/mobile-next/src/ui/screen.tsx`) and in `peaceful-island.css` `.shell-topbar::after`; colours come from `topbar-fill` and `topbar-scallop` | both | Move the geometry into the theme source with the scene values |
+| theme material (Dec 2026) | Scene art copied into `apps/mobile/assets/themes/` (`luminous-grove/forest-mobile.webp`, `cosmic-campfire/hearth-mobile-v2.webp`, `hearth-planet.webp`, `hearth-flame-{back,main,front}.webp`) from `apps/web/public/themes/` | both | The assets should move to a shared package both apps read |
+| theme material (Dec 2026) | Scene layers (Bosque Luminoso's veil, glow and fireflies; Fogueira Cósmica's light layers, fire geometry and keyframes) typed in `apps/mobile/src/shell/scenes.tsx` from the web's `styles/themes/luminous-grove.css` and `cosmic-campfire.css` | both | Move the scene values into the theme source (`scripts/themes/tokens.mjs`) so both apps read them; needs a web change |
+| theme material (Dec 2026) | Ilha Pacífica's scallop geometry (15 × 8 px tile, 7.5 px circles, 2 px lift) in `SCALLOP` (`apps/mobile/src/ui/screen.tsx`) and in `peaceful-island.css` `.shell-topbar::after`; colours come from `topbar-fill` and `topbar-scallop` | both | Move the geometry into the theme source with the scene values |
 | club admin (Dec 2026) | Meeting "Conversa" tab (`encontros/[id]`) | app | The conversation module belongs to the club lane; the meeting page shows only the "Encontro" content |
 | club admin (Dec 2026) | Invite and meeting links opening the app (`/convite/*`, `/c/*/encontros/*`) | app | Needs Android `intentFilters` with `autoVerify` plus `/.well-known/assetlinks.json` on the site, and iOS `associatedDomains`; `+native-intent.tsx` already maps the paths |
 | kit (Dec 2026) | Owned platforms in the registro form's platform list | app | No client hook for the member's platforms yet; the app offers the game's platforms and "Outra" |
@@ -66,7 +66,8 @@ and the app on an emulator) in every theme the change touches.
 
 ## Decisions
 
-The rebuild of the app UI (December 2026) adopts the stack below; the reasons and rejected options are kept here so a
+The rebuild of the app UI (December 2026; it replaced the first app in `apps/mobile` on 10 December, see
+`docs/mobile-migration.md`) adopts the stack below; the reasons and rejected options are kept here so a
 later change does not undo them by accident. A new library: check Expo SDK 58 / RN 0.88 / Fabric support, record the
 reason here, and remove the one it replaces.
 
@@ -84,7 +85,7 @@ reason here, and remove the one it replaces.
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
 | Styling | Uniwind (Tailwind 4) with the web's token names | Web class names mean the same; theme switches without re-render, right at first frame | StyleSheet + a hand-kept palette |
 | Themes | One source in `packages/domain/src/theme-tokens.ts`; `npm run themes:generate` writes the web's `themes.generated.css` and the app's `src/theme/themes.generated.css` (one Uniwind `@variant` per theme id, colours resolved, `light` = Retro Tech and `dark` = Clube Neon, `--button-fill` = the button's linear body gradient), `theme-shapes.generated.ts` (radii, fonts, shadows, pattern, scene, Ilha Pacífica's section colours, and every gradient as `paints` data for `react-native-svg`) and `theme-ids.generated.json` (Metro `extraThemes`); `Uniwind.setTheme(<theme id>)` | Identical values, no drift; same `--color-*` names, so `bg-bg-2` means the same on both | Hand-kept copies per app |
-| Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile-next/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |
+| Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |

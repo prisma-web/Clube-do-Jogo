@@ -574,6 +574,10 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
       mesma site key de `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Sem ela o app não mostra o captcha e o Supabase recusa
       entrar e criar conta pelo app. Inclua o domínio do site nos hostnames da chave no Turnstile: o app carrega o
       widget com o site como origem.
+- [ ] Com o envio de mídia ligado no site (`MEDIA_*`, `NEXT_PUBLIC_MEDIA_UPLOADS`), crie a variable do repositório
+      `EXPO_PUBLIC_MEDIA_UPLOADS=1` antes da próxima tag: sem ela o app publicado não envia avatar e guarda a foto
+      do clube como data URL. A site key do captcha vai na variable `EXPO_PUBLIC_TURNSTILE_SITE_KEY`. Os
+      workflows de release repassam as duas ao bundle.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
 - [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,
       `explorar-catalogo-proprio` e `perfil-para-mostrar` só aparecem no site e no app quando sai um
