@@ -1,10 +1,10 @@
 "use client";
 
-import { GOTY_2026_DEFAULT_EVENT } from "@clube-do-jogo/domain";
+import { GOTY_2026_DEFAULT_EVENT, GOTY_PATH } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { GotyClubCard } from "@/components/goty/goty-club-card";
-import { GOTY_PATH, useGotyEdition } from "@/components/goty/use-goty";
+import { useGotyEdition } from "@/components/goty/use-goty";
 import { buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 

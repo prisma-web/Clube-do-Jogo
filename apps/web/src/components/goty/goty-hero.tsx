@@ -1,11 +1,17 @@
 "use client";
 
 import { Check, Crown } from "lucide-react";
-import type { GotyEventConfig, GotyFullState } from "@clube-do-jogo/domain";
+import {
+  formatGotyCeremony,
+  gotyCopy,
+  gotyHeroView,
+  gotyTiming,
+  type GotyEventConfig,
+  type GotyFullState,
+} from "@clube-do-jogo/domain";
 import { PersonAvatarStack } from "@/components/person-avatar-stack";
 import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
-import { formatGotyCeremony, gotyTiming, GOTY_MAIN_CATEGORY } from "./use-goty";
 
 export function GotyHero({
   event,
@@ -18,24 +24,13 @@ export function GotyHero({
   userId: string;
   onOpenMain?: () => void;
 }) {
-  const main = state?.categories.find((category) => category.slug === GOTY_MAIN_CATEGORY) ?? null;
-  const myGuess = main ? state!.bolaoVotes.find((vote) => vote.user_id === userId && vote.category_id === main.id) : undefined;
-  const chosen = main?.nominees.find((nominee) => nominee.id === myGuess?.nominee_id) ?? null;
-  const winner = main?.nominees.find((nominee) => nominee.id === main.winner_nominee_id) ?? null;
-  const guessers = state
-    ? state.profiles.filter((profile) => state.bolaoVotes.some((vote) => vote.user_id === profile.id))
-    : [];
-  const caption = winner
-    ? `Jogo do Ano: ${winner.title}`
-    : chosen
-      ? `Seu Jogo do Ano: ${chosen.title}`
-      : "Jogo do Ano: sem palpite";
+  const { main, chosen, winner, caption, guessers } = gotyHeroView(state, userId);
 
   return (
     <section aria-label={event.title} className="card p-4 sm:p-6">
       <h1 className="font-display text-title1 text-label sm:text-large-title">{event.title}</h1>
       <p className="mt-1 text-subhead text-label-2">
-        The Game Awards{event.ceremony_at && `, ${formatGotyCeremony(event.ceremony_at)}`}
+        {gotyCopy.ceremonyHost}{event.ceremony_at && `, ${formatGotyCeremony(event.ceremony_at)}`}
       </p>
       <p className="tabular mt-1 text-subhead font-medium text-label">{gotyTiming(event)}</p>
 
@@ -91,7 +86,7 @@ export function GotyHero({
             <PersonAvatarStack people={guessers} max={5} size="size-7" />
             <span className="text-footnote text-label-2">
               <span className="tabular font-semibold text-label">{guessers.length}</span>{" "}
-              {guessers.length === 1 ? "pessoa palpitou" : "pessoas palpitaram"}
+              {gotyCopy.guessersLine(guessers.length)}
             </span>
           </>
         )}
