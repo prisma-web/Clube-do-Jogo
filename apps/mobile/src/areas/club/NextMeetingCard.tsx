@@ -1,13 +1,45 @@
 import { View } from 'react-native';
 import { useMeetings } from '@clube-do-jogo/client';
-import { nextMeeting, nextMeetingCardLabels, nextMeetingPrompt } from '@clube-do-jogo/domain';
+import { nextMeeting, nextMeetingCardLabels, nextMeetingPrompt, RSVP_LABELS, RSVP_ORDER, type RsvpStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
-import { Press, Text } from '@/ui/base';
+import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
-import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, RsvpButtons } from '../club-admin/pieces';
+import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, RSVP_ICON, RSVP_TONE, RsvpButtons, useTone } from '../club-admin/pieces';
 import { ClubCard } from './ClubCard';
+
+function RsvpSummary({ value, onChange }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void }) {
+  const { ink, soft } = useTone(RSVP_TONE[value]);
+  const items = RSVP_ORDER.map((status) => ({
+    title: RSVP_LABELS[status],
+    icon: RSVP_ICON[status],
+    checked: status === value,
+    onPress: () => {
+      if (status === value) return;
+      haptic.tick();
+      onChange(status);
+    },
+  }));
+  return (
+    <Press
+      label={`Sua resposta: ${RSVP_LABELS[value]}. Alterar`}
+      menu={items}
+      menuOnTap
+      className="h-12 w-full min-w-0 flex-row items-center gap-2.5 rounded-button pl-2 pr-4"
+      style={{ backgroundColor: soft(0.15) }}
+    >
+      <View className="size-8 shrink-0 items-center justify-center rounded-button" style={{ backgroundColor: soft(0.22) }}>
+        <Icon name={RSVP_ICON[value]} size={18} color={ink} strokeWidth={2.6} />
+      </View>
+      <Text numberOfLines={1} className="min-w-0 flex-1 text-headline" style={{ color: ink }}>
+        {RSVP_LABELS[value]}
+      </Text>
+      <Text className="text-subhead text-label-2">Alterar</Text>
+      <Icon name="chevrons-up-down" size={16} color="label-2" />
+    </Press>
+  );
+}
 
 export function NextMeetingCard({ clubId, base }: { clubId: string | null; base: string }) {
   const { isAdmin } = useApp();
@@ -45,7 +77,11 @@ export function NextMeetingCard({ clubId, base }: { clubId: string | null; base:
           </Press>
           <View className="px-4 pb-4 pt-2">
             {meeting.status === 'scheduled' ? (
-              <RsvpButtons value={meeting.my_rsvp} onChange={(status) => void meetings.answer(meeting, status)} />
+              meeting.my_rsvp ? (
+                <RsvpSummary value={meeting.my_rsvp} onChange={(status) => void meetings.answer(meeting, status)} />
+              ) : (
+                <RsvpButtons value={null} onChange={(status) => void meetings.answer(meeting, status)} />
+              )
             ) : (
               <View className="min-h-11 flex-row items-center justify-between gap-3">
                 <Text className="min-w-0 shrink text-subhead text-label-2">{nextMeetingPrompt(meeting).message}</Text>

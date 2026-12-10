@@ -5,8 +5,10 @@ import { projectedProgress, withProjectedProgress, type GameStatus } from '@club
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
+import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { Button } from '@/ui/button';
 import { Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { Card } from '@/ui/list';
 import { CycleActions, CycleHero } from './CycleHero';
 import { NextMeetingCard } from './NextMeetingCard';
 import { useClubCycle } from './use-club-cycle';
@@ -14,7 +16,7 @@ import { useClubCycle } from './use-club-cycle';
 function HeroSkeleton({ shown }: { shown: boolean }) {
   return (
     <SkeletonHold shown={shown}>
-      <View className="overflow-hidden rounded-card bg-surface-card">
+      <Card>
         <Skeleton className="aspect-[5/2] w-full rounded-none" />
         <View className="gap-4 p-4">
           <View className="flex-row gap-4">
@@ -32,7 +34,7 @@ function HeroSkeleton({ shown }: { shown: boolean }) {
             <Skeleton className="size-11 rounded-full" />
           </View>
         </View>
-      </View>
+      </Card>
     </SkeletonHold>
   );
 }
@@ -61,10 +63,8 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
           onOpenProgress={onOpenMembers}
           actions={<CycleActions game={game} onStatus={(status) => setDiaryStatus({ gameId: game.id, status })} />}
         />
-      ) : pending || holding ? (
-        <HeroSkeleton shown={holding} />
-      ) : (
-        <View accessibilityLabel="Jogo do ciclo" className="min-h-52 justify-center rounded-card bg-surface-card px-5 py-6">
+      ) : loaded ? (
+        <Card className="min-h-52 justify-center px-5 py-6">
           <Text display className="text-title3">
             {isAdmin ? 'Escolha o primeiro jogo do clube' : 'O clube ainda não começou'}
           </Text>
@@ -78,10 +78,13 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
               <Button variant="tinted" size="sm" title="Abrir catálogo" onPress={() => go('/jogos')} />
             </View>
           ) : null}
-        </View>
+        </Card>
+      ) : (
+        <HeroSkeleton shown={holding || cyclesFailed} />
       )}
-      {conversation}
+      <RetrospectiveBanner />
       <NextMeetingCard clubId={clubId} base={base} />
+      {conversation}
     </View>
   );
 }
