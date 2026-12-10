@@ -11,6 +11,34 @@ export interface CatalogPendingOptions {
   visible: () => boolean;
 }
 
+export interface CatalogRequestFollow {
+  status: (id: string) => Promise<CatalogPendingGame>;
+  visible: () => boolean;
+  onUpdate: (result: CatalogPendingGame) => void;
+}
+
+export function followCatalogRequest(id: string, follow: CatalogRequestFollow): () => void {
+  let alive = true;
+  const stop = () => {
+    alive = false;
+    clearInterval(timer);
+  };
+  const poll = async () => {
+    if (!alive || !follow.visible()) return;
+    try {
+      const result = await follow.status(id);
+      if (!alive) return;
+      if (result.state === 'published') stop();
+      follow.onUpdate(result);
+    } catch {
+      return;
+    }
+  };
+  const timer = setInterval(() => void poll(), CATALOG_REQUEST_POLL_MS);
+  void poll();
+  return stop;
+}
+
 export function useCatalogPending(search: string, options: CatalogPendingOptions) {
   const session = useClientSession();
   const queryClient = useQueryClient();
@@ -34,29 +62,18 @@ export function useCatalogPending(search: string, options: CatalogPendingOptions
 
   useEffect(() => {
     if (!following || following.query !== query) return;
-    let alive = true;
-    const poll = async () => {
-      if (!latest.current.visible()) return;
-      try {
-        const result = await session.dataClient.catalogRequests.status(following.id);
-        if (!alive) return;
+    return followCatalogRequest(following.id, {
+      status: (id) => session.dataClient.catalogRequests.status(id),
+      visible: () => latest.current.visible(),
+      onUpdate: (result) => {
         const text = catalogStateMessage(result.state);
         if (text) setMessage(text);
-        if (result.state === 'published') {
-          setFollowing(null);
-          queryClient.setQueryData<CatalogPendingGame[]>(keys.catalogPending(session, following.query), (items) => items?.filter((item) => item.id !== result.id));
-          void latest.current.onPublished();
-        }
-      } catch {
-        return;
-      }
-    };
-    void poll();
-    const timer = setInterval(() => void poll(), CATALOG_REQUEST_POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
+        if (result.state !== 'published') return;
+        setFollowing(null);
+        queryClient.setQueryData<CatalogPendingGame[]>(keys.catalogPending(session, following.query), (items) => items?.filter((item) => item.id !== result.id));
+        void latest.current.onPublished();
+      },
+    });
   }, [following, query, queryClient, session]);
 
   const request = useCallback(

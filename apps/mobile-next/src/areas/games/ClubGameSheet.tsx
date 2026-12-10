@@ -25,10 +25,9 @@ type State = {
   change: ClubGameChangePreview | null;
   undoPreview: ClubGameUndoPreview | null;
   eventId: string | null;
-  previousEventId: string | null;
 };
 
-const START: State = { phase: 'choose', active: undefined, change: null, undoPreview: null, eventId: null, previousEventId: null };
+const START: State = { phase: 'choose', active: undefined, change: null, undoPreview: null, eventId: null };
 
 function Choice({ icon, title, description, disabled, onPress }: { icon: IconName; title: string; description: string; disabled?: boolean; onPress: () => void }) {
   return (
@@ -108,7 +107,7 @@ function ClubGameBody({ game, club, onClose, onPhase }: { game: Game; club: { id
       if (!state.change) return null;
       const result = await admin.set(state.change);
       haptic.done();
-      return { phase: 'done', eventId: result.undoEventId ?? null, previousEventId: null };
+      return { phase: 'done', eventId: result.undoEventId ?? null };
     });
   const beginUndo = (eventId: string) =>
     step(async () => {
@@ -119,13 +118,13 @@ function ClubGameBody({ game, club, onClose, onPhase }: { game: Game; club: { id
     step(async () => {
       if (!state.undoPreview) return null;
       const result = await admin.undo(state.undoPreview);
-      return { phase: 'undone', undoPreview: null, eventId: result.redoEventId, previousEventId: result.previousUndoEventId ?? null };
+      return { phase: 'undone', undoPreview: null, eventId: result.redoEventId };
     });
   const redo = () =>
     step(async () => {
       if (!state.eventId) return null;
       const result = await admin.redo(state.eventId);
-      return { phase: 'done', eventId: result.undoEventId ?? null, previousEventId: null };
+      return { phase: 'done', eventId: result.undoEventId ?? null };
     });
 
   const { phase } = state;
@@ -196,7 +195,7 @@ function ClubGameBody({ game, club, onClose, onPhase }: { game: Game; club: { id
           </Notice>
           <View className="flex-row gap-3">
             <Button grow={1} variant="gray" icon="rotate-ccw" disabled={!state.eventId || busy} title={clubGameAdminLabels.redo} onPress={() => void redo()} />
-            {state.previousEventId ? <Button grow={1} variant="gray" icon="undo-2" disabled={busy} title={clubGameAdminLabels.keepGoingBack} onPress={() => state.previousEventId && void beginUndo(state.previousEventId)} /> : <View className="flex-1" />}
+            <View className="flex-1" />
           </View>
           <Button block title={clubGameAdminLabels.finish} onPress={onClose} />
         </>

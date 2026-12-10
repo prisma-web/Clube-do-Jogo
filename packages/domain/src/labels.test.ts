@@ -461,6 +461,7 @@ test('pins the game and tab menu copy', () => {
     registrosShort: 'Registros',
   });
   assert.equal(customGameLabels.editTitle, 'Editar jogo personalizado');
+  assert.equal(customGameLabels.backToForm, 'Voltar');
   assert.equal(customGameLabels.deleted('Celeste'), 'Celeste foi excluído');
   assert.equal(customGameLabels.added('Celeste'), 'Celeste adicionado ao clube');
   assert.equal(customGameLabels.yearRange, 'Use um ano entre 1950 e 2100.');

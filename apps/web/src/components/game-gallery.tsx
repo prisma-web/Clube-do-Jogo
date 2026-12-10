@@ -6,7 +6,7 @@ import { Check, NotebookPen, UserRound } from 'lucide-react';
 import { useUrlDialog } from '@/hooks/use-url-state';
 import { useApp } from './app-provider';
 import { ImageViewer } from './image-viewer';
-import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl } from '@clube-do-jogo/domain';
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, sameAvatarUrl } from '@clube-do-jogo/domain';
 import { AvatarCropEditor } from './avatar-crop-editor';
 import { normalizeAvatarCrop } from './ui/avatar';
 import { HorizontalScroller } from './ui/horizontal-scroller';
@@ -39,7 +39,7 @@ export function GameGallery({ gameId, title, images }: { gameId: string; title: 
   };
   if (!images.length) return null;
 
-  const isCurrentAvatar = (url: string) => Boolean(profile?.avatar_url) && profile?.avatar_url === avatarUrlFor(url);
+  const isCurrentAvatar = (url: string) => sameAvatarUrl(profile?.avatar_url, avatarUrlFor(url));
   const cropFor = (url: string) => isCurrentAvatar(url) ? normalizeAvatarCrop(profile!.avatar_crop) : DEFAULT_AVATAR_SELECTION_CROP;
   const chooseAvatarTarget = (url: string) => {
     if (avatarUrlFor(url)) setAvatarTarget(url);

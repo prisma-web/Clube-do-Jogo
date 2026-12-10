@@ -781,7 +781,7 @@ export class AdminDataClient {
   private liveReconciledUndo(events: CycleEventRow[], active: ActiveCycleRow | null, eventId: string, outcome: AdminMutationOutcome): ClubGameUndoResult | null {
     const event = events.find(candidate => candidate.id === eventId);
     if (!event?.reverted_at) return null;
-    const previous = events.find(candidate => candidate.id !== event.id && candidate.reverted_at === null && candidate.created_at < event.created_at);
+    const previous = this.previousUndoEvent(events, event);
     return {
       status: active ? 'active' : 'removed',
       month: active?.month,

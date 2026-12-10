@@ -14,6 +14,13 @@ export function imageAvatarUrl(url: string, secureOrigin: string | null): string
   return /^(https:)?\/\/\S+$/.test(absolute) && absolute.length <= 2048 ? absolute : null;
 }
 
+const avatarAddress = (url: string | null | undefined) => url?.trim().replace(/^https:\/\//i, '//') || null;
+
+export function sameAvatarUrl(saved: string | null | undefined, candidate: string | null | undefined): boolean {
+  const address = avatarAddress(saved);
+  return !!address && address === avatarAddress(candidate);
+}
+
 function finiteOr(value: number | undefined, fallback: number) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
@@ -66,9 +73,14 @@ export function croppedImageArea(crop: Partial<AvatarCrop> | null | undefined, f
   return { x: ((image.width - width) * next.x) / 100, y: ((image.height - height) * next.y) / 100, width, height };
 }
 
+export function croppedImageFraction(crop: Partial<AvatarCrop> | null | undefined, frame: FrameSize, image: AvatarImageSize) {
+  const area = croppedImageArea(crop, frame, image);
+  return { x: area.x / image.width, y: area.y / image.height, width: area.width / image.width, height: area.height / image.height };
+}
+
 const round = (value: number) => Math.round(value * 1e6) / 1e6 + 0;
 
-export function avatarPreviewOffset(frame: number, image: AvatarImageSize | null | undefined, crop: Partial<AvatarCrop> | null | undefined): Offset {
+export function avatarPreviewOffset(frame: number | FrameSize, image: AvatarImageSize | null | undefined, crop: Partial<AvatarCrop> | null | undefined): Offset {
   const next = normalizeAvatarCrop(crop);
   const room = overflow(frame, image, next.zoom);
   return { x: round((room.x * (50 - next.x)) / 100), y: round((room.y * (50 - next.y)) / 100) };

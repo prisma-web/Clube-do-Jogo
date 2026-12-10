@@ -784,6 +784,7 @@ export const customGameLabels = {
   replaceCover: 'Trocar capa',
   adjustCover: 'Ajustar capa',
   useCover: 'Usar capa',
+  backToForm: 'Voltar',
   removeCover: 'Remover capa',
   coverHint: 'Opcional. PNG, JPEG ou WebP.',
   description: 'Descrição curta',

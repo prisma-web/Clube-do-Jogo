@@ -7,7 +7,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import type { AvatarCrop, GameMugshot as Mugshot } from "@/lib/types";
 import { useApp } from "./app-provider";
-import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels } from "@clube-do-jogo/domain";
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, sameAvatarUrl } from "@clube-do-jogo/domain";
 import { avatarUrlFor, ImageGalleryDialog } from "./game-gallery";
 import { AvatarCropEditor } from "./avatar-crop-editor";
 import { normalizeAvatarCrop } from "./ui/avatar";
@@ -51,10 +51,7 @@ export function GameMugshots({
       : 0;
 
   function isCurrentAvatar(mugshot: Mugshot) {
-    return (
-      Boolean(profile?.avatar_url) &&
-      profile?.avatar_url === avatarUrlFor(mugshot.image_url)
-    );
+    return sameAvatarUrl(profile?.avatar_url, avatarUrlFor(mugshot.image_url));
   }
 
   function cropFor(mugshot: Mugshot): AvatarCrop {
