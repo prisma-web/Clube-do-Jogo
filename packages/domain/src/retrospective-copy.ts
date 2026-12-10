@@ -1,3 +1,4 @@
+import { CLUB_OPEN_FAILED } from './labels';
 import { DEMO_RETROSPECTIVE_YEAR } from './retrospective-demo';
 import {
   retrospectiveViewParams,
@@ -79,7 +80,7 @@ export const retrospectiveCopy = {
   clubNotFoundTitle: 'Clube não encontrado',
   clubNotFoundMessage: 'Você não participa deste clube.',
   myClubs: 'Ver meus clubes',
-  openClubFailed: 'Não foi possível abrir o clube.',
+  openClubFailed: CLUB_OPEN_FAILED,
   openGame: (title: string) => `Abrir ${title}`,
   outlierDetail: (mine: string, average: string, sign: string, delta: string) => `Nota ${mine} contra média ${average} do clube (${sign}${delta})`,
   passportTitle: (year: number) => `Retrospectiva ${year}`,

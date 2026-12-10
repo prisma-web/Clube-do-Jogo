@@ -280,6 +280,8 @@ test('pins the order of the vote reasons and the voting tab copy', () => {
   assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
   assert.equal(votingTabLabels.nextGame, 'Para o próximo jogo do clube');
   assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
+  assert.equal(votingTabLabels.searchNotFoundMessage, 'O catálogo ainda não tem este jogo. Adicione-o só para o clube.');
+  assert.equal(votingTabLabels.addCustomGame('Clube das Quintas'), 'Adicionar jogo personalizado ao Clube das Quintas');
   assert.equal(votingTabLabels.removeWouldPlayToSwap, 'Remova um “Jogaria” para trocar.');
   assert.equal(votingTabLabels.addToMyGames, 'Adicionar a Meus Jogos');
   assert.equal(votingTabLabels.alreadyInMyGames, 'Já está em Meus Jogos');

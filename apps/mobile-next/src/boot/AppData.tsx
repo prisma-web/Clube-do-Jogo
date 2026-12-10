@@ -9,14 +9,19 @@ import { AppProvider, useAppInternal } from './app-provider';
 
 const notify: ClientSession['notify'] = { show: (t) => void toast(t), dismiss: () => dismissToast() };
 
-function ClientBridge({ children }: { children: ReactNode }) {
-  const { ready, userId, isDemo, sessionEpoch, dataClient, club } = useAppInternal();
+export function ClientSessionBridge({ children }: { children: ReactNode }) {
+  const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
   const value = useMemo<ClientSession>(
     () => ({ ready, userId, isDemo, sessionEpoch, dataClient, supabase: getMobileSupabaseClient, newId: Crypto.randomUUID, notify }),
     [ready, userId, isDemo, sessionEpoch, dataClient],
   );
-  useEffect(() => setCurrentClubSlug(club?.slug ?? null), [club?.slug]);
   return <ClientProvider value={value}>{children}</ClientProvider>;
+}
+
+function ClientBridge({ children }: { children: ReactNode }) {
+  const { club } = useAppInternal();
+  useEffect(() => setCurrentClubSlug(club?.slug ?? null), [club?.slug]);
+  return <ClientSessionBridge>{children}</ClientSessionBridge>;
 }
 
 export function AppData({ children }: { children: ReactNode }) {

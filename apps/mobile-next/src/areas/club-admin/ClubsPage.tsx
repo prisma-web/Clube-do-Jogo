@@ -6,6 +6,7 @@ import { useClientSession, useClubAppearance, useClubCards } from '@clube-do-jog
 import { createClub, DEMO_CLUB, errorText, previewInvite, redeemInvite, type ClubAppearance, type ClubMembership } from '@clube-do-jogo/data';
 import {
   CLUB_NAME_MAX,
+  CLUB_OPEN_FAILED,
   CLUB_PROGRESS_EMPTY,
   clubCreatedMessage,
   clubCycleTimeLeft,
@@ -310,7 +311,7 @@ export function ClubsPage() {
       await selectClub(club.id);
       go('/clube');
     } catch (reason) {
-      toast({ message: errorText(reason, 'Não foi possível abrir o clube.'), tone: 'error' });
+      toast({ message: errorText(reason, CLUB_OPEN_FAILED), tone: 'error' });
     }
   };
   const loading = !ready;

@@ -22,6 +22,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { calendarTile, formatWeekdayTime } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
+import { ClubScope } from '@/boot/club-scope';
 import { go } from '@/lib/nav';
 import { CURRENT_CLUB } from '@/lib/nav-intent';
 import { getApiBaseUrl, getMobileSiteUrl, imageUrl } from '@/platform/config';
@@ -48,7 +49,7 @@ export function useClubBySlug(slug: string | undefined): { club: ClubMembership 
 
 export function ClubRoute({ slug, children }: { slug: string | undefined; children: (club: ClubMembership) => ReactNode }) {
   const { club, ready } = useClubBySlug(slug);
-  if (club) return children(club);
+  if (club) return <ClubScope slug={club.slug}>{children(club)}</ClubScope>;
   return (
     <Screen back>
       {ready ? (
