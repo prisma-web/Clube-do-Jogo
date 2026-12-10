@@ -29,7 +29,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
-import { Grip, useSortable } from "@/components/ui/sortable";
+import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import type { ProfileCover, ShowcaseGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
@@ -137,10 +137,6 @@ function Editor({
   const rest = [...byId.values()].filter((game) => !chosen.has(game.id));
   const full = games.length >= COVER_GAMES_MAX;
   const currentTone = backdropTone(tone);
-  const sort = useSortable({
-    items: games.map((game) => game.id),
-    onCommit: (order) => setGames(order.flatMap((id) => byId.get(id) ?? [])),
-  });
   const panels: StagePanel[] = games.flatMap((game) => {
     const url = game.image_url?.trim();
     return url ? [{ id: game.id, title: game.title, url, framing: framing[game.id] ?? DEFAULT_FRAMING }] : [];
@@ -224,34 +220,43 @@ function Editor({
           )}
         </div>
         {games.length > 0 && (
-          <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
-            {sort.render((id) => {
+          <SortableList
+            items={games.map((game) => game.id)}
+            nameOf={(id) => byId.get(id)?.title ?? ""}
+            onCommit={(order) => setGames(order.flatMap((id) => byId.get(id) ?? []))}
+            className="card divide-y divide-separator"
+          >
+            {(id) => {
               const game = byId.get(id);
               if (!game) return null;
               const active = selected === id;
               const framed = Boolean(game.image_url?.trim());
               return (
-                <li key={id} ref={sort.itemRef(id)} className={cn("flex min-h-[3.75rem] items-center pr-1", active && "bg-fill-4")}>
-                  <button
-                    type="button"
-                    disabled={!framed}
-                    aria-pressed={active}
-                    onClick={() => setSelected(active ? null : id)}
-                    className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 rounded-control py-2 pl-4 text-left focus-visible:outline-offset-[-2px] disabled:cursor-default"
-                  >
-                    <Poster src={game.image_url} title={game.title} thumb className="w-9" />
-                    <span className={cn("min-w-0 flex-1 truncate text-body", active ? "font-medium text-accent-text" : "text-label")}>
-                      {game.title}
-                    </span>
-                  </button>
-                  <IconButton label={coverRemoveLabel(game.title)} variant="plain" onClick={() => remove(id)}>
-                    <X />
-                  </IconButton>
-                  <Grip label={moveLabel(game.title)} handle={sort.handle(id)} />
-                </li>
+                <SortableItem key={id} id={id} className={cn("flex min-h-[3.75rem] items-center pr-1", active && "bg-fill-4")}>
+                  {(handle) => (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!framed}
+                        aria-pressed={active}
+                        onClick={() => setSelected(active ? null : id)}
+                        className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 rounded-control py-2 pl-4 text-left focus-visible:outline-offset-[-2px] disabled:cursor-default"
+                      >
+                        <Poster src={game.image_url} title={game.title} thumb className="w-9" />
+                        <span className={cn("min-w-0 flex-1 truncate text-body", active ? "font-medium text-accent-text" : "text-label")}>
+                          {game.title}
+                        </span>
+                      </button>
+                      <IconButton label={coverRemoveLabel(game.title)} variant="plain" onClick={() => remove(id)}>
+                        <X />
+                      </IconButton>
+                      <Grip label={moveLabel(game.title)} handle={handle} />
+                    </>
+                  )}
+                </SortableItem>
               );
-            }, "li")}
-          </ol>
+            }}
+          </SortableList>
         )}
         {rest.length > 0 && (
           <>
