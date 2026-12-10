@@ -1,0 +1,11 @@
+{
+  "eyebrow": "VOTAÇÃO",
+  "title": "Coloque um jogo na votação de vários clubes",
+  "body": "Na página do jogo, toque em “Votação” para colocá-lo na votação com o seu voto “Jogaria”. Se você participa de mais de um clube, escolha em quais e veja o resultado de cada um.",
+  "highlights": [
+    "O mesmo caminho vale no menu que abre ao segurar a capa de um jogo.",
+    "Cada clube mostra se o jogo entrou, já estava na votação ou se seus votos “Jogaria” acabaram.",
+    "Com um clube só, o jogo entra direto, e você pode desfazer pelo aviso."
+  ],
+  "image": { "file": "adicionar-a-votacao-varios-clubes.webp", "alt": "Janela Adicionar à votação com três clubes: um com votos trancados e dois com o jogo adicionado.", "width": 780, "height": 630, "position": "top" }
+}

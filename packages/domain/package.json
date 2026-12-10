@@ -28,6 +28,7 @@
     "./stable-errors": "./src/stable-errors.ts",
     "./labels": "./src/labels.ts",
     "./catalog-cover": "./src/catalog-cover.ts",
-    "./club-art": "./src/club-art.ts"
+    "./club-art": "./src/club-art.ts",
+    "./theme-tokens": "./src/theme-tokens.ts"
   }
 }

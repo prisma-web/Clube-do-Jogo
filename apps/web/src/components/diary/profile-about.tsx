@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
+import { ConsoleIcon } from "@/components/ui/console-icon";
 import { Poster } from "@/components/ui/poster";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { UserPlatform } from "@/lib/types";
@@ -12,6 +13,7 @@ import { personal } from "./scope";
 
 const FINISHED_COVERS = 4;
 const CHIPS_SHOWN = 6;
+const CONSOLES_SHOWN = 5;
 
 export const ProfileFinished = personal(function ProfileFinished({ profileId }: { profileId: string }) {
   const stats = useProfileStats(profileId);
@@ -71,12 +73,44 @@ function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: st
   );
 }
 
+function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
+  const [open, setOpen] = useState(false);
+  if (!platforms.length) return null;
+  const rest = platforms.length - CONSOLES_SHOWN;
+  const shown = open || rest <= 1 ? platforms : platforms.slice(0, CONSOLES_SHOWN);
+  return (
+    <section aria-label="Consoles" className="min-w-0 flex-1 basis-72">
+      <h2 className="text-title3 text-label">Consoles</h2>
+      <ul className="mt-2.5 grid grid-cols-2 gap-2 min-[480px]:grid-cols-3" data-console-tiles>
+        {shown.map((item) => (
+          <li key={item.igdb_platform_id} className="flex min-h-14 min-w-0 items-center gap-2 rounded-card bg-fill-4 px-2.5 py-2 text-label">
+            <ConsoleIcon platform={item} className="size-5" />
+            <span className="line-clamp-2 min-w-0 text-subhead leading-tight [overflow-wrap:anywhere]">{item.name}</span>
+          </li>
+        ))}
+        {shown.length < platforms.length && (
+          <li className="flex">
+            <button
+              type="button"
+              aria-label={`Mostrar mais ${rest}`}
+              onClick={() => setOpen(true)}
+              className="flex min-h-14 flex-1 items-center justify-center rounded-card border border-dashed border-separator px-3 text-subhead font-semibold text-label-2 transition-colors hover:bg-fill-4"
+            >
+              +{rest}
+            </button>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
 export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileGenre[]; platforms: readonly UserPlatform[] }) {
   if (!genres.length && !platforms.length) return null;
   return (
     <div className="flex flex-wrap gap-x-8 gap-y-6">
       <Chips title="Gêneros preferidos" items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
-      <Chips title="Consoles" items={platforms.map((item) => ({ key: item.igdb_platform_id, label: item.name }))} />
+      <Consoles platforms={platforms} />
     </div>
   );
 }

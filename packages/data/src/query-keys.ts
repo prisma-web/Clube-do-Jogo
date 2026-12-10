@@ -14,7 +14,6 @@ const diary = {
   preview: (audience: ProfileAudience, rawKey: string) => `preview:${audienceCode(audience)}:${rawKey}`,
   registros: (gameId: string) => `diary:registros:${gameId}`,
   followedRegistros: (gameId: string) => `diary:followed-registros:${gameId}`,
-  notedGames: (userId: string) => `diary:noted-games:${userId}`,
   noteTimes: (gameId: string) => `diary:note-times:${gameId}`,
   gameClubs: (gameId: string) => `diary:game-clubs:${gameId}`,
   gameLists: (gameId: string) => `diary:game-lists:${gameId}`,

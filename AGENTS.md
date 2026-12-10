@@ -80,14 +80,24 @@ rule that only tool directives may be comments.
   `packages/domain/src/labels.ts`; `labels.test.ts` pins the wording.
 - API route payload: its entry in `packages/data/src/api-contracts.ts` first, then the handler and
   every caller.
-- Theme ids, names, scheme and availability: `packages/domain/src/themes.ts`. Web colours live in
-  `apps/web/src/styles/themes/`, app colours in `apps/mobile/src/theme/palette.ts`.
+- Theme ids, names, scheme and availability: `packages/domain/src/themes.ts`. Every theme value (colours,
+  radii, fonts, surfaces, component tokens) lives in `packages/domain/src/theme-tokens.ts`; derivation rules in
+  `scripts/themes/tokens.mjs`. Run `npm run themes:generate` to rewrite the web's
+  `apps/web/src/styles/themes.generated.css` and the app's `apps/mobile-next/src/theme/*.generated.*`; never edit
+  those by hand (`npm run test:domain` fails when they are stale). Web-only theme art (scenes, keyframes) stays in
+  `apps/web/src/styles/themes/<id>.css` and reads tokens.
 
 ### Generated files
+
+- `apps/web/src/styles/themes.generated.css` and `apps/mobile-next/src/theme/*.generated.*`:
+  `npm run themes:generate` (`npm run themes:check` compares without writing).
 
 - `packages/data/src/database.types.ts`: `scripts/generate-database-types.sh` (`--check` compares
   without writing). It reads the schema of the local Supabase stack (`npm run db:local` first) and
   never connects to production.
+- `packages/domain/src/console-icon-paths.ts`: `node scripts/generate-console-icons.mjs` reads the
+  SVGs in `packages/domain/assets/console-icons/` (`--check` compares without writing). Licences
+  and the console → file table are in that folder's `README.md`.
 
 ### SQL
 

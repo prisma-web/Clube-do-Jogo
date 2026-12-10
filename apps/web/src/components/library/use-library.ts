@@ -1,13 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { readNotedGames, type NotedGame, queryKeys } from "@clube-do-jogo/data";
 import { genreLabels, libraryEntries } from "@clube-do-jogo/domain";
 import { gamePlatformIds } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { useFavorites } from "@/components/diary/favorites-editor";
 import { useDiary } from "@/components/diary/scope";
 import { useShelves } from "@/components/diary/use-shelves";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import type { DiaryGame } from "@clube-do-jogo/data";
 
 function withFacets(game: DiaryGame): DiaryGame {
@@ -29,12 +27,3 @@ export function useLibrary() {
   return { shelves, favorites, entries, everything, favoriteIds };
 }
 
-export function useNotedGames() {
-  const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<NotedGame[]>(
-    queryKeys.diary.notedGames(userId || ""),
-    () => (isDemo ? Promise.resolve([]) : readNotedGames(supabase, userId!)),
-    Boolean(userId),
-    { staleTime: 0, isEmpty: (games) => games.length === 0 },
-  );
-}

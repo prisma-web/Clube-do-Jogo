@@ -14,7 +14,6 @@ test('diary keys keep the strings the web used', () => {
   assert.equal(d.people('u1', 'following'), 'diary:people:following:u1');
   assert.equal(d.registros('g1'), 'diary:registros:g1');
   assert.equal(d.followedRegistros('g1'), 'diary:followed-registros:g1');
-  assert.equal(d.notedGames('u1'), 'diary:noted-games:u1');
   assert.equal(d.noteTimes('g1'), 'diary:note-times:g1');
   assert.equal(d.gameClubs('g1'), 'diary:game-clubs:g1');
   assert.equal(d.gameLists('g1'), 'diary:game-lists:g1');

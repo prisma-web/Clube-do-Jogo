@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { SearchField } from "@/components/ui/search-field";
+import { ConsoleIcon } from "@/components/ui/console-icon";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
@@ -70,8 +71,9 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
                   aria-checked={has}
                   disabled={!platforms.data}
                   onClick={() => void toggle(item)}
-                  className="flex min-h-11 w-full items-center gap-3 px-4 text-left transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
+                  className="flex min-h-11 w-full items-center gap-3 px-4 text-left !normal-case !tracking-normal transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3"
                 >
+                  <ConsoleIcon platform={{ igdb_platform_id: item.id, name: item.name }} className={cn("size-5", has ? "text-label" : "text-label-2")} />
                   <span className={cn("min-w-0 flex-1 truncate text-body", has ? "font-semibold text-label" : "text-label")}>{item.name}</span>
                   <Check aria-hidden className={cn("size-5 shrink-0 text-accent-text", !has && "invisible")} />
                 </button>
