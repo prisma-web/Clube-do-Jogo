@@ -1,12 +1,13 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, shouldContain } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { SKELETON_FADE_MS } from '@clube-do-jogo/domain';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
-import { hueOf } from './media';
 import { radialCenterY } from './paint';
 
 export interface GameCoverEdition {
@@ -34,6 +35,36 @@ const FADE = [
 const sheen = 'linear-gradient(to bottom, rgba(255,255,255,0.08), rgba(255,255,255,0) 18%)';
 const scrim = 'linear-gradient(to top, rgba(0,0,0,0.3), rgba(0,0,0,0) 50%, rgba(255,255,255,0.05))';
 const cleanId = (raw: string) => raw.replace(/[^a-zA-Z0-9]/g, '');
+const MEASURED_LIMIT = 600;
+const measured = new Map<string, number>();
+
+function remember(uri: string, ratio: number) {
+  if (!(ratio > 0)) return;
+  measured.delete(uri);
+  measured.set(uri, ratio);
+  if (measured.size > MEASURED_LIMIT) measured.delete(measured.keys().next().value as string);
+}
+
+export function hueOf(title: string) {
+  return [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
+}
+
+export function usePosterRadius() {
+  return Math.max(0, useRadius('card') - 4);
+}
+
+function Arrive({ children }: { children: ReactNode }) {
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    opacity.set(withTiming(1, { duration: SKELETON_FADE_MS }));
+  }, [opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  return (
+    <Animated.View pointerEvents="none" className="absolute inset-0" style={style}>
+      {children}
+    </Animated.View>
+  );
+}
 
 function Unavailable({ title }: { title: string }) {
   const hue = hueOf(title);
@@ -179,6 +210,49 @@ function Contained({ uri, label, size, ratio, onError }: { uri: string; label: s
   );
 }
 
+function CoverArt({ src, title, size, priority }: { src: string; title: string; size: Size; priority?: boolean }) {
+  const cover = imageUrl(src);
+  const hints = parseLocalCover(src);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [late, setLate] = useState<{ uri: string; ratio: number } | null>(null);
+  if (!cover || failed === cover) return <Unavailable title={title} />;
+  const known = measured.get(cover) ?? (late?.uri === cover ? late.ratio : undefined);
+  const label = `Capa de ${title}`;
+  const fail = () => setFailed(cover);
+  const contained = hints?.contain === true || (known !== undefined && shouldContain(known, 1));
+  if (contained && known !== undefined) {
+    const art = <Contained uri={cover} label={label} size={size} ratio={known} onError={fail} />;
+    return late?.uri === cover ? <Arrive>{art}</Arrive> : art;
+  }
+  const image = (
+    <Image
+      source={cover}
+      recyclingKey={cover}
+      accessibilityLabel={label}
+      contentFit={hints?.contain ? 'contain' : 'cover'}
+      transition={known === undefined || late?.uri === cover ? 0 : 120}
+      priority={priority ? 'high' : 'normal'}
+      onLoad={(e) => {
+        const ratio = e.source.width / e.source.height;
+        remember(cover, ratio);
+        if (known === undefined) setLate({ uri: cover, ratio });
+      }}
+      onError={fail}
+      style={{ width: '100%', height: '100%', backgroundColor: `hsl(${hueOf(title)}, 24%, 30%)`, opacity: known === undefined ? 0 : 1 }}
+    />
+  );
+  return late?.uri === cover && !hints?.contain ? <Arrive>{image}</Arrive> : image;
+}
+
+function useFrameSize(width: number | undefined, ratio: number) {
+  const [size, setSize] = useState<Size>({ width: width ?? 0, height: width ? width / ratio : 0 });
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    if (w !== size.width || h !== size.height) setSize({ width: w, height: h });
+  };
+  return { size, onLayout };
+}
+
 export function GameCover({
   src,
   title,
@@ -201,11 +275,8 @@ export function GameCover({
   priority?: boolean;
 }) {
   const card = useRadius('card');
-  const cover = imageUrl(src);
-  const [failed, setFailed] = useState<string | null>(null);
   const [failedPack, setFailedPack] = useState<string | null>(null);
-  const [natural, setNatural] = useState<{ uri: string; ratio: number } | null>(null);
-  const [size, setSize] = useState<Size>({ width: width ?? 0, height: width ? width / ratio : 0 });
+  const { size, onLayout } = useFrameSize(width, ratio);
   const hints = parseLocalCover(src);
   const listed = (editions ?? [])
     .filter((edition) => edition?.cover && edition?.title)
@@ -216,34 +287,47 @@ export function GameCover({
   const pack = listed.length >= MIN_EDITIONS ? listed : hinted;
   const packKey = pack.join('|');
   const radius = forced ?? Math.max(0, card - 4);
-  const onLayout = (e: LayoutChangeEvent) => {
-    const { width: w, height: h } = e.nativeEvent.layout;
-    if (w !== size.width || h !== size.height) setSize({ width: w, height: h });
-  };
-  const isContained = !!cover && (hints?.contain === true || (natural?.uri === cover && shouldContain(natural.ratio, 1)));
   let content;
   if (pack.length >= MIN_EDITIONS && failedPack !== packKey)
     content = <Pack covers={pack} label={`Capas das edições de ${title}`} size={size} ratio={ratio} onFail={() => setFailedPack(packKey)} />;
-  else if (!cover || failed === cover) content = <Unavailable title={title} />;
-  else if (isContained && natural?.uri === cover)
-    content = <Contained uri={cover} label={`Capa de ${title}`} size={size} ratio={natural.ratio} onError={() => setFailed(cover)} />;
-  else
-    content = (
-      <Image
-        source={cover}
-        recyclingKey={cover}
-        accessibilityLabel={`Capa de ${title}`}
-        contentFit={hints?.contain ? 'contain' : 'cover'}
-        transition={120}
-        priority={priority ? 'high' : 'normal'}
-        onLoad={(e) => setNatural({ uri: cover, ratio: e.source.width / e.source.height })}
-        onError={() => setFailed(cover)}
-        style={{ width: '100%', height: '100%', backgroundColor: `hsl(${hueOf(title)}, 24%, 30%)` }}
-      />
-    );
+  else if (!src) content = <Unavailable title={title} />;
+  else content = <CoverArt src={src} title={title} size={size} priority={priority} />;
   const frame = (
     <View onLayout={onLayout} collapsable={false} className={`shrink-0 overflow-hidden border-hairline border-separator bg-fill-3 ${className}`} style={{ borderRadius: radius, width, aspectRatio: ratio }}>
       {content}
+    </View>
+  );
+  if (!onPress) return frame;
+  return (
+    <Press label={openGameLabel(title)} onPress={onPress} feedback="scale">
+      {frame}
+    </Press>
+  );
+}
+
+export function Poster({ src, title, thumb, width, ratio = 3 / 4, radius: forced, className = '', onPress, priority }: { src?: string | null; title: string; thumb?: boolean; width?: number; ratio?: number; radius?: number; className?: string; onPress?: () => void; priority?: boolean }) {
+  const standard = usePosterRadius();
+  const { size, onLayout } = useFrameSize(width, ratio);
+  const cover = src?.trim() ? src : null;
+  const radius = forced ?? (thumb ? 8 : standard);
+  const frame = (
+    <View
+      onLayout={onLayout}
+      collapsable={false}
+      accessibilityRole={cover ? undefined : 'image'}
+      accessibilityLabel={cover ? undefined : `Capa de ${title} indisponível`}
+      className={`shrink-0 items-center justify-center overflow-hidden border-hairline border-separator bg-fill-3 ${className}`}
+      style={{ borderRadius: radius, width, aspectRatio: ratio }}
+    >
+      {cover ? (
+        <CoverArt src={cover} title={title} size={size} priority={priority} />
+      ) : thumb ? (
+        <Text className="text-headline text-label-3">{title.trim().charAt(0).toUpperCase()}</Text>
+      ) : (
+        <Text numberOfLines={4} className="px-3 text-center text-subhead font-medium text-label-2">
+          {title}
+        </Text>
+      )}
     </View>
   );
   if (!onPress) return frame;

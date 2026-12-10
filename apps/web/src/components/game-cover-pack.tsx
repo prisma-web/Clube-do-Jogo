@@ -1,6 +1,6 @@
 "use client";
 import type { CSSProperties, ImgHTMLAttributes } from "react";
-import { packGeometry } from "@/lib/catalog-cover";
+import { packGeometry } from "@clube-do-jogo/domain";
 
 type ImageProps = Pick<ImgHTMLAttributes<HTMLImageElement>, "loading" | "decoding" | "fetchPriority">;
 
