@@ -75,9 +75,8 @@ import { VoteReasonSheet } from '../VoteReasonSheet';
 import { cardAccessibilityLabel, CardFace } from './CardFace';
 import { CARD_RATIO, cardRadius, type CardTilt } from './CardSurface';
 import { DeckEntrance, type EntranceCard } from './DeckEntrance';
-import { advanceDealClock, entranceTotal, phase } from './entrance';
+import { advanceDealClock, deckCardWidth, entranceTotal, phase } from './entrance';
 
-const PREPARE_CAP_MS = 600;
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
 const FLIGHT = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.7, 1) } as const;
 const FADE = { duration: 200 } as const;
@@ -365,8 +364,6 @@ export function QuickVotingDeck() {
   const leanX = useSharedValue(0);
   const leanY = useSharedValue(0);
   const clock = useSharedValue(0);
-  const prepared = useRef(new Set<string>());
-  const armRef = useRef(() => {});
 
   const cards = useMemo(
     () => quickDeckCards(ranking, ledger, { reviewed: round.reviewed, held: deck.held ?? returning ?? deck.resume }),
@@ -467,49 +464,16 @@ export function QuickVotingDeck() {
     if (!showing || machine.current.entrance !== 'waiting') return;
     const ids = live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).map((item) => item.game.id);
     void preloadDeckChrome();
-    prepared.current.clear();
     setOpening(ids);
     dispatchRef.current({ type: 'shown' });
   }, [live, showing]);
 
   const dealing = deck.entrance === 'dealing';
-  const [armed, setArmed] = useState(false);
-  const expected = opening?.length ?? 0;
   const totalMs = entranceTotal(reduced);
   const endOpening = useCallback(() => {
-    setArmed(false);
     setOpening(null);
     dispatchRef.current({ type: 'dealt' });
   }, []);
-  useEffect(() => {
-    if (!dealing) return;
-    clock.set(-1);
-    let frame = 0;
-    const arm = () => {
-      clearTimeout(cap);
-      armRef.current = () => {};
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          setArmed(true);
-        });
-      });
-    };
-    const cap = setTimeout(arm, reduced ? 0 : PREPARE_CAP_MS);
-    armRef.current = arm;
-    if (prepared.current.size >= expected) arm();
-    return () => {
-      clearTimeout(cap);
-      cancelAnimationFrame(frame);
-      armRef.current = () => {};
-    };
-  }, [clock, dealing, expected, reduced]);
-  const onEntranceReady = useCallback(
-    (gameId: string) => {
-      prepared.current.add(gameId);
-      if (prepared.current.size >= expected) armRef.current();
-    },
-    [expected],
-  );
   const playing = useSharedValue(false);
   const advance = useCallback(
     (frame: FrameInfo) => {
@@ -525,7 +489,7 @@ export function QuickVotingDeck() {
   );
   const driver = useFrameCallback(advance, false);
   useEffect(() => {
-    if (!dealing || !armed) return;
+    if (!dealing) return;
     clock.set(0);
     playing.set(true);
     driver.setActive(true);
@@ -533,7 +497,7 @@ export function QuickVotingDeck() {
       playing.set(false);
       driver.setActive(false);
     };
-  }, [armed, clock, dealing, driver, endOpening, playing, totalMs]);
+  }, [clock, dealing, driver, playing]);
 
   function skipOpening() {
     playing.set(false);
@@ -567,7 +531,7 @@ export function QuickVotingDeck() {
     if (empty || locked) goBack('/clube?aba=votacao');
   }, [empty, locked]);
 
-  const width = Math.max(0, Math.min(viewport.width - 56, 360, (viewport.height - 236) * (63 / 88)));
+  const width = deckCardWidth(viewport);
   const height = width * CARD_RATIO;
   const stack = top ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
   const layers: { item: RankingItem; depth: number; role: Role; flight: VoteChoice | null }[] = [
@@ -588,7 +552,12 @@ export function QuickVotingDeck() {
     const p = topEasing(phase(t, QUICK_DECK_ENTRANCE.topAt, QUICK_DECK_ENTRANCE.topDuration));
     return { opacity: p, transform: [{ translateY: -8 * (1 - p) }] };
   });
-  const stackStyle = useAnimatedStyle(() => ({ opacity: dealing ? (reduced ? phase(clock.get(), 0, QUICK_DECK_ENTRANCE.reducedDuration) : 0) : 1 }));
+  const stackStyle = useAnimatedStyle(() => {
+    if (!dealing) return { opacity: 1 };
+    const t = clock.get();
+    if (reduced) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration) };
+    return { opacity: t >= totalMs ? 1 : 0 };
+  });
 
   return (
     <View style={[styles.screen, { backgroundColor: alpha(bg, 0.96), paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -653,7 +622,7 @@ export function QuickVotingDeck() {
                   />
                 ))}
               </Animated.View>
-              {opening && dealing && !reduced ? <DeckEntrance cards={entrance} width={width} height={height} clock={clock} onReady={onEntranceReady} /> : null}
+              {opening && dealing && !reduced ? <DeckEntrance cards={entrance} width={width} height={height} clock={clock} /> : null}
             </View>
           </View>
           <View style={styles.controls} pointerEvents={dealing ? 'none' : 'auto'}>

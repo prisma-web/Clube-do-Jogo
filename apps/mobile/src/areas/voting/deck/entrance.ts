@@ -16,6 +16,20 @@ export function entranceTotal(reduced: boolean): number {
   return reduced ? E.reducedDuration : E.buttonsAt + E.buttonsStagger * 2 + E.buttonsDuration;
 }
 
+export function deckCardWidth(viewport: { width: number; height: number }): number {
+  return Math.max(0, Math.min(viewport.width - 56, 360, (viewport.height - 236) * (63 / 88)));
+}
+
+export const FRONT_WARM_STEP_MS = 60;
+
+export const WARM_OPACITY = 0.01;
+
+export function sideOpacity(clock: number, depth: number, side: 'front' | 'back', showing: boolean): number {
+  'worklet';
+  if (showing) return 1;
+  return side === 'front' && clock >= depth * FRONT_WARM_STEP_MS ? WARM_OPACITY : 0;
+}
+
 export const DEAL_MAX_STEP_MS = 50;
 
 export function advanceDealClock(current: number, elapsed: number | null | undefined, total: number): number {

@@ -9,13 +9,17 @@ Uma animação de destaque (a abertura do baralho da votação rápida, uma cele
 tão rica quanto se queira, desde que cada quadro custe pouco. O custo não está no número de efeitos, e sim no que
 o aparelho refaz a cada quadro. A regra que resume este documento:
 
-> **Prepare tudo antes, rasterize o que é estático e, durante o voo, mova só `transform` e `opacity`, a partir de
-> um único relógio, sem React, sem layout e sem redesenhar efeitos.**
+> **Prepare antes do toque, comece no primeiro quadro, escalone o que é caro, rasterize o que é estático e, durante
+> o voo, mova só `transform` e `opacity` a partir de um único relógio de passo limitado, sem React, sem layout e
+> sem redesenhar efeitos.**
 
 A abertura do baralho seguia o oposto: montava doze cartas pesadas no mesmo quadro em que começava a animar e
 redesenhava sombras, mesclas e filtros de cada carta a cada quadro. No emulador ela rodava a cerca de 3 quadros por
-segundo, com travadas de meio segundo. Refeita com as regras abaixo, roda a 16 a 30 quadros por segundo no mesmo
-emulador, cuja GPU é emulada na CPU, sem pular poses (seção "Exemplo resolvido").
+segundo, com travadas de meio segundo. Foi refeita em duas rodadas. A primeira levou o voo a 16 a 30 quadros por
+segundo no mesmo emulador, cuja GPU é emulada na CPU, mas passou a esperar a cena inteira ficar pronta e alongou a
+espera depois do toque de cerca de 1 s para 2 a 3,8 s. A segunda tirou o preparo do caminho crítico: o primeiro
+movimento sai 0,68 a 0,71 s depois do toque (a versão antiga, alternada no mesmo lote, 0,78 a 1,39 s), e o voo
+segue a 18 a 20 quadros por segundo (seção "Exemplo resolvido").
 
 ## Dois tipos de movimento
 
@@ -25,12 +29,13 @@ emulador, cuja GPU é emulada na CPU, sem pular poses (seção "Exemplo resolvid
 | Duração | 120 a 400 ms | 0,8 a 3 s |
 | Quem anima | o sistema ou o kit (`Press`, `Sheet`, pilha nativa, tokens de movimento) | código da área, com um relógio próprio |
 | Elementos | um ou poucos | muitos, em camadas, com efeitos |
-| Começa | no toque, sem esperar nada | depois de tudo pronto, com uma etapa de preparo invisível |
+| Começa | no toque, sem esperar nada | no primeiro quadro depois de montar; o preparo caro acontece antes do toque ou escalonado no começo do voo |
 | Regras | tokens de movimento (`apps/mobile/src/lib/motion.tsx`, CSS `--spring-*` na web) | este documento |
 
-Uma micro-interação nunca espera: responde no mesmo quadro do toque. Uma animação de destaque pode esperar alguns
-quadros para preparar o que vai mostrar, desde que a espera não pareça espera (o fundo da tela já aparece, a
-transição da página cobre o preparo).
+Uma micro-interação nunca espera: responde no mesmo quadro do toque. Uma animação de destaque também não deve
+esperar: o tempo entre o toque e o primeiro movimento faz parte dela. O que é caro se prepara antes do toque (quando
+aparece a tela que oferece o botão) ou entra escalonado nos primeiros quadros, enquanto a coreografia ainda mostra
+pouco.
 
 ## Orçamento por quadro
 
@@ -64,6 +69,10 @@ de escolha para uma animação de destaque:
 | Ilustração animada feita por designer, com estados (vitória, desbloqueio) | Rive (`@rive-app/react-native`); Lottie quando a arte vem do After Effects e é só reprodução |
 | Web | Web Animations API ou CSS em `transform` e `opacity`; View Transitions para troca de página inteira |
 
+Arte estática e complexa repetida (os seis versos idênticos do baralho) não precisa de motor de desenho: capture-a
+uma vez em imagem com `react-native-view-shot` (`captureRef`, já dependência do app) e desenhe a imagem. Skia
+(`makeImageFromView` e um único canvas) é o degrau seguinte quando a captura não basta.
+
 Uma dependência nativa nova exige recompilar o APK e uma linha na tabela de decisões de `app-nativo.md`.
 
 ### 2. Um relógio, tudo derivado
@@ -79,20 +88,36 @@ Uma dependência nativa nova exige recompilar o APK e uma linha na tabela de dec
 - As constantes ficam no domínio (`QUICK_DECK_ENTRANCE` em `packages/domain`), as mesmas para a web e o app.
 - Pular a abertura (toque) leva o relógio ao fim. Com movimento reduzido, a mesma linha do tempo vira um fade curto.
 
-### 3. Preparar, armar, tocar
+### 3. Preparar antes do toque, começar já, escalonar o caro
 
-O que a animação mostra fica pronto antes do primeiro quadro do voo:
+O tempo entre o toque e o primeiro movimento é parte da animação. A primeira versão deste padrão (montar tudo nos
+bastidores, esperar cada peça avisar que ficou pronta, armar o relógio dois quadros depois) deixou o voo fluido, mas
+a espera ficou maior que a da versão antiga. O padrão:
 
-1. **Preparar**: dados e imagens carregados antes de navegar (`Image.loadAsync` no lançador, com limite de espera).
-2. **Montar nos bastidores**: a tela monta tudo que vai voar, já com o conteúdo final, na pose do primeiro quadro e
-   com opacidade 0,01. O sistema faz layout, decodifica imagens e rasteriza as texturas enquanto ninguém vê.
-   Medido na abertura do baralho: com opacidade 0 durante o preparo, o primeiro quadro visível travou 2,3 s; com as
-   cartas deslocadas para fora da tela, 350 a 500 ms; com opacidade 0,01, a primeira pose saiu 50 ms depois do
-   primeiro quadro.
-3. **Armar**: quando cada peça avisa que terminou o layout (`onReady`), ou depois de um teto (600 ms), espere dois
-   quadros e só então dispare o relógio.
-4. **Tocar**: durante o voo nada monta, desmonta nem renderiza de novo. O conteúdo das cartas é congelado na hora
-   do preparo; capas que chegam depois esperam o fim.
+1. **Preparar antes da intenção.** Dados e imagens carregam quando aparece a tela que oferece a animação, não no
+   toque (`warmQuickDeck` quando a aba Votação tem cartas pendentes). O lançador ainda espera o que faltar, com teto,
+   e reaproveita uma busca já em andamento (`refetchQueries` com `cancelRefetch: false`).
+2. **Arte estática complexa vira imagem, uma vez.** Peças idênticas e caras são desenhadas uma vez, fora da vista,
+   e capturadas (`BackSnapshot` em `apps/mobile/src/areas/voting/deck/`: `captureRef` e `Image.loadAsync`, para a
+   imagem já ficar decodificada). Na animação, cada peça é uma imagem: nenhuma textura a rasterizar. Se a captura
+   ainda não existe, as peças usam o caminho rasterizado.
+3. **Começar no primeiro quadro.** O relógio começa quando a cena monta, sem esperar sinal de "pronto". O passo
+   limitado (regra 2) absorve os primeiros quadros lentos sem pular poses, e a coreografia começa com pouco na tela
+   (as cartas entram de fora da tela). Esperar "pronto" custa duas vezes: o sinal do JS chega antes do desenho
+   nativo, e o `setState` que arma o relógio provoca mais um render da tela inteira, que no emulador custou mais um
+   quadro de 250 a 300 ms.
+4. **Escalonar o caro.** Peças pesadas que só aparecem depois (as frentes, viradas aos 720 ms) montam uma por
+   quadro, a de cima primeiro, e são rasterizadas com opacidade 0,01 antes de aparecer (`sideOpacity` em
+   `entrance.ts`). Com o passo limitado, N peças montadas uma por quadro ficam prontas em no máximo N × 50 ms do
+   relógio, antes de serem necessárias. Montar todas de uma vez no segundo quadro também adianta o começo, mas gera
+   travadas de 270 a 410 ms logo depois. Opacidade 0 não serve para aquecer: o sistema não desenha, e a rasterização
+   cai no quadro em que a peça aparece (medido: travada de 2,3 s).
+5. **Passar a vez na thread de UI.** A troca da animação pelo conteúdo real é decidida pelo relógio, no mesmo
+   quadro: o monte real fica visível quando o relógio chega ao fim, ainda por baixo das cartas da abertura, e só
+   depois o JS desmonta a abertura. Com a troca decidida por uma flag do JS, alguns quadros ficavam sem nenhuma
+   carta.
+6. **Durante o voo, só o previsto.** Além das montagens escalonadas do item 4, nada monta nem renderiza. O conteúdo
+   das cartas é congelado no preparo; capas que chegam depois esperam o fim.
 
 ### 4. Rasterizar o que voa
 
@@ -151,7 +176,8 @@ serve para comparar antes e depois, não para dar o número de um celular.
 | --- | --- |
 | Quadros da thread de UI no voo | `useFrameCallback` do Reanimated guardando `info.timestamp` e o valor do relógio; mostre intervalo médio, p90, máximo e em que ponto da linha do tempo caiu cada travada |
 | Quadros do JS | laço de `requestAnimationFrame` no mesmo período |
-| Tempo até o primeiro quadro | do toque ao primeiro quadro em que o relógio passa de 0 |
+| Toque → primeiro movimento | do toque (marca no lançador) ao primeiro quadro da thread de UI em que o relógio passa de 0; marque as etapas (dados, imagens, rota, montagem) para ver onde está a espera |
+| Comparar variantes | alternar as versões a cada abertura (A, B, A, B…) sob a mesma carga, com várias aberturas de cada |
 | Desenho (render thread, GPU) | `adb shell dumpsys gfxinfo <pacote> reset` antes, `dumpsys gfxinfo <pacote>` depois: quadros com atraso, percentis, "Slow issue draw commands", "Slow bitmap uploads" |
 | Renderizações do React | contador por componente durante o voo; o alvo é zero |
 | Rastreamento completo | Perfetto (`FrameTimeline`) ou o perfil de renderização de GPU do Android; Flashlight (BAM) para nota de desempenho de um APK de release |
@@ -162,7 +188,10 @@ serve para comparar antes e depois, não para dar o número de um celular.
 - [ ] A ferramenta é a mais simples que resolve (tabela da regra 1); dependência nova registrada.
 - [ ] Um relógio, poses como funções puras do tempo, constantes no domínio.
 - [ ] Nada monta, desmonta ou renderiza durante o voo; conteúdo congelado no preparo.
-- [ ] Imagens carregadas com `loadAsync`, no tamanho de exibição, antes de armar.
+- [ ] Imagens carregadas com `loadAsync`, no tamanho de exibição, antes do toque.
+- [ ] Toque → primeiro movimento medido. Nada espera sinal de "pronto"; peças caras capturadas em imagem ou
+      escalonadas uma por quadro.
+- [ ] A troca para o conteúdo real é decidida pelo relógio, na thread de UI.
 - [ ] Conteúdo estático que voa está em textura, com margem para a sombra; partes dinâmicas fora dela.
 - [ ] Por quadro, só `transform` e `opacity`; nenhum efeito recalculado.
 - [ ] Até cerca de 20 views animadas.
@@ -173,13 +202,16 @@ serve para comparar antes e depois, não para dar o número de um celular.
 
 | Anti-padrão | Por que trava | No lugar |
 | --- | --- | --- |
-| Montar a cena no mesmo quadro em que o relógio começa | Layout, decodificação e rasterização entram nos primeiros quadros; com tempo linear, o começo da animação é pulado | Montar nos bastidores e armar depois |
+| Montar a cena inteira no mesmo quadro em que o relógio começa, com tempo do sistema | Layout, decodificação e rasterização entram nos primeiros quadros; com tempo linear, o começo da animação é pulado | Peças caras em imagem ou escalonadas; relógio de passo limitado |
+| Esperar a cena inteira ficar pronta antes de começar | A espera depois do toque soma o preparo de tudo; o "pronto" do JS chega antes do desenho, e armar custa mais um render | Preparar antes do toque e começar no primeiro quadro (regra 3) |
+| Desenhar várias cópias de uma arte complexa | Uma textura a rasterizar por cópia, para a mesma imagem | Capturar uma vez em imagem e reutilizar |
+| Trocar a animação pelo conteúdo real por uma flag do JS | O estilo animado muda um ou mais quadros depois do commit que desmonta a animação: quadros vazios | Decidir a troca pelo relógio, na thread de UI |
 | Relógio que segue o tempo do sistema (`withTiming`) numa cena pesada | Um quadro atrasado faz a animação saltar poses inteiras | Relógio de passo limitado (regra 2) |
 | Sombra, `filter` e `mixBlendMode` em algo que se move, sem textura | Uma passada fora da tela por efeito, a cada quadro | Textura durante o voo; efeito pronto em imagem quando possível |
 | Uma view animada por camada de efeito | Commit e estilo calculados para cada uma, a cada quadro | Uma view animada por objeto que se move |
 | `setTimeout` ou `withDelay` por elemento | Relógios independentes se desencontram quando um quadro atrasa | Um relógio e aritmética |
 | Estado do React mudando no voo (capa que chega, contador) | Re-render e commit no meio da animação | Congelar no preparo, atualizar no fim |
-| Elemento escondido com opacidade 0 que ainda será mostrado | Na primeira vez que aparece, o sistema rasteriza e envia texturas naquele quadro | Opacidade 0,01 durante o preparo |
+| Elemento escondido com opacidade 0 que ainda será mostrado | Na primeira vez que aparece, o sistema rasteriza e envia texturas naquele quadro | Opacidade 0,01 alguns quadros antes de aparecer |
 | Medir só em desenvolvimento ou só no emulador | Números até dez vezes piores, por motivos que não existem no celular | Bundle de release e um celular |
 
 ## Exemplo resolvido: abertura do baralho da votação rápida
@@ -191,11 +223,13 @@ até seis cartas caem de baixo, uma a cada 65 ms (340 ms cada); aos 720 ms o mon
 520 ms, com elevação e inclinação; aos 1150 ms as cartas se abrem nas posições do monte e as de trás escurecem;
 cabeçalho e botões entram a partir de 1180 ms. Total: cerca de 1,5 s.
 
-- **Lançador** (`apps/mobile/src/areas/voting/use-quick-voting.ts`): atualiza o ranking, carrega o verso e as capas
-  das cartas da abertura com `Image.loadAsync` (espera até 4 s) e só então navega.
+- **Aba Votação** (`VotingTab.tsx`): com cartas pendentes, já carrega o verso e as capas das cartas da abertura
+  (`warmQuickDeck`) e captura o verso em imagem (`BackSnapshot`), antes de qualquer toque.
+- **Lançador** (`apps/mobile/src/areas/voting/use-quick-voting.ts`): atualiza o ranking, espera o que faltar das
+  imagens (até 4 s) e navega.
 - **App** (`apps/mobile/src/areas/voting/deck/`): `QuickVotingDeck` guarda o relógio; `DeckEntrance` desenha cada
   carta em dois lados (verso e frente), cada um com um estilo animado que deriva a pose do relógio
-  (`entrance.ts`). O monte de verdade fica montado por baixo, invisível, e assume no fim.
+  (`entrance.ts`). O monte de verdade fica montado por baixo, invisível, e aparece quando o relógio chega ao fim.
 - **Web** (`apps/web/src/components/quick-card/quick-deck-opening.tsx`): Web Animations API em `transform` e
   `opacity`, um monte com `preserve-3d` e `backface-visibility`, cartas estáticas durante o voo. Já seguia estas
   regras: o compositor anima sem depender da thread principal, e a animação só ganha horário de início quando o
@@ -214,34 +248,81 @@ A gravação também mostrou defeitos visíveis além da lentidão: no primeiro 
 apareciam antes da abertura; os versos saíam pretos por alguns quadros (imagem ainda não desenhada); e na troca da
 abertura pelo monte de verdade a tela ficava sem cartas por alguns quadros.
 
-### O que mudou
+### O que mudou na rodada 1 (fluidez do voo)
 
 - Cada lado da carta fica numa textura (`renderToHardwareTextureAndroid` / `shouldRasterizeIOS`) com 32 pt de margem
   para a sombra; a transformação fica na view de cima; o escurecimento é uma view irmã, fora da textura.
-- Preparo nos bastidores: com o relógio em −1 as cartas ficam na pose inicial com opacidade 0,01; cada frente avisa
-  quando terminou de medir a janela da capa (`CardFace` `onReady`); o relógio começa dois quadros depois da última
-  (ou depois de 600 ms).
+- Preparo nos bastidores: com o relógio em −1 as cartas ficavam na pose inicial com opacidade 0,01, cada frente
+  avisava quando terminava de medir a janela da capa, e o relógio começava dois quadros depois da última (ou depois
+  de 600 ms). A rodada 2 removeu esse preparo.
 - Relógio de passo limitado (`advanceDealClock`, testado em `tests/mobile/deck-entrance.test.ts`) no lugar de
   `withTiming`.
 - A arte de todas as cartas da abertura é congelada no preparo, então nada muda nas cartas durante o voo.
 - Reanimated com `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (em `apps/mobile/package.json`): `transform` e `opacity`
   vão direto às views nativas, sem commit por quadro. Opção estática: vale depois de recompilar o APK.
 
+### O que mudou na rodada 2 (espera depois do toque)
+
+A rodada 1 deixou o voo fluido, mas o primeiro movimento passou a sair 2,0 a 3,8 s depois do toque. Uma linha do
+tempo de cada abertura (marcas no lançador, na rota e na montagem; cada quadro da thread de UI com o valor do
+relógio) mostrou onde estava a espera: dados ~80 ms, imagens 0 a 150 ms (já em cache), rota ~170 ms, montagem
+~120 ms e, depois do "pronto", dois a três quadros de 300 a 650 ms rasterizando doze texturas antes do primeiro
+movimento. Cada hipótese foi medida alternando a variante a cada abertura:
+
+| Variante | Toque → primeiro movimento |
+| --- | --- |
+| Versão antiga (referência, 12 aberturas) | 0,78 a 1,72 s, mediana 0,92 s |
+| Rodada 1 | 1,9 a 2,5 s |
+| Rodada 1 sem o monte real por baixo durante a abertura | 1,7 a 2,0 s |
+| Rodada 1 sem os brilhos da frente de cima | 1,4 a 1,8 s |
+| Rodada 1 com os versos como imagem simples | 1,4 a 1,5 s |
+| Verso capturado em imagem, relógio dois quadros depois do "pronto" | 1,24 a 1,50 s |
+| Verso capturado, relógio logo no "pronto" | 1,29 a 1,74 s |
+| Verso capturado, relógio desde a montagem | 1,02 a 1,60 s, mediana 1,1 s |
+| Idem, frentes montadas todas no quadro seguinte | 0,76 a 0,92 s, com travadas de 270 a 410 ms logo no começo do voo |
+| Idem, frentes montadas uma por quadro (versão final) | 0,68 a 0,71 s, travadas de 120 a 310 ms no começo do voo |
+
+O que entrou:
+
+- Verso capturado uma vez em imagem (`BackSnapshot`, montado escondido na aba Votação; `captureRef` do
+  `react-native-view-shot` e `Image.loadAsync`). Os seis versos são a mesma imagem decodificada, sem textura.
+- Aquecimento na chegada à aba (`warmQuickDeck`): verso e capas carregam antes do toque. O lançador reaproveita a
+  busca do ranking que já estiver em andamento.
+- Relógio desde a montagem, sem sinal de "pronto" nem teto de espera. O passo limitado segue impedindo saltos.
+- Frentes montadas uma por quadro, a de cima primeiro, e aquecidas com opacidade 0,01 até a virada
+  (`sideOpacity`, testado em `tests/mobile/deck-entrance.test.ts`).
+- O monte real aparece pelo relógio, na thread de UI, por baixo da abertura. A gravação mostrou que a versão antiga
+  e uma variante com a troca da rodada 1 (decidida pela flag do JS) deixavam um a três quadros sem cartas; a
+  versão final não deixa nenhum.
+
+O que foi avaliado e ficou de fora:
+
+- **Skia** (`makeImageFromView` e um canvas único): não adotado nem medido. Depois da captura do verso, a espera
+  restante é rota e montagem da tela, não desenho; um canvas ainda precisaria fotografar as seis frentes, o mesmo
+  custo de rasterizá-las, e exige recompilar o APK. Fica como próximo passo se um celular mostrar travadas no voo.
+- **Aquecer ao pressionar** (`onPressIn`): o botão do kit (`apps/mobile/src/ui/button.tsx`) não expõe esse evento.
+  O aquecimento na chegada à aba começa antes e cobre o mesmo ganho.
+- **Margem menor para a sombra** e **frente mais leve no voo**: não testados; depois das mudanças acima, o
+  desenho deixou de ser o gargalo da espera.
+
 ### Medidas
 
 Emulador `Clube_A54` (Android 15, GPU SwiftShader), bundle de produção (`--no-dev --minify`), cinco cartas no modo
 demonstração. A máquina estava carregada (load average de 20 a 180 em 32 núcleos) por outros trabalhos, então as
-versões antiga e nova foram alternadas a cada abertura, sob a mesma carga (15 aberturas da antiga e 15 da nova,
-3 delas já na versão final; as intermediárias diferem só no preparo).
+versões foram alternadas a cada abertura, sob a mesma carga: na rodada 1, 15 aberturas da antiga e 15 da nova; na
+rodada 2, 12 da antiga e 30 das variantes da tabela acima, 3 delas na versão final. "Antes" é a versão anterior a
+este trabalho; "Depois", a versão final da rodada 2, salvo indicação.
 Quadros da thread de UI medidos com `useFrameCallback`; desenho com `dumpsys gfxinfo`.
 
-| Medida (mediana) | Antes | Depois |
+| Medida | Antes | Depois |
 | --- | --- | --- |
-| Quadros da thread de UI durante a abertura | 3 por segundo (7 a 10 quadros no total) | 16 a 30 por segundo (40 a 51 quadros); 16 a 18 na versão final |
+| Quadros da thread de UI durante a abertura | 3 por segundo (7 a 10 quadros no total) | 16 a 30 por segundo (40 a 57 quadros); 18 a 20 na versão final |
 | Intervalo típico entre quadros (p50) | 330 ms | 33 a 50 ms |
-| Maior travada no voo | 550 ms (até 1,1 s) | 100 a 250 ms |
+| Maior travada no voo | 550 ms (até 1,1 s) | 100 a 310 ms, as maiores no começo, enquanto as frentes montam |
 | Poses puladas | a maior parte do voo | nenhuma (passo limitado) |
-| Toque → primeiro movimento das cartas | 1,0 a 1,5 s, com a carta e os botões piscando antes e o começo do voo pulado | 2,0 a 3,8 s, tela parada até a primeira pose |
+| Toque → primeiro movimento das cartas | 0,78 a 1,72 s (mediana 0,92 s), com a carta e os botões piscando antes e o começo do voo pulado | 0,68 a 0,71 s (rodada 1: 2,0 a 3,8 s) |
+| Idem, gravando a tela (gravação deixa os dois mais lentos) | 1,23 e 1,60 s | 0,85 e 1,01 s |
+| Quadros sem cartas na troca pelo monte real | 1 a 3 | nenhum |
 | Renderizações do React durante o voo | capas e janela da capa entravam no meio | nenhuma |
 
 Leitura:
@@ -250,10 +331,9 @@ Leitura:
 - O que sobra no emulador é compor seis texturas grandes com perspectiva numa GPU emulada na CPU. Num celular isso
   é trabalho trivial para a GPU, mas o número de um celular ainda precisa ser medido depois de recompilar o APK
   (com `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`).
-- O preparo ficou mais longo no emulador: rasterizar doze texturas grandes numa GPU emulada leva de 1 a 2 s. Num
-  celular deve ser uma fração disso, mas é a primeira coisa a medir no aparelho. Se ainda se notar a espera, o
-  próximo passo é desenhar o verso como uma imagem pronta (um WebP do verso inteiro, como a arte pronta dos temas
-  da web): os seis versos deixam de precisar de textura e o preparo cai à metade.
+- A espera depois do toque agora é a atualização do ranking (~80 ms), a rota (~170 ms) e a montagem da tela
+  (~300 ms no emulador). Os 600 ms do alvo ficaram perto no emulador; num celular, com GPU de verdade, montagem e
+  rasterização são uma fração disso, mas o número ainda precisa ser medido num aparelho.
 - No emulador a abertura dura mais que a nominal (cerca de 2,4 s em vez de 1,6 s), porque o passo limitado prefere
   pausar a pular. Num aparelho a 60 Hz, a duração é a nominal.
 - Vídeos e quadros: `outputs/app-polimento-2026-12-10/animacoes/` (fora do repositório).
@@ -277,6 +357,9 @@ Leitura:
 - Android, perfil de renderização de GPU: <https://developer.android.com/topic/performance/rendering/inspect-gpu-rendering>
 - Perfetto, FrameTimeline: <https://perfetto.dev/docs/data-sources/frametimeline>
 - Flashlight (BAM): <https://github.com/bamlab/flashlight>
+- react-native-view-shot (`captureRef`): <https://github.com/gre/react-native-view-shot>
+- React Native Skia, captura de views (`makeImageFromView`): <https://shopify.github.io/react-native-skia/docs/snapshotviews>
+- TanStack Query, `refetchQueries` e `cancelRefetch`: <https://tanstack.com/query/latest/docs/reference/QueryClient>
 - expo-image (`loadAsync`, `ImageRef`, `prefetch`): <https://docs.expo.dev/versions/latest/sdk/image/>
 - Rive em React Native: <https://rive.app/docs/runtimes/react-native>; Rive e Lottie comparados:
   <https://callstack.com/blog/lottie-vs-rive-optimizing-mobile-app-animation>

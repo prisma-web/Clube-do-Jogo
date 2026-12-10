@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK_DECK_ENTRANCE } from '@clube-do-jogo/domain';
-import { advanceDealClock, DEAL_MAX_STEP_MS, entranceTotal, frontShowing, flipPose, phase } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { advanceDealClock, WARM_OPACITY, DEAL_MAX_STEP_MS, entranceTotal, FRONT_WARM_STEP_MS, frontShowing, flipPose, phase, sideOpacity } from '../../apps/mobile/src/areas/voting/deck/entrance';
 
 const total = entranceTotal(false);
 
@@ -42,4 +42,17 @@ test('the pile shows its back until the flip passes the edge and its front after
   assert.equal(frontShowing(before.angle), false);
   assert.equal(frontShowing(after.angle), true);
   assert.equal(after.angle, 0);
+});
+
+test('during the deal the fronts warm up one by one, top card first, before the flip', () => {
+  assert.equal(sideOpacity(0, 0, 'front', false), WARM_OPACITY);
+  assert.equal(sideOpacity(0, 1, 'front', false), 0);
+  assert.equal(sideOpacity(FRONT_WARM_STEP_MS, 1, 'front', false), WARM_OPACITY);
+  assert.ok(FRONT_WARM_STEP_MS * (QUICK_DECK_ENTRANCE.maxCards - 1) < QUICK_DECK_ENTRANCE.flipAt);
+});
+
+test('the side facing the viewer is fully opaque and the hidden back disappears', () => {
+  assert.equal(sideOpacity(300, 2, 'back', true), 1);
+  assert.equal(sideOpacity(1000, 2, 'front', true), 1);
+  assert.equal(sideOpacity(1000, 2, 'back', false), 0);
 });
