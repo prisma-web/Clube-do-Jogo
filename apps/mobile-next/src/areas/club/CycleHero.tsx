@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros } from '@clube-do-jogo/client';
-import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, usableImageUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { notesHref, registrosHref } from '@/components/game-menu';
 import type { RegistroGame } from '@/components/registro-store';
 import { RegistroActions } from '@/components/registros';
@@ -60,9 +61,9 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
 }) {
   const ring = useColor('surface-card');
   const [broken, setBroken] = useState<string | null>(null);
-  const screenshot = usableImageUrl(game.screenshot_urls?.[0]?.trim() || null);
+  const screenshot = imageUrl(game.screenshot_urls?.[0]);
   const art = screenshot === broken ? null : screenshot;
-  const glow = art || (game.image_url ? gameCoverUrl(game.image_url) : null);
+  const glow = art || (game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null);
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
   const open = () => go(`/jogos/${game.id}`);

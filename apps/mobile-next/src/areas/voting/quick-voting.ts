@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Image, type ImageRef } from 'expo-image';
-import { quickCardLayout, usableImageUrl, type QuickCardLayout, type QuickVotingStore, type RankingItem } from '@clube-do-jogo/domain';
+import { quickCardLayout, type QuickCardLayout, type QuickVotingStore, type RankingItem } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { getPref, setPref } from '@/lib/prefs';
 import { box } from '@/ui/overlayStore';
 import cardBack from '../../../assets/cards/quick-card-back.webp';
@@ -27,7 +28,7 @@ const loading = new Map<string, Promise<void>>();
 const coverVersion = box(0);
 
 export function cardCover(item: RankingItem): string | null {
-  return usableImageUrl(item.game.image_url);
+  return imageUrl(item.game.image_url);
 }
 
 export function measureCover(url: string | null): Promise<void> {
