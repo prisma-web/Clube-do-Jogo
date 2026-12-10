@@ -5,7 +5,7 @@ import { go } from '@/lib/nav';
 import { getMobileSupabaseClient } from '@/platform';
 import { Button } from '@/ui/button';
 import { TextField } from '@/ui/fields';
-import { Notice } from '../account/Notice';
+import { Notice } from '@/ui/form';
 import { AuthFrame } from './AuthFrame';
 import { Captcha, captchaRequired } from './Captcha';
 import { emailRedirectUrl } from './links';

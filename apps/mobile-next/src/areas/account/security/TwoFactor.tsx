@@ -14,7 +14,7 @@ import {
   type TotpFactorSummary,
 } from '@clube-do-jogo/data';
 import { removeFactorMessage, SECURITY_MESSAGES } from '@clube-do-jogo/domain';
-import { Icon, Press, Text } from '@/ui/base';
+import { Icon, Text } from '@/ui/base';
 import { Button, ButtonRow } from '@/ui/button';
 import { TextField } from '@/ui/fields';
 import { ListRow, ListSection } from '@/ui/list';
@@ -47,9 +47,7 @@ function Enrollment({ db, totp, actions, onDone }: { db: DataSupabaseClient; tot
           <SvgXml xml={qr} width={200} height={200} />
         </View>
       ) : null}
-      <Press feedback="none" label="Abrir no aplicativo autenticador" onPress={() => void Linking.openURL(totp.uri).catch(() => setMessage(SECURITY_MESSAGES.keyCopyFailed))} className="min-h-11 items-center justify-center">
-        <Text className="text-body font-medium text-accent-text">Abrir no aplicativo autenticador</Text>
-      </Press>
+      <Button variant="plain" title="Abrir no aplicativo autenticador" onPress={() => void Linking.openURL(totp.uri).catch(() => setMessage(SECURITY_MESSAGES.keyCopyFailed))} />
       <View>
         <Text className="mb-1.5 px-1 text-footnote font-medium text-label-2">Chave de configuração</Text>
         <View className="flex-row items-center gap-2">

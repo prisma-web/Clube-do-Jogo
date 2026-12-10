@@ -10,7 +10,7 @@ import { ListRow, ListSection } from '@/ui/list';
 import { Screen } from '@/ui/screen';
 import { BlockedPeople } from './BlockedPeople';
 import { PreferencesFailed } from './PreferencesFailed';
-import { RowSelect } from './RowSelect';
+import { RowSelect } from '@/ui/select';
 
 function optionsOf<T extends string>(labels: Readonly<Record<T, string>>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
@@ -55,7 +55,7 @@ export function PrivacyScreen() {
           title={privacyLabels.newItems}
           trailing={
             <View style={hidden}>
-              <RowSelect label={privacyLabels.newItems} disabled={locked || !preferences.can_lock_profile} value={preferences.diary_visibility} options={NEW_ITEMS} onChange={(diary_visibility) => void change({ diary_visibility })} />
+              <RowSelect label={privacyLabels.newItems} disabled={locked || !preferences.can_lock_profile} value={preferences.diary_visibility} options={NEW_ITEMS} onValueChange={(diary_visibility) => void change({ diary_visibility })} />
             </View>
           }
         />
@@ -63,7 +63,7 @@ export function PrivacyScreen() {
           title={privacyLabels.library}
           trailing={
             <View style={hidden}>
-              <RowSelect label={privacyLabels.library} disabled={locked} value={preferences.library_visibility} options={LIBRARY} onChange={(library_visibility) => void change({ library_visibility })} />
+              <RowSelect label={privacyLabels.library} disabled={locked} value={preferences.library_visibility} options={LIBRARY} onValueChange={(library_visibility) => void change({ library_visibility })} />
             </View>
           }
         />

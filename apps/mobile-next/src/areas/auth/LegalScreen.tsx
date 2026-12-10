@@ -5,7 +5,7 @@ import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
 import { EmptyState } from '@/ui/feedback';
 import { Screen } from '@/ui/screen';
-import { Notice } from '../account/Notice';
+import { Notice } from '@/ui/form';
 
 export function LegalScreen({ page }: { page: string }) {
   const { userId, isDemo } = useApp();

@@ -4,7 +4,7 @@ import { accountLabels, securityArrivalMessage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { getMobileSupabaseClient } from '@/platform';
 import { Screen } from '@/ui/screen';
-import { Notice } from './Notice';
+import { Notice } from '@/ui/form';
 import { EmailCard, PasswordCard } from './security/CredentialCards';
 import { DataControls } from './security/DataControls';
 import { useSecurityActions } from './security/perform';

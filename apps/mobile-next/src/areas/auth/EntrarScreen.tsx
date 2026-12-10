@@ -17,7 +17,7 @@ import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Segmented } from '@/ui/controls';
 import { TextField } from '@/ui/fields';
-import { Notice } from '../account/Notice';
+import { Notice } from '@/ui/form';
 import { AuthFrame } from './AuthFrame';
 import { Captcha, captchaRequired } from './Captcha';
 import { emailRedirectUrl, rememberNext, returnPath } from './links';
@@ -167,9 +167,7 @@ export function EntrarScreen() {
             {shownError || message}
           </Notice>
           {unconfirmedEmail ? (
-            <Press feedback="none" label="Reenviar link de confirmação" disabled={!!busy || captchaPending} onPress={() => void resend()} className="min-h-11 justify-center px-4">
-              <Text className={`text-subhead font-semibold text-accent-text ${busy || captchaPending ? 'opacity-70' : ''}`}>Reenviar link de confirmação</Text>
-            </Press>
+            <Button variant="plain" size="sm" className="self-start" title="Reenviar link de confirmação" disabled={!!busy || captchaPending} onPress={() => void resend()} />
           ) : null}
         </View>
       ) : null}

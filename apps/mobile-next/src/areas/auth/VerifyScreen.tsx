@@ -8,8 +8,8 @@ import { getMobileSupabaseClient } from '@/platform';
 import { Button } from '@/ui/button';
 import { TextField } from '@/ui/fields';
 import { ListRow, ListSection } from '@/ui/list';
-import { Notice } from '../account/Notice';
-import { RowSelect } from '../account/RowSelect';
+import { Notice } from '@/ui/form';
+import { RowSelect } from '@/ui/select';
 import { AuthFrame } from './AuthFrame';
 import { takeNext } from './links';
 
@@ -85,7 +85,7 @@ export function VerifyScreen() {
           <ListSection>
             <ListRow
               title="Autenticador"
-              trailing={<RowSelect label="Autenticador" value={factorId} onChange={setFactorId} options={factors.map((factor, index) => ({ value: factor.id, label: factor.friendlyName || `Autenticador ${index + 1}` }))} />}
+              trailing={<RowSelect label="Autenticador" value={factorId} onValueChange={setFactorId} options={factors.map((factor, index) => ({ value: factor.id, label: factor.friendlyName || `Autenticador ${index + 1}` }))} />}
             />
           </ListSection>
         ) : null}
