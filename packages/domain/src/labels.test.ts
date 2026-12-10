@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  accountLabels,
   errorLabels,
   gameMenuLabels,
   tabMenuLabels,
@@ -346,6 +347,24 @@ test('pins the shared error and list sort copy', () => {
     sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
   });
   assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
+});
+
+test('pins the account settings wording', () => {
+  assert.deepEqual(accountLabels, {
+    title: 'Ajustes',
+    viewProfile: 'Ver meu perfil',
+    profileFallback: 'Meu perfil',
+    appearance: 'Aparência',
+    notifications: 'Notificações',
+    preferences: 'Preferências',
+    consoles: 'Meus consoles',
+    privacy: 'Privacidade',
+    security: 'Conta e segurança',
+    community: 'Regras da comunidade',
+    terms: 'Termos de uso',
+    privacyPolicy: 'Política de privacidade',
+    signOut: 'Sair da conta',
+  });
 });
 
 test('pins the game and tab menu copy', () => {

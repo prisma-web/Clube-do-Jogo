@@ -1,23 +1,9 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import { authLinkDefaultTarget, authLinkFailureReason, isEmailLinkType } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/server";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { authRedirectTarget } from "@/lib/redirects";
-
-const EMAIL_LINK_TYPES = new Set<EmailOtpType>([
-  "signup",
-  "email",
-  "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
-]);
-
-function defaultTarget(type: string | null) {
-  return type === "recovery" || type === "email_change"
-    ? "/conta/seguranca"
-    : "/inicio";
-}
 
 function withParam(path: string, name: string, value: string) {
   const url = new URL(path, "https://clube.invalid");
@@ -33,23 +19,23 @@ export async function GET(request: Request) {
   const next = authRedirectTarget(
     params.get("next"),
     siteUrl,
-    defaultTarget(type),
+    authLinkDefaultTarget(type),
   );
   const redirect = (path: string) => NextResponse.redirect(`${siteUrl}${path}`);
   const fail = (reason: string) =>
     redirect(
       `/auth/auth-code-error?${new URLSearchParams({
         reason,
-        ...(type && EMAIL_LINK_TYPES.has(type) ? { type } : {}),
+        ...(isEmailLinkType(type) ? { type } : {}),
       })}`,
     );
 
   const tokenHash = params.get("token_hash");
   if (tokenHash) {
-    if (!type || !EMAIL_LINK_TYPES.has(type)) return fail("invalid_link");
+    if (!isEmailLinkType(type)) return fail("invalid_link");
     const supabase = await createClient();
     const { data, error } = await supabase.auth.verifyOtp({
-      type: type as EmailOtpType,
+      type: type satisfies EmailOtpType,
       token_hash: tokenHash,
     });
     if (error) return fail(error.code || "invalid_link");
@@ -66,11 +52,7 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return redirect(next);
-    return fail(
-      error.code === "pkce_code_verifier_not_found"
-        ? "other_device"
-        : error.code || "invalid_link",
-    );
+    return fail(authLinkFailureReason(error.code));
   }
 
   const errorCode = params.get("error_code") || params.get("error");
