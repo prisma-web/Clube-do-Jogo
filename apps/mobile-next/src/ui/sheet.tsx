@@ -1,11 +1,13 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { REM, useColor, useDark, useRadius } from '@/theme';
 import { MAX_FONT_SCALE, Press, Text } from './base';
 import { IconButton } from './button';
 import { confirm } from './overlayStore';
+import { ScreenScroll } from './screen';
 
 export const InSheet = createContext(false);
 export const useInSheet = () => use(InSheet);
@@ -51,7 +53,7 @@ const DETENTS = { auto: ['auto'], half: [0.55, 1], full: [1] } as const;
 export function Sheet({ open, onClose, title, description, hideTitle, trailing, footer, dirty = false, cancel, size = 'auto', scroll = true, children, onClosed }: SheetProps) {
   const sheet = useRef<TrueSheet>(null);
   const up = useRef(false);
-  const own = useRef<ComponentRef<typeof ScrollView>>(null);
+  const own = useAnimatedRef<Animated.ScrollView>();
   const bg = useColor('sheet');
   const grabber = useColor('fill');
   const dark = useDark();
@@ -102,9 +104,11 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
 
   const inside = (node: ReactNode, style = plain) => (
     <InSheet value={true}>
-      <DirtyReport value={report}>
-        <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
-      </DirtyReport>
+      <ScreenScroll value={scroll ? own : null}>
+        <DirtyReport value={report}>
+          <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
+        </DirtyReport>
+      </ScreenScroll>
     </InSheet>
   );
 
@@ -136,9 +140,9 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
     >
       {inside(
         scroll ? (
-          <ScrollView ref={own} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} contentContainerStyle={footer ? styles.body : styles.bodyEnd}>
+          <Animated.ScrollView ref={own} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} contentContainerStyle={footer ? styles.body : styles.bodyEnd}>
             {children}
-          </ScrollView>
+          </Animated.ScrollView>
         ) : (
           children
         ),

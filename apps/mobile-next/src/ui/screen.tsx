@@ -1,5 +1,5 @@
-import { createContext, use, useRef, useState, type ReactNode, type Ref } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { createContext, use, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { RefreshControl, View } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -12,7 +12,7 @@ import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { MAX_FONT_SCALE, Text } from './base';
 import { IconButton } from './button';
-import { Chip, ChipRow } from './controls';
+import { Chip, ChipRow, Segmented } from './controls';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
@@ -141,37 +141,82 @@ export interface ScreenTab<T extends string> {
   value: T;
   label: string;
   content: ReactNode;
+  onRefresh?: () => Promise<unknown>;
 }
 
-export function TabScreen<T extends string>({ tabs, value, onChange, label, ...header }: HeaderProps & { tabs: readonly ScreenTab<T>[]; value: T; onChange: (value: T) => void; label?: string }) {
-  const pager = useRef<PagerView>(null);
+export interface TabScreenProps<T extends string> extends HeaderProps {
+  tabs: readonly ScreenTab<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  label?: string;
+  switcher?: 'chips' | 'segmented';
+  accessory?: ReactNode;
+  gap?: number;
+}
+
+function TabPage({ active, gap, onRefresh, children }: { active: boolean; gap: number; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
   const room = useBottomRoom();
+  const refresh = useRefresh(onRefresh);
+  const scroller = useAnimatedRef<Animated.ScrollView>();
+  return (
+    <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap }}>
+      <ScreenScroll value={active ? scroller : null}>{children}</ScreenScroll>
+    </Animated.ScrollView>
+  );
+}
+
+export function TabScreen<T extends string>({ tabs, value, onChange, label, switcher = 'chips', accessory, gap = 24, ...header }: TabScreenProps<T>) {
+  const pager = useRef<PagerView>(null);
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
+  const shown = useRef(index);
+  useEffect(() => {
+    if (shown.current === index) return;
+    shown.current = index;
+    pager.current?.setPage(index);
+  }, [index]);
+  const pick = (next: T) => {
+    const i = tabs.findIndex((t) => t.value === next);
+    if (i < 0) return;
+    shown.current = i;
+    pager.current?.setPage(i);
+    if (next !== value) onChange(next);
+  };
   return (
     <View className="flex-1">
       <TopBar {...header} />
-      <View className="px-4 pt-2">
-        <ChipRow label={label}>
-          {tabs.map((t, i) => (
-            <Chip
-              key={t.value}
-              role="tab"
-              label={t.label}
-              selected={t.value === value}
-              onPress={() => {
-                pager.current?.setPage(i);
-                onChange(t.value);
-              }}
-            />
-          ))}
-        </ChipRow>
+      <View className="gap-3 px-4 pt-2">
+        {switcher === 'segmented' ? (
+          <Segmented block label={label} value={value} options={tabs} onChange={pick} />
+        ) : (
+          <ChipRow label={label}>
+            {tabs.map((t) => (
+              <Chip key={t.value} role="tab" label={t.label} selected={t.value === value} onPress={() => pick(t.value)} />
+            ))}
+          </ChipRow>
+        )}
+        {accessory}
       </View>
-      <PagerView ref={pager} style={{ flex: 1 }} initialPage={index} onPageSelected={(e) => tabs[e.nativeEvent.position] && onChange(tabs[e.nativeEvent.position].value)}>
-        {tabs.map((t) => (
-          <ScrollView key={t.value} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap: 24 }}>
-            {t.content}
-          </ScrollView>
-        ))}
+      <PagerView
+        ref={pager}
+        style={{ flex: 1 }}
+        initialPage={index}
+        onPageSelected={(e) => {
+          const next = tabs[e.nativeEvent.position];
+          shown.current = e.nativeEvent.position;
+          if (next && next.value !== value) onChange(next.value);
+        }}
+      >
+        {tabs.map((t, i) =>
+          Math.abs(i - index) > 1 ? (
+            <View key={t.value} collapsable={false} />
+          ) : (
+            <View key={t.value} collapsable={false}>
+              <TabPage active={i === index} gap={gap} onRefresh={t.onRefresh}>
+                {t.content}
+              </TabPage>
+            </View>
+          ),
+        )}
       </PagerView>
     </View>
   );
