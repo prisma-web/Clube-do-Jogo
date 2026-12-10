@@ -1,6 +1,13 @@
 "use client";
 
-import { createDataClient, uniqueTopic, type DataClient, type TablesUpdate } from "@clube-do-jogo/data";
+import {
+  acknowledgeRewardGrant,
+  createDataClient,
+  fetchRewardGrants,
+  uniqueTopic,
+  type DataClient,
+  type TablesUpdate,
+} from "@clube-do-jogo/data";
 import {
   createContext,
   useCallback,
@@ -44,7 +51,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import type { ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
@@ -398,15 +405,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const fetchRewards = useCallback(
     async (id: string) => {
       if (isDemo) return;
-      const { data, error } = await createClient()
-        .from("user_reward_grants")
-        .select(
-          "id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_cycles(month, game:games(title, image_url)))",
-        )
-        .eq("user_id", id)
-        .order("granted_at", { ascending: false });
-      if (error) throw error;
-      setRewardGrants((data || []) as unknown as RewardGrant[]);
+      setRewardGrants(await fetchRewardGrants(createClient(), id));
     },
     [isDemo],
   );
@@ -556,28 +555,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isDemo) {
         window.sessionStorage.setItem(DEMO_REWARD_STORAGE_KEY, "true");
         setRewardGrants((current) =>
-          current.map((grant) =>
-            grant.id === grantId
-              ? { ...grant, seen_at: new Date().toISOString() }
-              : grant,
-          ),
+          markRewardGrantSeen(current, grantId, new Date().toISOString()),
         );
         return;
       }
-      const result = await createClient().rpc("acknowledge_reward_grant", {
-        target_grant_id: grantId,
-      });
-      const error = getOperationError(result);
-      if (error) {
+      try {
+        await acknowledgeRewardGrant(createClient(), grantId);
+      } catch (error) {
         showError(error);
         return;
       }
       setRewardGrants((current) =>
-        current.map((grant) =>
-          grant.id === grantId
-            ? { ...grant, seen_at: new Date().toISOString() }
-            : grant,
-        ),
+        markRewardGrantSeen(current, grantId, new Date().toISOString()),
       );
     },
     [isDemo, showError],
@@ -622,7 +611,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (unlockAll) ids.push(...REWARD_THEME_IDS);
     return Array.from(new Set(ids));
   }, [isDemo, rewardGrants]);
-  const pendingReward = rewardGrants.find((grant) => !grant.seen_at) || null;
+  const pendingReward = nextUnseenRewardGrant(rewardGrants);
 
   const account = useMemo<AccountContextValue>(
     () => ({

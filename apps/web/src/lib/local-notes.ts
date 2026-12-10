@@ -1,3 +1,4 @@
+import type { NoteConflictKind } from "@clube-do-jogo/domain";
 import type { LocalNote } from "./types";
 
 const DB_NAME = "clube-do-jogo-local";
@@ -11,10 +12,7 @@ export type NoteSyncState =
   | "conflict"
   | "error"
   | "accepted-remote-deletion";
-export type NoteConflictKind =
-  | "different-without-baseline"
-  | "both-changed"
-  | "remote-deleted";
+export type { NoteConflictKind };
 
 export interface NoteSyncMetadata {
   noteId: string;
