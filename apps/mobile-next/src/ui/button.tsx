@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, View, type ViewStyle } from 'react-native';
 import { useColor, useRadius } from '@/theme';
-import { nativeShadow, useFill, useThemeShape, type Fill } from '@/theme/surfaces';
+import { emPixels, nativeShadow, useFill, useThemeShape, useThemeTokens, type Fill } from '@/theme/surfaces';
 import { Icon, Press, Text, type IconName } from './base';
 import type { MenuItems } from './overlayStore';
 import { Paint } from './paint';
@@ -96,6 +96,8 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
   const color = useColor(ink[look]);
   const tint = face.ink ?? color;
   const s = sizes[size];
+  const token = useThemeTokens();
+  const caps = token('control-case') === 'uppercase' ? { textTransform: 'uppercase' as const, letterSpacing: emPixels(token('control-tracking'), 17) } : null;
   return (
     <Press
       label={label ?? title}
@@ -111,7 +113,7 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
       <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
       {title ? (
-        <Text numberOfLines={1} className={textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={{ color: tint }}>
+        <Text numberOfLines={1} className={textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={[{ color: tint }, caps]}>
           {title}
         </Text>
       ) : null}
