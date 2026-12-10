@@ -3,7 +3,16 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp, Check, CornerUpLeft, Pencil, TriangleAlert, X } from "lucide-react";
-import { SPOILER_HINT_MAX_LENGTH, spoilerLabels } from "@clube-do-jogo/domain";
+import {
+  composeBody,
+  decomposeBody,
+  previewText,
+  SPOILER_HINT_MAX_LENGTH,
+  spoilerLabels,
+  type MentionPerson,
+  type MessageSpoiler,
+  type ThreadMessage,
+} from "@clube-do-jogo/domain";
 import {
   MESSAGE_MAX_LENGTH,
   filterMentionCandidates,
@@ -14,7 +23,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import type { ClubMember } from "@/lib/club-members";
-import { composeBody, decomposeBody, previewText, type MentionPerson, type MessageSpoiler, type ThreadMessage } from "@/lib/conversation";
 import { cn } from "@/lib/utils";
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;

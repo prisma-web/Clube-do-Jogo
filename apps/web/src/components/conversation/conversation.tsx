@@ -4,8 +4,17 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import dynamic from "next/dynamic";
 import type { EmojiClickData, EmojiStyle, Theme } from "emoji-picker-react";
 import { ArrowDown, Bell, BellOff, Check, CloudOff, Ellipsis, Lock, MessageCircle } from "lucide-react";
-import { groupThreadMessages, THREAD_NOTIFICATION_LEVELS } from "@clube-do-jogo/domain/notifications";
-import { spoilerTagLabel, spoilerVisibility } from "@clube-do-jogo/domain";
+import {
+  messagePreviewText,
+  previewText,
+  spoilerVisibility,
+  THREAD_NOTIFICATION_LEVELS,
+  threadDayGroups,
+  threadNotificationLevelLabels,
+  type ThreadKind,
+  type ThreadMessage,
+  type ThreadNotificationLevel,
+} from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useClubBadges } from "@/components/club-badges";
@@ -19,15 +28,14 @@ import { useToast } from "@/components/ui/toast";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
-import { previewText, type ThreadKind, type ThreadMessage } from "@/lib/conversation";
 import { copyText } from "@/lib/invites";
 import { distanceToPageEnd, isRestoringScroll, moveWithinPage, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
-import { dayKey, formatDayHeading } from "@/lib/when";
+import { formatDayHeading } from "@/lib/when";
 import { cn } from "@/lib/utils";
 import { Composer, ComposerDock } from "./composer";
 import { MessageBubble, type BubbleActions } from "./message-bubble";
-import { LEVEL_LABELS, useThread } from "./use-thread";
+import { useThread } from "./use-thread";
 
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
   ssr: false,
@@ -45,17 +53,6 @@ function useMinuteTick() {
     return () => window.clearInterval(timer);
   }, []);
   return now;
-}
-
-function groupByAuthorAndDay(messages: readonly ThreadMessage[]) {
-  const groups: Array<{ items: ThreadMessage[]; newDay: boolean }> = [];
-  let lastDay = "";
-  for (const items of groupThreadMessages(messages)) {
-    const day = dayKey(items[0].created_at);
-    groups.push({ items, newDay: day !== lastDay });
-    lastDay = day;
-  }
-  return groups;
 }
 
 function ConversationSkeleton() {
@@ -82,10 +79,10 @@ export function ThreadMenu({
   clubDefault,
   onChange,
 }: {
-  level: keyof typeof LEVEL_LABELS;
+  level: ThreadNotificationLevel;
   custom: boolean;
-  clubDefault: keyof typeof LEVEL_LABELS;
-  onChange: (level: keyof typeof LEVEL_LABELS) => void;
+  clubDefault: ThreadNotificationLevel;
+  onChange: (level: ThreadNotificationLevel) => void;
 }) {
   return (
     <Menu>
@@ -108,7 +105,7 @@ export function ThreadMenu({
           </MenuItem>
         ))}
         <p className="px-3 pb-2 pt-1 text-caption text-label-2">
-          {custom ? `Padrão do clube: ${LEVEL_LABELS[clubDefault]}.` : "Você está usando o padrão do clube."}
+          {custom ? `Padrão do clube: ${threadNotificationLevelLabels[clubDefault]}.` : "Você está usando o padrão do clube."}
         </p>
       </MenuContent>
     </Menu>
@@ -270,7 +267,7 @@ export function Conversation({
     [jumpTo, react, toast],
   );
 
-  const groups = useMemo(() => groupByAuthorAndDay(messages || []), [messages]);
+  const groups = useMemo(() => threadDayGroups(messages || []), [messages]);
   const menu = state ? (
     <ThreadMenu
       level={state.level}
@@ -293,9 +290,9 @@ export function Conversation({
           <h2 className="font-display flex min-w-0 items-center gap-2 text-title3 text-label">
             Conversa
             {state && (
-              <span className="text-label-3" title={`Notificações: ${LEVEL_LABELS[state.level]}`}>
+              <span className="text-label-3" title={`Notificações: ${threadNotificationLevelLabels[state.level]}`}>
                 {muted ? <BellOff aria-hidden className="size-4" /> : <Bell aria-hidden className="size-4" />}
-                <span className="sr-only">Notificações: {LEVEL_LABELS[state.level]}</span>
+                <span className="sr-only">Notificações: {threadNotificationLevelLabels[state.level]}</span>
               </span>
             )}
           </h2>
@@ -453,7 +450,7 @@ export function Conversation({
         open={Boolean(reactionTarget)}
         onOpenChange={(open) => !open && setReactionTarget(null)}
         title="Reagir"
-        description={reactionTarget ? (reactionTarget.spoiler ? spoilerTagLabel(reactionTarget.spoiler_hint ?? null) : previewText(reactionTarget.body, 80)) : undefined}
+        description={reactionTarget ? messagePreviewText(reactionTarget, 80) : undefined}
       >
         {reactionTarget && (
           <EmojiPicker

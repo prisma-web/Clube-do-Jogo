@@ -12,21 +12,15 @@ import { errorText } from "@/lib/club-rpc";
 import {
   appendMessage,
   composeBody,
-  deleteThreadMessage,
-  editThreadMessage,
   emptyThread,
-  fetchThreadPage,
   mergeLatestPage,
   optimisticMessage,
   patchMessage,
-  postThreadMessage,
   prependOlderPage,
   removeMessage,
   replaceMessage,
   sameSpoiler,
-  setThreadLevel,
-  setThreadReaction,
-  threadKey,
+  threadNotificationLevelLabels,
   withReaction,
   type MentionPerson,
   type MessageSpoiler,
@@ -34,14 +28,16 @@ import {
   type ThreadMessage,
   type ThreadNotificationLevel,
   type ThreadState,
+} from "@clube-do-jogo/domain";
+import {
+  deleteThreadMessage,
+  editThreadMessage,
+  fetchThreadPage,
+  postThreadMessage,
+  setThreadLevel,
+  setThreadReaction,
+  threadKey,
 } from "@/lib/conversation";
-
-const LEVEL_LABELS: Record<ThreadNotificationLevel, string> = {
-  all: "Todas as mensagens",
-  replies: "Respostas e menções",
-  mentions: "Só menções",
-  muted: "Silenciada",
-};
 
 async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
   const { demoComments } = await import("@/lib/demo-data");
@@ -197,6 +193,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       const { body, mentionIds } = composeBody(text, picked);
       if (!body) return false;
       const pending = optimisticMessage({
+        uuid: crypto.randomUUID(),
         kind,
         threadId,
         clubId: clubId || "demo",
@@ -309,7 +306,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       if (!previous || previous.level === level) return;
       if (await applyLevel(level))
         toast.show({
-          message: `Notificações: ${LEVEL_LABELS[level]}`,
+          message: `Notificações: ${threadNotificationLevelLabels[level]}`,
           undo: () => void applyLevel(previous.level, previous.levelCustom),
         });
     },
@@ -346,4 +343,3 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   };
 }
 
-export { LEVEL_LABELS };

@@ -38,6 +38,7 @@ export * from './invites';
 export * from './meetings';
 export * from './mentions';
 export * from './notifications';
+export * from './conversation';
 export * from './diary';
 export * from './explore';
 export * from './follow';

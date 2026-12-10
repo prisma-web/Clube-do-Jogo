@@ -4,11 +4,18 @@ import { memo } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
-import { maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type ClubBadgesByMember, type SpoilerVisibility } from "@clube-do-jogo/domain";
+import {
+  isPendingMessage,
+  maskSpoiler,
+  spoilerTagLabel,
+  spoilerVeilLabel,
+  type ClubBadgesByMember,
+  type SpoilerVisibility,
+  type ThreadMessage,
+} from "@clube-do-jogo/domain";
 import { BadgeMedal } from "@/components/club-badges";
 import { PersonLink } from "@/components/person-link";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { isPendingMessage, type ThreadMessage } from "@/lib/conversation";
 import { cn } from "@/lib/utils";
 import { MessageFrame, MessageQuote, MessageRow } from "./message-row";
 
