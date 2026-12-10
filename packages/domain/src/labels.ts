@@ -706,6 +706,34 @@ export function listDeleteMessage(title: string): string {
 export function listNoteCountLabel(length: number, max: number): string {
   return `${length} de ${max} caracteres`;
 }
+export const rewardCelebrationLabels = {
+  useTheme: 'Usar tema agora',
+  notNow: 'Agora não',
+  close: 'Fechar',
+} as const;
+
+export function rewardCelebrationReason(gameTitle: string | null | undefined, month: string): { before: string; game: string | null; after: string } {
+  const name = formatMonth(month, { includeYear: false });
+  return gameTitle
+    ? { before: 'Sua recompensa por terminar ', game: gameTitle, after: `, o jogo de ${name}.` }
+    : { before: `Sua recompensa por terminar o jogo de ${name}.`, game: null, after: '' };
+}
+
+export const appUpdateLabels = {
+  title: 'Atualização do app',
+  available: (version: string) => `Versão ${version} disponível`,
+  description: (installed: string) => `Você está na ${installed}. A atualização baixa a nova versão e abre o instalador do Android.`,
+  notes: 'Novidades',
+  permissionHint: 'Na primeira vez, o Android pede para permitir que o Clube do Jogo instale apps.',
+  progress: 'Baixando atualização',
+  downloading: (percent: number) => `Baixando… ${percent}%`,
+  installing: 'Abrindo o instalador do Android…',
+  failed: 'Não foi possível baixar a atualização. Confira a conexão e tente de novo.',
+  update: 'Atualizar',
+  later: 'Depois',
+  cancel: 'Cancelar',
+  retry: 'Tentar de novo',
+} as const;
 
 export const accountLabels = {
   title: 'Ajustes',
