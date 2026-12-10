@@ -1,4 +1,4 @@
-import { errorLabels } from "@clube-do-jogo/domain";
+import { errorLabels } from "@clube-do-jogo/domain/labels";
 
 export class UserFacingError extends Error {
   constructor(message: string) {

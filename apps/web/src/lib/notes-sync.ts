@@ -8,7 +8,7 @@ import {
   type NotesConflictResolution,
   type NotesSyncItem,
   type NotesSyncResult,
-} from "@clube-do-jogo/domain";
+} from "@clube-do-jogo/domain/notes-sync";
 import type { LocalNote } from "./types";
 import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
@@ -29,7 +29,7 @@ export {
   type NotesSyncConflict,
   type NotesSyncItem,
   type NotesSyncResult,
-} from "@clube-do-jogo/domain";
+} from "@clube-do-jogo/domain/notes-sync";
 
 export interface NotesSyncContext {
   userId: string;
