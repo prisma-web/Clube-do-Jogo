@@ -79,6 +79,7 @@ export async function removeGameFromClubVote(
     .eq('club_id', scope.clubId)
     .eq('user_id', scope.userId)
     .eq('game_id', scope.gameId)
-    .eq('vote_month', scope.voteMonth);
+    .eq('vote_month', scope.voteMonth)
+    .eq('choice', 'would_play');
   return { error };
 }

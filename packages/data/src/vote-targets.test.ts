@@ -73,8 +73,8 @@ test('server refusals become per-club outcomes', async () => {
   assert.equal(addToVoteRefusal(new TypeError('Failed to fetch')), 'failed');
 });
 
-test('undo deletes only my vote on that game in that club and month', async () => {
+test('undo deletes only my would_play vote on that game in that club and month', async () => {
   const { supabase, filters } = fakeSupabase({}, {});
   assert.deepEqual(await removeGameFromClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' }), { error: null });
-  assert.deepEqual(filters.votes, [['club_id', clubId], ['user_id', userId], ['game_id', 'tunic'], ['vote_month', '2026-12']]);
+  assert.deepEqual(filters.votes, [['club_id', clubId], ['user_id', userId], ['game_id', 'tunic'], ['vote_month', '2026-12'], ['choice', 'would_play']]);
 });

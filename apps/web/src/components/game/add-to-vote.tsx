@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { Ban, Check, CircleCheck, CircleSlash, Lock, TriangleAlert } from "lucide-react";
 import { addGameToClubVote, readAddToVoteTarget, removeGameFromClubVote } from "@clube-do-jogo/data";
 import {
@@ -18,6 +19,7 @@ import {
 import { useApp } from "@/components/app-provider";
 import { ClubMark } from "@/components/club/club-mark";
 import { useClub, type Club } from "@/components/club-context";
+import { clubSlugFromPath } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +31,7 @@ import { trackVote, voteBallot } from "@/lib/vote-ledger";
 
 export type VoteGame = { id: string; title: string };
 
-type Request = { game: VoteGame; open: boolean };
+type Request = { game: VoteGame; open: boolean; clubId: string | null };
 let request: Request | null = null;
 let generation = 0;
 const listeners = new Set<() => void>();
@@ -42,9 +44,9 @@ const subscribe = (callback: () => void) => {
   return () => void listeners.delete(callback);
 };
 const getRequest = () => request;
-const openAddToVote = (game: VoteGame) => {
+const openAddToVote = (game: VoteGame, clubId: string | null) => {
   generation += 1;
-  setRequest({ game, open: true });
+  setRequest({ game, open: true, clubId });
 };
 
 function readTarget(club: Club, game: VoteGame, userId: string) {
@@ -78,16 +80,18 @@ function removeFromClub(club: Club, game: VoteGame, userId: string, voteMonth: s
 export function useAddToVote() {
   const { user, isDemo, showError } = useApp();
   const { clubs } = useClub();
+  const slug = clubSlugFromPath(usePathname());
+  const clubId = clubs.find((club) => club.slug === slug)?.id ?? null;
   const { show } = useToast();
-  const latest = useRef({ user, isDemo, showError, clubs, show });
+  const latest = useRef({ user, isDemo, showError, clubs, clubId, show });
   useEffect(() => {
-    latest.current = { user, isDemo, showError, clubs, show };
+    latest.current = { user, isDemo, showError, clubs, clubId, show };
   });
   return useCallback(async (game: VoteGame) => {
-    const { user, isDemo, showError, clubs, show } = latest.current;
+    const { user, isDemo, showError, clubs, clubId, show } = latest.current;
     if (isDemo) return void show({ message: addToVoteLabels.demo });
     if (!user || !clubs.length) return void show({ message: addToVoteLabels.noClubs });
-    if (clubs.length > 1) return openAddToVote(game);
+    if (clubs.length > 1) return openAddToVote(game, clubId);
     const [club] = clubs;
     let target: AddToVoteTarget;
     try {
@@ -132,9 +136,9 @@ export function AddToVoteLayer() {
   return <AddToVoteSheet key={`${current.game.id}:${generation}`} request={current} />;
 }
 
-function AddToVoteSheet({ request: { game, open } }: { request: Request }) {
+function AddToVoteSheet({ request: { game, open, clubId } }: { request: Request }) {
   const { user } = useApp();
-  const { clubs, clubId } = useClub();
+  const { clubs } = useClub();
   const [rows, setRows] = useState<Record<string, Row>>(() => Object.fromEntries(clubs.map((club) => [club.id, { status: "loading" }])));
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [results, setResults] = useState<Record<string, AddToVoteOutcome> | null>(null);
@@ -183,7 +187,8 @@ function AddToVoteSheet({ request: { game, open } }: { request: Request }) {
         .filter((club) => chosen.has(club.id))
         .map(async (club): Promise<[string, AddToVoteOutcome]> => {
           const row = rows[club.id];
-          if (row?.status !== "ready" || !canAddToVote(row.target)) return [club.id, "blocked"];
+          if (row?.status !== "ready") return [club.id, "failed"];
+          if (!canAddToVote(row.target)) return [club.id, knownAddToVoteOutcome(addToVoteState(row.target)) ?? "blocked"];
           return [club.id, await addToClub(club, game, userId, row.target.voteMonth!)];
         }),
     );
@@ -192,7 +197,7 @@ function AddToVoteSheet({ request: { game, open } }: { request: Request }) {
   }
 
   const close = (next: boolean) => {
-    if (!next) setRequest({ game, open: false });
+    if (!next) setRequest({ game, open: false, clubId });
   };
 
   const footer = results ? (

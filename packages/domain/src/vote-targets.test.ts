@@ -82,7 +82,9 @@ test('server refusals become outcomes', () => {
   assert.equal(addToVoteOutcomeForError('votes_revealed'), 'blocked');
   assert.equal(addToVoteOutcomeForError('cycle_closed'), 'blocked');
   assert.equal(addToVoteOutcomeForError('42501'), 'blocked');
-  assert.equal(addToVoteOutcomeForError(undefined), 'blocked');
+  assert.equal(addToVoteOutcomeForError('PGRST301'), 'failed');
+  assert.equal(addToVoteOutcomeForError('57014'), 'failed');
+  assert.equal(addToVoteOutcomeForError(undefined), 'failed');
 });
 
 test('the current club starts selected when it can take the game', () => {

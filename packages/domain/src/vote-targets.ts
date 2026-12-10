@@ -67,7 +67,8 @@ export function knownAddToVoteOutcome(state: AddToVoteState): AddToVoteOutcome |
 export function addToVoteOutcomeForError(code: string | null | undefined): AddToVoteOutcome {
   if (code === '23505') return 'already';
   if (code === 'vote_limit_reached') return 'limit';
-  return 'blocked';
+  if (code === 'votes_revealed' || code === 'cycle_closed' || code === '42501') return 'blocked';
+  return 'failed';
 }
 
 export function initialAddToVoteSelection(
