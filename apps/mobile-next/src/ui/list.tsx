@@ -86,6 +86,7 @@ export interface ListRowProps {
   leading?: ReactNode;
   title: ReactNode;
   subtitle?: ReactNode;
+  subtitleLines?: number;
   trailing?: ReactNode;
   chevron?: boolean;
   destructive?: boolean;
@@ -95,7 +96,7 @@ export interface ListRowProps {
   className?: string;
 }
 
-export function ListRow({ leading, title, subtitle, trailing, chevron, destructive, selected, onPress, menu, className = '' }: ListRowProps) {
+export function ListRow({ leading, title, subtitle, subtitleLines = 1, trailing, chevron, destructive, selected, onPress, menu, className = '' }: ListRowProps) {
   const content = (
     <>
       {leading ? <View className="shrink-0 flex-row items-center">{leading}</View> : null}
@@ -104,7 +105,7 @@ export function ListRow({ leading, title, subtitle, trailing, chevron, destructi
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} className="mt-0.5 text-subhead text-label-2">
+          <Text numberOfLines={subtitleLines} className="mt-0.5 text-subhead text-label-2">
             {subtitle}
           </Text>
         ) : null}

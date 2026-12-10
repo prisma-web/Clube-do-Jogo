@@ -12,10 +12,11 @@ export interface TextFieldProps extends InputProps {
   trailing?: ReactNode;
   action?: ReactNode;
   className?: string;
+  inputClassName?: string;
   multiline?: boolean;
 }
 
-export function TextField({ label, hint, error, trailing, action, className = '', multiline, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, trailing, action, className = '', inputClassName = '', multiline, ...props }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const placeholder = useColor('label-3');
   const accent = useColor('accent');
@@ -48,7 +49,7 @@ export function TextField({ label, hint, error, trailing, action, className = ''
             setFocused(false);
             props.onBlur?.(e);
           }}
-          className={`ui-text bg-fill-3 text-body text-label ${multiline ? 'min-h-28 px-4 py-2.5' : `h-11 rounded-field pl-4 ${trailing ? 'pr-11' : 'pr-4'}`}`}
+          className={`ui-text bg-fill-3 text-body text-label ${multiline ? 'min-h-28 px-4 py-2.5' : `h-11 rounded-field pl-4 ${trailing ? 'pr-11' : 'pr-4'}`} ${inputClassName}`}
           style={[{ includeFontPadding: false }, ring, multiline ? { borderRadius: Math.min(field, 20) } : null]}
         />
         {trailing ? <View className="absolute bottom-0 right-1 top-0 flex-row items-center">{trailing}</View> : null}

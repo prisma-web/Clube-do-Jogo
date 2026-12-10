@@ -12,6 +12,9 @@ Expo SDK 58 app that replaces `apps/mobile`. Installs beside it as `com.clubedoj
 - Without `EXPO_PUBLIC_SUPABASE_URL`/`EXPO_PUBLIC_SUPABASE_ANON_KEY` the app runs in demo mode. Point a dev
   build only at a local Supabase stack, never at production.
 - `EXPO_PUBLIC_UNLOCK_ALL_THEMES=true` unlocks reward themes in dev builds, like the web's local flag.
+- Dev builds hide the dev menu's floating tools button (it covers the header's trailing button). Open the menu
+  with `m` in Metro or `adb shell input keyevent 82`; `EXPO_PUBLIC_DEV_TOOLS_BUTTON=true` brings the button back.
+- `.maestro/kit-menus.yaml` opens the kit's menus, a sheet menu and a select (`maestro test .maestro/kit-menus.yaml`).
 - Checks: `npm run typecheck:mobile-next`, `npm run mobile-next:doctor`, `npm run mobile-next:export`, `npm run lint`.
 
 ## Layout

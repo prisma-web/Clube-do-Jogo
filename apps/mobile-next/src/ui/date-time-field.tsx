@@ -80,6 +80,7 @@ export function DateTimeField({ label, value, onChange, hint, error, live, requi
             placeholder="--:--"
             maxLength={6}
             selectTextOnFocus
+            inputClassName="tabular text-center"
             value={time}
             onChangeText={(next) => {
               setTime(next);
