@@ -26,6 +26,7 @@ export const keys = {
   gotyCard: (s: Scope, year: number) => ['goty', ...scopeOf(s), 'card', year] as const,
   clubCards: (s: Scope) => ['clubs', ...scopeOf(s), 'cards'] as const,
   meetings: (s: Scope, clubId: string) => ['meetings', ...scopeOf(s), clubId] as const,
+  retrospectiveYear: (s: Scope, clubId: string, year: number) => ['retrospective', ...scopeOf(s), clubId, year] as const,
   notifications: (s: Scope) => ['notifications', ...scopeOf(s)] as const,
   notificationList: (s: Scope) => ['notifications', ...scopeOf(s), 'list'] as const,
   notificationSummary: (s: Scope) => ['notifications', ...scopeOf(s), 'summary'] as const,
