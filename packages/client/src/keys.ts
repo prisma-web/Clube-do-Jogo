@@ -2,6 +2,9 @@ import type { ClientSession } from './session';
 import { scopeOf } from './session';
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
+type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
+
+const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), s.dataClient.clubId ?? 'none'] as const;
 
 export const keys = {
   diary: (s: Scope) => ['diary', ...scopeOf(s)] as const,
@@ -17,6 +20,17 @@ export const keys = {
   gameClubs: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'game-clubs', gameId] as const,
   mugshots: (s: Scope, gameId: string) => ['mugshots', ...scopeOf(s), gameId] as const,
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
+  club: (s: ClubScope) => clubOf(s),
+  cycles: (s: ClubScope) => [...clubOf(s), 'cycles'] as const,
+  ranking: (s: ClubScope, month: string, historical: boolean) => [...clubOf(s), 'ranking', month, historical] as const,
+  voteLimit: (s: ClubScope) => [...clubOf(s), 'vote-limit'] as const,
+  votePrivacy: (s: ClubScope) => [...clubOf(s), 'vote-privacy'] as const,
+  voteParticipation: (s: ClubScope) => [...clubOf(s), 'vote-participation'] as const,
+  classProgress: (s: ClubScope, gameId: string, month: string, historical: boolean) => [...clubOf(s), 'class-progress', gameId, month, historical] as const,
+  monthClosing: (s: ClubScope, month: string) => [...clubOf(s), 'month-closing', month] as const,
+  thread: (s: ClubScope, kind: string, threadId: string) => [...clubOf(s), 'thread', kind, threadId] as const,
+  members: (s: ClubScope, manager: boolean) => [...clubOf(s), 'members', manager] as const,
+  clubPicture: (s: Scope, clubId: string, version: string) => ['club-picture', ...scopeOf(s), clubId, version] as const,
   notificationBadges: (s: Scope) => ['notifications', ...scopeOf(s), 'badges'] as const,
   clubAppearance: (s: Scope, clubIds: readonly string[]) => ['club-appearance', ...scopeOf(s), clubIds.join(',')] as const,
   clubSettings: (s: Scope, clubId: string) => ['club-settings', ...scopeOf(s), clubId] as const,

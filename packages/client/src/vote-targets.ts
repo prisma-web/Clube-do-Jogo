@@ -15,13 +15,11 @@ import {
   addToVoteToast,
   canAddToVote,
   knownAddToVoteOutcome,
-  voteFailed,
-  voteSaved,
-  voteStarted,
+  trackVote,
+  voteBallot,
   type AddToVoteOutcome,
   type AddToVoteTarget,
-  type VoteChoice,
-  type VoteLedger,
+  type VoteLedgerStore,
   type VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
@@ -37,38 +35,12 @@ export interface VoteClub {
   name: string;
 }
 
-export interface VoteLedgerStore {
-  update(ballot: string, change: (ledger: VoteLedger) => VoteLedger): void;
-}
-
 export type ApiRequest = (path: string, init?: RequestInit) => Promise<Response>;
 
 export interface AddToVoteDeps {
   clientFor: (clubId: string) => DataSupabaseClient | null;
   ledger: VoteLedgerStore;
   request: ApiRequest;
-}
-
-export function voteBallot(clubId: string | null | undefined, userId: string | null | undefined, voteMonth: string) {
-  return `${clubId ?? 'none'}:${userId ?? 'anonymous'}:${voteMonth}`;
-}
-
-export async function trackVote<T extends { error: unknown }>(
-  ledger: VoteLedgerStore,
-  ballot: string,
-  gameId: string,
-  choice: VoteChoice | null,
-  save: () => PromiseLike<T>,
-): Promise<T> {
-  ledger.update(ballot, (current) => voteStarted(current, gameId, choice));
-  try {
-    const result = await save();
-    ledger.update(ballot, (current) => (result.error ? voteFailed(current, gameId) : voteSaved(current, gameId, choice)));
-    return result;
-  } catch (error) {
-    ledger.update(ballot, (current) => voteFailed(current, gameId));
-    throw error;
-  }
 }
 
 export function sendVoteSideEffects(request: ApiRequest, effects: readonly VoteSideEffect[]) {

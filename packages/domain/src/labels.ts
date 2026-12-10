@@ -960,6 +960,12 @@ export const clubRoleLabels: Readonly<Record<ClubMemberRole, string>> = {
   member: 'Membro',
 };
 
+export const clubMemberRoleTags: Readonly<Record<ClubMemberRole, string | null>> = {
+  owner: 'Dono',
+  admin: 'Admin',
+  member: null,
+};
+
 export const clubAuditActionLabels: Readonly<Record<string, string>> = {
   'member.admin': 'Membro promovido a administrador',
   'member.member': 'Administrador voltou a ser membro',

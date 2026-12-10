@@ -68,10 +68,20 @@ export function quickDeckDecision(input: {
 
 export type QuickDeckEntrance = 'waiting' | 'dealing' | 'dealt';
 
+export interface QuickDeckFlight {
+  readonly gameId: string;
+  readonly choice: VoteChoice;
+}
+
+export interface QuickDeckLearnedLimit {
+  readonly roundKey: string;
+  readonly limit: number;
+}
+
 export interface QuickDeckState {
   readonly held: string | null;
-  readonly outgoing: { readonly gameId: string; readonly choice: VoteChoice } | null;
-  readonly learnedLimit: number | null;
+  readonly outgoing: readonly QuickDeckFlight[];
+  readonly learnedLimit: QuickDeckLearnedLimit | null;
   readonly away: boolean;
   readonly resume: string | null;
   readonly entrance: QuickDeckEntrance;
@@ -89,7 +99,7 @@ export type QuickDeckEvent =
   | { type: 'confirmReason'; gameId: string; reason: VoteReason; reasonText?: string }
   | { type: 'dismissReason' }
   | { type: 'gone'; gameId: string }
-  | { type: 'failed'; limit: number | null }
+  | { type: 'limitReached'; roundKey: string; cap: number | null; usedBefore: number }
   | { type: 'open'; gameId: string }
   | { type: 'return' }
   | { type: 'shown' }
@@ -97,6 +107,7 @@ export type QuickDeckEvent =
   | { type: 'closed' };
 
 export interface QuickDeckContext {
+  roundKey: string;
   topId: string | null;
   wouldPlayUsed: number;
   voteLimit: number | null;
@@ -112,7 +123,7 @@ export interface QuickDeckStep {
 
 export const initialQuickDeckState: QuickDeckState = {
   held: null,
-  outgoing: null,
+  outgoing: [],
   learnedLimit: null,
   away: false,
   resume: null,
@@ -120,22 +131,37 @@ export const initialQuickDeckState: QuickDeckState = {
 };
 
 export function quickDeckBusy(state: QuickDeckState): boolean {
-  return state.held !== null || state.outgoing !== null;
+  return state.held !== null || state.outgoing.length > 0;
 }
 
 export function quickDeckIdle(state: QuickDeckState): boolean {
-  return !quickDeckBusy(state) && state.entrance !== 'dealing' && !state.away;
+  return state.held === null && state.entrance !== 'dealing' && !state.away;
+}
+
+export function quickDeckFlying(state: QuickDeckState, gameId: string): boolean {
+  return state.outgoing.some(flight => flight.gameId === gameId);
 }
 
 export function quickDeckOrderPin(state: QuickDeckState): string | null {
   return state.held ?? state.resume;
 }
 
-export function quickDeckStateBlocked(state: QuickDeckState, context: Pick<QuickDeckContext, 'wouldPlayUsed' | 'voteLimit'>): boolean {
-  return quickDeckWouldPlayBlocked(context.wouldPlayUsed, context.voteLimit, state.learnedLimit);
+export function quickDeckLearnedLimit(state: QuickDeckState, roundKey: string): number | null {
+  return state.learnedLimit?.roundKey === roundKey ? state.learnedLimit.limit : null;
+}
+
+export function quickDeckStateBlocked(
+  state: QuickDeckState,
+  context: Pick<QuickDeckContext, 'roundKey' | 'wouldPlayUsed' | 'voteLimit'>,
+): boolean {
+  return quickDeckWouldPlayBlocked(context.wouldPlayUsed, context.voteLimit, quickDeckLearnedLimit(state, context.roundKey));
 }
 
 const still = (state: QuickDeckState): QuickDeckStep => ({ state, vote: null, askReason: null, blocked: false, open: null });
+
+function sendOff(state: QuickDeckState, flight: QuickDeckFlight): QuickDeckState {
+  return { ...state, held: null, outgoing: [...state.outgoing, flight] };
+}
 
 export function quickDeckStep(state: QuickDeckState, event: QuickDeckEvent, context: QuickDeckContext): QuickDeckStep {
   switch (event.type) {
@@ -144,29 +170,35 @@ export function quickDeckStep(state: QuickDeckState, event: QuickDeckEvent, cont
         choice: event.choice,
         gameId: event.gameId,
         topId: context.topId,
-        idle: quickDeckIdle(state),
+        idle: quickDeckIdle(state) && !quickDeckFlying(state, event.gameId),
         wouldPlayBlocked: quickDeckStateBlocked(state, context),
       });
       if (decision === 'ignore') return still(state);
       if (decision === 'hold') return { ...still({ ...state, held: event.gameId }), askReason: event.gameId };
       if (decision === 'refuse') return { ...still(state), blocked: true };
       return {
-        ...still({ ...state, outgoing: { gameId: event.gameId, choice: event.choice } }),
+        ...still(sendOff(state, { gameId: event.gameId, choice: event.choice })),
         vote: { gameId: event.gameId, choice: event.choice },
       };
     }
     case 'confirmReason': {
-      if (state.held !== event.gameId || state.outgoing) return still(state);
+      if (state.held !== event.gameId || quickDeckFlying(state, event.gameId)) return still(state);
       const vote: QuickDeckVote = { gameId: event.gameId, choice: 'would_not_play', reason: event.reason };
       if (event.reasonText) vote.reasonText = event.reasonText;
-      return { ...still({ ...state, held: null, outgoing: { gameId: event.gameId, choice: 'would_not_play' } }), vote };
+      return { ...still(sendOff(state, { gameId: event.gameId, choice: 'would_not_play' })), vote };
     }
     case 'dismissReason':
       return state.held === null ? still(state) : still({ ...state, held: null });
     case 'gone':
-      return state.outgoing?.gameId === event.gameId ? still({ ...state, outgoing: null }) : still(state);
-    case 'failed':
-      return event.limit === null || event.limit === state.learnedLimit ? still(state) : still({ ...state, learnedLimit: event.limit });
+      return quickDeckFlying(state, event.gameId)
+        ? still({ ...state, outgoing: state.outgoing.filter(flight => flight.gameId !== event.gameId) })
+        : still(state);
+    case 'limitReached': {
+      const limit = learnedVoteLimit(event.cap, event.usedBefore);
+      const known = state.learnedLimit;
+      if (known?.roundKey === event.roundKey && known.limit === limit) return still(state);
+      return still({ ...state, learnedLimit: { roundKey: event.roundKey, limit } });
+    }
     case 'open':
       if (!quickDeckIdle(state) || event.gameId !== context.topId) return still(state);
       return { ...still({ ...state, away: true, resume: event.gameId }), open: event.gameId };
@@ -176,8 +208,11 @@ export function quickDeckStep(state: QuickDeckState, event: QuickDeckEvent, cont
       return state.entrance === 'waiting' ? still({ ...state, entrance: 'dealing' }) : still(state);
     case 'dealt':
       return state.entrance === 'dealing' ? still({ ...state, entrance: 'dealt' }) : still(state);
-    case 'closed':
-      return state.entrance === 'waiting' ? still(state) : still({ ...state, entrance: 'waiting' });
+    case 'closed': {
+      const fresh = { ...initialQuickDeckState, learnedLimit: state.learnedLimit };
+      const same = state.entrance === 'waiting' && !quickDeckBusy(state) && !state.away && state.resume === null;
+      return still(same ? state : fresh);
+    }
   }
 }
 

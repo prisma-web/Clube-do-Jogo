@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RankingItem } from './types';
-import { emptyVoteLedger, quickDeckCards, voteFailed, voteLedgerExcludes, voteSaved, voteStarted, type VoteLedger } from './vote-ledger';
+import { createVoteLedgerStore, emptyVoteLedger, quickDeckCards, trackVote, voteBallot, voteFailed, voteLedgerExcludes, voteSaved, voteStarted, type VoteLedger } from './vote-ledger';
 
 function item(id: string, addedAt: string, votedByMe = false): Pick<RankingItem, 'votedByMe' | 'addedAt' | 'game'> {
   return { votedByMe, addedAt, game: { id, title: id } as RankingItem['game'] };
@@ -67,4 +67,21 @@ test('the deck skips reviewed games and keeps the held card first', () => {
 
 test('games the server already counts as voted never enter the deck', () => {
   assert.deepEqual(quickDeckCards([item('x', '2026-12-04', true), ...stale], emptyVoteLedger).map(card => card.game.id), ['a', 'b', 'c']);
+});
+
+test('a tracked vote stays out of the deck while saving and comes back when the server refuses it', async () => {
+  const store = createVoteLedgerStore();
+  const ballot = voteBallot('club', 'me', '2027-02');
+  assert.equal(ballot, 'club:me:2027-02');
+  assert.equal(voteBallot(null, null, '2027-02'), 'none:anonymous:2027-02');
+  let release: (value: { error: unknown }) => void = () => undefined;
+  const saving = trackVote(store, ballot, 'a', 'would_play', () => new Promise(resolve => { release = resolve; }));
+  assert.ok(voteLedgerExcludes(store.get(ballot), 'a'));
+  release({ error: 'refused' });
+  await saving;
+  assert.equal(store.get(ballot).size, 0);
+  await trackVote(store, ballot, 'b', 'neutral', async () => ({ error: null }));
+  assert.ok(voteLedgerExcludes(store.get(ballot), 'b'));
+  await assert.rejects(trackVote(store, ballot, 'c', 'neutral', async () => { throw new Error('offline'); }));
+  assert.ok(!voteLedgerExcludes(store.get(ballot), 'c'));
 });

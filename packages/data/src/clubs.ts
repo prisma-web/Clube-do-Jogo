@@ -1,4 +1,4 @@
-import type { ClubCardSummary, ClubMeetingSummary } from '@clube-do-jogo/domain';
+import { normalizeAvatarCrop, type AvatarCrop, type ClubCardSummary, type ClubMeetingSummary } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient } from './supabase';
 import { DataError, withDataErrors } from './errors';
 
@@ -10,6 +10,13 @@ export interface ClubMembership {
   slug: string;
   role: ClubRole;
   joinedAt: string;
+  art?: number | null;
+  pictureVersion?: string | null;
+}
+
+export interface ClubPicture {
+  url: string;
+  crop: AvatarCrop | null;
 }
 
 function isClubRole(value: unknown): value is ClubRole {
@@ -28,7 +35,17 @@ function membershipFromRow(value: unknown): ClubMembership | null {
   const { id, name, slug } = club as Record<string, unknown>;
   if (typeof id !== 'string' || typeof name !== 'string' || typeof slug !== 'string') return null;
   if (!isClubRole(row.role) || typeof row.joined_at !== 'string') return null;
-  return { id, name, slug, role: row.role, joinedAt: row.joined_at };
+  const settings = (club as Record<string, unknown>).club_settings;
+  const own = (Array.isArray(settings) ? settings[0] : settings) as { art?: unknown; picture_updated_at?: unknown } | null | undefined;
+  return {
+    id,
+    name,
+    slug,
+    role: row.role,
+    joinedAt: row.joined_at,
+    art: typeof own?.art === 'number' ? own.art : null,
+    pictureVersion: typeof own?.picture_updated_at === 'string' ? own.picture_updated_at : null,
+  };
 }
 
 export const LEGACY_CLUB_ID = '00000000-0000-4000-8000-000000000001';
@@ -68,13 +85,20 @@ export async function readClubMemberships(supabase: DataSupabaseClient | null, u
   return withDataErrors('ler clubes', 'Não foi possível carregar seus clubes.', async () => {
     const { data, error } = await supabase
       .from('club_memberships')
-      .select('role, joined_at, clubs!inner(id, name, slug, archived_at)')
+      .select('role, joined_at, clubs!inner(id, name, slug, archived_at, club_settings(art, picture_updated_at))')
       .eq('user_id', userId)
       .eq('status', 'active')
       .is('clubs.archived_at', null);
     if (error) throw error;
     return sortMemberships((data || []).map(membershipFromRow).filter((row): row is ClubMembership => Boolean(row)));
   });
+}
+
+export async function readClubPicture(supabase: DataSupabaseClient, clubId: string): Promise<ClubPicture | null> {
+  const { data, error } = await supabase.from('club_pictures').select('image_url, image_data_url, crop').eq('club_id', clubId).maybeSingle();
+  if (error) throw error;
+  const url = data?.image_url || data?.image_data_url;
+  return url ? { url, crop: data?.crop ? normalizeAvatarCrop(data.crop as Partial<AvatarCrop>) : null } : null;
 }
 
 export function chooseActiveClub(memberships: readonly ClubMembership[], storedClubId: string | null | undefined): ClubMembership | null {

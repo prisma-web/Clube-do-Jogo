@@ -81,6 +81,44 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   done: 'Realizado',
 };
 
+export const MEETING_CHANGED_LABEL = 'Alterado';
+
+export const nextMeetingCardLabels = {
+  title: 'Próximo encontro',
+  all: 'Todos',
+  loadFailed: 'Não foi possível carregar',
+  none: 'Nenhum encontro marcado',
+  noneAdmin: 'Crie um e deixe o clube votar nas datas.',
+  noneMember: 'Proponha um: os admins aprovam e o clube vota.',
+  create: 'Novo encontro',
+  propose: 'Propor encontro',
+  dateUnknown: 'Data a definir',
+} as const;
+
+export const MEETING_TABS = [
+  { value: 'detalhes', label: 'Encontro' },
+  { value: 'conversa', label: 'Conversa' },
+] as const;
+
+export type MeetingTab = (typeof MEETING_TABS)[number]['value'];
+
+export const MEETING_TAB_VALUES: readonly MeetingTab[] = MEETING_TABS.map(tab => tab.value);
+
+export function meetingTabOf(value: string | null | undefined): MeetingTab {
+  return value === 'conversa' ? 'conversa' : 'detalhes';
+}
+
+export const meetingConversationLabels = {
+  sections: 'Seções do encontro',
+  empty: 'Combine os detalhes do encontro por aqui.',
+  placeholder: 'Mensagem sobre o encontro',
+} as const;
+
+export function nextMeetingPrompt(meeting: Pick<ClubMeetingSummary, 'option_count' | 'my_vote_count'>): { message: string; action: string } {
+  if (!meeting.option_count) return { message: 'Ainda sem sugestões de data.', action: 'Sugerir' };
+  return { message: meeting.my_vote_count ? 'Você já marcou o que pode.' : 'Marque o que você pode.', action: 'Votar' };
+}
+
 export const RSVP_LABELS: Record<RsvpStatus, string> = {
   going: 'Vou',
   maybe: 'Talvez',

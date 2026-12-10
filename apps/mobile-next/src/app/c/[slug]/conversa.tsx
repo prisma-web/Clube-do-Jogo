@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { ConversationPage } from '@/areas/club/ConversationPage';
 
-export default function CSlugConversaRoute() {
-  return <Placeholder title="Conversa" />;
+export default function ConversaRoute() {
+  return <ConversationPage />;
 }

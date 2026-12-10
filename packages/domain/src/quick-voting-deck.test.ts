@@ -33,7 +33,9 @@ import {
   type QuickVotingStore,
 } from './quick-voting-deck';
 
-type Move = [QuickDeckEvent, string | null, number?, number?];
+type Move = [QuickDeckEvent, string | null, number?, number?, string?];
+
+const ROUND = quickDeckRoundKey('club', '2027-01');
 
 function run(moves: Move[], start: QuickDeckState = initialQuickDeckState) {
   let state = start;
@@ -41,8 +43,8 @@ function run(moves: Move[], start: QuickDeckState = initialQuickDeckState) {
   const asked: string[] = [];
   const opened: string[] = [];
   let blocked = 0;
-  for (const [event, topId, wouldPlayUsed = 0, voteLimit = null] of moves) {
-    const step = quickDeckStep(state, event, { topId, wouldPlayUsed, voteLimit });
+  for (const [event, topId, wouldPlayUsed = 0, voteLimit = null, roundKey = ROUND] of moves) {
+    const step = quickDeckStep(state, event, { roundKey, topId, wouldPlayUsed, voteLimit });
     state = step.state;
     if (step.vote) votes.push(step.vote);
     if (step.askReason) asked.push(step.askReason);
@@ -114,7 +116,7 @@ test('confirming the reason votes would_not_play with the reason and sends the c
     [{ type: 'confirmReason', gameId: 'a', reason: 'other', reasonText: 'Não curto o gênero' }, 'a'],
   ]);
   assert.deepEqual(votes, [{ gameId: 'a', choice: 'would_not_play', reason: 'other', reasonText: 'Não curto o gênero' }]);
-  assert.deepEqual(state, { ...initialQuickDeckState, outgoing: { gameId: 'a', choice: 'would_not_play' } });
+  assert.deepEqual(state, { ...initialQuickDeckState, outgoing: [{ gameId: 'a', choice: 'would_not_play' }] });
 });
 
 test('undoing the reason sheet saves nothing and frees the card', () => {
@@ -126,23 +128,37 @@ test('undoing the reason sheet saves nothing and frees the card', () => {
   assert.equal(quickDeckBusy(state), false);
 });
 
-test('a second confirm, or a choice while the card flies, does not vote again', () => {
+test('a second confirm, or a second choice on the card that is flying away, does not vote again', () => {
   const { votes } = run([
     [{ type: 'choose', gameId: 'a', choice: 'would_not_play' }, 'a'],
     [{ type: 'confirmReason', gameId: 'a', reason: 'too_long' }, 'a'],
     [{ type: 'confirmReason', gameId: 'a', reason: 'too_long' }, 'b'],
-    [{ type: 'choose', gameId: 'b', choice: 'would_play' }, 'b'],
+    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a'],
   ]);
   assert.equal(votes.length, 1);
 });
 
+test('the next card can be voted while the previous one is still flying, like on the web', () => {
+  const { state, votes } = run([
+    [{ type: 'choose', gameId: 'a', choice: 'neutral' }, 'a'],
+    [{ type: 'choose', gameId: 'b', choice: 'would_play' }, 'b'],
+    [{ type: 'choose', gameId: 'c', choice: 'would_not_play' }, 'c'],
+  ]);
+  assert.deepEqual(votes, [{ gameId: 'a', choice: 'neutral' }, { gameId: 'b', choice: 'would_play' }]);
+  assert.equal(state.held, 'c');
+  assert.deepEqual(state.outgoing.map(flight => flight.gameId), ['a', 'b']);
+  const landed = run([[{ type: 'gone', gameId: 'a' }, 'c']], state).state;
+  assert.deepEqual(landed.outgoing.map(flight => flight.gameId), ['b']);
+});
+
 test('after the card is gone the next card can be voted', () => {
-  const { votes } = run([
+  const { state, votes } = run([
     [{ type: 'choose', gameId: 'a', choice: 'neutral' }, 'a'],
     [{ type: 'gone', gameId: 'a' }, 'b'],
     [{ type: 'choose', gameId: 'b', choice: 'would_play' }, 'b'],
   ]);
   assert.deepEqual(votes, [{ gameId: 'a', choice: 'neutral' }, { gameId: 'b', choice: 'would_play' }]);
+  assert.deepEqual(state.outgoing, [{ gameId: 'b', choice: 'would_play' }]);
 });
 
 test('the known club limit blocks Jogaria before any server refusal', () => {
@@ -157,26 +173,47 @@ test('the known club limit blocks Jogaria before any server refusal', () => {
 test('a server refusal teaches the deck a lower limit than the one it knew', () => {
   const { state, blocked, votes } = run([
     [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 2, 5],
-    [{ type: 'failed', limit: 2 }, 'a', 2, 5],
-    [{ type: 'gone', gameId: 'a' }, 'a', 2, 5],
-    [{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 2, 5],
+    [{ type: 'limitReached', roundKey: ROUND, cap: 2, usedBefore: 2 }, 'a', 2, 5],
+    [{ type: 'gone', gameId: 'a' }, 'b', 2, 5],
+    [{ type: 'choose', gameId: 'b', choice: 'would_play' }, 'b', 2, 5],
   ]);
-  assert.equal(state.learnedLimit, 2);
+  assert.deepEqual(state.learnedLimit, { roundKey: ROUND, limit: 2 });
   assert.equal(blocked, 1);
   assert.equal(votes.length, 1);
-  assert.equal(quickDeckStateBlocked(state, { wouldPlayUsed: 1, voteLimit: 5 }), false);
+  assert.equal(quickDeckStateBlocked(state, { roundKey: ROUND, wouldPlayUsed: 1, voteLimit: 5 }), false);
+});
+
+test('a refusal without a cap still stops Jogaria at the votes already used, at least one', () => {
+  const used = run([[{ type: 'limitReached', roundKey: ROUND, cap: null, usedBefore: 3 }, 'a', 3, null]]).state;
+  assert.deepEqual(used.learnedLimit, { roundKey: ROUND, limit: 3 });
+  assert.equal(quickDeckStateBlocked(used, { roundKey: ROUND, wouldPlayUsed: 3, voteLimit: null }), true);
+  const none = run([[{ type: 'limitReached', roundKey: ROUND, cap: null, usedBefore: 0 }, 'a', 0, null]]).state;
+  assert.deepEqual(none.learnedLimit, { roundKey: ROUND, limit: 1 });
+  const { blocked } = run([[{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 3, null]], used);
+  assert.equal(blocked, 1);
+});
+
+test('a limit learned in one club and month does not block another', () => {
+  const other = quickDeckRoundKey('other-club', '2027-01');
+  const nextMonth = quickDeckRoundKey('club', '2027-02');
+  const learned = run([[{ type: 'limitReached', roundKey: ROUND, cap: 1, usedBefore: 1 }, 'a', 1, null]]).state;
+  assert.equal(quickDeckStateBlocked(learned, { roundKey: ROUND, wouldPlayUsed: 1, voteLimit: null }), true);
+  assert.equal(quickDeckStateBlocked(learned, { roundKey: other, wouldPlayUsed: 1, voteLimit: null }), false);
+  assert.equal(quickDeckStateBlocked(learned, { roundKey: nextMonth, wouldPlayUsed: 1, voteLimit: null }), false);
+  const { votes } = run([[{ type: 'choose', gameId: 'a', choice: 'would_play' }, 'a', 1, null, other]], learned);
+  assert.equal(votes.length, 1);
 });
 
 test('a learned limit above the known one keeps the known one', () => {
-  const learned = quickDeckStep(initialQuickDeckState, { type: 'failed', limit: 6 }, { topId: 'a', wouldPlayUsed: 6, voteLimit: 3 }).state;
-  assert.equal(quickDeckStateBlocked(learned, { wouldPlayUsed: 3, voteLimit: 3 }), true);
-  assert.equal(quickDeckStateBlocked(learned, { wouldPlayUsed: 2, voteLimit: 3 }), false);
+  const learned = quickDeckStep(initialQuickDeckState, { type: 'limitReached', roundKey: ROUND, cap: 6, usedBefore: 6 }, { roundKey: ROUND, topId: 'a', wouldPlayUsed: 6, voteLimit: 3 }).state;
+  assert.equal(quickDeckStateBlocked(learned, { roundKey: ROUND, wouldPlayUsed: 3, voteLimit: 3 }), true);
+  assert.equal(quickDeckStateBlocked(learned, { roundKey: ROUND, wouldPlayUsed: 2, voteLimit: 3 }), false);
 });
 
-test('another failure (or the same limit again) leaves the state as it was', () => {
-  assert.equal(quickDeckStep(initialQuickDeckState, { type: 'failed', limit: null }, { topId: 'a', wouldPlayUsed: 10, voteLimit: null }).state, initialQuickDeckState);
-  const learned = quickDeckStep(initialQuickDeckState, { type: 'failed', limit: 3 }, { topId: 'a', wouldPlayUsed: 3, voteLimit: null }).state;
-  assert.equal(quickDeckStep(learned, { type: 'failed', limit: 3 }, { topId: 'a', wouldPlayUsed: 3, voteLimit: null }).state, learned);
+test('learning the same limit again leaves the state as it was', () => {
+  const context = { roundKey: ROUND, topId: 'a', wouldPlayUsed: 3, voteLimit: null };
+  const learned = quickDeckStep(initialQuickDeckState, { type: 'limitReached', roundKey: ROUND, cap: 3, usedBefore: 3 }, context).state;
+  assert.equal(quickDeckStep(learned, { type: 'limitReached', roundKey: ROUND, cap: 3, usedBefore: 3 }, context).state, learned);
 });
 
 test('a gesture released on a card that is no longer on top is ignored', () => {
@@ -218,6 +255,13 @@ test('nothing is voted or opened while the deal animation runs', () => {
 test('closing resets the entrance so the next opening deals again', () => {
   const { state } = run([[{ type: 'shown' }, 'a'], [{ type: 'dealt' }, 'a'], [{ type: 'closed' }, null]]);
   assert.equal(state.entrance, 'waiting');
+  const busy = run([
+    [{ type: 'limitReached', roundKey: ROUND, cap: 2, usedBefore: 2 }, 'a'],
+    [{ type: 'choose', gameId: 'a', choice: 'neutral' }, 'a'],
+    [{ type: 'choose', gameId: 'b', choice: 'would_not_play' }, 'b'],
+    [{ type: 'closed' }, null],
+  ]).state;
+  assert.deepEqual(busy, { ...initialQuickDeckState, learnedLimit: { roundKey: ROUND, limit: 2 } });
   assert.equal(run([[{ type: 'closed' }, null]]).state, initialQuickDeckState);
   assert.equal(run([[{ type: 'dealt' }, null]]).state, initialQuickDeckState);
 });

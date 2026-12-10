@@ -8,7 +8,8 @@ import {
   type VoteSideEffect,
   voteSideEffects,
 } from '@clube-do-jogo/domain';
-import type { ApiRequestBody } from './api-contracts';
+import { apiRoutes, type ApiRequestBody } from './api-contracts';
+import type { ApiTransport } from './api';
 import { voteRow } from './client';
 import { readClubVoteLimit } from './vote-limit';
 import { describeServerError } from './errors';
@@ -31,6 +32,25 @@ export function voteSideEffectRequest(effect: VoteSideEffect): VoteSideEffectReq
   }
   const { clubId, voteMonth, gameId } = effect;
   return { route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId } };
+}
+
+export function sendVoteSideEffects(transport: ApiTransport, effects: readonly VoteSideEffect[]): void {
+  for (const effect of effects) {
+    const { route, body } = voteSideEffectRequest(effect);
+    void transport.request(apiRoutes[route].path, {
+      method: apiRoutes[route].method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+  }
+}
+
+export function sendQuickVotingPresence(transport: ApiTransport, body: { clubId: string; voteMonth: string; action: 'opened' | 'closed' }): void {
+  void transport.request(apiRoutes.pushVotingThreshold.path, {
+    method: apiRoutes.pushVotingThreshold.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body satisfies ApiRequestBody<'pushVotingThreshold'>),
+  }).catch(() => undefined);
 }
 
 export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: AddToVoteScope): Promise<AddToVoteTarget> {

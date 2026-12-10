@@ -1,7 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
-import { formatMonth, formatShortDate } from "@clube-do-jogo/domain";
-import type { ClubCycle } from "./types";
+
+export { formatCycle } from "@clube-do-jogo/domain";
 
 export {
   formatDate,
@@ -37,15 +37,6 @@ const twMerge = extendTailwindMerge({
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
-}
-
-export function formatCycle(cycles: readonly ClubCycle[], key: string) {
-  const ordered = [...cycles].sort((a, b) => a.month.localeCompare(b.month));
-  const index = ordered.findIndex((c) => c.month === key);
-  const cycle = ordered[index];
-  return cycle?.id
-    ? `Ciclo ${index + 1}${cycle.started_at ? ` · ${formatShortDate(cycle.started_at)}` : ""}`
-    : formatMonth(key);
 }
 
 export function youtubeEmbedUrl(url?: string | null) {

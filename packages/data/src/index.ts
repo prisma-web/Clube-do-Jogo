@@ -6,6 +6,8 @@ export * from './admin';
 export * from './client';
 export * from './club-scope';
 export * from './clubs';
+export * from './club-members';
+export * from './threads';
 export * from './club-rpc';
 export * from './club-admin';
 export * from './invites';

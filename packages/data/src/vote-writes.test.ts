@@ -19,7 +19,7 @@ interface RecordedRequest {
 
 type Reply = { status: number; body?: unknown };
 
-function recordingSupabase(reply: Reply = { status: 201 }) {
+function recordingSupabase(reply: Reply = { status: 201 }, scoped = true) {
   const requests: RecordedRequest[] = [];
   const network: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -30,7 +30,7 @@ function recordingSupabase(reply: Reply = { status: 201 }) {
   };
   const supabase: DataSupabaseClient = createClient<Database>('https://project.supabase.co', 'anon-key', {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { fetch: scopedFetch(clubId, network) },
+    global: { fetch: scoped ? scopedFetch(clubId, network) : network },
   });
   return { supabase, requests };
 }
@@ -79,6 +79,18 @@ test('saving a vote sends the same upsert as the web did inline: one row per clu
   assert.deepEqual(filters(sent.url), filters(legacy.requests[0].url));
   assert.equal(sent.url.searchParams.get('on_conflict'), 'club_id,user_id,game_id,vote_month');
   assert.deepEqual(sent.body, legacy.requests[0].body);
+});
+
+test('vote writes carry the club themselves, even on a client that does not add it', async () => {
+  const { supabase, requests } = recordingSupabase({ status: 201 }, false);
+  const data = new DataClient({ supabase, clubId });
+  await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'would_play' });
+  await data.removeVote({ userId, gameId: 'hades', voteMonth });
+  const [saved, removed] = requests;
+  assert.equal((saved.body as { club_id?: string }).club_id, clubId);
+  assert.equal(saved.url.searchParams.get('on_conflict'), 'club_id,user_id,game_id,vote_month');
+  assert.equal(removed.method, 'DELETE');
+  assert.equal(removed.url.searchParams.get('club_id'), `eq.${clubId}`);
 });
 
 test('Jogaria and Neutro never carry a reason', async () => {

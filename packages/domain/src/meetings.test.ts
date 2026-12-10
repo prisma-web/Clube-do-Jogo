@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged,
-  isMeetingOpen, leadingMeetingOption, meetingActions, meetingCreatedMessage, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
-  meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
+  isMeetingOpen, leadingMeetingOption, meetingActions, meetingCreatedMessage, meetingTabOf, MEETING_TAB_VALUES, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
+  meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
   rsvpReasonSuggested, showsAttendance, sortMeetingOptions, splitMeetings, withDetailRsvp, withOptionVote, withSummaryRsvp,
   type ClubMeetingDetail, type ClubMeetingSummary, type MeetingStatus,
 } from './meetings';
@@ -213,4 +213,17 @@ test('next meeting prefers a scheduled one still on, then planning, then propose
   assert.equal(nextMeeting([past, proposed, planning], now)?.id, 'planning');
   assert.equal(nextMeeting([past, proposed], now)?.id, 'proposed');
   assert.equal(nextMeeting([past], now), null);
+});
+
+test('the next-meeting card asks for dates first, then for a vote, then thanks', () => {
+  assert.deepEqual(nextMeetingPrompt({ option_count: 0, my_vote_count: 0 }), { message: 'Ainda sem sugestões de data.', action: 'Sugerir' });
+  assert.deepEqual(nextMeetingPrompt({ option_count: 3, my_vote_count: 0 }), { message: 'Marque o que você pode.', action: 'Votar' });
+  assert.deepEqual(nextMeetingPrompt({ option_count: 3, my_vote_count: 2 }), { message: 'Você já marcou o que pode.', action: 'Votar' });
+});
+
+test('the meeting page opens on its details unless the conversation is asked for', () => {
+  assert.deepEqual(MEETING_TAB_VALUES, ['detalhes', 'conversa']);
+  assert.equal(meetingTabOf('conversa'), 'conversa');
+  assert.equal(meetingTabOf(null), 'detalhes');
+  assert.equal(meetingTabOf('outra'), 'detalhes');
 });

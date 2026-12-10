@@ -19,6 +19,11 @@ import {
   shiftMonth,
   transitionProgress,
   voteChoices,
+  type MessageSpoiler,
+  type ThreadKind,
+  type ThreadMessage,
+  type ThreadMessagesPage,
+  type ThreadNotificationLevel,
 } from '@clube-do-jogo/domain';
 import type {
   ClubBadgesByMember,
@@ -51,7 +56,7 @@ import type {
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, readActiveMemberIds, readClubMeetings, readMyClubCards, type ClubCardSummary, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, readClubMeetings, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { readComments } from './comments';
 import { CatalogRequestsClient } from './catalog-requests';
 import { ExploreDataClient } from './explore';
@@ -61,6 +66,9 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
+import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
+import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
+import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
 import {
@@ -864,6 +872,51 @@ export class DataClient {
     });
   }
 
+  async readClubPicture(clubId: string, isDemo: boolean): Promise<ClubPicture | null> {
+    if (isDemo) return null;
+    return withDataErrors('ler foto do clube', 'Não foi possível carregar a foto do clube.', () => readClubPicture(this.client('ler foto do clube'), clubId));
+  }
+
+  async readClubMembers(input: { userId: string | null; isDemo: boolean; manager: boolean }): Promise<ClubMember[]> {
+    if (input.isDemo) return demoClubMembers(input.userId);
+    return withDataErrors('ler membros', 'Não foi possível carregar os membros.', () =>
+      readClubMembers(this.client('ler membros'), this.requireClub('ler membros'), input.manager));
+  }
+
+  async manageClubMember(targetUserId: string, action: ClubMemberAction): Promise<void> {
+    await withDataErrors('gerenciar membro', 'Não foi possível concluir esta ação.', () =>
+      manageClubMember(this.client('gerenciar membro'), this.requireClub('gerenciar membro'), targetUserId, action));
+  }
+
+  readThreadPage(kind: ThreadKind, threadId: string, before: string | null = null): Promise<ThreadMessagesPage> {
+    return readThreadPage(this.client('ler conversa'), kind, threadId, before);
+  }
+
+  postThreadMessage(kind: ThreadKind, threadId: string, body: string, replyTo: string | null, mentions: readonly string[], spoiler: MessageSpoiler | null = null): Promise<ThreadMessage> {
+    return postThreadMessage(this.client('enviar mensagem'), kind, threadId, body, replyTo, mentions, spoiler);
+  }
+
+  editThreadMessage(kind: ThreadKind, messageId: string, body: string, mentions: readonly string[], spoiler?: MessageSpoiler | null): Promise<ThreadMessage> {
+    return editThreadMessage(this.client('editar mensagem'), kind, messageId, body, mentions, spoiler);
+  }
+
+  deleteThreadMessage(kind: ThreadKind, messageId: string): Promise<null> {
+    return deleteThreadMessage(this.client('apagar mensagem'), kind, messageId);
+  }
+
+  setThreadReaction(kind: ThreadKind, messageId: string, emoji: string, enabled: boolean): Promise<boolean> {
+    return setThreadReaction(this.client('reagir'), kind, messageId, emoji, enabled);
+  }
+
+  setThreadLevel(kind: ThreadKind, threadId: string, level: ThreadNotificationLevel | null): Promise<ThreadNotificationLevel> {
+    return setThreadLevel(this.client('mudar notificações da conversa'), kind, threadId, level);
+  }
+
+  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
+    if (!this.supabase || !this.clubId) return () => {};
+    return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
+  }
+
   async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
     if (isDemo) return [];
     return readMyClubCards(this.client('ler cartões dos clubes'));
@@ -1323,6 +1376,14 @@ export class DataClient {
 
   removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {
     return this.castVote({ ...write, choice: null }, context);
+  }
+
+  sendVoteSideEffects(effects: readonly VoteSideEffect[]): void {
+    if (this.api && effects.length) sendVoteSideEffects(this.api, effects);
+  }
+
+  sendQuickVotingPresence(action: 'opened' | 'closed', voteMonth: string): void {
+    if (this.api && this.clubId) sendQuickVotingPresence(this.api, { clubId: this.clubId, voteMonth, action });
   }
 
   async setProgress(input: ProgressInput): Promise<void> {

@@ -32,6 +32,7 @@ import { Avatar } from '@/ui/media';
 import { confirm, dismissToast, toast } from '@/ui/overlayStore';
 import { PersonAvatarStack } from '@/ui/people';
 import { Screen } from '@/ui/screen';
+import { MeetingTabs } from '../club/MeetingTabs';
 import { CancelMeetingSheet, DecideSheet, MeetingEditSheet, RsvpReasonSheet, SuggestOptionSheet } from './meeting-sheets';
 import { ChangedPill, MeetingStatusPill, Pill, RsvpButtons, RsvpPill, siteOrigin, writer } from './pieces';
 
@@ -304,6 +305,9 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
           <MeetingStatusPill status={meeting.status} />
           <ChangedPill meeting={meeting} />
           <Pill label={MEETING_MODE_LABELS[meeting.mode]} />
+        </View>
+        <View className="mt-4">
+          <MeetingTabs value="detalhes" />
         </View>
       </View>
 

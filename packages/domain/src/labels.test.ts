@@ -82,6 +82,7 @@ import {
   votingTabLabels,
   clubAuditActionLabel,
   clubReportStatusLabels,
+  clubMemberRoleTags,
   clubRoleLabels,
   purchaseStatusLabels,
   purchaseStatusTones,
@@ -483,6 +484,7 @@ test('pins the game and tab menu copy', () => {
 
 test('pins the club administration wording', () => {
   assert.deepEqual(clubRoleLabels, { owner: 'Dono', admin: 'Administrador', member: 'Membro' });
+  assert.deepEqual(clubMemberRoleTags, { owner: 'Dono', admin: 'Admin', member: null });
   assert.equal(clubAuditActionLabel('member.banned'), 'Membro banido');
   assert.equal(clubAuditActionLabel('invite.revoke'), 'Convite revogado');
   assert.equal(clubAuditActionLabel('future.action'), 'future.action', 'unknown actions show their key');

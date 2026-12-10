@@ -101,3 +101,27 @@ export function createVoteLedgerStore() {
     },
   };
 }
+
+export type VoteLedgerStore = ReturnType<typeof createVoteLedgerStore>;
+
+export function voteBallot(clubId: string | null | undefined, userId: string | null | undefined, voteMonth: string): string {
+  return `${clubId ?? 'none'}:${userId ?? 'anonymous'}:${voteMonth}`;
+}
+
+export async function trackVote<T extends { error: unknown }>(
+  store: VoteLedgerStore,
+  ballot: string,
+  gameId: string,
+  choice: VoteChoice | null,
+  save: () => PromiseLike<T>,
+): Promise<T> {
+  store.update(ballot, ledger => voteStarted(ledger, gameId, choice));
+  try {
+    const result = await save();
+    store.update(ballot, ledger => (result.error ? voteFailed(ledger, gameId) : voteSaved(ledger, gameId, choice)));
+    return result;
+  } catch (error) {
+    store.update(ballot, ledger => voteFailed(ledger, gameId));
+    throw error;
+  }
+}

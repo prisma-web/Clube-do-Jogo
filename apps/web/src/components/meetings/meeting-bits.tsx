@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, CircleHelp, Clock3, MapPin, Video, X } from "lucide-react";
-import { MEETING_STATUS_LABELS, RSVP_LABELS, RSVP_ORDER, isMeetingChanged } from "@clube-do-jogo/domain/meetings";
+import { MEETING_CHANGED_LABEL, MEETING_MODE_LABELS, MEETING_STATUS_LABELS, RSVP_LABELS, RSVP_ORDER, isMeetingChanged, nextMeetingCardLabels } from "@clube-do-jogo/domain/meetings";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { ClubMeeting, MeetingStatus, RsvpStatus } from "@/lib/meetings";
 import { calendarTile, formatWeekdayTime } from "@/lib/when";
@@ -54,7 +54,7 @@ export function MeetingStatusPill({ status }: { status: MeetingStatus }) {
 }
 
 export function ChangedPill({ meeting }: { meeting: Pick<ClubMeeting, "status" | "changed_at"> }) {
-  return isMeetingChanged(meeting) ? <Pill tone="orange">Alterado</Pill> : null;
+  return isMeetingChanged(meeting) ? <Pill tone="orange">{MEETING_CHANGED_LABEL}</Pill> : null;
 }
 
 const RSVP_TONE: Record<RsvpStatus, keyof typeof TONES> = { going: "green", maybe: "orange", not_going: "red" };
@@ -94,9 +94,9 @@ export function DateTile({ date, className }: { date: string | null; className?:
 }
 
 export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, "starts_at" | "location_name" | "mode" | "status"> }) {
-  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : "Data a definir";
+  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : nextMeetingCardLabels.dateUnknown;
   const Place = meeting.location_name ? MapPin : Video;
-  const place = meeting.location_name || (meeting.mode === "online" ? "Online" : null);
+  const place = meeting.location_name || (meeting.mode === "online" ? MEETING_MODE_LABELS.online : null);
   return (
     <span className="mt-1 flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-subhead text-label-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-label-3">
       <span className="tabular inline-flex items-center gap-1.5 whitespace-nowrap">

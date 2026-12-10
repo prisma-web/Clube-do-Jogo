@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from '@clube-do-jogo/data';
-import { createVoteLedgerStore, type AddToVoteOutcome, type AddToVoteTarget } from '@clube-do-jogo/domain';
-import { addToChosenClubs, addToVoteActions, runAddToVote, trackVote, voteBallot, type AddToVoteActions, type AddToVoteFlow } from '../src/vote-targets';
+import { createVoteLedgerStore, trackVote, voteBallot, type AddToVoteOutcome, type AddToVoteTarget } from '@clube-do-jogo/domain';
+import { addToChosenClubs, addToVoteActions, runAddToVote, type AddToVoteActions, type AddToVoteFlow } from '../src/vote-targets';
 
 const target = (overrides: Partial<AddToVoteTarget> = {}): AddToVoteTarget => ({
   clubId: 'c1',

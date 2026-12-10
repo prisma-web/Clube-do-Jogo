@@ -1,4 +1,7 @@
+import { dayDistance } from './club-view';
 import { dateTimeFieldLabels } from './labels';
+
+export { dayDistance };
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -17,14 +20,6 @@ const shortDateTimeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short
 
 const clean = (text: string) => text.replace(/\./g, '');
 const pad = (part: number) => String(part).padStart(2, '0');
-
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-export function dayDistance(date: Date, now = new Date()) {
-  return Math.round((startOfDay(date) - startOfDay(now)) / DAY);
-}
 
 export function formatClock(value: string | Date) {
   return timeFormat.format(new Date(value));

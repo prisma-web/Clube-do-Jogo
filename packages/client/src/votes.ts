@@ -1,0 +1,139 @@
+import { useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { VoteEffectsContext } from '@clube-do-jogo/data';
+import {
+  clubErrorMessage,
+  createVoteLedgerStore,
+  isVoteLimitError,
+  optimisticRanking,
+  revertVote,
+  shiftMonth,
+  trackVote,
+  voteBallot,
+  votingTabLabels,
+  type Game,
+  type RankingItem,
+  type VoteChoice,
+  type VoteLedger,
+  type VoteParticipant,
+  type VoteReason,
+} from '@clube-do-jogo/domain';
+import { keys } from './keys';
+import { useClientSession } from './session';
+
+export const voteLedger = createVoteLedgerStore();
+
+export function useVoteLedger(ballot: string): VoteLedger {
+  const read = () => voteLedger.get(ballot);
+  return useSyncExternalStore(voteLedger.subscribe, read, read);
+}
+
+export interface VoteActionsInput {
+  month: string;
+  hidden: boolean;
+  me: VoteParticipant;
+}
+
+export interface QuickVoteResult {
+  saved: boolean;
+  limitReached: boolean;
+  error: unknown;
+}
+
+type Ranking = RankingItem[] | undefined;
+
+export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const { dataClient, isDemo, userId, notify } = session;
+  const key = keys.ranking(session, month, false);
+  const voteMonth = shiftMonth(month, 1);
+  const ballot = voteBallot(dataClient.clubId, userId, voteMonth);
+  const formula = dataClient.rankingFormula;
+
+  const read = () => queryClient.getQueryData<RankingItem[]>(key) ?? [];
+  const write = (change: (current: Ranking) => RankingItem[]) => queryClient.setQueryData<RankingItem[]>(key, change);
+  const voter = (reason?: VoteReason | null, reasonText?: string | null): VoteParticipant => ({ ...me, reason: reason ?? null, reasonText: reasonText ?? null });
+  const fail = (error: unknown) => notify.show({ message: clubErrorMessage(error), tone: 'error' });
+
+  async function save(gameId: string, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, context: VoteEffectsContext) {
+    const result = await trackVote(voteLedger, ballot, gameId, choice, () =>
+      dataClient.castVote({ userId: userId ?? '', gameId, voteMonth, choice, reason, reasonText }, context),
+    );
+    if (!result.error) dataClient.sendVoteSideEffects(result.effects);
+    return result;
+  }
+
+  async function apply(game: Game, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null): Promise<boolean> {
+    const previous = read();
+    const previousRow = previous.find(row => row.game.id === game.id);
+    const forward = (current: Ranking) =>
+      optimisticRanking(current ?? [], { gameId: game.id, choice, game, addedAt: new Date().toISOString() }, voter(reason, reasonText), formula, { keepEmpty: hidden });
+    const back = (current: Ranking) => revertVote(current ?? [], game.id, previousRow);
+    const next = forward(previous);
+    write(forward);
+    if (isDemo) return true;
+    try {
+      const result = await save(game.id, choice, reason, reasonText, {
+        previousChoice: previousRow?.myChoice ?? null,
+        ranking: { previous, next, hidden },
+      });
+      if (result.error) throw result.error;
+      if (hidden) void queryClient.invalidateQueries({ queryKey: key });
+      return true;
+    } catch (error) {
+      write(back);
+      fail(error);
+      return false;
+    }
+  }
+
+  async function setPreference(item: RankingItem, choice: VoteChoice | null, reason: VoteReason | null = null, reasonText: string | null = null) {
+    const before = item.myChoice;
+    const saved = await apply(item.game, choice, reason, reasonText);
+    if (!saved || choice || !before) return;
+    notify.show({
+      message: votingTabLabels.voteRemoved(item.game.title),
+      undo: () => void apply(item.game, before, item.myReason ?? null, item.myReasonText ?? null),
+    });
+  }
+
+  async function addGame(game: Game, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
+    const existing = read().find(row => row.game.id === game.id);
+    if (existing) return setPreference(existing, choice, reason, reasonText);
+    if (await apply(game, choice, reason, reasonText)) notify.show({ message: votingTabLabels.gameAdded(game.title) });
+  }
+
+  async function quickVote(item: RankingItem, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null): Promise<QuickVoteResult> {
+    if (isDemo) return { saved: true, limitReached: false, error: null };
+    const previous = read();
+    const next = optimisticRanking(previous, { gameId: item.game.id, choice }, voter(reason, reasonText), formula, { keepEmpty: hidden });
+    try {
+      const result = await save(item.game.id, choice, reason, reasonText, { previousChoice: item.myChoice, ranking: { previous, next, hidden } });
+      return { saved: !result.error, limitReached: isVoteLimitError(result.error), error: result.error };
+    } catch (error) {
+      return { saved: false, limitReached: isVoteLimitError(error), error };
+    }
+  }
+
+  async function addToMyGames(item: RankingItem) {
+    if (item.inBacklog) return;
+    const mark = (inBacklog: boolean) => (current: Ranking) => (current ?? []).map(row => (row.game.id === item.game.id ? { ...row, inBacklog } : row));
+    const backlog = async (inBacklog: boolean) => {
+      write(mark(inBacklog));
+      try {
+        await dataClient.setBacklog({ userId: userId ?? '', isDemo, gameId: item.game.id, inBacklog });
+        return true;
+      } catch (error) {
+        write(mark(!inBacklog));
+        fail(error);
+        return false;
+      }
+    };
+    if (await backlog(true)) notify.show({ message: votingTabLabels.addedToMyGames, undo: () => void backlog(false) });
+  }
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+
+  return { ballot, voteMonth, setPreference, addGame, quickVote, addToMyGames, refresh };
+}

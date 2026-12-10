@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ClubPage } from '@/areas/club/ClubPage';
 
-export default function CSlugIndexRoute() {
-  return <Placeholder title="Clube" />;
+export default function ClubRoute() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  return <ClubPage slug={slug} back />;
 }

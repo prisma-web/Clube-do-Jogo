@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { formatMonth, formatShortDate } from './dates';
 import {
+  formatCycle,
   canContinueUndoChain,
   CLUB_PROGRESS_EMPTY,
   clubProgressAccessibleLabel,
@@ -101,4 +103,14 @@ test('an undone decision can keep going back while an older undo exists, and red
   assert.equal(isRedoExpired(deadline, Date.parse(deadline)), true);
   assert.equal(isRedoExpired(undefined, 0), true);
   assert.equal(isRedoExpired('not a date', 0), true);
+});
+
+test('rótulo do ciclo: número na ordem dos meses e dia de início; sem id, o mês', () => {
+  const cycles = [
+    { id: 'c2', month: '2026-11', game_id: 'g2', status: 'closed' as const, started_at: '2026-11-03T12:00:00Z' },
+    { id: 'c1', month: '2026-10', game_id: 'g1', status: 'closed' as const, started_at: null },
+  ];
+  assert.equal(formatCycle(cycles, '2026-10'), 'Ciclo 1');
+  assert.equal(formatCycle(cycles, '2026-11'), `Ciclo 2 · ${formatShortDate('2026-11-03T12:00:00Z')}`);
+  assert.equal(formatCycle(cycles, '2026-12'), formatMonth('2026-12'));
 });
