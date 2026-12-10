@@ -83,6 +83,8 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
 
 export const MEETING_CHANGED_LABEL = 'Alterado';
 
+export const MEETING_DATE_UNKNOWN_LABEL = 'Data a definir';
+
 export const nextMeetingCardLabels = {
   title: 'Próximo encontro',
   all: 'Todos',
@@ -92,7 +94,6 @@ export const nextMeetingCardLabels = {
   noneMember: 'Proponha um: os admins aprovam e o clube vota.',
   create: 'Novo encontro',
   propose: 'Propor encontro',
-  dateUnknown: 'Data a definir',
 } as const;
 
 export const MEETING_TABS = [

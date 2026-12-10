@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { VoteEffectsContext } from '@clube-do-jogo/data';
 import {
   clubErrorMessage,
   createVoteLedgerStore,
   isVoteLimitError,
   optimisticRanking,
+  rankedVoteEffects,
   revertVote,
   shiftMonth,
   trackVote,
@@ -19,7 +20,7 @@ import {
   type VoteReason,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { useClientSession } from './session';
+import { useClientSession, type ClientSession } from './session';
 
 export const voteLedger = createVoteLedgerStore();
 
@@ -42,9 +43,11 @@ export interface QuickVoteResult {
 
 type Ranking = RankingItem[] | undefined;
 
-export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
-  const session = useClientSession();
-  const queryClient = useQueryClient();
+export function useVoteActions(input: VoteActionsInput) {
+  return voteActions(useClientSession(), useQueryClient(), input);
+}
+
+export function voteActions(session: ClientSession, queryClient: QueryClient, { month, hidden, me }: VoteActionsInput) {
   const { dataClient, isDemo, userId, notify } = session;
   const key = keys.ranking(session, month, false);
   const voteMonth = shiftMonth(month, 1);
@@ -56,15 +59,14 @@ export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
   const voter = (reason?: VoteReason | null, reasonText?: string | null): VoteParticipant => ({ ...me, reason: reason ?? null, reasonText: reasonText ?? null });
   const fail = (error: unknown) => notify.show({ message: clubErrorMessage(error), tone: 'error' });
 
-  async function save(gameId: string, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, context: VoteEffectsContext) {
-    const result = await trackVote(voteLedger, ballot, gameId, choice, () =>
-      dataClient.castVote({ userId: userId ?? '', gameId, voteMonth, choice, reason, reasonText }, context),
-    );
+  async function save(gameId: string, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, context: VoteEffectsContext | null) {
+    const write = { userId: userId ?? '', gameId, voteMonth, choice, reason, reasonText };
+    const result = await trackVote(voteLedger, ballot, gameId, choice, () => (context ? dataClient.castVote(write, context) : dataClient.undoVote(write)));
     if (!result.error) dataClient.sendVoteSideEffects(result.effects);
     return result;
   }
 
-  async function apply(game: Game, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null): Promise<boolean> {
+  async function apply(game: Game, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, undo = false): Promise<boolean> {
     const previous = read();
     const previousRow = previous.find(row => row.game.id === game.id);
     const forward = (current: Ranking) =>
@@ -74,7 +76,7 @@ export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
     write(forward);
     if (isDemo) return true;
     try {
-      const result = await save(game.id, choice, reason, reasonText, {
+      const result = await save(game.id, choice, reason, reasonText, undo ? null : {
         previousChoice: previousRow?.myChoice ?? null,
         ranking: { previous, next, hidden },
       });
@@ -94,7 +96,7 @@ export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
     if (!saved || choice || !before) return;
     notify.show({
       message: votingTabLabels.voteRemoved(item.game.title),
-      undo: () => void apply(item.game, before, item.myReason ?? null, item.myReasonText ?? null),
+      undo: () => void apply(item.game, before, item.myReason ?? null, item.myReasonText ?? null, true),
     });
   }
 
@@ -106,10 +108,9 @@ export function useVoteActions({ month, hidden, me }: VoteActionsInput) {
 
   async function quickVote(item: RankingItem, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null): Promise<QuickVoteResult> {
     if (isDemo) return { saved: true, limitReached: false, error: null };
-    const previous = read();
-    const next = optimisticRanking(previous, { gameId: item.game.id, choice }, voter(reason, reasonText), formula, { keepEmpty: hidden });
+    const context = rankedVoteEffects(read(), { gameId: item.game.id, choice }, voter(reason, reasonText), formula, hidden);
     try {
-      const result = await save(item.game.id, choice, reason, reasonText, { previousChoice: item.myChoice, ranking: { previous, next, hidden } });
+      const result = await save(item.game.id, choice, reason, reasonText, context);
       return { saved: !result.error, limitReached: isVoteLimitError(result.error), error: result.error };
     } catch (error) {
       return { saved: false, limitReached: isVoteLimitError(error), error };

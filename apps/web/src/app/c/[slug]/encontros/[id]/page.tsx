@@ -22,6 +22,7 @@ import {
   canRemoveMeetingOption,
   isLeadingOption,
   leadingMeetingOption,
+  MEETING_DATE_UNKNOWN_LABEL,
   MEETING_TAB_VALUES,
   MEETING_TABS,
   meetingActions,
@@ -319,7 +320,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
             <InfoRow
               icon={<CalendarDays />}
               label="Quando"
-              title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : "Data a definir"}
+              title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL}
               detail={
                 meeting.starts_at
                   ? meeting.status === "scheduled"

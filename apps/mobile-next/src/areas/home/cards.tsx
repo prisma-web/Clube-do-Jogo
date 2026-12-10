@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { View } from 'react-native';
-import { useClubCards, useClubMeetings, useGotyCard, useGotyEdition, usePendingVotes, useUnreadSummary } from '@clube-do-jogo/client';
+import { useClubCards, useGotyCard, useGotyEdition, usePendingVotes, useMeetings, useUnreadSummary } from '@clube-do-jogo/client';
 import {
   clubHomeHref,
   GOTY_2026_DEFAULT_EVENT,
@@ -33,7 +33,7 @@ import { Card } from '@/ui/list';
 export function ClubStrip() {
   const { club, ready } = useApp();
   const cards = useClubCards();
-  const meetings = useClubMeetings(club?.id);
+  const meetings = useMeetings(club?.id);
   const unread = useUnreadSummary().data?.clubs[club?.id ?? ''] ?? 0;
   if (!club) return ready ? null : <Skeleton className="h-[4.25rem] w-full rounded-card" />;
   const game = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game;

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ClubCardSummary, GotyCardData } from '@clube-do-jogo/data';
-import { GOTY_2026_DEFAULT_EVENT, type ClubMeetingSummary, type ExploreFriends, type ExploreHome, type GotyEventConfig, type PendingClubVotes, type StaffPost } from '@clube-do-jogo/domain';
+import { GOTY_2026_DEFAULT_EVENT, type ExploreFriends, type ExploreHome, type GotyEventConfig, type PendingClubVotes, type StaffPost } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession } from './session';
 
@@ -72,12 +72,3 @@ export function useClubCards() {
   });
 }
 
-export function useClubMeetings(clubId: string | null | undefined) {
-  const session = useClientSession();
-  return useQuery<ClubMeetingSummary[], Error>({
-    queryKey: keys.meetings(session, clubId ?? ''),
-    enabled: session.ready && Boolean(session.userId) && Boolean(clubId) && session.dataClient.clubId === clubId,
-    queryFn: () => session.dataClient.readMeetings(session.isDemo),
-    staleTime: 120_000,
-  });
-}

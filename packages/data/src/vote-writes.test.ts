@@ -107,7 +107,7 @@ test('Jogaria and Neutro never carry a reason', async () => {
   );
 });
 
-test('a saved first vote returns its push intents; a vote without context returns none', async () => {
+test('a saved first vote returns its push intents; its undo returns none', async () => {
   const { supabase } = recordingSupabase();
   const data = createDataClient({ supabase, clubId });
   const previous = [applyMyVote(unvotedRankingItem(demoGames[1], ''), { id: 'bia', name: 'Bia', avatar_url: null }, 'would_play', 'preference')];
@@ -122,7 +122,7 @@ test('a saved first vote returns its push intents; a vote without context return
     { route: 'pushRankingLeader', body: { clubId, voteMonth, previousLeaderId: demoGames[1].id, leaderId: demoGames[2].id } },
     { route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId: demoGames[2].id } },
   ]);
-  const undo = await data.castVote({ userId, gameId: demoGames[2].id, voteMonth, choice: 'neutral' });
+  const undo = await data.undoVote({ userId, gameId: demoGames[2].id, voteMonth, choice: 'neutral' });
   assert.deepEqual(undo.effects, []);
 });
 

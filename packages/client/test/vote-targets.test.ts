@@ -45,10 +45,10 @@ test('trackVote marks the ballot pending, then saved or failed', async () => {
     await gate.promise;
     return { error: null };
   });
-  assert.deepEqual(ledger.get(ballot).get('g1'), { inFlight: 1, pending: 'would_play', saved: null });
+  assert.deepEqual(ledger.get(ballot).get('g1'), { inFlight: 1, pending: 'would_play', saved: null, savedAt: 0 });
   gate.resolve();
   await saving;
-  assert.deepEqual(ledger.get(ballot).get('g1'), { inFlight: 0, pending: null, saved: 'would_play' });
+  assert.deepEqual(ledger.get(ballot).get('g1'), { inFlight: 0, pending: null, saved: 'would_play', savedAt: 1 });
 
   await trackVote(ledger, ballot, 'g2', 'would_play', async () => ({ error: new Error('no') }));
   assert.equal(ledger.get(ballot).has('g2'), false);
@@ -63,12 +63,12 @@ test('a second add of the same game while the first is in flight writes once', a
     await gate.promise;
     return { error: null };
   });
-  const requests: string[] = [];
+  const requests: { path: string; method?: string; body: unknown }[] = [];
   const actions = addToVoteActions('u1', {
     clientFor: () => client,
     ledger: createVoteLedgerStore(),
-    request: async (path) => {
-      requests.push(path);
+    request: async (path, init) => {
+      requests.push({ path, method: init?.method, body: JSON.parse(String(init?.body)) });
       return new Response('{}');
     },
   });
@@ -79,14 +79,23 @@ test('a second add of the same game while the first is in flight writes once', a
   assert.equal(await first, 'added');
   assert.equal(inserts.length, 1);
   assert.deepEqual(inserts[0], { club_id: 'c1', user_id: 'u1', game_id: 'g1', vote_month: '2026-12', choice: 'would_play', reason: null, reason_text: null });
-  assert.equal(requests.length, 1);
+  assert.deepEqual(requests, [{ path: '/api/push/voting-threshold', method: 'POST', body: { clubId: 'c1', action: 'vote-saved', voteMonth: '2026-12', gameId: 'g1' } }]);
 });
 
 test('a refused insert maps to its outcome and rolls the ledger back', async () => {
   const ledger = createVoteLedgerStore();
   const { client } = votesClient(async () => ({ error: { code: '23505', message: 'duplicate' } }));
-  const actions = addToVoteActions('u1', { clientFor: () => client, ledger, request: async () => new Response('{}') });
+  const requests: string[] = [];
+  const actions = addToVoteActions('u1', {
+    clientFor: () => client,
+    ledger,
+    request: async (path) => {
+      requests.push(path);
+      return new Response('{}');
+    },
+  });
   assert.equal(await actions.add('c1', 'g1', '2026-12'), 'already');
+  assert.deepEqual(requests, []);
   assert.equal(ledger.get(voteBallot('c1', 'u1', '2026-12')).has('g1'), false);
 });
 

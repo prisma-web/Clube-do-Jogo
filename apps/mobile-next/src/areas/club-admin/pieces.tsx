@@ -10,6 +10,8 @@ import {
   clubHomeHref,
   isClubArt,
   isMeetingChanged,
+  MEETING_CHANGED_LABEL,
+  MEETING_DATE_UNKNOWN_LABEL,
   MEETING_STATUS_LABELS,
   RSVP_LABELS,
   RSVP_ORDER,
@@ -127,7 +129,7 @@ export function MeetingStatusPill({ status }: { status: MeetingStatus }) {
 }
 
 export function ChangedPill({ meeting }: { meeting: Pick<ClubMeeting, 'status' | 'changed_at'> }) {
-  return isMeetingChanged(meeting) ? <Pill tone="orange" label="Alterado" /> : null;
+  return isMeetingChanged(meeting) ? <Pill tone="orange" label={MEETING_CHANGED_LABEL} /> : null;
 }
 
 export function RsvpPill({ status }: { status: RsvpStatus }) {
@@ -155,7 +157,7 @@ export function DateTile({ date }: { date: string | null }) {
 }
 
 export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, 'starts_at' | 'location_name' | 'mode' | 'status'> }) {
-  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : 'Data a definir';
+  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL;
   const place = meeting.location_name || (meeting.mode === 'online' ? 'Online' : null);
   return (
     <View className="mt-1 min-w-0 flex-row flex-wrap gap-x-4 gap-y-0.5">
