@@ -57,11 +57,9 @@
 }
 .qc-glare {
   z-index: 6;
-  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.95) 0%, rgb(255 255 255 / 0.45) 9%, rgb(255 255 255 / 0) 26%);
 }
 .qc-glare2 {
   z-index: 6;
-  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.34) 0%, rgb(255 255 255 / 0.1) 10%, rgb(255 255 255 / 0) 22%);
 }
 .qc-sweep { z-index: 5; }
 .qc-rim {

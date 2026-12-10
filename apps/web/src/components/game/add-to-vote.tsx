@@ -8,6 +8,7 @@ import {
   addToVoteConfirmLabel,
   addToVoteLabels,
   addToVoteState,
+  addToVoteStep,
   addToVoteStateLabel,
   addToVoteToast,
   canAddToVote,
@@ -24,9 +25,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { sendVoteSideEffects } from "@/lib/vote-effects";
 import { trackVote, voteBallot } from "@/lib/vote-ledger";
 
 export type VoteGame = { id: string; title: string };
@@ -56,19 +57,13 @@ function readTarget(club: Club, game: VoteGame, userId: string) {
 async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {
   const ballot = voteBallot(club.id, userId, voteMonth);
   const supabase = createClient(club.id);
-  let outcome: AddToVoteOutcome;
   try {
-    outcome = (await trackVote(ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }))).outcome;
+    const result = await trackVote(ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
+    sendVoteSideEffects(result.effects);
+    return result.outcome;
   } catch {
-    outcome = "failed";
+    return "failed";
   }
-  if (outcome === "added")
-    void apiFetch("/api/push/voting-threshold", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clubId: club.id, action: "vote-saved", voteMonth, gameId: game.id }),
-    }).catch(() => {});
-  return outcome;
 }
 
 function removeFromClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {
@@ -89,9 +84,10 @@ export function useAddToVote() {
   });
   return useCallback(async (game: VoteGame) => {
     const { user, isDemo, showError, clubs, clubId, show } = latest.current;
-    if (isDemo) return void show({ message: addToVoteLabels.demo });
-    if (!user || !clubs.length) return void show({ message: addToVoteLabels.noClubs });
-    if (clubs.length > 1) return openAddToVote(game, clubId);
+    const step = addToVoteStep({ isDemo, signedIn: Boolean(user), clubCount: clubs.length });
+    if (step === "demo") return void show({ message: addToVoteLabels.demo });
+    if (step === "no-clubs" || !user) return void show({ message: addToVoteLabels.noClubs });
+    if (step === "pick") return openAddToVote(game, clubId);
     const [club] = clubs;
     let target: AddToVoteTarget;
     try {

@@ -1,6 +1,8 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { tabMenu } from "@clube-do-jogo/domain";
 import { useAppRouter } from "@/hooks/use-app-router";
 import {
   Bell,
@@ -22,13 +24,35 @@ import type { Club } from "./club-provider";
 import { openRegistroSheet } from "./registros/registro-store";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { clubHomeHref, clubTabHref, type Section } from "@/lib/sections";
+import { clubHomeHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
 
-const MAX_CLUBS = 12;
-
 const icon = (Icon: typeof BookOpen) => <Icon aria-hidden strokeWidth={2.1} />;
+
+const fixedIcons: Record<string, ReactNode> = {
+  "/inicio": icon(House),
+  "/inicio?ver=amigos": icon(UsersRound),
+  "/atividade": icon(Bell),
+  "/jogos?buscar=1": icon(Search),
+  "/jogos?em=listas": icon(ListOrdered),
+  "/jogos?em=pessoas": icon(UsersRound),
+  log: icon(NotebookPen),
+  "/biblioteca/jogos": icon(Shapes),
+  "/biblioteca/diario": icon(BookOpen),
+  "/biblioteca/listas": icon(ListOrdered),
+};
+
+function itemIcon(key: string, clubs: readonly Club[]): ReactNode {
+  const club = clubs.find((candidate) => candidate.slug === key || clubHomeHref(candidate.slug) === key);
+  if (club) return <ClubMark club={club} className="size-6 text-[0.5625rem]" />;
+  if (key in fixedIcons) return fixedIcons[key];
+  if (key.endsWith("?aba=votacao")) return icon(Trophy);
+  if (key.endsWith("?aba=membros")) return icon(UsersRound);
+  if (key.endsWith("?aba=estante")) return icon(LibraryBig);
+  if (key.endsWith("/encontros")) return icon(CalendarDays);
+  return icon(MessageCircle);
+}
 
 type MenuSpecs = Record<Section, () => QuickMenu | null>;
 
@@ -48,66 +72,16 @@ export function useTabMenuSpecs({
     if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
   };
 
+  const spec = (section: Section, onPick: (key: string) => void) => () => {
+    const menu = tabMenu(section, { clubs, currentClubId: current?.id ?? null, unread });
+    return menu && { title: menu.title, items: menu.items.map((item): QuickItem => ({ ...item, icon: itemIcon(item.key, clubs) })), onPick };
+  };
+
   return {
-    inicio: () => ({
-      title: "Início",
-      items: [
-        { key: "/inicio", label: "Todos", icon: icon(House) },
-        { key: "/inicio?ver=amigos", label: "Amigos", icon: icon(UsersRound) },
-        {
-          key: "/atividade",
-          label: "Notificações",
-          hint: unread ? `${unread > 99 ? "99+" : unread} ${unread === 1 ? "nova" : "novas"}` : undefined,
-          icon: icon(Bell),
-        },
-      ],
-      onPick: go,
-    }),
-    clube: () => {
-      if (!clubs.length) return null;
-      if (clubs.length === 1) {
-        const { slug } = clubs[0];
-        const base = clubHomeHref(slug);
-        const pages: QuickItem[] = [
-          { key: base, label: clubs[0].name, short: "Clube", icon: <ClubMark club={clubs[0]} className="size-6 text-[0.5625rem]" /> },
-          { key: clubTabHref(slug, "votacao"), label: "Votação", icon: icon(Trophy) },
-          { key: clubTabHref(slug, "membros"), label: "Membros", icon: icon(UsersRound) },
-          { key: clubTabHref(slug, "estante"), label: "Estante", icon: icon(LibraryBig) },
-          { key: `${base}/encontros`, label: "Encontros", icon: icon(CalendarDays) },
-          { key: `${base}/conversa`, label: "Conversa", icon: icon(MessageCircle) },
-        ];
-        return { title: clubs[0].name, items: pages, onPick: go };
-      }
-      return {
-        title: "Seus clubes",
-        items: clubs.slice(0, MAX_CLUBS).map((club) => ({
-          key: club.slug,
-          label: club.name,
-          icon: <ClubMark club={club} className="size-6 text-[0.5625rem]" />,
-          active: club.id === current?.id,
-        })),
-        onPick: (slug) => go(clubHref(slug, pathname)),
-      };
-    },
-    buscar: () => ({
-      title: "Buscar",
-      items: [
-        { key: "/jogos?buscar=1", label: "Buscar", icon: icon(Search) },
-        { key: "/jogos?em=listas", label: "Listas", icon: icon(ListOrdered) },
-        { key: "/jogos?em=pessoas", label: "Pessoas", icon: icon(UsersRound) },
-      ],
-      onPick: go,
-    }),
-    biblioteca: () => ({
-      title: "Biblioteca",
-      items: [
-        { key: "log", label: "Registrar um jogo", short: "Registrar", icon: icon(NotebookPen) },
-        { key: "/biblioteca/jogos", label: "Jogos", icon: icon(Shapes) },
-        { key: "/biblioteca/diario", label: "Diário", icon: icon(BookOpen) },
-        { key: "/biblioteca/listas", label: "Listas", icon: icon(ListOrdered) },
-      ],
-      onPick: (key) => (key === "log" ? openRegistroSheet({ kind: "pick" }) : go(key)),
-    }),
+    inicio: spec("inicio", go),
+    clube: spec("clube", (key) => (clubs.some((club) => club.slug === key) ? go(clubHref(key, pathname)) : go(key))),
+    buscar: spec("buscar", go),
+    biblioteca: spec("biblioteca", (key) => (key === "log" ? openRegistroSheet({ kind: "pick" }) : go(key))),
   };
 }
 

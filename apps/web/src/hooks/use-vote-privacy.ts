@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { queryKeys, uniqueTopic } from "@clube-do-jogo/data";
 import { OPEN_VOTE_PRIVACY, privacyForMonth } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -14,7 +14,7 @@ export function useVotePrivacy(voteMonth: string, enabled = true) {
   const { clubId } = useClub();
   const active = enabled && Boolean(user) && (isDemo || Boolean(clubId));
   const query = useStaleQuery(
-    `vote-privacy:${user?.id}`,
+    queryKeys.votePrivacy(user?.id),
     () => dataClient.readVotePrivacy(isDemo),
     active,
     { revision: `${clubRevision}:${activeCycle?.id}`, staleTime: 0 },
