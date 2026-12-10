@@ -249,6 +249,19 @@ altera `game_logs`.
 - [ ] Este arquivo precisa chegar à `master` antes de qualquer migração de data posterior, ou junto com ela:
       o portão recusa um arquivo mais antigo que o histórico.
 
+### Em alta diário (`20261210150000_trending_daily.sql`)
+
+Só acrescenta: uma tabela em `private`, duas funções para o serviço e a leitura de "Em alta" passa a ser a lista
+salva. Não altera dados, então não pede backup além do passo 1 de sempre.
+
+- [ ] Até a primeira atualização a lista salva está vazia e o Explorar esconde "Em alta". Logo depois do deploy,
+      rode o workflow **Em alta** (`.github/workflows/trending.yml`) à mão: GitHub → Actions → Em alta → Run
+      workflow, na `master`. Ele deve terminar com `HTTP 200`. Depois ele roda sozinho todo dia às 07:00 UTC
+      (04:00 de Brasília). "Em alta" só aparece com pelo menos 4 jogos que 3 ou mais pessoas mostram no perfil
+      (registros públicos ou para seguidores, favoritos visíveis, listas não privadas, contas com 7 dias ou mais e
+      perfil não trancado; nada privado conta); com a base pequena de hoje é normal a seção ficar escondida. Se o workflow parar, a lista some do Explorar
+      depois de 3 dias e o workflow falha (sem `CRON_SECRET` ele também falha).
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
@@ -391,6 +404,9 @@ no bucket).
       workflow **Push worker** (`.github/workflows/push-worker.yml`), a cada 5 minutos, a partir da
       `master`. Ele lê o secret `CRON_SECRET` do environment Production do GitHub, que precisa ter o
       mesmo valor da variável `CRON_SECRET` da Vercel ou do `web_cron_secret` do Vault; sem o secret, ele só avisa e não chama nada.
+- [ ] "Em alta" (`/api/explore/trending`) é recalculado uma vez por dia pelo workflow **Em alta**
+      (`.github/workflows/trending.yml`), às 07:00 UTC, com o mesmo secret `CRON_SECRET`. Não precisa de
+      nada novo na Vercel nem no Supabase.
 
 ## 5. Catálogo em produção (versão B)
 

@@ -25,8 +25,19 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 - `search_people` e `search_lists` só listam quem já publicou um registro ou uma lista com jogo do catálogo (os
   mesmos dados que `anon` já lê). Quem não publicou nada só aparece para quem segue, para quem essa pessoa
   segue e para colegas de clube. Bloqueios escondem cada lado do outro. As seções do Início (`explore_home`,
-  `explore_friends`, `trending_games`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
+  `explore_friends`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
   (`supabase/migrations/20261203220000_explore_community.sql`).
+- "Em alta" (`trending_games`) é a mesma lista para todos, calculada uma vez por dia (04:00 de Brasília) a partir
+  dos últimos 30 dias, com meia-vida de 7 dias e cada pessoa contada uma vez por jogo. Só contam sinais que a pessoa
+  mostra no perfil: registros públicos ou para seguidores (status, nota, resenha, curtida), favoritos visíveis e
+  listas não privadas, de contas com 7 dias ou mais, não suspensas nem apagadas e sem perfil trancado. Um jogo entra
+  com pelo menos 3 dessas pessoas, e "N pessoas" é essa contagem. Nada privado conta, nem como peso nem como
+  desempate: estantes (mesmo de biblioteca aberta a clubes), registros privados e o jogo do ciclo dos clubes ficam
+  de fora. Jogo personalizado de clube nunca entra, e ninguém é nomeado. Bloqueios não se aplicam por leitor: a
+  lista é calculada uma vez para todos e é uma contagem anônima de 3 ou mais pessoas, sem dizer quem, feita só do
+  que essas pessoas já mostram no perfil. Com menos de 4 jogos o Explorar esconde a seção, e uma lista com mais de
+  3 dias sem atualização não aparece (`supabase/migrations/20261210150000_trending_daily.sql`,
+  `packages/domain/src/trending.ts`).
 - `anon` lê os jogos do catálogo, os registros e as listas públicos e os favoritos do perfil por políticas
   de RLS que só expõem esse recorte (`supabase/migrations/20261130060000_public_profiles.sql`). Todo favorito
   aparece no perfil até a pessoa escondê-lo (`favorite_games.hidden`, `20261203170000_favorite_visibility.sql`).
