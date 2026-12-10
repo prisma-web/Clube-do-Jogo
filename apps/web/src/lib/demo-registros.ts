@@ -1,5 +1,5 @@
 import { compareEntries, type GameRegistros } from "@clube-do-jogo/domain";
-import { shelfRatings, type DiaryGame, type DiaryPage, type ShelfEntry } from "./diary";
+import { shelfRatings, type DiaryGame, type DiaryPage, type ShelfEntry } from "@clube-do-jogo/data";
 
 const games = new Map<string, { game: DiaryGame; state: GameRegistros; at: string }>();
 

@@ -13,15 +13,9 @@ import { GameInfoLink } from "@/components/game/game-info-link";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { demoDiary } from "@/lib/demo-registros";
-import {
-  DIARY_PAGE_SIZE,
-  diaryKeys,
-  fetchDiaryPage,
-  fetchProfileStats,
-  formatRegistroDay,
-  type DiaryEntry,
-  type DiaryPage,
-} from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchProfileStats, type DiaryEntry, type DiaryPage } from "@clube-do-jogo/data";
+import { formatRegistroDay } from "@clube-do-jogo/domain";
 import { ListCard, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { LogMarks, ReviewText } from "./parts";

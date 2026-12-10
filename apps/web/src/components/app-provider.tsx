@@ -16,7 +16,8 @@ import {
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchPublicProfile, type PublicProfile } from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { fetchPublicProfile, type PublicProfile } from "@clube-do-jogo/data";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";

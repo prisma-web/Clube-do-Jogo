@@ -11,7 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Poster } from "@/components/ui/poster";
 import { useUrlIdSet } from "@/hooks/use-url-state";
-import { countGames, formatAgo, listPath } from "@/lib/diary";
+import { countGames, formatAgo, listPath } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 
 type ListItem = Extract<FriendActivityItem, { kind: "list" }>;

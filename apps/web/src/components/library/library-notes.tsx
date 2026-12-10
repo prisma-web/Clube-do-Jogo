@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
-import { formatAgo } from "@/lib/diary";
+import { formatAgo } from "@clube-do-jogo/domain";
 import { useNotedGames } from "./use-library";
 
 export const LibraryNotes = personal(function LibraryNotes() {

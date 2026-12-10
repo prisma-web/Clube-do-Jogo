@@ -1,5 +1,6 @@
-import { GAME_STATUSES, isUndated, type GameLog, type GameStatus } from './diary';
+import { GAME_STATUSES, isUndated, type GameLog, type GameStatus, type LogActivity } from './diary';
 import { registroLabels } from './labels';
+import { registroEnd, registroStart } from './registros';
 
 export function todayISO(now = new Date()): string {
   const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -101,4 +102,41 @@ export function formatAgo(value: string, now = new Date()): string {
   if (days === 1) return 'ontem';
   if (days < 7) return `há ${days} dias`;
   return `${date.getDate()} de ${MONTH_NAMES[date.getMonth()].slice(0, 3)}.`;
+}
+
+export interface ProfileAudience {
+  follower: boolean;
+}
+
+const shortMonthFormat = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
+const shortDayFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
+
+export function formatShortDay(value: string): string {
+  return shortDayFormat.format(parseDay(value));
+}
+
+export function formatRegistroDay(registro: GameLog | LogActivity['log']): string {
+  const date = registroEnd(registro) ?? registroStart(registro);
+  if (!date) return registroLabels.undated;
+  if (date.precision === 'year') return date.date.slice(0, 4);
+  const otherYear = date.date.slice(0, 4) !== todayISO().slice(0, 4);
+  return date.precision === 'month' || otherYear
+    ? shortMonthFormat.format(parseDay(date.date)).replace(' de ', ' ')
+    : formatShortDay(date.date);
+}
+
+export function dayParts(registro: GameLog): { day: string; weekday: string } {
+  const date = registroEnd(registro) ?? registroStart(registro);
+  if (date?.precision !== 'day') return { day: '–', weekday: '' };
+  const day = parseDay(date.date);
+  return { day: String(day.getDate()), weekday: weekdayFormat.format(day).replace('.', '') };
+}
+
+export function audienceCode(audience: ProfileAudience): string {
+  return audience.follower ? 'seguidor' : 'publico';
+}
+
+export function listPath(listId: string): string {
+  return `/listas/${listId}`;
 }

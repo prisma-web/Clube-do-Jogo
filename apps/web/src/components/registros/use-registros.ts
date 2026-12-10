@@ -22,16 +22,8 @@ import { patchQuery, refreshQuery, useDiary } from "@/components/diary/scope";
 import { useToast } from "@/components/ui/toast";
 import { getQueryData, invalidateStaleQueries, prefetchStaleQuery, setQueryData, useStaleQuery } from "@/hooks/use-stale-query";
 import { demoRegistros, keepDemoRegistros } from "@/lib/demo-registros";
-import {
-  diaryErrorMessage,
-  diaryKeys,
-  fetchDiaryVisibility,
-  fetchProfileStats,
-  shelfRatings,
-  type DiaryGame,
-  type DiaryPage,
-  type ShelfEntry,
-} from "@/lib/diary";
+import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
+import { fetchDiaryVisibility, fetchProfileStats, shelfRatings, type DiaryGame, type DiaryPage, type ShelfEntry } from "@clube-do-jogo/data";
 
 const turns = new Map<string, number>();
 const queue = new Map<string, Promise<unknown>>();

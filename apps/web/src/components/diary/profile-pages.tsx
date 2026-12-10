@@ -10,16 +10,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import {
-  diaryErrorMessage,
-  diaryKeys,
-  fetchDiaryPage,
-  fetchFollowPeople,
-  fetchPublicProfile,
-  type FollowDirection,
-  type FollowPeople,
-  type PublicProfile,
-} from "@/lib/diary";
+import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
+import { fetchDiaryPage, fetchFollowPeople, fetchPublicProfile, type FollowDirection, type FollowPeople, type PublicProfile } from "@clube-do-jogo/data";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";

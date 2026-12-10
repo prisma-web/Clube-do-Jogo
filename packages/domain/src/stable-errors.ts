@@ -54,3 +54,29 @@ export function stableErrorKey(error: BackendErrorLike | null | undefined): stri
 }
 
 export const INVITE_NOT_FOUND_TEXT = 'Convite não encontrado. Confira o link ou o código.';
+
+export const DIARY_ERROR_TEXT: Record<string, string> = {
+  log_date_future: 'A data do registro não pode estar no futuro.',
+  game_not_found: 'Este jogo não está mais no catálogo.',
+  list_limit_reached: 'Você chegou ao limite de 100 listas.',
+  list_item_limit_reached: 'Uma lista aceita até 500 jogos.',
+  list_reorder_mismatch: 'A lista mudou em outro lugar. Confira a ordem e tente de novo.',
+  list_item_duplicate: 'Este jogo já está na lista.',
+  follow_invalid: 'Não é possível seguir a própria conta.',
+  follow_not_allowed: 'Este perfil não está disponível para seguir.',
+  follow_limit_reached: 'Você chegou ao limite de 1.000 pessoas seguidas.',
+  rate_limited: 'Muitas alterações em pouco tempo. Aguarde um minuto e tente de novo.',
+  forbidden: 'Você não tem permissão para fazer isso.',
+};
+
+export function diaryErrorKey(error: unknown): string | null {
+  const row = error as BackendErrorLike | null;
+  if (row?.code === '23505' && /game_list_items/.test(`${row.message} ${row.details}`)) return 'list_item_duplicate';
+  return stableError(row)?.key ?? null;
+}
+
+export function diaryErrorText(error: unknown): string | null {
+  const key = diaryErrorKey(error);
+  if (key && DIARY_ERROR_TEXT[key]) return DIARY_ERROR_TEXT[key];
+  return stableError(error as BackendErrorLike | null)?.text || null;
+}

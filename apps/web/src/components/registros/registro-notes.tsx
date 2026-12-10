@@ -6,7 +6,7 @@ import { NotesTimelineSkeleton } from "@/components/notes/skeleton";
 import { useGameNotes } from "@/components/notes/use-game-notes";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { formatDayHeading } from "@/lib/when";
 
 function Notes({ game, registro, registros }: { game: DiaryGame; registro: GameLog; registros: readonly GameLog[] }) {

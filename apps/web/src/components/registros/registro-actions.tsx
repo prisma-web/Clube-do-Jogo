@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { gameActions, latestRegistro, type GameAction, type GameRegistros } from "@clube-do-jogo/domain";
 import { Button } from "@/components/ui/button";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { useGameActions } from "./use-game-actions";
 

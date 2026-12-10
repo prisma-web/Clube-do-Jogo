@@ -11,7 +11,9 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { countGames, diaryKeys, fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary } from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary } from "@clube-do-jogo/data";
+import { countGames } from "@clube-do-jogo/domain";
 
 export const AddToListSheet = personal(function AddToListSheet({
   open,

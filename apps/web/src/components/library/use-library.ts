@@ -8,7 +8,8 @@ import { useFavorites } from "@/components/diary/favorites-editor";
 import { useDiary } from "@/components/diary/scope";
 import { useShelves } from "@/components/diary/use-shelves";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, type DiaryGame } from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };

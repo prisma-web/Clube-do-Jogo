@@ -1,7 +1,8 @@
 "use client";
 
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchIsFavorite } from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { fetchIsFavorite } from "@clube-do-jogo/data";
 import { useDiary } from "./scope";
 
 const demoFavorites = new Set<string>();

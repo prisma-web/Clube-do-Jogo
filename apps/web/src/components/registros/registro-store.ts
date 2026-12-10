@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { GameRegistros, RegistroForm } from "@clube-do-jogo/domain";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 
 export interface RegistroDraft {
   game: DiaryGame;
