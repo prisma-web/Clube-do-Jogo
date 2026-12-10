@@ -14,6 +14,7 @@ import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { MAX_FONT_SCALE, Text, type IconName } from './base';
 import { IconButton } from './button';
 import { Chip, ChipRow, Segmented } from './controls';
+import { useAnyLayerOpen } from './presence';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
@@ -270,7 +271,10 @@ function TabPage({ active, gap, memory, onRefresh, children }: { active: boolean
 export function TabScreen<T extends string>({ tabs, value, onChange, label, switcher = 'chips', accessory, gap = 24, memory, ...header }: TabScreenProps<T>) {
   const [ownPages] = useState(() => new Map<string, PageMemory>());
   const pager = useRef<PagerView>(null);
+  const holding = useAnyLayerOpen();
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
+  const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
+  if (!visited.has(value)) setVisited(new Set([...visited, value]));
   const shown = useRef(index);
   useEffect(() => {
     if (shown.current === index) return;
@@ -299,6 +303,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
         ref={pager}
         style={{ flex: 1 }}
         initialPage={index}
+        scrollEnabled={!holding}
         onPageSelected={(e) => {
           const next = tabs[e.nativeEvent.position];
           shown.current = e.nativeEvent.position;
@@ -306,7 +311,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
         }}
       >
         {tabs.map((t, i) =>
-          Math.abs(i - index) > 1 ? (
+          Math.abs(i - index) > 1 && !visited.has(t.value) ? (
             <View key={t.value} collapsable={false} />
           ) : (
             <View key={t.value} collapsable={false}>
