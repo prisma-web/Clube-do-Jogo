@@ -23,6 +23,7 @@ export * from './rewards';
 export * from './goty';
 export * from './retrospective';
 export * from './badges';
+export * from './vote-targets';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';

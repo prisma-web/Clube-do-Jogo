@@ -56,3 +56,5 @@ export * from './swipe-dismiss';
 export * from './voting-progress';
 export * from './id-set';
 export * from './vote-ledger';
+export * from './vote-targets';
+export * from './console-icons';
