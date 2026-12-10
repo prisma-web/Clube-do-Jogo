@@ -7,7 +7,7 @@ import { MINOR_CHANGES_TITLE, moreProductUpdatesLabel, productUpdateSlides, prod
 import { go, goBack } from '@/lib/nav';
 import { imageUrl, isProductUpdateAutoOpenEnabled } from '@/platform/config';
 import { Icon, Press, Text } from '@/ui/base';
-import { Button } from '@/ui/button';
+import { Button, IconButton } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
 import { TopBar } from '@/ui/screen';
 import { useProductUpdateDigest } from './product-updates';
@@ -71,7 +71,7 @@ function Slide({ slide }: { slide: ProductUpdateSlide }) {
 }
 
 function Steps({ digest, onFinish }: { digest: ProductUpdateDigest; onFinish: () => void }) {
-  const { bottom } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const pager = useRef<PagerView>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [stepIndex, setStepIndex] = useState(0);
@@ -87,7 +87,15 @@ function Steps({ digest, onFinish }: { digest: ProductUpdateDigest; onFinish: ()
   };
   return (
     <View className="flex-1 bg-bg">
-      <TopBar back="/conta" title={productUpdateTitle(page)} subtitle={`Novidades da ${current.version}`} />
+      <View className="min-h-14 flex-row items-center gap-3 pl-4 pr-3" style={{ paddingTop: top + 4, paddingBottom: 4 }}>
+        <View className="min-w-0 flex-1">
+          <Text accessibilityRole="header" numberOfLines={1} className="text-headline text-label">
+            {productUpdateTitle(page)}
+          </Text>
+          <Text numberOfLines={1} className="text-footnote text-label-2">{`Novidades da ${current.version}`}</Text>
+        </View>
+        <IconButton icon="x" label="Fechar novidades" size="sm" onPress={onFinish} />
+      </View>
       <PagerView key={pageIndex} ref={pager} style={{ flex: 1 }} initialPage={0} onPageSelected={(e) => setStepIndex(e.nativeEvent.position)}>
         {slides.map((slide, index) => (
           <View key={`${pageIndex}-${index}`} collapsable={false}>
