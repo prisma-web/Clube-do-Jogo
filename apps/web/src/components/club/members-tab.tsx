@@ -21,6 +21,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@clube-do-jogo/data";
 
 type Member = {
   user_id: string;
@@ -102,7 +103,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   const manager = club?.role === "owner" || club?.role === "admin";
   const [pending, setPending] = useState<{ member: Member; action: Action } | null>(null);
   const query = useStaleQuery<Member[]>(
-    `club-members:${manager}`,
+    queryKeys.clubMembersByRole(manager),
     async () => {
       if (isDemo) {
         const { demoProfiles } = await import("@/lib/demo-data");

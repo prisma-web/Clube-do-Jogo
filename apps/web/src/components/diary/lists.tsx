@@ -18,8 +18,8 @@ import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
-import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
-import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary } from "@clube-do-jogo/data";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary, queryKeys } from "@clube-do-jogo/data";
 import { countGames, listPath } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,7 @@ export function useLists(ownerId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<ListSummary[]>(
-    key(diaryKeys.lists(ownerId || "")),
+    key(queryKeys.diary.lists(ownerId || "")),
     () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!, audience)),
     Boolean(ownerId),
     { isEmpty: (lists) => lists.length === 0 },
@@ -121,7 +121,7 @@ function ListForm({
   const { supabase, userId, isDemo } = useDiary();
   const actions = useDiaryActions();
   const preferred = useStaleQuery<DiaryVisibility>(
-    diaryKeys.visibility,
+    queryKeys.diary.visibility,
     () => (isDemo ? Promise.resolve("public") : fetchDiaryVisibility(supabase, userId!)),
     Boolean(userId) && !list,
     { staleTime: 300_000, persist: true },

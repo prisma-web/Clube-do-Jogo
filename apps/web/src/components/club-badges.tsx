@@ -17,6 +17,7 @@ import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useApp } from './app-provider';
 import { useClub } from './club-provider';
+import { queryKeys } from '@clube-do-jogo/data';
 
 const badgeTone: Readonly<Record<ClubBadgeKind, string>> = {
   finish_streak: 'var(--green)',
@@ -43,7 +44,7 @@ export function useClubBadges() {
   const { user, isDemo, dataClient, authLoading, clubRevision } = useApp();
   const { clubId } = useClub();
   return useStaleQuery<ClubBadgesByMember>(
-    `club-badges:${isDemo}:${user?.id ?? ''}:${clubRevision}`,
+    queryKeys.clubBadges(isDemo, user?.id, clubRevision),
     () => dataClient.readClubBadges({ isDemo }),
     !authLoading && (isDemo || Boolean(user && clubId)),
     { staleTime: 300_000 },

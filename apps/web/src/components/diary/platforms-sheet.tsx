@@ -8,14 +8,15 @@ import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchUserPlatforms } from "@/lib/data";
-import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
 import type { UserPlatform } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function useMyPlatforms() {
   const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<UserPlatform[]>(diaryKeys.platforms, () => fetchUserPlatforms(supabase, userId!, isDemo), Boolean(userId), {
+  return useStaleQuery<UserPlatform[]>(queryKeys.diary.platforms, () => fetchUserPlatforms(supabase, userId!, isDemo), Boolean(userId), {
     staleTime: 300_000,
   });
 }

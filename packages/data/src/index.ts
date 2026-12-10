@@ -24,6 +24,7 @@ export * from './rewards';
 export * from './goty';
 export * from './retrospective';
 export * from './badges';
+export * from './query-keys';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';

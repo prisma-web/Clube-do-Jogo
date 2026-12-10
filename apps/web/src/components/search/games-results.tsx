@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { isSearchableQuery } from "@clube-do-jogo/data";
+import { isSearchableQuery, queryKeys } from "@clube-do-jogo/data";
 import { exploreSource } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { CatalogPending } from "@/components/catalog-pending";
@@ -53,7 +53,7 @@ export function GamesResults({ search, onKind }: { search: string; onKind: (kind
     genre: knownFilterValue(SEARCH_GENRES, params.get("genero")),
     year: knownFilterValue(SEARCH_YEARS, params.get("ano")),
   };
-  const query = usePagedQuery(`discover:${Object.values(filters).join(":")}`, (offset) => readGamesPage(filters, { isDemo, offset }));
+  const query = usePagedQuery(queryKeys.discover(Object.values(filters)), (offset) => readGamesPage(filters, { isDemo, offset }));
   return (
     <>
       <ChipRow label="Filtros de jogos">

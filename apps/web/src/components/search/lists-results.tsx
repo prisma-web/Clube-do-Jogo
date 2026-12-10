@@ -11,6 +11,7 @@ import { FilterMenu } from "./filter-menu";
 import { knownFilterValue, SEARCH_GENRES, SEARCH_LIST_ORDERS, SEARCH_YEARS } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { PagedResults } from "./paged-results";
 import { usePagedQuery } from "./use-paged-query";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function ListsResults({ search }: { search: string }) {
   const { dataClient, isDemo } = useApp();
@@ -18,7 +19,7 @@ export function ListsResults({ search }: { search: string }) {
   const genre = knownFilterValue(SEARCH_GENRES, params.get("genero"));
   const year = knownFilterValue(SEARCH_YEARS, params.get("ano"));
   const sort = params.get("ordem") === "size" ? "size" : "recent";
-  const query = usePagedQuery<CommunityList>(`search-lists:${search}:${genre}:${year}:${sort}`, async (offset) =>
+  const query = usePagedQuery<CommunityList>(queryKeys.searchLists(search, genre, year, sort), async (offset) =>
     isDemo
       ? { items: [], hasMore: false }
       : dataClient.explore.searchLists({

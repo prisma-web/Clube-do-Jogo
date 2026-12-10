@@ -13,8 +13,7 @@ import { GameInfoLink } from "@/components/game/game-info-link";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { demoDiary } from "@/lib/demo-registros";
-import { diaryKeys } from "@/lib/diary";
-import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchProfileStats, type DiaryEntry, type DiaryPage } from "@clube-do-jogo/data";
+import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchProfileStats, type DiaryEntry, type DiaryPage, queryKeys } from "@clube-do-jogo/data";
 import { formatRegistroDay } from "@clube-do-jogo/domain";
 import { ListCard, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
@@ -27,7 +26,7 @@ export function useProfileStats(profileId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<ProfileStats>(
-    key(diaryKeys.stats(profileId || "")),
+    key(queryKeys.diary.stats(profileId || "")),
     () => (isDemo ? Promise.resolve({ user_id: profileId!, visible: false }) : fetchProfileStats(supabase, profileId!, audience)),
     Boolean(profileId),
   );
@@ -44,7 +43,7 @@ export function useDiaryLogs(profileId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<DiaryPage>(
-    key(diaryKeys.logs(profileId || "")),
+    key(queryKeys.diary.logs(profileId || "")),
     () =>
       isDemo
         ? Promise.resolve(demoDiary())

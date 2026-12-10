@@ -27,7 +27,7 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
+import { fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { copyText } from "@/lib/invites";
 import { distanceToPageEnd, isRestoringScroll, moveWithinPage, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
 import { createClient } from "@/lib/supabase/client";
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { Composer, ComposerDock } from "./composer";
 import { MessageBubble, type BubbleActions } from "./message-bubble";
 import { useThread } from "./use-thread";
+import { queryKeys } from "@clube-do-jogo/data";
 
 const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
   ssr: false,
@@ -146,7 +147,7 @@ export function Conversation({
   const { state, myId } = thread;
   const now = useMinuteTick();
   const membersQuery = useStaleQuery<ClubMember[]>(
-    CLUB_MEMBERS_KEY,
+    queryKeys.clubMembers,
     () => fetchClubMembers(supabase, clubId!),
     Boolean(clubId) && !membersProp && !readOnly && !isDemo,
     { staleTime: 5 * 60_000 },

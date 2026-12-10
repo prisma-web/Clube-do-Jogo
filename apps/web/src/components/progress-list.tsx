@@ -16,6 +16,7 @@ import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { Counts } from "./ui/counts";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
   not_started: { label: CLUB_PROGRESS_LABELS.not_started, icon: Circle, tone: null },
@@ -47,7 +48,7 @@ export function useClassProgress(gameId: string | null | undefined, snapshotMont
   const { user, isDemo } = useApp();
   const revision = useSavedRegistros(snapshotMonth ? null : gameId);
   return useStaleQuery<ClassProgressRow[]>(
-    `class-progress:${gameId}:${snapshotMonth || "live"}`,
+    queryKeys.classProgress(gameId, snapshotMonth),
     async () => {
       if (isDemo) {
         const { demoProgress } = await import("@/lib/demo-data");

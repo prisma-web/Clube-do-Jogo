@@ -9,7 +9,6 @@ export interface ClubMember {
   role: "owner" | "admin" | "member";
 }
 
-export const CLUB_MEMBERS_KEY = "club-members";
 
 export async function fetchClubMembers(supabase: DataSupabaseClient, clubId: string): Promise<ClubMember[]> {
   const { data: memberships, error } = await supabase

@@ -8,8 +8,7 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { largestImageUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { diaryKeys } from "@/lib/diary";
-import { fetchPublicProfile, type PublicProfile } from "@clube-do-jogo/data";
+import { fetchPublicProfile, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
 import { audienceCode, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
@@ -64,7 +63,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const { isDemo, user, refreshProfile, updateProfile } = useApp();
   const signedIn = Boolean(user);
   const card = useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(profileId),
+    queryKeys.diary.publicProfile(profileId),
     () => fetchPublicProfile(supabase, profileId),
     !isDemo,
     { staleTime: SAME_READ_MS },
@@ -72,11 +71,11 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const locked = card.data?.profile_locked === true;
   const closed = audience ? locked && !audience.follower : card.data?.can_view === false;
   const query = useStaleQuery(
-    audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}:${signedIn ? "in" : "out"}`,
+    queryKeys.profileGames(profileId, audience, signedIn),
     async (): Promise<ProfileWithGames> => {
       if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
       const [profile, library] = await Promise.all([
-        prefetchStaleQuery(queryKey(accountId, clubId, diaryKeys.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
+        prefetchStaleQuery(queryKey(accountId, clubId, queryKeys.diary.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
         signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
       ]);
       return {

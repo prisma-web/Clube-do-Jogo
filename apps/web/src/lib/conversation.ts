@@ -10,7 +10,6 @@ import {
 } from "@clube-do-jogo/domain";
 import { callRpc } from "./club-rpc";
 
-export const threadKey = (kind: ThreadKind, threadId: string) => `thread:${kind}:${threadId}`;
 
 export function fetchThreadPage(
   supabase: DataSupabaseClient,

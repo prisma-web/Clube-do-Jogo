@@ -22,8 +22,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
-import { diaryKeys } from "@/lib/diary";
-import { fetchListDetail, type ListDetail, type ListEntry } from "@clube-do-jogo/data";
+import { fetchListDetail, type ListDetail, type ListEntry, queryKeys } from "@clube-do-jogo/data";
 import { countGames, listPath } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
@@ -328,7 +327,7 @@ function Detail({ detail }: { detail: ListDetail }) {
 function Screen({ listId }: { listId: string }) {
   const { supabase, userId, isDemo } = useDiary();
   const query = useStaleQuery<ListDetail | null>(
-    diaryKeys.list(listId),
+    queryKeys.diary.list(listId),
     () => (isDemo ? Promise.resolve(null) : fetchListDetail(supabase, listId)),
     true,
     { isEmpty: (detail) => detail === null },

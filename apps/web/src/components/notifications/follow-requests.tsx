@@ -1,6 +1,6 @@
 "use client";
 
-import { answerFollowRequest, fetchFollowRequests, removeFollower, type FollowRequest } from "@clube-do-jogo/data";
+import { answerFollowRequest, fetchFollowRequests, removeFollower, type FollowRequest, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
 import { personal, useDiary } from "@/components/diary/scope";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { refreshNotificationBadges } from "@/hooks/use-notification-badges";
 import { invalidateStaleQueries, useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
 
 export function useFollowRequests(revision?: unknown) {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<FollowRequest[]>(
-    diaryKeys.followRequests,
+    queryKeys.diary.followRequests,
     () => fetchFollowRequests(supabase),
     Boolean(userId) && !isDemo,
     { staleTime: 0, revision },
@@ -34,7 +34,7 @@ export const FollowRequests = personal(function FollowRequests({ revision, onAns
       } catch (error) {
         show({ message: diaryErrorMessage(error), tone: "error" });
       }
-      invalidateStaleQueries(diaryKeys.follows);
+      queryInvalidations.afterFollowRequestAnswered().forEach(invalidateStaleQueries);
       refreshNotificationBadges();
       onAnswered();
       void requests.refresh();

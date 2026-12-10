@@ -6,7 +6,7 @@ import { useApp } from "@/components/app-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { uniqueTopic, queryKeys } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { errorText } from "@/lib/club-rpc";
 import {
@@ -36,7 +36,6 @@ import {
   postThreadMessage,
   setThreadLevel,
   setThreadReaction,
-  threadKey,
 } from "@/lib/conversation";
 
 async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
@@ -90,7 +89,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   const { user, profile, isDemo } = useApp();
   const toast = useToast();
   const myId = user?.id || "";
-  const key = threadKey(kind, threadId || "none");
+  const key = queryKeys.thread(kind, threadId || "none");
   const known = useRef<{ key: string; data: ThreadState | undefined }>({ key, data: undefined });
   const localVersion = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);

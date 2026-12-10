@@ -5,6 +5,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Counts } from "./ui/counts";
 import { Notice } from "./ui/form";
 import { Skeleton } from "./ui/skeleton";
+import { queryKeys } from "@clube-do-jogo/data";
 
 type Plan = {
   premium: boolean;
@@ -20,7 +21,7 @@ export function ClubPlanPanel() {
   const { club } = useClub();
   const id = club?.id;
   const query = useStaleQuery<Plan>(
-    "club-plan",
+    queryKeys.clubPlan,
     async () => {
       const db = createClient();
       const [cap, members, boost] = await Promise.all([

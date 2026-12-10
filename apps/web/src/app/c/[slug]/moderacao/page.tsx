@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { queryKeys } from "@clube-do-jogo/data";
 
 type Report = { id: string; reason: string; resolved_at: string | null; created_at?: string };
 type AuditEvent = { id: string; action: string; created_at: string };
@@ -47,7 +48,7 @@ export default function Moderation() {
   const clubId = club?.id;
   const admin = !!club && club.role !== "member";
   const query = useStaleQuery<Data>(
-    `club-moderation:${admin}`,
+    queryKeys.clubModeration(admin),
     async () => {
       const db = createClient();
       const [reports, events, memberships] = await Promise.all([

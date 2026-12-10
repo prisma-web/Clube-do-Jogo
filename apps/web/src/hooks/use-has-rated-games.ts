@@ -4,11 +4,12 @@ import { useApp } from "@/components/app-provider";
 import type { DiscoverItem } from "@/lib/types";
 import { readJsonResponse } from "@/lib/user-errors";
 import { useStaleQuery } from "./use-stale-query";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function useHasRatedGames(enabled: boolean) {
   const { isDemo } = useApp();
   const { data } = useStaleQuery(
-    "discover:has-rated",
+    queryKeys.discoverHasRated,
     async () => {
       if (isDemo) return true;
       const page = await readJsonResponse<{ items: DiscoverItem[] }>(

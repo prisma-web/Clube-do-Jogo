@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
-import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
+import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase, queryKeys } from "@clube-do-jogo/data";
 import { automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -141,7 +141,7 @@ export const ProfileHero = personal(function ProfileHero({
   const stats = useProfileStats(profileId);
   const favorites = useFavorites(profileId);
   const showcase = useStaleQuery<ProfileShowcase>(
-    `profile:showcase:${profileId}`,
+    queryKeys.profileShowcase(profileId),
     () => (isDemo ? Promise.resolve(DEFAULT_SHOWCASE) : fetchProfileShowcase(supabase, profileId)),
   );
   const [editingFavorites, setEditingFavorites] = useState(false);

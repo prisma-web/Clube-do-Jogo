@@ -1,9 +1,9 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { diaryKeys } from "@/lib/diary";
 import { audienceCode, type ProfileAudience } from "@clube-do-jogo/domain";
 import { useDiary } from "./scope";
+import { queryKeys } from "@clube-do-jogo/data";
 
 const AudienceContext = createContext<ProfileAudience | null>(null);
 
@@ -42,7 +42,7 @@ export function parseAudience(value: string | null | undefined): ProfileAudience
 
 export function useAudienceKey() {
   const audience = useProfileAudience();
-  return (rawKey: string) => (audience ? diaryKeys.preview(audience, rawKey) : rawKey);
+  return (rawKey: string) => (audience ? queryKeys.diary.preview(audience, rawKey) : rawKey);
 }
 
 export { audienceCode };

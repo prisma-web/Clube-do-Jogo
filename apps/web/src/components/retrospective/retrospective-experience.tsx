@@ -31,6 +31,7 @@ import { RetrospectiveMap } from './retrospective-map';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
 import { revealElement } from '@/lib/scroll-restoration';
+import { queryKeys } from '@clube-do-jogo/data';
 
 const JOURNEY_STEP_MS = 4_500;
 const ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
@@ -96,7 +97,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
   const query = useStaleQuery<RetrospectiveYearData>(
-    `retrospective:${year}:${userId}:${isDemo}`,
+    queryKeys.retrospective(year, userId, isDemo),
     () => dataClient.retrospective.readYear({ userId, year, isDemo }),
     availability.active && !authLoading && userId !== null,
     { staleTime: 120_000 },

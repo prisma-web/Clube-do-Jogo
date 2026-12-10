@@ -27,8 +27,6 @@ export type {
 
 type LabelledMeeting = ClubMeeting & { label: string };
 
-export const MEETINGS_KEY = "meetings";
-export const meetingKey = (id: string) => `meeting:${id}`;
 
 export const MEETING_MODE_LABELS: Record<MeetingMode, string> = {
   in_person: "Presencial",

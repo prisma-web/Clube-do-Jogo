@@ -19,7 +19,6 @@ import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import {
-  INVITES_KEY,
   canShare,
   copyText,
   inviteExpiryText,
@@ -31,6 +30,7 @@ import {
 } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/when";
+import { queryKeys } from "@clube-do-jogo/data";
 
 function InvitesSkeleton() {
   return (
@@ -63,13 +63,13 @@ export default function InvitesPage() {
   const [revokeTarget, setRevokeTarget] = useState<ClubInviteListItem | null>(null);
 
   const invites = useStaleQuery<ClubInviteListItem[]>(
-    INVITES_KEY,
+    queryKeys.invites,
     () => (isDemo ? Promise.resolve([]) : listInvites(supabase, clubId!)),
     Boolean(clubId),
     { staleTime: 0, isEmpty: (items) => items.length === 0 },
   );
   const settings = useStaleQuery<{ member_invites: boolean } | null>(
-    "club-invite-setting",
+    queryKeys.inviteSetting,
     async () => {
       const { data, error } = await supabase
         .from("club_settings")

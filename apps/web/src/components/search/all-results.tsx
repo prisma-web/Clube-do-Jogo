@@ -1,7 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { isSearchableQuery } from "@clube-do-jogo/data";
+import { isSearchableQuery, queryKeys } from "@clube-do-jogo/data";
 import type { ExplorePage, ExploreSearch } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { GameCollectionSkeleton } from "@/components/game/game-card";
@@ -24,7 +24,7 @@ export function useSearchAll(search: string, enabled = true) {
   const { dataClient, isDemo, user } = useApp();
   const withPeople = !isDemo && Boolean(search || user);
   return useStaleQuery<ExploreSearch>(
-    `search-all:${withPeople}:${search}`,
+    queryKeys.searchAll(withPeople, search),
     async () => {
       if (!isDemo && isSearchableQuery(search)) return dataClient.explore.searchAll(search);
       const [games, lists, people] = await Promise.all([
