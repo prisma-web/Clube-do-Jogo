@@ -442,6 +442,20 @@ export function quickVotingLimitMessage(limit: number): string {
   return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
 }
 
+export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other'];
+
+export const votingTabLabels = {
+  nextGame: 'Para o próximo jogo do clube',
+  wouldPlaySpendsVotes: 'Só “Jogaria” gasta voto.',
+  removeWouldPlayToSwap: 'Remova um “Jogaria” para trocar.',
+  addToMyGames: 'Adicionar a Meus Jogos',
+  alreadyInMyGames: 'Já está em Meus Jogos',
+  addedToMyGames: 'Adicionado a Meus Jogos',
+  voteRemoved: (title: string) => `Voto removido de ${title}`,
+  gameAdded: (title: string) => `${title} entrou na votação`,
+  votesUsed: (used: number, limit: number) => `${Math.min(used, limit)} de ${limit} votos`,
+} as const;
+
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
 }

@@ -24,9 +24,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { sendVoteSideEffects } from "@/lib/vote-effects";
 import { trackVote, voteBallot } from "@/lib/vote-ledger";
 
 export type VoteGame = { id: string; title: string };
@@ -56,19 +56,13 @@ function readTarget(club: Club, game: VoteGame, userId: string) {
 async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {
   const ballot = voteBallot(club.id, userId, voteMonth);
   const supabase = createClient(club.id);
-  let outcome: AddToVoteOutcome;
   try {
-    outcome = (await trackVote(ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }))).outcome;
+    const result = await trackVote(ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
+    sendVoteSideEffects(result.effects);
+    return result.outcome;
   } catch {
-    outcome = "failed";
+    return "failed";
   }
-  if (outcome === "added")
-    void apiFetch("/api/push/voting-threshold", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clubId: club.id, action: "vote-saved", voteMonth, gameId: game.id }),
-    }).catch(() => {});
-  return outcome;
 }
 
 function removeFromClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {

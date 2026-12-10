@@ -54,6 +54,8 @@ export * from './club-view';
 export * from './vote-privacy';
 export * from './quick-voting';
 export * from './quick-voting-card';
+export * from './quick-voting-deck';
+export * from './vote-effects';
 export * from './vote-reason';
 export * from './swipe-dismiss';
 export * from './voting-progress';

@@ -54,6 +54,8 @@ import {
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
+  voteReasonOrder,
+  votingTabLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -203,6 +205,21 @@ test('falls back when a negative vote has no known reason', () => {
   assert.equal(voteReasonLabel(undefined), 'Sem motivo informado');
   assert.equal(voteReasonLabel('toString' as VoteReason), 'Sem motivo informado');
   assert.equal(voteReasonLabel('legacy_reason' as VoteReason), 'Sem motivo informado');
+});
+
+test('pins the order of the vote reasons and the voting tab copy', () => {
+  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other']);
+  assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
+  assert.equal(votingTabLabels.nextGame, 'Para o próximo jogo do clube');
+  assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
+  assert.equal(votingTabLabels.removeWouldPlayToSwap, 'Remova um “Jogaria” para trocar.');
+  assert.equal(votingTabLabels.addToMyGames, 'Adicionar a Meus Jogos');
+  assert.equal(votingTabLabels.alreadyInMyGames, 'Já está em Meus Jogos');
+  assert.equal(votingTabLabels.addedToMyGames, 'Adicionado a Meus Jogos');
+  assert.equal(votingTabLabels.voteRemoved('Hades'), 'Voto removido de Hades');
+  assert.equal(votingTabLabels.gameAdded('Hades'), 'Hades entrou na votação');
+  assert.equal(votingTabLabels.votesUsed(2, 3), '2 de 3 votos');
+  assert.equal(votingTabLabels.votesUsed(4, 3), '3 de 3 votos');
 });
 
 test('pins the text shown for a game without description', () => {
