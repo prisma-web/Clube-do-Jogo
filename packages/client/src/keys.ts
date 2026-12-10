@@ -26,5 +26,6 @@ export const keys = {
   monthClosing: (s: ClubScope, month: string) => [...clubOf(s), 'month-closing', month] as const,
   thread: (s: ClubScope, kind: string, threadId: string) => [...clubOf(s), 'thread', kind, threadId] as const,
   members: (s: ClubScope, manager: boolean) => [...clubOf(s), 'members', manager] as const,
+  clubPicture: (s: Scope, clubId: string, version: string) => ['club-picture', ...scopeOf(s), clubId, version] as const,
   pendingVotes: (s: Scope) => ['pending-votes', ...scopeOf(s)] as const,
 };

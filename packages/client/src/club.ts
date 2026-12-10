@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ClubMember, CycleState } from '@clube-do-jogo/data';
-import type { GameProgress, MonthClosing, PendingClubVotes, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
+import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
+import type { ClubArtSource, GameProgress, MonthClosing, PendingClubVotes, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession } from './session';
 
@@ -88,4 +88,17 @@ export function useClubMembers(manager: boolean) {
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
     queryFn: () => session.dataClient.readClubMembers({ userId: session.userId, isDemo: session.isDemo, manager }),
   });
+}
+
+export function useClubPicture(club: ClubArtSource | null | undefined) {
+  const session = useClientSession();
+  const version = club?.pictureVersion ?? '';
+  const clubId = club?.id ?? '';
+  const query = useQuery<ClubPicture | null, Error>({
+    queryKey: keys.clubPicture(session, clubId, version),
+    enabled: signedIn(session) && !!clubId && !!version,
+    queryFn: () => session.dataClient.readClubPicture(clubId, session.isDemo),
+    staleTime: Infinity,
+  });
+  return version ? query.data ?? null : null;
 }

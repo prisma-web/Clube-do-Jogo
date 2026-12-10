@@ -55,7 +55,7 @@ import type {
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, readActiveMemberIds, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, readClubPicture, type ClubPicture, type ClubRole } from './clubs';
 import { readComments } from './comments';
 import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
@@ -866,6 +866,11 @@ export class DataClient {
       if (error) throw error;
       return parsePendingVotes(data);
     });
+  }
+
+  async readClubPicture(clubId: string, isDemo: boolean): Promise<ClubPicture | null> {
+    if (isDemo) return null;
+    return withDataErrors('ler foto do clube', 'Não foi possível carregar a foto do clube.', () => readClubPicture(this.client('ler foto do clube'), clubId));
   }
 
   async readClubMembers(input: { userId: string | null; isDemo: boolean; manager: boolean }): Promise<ClubMember[]> {

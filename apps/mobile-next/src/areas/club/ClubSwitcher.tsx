@@ -1,6 +1,10 @@
-import { View } from 'react-native';
+import { useId, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { SvgXml } from 'react-native-svg';
+import { useClubPicture } from '@clube-do-jogo/client';
 import type { ClubMembership, ClubRole } from '@clube-do-jogo/data';
-import { clubHomeHref, clubTabHref, initials, isClubTab } from '@clube-do-jogo/domain';
+import { avatarNativeTransform, clubArt, clubArtSvg, clubHomeHref, clubTabHref, initials, isClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
@@ -9,16 +13,31 @@ import { Sheet } from '@/ui/sheet';
 
 export const clubRoleLabel: Record<ClubRole, string> = { owner: 'Dono', admin: 'Administrador', member: 'Membro' };
 
-export function ClubMark({ club, size = 36 }: { club: Pick<ClubMembership, 'name'>; size?: number }) {
+export function ClubMark({ club, size = 36 }: { club: Pick<ClubMembership, 'id' | 'name' | 'art' | 'pictureVersion'>; size?: number }) {
+  const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const picture = useClubPicture(club);
+  const xml = useMemo(() => clubArtSvg(clubArt(club), prefix), [club, prefix]);
   return (
     <View
       accessible={false}
-      className="items-center justify-center bg-accent"
-      style={{ width: size, height: size, borderRadius: size * 0.3, borderCurve: 'continuous' }}
+      className="items-center justify-center overflow-hidden border-separator bg-fill-3"
+      style={{ width: size, height: size, borderRadius: size * 0.3, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth }}
     >
-      <Text maxFontSizeMultiplier={1} className="font-bold text-accent-fg" style={{ fontSize: size * 0.36, lineHeight: size * 0.44 }}>
-        {initials(club.name)}
-      </Text>
+      {picture ? (
+        <Image source={picture.url} contentFit="cover" style={{ position: 'absolute', width: size, height: size, transform: avatarNativeTransform(picture.crop, size) }} />
+      ) : (
+        <>
+          <SvgXml xml={xml} width={size} height={size} style={StyleSheet.absoluteFill} />
+          <View className="absolute inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.55)' }} />
+          <Text
+            maxFontSizeMultiplier={1}
+            className="font-bold"
+            style={{ color: '#fff', fontSize: size * 0.36, lineHeight: size * 0.44, textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}
+          >
+            {initials(club.name)}
+          </Text>
+        </>
+      )}
     </View>
   );
 }

@@ -52,6 +52,7 @@ export * from './diary-view';
 export * from './registros';
 export * from './profile-genres';
 export * from './profile-view';
+export * from './club-art';
 export * from './club-view';
 export * from './vote-privacy';
 export * from './quick-voting';
