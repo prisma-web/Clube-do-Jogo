@@ -1,5 +1,5 @@
 import { CLUB_OPEN_FAILED, monthKey } from '@clube-do-jogo/domain';
-import type { ClubMembership, ClubRole, CycleState } from '@clube-do-jogo/data';
+import { DEMO_CLUB, type ClubMembership, type ClubRole, type CycleState } from '@clube-do-jogo/data';
 
 const ACTIVE_CLUB_PREFIX = '@clube-do-jogo/active-club';
 const LEGACY_SELECTED_MONTH_KEY = '@clube-do-jogo/selected-month';
@@ -27,6 +27,10 @@ export function resolveCycleSelection(cycles: CycleState | null, requestedMonth:
     activeMonth: cycles?.activeMonth || selectedMonth,
     months: months.length ? months : [selectedMonth],
   };
+}
+
+export function demoClubSelection(): { clubs: ClubMembership[]; clubId: string } {
+  return { clubs: [DEMO_CLUB], clubId: DEMO_CLUB.id };
 }
 
 export type ClubScopeTarget = { kind: 'root' } | { kind: 'scoped'; club: ClubMembership } | { kind: 'missing' };

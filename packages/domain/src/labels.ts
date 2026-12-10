@@ -780,6 +780,7 @@ export function unreadNotificationsLabel(unread: number): string {
 }
 
 export const customGameLabels = {
+  badge: (club?: string | null) => (club ? `Personalizado · ${club}` : 'Personalizado'),
   addTitle: 'Adicionar jogo personalizado',
   addDescription: 'Para um jogo que o catálogo ainda não tem.',
   editTitle: 'Editar jogo personalizado',

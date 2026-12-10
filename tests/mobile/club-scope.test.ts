@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
-import type { ClubMembership } from '@clube-do-jogo/data';
+import { DEMO_CLUB, type ClubMembership } from '@clube-do-jogo/data';
 import { CLUB_OPEN_FAILED } from '@clube-do-jogo/domain';
-import { clubScopeTarget, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile/src/state/club-session';
+import { clubScopeTarget, demoClubSelection, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile/src/state/club-session';
 
 const membership = (id: string, slug: string, role: ClubMembership['role'] = 'member'): ClubMembership => ({ id, name: `Clube ${slug}`, slug, role, joinedAt: '2026-01-01' });
 const alpha = membership('club-a', 'alfa', 'owner');
@@ -77,4 +77,10 @@ test('only explicit actions change the active club: no screen selects its own cl
     'boot/app-provider.tsx',
     'state/notification-bridge.tsx',
   ]);
+});
+
+test('the demo session belongs to the demo club, so its page opens on the app session', () => {
+  const demo = demoClubSelection();
+  assert.deepEqual(clubScopeTarget(demo, DEMO_CLUB.slug), { kind: 'root' });
+  assert.deepEqual(demo.clubs.find((club) => club.id === demo.clubId), DEMO_CLUB);
 });

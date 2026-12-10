@@ -41,6 +41,12 @@ export async function deleteCustomGame(supabase: DataSupabaseClient, gameId: str
   if (error) throw new UserFacingError(customGameErrorMessage(error, customGameLabels.deleteFailed));
 }
 
+export async function readCustomGameIds(supabase: DataSupabaseClient, clubId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('games').select('id').eq('custom_club_id', clubId);
+  if (error) throw error;
+  return (data || []).map((row) => row.id);
+}
+
 const likePattern = (query: string) => `%${query.trim().replace(/[\\%_]/g, '\\$&')}%`;
 
 export async function searchCustomGames(supabase: DataSupabaseClient, query: string, clubIds?: readonly string[] | null): Promise<Game[]> {

@@ -25,10 +25,10 @@ const ink: Record<ButtonVariant, string> = {
   destructive: 'sys-red',
   glass: 'label',
 };
-const sizes: Record<ButtonSize, { box: string; text: string; icon: number }> = {
-  sm: { box: 'h-8 gap-1.5 px-3.5', text: 'text-subhead', icon: 15 },
-  md: { box: 'h-11 gap-2 px-5', text: 'text-body font-semibold', icon: 18 },
-  lg: { box: 'h-[3.25rem] gap-2 px-6', text: 'text-headline', icon: 20 },
+const sizes: Record<ButtonSize, { box: string; height: string; wrapped: string; text: string; icon: number }> = {
+  sm: { box: 'gap-1.5 px-3.5', height: 'h-8', wrapped: 'min-h-8 py-1', text: 'text-subhead', icon: 15 },
+  md: { box: 'gap-2 px-5', height: 'h-11', wrapped: 'min-h-11 py-2', text: 'text-body font-semibold', icon: 18 },
+  lg: { box: 'gap-2 px-6', height: 'h-[3.25rem]', wrapped: 'min-h-[3.25rem] py-2', text: 'text-headline', icon: 20 },
 };
 
 export function useButtonFill(): { fill: Fill | undefined; ink: string } {
@@ -88,9 +88,10 @@ export interface ButtonProps {
   menuOnTap?: boolean;
   label?: string;
   textClassName?: string;
+  wrap?: boolean;
 }
 
-export function Button({ title, children, icon, iconAfter, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, onPress, menu, menuOnTap, label }: ButtonProps) {
+export function Button({ title, children, icon, iconAfter, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, wrap, onPress, menu, menuOnTap, label }: ButtonProps) {
   const look = disabled && !loading && variant !== 'plain' ? 'gray' : variant;
   const face = useButtonLook(look, !disabled);
   const radius = useRadius('button');
@@ -107,14 +108,14 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
       menuOnTap={menuOnTap}
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
+      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
       {...face.pressHandlers}
     >
       <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
       {title ? (
-        <Text numberOfLines={1} className={textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={[{ color: tint }, caps]}>
+        <Text numberOfLines={wrap ? 2 : 1} className={`${textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} ${wrap ? 'shrink text-center' : ''}`} style={[{ color: tint }, caps]}>
           {title}
         </Text>
       ) : null}

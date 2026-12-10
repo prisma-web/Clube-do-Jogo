@@ -1,9 +1,9 @@
 import { createContext, use, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import Animated, { useAnimatedRef, type AnimatedRef } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
@@ -17,6 +17,8 @@ import { Chip, ChipRow, Segmented } from './controls';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
+const MEDIA_BAR_FADE = [9 * REM, 14 * REM];
+const SCROLL_OFFSET = 'scroll-offset';
 
 export const ScreenScroll = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 export const useScreenScroll = () => use(ScreenScroll);
@@ -114,7 +116,7 @@ export interface ScreenProps extends HeaderProps {
   hero?: ReactNode;
 }
 
-function useRefresh(onRefresh?: () => Promise<unknown>) {
+function useRefresh(onRefresh?: () => Promise<unknown>, offset?: number) {
   const [refreshing, setRefreshing] = useState(false);
   const tint = useColor('accent');
   if (!onRefresh) return undefined;
@@ -123,6 +125,7 @@ function useRefresh(onRefresh?: () => Promise<unknown>) {
       refreshing={refreshing}
       tintColor={tint}
       colors={[tint]}
+      progressViewOffset={offset}
       onRefresh={() => {
         setRefreshing(true);
         void onRefresh().finally(() => setRefreshing(false));
@@ -158,6 +161,31 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   );
 }
 
+export function MediaScreen({ leading, trailing, onRefresh, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
+  const { top } = useSafeAreaInsets();
+  const room = useBottomRoom();
+  const refresh = useRefresh(onRefresh, top);
+  const bg = useColor('bg').slice(0, 7);
+  const scrolled = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
+  const barFill = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.get(), MEDIA_BAR_FADE, [0, 1], Extrapolation.CLAMP) }));
+  return (
+    <View className="flex-1">
+      <Animated.ScrollView onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
+        {children}
+      </Animated.ScrollView>
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 4.5 * REM, experimental_backgroundImage: `linear-gradient(to bottom, ${bg} 70%, ${bg}00)` }, barFill]}
+      />
+      <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
+        {leading}
+        {trailing}
+      </View>
+    </View>
+  );
+}
+
 export function ScreenList<T>({ contentContainerStyle, ref, header, ...props }: FlashListProps<T> & { ref?: Ref<FlashListRef<T>>; header?: HeaderProps }) {
   const room = useBottomRoom();
   return (
@@ -184,20 +212,63 @@ export interface TabScreenProps<T extends string> extends HeaderProps {
   switcher?: 'chips' | 'segmented';
   accessory?: ReactNode;
   gap?: number;
+  memory?: string;
 }
 
-function TabPage({ active, gap, onRefresh, children }: { active: boolean; gap: number; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
+type PageMemory = Map<string, unknown>;
+
+const keptPages = new Map<string, PageMemory>();
+const PageState = createContext<PageMemory | null>(null);
+
+function pageMemory(pages: Map<string, PageMemory>, key: string): PageMemory {
+  const kept = pages.get(key) ?? new Map<string, unknown>();
+  pages.set(key, kept);
+  return kept;
+}
+
+export function useTabState<T>(name: string, initial: T): [T, (next: T) => void] {
+  const page = use(PageState);
+  const [value, setValue] = useState<T>(() => (page?.has(name) ? (page.get(name) as T) : initial));
+  const set = (next: T) => {
+    page?.set(name, next);
+    setValue(next);
+  };
+  return [value, set];
+}
+
+function TabPage({ active, gap, memory, onRefresh, children }: { active: boolean; gap: number; memory: PageMemory; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
+  const resume = useRef((memory.get(SCROLL_OFFSET) as number | undefined) ?? 0);
+  const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
   return (
-    <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap }}>
-      <ScreenScroll value={active ? scroller : null}>{children}</ScreenScroll>
+    <Animated.ScrollView
+      ref={scroller}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={refresh}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap }}
+      onScrollBeginDrag={() => {
+        resume.current = 0;
+      }}
+      onScrollEndDrag={keep}
+      onMomentumScrollEnd={keep}
+      onContentSizeChange={(_, height) => {
+        const offset = resume.current;
+        if (!offset) return;
+        scroller.current?.scrollTo({ y: offset, animated: false });
+        if (height > offset) resume.current = 0;
+      }}
+    >
+      <PageState value={memory}>
+        <ScreenScroll value={active ? scroller : null}>{children}</ScreenScroll>
+      </PageState>
     </Animated.ScrollView>
   );
 }
 
-export function TabScreen<T extends string>({ tabs, value, onChange, label, switcher = 'chips', accessory, gap = 24, ...header }: TabScreenProps<T>) {
+export function TabScreen<T extends string>({ tabs, value, onChange, label, switcher = 'chips', accessory, gap = 24, memory, ...header }: TabScreenProps<T>) {
+  const [ownPages] = useState(() => new Map<string, PageMemory>());
   const pager = useRef<PagerView>(null);
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
   const shown = useRef(index);
@@ -239,7 +310,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
             <View key={t.value} collapsable={false} />
           ) : (
             <View key={t.value} collapsable={false}>
-              <TabPage active={i === index} gap={gap} onRefresh={t.onRefresh}>
+              <TabPage active={i === index} gap={gap} memory={memory ? pageMemory(keptPages, `${memory}:${t.value}`) : pageMemory(ownPages, t.value)} onRefresh={t.onRefresh}>
                 {t.content}
               </TabPage>
             </View>

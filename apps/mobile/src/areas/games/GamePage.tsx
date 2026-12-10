@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms } from '@clube-do-jogo/client';
 import { GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
 import { getMobileSiteUrl, imageUrl } from '@/platform';
-import { useBottomRoom } from '@/shell/insets';
-import { useColor } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
@@ -15,6 +13,7 @@ import { ListSection, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { AverageRating } from '@/ui/rating';
+import { MediaScreen } from '@/ui/screen';
 import { registrosHref } from '@/components/game-menu';
 import { FollowedRegistroRow, GameTiles, RegistroActions, RegistroRow } from '@/components/registros';
 import type { RegistroGame } from '@/components/registro-store';
@@ -65,10 +64,7 @@ export function GamePage({ id }: { id: string }) {
   const relationsQuery = useGameClubRelations(id, signedIn);
   const platformsQuery = useMyPlatforms();
   const { edit } = useGameActions();
-  const room = useBottomRoom();
-  const tint = useColor('accent');
   const [expanded, setExpanded] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const game = gameQuery.data;
   useGameMediaEnrichment(game);
 
@@ -85,11 +81,7 @@ export function GamePage({ id }: { id: string }) {
     await Share.share({ title: game.title, message: `Veja ${game.title} no Clube do Jogo ${url}`, url }).catch(() => toast({ message: 'Não foi possível compartilhar.' }));
   };
 
-  const refresh = async () => {
-    setRefreshing(true);
-    await Promise.allSettled([gameQuery.refetch(), mineQuery.refetch(), followedQuery.refetch(), relationsQuery.refetch()]);
-    setRefreshing(false);
-  };
+  const refresh = () => Promise.allSettled([gameQuery.refetch(), mineQuery.refetch(), followedQuery.refetch(), relationsQuery.refetch()]);
 
   if (!game && gameQuery.error)
     return (
@@ -121,19 +113,17 @@ export function GamePage({ id }: { id: string }) {
   const cover = imageUrl(game.image_url);
   const customClub = game.custom_club_id ? (clubs.find((c) => c.id === game.custom_club_id) ?? null) : undefined;
   return (
-    <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: room }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={tint} colors={[tint]} onRefresh={() => void refresh()} />}>
-      <GameHero
-        title={game.title}
-        cover={game.image_url}
-        trailer={game.trailer_url}
-        leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}
-        trailing={
-          <View className="flex-row gap-2">
-            <OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />
-            <GameAdminActions game={game} />
-          </View>
-        }
-      />
+    <MediaScreen
+      onRefresh={refresh}
+      leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}
+      trailing={
+        <View className="flex-row gap-2">
+          <OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />
+          <GameAdminActions game={game} />
+        </View>
+      }
+    >
+      <GameHero title={game.title} cover={game.image_url} trailer={game.trailer_url} />
       <View className="px-4">
         <View className="-mt-16 flex-row items-end gap-4">
           <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="w-[6.5rem] shrink-0 self-start" style={{ elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
@@ -204,6 +194,6 @@ export function GamePage({ id }: { id: string }) {
           {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}
         </View>
       </View>
-    </ScrollView>
+    </MediaScreen>
   );
 }

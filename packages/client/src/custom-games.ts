@@ -1,9 +1,19 @@
 import { useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { createCustomGame, deleteCustomGame, updateCustomGame } from '@clube-do-jogo/data';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createCustomGame, deleteCustomGame, readCustomGameIds, updateCustomGame } from '@clube-do-jogo/data';
 import { customGameLabels, UserFacingError, type CustomGameInput, type Game } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
+
+export function useCustomGameIds() {
+  const session = useClientSession();
+  const clubId = session.dataClient.clubId;
+  return useQuery<string[], Error>({
+    queryKey: keys.customGameIds(session),
+    enabled: session.ready && !session.isDemo && !!session.userId && !!clubId,
+    queryFn: () => readCustomGameIds(account(session), clubId!),
+  });
+}
 
 export function useCustomGameActions() {
   const session = useClientSession();

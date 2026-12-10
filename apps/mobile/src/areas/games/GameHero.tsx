@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,7 @@ export function OverMedia({ icon, label, onPress, menu }: { icon: IconName; labe
   );
 }
 
-export function GameHero({ title, cover, trailer, leading, trailing }: { title: string; cover: string | null; trailer: string | null | undefined; leading: ReactNode; trailing: ReactNode }) {
+export function GameHero({ title, cover, trailer }: { title: string; cover: string | null; trailer: string | null | undefined }) {
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const bg = useColor('bg').slice(0, 7);
@@ -61,10 +61,6 @@ export function GameHero({ title, cover, trailer, leading, trailing }: { title: 
       )}
       {source && source !== shot ? <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.38)' }} /> : null}
       <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0) 40%, ${bg}00 55%, ${bg})` }} />
-      <View className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
-        {leading}
-        {trailing}
-      </View>
       {id && !unavailable ? (
         <View className="absolute inset-x-0 items-center" style={{ top: top + (h - top) * 0.46 - 22 }}>
           <Press label={trailerLabels.title(title)} onPress={play} className="h-11 flex-row items-center gap-2 rounded-full bg-black/45 pl-4 pr-5">

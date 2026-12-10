@@ -76,7 +76,7 @@ export function AddGameSheet({ open, onClose, ranking, wouldPlayBlocked, onChoos
           {canAddCustom && club ? (
             <View className="items-center gap-2">
               {results.length ? <Text className="text-footnote text-label-2">{votingTabLabels.notFoundQuestion}</Text> : null}
-              <Button block icon="plus" variant={results.length ? 'gray' : 'filled'} title={votingTabLabels.addCustomGame(club.name)} onPress={() => setCustomOpen(true)} />
+              <Button block wrap icon="plus" variant={results.length ? 'gray' : 'filled'} title={votingTabLabels.addCustomGame(club.name)} onPress={() => setCustomOpen(true)} />
             </View>
           ) : null}
         </View>
