@@ -10,6 +10,7 @@
     "./ranking": "./src/ranking.ts",
     "./progress": "./src/progress.ts",
     "./dates": "./src/dates.ts",
+    "./calendar": "./src/calendar.ts",
     "./ratings": "./src/ratings.ts",
     "./demo": "./src/demo.ts",
     "./themes": "./src/themes.ts",

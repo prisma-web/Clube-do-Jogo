@@ -51,9 +51,10 @@ export interface ButtonProps {
   menu?: MenuItems;
   menuOnTap?: boolean;
   label?: string;
+  textClassName?: string;
 }
 
-export function Button({ title, children, icon, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', onPress, menu, menuOnTap, label }: ButtonProps) {
+export function Button({ title, children, icon, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, onPress, menu, menuOnTap, label }: ButtonProps) {
   const look = disabled && !loading && variant !== 'plain' ? 'gray' : variant;
   const fill = useButtonFill();
   const filled = look === 'filled';
@@ -69,11 +70,11 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       className={`flex-row items-center justify-center overflow-hidden rounded-button ${box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
-      style={[filled ? fill.style : null, grow ? { flexGrow: grow, flexBasis: 0 } : null]}
+      style={[filled ? fill.style : null, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
     >
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
       {title ? (
-        <Text numberOfLines={1} className={`${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={{ color: tint }}>
+        <Text numberOfLines={1} className={textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={{ color: tint }}>
           {title}
         </Text>
       ) : null}

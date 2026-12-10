@@ -3,6 +3,7 @@ export * from './ranking';
 export * from './ranking-view';
 export * from './progress';
 export * from './dates';
+export * from './calendar';
 export * from './ratings';
 export * from './library';
 export * from './shelf-filters';

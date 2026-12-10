@@ -2,14 +2,15 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Icon, Press, Text } from './base';
 import type { MenuItems } from './overlayStore';
+import { useInSheet } from './sheet';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <View className={`overflow-hidden rounded-card bg-surface-card ${className}`}>{children}</View>;
 }
 
-export function ListTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function ListTitle({ children, aside, flush }: { children: ReactNode; aside?: ReactNode; flush?: boolean }) {
   return (
-    <View className="mb-1.5 min-h-6 flex-row items-end justify-between gap-3 px-4">
+    <View className={`mb-1.5 min-h-6 flex-row items-end justify-between gap-3 ${flush ? 'pr-4' : 'px-4'}`}>
       <Text accessibilityRole="header" className="text-subhead font-semibold text-label-2">
         {children}
       </Text>
@@ -20,10 +21,12 @@ export function ListTitle({ children, aside }: { children: ReactNode; aside?: Re
 
 export function ListSection({ title, aside, footer, children, bleed, className = '' }: { title?: string; aside?: ReactNode; footer?: ReactNode; children: ReactNode; bleed?: boolean; className?: string }) {
   const rows = Children.toArray(children).filter(isValidElement);
+  const inSheet = useInSheet();
+  const flat = bleed ?? inSheet;
   return (
     <View className={`min-w-0 ${className}`}>
-      {title || aside ? <ListTitle aside={aside}>{title}</ListTitle> : null}
-      <View className={bleed ? 'border-y-hairline border-separator' : 'overflow-hidden rounded-card bg-surface-card'}>
+      {title || aside ? <ListTitle aside={aside} flush={inSheet}>{title}</ListTitle> : null}
+      <View className={flat ? `border-y-hairline border-separator ${inSheet ? '-mx-4' : ''}` : 'overflow-hidden rounded-card bg-surface-card'}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
@@ -31,7 +34,7 @@ export function ListSection({ title, aside, footer, children, bleed, className =
           </Fragment>
         ))}
       </View>
-      {footer ? <Text className="mt-1.5 px-4 text-footnote text-label-3">{footer}</Text> : null}
+      {footer ? <Text className={`mt-1.5 text-footnote text-label-3 ${inSheet ? 'pr-4' : 'px-4'}`}>{footer}</Text> : null}
     </View>
   );
 }
