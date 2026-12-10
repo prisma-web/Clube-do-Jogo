@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useBillingProducts, useClubPlan, useClubPurchases } from '@clube-do-jogo/client';
 import { errorText, startPremiumCheckout, type ClubMembership } from '@clube-do-jogo/data';
@@ -8,7 +8,6 @@ import {
   clubPlanEndLabel,
   clubPlanUsage,
   formatCents,
-  PREMIUM_ON_WEB_NOTE,
   premiumOfferLabel,
   purchaseStatusLabels,
   purchaseStatusTones,
@@ -26,8 +25,8 @@ import { Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { SectionHeader } from '@/ui/list';
 import { Screen } from '@/ui/screen';
+import { SELLS_PREMIUM } from './pieces';
 
-const STORE_PURCHASES = Platform.OS !== 'ios';
 const TONE_TEXT = { warning: 'text-sys-orange', positive: 'text-sys-green', negative: 'text-sys-red' } as const;
 
 function ClubPlanPanel({ clubId }: { clubId: string }) {
@@ -57,12 +56,14 @@ function ClubPlanPanel({ clubId }: { clubId: string }) {
       </View>
       {plan.in_grace && plan.grace_until ? (
         <Notice tone="warning" title="Período de tolerância">
-          Até {formatNumericDay(plan.grace_until)}. Renove para manter os limites ampliados.
+          {SELLS_PREMIUM ? `Até ${formatNumericDay(plan.grace_until)}. Renove para manter os limites ampliados.` : `Até ${formatNumericDay(plan.grace_until)}.`}
         </Notice>
       ) : null}
       {plan.members > plan.max_members ? (
         <Notice tone="warning" title="Clube acima do limite">
-          Ninguém será removido, mas novos convites não podem ser aceitos até liberar espaço ou renovar o premium.
+          {SELLS_PREMIUM
+            ? 'Ninguém será removido, mas novos convites não podem ser aceitos até liberar espaço ou renovar o premium.'
+            : 'Ninguém será removido, mas novos convites não podem ser aceitos até liberar espaço.'}
         </Notice>
       ) : null}
     </View>
@@ -114,6 +115,20 @@ function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume?: (ord
 }
 
 export function ShopPage({ club }: { club: ClubMembership }) {
+  if (!SELLS_PREMIUM) return <ClubPlanScreen club={club} />;
+  return <PremiumShop club={club} />;
+}
+
+function ClubPlanScreen({ club }: { club: ClubMembership }) {
+  const plan = useClubPlan(club.id);
+  return (
+    <Screen title="Plano do clube" back={`/c/${club.slug}/configuracoes`} onRefresh={() => plan.refetch()}>
+      <ClubPlanPanel clubId={club.id} />
+    </Screen>
+  );
+}
+
+function PremiumShop({ club }: { club: ClubMembership }) {
   const products = useBillingProducts(getMobileApiTransport());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -147,9 +162,7 @@ export function ShopPage({ club }: { club: ClubMembership }) {
       <View>
         <SectionHeader title="Presentear o clube" />
         <Text className="text-subhead text-label-2">Até 50 membros e até 10 jogos por pessoa na votação. O período comprado soma ao premium existente.</Text>
-        {!STORE_PURCHASES ? (
-          <Text className="mt-2 text-subhead text-label-2">{PREMIUM_ON_WEB_NOTE}</Text>
-        ) : offers === null ? (
+        {offers === null ? (
           <View className="mt-3 min-h-10" />
         ) : offers.length ? (
           <View className="mt-3 flex-row flex-wrap gap-2">
@@ -163,13 +176,9 @@ export function ShopPage({ club }: { club: ClubMembership }) {
       </View>
       <PurchaseHistory
         clubId={club.id}
-        onResume={
-          STORE_PURCHASES
-            ? (order) => {
-                if (!busy && order.months) void checkout(order.months, order.id);
-              }
-            : undefined
-        }
+        onResume={(order) => {
+          if (!busy && order.months) void checkout(order.months, order.id);
+        }}
       />
     </Screen>
   );

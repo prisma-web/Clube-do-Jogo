@@ -29,7 +29,7 @@ import { RowSelect } from '@/ui/select';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { CLUB_ARTS, ClubArtwork } from './club-art';
-import { ClubCover, useClubLook, writer } from './pieces';
+import { ClubCover, SELLS_PREMIUM, useClubLook, writer } from './pieces';
 
 const ART_OPTIONS: Array<number | null> = [null, ...CLUB_ARTS.map((_, index) => index)];
 
@@ -231,7 +231,7 @@ export function ClubSettingsPage({ club }: { club: ClubMembership }) {
       </View>
       <ListSection>
         <ListRow leading={<Icon name="flag" />} title="Denúncias e moderação" chevron onPress={() => go(`/c/${club.slug}/moderacao`)} />
-        <ListRow leading={<Icon name="shopping-bag" />} title="Premium do clube" chevron onPress={() => go(`/c/${club.slug}/loja`)} />
+        <ListRow leading={<Icon name={SELLS_PREMIUM ? 'shopping-bag' : 'crown'} />} title={SELLS_PREMIUM ? 'Premium do clube' : 'Plano do clube'} chevron onPress={() => go(`/c/${club.slug}/loja`)} />
       </ListSection>
       <ArchiveClub club={club} />
     </Screen>

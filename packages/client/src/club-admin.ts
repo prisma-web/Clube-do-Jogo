@@ -145,6 +145,7 @@ export function useMeetings(clubId: string | null) {
   const apply = (meetingId: string, status: RsvpStatus | null) =>
     queryClient.setQueryData<ClubMeetingSummary[]>(key, current => withSummaryRsvp(current || [], meetingId, status));
   const applyRsvp = async (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) => {
+    await queryClient.cancelQueries({ queryKey: key });
     apply(meetingId, status);
     try {
       await setRsvp(account(session), meetingId, status);
@@ -157,6 +158,7 @@ export function useMeetings(clubId: string | null) {
   };
   const answer = async (meeting: ClubMeetingSummary, status: RsvpStatus) => {
     const previous = meeting.my_rsvp;
+    session.notify.dismiss();
     if (await applyRsvp(meeting.id, status, previous))
       session.notify.show({ message: rsvpAnsweredMessage(status), undo: () => void applyRsvp(meeting.id, previous, status) });
   };
@@ -177,7 +179,9 @@ export function useMeeting(meetingId: string, enabled = true) {
   const edit = (update: (detail: ClubMeetingDetail) => ClubMeetingDetail) =>
     queryClient.setQueryData<ClubMeetingDetail | null>(key, current => (current ? update(current) : (current ?? null)));
   const fail = (error: unknown, fallback: string) => session.notify.show({ message: errorText(error, fallback), tone: 'error' });
-  const saveRsvp = async (status: RsvpStatus | null, reason: string | null, previous: ClubMeetingDetail['my_rsvp']) => {
+  const saveRsvp = async (status: RsvpStatus | null, reason: string | null) => {
+    await queryClient.cancelQueries({ queryKey: key });
+    const previous = queryClient.getQueryData<ClubMeetingDetail | null>(key)?.my_rsvp ?? null;
     edit(current => withDetailRsvp(current, myId, status, reason));
     try {
       await setRsvp(account(session), meetingId, status, reason);
@@ -190,6 +194,7 @@ export function useMeeting(meetingId: string, enabled = true) {
   };
   const vote = async (option: MeetingOption) => {
     const available = !option.mine;
+    await queryClient.cancelQueries({ queryKey: key });
     edit(current => withOptionVote(current, option.id, myId, available));
     try {
       await setOptionVote(account(session), option.id, available);

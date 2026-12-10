@@ -12,6 +12,10 @@ test('typed clock times', () => {
   assert.equal(parseClockTime('12:60'), null);
   assert.equal(parseClockTime(''), null);
   assert.equal(parseClockTime('abc'), null);
+  assert.equal(formatClockMinutes(parseClockTime('7:5')!), '07:05', 'one-digit minutes are minutes, not tens');
+  assert.equal(formatClockMinutes(parseClockTime('19.3')!), '19:03');
+  assert.equal(formatClockMinutes(parseClockTime('7h30min')!), '07:30');
+  assert.equal(parseClockTime('7min'), null, 'minutes alone are not a time of day');
   assert.equal(formatClockMinutes(9 * 60 + 5), '09:05');
 });
 

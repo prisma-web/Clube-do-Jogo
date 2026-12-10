@@ -48,6 +48,10 @@ test('reads a pasted link, token or code', () => {
   assert.deepEqual(parseInviteInput('k7qx-m2pa'), { kind: 'code', value: 'K7QXM2PA' });
   assert.equal(parseInviteInput('https://clube.example/convite/curto'), null);
   assert.equal(parseInviteInput('qualquer coisa'), null);
+  assert.equal(parseInviteInput(`https://clube.example/convite/${token}x`), null, 'a 44-character token inside a link is not cut down to 43');
+  assert.deepEqual(parseInviteInput(`https://clube.example/convite/${token}/extra`), { kind: 'token', value: token });
+  assert.equal(parseInviteInput('https://outro.example/convite/K7QX-M2PA'), null, 'a code is read only when typed alone, never out of a link');
+  assert.equal(parseInviteInput('https://outro.example/K7QXM2PA'), null);
 });
 
 test('invite status: revoked, expired, exhausted, active', () => {

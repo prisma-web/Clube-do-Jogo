@@ -230,7 +230,7 @@ export interface ApiContracts {
   pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
   billingProducts: RouteTypes<never, never, BillingProductsResponse, never>;
-  billingCheckout: RouteTypes<never, BillingCheckoutRequest, BillingCheckoutResponse, 400 | 401 | 403 | 410 | 503>;
+  billingCheckout: RouteTypes<never, BillingCheckoutRequest, BillingCheckoutResponse, 400 | 401 | 403 | 409 | 410 | 500 | 502 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;

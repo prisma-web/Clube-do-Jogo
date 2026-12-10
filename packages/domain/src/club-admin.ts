@@ -10,7 +10,7 @@ export function canArchiveClub(role: ClubMemberRole | null | undefined): boolean
 }
 
 export function canCreateInvite(manager: boolean, memberInvites: boolean | null | undefined): boolean {
-  return manager || memberInvites !== false;
+  return manager || memberInvites === true;
 }
 
 export const CLUB_TIMEZONES: readonly string[] = ['America/Fortaleza', 'America/Sao_Paulo', 'America/Manaus', 'America/Rio_Branco', 'Europe/Lisbon', 'UTC'];
@@ -193,7 +193,15 @@ export function canResumePurchase(order: Pick<ClubPurchase, 'status' | 'product'
   return order.status === 'pending' && order.product !== 'theme' && Boolean(order.months);
 }
 
-export const PREMIUM_ON_WEB_NOTE = 'Para presentear o clube, use o site do Clube do Jogo.';
+export type AppDistribution = 'apk' | 'play';
+
+export function appDistribution(value: string | null | undefined): AppDistribution {
+  return value?.trim().toLowerCase() === 'play' ? 'play' : 'apk';
+}
+
+export function appSellsPremium(os: string, distribution: string | null | undefined): boolean {
+  return os === 'android' && appDistribution(distribution) === 'apk';
+}
 
 export function premiumOfferLabel(offer: PremiumOffer): string {
   return `${offer.months} meses · ${formatCents(offer.priceCents)}`;
