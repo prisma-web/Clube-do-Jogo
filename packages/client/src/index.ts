@@ -12,4 +12,6 @@ export * from './account';
 export * from './home';
 export * from './notifications';
 export * from './vote-targets';
+export * from './custom-games';
+export * from './club-game';
 export * from './explore';

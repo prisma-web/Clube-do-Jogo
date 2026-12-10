@@ -7,6 +7,10 @@ import {
   unreadNotificationsLabel,
   gameMenuLabels,
   addToListLabels,
+  customGameLabels,
+  clubGameAdminLabels,
+  clubGameConfirmParts,
+  clubGameDescription,
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
@@ -410,6 +414,10 @@ test('pins the game and tab menu copy', () => {
     listShort: 'Lista',
     registrosShort: 'Registros',
   });
+  assert.equal(customGameLabels.editTitle, 'Editar jogo personalizado');
+  assert.equal(customGameLabels.deleted('Celeste'), 'Celeste foi excluído');
+  assert.equal(customGameLabels.added('Celeste'), 'Celeste adicionado ao clube');
+  assert.equal(customGameLabels.yearRange, 'Use um ano entre 1950 e 2100.');
   assert.deepEqual(addToListLabels, {
     yourLists: 'Suas listas',
     empty: 'Você ainda não tem listas',
@@ -470,4 +478,18 @@ test('pins the notes journal and sync copy', () => {
     'restore-local': 'Restaurar minha versão',
     'accept-remote-deletion': 'Aceitar exclusão',
   });
+});
+
+test('pins the club game decision copy', () => {
+  assert.equal(clubGameAdminLabels.titles.choose, 'Definir jogo do clube');
+  assert.equal(clubGameDescription('choose', 'Clube A'), 'Clube A · Escolha o que deve acontecer com o ciclo.');
+  assert.equal(clubGameDescription('done'), 'A alteração fica no histórico administrativo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', false, 'Celeste', true), 'Hades substituirá Celeste. Se já houver comentários, inicie um novo ciclo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', true, 'Hades', true), 'Este já é o jogo do ciclo ativo.');
+  assert.equal(clubGameAdminLabels.nextChoiceTitle('Hades', true), 'Encerrar ciclo e iniciar Hades');
+  const text = (parts: { text: string }[]) => parts.map((part) => part.text).join('');
+  assert.equal(text(clubGameConfirmParts('next', 'Hades', 'Celeste', true)), 'O ciclo atual será encerrado. O próximo ciclo começa agora com Hades.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', 'Celeste', true)), 'O jogo do ciclo será Hades. Celeste será substituído. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', null, false)), 'O jogo do ciclo será Hades. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(clubGameAdminLabels.blockedMessage({ comments: 2, reactions: 1, votes: 3 }), 'Já existem contribuições neste ciclo (2 comentários, 1 reações, 3 votos). Elas não serão apagadas por esta ação.');
 });

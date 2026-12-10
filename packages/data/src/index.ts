@@ -81,3 +81,4 @@ export function fetchDiscovery(
   return client.readDiscovery({ userId, isDemo, source, search, month });
 }
 export * from './account';
+export * from './custom-games';
