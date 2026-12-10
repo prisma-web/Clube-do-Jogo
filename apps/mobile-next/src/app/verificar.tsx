@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { VerifyScreen } from '@/areas/auth/VerifyScreen';
 
 export default function VerificarRoute() {
-  return <Placeholder title="Verificação" />;
+  return <VerifyScreen />;
 }

@@ -1,54 +1,15 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { authLinkProblem } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-
-type Action = { href: string; label: string };
-type Problem = { title: string; detail: string; actions: Action[] };
 
 const noopSubscribe = () => () => {};
 const readLocation = () => window.location.search + window.location.hash;
 const readServerLocation = () => "";
 
-function describe(raw: string): Problem {
+function describe(raw: string) {
   const params = new URLSearchParams(raw.replace(/^\?/, "").replace("#", "&"));
-  const reason = params.get("reason") || params.get("error_code") || "";
-  const type = params.get("type");
-  const login = { href: "/entrar", label: "Ir para o login" };
-  const recovery = { href: "/recuperar-senha", label: "Pedir um novo link" };
-  if (type === "recovery")
-    return {
-      title: "Este link de recuperação não vale mais",
-      detail:
-        "Links de recuperação valem uma única vez e por tempo limitado. Peça um novo link para criar sua senha.",
-      actions: [recovery],
-    };
-  if (reason === "other_device")
-    return {
-      title: "Link aberto em outro navegador",
-      detail:
-        "Se era a confirmação do cadastro, seu e-mail já está confirmado: é só entrar. Se era a recuperação de senha, peça um novo link.",
-      actions: [login, recovery],
-    };
-  if (type === "email_change")
-    return {
-      title: "Não foi possível confirmar o novo e-mail",
-      detail:
-        "O link expirou ou já foi usado. Entre na sua conta e peça a alteração de e-mail novamente.",
-      actions: [login],
-    };
-  if (/expired|otp|invalid|not_found|already/i.test(reason))
-    return {
-      title: "Este link não vale mais",
-      detail:
-        "Ele já foi usado ou expirou. Se você já confirmou seu e-mail, é só entrar com seu e-mail e senha.",
-      actions: [login, recovery],
-    };
-  return {
-    title: "Não foi possível confirmar o acesso",
-    detail:
-      "O link pode ter expirado ou já ter sido usado. Entre com seu e-mail e senha ou solicite um novo link.",
-    actions: [login, recovery],
-  };
+  return authLinkProblem({ reason: params.get("reason") || params.get("error_code"), type: params.get("type") });
 }
 
 export default function AuthError() {

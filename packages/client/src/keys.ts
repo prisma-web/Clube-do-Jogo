@@ -13,4 +13,9 @@ export const keys = {
   visibility: (s: Scope) => ['diary', ...scopeOf(s), 'visibility'] as const,
   favorite: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'favorite', gameId] as const,
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
+  preferences: (s: Scope) => ['account', ...scopeOf(s), 'preferences'] as const,
+  sessions: (s: Scope) => ['account', ...scopeOf(s), 'sessions'] as const,
+  blocked: (s: Scope) => ['account', ...scopeOf(s), 'blocked'] as const,
+  followRequests: (s: Scope) => ['diary', ...scopeOf(s), 'follow-requests'] as const,
+  platforms: (s: Scope) => ['diary', ...scopeOf(s), 'platforms'] as const,
 };

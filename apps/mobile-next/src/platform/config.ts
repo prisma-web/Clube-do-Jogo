@@ -22,6 +22,19 @@ function environmentValue(...values: Array<string | undefined>) {
   return undefined;
 }
 
+export function isLocalHost(hostname: string): boolean {
+  return (
+    ['localhost', '127.0.0.1', '10.0.2.2', '::1'].includes(hostname) ||
+    /^(10|192\.168)\.\d+\.\d+(\.\d+)?$/.test(hostname) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname) ||
+    /\.(local|ts\.net)$/.test(hostname)
+  );
+}
+
+export function devBuildMayUse(hostname: string, isDev: boolean): boolean {
+  return !isDev || isLocalHost(hostname);
+}
+
 export function getSupabaseConfig(): SupabaseConfig | null {
   const url = environmentValue(expoSupabaseUrl);
   const publishableKey = environmentValue(expoSupabasePublishableKey, expoSupabaseAnonKey);
@@ -29,6 +42,7 @@ export function getSupabaseConfig(): SupabaseConfig | null {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) return null;
+    if (!devBuildMayUse(parsed.hostname, __DEV__)) return null;
     return { url: parsed.toString().replace(/\/$/, ''), publishableKey };
   } catch {
     return null;

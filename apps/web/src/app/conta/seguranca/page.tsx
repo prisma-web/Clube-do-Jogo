@@ -1,5 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
+import {
+  PASSWORD_MIN_LENGTH,
+  removeFactorMessage,
+  SECURITY_MESSAGES,
+  securityArrivalMessage,
+  sessionDeviceLabel,
+  sessionStartedLabel,
+  SESSIONS_SHOWN,
+  showAllSessionsLabel,
+} from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Copy, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
@@ -11,27 +21,7 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { TextField } from "@/components/ui/text-field";
 
-function deviceLabel(userAgent: string | null) {
-  if (!userAgent) return "Dispositivo não informado";
-  const browser =
-    /Edg\//.test(userAgent) ? "Edge" : /OPR\//.test(userAgent) ? "Opera" : /Firefox\//.test(userAgent) ? "Firefox" : /Chrome\//.test(userAgent) ? "Chrome" : /Safari\//.test(userAgent) ? "Safari" : null;
-  const system =
-    /iPhone|iPad|iPod/.test(userAgent) ? "iOS" : /Android/.test(userAgent) ? "Android" : /Windows/.test(userAgent) ? "Windows" : /Mac OS X/.test(userAgent) ? "macOS" : /Linux/.test(userAgent) ? "Linux" : null;
-  if (browser && system) return `${browser} no ${system}`;
-  return browser || system || userAgent.slice(0, 60);
-}
-
 const sessionDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
-
-function arrivalMessage(search: string) {
-  const params = new URLSearchParams(search);
-  if (params.get("senha") === "nova")
-    return "Link confirmado. Crie sua nova senha abaixo.";
-  if (params.get("email") === "confirmado") return "E-mail alterado.";
-  if (params.get("email") === "pendente")
-    return "Confirmação recebida. Para concluir a troca, abra também o link enviado ao outro endereço.";
-  return "";
-}
 
 function errorCode(error: unknown) {
   return error && typeof error === "object" && "code" in error
@@ -72,7 +62,8 @@ export default function Security() {
   const [endingSessions, setEndingSessions] = useState(false);
   const [showAllSessions, setShowAllSessions] = useState(false);
   useEffect(() => {
-    const arrival = arrivalMessage(window.location.search);
+    const search = new URLSearchParams(window.location.search);
+    const arrival = securityArrivalMessage({ senha: search.get("senha"), email: search.get("email") });
     if (!arrival) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessage(arrival);
@@ -99,14 +90,14 @@ export default function Security() {
       .then(({ data, error }) => {
         if (active) {
           if (error)
-            setMessage("Não foi possível consultar os autenticadores.");
+            setMessage(SECURITY_MESSAGES.factorsFailed);
           else setFactors(data.all.filter((f) => f.factor_type === "totp"));
           setFactorsLoaded(true);
         }
       })
       .catch(() => {
         if (active) {
-          setMessage("Não foi possível consultar os autenticadores.");
+          setMessage(SECURITY_MESSAGES.factorsFailed);
           setFactorsLoaded(true);
         }
       });
@@ -128,9 +119,7 @@ export default function Security() {
         error.code === "reauthentication_needed"
       ) {
         setNeedsReauthentication(true);
-        setMessage(
-          "Por segurança, solicite o código enviado ao seu e-mail e confirme a alteração.",
-        );
+        setMessage(SECURITY_MESSAGES.reauthenticate);
         return;
       }
       if (!error) {
@@ -138,13 +127,9 @@ export default function Security() {
         setTotp(null);
         setCode("");
       }
-      setMessage(
-        error
-          ? "Não foi possível concluir. Confira os dados e tente novamente."
-          : success,
-      );
+      setMessage(error ? SECURITY_MESSAGES.failed : success);
     } catch {
-      setMessage("Tente novamente em alguns minutos.");
+      setMessage(SECURITY_MESSAGES.later);
     } finally {
       setBusy(false);
     }
@@ -185,7 +170,7 @@ export default function Security() {
             }
           };
   const hasVerifiedFactor = factors.some((factor) => factor.status === "verified");
-  const shownSessions = showAllSessions ? sessions : sessions.slice(0, 4);
+  const shownSessions = showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN);
   return (
     <Page width="sm">
       <PageHeader back="/conta" backLabel="Ajustes" title="Conta e segurança" />
@@ -207,7 +192,7 @@ export default function Security() {
               setNeedsReauthentication(false);
             }
             return result;
-          }, "Senha alterada.");
+          }, SECURITY_MESSAGES.passwordChanged);
         }}
         className="card space-y-4 p-4"
       >
@@ -215,12 +200,12 @@ export default function Security() {
         <TextField
           label="Nova senha"
           required
-          minLength={12}
+          minLength={PASSWORD_MIN_LENGTH}
           type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          hint="Pelo menos 12 caracteres."
+          hint={`Pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`}
         />
         {needsReauthentication && (
           <div className="space-y-3">
@@ -228,7 +213,7 @@ export default function Security() {
               variant="gray"
               disabled={busy}
               onClick={() =>
-                void perform(() => db.auth.reauthenticate(), "Código enviado para o contato confirmado da conta.")
+                void perform(() => db.auth.reauthenticate(), SECURITY_MESSAGES.codeSent)
               }
             >
               Enviar código de segurança
@@ -260,7 +245,7 @@ export default function Security() {
                   emailRedirectTo: `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent("/conta/seguranca")}`,
                 },
               ),
-            "Enviamos um link para o e-mail atual e outro para o novo. A troca vale depois que os dois forem confirmados.",
+            SECURITY_MESSAGES.emailRequested,
           );
         }}
         className="card space-y-4 p-4"
@@ -283,7 +268,7 @@ export default function Security() {
 
       <ListSection
         title="Verificação em duas etapas"
-        footer="Recomendado para donos e administradores. Guarde uma cópia segura do autenticador: perder todos os fatores pode impedir o acesso."
+        footer={SECURITY_MESSAGES.twoFactorFooter}
       >
         {factors.map((factor) => (
           <ListRow
@@ -320,7 +305,7 @@ export default function Security() {
           className="card space-y-4 p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void perform(() => db.auth.mfa.challengeAndVerify({ factorId: totp.id, code }), "Autenticador ativado.");
+            void perform(() => db.auth.mfa.challengeAndVerify({ factorId: totp.id, code }), SECURITY_MESSAGES.totpActivated);
           }}
         >
           <h2 className="text-headline text-label">Novo autenticador</h2>
@@ -350,8 +335,8 @@ export default function Security() {
                 onClick={() =>
                   void navigator.clipboard
                     ?.writeText(totp.secret)
-                    .then(() => setMessage("Chave copiada."))
-                    .catch(() => setMessage("Copie a chave manualmente."))
+                    .then(() => setMessage(SECURITY_MESSAGES.keyCopied))
+                    .catch(() => setMessage(SECURITY_MESSAGES.keyCopyFailed))
                 }
               >
                 <Copy aria-hidden />
@@ -380,7 +365,7 @@ export default function Security() {
                     factorId: pending,
                   });
                   return result;
-                }, "Configuração cancelada.");
+                }, SECURITY_MESSAGES.totpCancelled);
               }}
             >
               Cancelar
@@ -400,16 +385,16 @@ export default function Security() {
           <ListRow
             key={session.id}
             leading={<MonitorSmartphone className="size-5" />}
-            title={deviceLabel(session.user_agent)}
-            subtitle={`Iniciada em ${sessionDate.format(new Date(session.created_at))}`}
+            title={sessionDeviceLabel(session.user_agent)}
+            subtitle={sessionStartedLabel(sessionDate.format(new Date(session.created_at)))}
             trailing={session.current ? <span className="text-subhead text-accent-text">Esta sessão</span> : undefined}
           />
         ))}
-        {sessions.length > 4 && (
+        {sessions.length > SESSIONS_SHOWN && (
           <ListRow
             title={
               <span className="text-accent-text">
-                {showAllSessions ? "Mostrar menos" : `Ver todas (${sessions.length})`}
+                {showAllSessionsLabel(sessions.length, showAllSessions)}
               </span>
             }
             onClick={() => setShowAllSessions((value) => !value)}
@@ -426,23 +411,23 @@ export default function Security() {
       <Confirm
         open={Boolean(removingFactor)}
         onOpenChange={(open) => !open && setRemovingFactor(null)}
-        title="Remover este autenticador?"
-        message={removingFactor ? `${removingFactor.name} deixa de proteger sua conta.` : undefined}
+        title={SECURITY_MESSAGES.removeFactorTitle}
+        message={removingFactor ? removeFactorMessage(removingFactor.name) : undefined}
         confirmLabel="Remover"
         destructive
         onConfirm={async () => {
           if (removingFactor)
-            await perform(() => db.auth.mfa.unenroll({ factorId: removingFactor.id }), "Autenticador removido.");
+            await perform(() => db.auth.mfa.unenroll({ factorId: removingFactor.id }), SECURITY_MESSAGES.totpRemoved);
         }}
       />
       <Confirm
         open={endingSessions}
         onOpenChange={setEndingSessions}
-        title="Encerrar as outras sessões?"
-        message="Os outros aparelhos precisarão entrar de novo. Esta sessão continua."
+        title={SECURITY_MESSAGES.endSessionsTitle}
+        message={SECURITY_MESSAGES.endSessionsMessage}
         confirmLabel="Encerrar"
         destructive
-        onConfirm={() => perform(() => db.auth.signOut({ scope: "others" }), "Outras sessões encerradas.")}
+        onConfirm={() => perform(() => db.auth.signOut({ scope: "others" }), SECURITY_MESSAGES.sessionsEnded)}
       />
     </Page>
   );

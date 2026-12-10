@@ -508,3 +508,19 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
   return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 
+
+export const accountLabels = {
+  title: 'Ajustes',
+  viewProfile: 'Ver meu perfil',
+  profileFallback: 'Meu perfil',
+  appearance: 'Aparência',
+  notifications: 'Notificações',
+  preferences: 'Preferências',
+  consoles: 'Meus consoles',
+  privacy: 'Privacidade',
+  security: 'Conta e segurança',
+  community: 'Regras da comunidade',
+  terms: 'Termos de uso',
+  privacyPolicy: 'Política de privacidade',
+  signOut: 'Sair da conta',
+} as const;

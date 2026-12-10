@@ -65,3 +65,6 @@ export * from './sections';
 export * from './user-errors';
 export * from './vote-targets';
 export * from './console-icons';
+export * from './auth';
+export * from './account';
+export * from './legal';
