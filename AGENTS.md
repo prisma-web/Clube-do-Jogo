@@ -45,6 +45,12 @@ Every PR either adds a release note in `updates/notes/<slug>.json` for each chan
 or carries the label `sem-novidade`. The `release-note` check enforces it. Write notes with the
 `release-note` skill (`.agents/skills/release-note/SKILL.md`).
 
+## Web and app parity
+
+The web and the app are one product: the same rules, flows, copy and look in every theme, with each built the way
+its platform does best. The app never ports a web imitation of something the phone does natively. Read
+`docs/app-nativo.md` before changing anything a member sees, and change both apps in the same PR or record what waits.
+
 ## Repository map
 
 One npm workspace. Write shared logic once in a package; do not copy it into the other app.
