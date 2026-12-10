@@ -13,7 +13,7 @@ const kebab = (s) => s.replace(/([a-z])([A-Z0-9])/g, '$1-$2').replace(/([A-Z])([
 
 const names = new Set(process.argv.slice(2));
 if (existsSync(out)) for (const m of readFileSync(out, 'utf8').matchAll(/^ {2}'([a-z0-9-]+)'/gm)) names.add(m[1]);
-for (const dir of ['apps/web/src', 'apps/mobile-next/src'])
+for (const dir of ['apps/web/src', 'apps/mobile/src'])
   for (const f of files(join(root, dir)))
     for (const m of readFileSync(f, 'utf8').matchAll(/import \{([^}]*)\} from ["']lucide-react["']/g))
       for (const part of m[1].split(',')) {

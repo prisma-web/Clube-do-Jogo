@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 const TEAM_ID = "K8M4BDWXM3";
 
 const BUNDLE_IDENTIFIERS = [
-  "com.clubedojogo.mobile.dev",
+  "com.clubedojogo.mobile.next",
   "com.clubedojogo.mobile",
 ];
 
