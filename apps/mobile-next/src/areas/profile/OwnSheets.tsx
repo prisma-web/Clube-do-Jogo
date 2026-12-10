@@ -30,6 +30,7 @@ import { Button, IconButton } from '@/ui/button';
 import { Chip } from '@/ui/controls';
 import { SearchField, TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
+import { imageUrl } from '@/platform/config';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
@@ -47,7 +48,7 @@ function AvatarPreview({ url, crop, name, onBroken }: { url: string | null; crop
   return (
     <View className="items-center justify-center overflow-hidden rounded-full bg-fill-2" style={{ width: PREVIEW, height: PREVIEW }}>
       {url ? (
-        <Image source={url} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => onBroken(url)} style={{ width: PREVIEW, height: PREVIEW, transform: avatarNativeTransform(crop, PREVIEW) }} />
+        <Image source={imageUrl(url)} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => onBroken(url)} style={{ width: PREVIEW, height: PREVIEW, transform: avatarNativeTransform(crop, PREVIEW) }} />
       ) : (
         <Text className="text-title3 font-semibold text-label-2">{initials(name)}</Text>
       )}

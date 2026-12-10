@@ -669,3 +669,88 @@ export const tabMenuLabels = {
 export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
+
+export const trailerLabels = {
+  play: 'Trailer',
+  close: 'Fechar trailer',
+  unavailable: 'Não foi possível abrir o trailer',
+  openYoutube: 'Abrir no YouTube',
+  title: (gameTitle: string) => `Trailer de ${gameTitle}`,
+} as const;
+
+export const notesJournalLabels = {
+  title: 'Anotações',
+  timeline: 'Linha do tempo das anotações',
+  privacy: 'só você vê',
+  count: (count: number) => (count === 1 ? '1 anotação' : `${count} anotações`),
+  subtitle: (count?: number) => `${count ? `${count === 1 ? '1 anotação' : `${count} anotações`} · ` : ''}só você vê`,
+  emptyTitle: (gameTitle?: string | null) => (gameTitle ? `Seu diário de ${gameTitle}` : 'Seu diário deste jogo'),
+  emptyMessage: 'Só você vê estas anotações; elas não vão para nenhum clube.',
+  loading: 'Carregando as anotações',
+  retry: 'Tentar novamente',
+  deleted: 'Anotação excluída.',
+  undo: 'Desfazer',
+  back: 'Voltar',
+  entryTime: (clock: string) => `Anotação das ${clock}`,
+  edited: 'editada',
+  pending: 'Aguardando envio',
+  rejected: 'Não enviada',
+  editing: 'editando',
+  options: 'Opções da anotação',
+  edit: 'Editar',
+  remove: 'Excluir',
+  copy: 'Copiar texto',
+  copied: 'Texto copiado.',
+  openImage: 'Abrir imagem da anotação',
+  placeholder: 'Escreva uma anotação…',
+  placeholderScene: 'Escreva sobre isto…',
+  newNote: 'Nova anotação',
+  editNote: 'Editar anotação',
+  editingBanner: 'Editando anotação',
+  cancelEdit: 'Cancelar edição',
+  attachImage: 'Anexar imagem',
+  replaceImage: 'Trocar imagem',
+  removeImage: 'Remover imagem',
+  attachedImage: 'Imagem anexada',
+  sceneImage: 'Cena da galeria',
+  preparingImage: 'Preparando imagem…',
+  add: 'Adicionar',
+  save: 'Salvar',
+  tooLong: 'A anotação pode ter até 10.000 caracteres.',
+  sceneFailed: 'Não deu para anexar esta imagem; a anotação cita a cena.',
+  counter: (length: number, max: number) => `${length.toLocaleString('pt-BR')} de ${max.toLocaleString('pt-BR')}`,
+} as const;
+
+export const notesSyncLabels = {
+  region: 'Sincronização das anotações',
+  failed: (retryCount: number) => `Falha ao sincronizar${retryCount > 0 ? ` · tentativa ${retryCount}` : ''}`,
+  onDevice: (count: number) => (count === 1 ? '1 anotação neste aparelho' : `${count} anotações neste aparelho`),
+  keptHere: 'Elas ficam guardadas aqui e são enviadas assim que a conexão voltar.',
+  serverUnreachable: 'Sem conexão com o servidor',
+  sync: 'Sincronizar',
+  review: (count: number) => (count === 1 ? '1 anotação precisa de revisão' : `${count} anotações precisam de revisão`),
+  yours: 'Sua versão',
+  server: 'Versão do servidor',
+  removedOnServer: 'Removida no servidor.',
+  noText: '(sem texto)',
+  applying: 'Aplicando…',
+  rejected: (reason: string) => `Anotação não enviada: ${reason}`,
+  discard: 'Descartar',
+  sendWithoutImage: 'Enviar sem a imagem',
+  keepAsNew: 'Manter como nova anotação',
+  editRemote: 'Editar versão do servidor',
+  savedCopy: (when: string) => `Cópia salva ${when}`,
+  resolutions: {
+    'use-local': 'Manter minha versão',
+    'use-remote': 'Usar versão do servidor',
+    'restore-local': 'Restaurar minha versão',
+    'accept-remote-deletion': 'Aceitar exclusão',
+  },
+} as const;
+
+export const searchKindLabels = {
+  jogos: { label: 'Jogos', field: 'Buscar jogos', placeholder: 'Jogo, gênero ou console' },
+  tudo: { label: 'Tudo', field: 'Buscar em tudo', placeholder: 'Jogos, listas e pessoas' },
+  listas: { label: 'Listas', field: 'Buscar listas', placeholder: 'Nome da lista ou de quem criou' },
+  pessoas: { label: 'Pessoas', field: 'Buscar pessoas', placeholder: 'Nome da pessoa' },
+} as const satisfies Record<'jogos' | 'tudo' | 'listas' | 'pessoas', { label: string; field: string; placeholder: string }>;

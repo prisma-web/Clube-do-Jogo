@@ -1,7 +1,9 @@
 import {
   currentRating,
+  cyclePeriodOf,
   latestRegistro,
   sortFavorites,
+  type NoteCyclePeriod,
   type DiaryVisibility,
   type FollowPersonState,
   type GameList,
@@ -245,6 +247,26 @@ export async function fetchGameClubRelations(supabase: DataSupabaseClient, gameI
   const { data, error } = await supabase.rpc("game_club_relations", { target_game: gameId });
   if (error) fail(error);
   return (data || []) as unknown as GameClubRelation[];
+}
+
+export async function fetchCyclePeriods(
+  clubs: readonly { id: string; name: string }[],
+  clientFor: (clubId: string) => DataSupabaseClient | null,
+  gameId: string,
+): Promise<NoteCyclePeriod[]> {
+  const answers = await Promise.allSettled(
+    clubs.map(async (club) => {
+      const client = clientFor(club.id);
+      if (!client) throw new Error("club client unavailable");
+      const { data, error } = await client
+        .from("club_cycles")
+        .select("month,status,started_at,ends_at,closed_at")
+        .eq("game_id", gameId);
+      if (error) throw error;
+      return (data || []).map((cycle) => cyclePeriodOf(club, cycle));
+    }),
+  );
+  return answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []));
 }
 
 export async function fetchListMemberships(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<ListMembership[]> {

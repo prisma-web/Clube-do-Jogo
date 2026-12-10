@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
+import { imageUrl } from '@/platform/config';
 import Svg, { ClipPath, Defs, FeColorMatrix, FeGaussianBlur, Filter, G, Image as SvgImage, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   BACKDROP_BASE_SCALE,
@@ -103,7 +104,7 @@ export function ProfileBackdrop({
   const accent = useColor('accent');
   const bg = useColor('bg');
   const dark = useDark();
-  const sizes = useSizes(panels.map((panel) => panel.url));
+  const sizes = useSizes(panels.map((panel) => imageUrl(panel.url) ?? ''));
   const ready = sizes !== null;
   const color = toRgb(backdropToneColor(tone, accent));
   const tint = backdropToneTints(tone) && intensity > 0 ? color : null;
@@ -193,7 +194,7 @@ export function ProfileBackdrop({
                       <>
                         <Rect x={0} y={0} width={width} height={height} fill={rgbText(LIFT)} />
                         {ready && rect ? (
-                          <SvgImage href={url} x={left + rect.x} y={rect.y} width={rect.width} height={rect.height} preserveAspectRatio="none" filter="url(#pb-grade)" />
+                          <SvgImage href={imageUrl(url) ?? url} x={left + rect.x} y={rect.y} width={rect.width} height={rect.height} preserveAspectRatio="none" filter="url(#pb-grade)" />
                         ) : null}
                       </>
                     ) : (
