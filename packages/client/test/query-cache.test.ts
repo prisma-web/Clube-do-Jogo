@@ -92,13 +92,14 @@ test('a query belongs to the signed-in member of the current session only', () =
   assert.equal(belongsTo(keys.game(demo, 'g'), demo), false);
 });
 
-test('account, invite, billing and club-dependent discovery data never reach the disk', () => {
+test('account, invite, billing, note images and club-dependent discovery data never reach the disk', () => {
   const s = session(1);
   const client = new QueryClient();
   client.setQueryData(keys.sessions(s), [{ id: 'device' }]);
   client.setQueryData(keys.invites(s, 'club-1'), [{ token: 't' }]);
   client.setQueryData(keys.purchases(s, 'club-1'), []);
   client.setQueryData(keys.discovery(s, 'popular'), [{ id: 'g' }]);
+  client.setQueryData(keys.noteSnapshots(s, 'g', '2026-12'), [{ id: 'n', imageDataUrl: 'data:image/webp;base64,AAAA' }]);
   client.setQueryData(keys.game(s, 'g'), { id: 'g', title: 'Hades' });
   const persisted = client.getQueryCache().getAll().filter((query) => persistsQuery(query, s)).map((query) => query.queryKey[0]);
   assert.deepEqual(persisted, ['game']);

@@ -86,7 +86,7 @@ export function diaryWith(diary: InfiniteData<DiaryPage, unknown>, gameId: strin
   if (!known && registros.length) return null;
   const kept = pages.map((page) => page.entries.filter((entry) => entry.game_id !== gameId));
   const last = pages.at(-1);
-  const oldest = kept.flat().at(-1);
+  const oldest = pages.flatMap((page) => page.entries).at(-1);
   const placed = kept.map((entries) => [...entries]);
   for (const registro of registros) {
     const entry = { ...registro, game: known! };
@@ -162,7 +162,11 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
 
   function rewrite<T>(queryKey: QueryKey, update: (current: T) => T | null): boolean {
     const current = queryClient.getQueryData<T>(queryKey);
-    if (current === undefined) return true;
+    if (current === undefined) {
+      if (queryClient.getQueryState(queryKey)?.fetchStatus !== 'fetching') return true;
+      void queryClient.cancelQueries({ queryKey, exact: true });
+      return false;
+    }
     const next = update(current);
     if (next === null) return false;
     writeQuery<T>(queryClient, queryKey, next);
@@ -187,7 +191,8 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     const club = ['club', ...scopeOf(session)];
     void queryClient.invalidateQueries({ queryKey: club, predicate: ({ queryKey }) => queryKey[4] === 'class-progress' || queryKey[4] === 'badges' });
     for (const queryKey of [keys.exploreFriends(session), keys.stats(session, me), profileKeys.library(session, me)]) void queryClient.invalidateQueries({ queryKey });
-    if (!placed) for (const queryKey of [keys.shelves(session), keys.logs(session, me)]) void queryClient.invalidateQueries({ queryKey });
+    void queryClient.invalidateQueries({ queryKey: keys.logs(session, me), predicate: ({ queryKey }) => queryKey.length > 5 && queryKey[5] !== 'live' });
+    if (!placed) for (const queryKey of [keys.shelves(session), keys.logs(session, me)]) void queryClient.invalidateQueries({ queryKey, exact: true });
   }
 
   async function commit<T>(game: RegistroGameRef, before: GameRegistros, next: GameRegistros, send: () => Promise<T>, onSaved: (result: T) => GameRegistros) {

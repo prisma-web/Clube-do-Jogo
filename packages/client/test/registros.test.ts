@@ -93,6 +93,12 @@ test('diaryWith files each registro in the page it belongs to and leaves the unl
   assert.deepEqual(next?.pageParams, diary.pageParams);
 });
 
+test('diaryWith keeps an edited registro that was the oldest one loaded', () => {
+  const diary = pages({ entries: [entry(log('a', 'celeste', '2026-12-08'), celeste), entry(log('x', 'outer-wilds', '2026-11-10'), outerWilds)], hasMore: true });
+  const next = diaryWith(diary, outerWilds.id, null, [{ ...log('x', 'outer-wilds', '2026-11-10'), rating: 8 }]);
+  assert.deepEqual(next?.pages[0].entries.map((item) => [item.id, item.rating]), [['a', null], ['x', 8]]);
+});
+
 test('diaryWith cannot show registros of a game it does not know', () => {
   assert.equal(diaryWith(pages({ entries: [], hasMore: false }), outerWilds.id, null, [log('x', 'outer-wilds', '2026-12-01')]), null);
   assert.deepEqual(diaryWith(pages({ entries: [], hasMore: false }), outerWilds.id, null, [])?.pages, [{ entries: [], hasMore: false }]);
@@ -148,6 +154,21 @@ test('a registro saved by id alone refetches the shelves it could not patch', as
   client.setQueryData<GameRegistros>(keys.registros(live, 'unknown-game'), { status: null, registros: [] });
   await registroActions(live, client).setWant('unknown-game', true, { quiet: true });
   assert.equal(client.getQueryState(keys.shelves(live))?.isInvalidated, true);
+  client.clear();
+});
+
+test('a save while the shelves are still loading for the first time does not let that older answer stay', async () => {
+  const { client: supabase } = statusesClient();
+  const live = session({ supabase: () => supabase });
+  const client = new QueryClient();
+  const answers: ((entries: ShelfEntry[]) => void)[] = [];
+  const loading = client.fetchQuery({ queryKey: keys.shelves(live), queryFn: () => new Promise<ShelfEntry[]>((done) => void answers.push(done)) });
+  client.setQueryData<GameRegistros>(keys.registros(live, celeste.id), { status: null, registros: [] });
+  await registroActions(live, client).setWant(celeste, true, { quiet: true });
+  answers[0]([]);
+  await loading.catch(() => undefined);
+  assert.equal(client.getQueryData(keys.shelves(live)), undefined);
+  assert.equal(client.getQueryState(keys.shelves(live))?.fetchStatus, 'idle');
   client.clear();
 });
 
