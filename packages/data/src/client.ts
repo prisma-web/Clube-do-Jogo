@@ -59,6 +59,7 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
+import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
@@ -859,6 +860,17 @@ export class DataClient {
       if (error) throw error;
       return parsePendingVotes(data);
     });
+  }
+
+  async readClubMembers(input: { userId: string | null; isDemo: boolean; manager: boolean }): Promise<ClubMember[]> {
+    if (input.isDemo) return demoClubMembers(input.userId);
+    return withDataErrors('ler membros', 'Não foi possível carregar os membros.', () =>
+      readClubMembers(this.client('ler membros'), this.requireClub('ler membros'), input.manager));
+  }
+
+  async manageClubMember(targetUserId: string, action: ClubMemberAction): Promise<void> {
+    await withDataErrors('gerenciar membro', 'Não foi possível concluir esta ação.', () =>
+      manageClubMember(this.client('gerenciar membro'), this.requireClub('gerenciar membro'), targetUserId, action));
   }
 
   async setSecretVoting(enabled: boolean): Promise<void> {

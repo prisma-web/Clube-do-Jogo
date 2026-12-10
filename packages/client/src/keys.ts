@@ -24,5 +24,6 @@ export const keys = {
   voteParticipation: (s: ClubScope) => [...clubOf(s), 'vote-participation'] as const,
   classProgress: (s: ClubScope, gameId: string, month: string, historical: boolean) => [...clubOf(s), 'class-progress', gameId, month, historical] as const,
   monthClosing: (s: ClubScope, month: string) => [...clubOf(s), 'month-closing', month] as const,
+  members: (s: ClubScope, manager: boolean) => [...clubOf(s), 'members', manager] as const,
   pendingVotes: (s: Scope) => ['pending-votes', ...scopeOf(s)] as const,
 };

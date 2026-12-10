@@ -1,3 +1,4 @@
+import { clubTabHref } from './sections';
 import type { VoteChoice } from './types';
 
 export interface QuickVotingRound {
@@ -56,6 +57,13 @@ export function quickVoteLean(choice: VoteChoice, dx: number, dy: number): numbe
   if (choice === 'would_play') return ramp(dx, SWIPE_X);
   if (choice === 'would_not_play') return ramp(-dx, SWIPE_X);
   return 0;
+}
+
+export const QUICK_VOTING_PARAM = 'rapida';
+export const QUICK_VOTING_START = 'iniciar';
+
+export function quickVotingStartHref(slug: string): string {
+  return `${clubTabHref(slug, 'votacao')}&${QUICK_VOTING_PARAM}=${QUICK_VOTING_START}`;
 }
 
 export const QUICK_VOTING_REST_MS = 6 * 60 * 60 * 1000;

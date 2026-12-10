@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { QuickVotingStore } from "@clube-do-jogo/domain";
 
-export const QUICK_VOTING_PARAM = "rapida";
-export const QUICK_VOTING_START = "iniciar";
+export { QUICK_VOTING_PARAM, QUICK_VOTING_START } from "@clube-do-jogo/domain";
 
 const QUICK_VOTING_EVENT = "clube:quick-voting";
 const QUICK_VOTING_PREPARE_EVENT = "clube:quick-voting-prepare";

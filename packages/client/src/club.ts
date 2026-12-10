@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { CycleState } from '@clube-do-jogo/data';
+import type { ClubMember, CycleState } from '@clube-do-jogo/data';
 import type { GameProgress, MonthClosing, PendingClubVotes, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession } from './session';
@@ -78,5 +78,14 @@ export function useMonthClosing(month: string, enabled = true) {
     queryKey: keys.monthClosing(session, month),
     enabled: enabled && signedIn(session) && !!month,
     queryFn: () => session.dataClient.readMonthClosing({ userId: session.userId ?? '', isDemo: session.isDemo, month }),
+  });
+}
+
+export function useClubMembers(manager: boolean) {
+  const session = useClientSession();
+  return useQuery<ClubMember[], Error>({
+    queryKey: keys.members(session, manager),
+    enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
+    queryFn: () => session.dataClient.readClubMembers({ userId: session.userId, isDemo: session.isDemo, manager }),
   });
 }
