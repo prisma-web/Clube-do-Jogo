@@ -8,6 +8,7 @@ import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { GameCard } from '@/components/GameCard';
+import { toRegistroGame } from '@/components/registro-store';
 import { ListGrid } from '@/components/ListCard';
 import { LogMarks, ReviewCards } from './parts';
 
@@ -43,7 +44,7 @@ function GameStrip({ entries }: { entries: readonly DiaryEntry[] }) {
       {entries.map((entry) => (
         <View key={entry.id} style={{ width: TILE }}>
           <GameCard
-            game={{ ...entry.game, release_year: entry.game.release_year ?? null }}
+            game={toRegistroGame(entry.game)}
             signedIn={signedIn}
             showStatus={false}
             meta={null}
