@@ -139,3 +139,15 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
     },
   };
 }
+
+export function writeQuery<T>(queryClient: QueryClient, queryKey: QueryKey, next: T | ((current: T | undefined) => T)): T | undefined {
+  const written = queryClient.setQueryData<T>(queryKey, next as T | ((current: T | undefined) => T | undefined));
+  void queryClient.cancelQueries({ queryKey, exact: true });
+  return written;
+}
+
+export function patchQuery<T>(queryClient: QueryClient, queryKey: QueryKey, update: (current: T) => T): boolean {
+  if (queryClient.getQueryData<T>(queryKey) === undefined) return false;
+  writeQuery<T>(queryClient, queryKey, (current) => update(current as T));
+  return true;
+}
