@@ -1,6 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import {
+  changeEmail,
+  changePassword,
+  endOtherSessions,
+  listOwnSessions,
+  sendReauthenticationCode,
+  type AccountSession,
+  type CredentialChange,
+} from "@clube-do-jogo/data";
+import {
   PASSWORD_MIN_LENGTH,
   removeFactorMessage,
   SECURITY_MESSAGES,
@@ -29,6 +38,13 @@ function errorCode(error: unknown) {
     : "";
 }
 
+function asResult(run: Promise<CredentialChange | void>): Promise<{ error: unknown }> {
+  return run.then(
+    (outcome) => ({ error: outcome === "reauthentication-needed" ? { code: "reauthentication_needed" } : null }),
+    (error: unknown) => ({ error }),
+  );
+}
+
 export default function Security() {
   const [password, setPassword] = useState("");
   const [nonce, setNonce] = useState("");
@@ -49,14 +65,7 @@ export default function Security() {
   const [revision, setRevision] = useState(0);
   const [factorsLoaded, setFactorsLoaded] = useState(false);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
-  const [sessions, setSessions] = useState<
-    {
-      id: string;
-      created_at: string;
-      user_agent: string | null;
-      current: boolean;
-    }[]
-  >([]);
+  const [sessions, setSessions] = useState<AccountSession[]>([]);
   const db = createClient();
   const [removingFactor, setRemovingFactor] = useState<{ id: string; name: string } | null>(null);
   const [endingSessions, setEndingSessions] = useState(false);
@@ -74,11 +83,16 @@ export default function Security() {
   }, []);
   useEffect(() => {
     let active = true;
-    void db.rpc("list_own_sessions").then(({ data, error }) => {
-      if (!active) return;
-      if (!error) setSessions((data || []) as unknown as typeof sessions);
-      setSessionsLoaded(true);
-    });
+    void listOwnSessions(db).then(
+      (list) => {
+        if (!active) return;
+        setSessions(list);
+        setSessionsLoaded(true);
+      },
+      () => {
+        if (active) setSessionsLoaded(true);
+      },
+    );
     return () => {
       active = false;
     };
@@ -182,10 +196,7 @@ export default function Security() {
         onSubmit={(e) => {
           e.preventDefault();
           void perform(async () => {
-            const result = await db.auth.updateUser({
-              password,
-              ...(nonce ? { nonce } : {}),
-            });
+            const result = await asResult(changePassword(db, password, nonce || undefined));
             if (!result.error) {
               setPassword("");
               setNonce("");
@@ -213,7 +224,7 @@ export default function Security() {
               variant="gray"
               disabled={busy}
               onClick={() =>
-                void perform(() => db.auth.reauthenticate(), SECURITY_MESSAGES.codeSent)
+                void perform(() => asResult(sendReauthenticationCode(db)), SECURITY_MESSAGES.codeSent)
               }
             >
               Enviar código de segurança
@@ -239,11 +250,12 @@ export default function Security() {
           e.preventDefault();
           void perform(
             () =>
-              db.auth.updateUser(
-                { email },
-                {
-                  emailRedirectTo: `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent("/conta/seguranca")}`,
-                },
+              asResult(
+                changeEmail(
+                  db,
+                  email,
+                  `${getBrowserSiteUrl()}/auth/callback?next=${encodeURIComponent("/conta/seguranca")}`,
+                ),
               ),
             SECURITY_MESSAGES.emailRequested,
           );
@@ -427,7 +439,7 @@ export default function Security() {
         message={SECURITY_MESSAGES.endSessionsMessage}
         confirmLabel="Encerrar"
         destructive
-        onConfirm={() => perform(() => db.auth.signOut({ scope: "others" }), SECURITY_MESSAGES.sessionsEnded)}
+        onConfirm={() => perform(() => asResult(endOtherSessions(db)), SECURITY_MESSAGES.sessionsEnded)}
       />
     </Page>
   );

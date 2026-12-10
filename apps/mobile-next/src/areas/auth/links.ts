@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import { safeNext } from '@clube-do-jogo/domain';
 import { getMobileSiteUrl } from '@/platform';
+import { firstParam, type RouteParam } from './params';
 
 export function appCallbackUrl(next: string): string {
   return Linking.createURL('auth/callback', { queryParams: { next } });
@@ -11,8 +12,8 @@ export function emailRedirectUrl(next: string): string {
   return site ? `${site}/auth/callback?next=${encodeURIComponent(next)}` : appCallbackUrl(next);
 }
 
-export function returnPath(value: string | string[] | null | undefined, fallback = '/inicio'): string {
-  const path = safeNext(Array.isArray(value) ? value[0] : value, fallback);
+export function returnPath(value: RouteParam, fallback = '/inicio'): string {
+  const path = safeNext(firstParam(value), fallback);
   return /^\/(entrar|verificar|recuperar-senha|auth\/)/.test(path) ? fallback : path;
 }
 

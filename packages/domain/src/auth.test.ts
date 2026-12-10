@@ -6,11 +6,13 @@ import {
   authLinkFailureReason,
   authLinkProblem,
   authMessage,
+  authRedirectTarget,
   confirmationSentMessage,
   enabledOAuthProviders,
   isEmailLinkType,
   isUnconfirmedEmailError,
   mfaVerifyMessage,
+  safeNext,
   securityArrivalMessage,
   sessionDeviceLabel,
   signupName,
@@ -88,4 +90,55 @@ test('sessionDeviceLabel names browser and system', () => {
   assert.equal(sessionDeviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1'), 'Safari no iOS');
   assert.equal(sessionDeviceLabel('Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/133.0'), 'Firefox no Windows');
   assert.equal(sessionDeviceLabel('okhttp/4.12.0'), 'okhttp/4.12.0');
+});
+
+test('safeNext keeps same-site paths', () => {
+  assert.equal(safeNext('/convite/abc?x=1'), '/convite/abc?x=1');
+  assert.equal(safeNext('/perfil?list=backlog#top'), '/perfil?list=backlog#top');
+  assert.equal(safeNext('/a/../conta'), '/conta');
+  assert.equal(safeNext('/%5C%5Cevil.test'), '/%5C%5Cevil.test');
+});
+
+test('safeNext rejects every form that resolves to another origin', () => {
+  for (const value of [
+    'https://evil.test',
+    '//evil.test',
+    '/\\evil.test',
+    'javascript:alert(1)',
+    '/\nheader',
+    '/\t/evil.test',
+    '/.//evil.test',
+    '/..//evil.test',
+    '/a/..//evil.test',
+    '/%2e//evil.test',
+    '/%2E%2E//evil.test',
+    '/./\\evil.test',
+    'evil.test',
+    '',
+    null,
+    undefined,
+  ])
+    assert.equal(safeNext(value), '/inicio', String(value));
+});
+
+test('safeNext output never leaves the site when resolved by a browser', () => {
+  for (const value of ['/.//evil.test/x', '/..//evil.test', '/%2e//evil.test']) {
+    const resolved = new URL(safeNext(value), 'https://club.example');
+    assert.equal(resolved.origin, 'https://club.example');
+  }
+});
+
+test('authRedirectTarget unwraps Supabase RedirectTo values', () => {
+  const site = 'https://club.example';
+  assert.equal(authRedirectTarget('https://club.example/auth/callback?next=%2Fconvite%2Fabc', site, '/clubes'), '/convite/abc');
+  assert.equal(authRedirectTarget('/conta/seguranca', site, '/clubes'), '/conta/seguranca');
+  assert.equal(authRedirectTarget('https://club.example', site, '/conta/seguranca'), '/conta/seguranca');
+  for (const value of [
+    'https://evil.test/auth/callback?next=/clubes',
+    'https://club.example/auth/callback?next=//evil.test',
+    'https://club.example/auth/confirm?next=/.//evil.test',
+    '//evil.test',
+    'not a url',
+  ])
+    assert.equal(authRedirectTarget(value, site, '/clubes'), '/clubes', value);
 });

@@ -1,8 +1,5 @@
 export const AUTH_CALLBACK_URL = 'clubedojogo://auth/callback';
 
-const expoSupabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const expoSupabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const expoSupabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const expoApiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
 const expoApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const expoSiteUrl = process.env.EXPO_PUBLIC_SITE_URL;
@@ -24,7 +21,7 @@ function environmentValue(...values: Array<string | undefined>) {
 
 export function isLocalHost(hostname: string): boolean {
   return (
-    ['localhost', '127.0.0.1', '10.0.2.2', '::1'].includes(hostname) ||
+    ['localhost', '127.0.0.1', '10.0.2.2', '::1', '[::1]'].includes(hostname) ||
     /^(10|192\.168)\.\d+\.\d+(\.\d+)?$/.test(hostname) ||
     /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname) ||
     /\.(local|ts\.net)$/.test(hostname)
@@ -35,13 +32,17 @@ export function devBuildMayUse(hostname: string, isDev: boolean): boolean {
   return !isDev || isLocalHost(hostname);
 }
 
+function plainHttpAllowed(hostname: string, isDev: boolean): boolean {
+  return isDev ? isLocalHost(hostname) : ['localhost', '127.0.0.1'].includes(hostname);
+}
+
 export function getSupabaseConfig(): SupabaseConfig | null {
-  const url = environmentValue(expoSupabaseUrl);
-  const publishableKey = environmentValue(expoSupabasePublishableKey, expoSupabaseAnonKey);
+  const url = environmentValue(process.env.EXPO_PUBLIC_SUPABASE_URL);
+  const publishableKey = environmentValue(process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY);
   if (!url || !publishableKey) return null;
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) return null;
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && plainHttpAllowed(parsed.hostname, __DEV__))) return null;
     if (!devBuildMayUse(parsed.hostname, __DEV__)) return null;
     return { url: parsed.toString().replace(/\/$/, ''), publishableKey };
   } catch {

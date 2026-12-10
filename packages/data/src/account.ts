@@ -39,8 +39,7 @@ export async function fetchBlockedPeople(supabase: DataSupabaseClient, userId: s
   const ids = (data ?? []).map((row) => row.blocked_user_id);
   if (!ids.length) return [];
   const { data: people, error: peopleError } = await supabase.from('profiles').select('id,name').in('id', ids).order('name');
-  if (peopleError) throw peopleError;
-  const named = (people ?? []).map((person) => ({ id: person.id, name: person.name }));
+  const named = peopleError ? [] : (people ?? []).map((person) => ({ id: person.id, name: person.name }));
   return [...named, ...ids.filter((id) => !named.some((person) => person.id === id)).map((id) => ({ id, name: null }))];
 }
 

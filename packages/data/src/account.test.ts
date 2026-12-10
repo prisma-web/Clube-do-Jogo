@@ -67,6 +67,14 @@ test('fetchBlockedPeople reads only my blocks and keeps people without a profile
   assert.deepEqual(calls, ['user_blocks', 'select blocked_user_id', 'eq user_id=me', 'profiles', 'select id,name', 'in id=p1,gone', 'order name']);
 });
 
+test('fetchBlockedPeople still lists everyone blocked when the names cannot be read', async () => {
+  const supabase = fakeTables({ user_blocks: { data: [{ blocked_user_id: 'p1' }, { blocked_user_id: 'p2' }] }, profiles: { error: { message: 'boom' } } }, []);
+  assert.deepEqual(await fetchBlockedPeople(supabase, 'me'), [
+    { id: 'p1', name: null },
+    { id: 'p2', name: null },
+  ]);
+});
+
 test('fetchBlockedPeople skips the profile read when nobody is blocked', async () => {
   const calls: string[] = [];
   assert.deepEqual(await fetchBlockedPeople(fakeTables({ user_blocks: { data: [] } }, calls), 'me'), []);

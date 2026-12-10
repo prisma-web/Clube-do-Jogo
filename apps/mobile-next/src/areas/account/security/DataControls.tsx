@@ -12,8 +12,12 @@ async function shareJson(name: string, data: unknown) {
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
-  file.write(JSON.stringify(data, null, 2));
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: name, UTI: 'public.json' });
+  try {
+    file.write(JSON.stringify(data, null, 2));
+    await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: name, UTI: 'public.json' });
+  } finally {
+    if (file.exists) file.delete();
+  }
 }
 
 export function DataControls({ db, userId, isDemo }: { db: DataSupabaseClient | null; userId: string | null; isDemo: boolean }) {

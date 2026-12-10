@@ -1,14 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import {
-  authLinkDefaultTarget,
-  authLinkFailureReason,
-  authLinkProblem,
-  authRedirectTarget,
-  isEmailLinkType,
-  type AuthLinkProblem,
-} from '@clube-do-jogo/domain';
+import { authLinkFailureReason, authLinkProblem, type AuthLinkProblem } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { getMobileSiteUrl, getMobileSupabaseClient } from '@/platform';
@@ -16,30 +9,23 @@ import { Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Screen } from '@/ui/screen';
 import { useColor } from '@/theme';
+import { callbackStep, signedOutTarget } from './callback';
 import { rememberNext } from './links';
 
-type Params = Partial<Record<'code' | 'token_hash' | 'type' | 'next' | 'error' | 'error_code' | 'message', string>>;
+const pending = new Map<string, Promise<{ code?: string } | null>>();
 
-const pending = new Map<string, Promise<{ error: { code?: string } | null; session: boolean }>>();
-
-function once(key: string, run: () => Promise<{ error: { code?: string } | null; session: boolean }>) {
-  const existing = pending.get(key);
+function exchangeOnce(code: string, run: () => Promise<{ code?: string } | null>) {
+  const existing = pending.get(code);
   if (existing) return existing;
   const started = run();
-  pending.set(key, started);
+  pending.set(code, started);
   return started;
 }
 
-function withParam(path: string, name: string, value: string) {
-  const url = new URL(path, 'https://clube.invalid');
-  url.searchParams.set(name, value);
-  return url.pathname + url.search + url.hash;
-}
-
 export function AuthCallbackScreen() {
-  const params = useLocalSearchParams<Params>();
-  const { userId, mfaChallenge } = useApp();
-  const [target, setTarget] = useState<string | null>(null);
+  const params = useLocalSearchParams();
+  const { ready, userId, mfaChallenge } = useApp();
+  const [arrival, setArrival] = useState<{ target: string; signedIn: boolean } | null>(null);
   const [problem, setProblem] = useState<AuthLinkProblem | null>(null);
   const started = useRef(false);
   const spinner = useColor('label-3');
@@ -47,44 +33,24 @@ export function AuthCallbackScreen() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const type = params.type ?? null;
-    const next = authRedirectTarget(params.next, getMobileSiteUrl() ?? 'https://clube.invalid', authLinkDefaultTarget(type));
-    const fail = (reason: string) => setProblem(authLinkProblem({ reason, type: isEmailLinkType(type) ? type : null }));
-    const supabase = getMobileSupabaseClient();
     void (async () => {
-      if (params.token_hash) {
-        if (!isEmailLinkType(type) || !supabase) return fail('invalid_link');
-        const tokenHash = params.token_hash;
-        const result = await once(tokenHash, async () => {
-          const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-          return { error, session: !!data.session };
-        });
-        if (result.error) return fail(result.error.code || 'invalid_link');
-        if (type === 'recovery') return setTarget(withParam(next, 'senha', 'nova'));
-        if (type === 'email_change') return setTarget(withParam(next, 'email', result.session ? 'confirmado' : 'pendente'));
-        return setTarget(next);
-      }
-      if (params.code) {
-        if (!supabase) return fail('invalid_link');
-        const code = params.code;
-        const result = await once(code, async () => {
-          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-          return { error, session: !!data.session };
-        });
-        return result.error ? fail(authLinkFailureReason(result.error.code)) : setTarget(next);
-      }
-      const errorCode = params.error_code || params.error;
-      if (errorCode) return fail(errorCode);
-      if (params.message) return setTarget(withParam(next, 'email', 'pendente'));
-      return fail('invalid_link');
-    })().catch(() => fail('invalid_link'));
+      const step = callbackStep(params, getMobileSiteUrl());
+      if (step.kind === 'fail') return setProblem(authLinkProblem({ reason: step.reason, type: step.type }));
+      if (step.kind === 'open') return setArrival({ target: step.target, signedIn: false });
+      const supabase = getMobileSupabaseClient();
+      if (!supabase) return setProblem(authLinkProblem({ reason: 'invalid_link', type: step.type }));
+      const error = await exchangeOnce(step.code, async () => (await supabase.auth.exchangeCodeForSession(step.code)).error);
+      if (error) return setProblem(authLinkProblem({ reason: authLinkFailureReason(error.code), type: step.type }));
+      setArrival({ target: step.target, signedIn: true });
+    })().catch(() => setProblem(authLinkProblem({ reason: 'invalid_link', type: null })));
   }, [params]);
 
   useEffect(() => {
-    if (!target) return;
-    if (mfaChallenge) rememberNext(target);
-    else if (userId) go(target, { replace: true });
-  }, [target, userId, mfaChallenge]);
+    if (!arrival || !ready) return;
+    if (mfaChallenge) rememberNext(arrival.target);
+    else if (userId) go(arrival.target, { replace: true });
+    else if (!arrival.signedIn) go(signedOutTarget(arrival.target), { replace: true });
+  }, [arrival, ready, userId, mfaChallenge]);
 
   if (problem)
     return (
