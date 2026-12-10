@@ -20,6 +20,7 @@ import {
   type VoteReason,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { writeQuery } from './query-cache';
 import { useClientSession, type ClientSession } from './session';
 
 export const voteLedger = createVoteLedgerStore();
@@ -55,7 +56,7 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
   const formula = dataClient.rankingFormula;
 
   const read = () => queryClient.getQueryData<RankingItem[]>(key) ?? [];
-  const write = (change: (current: Ranking) => RankingItem[]) => queryClient.setQueryData<RankingItem[]>(key, change);
+  const write = (change: (current: Ranking) => RankingItem[]) => writeQuery<RankingItem[]>(queryClient, key, change);
   const voter = (reason?: VoteReason | null, reasonText?: string | null): VoteParticipant => ({ ...me, reason: reason ?? null, reasonText: reasonText ?? null });
   const fail = (error: unknown) => notify.show({ message: clubErrorMessage(error), tone: 'error' });
 

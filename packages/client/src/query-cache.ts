@@ -35,6 +35,8 @@ const PERSISTED_HEADS: ReadonlySet<string> = new Set([
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 
+export const staleTimeOf = ({ staleTime }: { staleTime?: number }) => (staleTime === undefined ? {} : { staleTime });
+
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

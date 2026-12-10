@@ -530,7 +530,6 @@ function rankingFromRows(
     const choiceCounts = countChoices(choiceProfiles);
     const myVote = gameVotes.find(vote => vote.user_id === userId);
     const myChoice = myVote?.choice || null;
-    const voters = choiceParticipants(choiceProfiles);
     const addedAt = gameVotes.reduce((earliest, vote) => !earliest || vote.created_at < earliest ? vote.created_at : earliest, '');
     return {
       game,
@@ -540,9 +539,9 @@ function rankingFromRows(
       myChoice,
       myReason: myVote?.reason || null,
       myReasonText: myVote?.reason_text || null,
-      votesCount: voters.length,
+      votesCount: gameVotes.length,
       completedCount: gameCompleted.length,
-      voters,
+      voters: gameVotes.map(vote => profilesById.get(vote.user_id) || fallbackProfile(vote.user_id)),
       completedBy: gameCompleted.map(item => profilesById.get(item.user_id) || fallbackProfile(item.user_id)),
       playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
@@ -592,7 +591,7 @@ function snapshotRanking(
       completedBy: (row.completed_user_ids || []).map(id => profilesById.get(id) || fallbackProfile(id)),
       playtimePoints: Number(row.playtime_points),
       ratingMultiplier: Number(row.rating_multiplier),
-      totalPoints: rankingScore(formula, game, choiceCounts, Number(row.completed_count)),
+      totalPoints: formula === 'legacy' ? legacyTotalPoints : rankingScore(formula, game, choiceCounts, Number(row.completed_count)),
       legacyTotalPoints,
       votedByMe: myChoice !== null,
       completedByMe: (row.completed_user_ids || []).includes(userId),

@@ -36,9 +36,11 @@ import {
   type RsvpStatus,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { staleTimeOf, writeQuery } from './query-cache';
 import { account, useClientSession } from './session';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && !!session.userId && !session.isDemo;
+const memberOrDemo = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (session.isDemo || !!session.userId);
 
 export function useClubAppearance(clubIds: readonly string[]) {
   const session = useClientSession();
@@ -107,8 +109,8 @@ export function useClubPurchases(clubId: string | null) {
   const session = useClientSession();
   return useQuery<ClubPurchase[], Error>({
     queryKey: keys.purchases(session, clubId ?? ''),
-    enabled: signedIn(session) && !!clubId,
-    queryFn: () => readClubPurchases(account(session), clubId!, session.userId!),
+    enabled: memberOrDemo(session) && !!clubId,
+    queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubPurchases(account(session), clubId!, session.userId!)),
   });
 }
 
@@ -127,23 +129,24 @@ export function useClubModeration(clubId: string | null, manager: boolean) {
   const session = useClientSession();
   return useQuery<ClubModerationData, Error>({
     queryKey: keys.clubModeration(session, clubId ?? '', manager),
-    enabled: signedIn(session) && !!clubId,
-    queryFn: () => readClubModeration(account(session), clubId!, manager),
+    enabled: memberOrDemo(session) && !!clubId,
+    queryFn: () => (session.isDemo ? Promise.resolve({ reports: [], events: [], members: [] }) : readClubModeration(account(session), clubId!, manager)),
   });
 }
 
-export function useMeetings(clubId: string | null | undefined) {
+export function useMeetings(clubId: string | null | undefined, options: { staleTime?: number } = {}) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const key = keys.meetings(session, clubId ?? '');
   const query = useQuery<ClubMeetingSummary[], Error>({
     queryKey: key,
-    enabled: session.ready && !!clubId && (session.isDemo || !!session.userId),
+    enabled: memberOrDemo(session) && !!clubId,
     queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     staleTime: 0,
+    ...staleTimeOf(options),
   });
   const apply = (meetingId: string, status: RsvpStatus | null) =>
-    queryClient.setQueryData<ClubMeetingSummary[]>(key, current => withSummaryRsvp(current || [], meetingId, status));
+    writeQuery<ClubMeetingSummary[]>(queryClient, key, current => withSummaryRsvp(current || [], meetingId, status));
   const applyRsvp = async (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) => {
     await queryClient.cancelQueries({ queryKey: key });
     apply(meetingId, status);
@@ -177,7 +180,7 @@ export function useMeeting(meetingId: string, enabled = true) {
     staleTime: 0,
   });
   const edit = (update: (detail: ClubMeetingDetail) => ClubMeetingDetail) =>
-    queryClient.setQueryData<ClubMeetingDetail | null>(key, current => (current ? update(current) : (current ?? null)));
+    writeQuery<ClubMeetingDetail | null>(queryClient, key, current => (current ? update(current) : (current ?? null)));
   const fail = (error: unknown, fallback: string) => session.notify.show({ message: errorText(error, fallback), tone: 'error' });
   const saveRsvp = async (status: RsvpStatus | null, reason: string | null) => {
     await queryClient.cancelQueries({ queryKey: key });
