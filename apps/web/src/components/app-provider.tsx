@@ -24,8 +24,9 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
-import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchPublicProfile, queryKeys, type PublicProfile } from "@clube-do-jogo/data";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ClientProvider, publicProfileQuery, useClientSession, type ClientSession } from "@clube-do-jogo/client";
+import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -303,6 +304,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isDemo = isDemoEnvironment;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const queryClient = useQueryClient();
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+  const knownIdentity = useRef<string | null | undefined>(isDemo ? "demo-user" : undefined);
   const [user, setUser] = useState<AccountContextValue["user"]>(
     isDemo ? { id: "demo-user", email: "artur@clubedojogo.com" } : null,
   );
@@ -429,6 +433,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const { data: listener } = createClient().auth.onAuthStateChange(
       (event, session) => {
         const next = session?.user ?? null;
+        const nextId = next?.id ?? null;
+        if (knownIdentity.current !== undefined && knownIdentity.current !== nextId) {
+          dropQueries(queryClient);
+          setSessionEpoch((epoch) => epoch + 1);
+        }
+        knownIdentity.current = nextId;
         setSessionKnown(true);
         setUser((current) => {
           if (!next) return null;
@@ -437,7 +447,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           return next;
         });
         if (!next) {
-          clearQueryCache();
           clearClubStateCache();
           setProfile(null);
           setRewardGrants([]);
@@ -445,7 +454,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
     );
     return () => listener.subscription.unsubscribe();
-  }, [isDemo]);
+  }, [isDemo, queryClient]);
 
   useEffect(() => {
     if (isDemo || !userId) return;
@@ -517,11 +526,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const profileOnScreen = profileInPath(pathname);
   const profileId = profileOnScreen === OWN_PROFILE ? userId : profileOnScreen;
-  const profileCard = useStaleQuery<PublicProfile | null>(
-    queryKeys.diary.publicProfile(profileId ?? ""),
-    () => fetchPublicProfile(supabase, profileId!),
-    Boolean(profileId) && sessionKnown && !isDemo,
+  const dataClient = useMemo(
+    () => createDataClient({
+      supabase,
+      api: { request: (path, init) => apiFetch(path, init) },
+      rankingFormula: ACTIVE_RANKING_FORMULA,
+      clubId,
+    }),
+    [clubId, supabase],
   );
+  const clientSession = useMemo<ClientSession>(
+    () => ({
+      ready: sessionKnown,
+      userId,
+      isDemo,
+      sessionEpoch,
+      dataClient,
+      supabase: () => (isDemo ? null : createClient()),
+      newId: () => crypto.randomUUID(),
+      notify: { show: (next) => void toast.show(next), dismiss: () => toast.dismiss() },
+    }),
+    [dataClient, isDemo, sessionEpoch, sessionKnown, toast, userId],
+  );
+  useEffect(() => {
+    if (isDemo || !sessionKnown || !userId) return;
+    return startQueryPersistence(queryClient, { userId, isDemo: false, sessionEpoch });
+  }, [isDemo, queryClient, sessionEpoch, sessionKnown, userId]);
+  const profileCard = useQuery(publicProfileQuery(clientSession, profileId ?? ""));
   const bootTheme = useSyncExternalStore(
     noSubscription,
     () => bootProfileTheme(profileOnScreen),
@@ -585,14 +616,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : `${notes.unsynced} anotações ainda não enviadas continuam salvas neste aparelho até serem sincronizadas.`,
         );
     }
-    clearQueryCache();
+    dropQueries(queryClient);
+    setSessionEpoch((epoch) => epoch + 1);
     clearClubStateCache();
     if (!isDemo)
       await runOperation("Saindo da conta…", async () => {
         await releaseBrowserPush();
         return createClient().auth.signOut();
       });
-  }, [isDemo, notify, runOperation, userId]);
+  }, [isDemo, notify, queryClient, runOperation, userId]);
 
   const refreshProfile = useCallback(async () => {
     if (userId && !isDemo) await fetchProfile(userId);
@@ -661,6 +693,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [dismissToast, operationLabel, showToast]);
 
   return (
+    <ClientProvider value={clientSession}>
     <AccountContext.Provider value={account}>
       <ClubStateProvider
         key={`${userId || "anonymous"}:${clubId || "personal"}`}
@@ -683,6 +716,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         />
       )}
     </AccountContext.Provider>
+    </ClientProvider>
   );
 }
 
@@ -697,6 +731,7 @@ function ClubStateProvider({
   const { user, isDemo, runOptimistic, showError, sessionKnown } = account;
   const { clubId, club, loading: clubsLoading } = useClub();
   const pathname = usePathname();
+  const { dataClient } = useClientSession();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const userId = user?.id || null;
   const [cached] = useState(() => {
@@ -1106,16 +1141,6 @@ function ClubStateProvider({
     !sessionKnown ||
     (Boolean(user) &&
       ((isClubRoute && clubsLoading) || (Boolean(clubId) && !clubLoaded)));
-
-  const dataClient = useMemo(
-    () => createDataClient({
-      supabase,
-      api: { request: (path, init) => apiFetch(path, init) },
-      rankingFormula: ACTIVE_RANKING_FORMULA,
-      clubId,
-    }),
-    [clubId, supabase],
-  );
 
   const value = useMemo<AppContextValue>(
     () => ({

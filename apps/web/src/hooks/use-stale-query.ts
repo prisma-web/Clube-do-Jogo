@@ -283,6 +283,7 @@ export function useStaleQuery<T>(
     isRefreshing,
     error,
     refresh,
+    refetch: refresh,
     setData,
     getData,
   };

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_SHOWCASE,
@@ -66,14 +66,17 @@ export const profileKeys = {
 
 const live = (session: ClientSession) => session.ready && !session.isDemo;
 
-export function usePublicProfile(profileId: string) {
-  const session = useClientSession();
-  return useQuery<PublicProfile | null, Error>({
+export function publicProfileQuery(session: ClientSession, profileId: string) {
+  return queryOptions<PublicProfile | null, Error>({
     queryKey: profileKeys.card(session, profileId),
     enabled: live(session) && !!profileId,
     staleTime: 3_000,
     queryFn: () => fetchPublicProfile(reader(session), profileId),
   });
+}
+
+export function usePublicProfile(profileId: string) {
+  return useQuery(publicProfileQuery(useClientSession(), profileId));
 }
 
 export function useProfileCard(profileId: string) {
