@@ -6,9 +6,9 @@ import { clubErrorMessage, clubMemberRoleTags, progressRank, type GameProgress }
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
-import { Button } from '@/ui/button';
+import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
-import { ListRow, ListSection } from '@/ui/list';
+import { Card, ListRow, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
 import { Stars } from '@/ui/rating';
@@ -19,7 +19,7 @@ import { useClubCycle } from './use-club-cycle';
 function MembersSkeleton({ shown }: { shown: boolean }) {
   return (
     <SkeletonHold shown={shown}>
-      <View accessibilityLabel="Carregando membros" className="overflow-hidden rounded-card bg-surface-card">
+      <Card>
         {[0, 1, 2, 3, 4].map((i) => (
           <View key={i}>
             {i > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
@@ -32,27 +32,40 @@ function MembersSkeleton({ shown }: { shown: boolean }) {
             </View>
           </View>
         ))}
-      </View>
+      </Card>
     </SkeletonHold>
   );
 }
 
 function MemberRow({ member, self, row, onManage }: { member: ClubMember; self: boolean; row: GameProgress | undefined; onManage?: () => void }) {
   const role = clubMemberRoleTags[member.role];
+  const manageMenu = onManage ? [{ title: 'Gerenciar membro', icon: 'settings-2' as const, onPress: onManage }] : undefined;
   return (
     <ListRow
       leading={<Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={40} />}
       title={self ? `${member.name} (você)` : member.name}
-      subtitle={row ? <ProgressLabel status={row.status} /> : undefined}
+      subtitle={
+        row ? (
+          <>
+            <ProgressLabel status={row.status} />
+            {row.rating ? (
+              <>
+                {'  '}
+                <Stars rating={row.rating} size="sm" />
+              </>
+            ) : null}
+          </>
+        ) : undefined
+      }
       trailing={
         <>
-          {row?.rating ? <Stars rating={row.rating} size="sm" /> : null}
           {role ? <Text className="text-subhead text-label-2">{role}</Text> : null}
+          {onManage ? <IconButton icon="ellipsis" label={`Ações para ${member.name}`} variant="plain" menuOnTap menu={manageMenu} /> : null}
         </>
       }
       chevron={false}
       onPress={() => go(`/perfil/${member.user_id}`)}
-      menu={onManage ? [{ title: 'Gerenciar membro', icon: 'settings-2', onPress: onManage }] : undefined}
+      menu={manageMenu}
     />
   );
 }
@@ -98,11 +111,34 @@ export function MembersTab({ slug }: { slug: string }) {
     go('/clubes', { replace: true });
   };
 
+  const unban = async (member: ClubMember) => {
+    const yes = await confirm({
+      title: `Remover o banimento de ${member.name}?`,
+      message: 'A pessoa não volta sozinha: ela poderá entrar de novo com um convite.',
+      confirm: 'Remover banimento',
+    });
+    if (!yes) return;
+    if (isDemo) {
+      toast({ message: 'Indisponível no modo demonstração.' });
+      return;
+    }
+    try {
+      await session.dataClient.manageClubMember(member.user_id, 'unban');
+    } catch (error) {
+      toast({ message: clubErrorMessage(error), tone: 'error' });
+      return;
+    }
+    await refresh();
+    void queryClient.invalidateQueries({ queryKey: keys.club(session) });
+    void query.refetch();
+    toast({ message: 'Banimento removido. A pessoa pode voltar com um novo convite.' });
+  };
+
   return (
     <View className="gap-4">
       <View className="min-h-11 flex-row items-center justify-between gap-3">
         <View className="min-w-0 flex-1">
-          <Text accessibilityRole="header" className="text-headline tabular">
+          <Text heading="heading" className="text-headline tabular">
             {query.data ? `${members.length} ${members.length === 1 ? 'membro' : 'membros'}` : 'Membros'}
           </Text>
           {gameId ? (
@@ -142,6 +178,10 @@ export function MembersTab({ slug }: { slug: string }) {
                   leading={<Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={40} />}
                   title={member.name}
                   subtitle="Banido"
+                  trailing={
+                    clubRole === 'owner' || member.role === 'member' ? <Button variant="gray" size="sm" title="Desbanir" onPress={() => void unban(member)} /> : undefined
+                  }
+                  chevron={false}
                   onPress={() => go(`/c/${slug}/moderacao`)}
                 />
               ))}

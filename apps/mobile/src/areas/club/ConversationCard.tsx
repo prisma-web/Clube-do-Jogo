@@ -7,7 +7,7 @@ import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
-import { MessageFrame, MessageQuote, MessageRow } from './conversation/MessageBubble';
+import { MessageFrame, MessageQuote, MessageRow, TimeTail } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
 import { ClubCard } from './ClubCard';
 import { useClubCycle } from './use-club-cycle';
@@ -50,7 +50,10 @@ export function ConversationCard({ slug }: { slug: string }) {
                   <View className="max-w-[80%]">
                     <MessageFrame inCard mine={mine} first={index === 0} author={message.author} time={message.created_at} timeLabel={formatRelative(message.created_at)}>
                       {message.parent ? <MessageQuote parent={message.parent} myId={profile?.id} inCard mine={mine} /> : null}
-                      <Text className="text-body">{messagePreviewText(message, 110)}</Text>
+                      <Text className="text-body">
+                        {messagePreviewText(message, 110)}
+                        <TimeTail />
+                      </Text>
                     </MessageFrame>
                   </View>
                 </MessageRow>

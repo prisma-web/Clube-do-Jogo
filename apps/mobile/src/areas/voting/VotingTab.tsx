@@ -155,13 +155,13 @@ function RankingSkeleton({ shown }: { shown: boolean }) {
       {[0, 1, 2].map((i) => (
         <View key={i}>
           <Skeleton className="mb-2 size-11 rounded-full" />
-          <View className="min-h-[126px] flex-row gap-3 rounded-card bg-surface-card p-3">
+          <Card className="min-h-[126px] flex-row gap-3 p-3">
             <Skeleton className="aspect-[3/4] w-[72px]" />
             <View className="flex-1 justify-between">
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-9 w-full" />
             </View>
-          </View>
+          </Card>
         </View>
       ))}
     </View>
@@ -392,7 +392,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
             {votingProgressLabels.allVotedMessage}
           </Notice>
         ) : progress.pending > 0 ? (
-          <View accessibilityRole="summary" className="flex-row items-center gap-3 rounded-card bg-surface-card py-3 pl-4 pr-3">
+          <Card className="flex-row items-center gap-3 py-3 pl-4 pr-3">
             <View className="min-w-0 flex-1">
               <Text className="text-subhead font-semibold">{pendingVotesMessage(progress.pending)}</Text>
               <View className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3">
@@ -400,7 +400,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
               </View>
             </View>
             <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
-          </View>
+          </Card>
         ) : null
       ) : null}
 
@@ -410,6 +410,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
           {views.length > 1 ? (
             <Segmented
               label="Ordem da lista"
+              block
               value={shownView}
               onChange={(value) => (setView(value), setLimit(PAGE_SIZE))}
               options={[

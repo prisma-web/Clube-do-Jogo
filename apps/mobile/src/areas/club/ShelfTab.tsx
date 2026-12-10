@@ -5,6 +5,7 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Button } from '@/ui/button';
 import { EmptyState, QueryState } from '@/ui/feedback';
+import { Card } from '@/ui/list';
 import { BadgeShelf, ClubShelfGames } from '../library/Estante';
 import { MonthBackCover, MonthClosingSkeleton, MonthStoryTimeline } from './MonthClosing';
 import { useClubCycle } from './use-club-cycle';
@@ -27,9 +28,9 @@ export function ShelfTab({ slug, month: requested }: { slug: string; month: stri
               closing ? (
                 <View className="gap-4">
                   <MonthBackCover closing={closing} slug={slug} />
-                  <View className="rounded-card bg-surface-card px-4 pb-2">
+                  <Card className="px-4 pb-2">
                     <MonthStoryTimeline closing={closing} />
-                  </View>
+                  </Card>
                 </View>
               ) : (
                 <EmptyState title="Este mês não tem fechamento" action={<Button title="Ver o ciclo" onPress={() => go(`/c/${slug}/ciclos/${month}`)} />} />

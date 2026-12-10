@@ -21,6 +21,7 @@ import { useRatingScale } from '@/lib/rating-scale';
 import { useColor } from '@/theme';
 import { Icon, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
+import { Card } from '@/ui/list';
 import { Skeleton } from '@/ui/feedback';
 import { Avatar, Poster } from '@/ui/media';
 
@@ -41,11 +42,11 @@ export function MonthClosingPost({ month, slug }: { month: string; slug: string 
   if (query.isPending) return <Skeleton className="h-[280px] w-full rounded-card" />;
   if (!closing) return null;
   return (
-    <View accessibilityLabel={`Fechamento de ${closing.label}`} className="rounded-card bg-surface-card p-4">
+    <Card className="p-4">
       <View className="flex-row items-center gap-4">
         <Cover closing={closing} width={56} />
         <View className="min-w-0 flex-1">
-          <Text accessibilityRole="header" className="text-headline">
+          <Text heading="subheading" className="text-headline">
             {closing.monthName} fechou
           </Text>
           <Text numberOfLines={1} className="mt-0.5 text-subhead text-label-2">
@@ -74,7 +75,7 @@ export function MonthClosingPost({ month, slug }: { month: string; slug: string 
       <View className="mt-4 self-start">
         <Button size="sm" title={monthClosingLabels.openShelf} icon="arrow-right" onPress={() => go(`/c/${slug}?aba=estante&mes=${closing.month}`)} />
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -89,7 +90,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 export function MonthBackCover({ closing, slug }: { closing: MonthClosing; slug: string }) {
   const [scale] = useRatingScale();
-  const ring = useColor('bg');
+  const ring = useColor('label');
   return (
     <View accessibilityLabel={`Contracapa de ${closing.label}`} className="p-1">
       <View className="flex-row gap-4">
@@ -107,8 +108,9 @@ export function MonthBackCover({ closing, slug }: { closing: MonthClosing; slug:
           {closing.finishers.length > 0 ? (
             <View accessibilityLabel="Quem terminou" className="mt-3 flex-row">
               {closing.finishers.map((finisher, index) => (
-                <View key={finisher.profile.id} className="rounded-full" style={{ marginLeft: index ? -8 : 0, boxShadow: `0 0 0 2px ${ring}` }}>
+                <View key={finisher.profile.id} className="size-7 overflow-hidden rounded-full" style={{ marginLeft: index ? -8 : 0 }}>
                   <Avatar src={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} size={28} />
+                  <View pointerEvents="none" className="absolute inset-0 rounded-full" style={{ borderWidth: 2, borderColor: ring }} />
                 </View>
               ))}
             </View>
@@ -171,7 +173,7 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
   const grouped = groupMilestones(story.milestones);
   return (
     <View accessibilityLabel={`${monthClosingLabels.story}: ${closing.monthName}`} className="mt-5">
-      <Text accessibilityRole="header" className="text-headline">
+      <Text heading="subheading" className="text-headline">
         Como foi {closing.monthName.toLowerCase()}
       </Text>
       <View className="mt-2 flex-row flex-wrap gap-x-4 gap-y-1">

@@ -235,7 +235,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
   const renderScroll = (props: ScrollViewProps) => <KeyboardChatScrollView {...props} offset={bottom} keyboardLiftBehavior="whenAtEnd" />;
 
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       {header(menu)}
       <View className="flex-1">
         {!state ? (
