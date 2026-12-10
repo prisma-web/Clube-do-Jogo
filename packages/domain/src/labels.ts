@@ -334,6 +334,16 @@ export const gotyCopy = {
   searchError: 'Não foi possível buscar jogos.',
 } as const;
 
+export const dateTimeFieldLabels = {
+  date: 'Data',
+  time: 'Hora',
+  timeFormat: 'Use o formato 19:30.',
+  timeMissing: 'Informe a hora.',
+  dateMissing: 'Escolha a data.',
+  bothMissing: 'Escolha a data e a hora.',
+  future: 'Escolha um horário no futuro.',
+} as const;
+
 export const gotyEventStatusLabels: Readonly<Record<GotyEventStatus, { readonly label: string; readonly description: string }>> = {
   open: { label: 'Aberto', description: 'Aceita votos' },
   locked: { label: 'Encerrado', description: 'Bloqueia edição' },

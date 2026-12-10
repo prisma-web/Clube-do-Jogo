@@ -27,6 +27,7 @@ import {
   gotyBallotFilterLabels,
   gotyCategorySectionLabels,
   gotyCategorySectionOrder,
+  dateTimeFieldLabels,
   gotyCopy,
   gotyEventStatusLabels,
   libraryQuickFilterLabels,
@@ -147,6 +148,15 @@ test('pins the visible names of domain concepts', () => {
   assert.equal(gotyCopy.heroCaptionWinner('Hades'), 'Jogo do Ano: Hades');
   assert.equal(gotyCopy.heroCaptionChosen('Hades'), 'Seu Jogo do Ano: Hades');
   assert.equal(gotyCopy.heroCaptionEmpty, 'Jogo do Ano: sem palpite');
+  assert.deepEqual(dateTimeFieldLabels, {
+    date: 'Data',
+    time: 'Hora',
+    timeFormat: 'Use o formato 19:30.',
+    timeMissing: 'Informe a hora.',
+    dateMissing: 'Escolha a data.',
+    bothMissing: 'Escolha a data e a hora.',
+    future: 'Escolha um horário no futuro.',
+  });
   assert.equal(gotyCopy.guessesOf(3, 31), '3 de 31 palpites');
   assert.equal(gotyCopy.announcedIn(1), 'em 1 apurada');
   assert.equal(gotyCopy.announcedIn(5), 'em 5 apuradas');

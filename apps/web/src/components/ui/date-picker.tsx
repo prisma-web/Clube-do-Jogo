@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { formatClockMinutes, parseClockText } from "@clube-do-jogo/domain";
+import { dateTimeFieldLabels, formatClockMinutes, parseClockText } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
@@ -330,11 +330,11 @@ export function DateTimeField({
     const input = timeRef.current;
     if (!input) return;
     let message = "";
-    if (time && minutes === null) message = "Use o formato 19:30.";
-    else if (day && !time) message = "Informe a hora.";
-    else if (!day && time) message = "Escolha a data.";
-    else if (!day && !time && required) message = "Escolha a data e a hora.";
-    else if (composed && min && composed < min) message = "Escolha um horário no futuro.";
+    if (time && minutes === null) message = dateTimeFieldLabels.timeFormat;
+    else if (day && !time) message = dateTimeFieldLabels.timeMissing;
+    else if (!day && time) message = dateTimeFieldLabels.dateMissing;
+    else if (!day && !time && required) message = dateTimeFieldLabels.bothMissing;
+    else if (composed && min && composed < min) message = dateTimeFieldLabels.future;
     input.setCustomValidity(message);
   }, [composed, day, min, minutes, required, time]);
 
@@ -370,7 +370,7 @@ export function DateTimeField({
         </Popover>
         <input
           ref={timeRef}
-          aria-label="Hora"
+          aria-label={dateTimeFieldLabels.time}
           inputMode="numeric"
           autoComplete="off"
           placeholder="--:--"
