@@ -93,9 +93,7 @@ export function hexMix(a: string, b: string, t: number): string {
 }
 
 export function useRatingStarColor(): string {
-  const dark = useDark();
-  const [yellow, orange, label] = useColors(['sys-yellow', 'sys-orange', 'label'] as const);
-  return dark ? yellow : hexMix(orange, label, 0.78);
+  return useColor('rating-star');
 }
 
 export function useHeartColor(): string {

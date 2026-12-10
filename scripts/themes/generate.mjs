@@ -26,6 +26,7 @@ export const outputs = {
   uniwind: "apps/mobile-next/src/theme/themes.generated.css",
   shapes: "apps/mobile-next/src/theme/theme-shapes.generated.ts",
   ids: "apps/mobile-next/src/theme/theme-ids.generated.json",
+  fonts: "apps/mobile-next/src/theme/theme-fonts.generated.json",
 };
 
 const DEFAULT_THEME = "original";
@@ -350,12 +351,17 @@ export function renderIds() {
   return `${JSON.stringify(themes.map(({ id }) => id), null, 2)}\n`;
 }
 
+export function renderFonts() {
+  return `${JSON.stringify(fontFiles(), null, 2)}\n`;
+}
+
 export function renderAll() {
   return {
     [outputs.web]: renderWebCss(),
     [outputs.uniwind]: renderUniwindCss(),
     [outputs.shapes]: renderShapes(),
     [outputs.ids]: renderIds(),
+    [outputs.fonts]: renderFonts(),
   };
 }
 
