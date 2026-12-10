@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createList, deleteList, deleteListItem, fetchListDetail, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type ListDetail, type ListEntry, type ListInput, type ListSummary } from '@clube-do-jogo/data';
+import { createLatestSave, createList, deleteList, deleteListItem, fetchListDetail, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type LatestSaveOutcome, type ListDetail, type ListEntry, type ListInput, type ListSummary } from '@clube-do-jogo/data';
 import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession, type ClientSession } from './session';
 
 type Quiet = { quiet?: boolean };
+
+const orderSaves = createLatestSave();
 
 export function useLists(ownerId: string | null) {
   const session = useClientSession();
@@ -51,6 +53,10 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
     });
     const items = next as ListEntry[] | null;
     if (items) patchLists((lists) => lists.map((list) => (list.id === listId ? { ...list, ...listCoverSummary(items) } : list)));
+  };
+  const refetchList = (listId: string) => {
+    void queryClient.invalidateQueries({ queryKey: detailKey(listId) });
+    void queryClient.invalidateQueries({ queryKey: listsKey });
   };
   const refreshStats = () => {
     if (!session.isDemo) void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
@@ -120,7 +126,8 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
       return false;
     }
     try {
-      if (!session.isDemo) await insertListItem(account(session), list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) });
+      const placed = session.isDemo || (await insertListItem(account(session), list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) }));
+      if (!placed) refetchList(list.id);
     } catch (error) {
       patchListItems(list.id, (items) => withoutListEntry(items, game.id));
       report(error);
@@ -151,18 +158,14 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
   async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
     if (sameListOrder(next, previous)) return false;
     patchListItems(list.id, () => renumberListEntries(next));
-    try {
-      if (!session.isDemo)
-        await reorderList(
-          account(session),
-          list.id,
-          next.map((item) => item.game.id),
-        );
-    } catch (error) {
-      patchListItems(list.id, () => [...previous]);
-      report(error);
+    const order = next.map((item) => item.game.id);
+    const outcome: LatestSaveOutcome = session.isDemo ? { status: 'saved' } : await orderSaves(list.id, () => reorderList(account(session), list.id, order));
+    if (outcome.status === 'failed') {
+      refetchList(list.id);
+      report(outcome.error);
       return false;
     }
+    if (outcome.status === 'superseded') return true;
     if (!quiet) show({ message: listLabels.reordered, undo: () => void setListOrder(list, previous, renumberListEntries(next), { quiet: true }) });
     return true;
   }

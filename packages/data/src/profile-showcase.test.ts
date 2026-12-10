@@ -128,6 +128,26 @@ test('arranging favorites adds the new ones first, then saves the whole order', 
   ]);
 });
 
+test('arranging favorites deletes the ones taken out of the organiser before saving the order', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: {} });
+  await saveFavoriteArrangement(supabase, 'u1', { added: ['d'], removed: ['b', 'c'], shown: ['d', 'a'], hidden: [] });
+  assert.deepEqual(calls, [
+    ['from', 'favorite_games'],
+    ['delete'],
+    ['eq', 'user_id', 'u1'],
+    ['in', 'game_id', ['b', 'c']],
+    ['from', 'favorite_games'],
+    ['upsert', [{ user_id: 'u1', game_id: 'd' }], { onConflict: 'user_id,game_id', ignoreDuplicates: true }],
+    ['rpc', 'arrange_favorite_games', { shown_ids: ['d', 'a'], hidden_ids: [] }],
+  ]);
+});
+
+test('a failed removal stops before the order is saved', async () => {
+  const { supabase, calls } = fakeSupabase({ rpc: {}, selects: [{ error: { code: '42501', message: 'denied' } }] });
+  await assert.rejects(saveFavoriteArrangement(supabase, 'u1', { added: [], removed: ['b'], shown: ['a'], hidden: [] }), { code: '42501' });
+  assert.equal(calls.some((call) => call[0] === 'rpc'), false);
+});
+
 test('undoing a removal restores the place and the hidden state; a plain favorite never names the new column', async () => {
   const created_at = '2026-11-01T00:00:00+00:00';
   const removed = { position: null, hidden: true, created_at };

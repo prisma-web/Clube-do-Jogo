@@ -92,11 +92,16 @@ export async function saveFavoriteGenres(supabase: DataSupabaseClient, userId: s
 
 export interface FavoriteArrangement {
   added: string[];
+  removed?: string[];
   shown: string[];
   hidden: string[];
 }
 
-export async function saveFavoriteArrangement(supabase: DataSupabaseClient, userId: string, { added, shown, hidden }: FavoriteArrangement): Promise<void> {
+export async function saveFavoriteArrangement(supabase: DataSupabaseClient, userId: string, { added, removed = [], shown, hidden }: FavoriteArrangement): Promise<void> {
+  if (removed.length) {
+    const { error } = await supabase.from('favorite_games').delete().eq('user_id', userId).in('game_id', removed);
+    if (error) throw error;
+  }
   if (added.length) {
     const { error } = await supabase
       .from('favorite_games')
