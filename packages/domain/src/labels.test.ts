@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   errorLabels,
+  notificationCenterLabels,
+  unreadNotificationsLabel,
   listSortLabels,
   appRoleLabels,
   clubBadgeDescription,
@@ -326,4 +328,12 @@ test('pins the shared error and list sort copy', () => {
     sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
   });
   assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
+});
+
+test('notification center counts unread in words', () => {
+  assert.equal(unreadNotificationsLabel(0), 'Tudo lido');
+  assert.equal(unreadNotificationsLabel(1), '1 não lida');
+  assert.equal(unreadNotificationsLabel(12), '12 não lidas');
+  assert.equal(notificationCenterLabels.markAll, 'Marcar todas como lidas');
+  assert.equal(notificationCenterLabels.markedAll, 'Tudo marcado como lido');
 });

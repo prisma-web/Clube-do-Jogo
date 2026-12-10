@@ -24,7 +24,7 @@ function useSubject(game: RegistroGame) {
   });
 }
 
-export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boolean }) {
+export function GameCard({ game, signedIn, meta, more = true }: { game: RegistroGame; signedIn: boolean; meta?: string | null; more?: boolean }) {
   const menu = useGameMenu();
   const subject = useSubject(game);
   const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
@@ -39,11 +39,19 @@ export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boo
           <View style={{ borderRadius: radius, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } }}>
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
-          <View className="pr-8 pt-2">
+          <View className={more ? 'pr-8 pt-2' : 'pt-2'}>
             <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
-            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">{game.release_year ? <Text className="tabular text-caption text-label-2">{game.release_year}</Text> : null}</View>
+            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">
+              {meta ? (
+                <Text numberOfLines={1} className="text-caption text-label-2">
+                  {meta}
+                </Text>
+              ) : meta === undefined && game.release_year ? (
+                <Text className="tabular text-caption text-label-2">{game.release_year}</Text>
+              ) : null}
+            </View>
           </View>
         </Press>
       </GestureDetector>
@@ -52,7 +60,7 @@ export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boo
           <Icon name={statusIcons[status]} size={14} strokeWidth={2.4} color="#ffffff" />
         </View>
       ) : null}
-      {signedIn ? (
+      {signedIn && more ? (
         <View ref={moreRef} onLayout={moreLayout} collapsable={false} className="absolute -right-0.5" style={{ bottom: 18 }}>
           <Press
             feedback="none"

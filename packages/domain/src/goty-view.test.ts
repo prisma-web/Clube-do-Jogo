@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyCategoryWinner,
+  gotyCardSummary,
   applyEventPatch,
   ballotFilterCount,
   categoryMatchesSearch,
@@ -512,4 +513,13 @@ test('copy helpers pluralise', () => {
   assert.equal(gotyCopy.guessersLine(1), 'pessoa palpitou');
   assert.equal(gotyCopy.guessersLine(3), 'pessoas palpitaram');
   assert.equal(gotyCopy.announcedFraction(2, 30), '2/30 apuradas');
+});
+
+test('home GOTY card asks to guess while open and points to the page otherwise', () => {
+  assert.deepEqual(gotyCardSummary('open', undefined, 24), { line: 'Bolão e Seu GOTY', action: 'Abrir', primary: false });
+  assert.deepEqual(gotyCardSummary('open', 0, 24), { line: '0 de 24 palpites', action: 'Palpitar', primary: true });
+  assert.deepEqual(gotyCardSummary('open', 5, 24), { line: '5 de 24 palpites', action: 'Continuar', primary: true });
+  assert.deepEqual(gotyCardSummary('open', 24, 24), { line: '24 de 24 palpites', action: 'Abrir', primary: false });
+  assert.deepEqual(gotyCardSummary('closed', 3, 24), { line: '3 de 24 palpites', action: 'Abrir', primary: false });
+  assert.deepEqual(gotyCardSummary('results', 3, 24), { line: '3 de 24 palpites', action: 'Resultados', primary: false });
 });

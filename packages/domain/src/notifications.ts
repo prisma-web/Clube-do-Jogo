@@ -1,3 +1,4 @@
+import { dayKey, formatClock, formatDayHeading, formatRelative } from './when';
 export type NotificationKind =
   | 'meeting_proposed'
   | 'meeting_created'
@@ -141,6 +142,43 @@ export function notificationText(notification: Pick<UserNotification, 'kind' | '
 
 export function unreadCount(notifications: ReadonlyArray<Pick<UserNotification, 'read_at'>>): number {
   return notifications.reduce((total, notification) => total + (notification.read_at ? 0 : 1), 0);
+}
+
+export interface NotificationDay<T> {
+  key: string;
+  heading: string;
+  today: boolean;
+  items: T[];
+}
+
+export function groupNotificationsByDay<T extends Pick<UserNotification, 'created_at'>>(notifications: readonly T[], now = new Date()): NotificationDay<T>[] {
+  const groups: NotificationDay<T>[] = [];
+  for (const notification of notifications) {
+    const key = dayKey(notification.created_at);
+    const group = groups[groups.length - 1];
+    if (group?.key === key) group.items.push(notification);
+    else {
+      const heading = formatDayHeading(notification.created_at, now);
+      groups.push({ key, heading, today: heading === 'Hoje', items: [notification] });
+    }
+  }
+  return groups;
+}
+
+export function notificationHref(notification: Pick<UserNotification, 'href' | 'payload'>): string {
+  const href = notification.href;
+  if (typeof href === 'string' && href.startsWith('/') && !href.startsWith('//')) return href;
+  return notification.payload.club_slug ? `/c/${notification.payload.club_slug}` : '/inicio';
+}
+
+export function notificationDestination(notification: Pick<UserNotification, 'href' | 'payload' | 'kind'>): string {
+  const href = notificationHref(notification);
+  const meetingMessage = notification.kind.startsWith('message_') && notification.payload.thread_kind === 'meeting';
+  return meetingMessage && !href.includes('?') ? `${href}?aba=conversa` : href;
+}
+
+export function notificationTime(createdAt: string, today: boolean, now = new Date()): string {
+  return today ? formatRelative(createdAt, now) : formatClock(createdAt);
 }
 
 export type ThreadKind = 'cycle' | 'meeting';

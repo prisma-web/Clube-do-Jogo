@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { StaffPostPage } from '@/areas/home/StaffPostPage';
 
 export default function NovidadesIdRoute() {
-  return <Placeholder title="Novidades" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <StaffPostPage id={id ?? ''} />;
 }
