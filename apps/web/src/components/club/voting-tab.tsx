@@ -46,13 +46,13 @@ import {
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
-import { isQuickVotingOpen, requestQuickVoting } from "@/lib/quick-voting";
+import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
 import { trackVote, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
-import { VoteButtons } from "@/components/vote-buttons";
+import { RevealedVote, VoteButtons } from "@/components/vote-buttons";
 import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
 import { gameHref } from "@/lib/sections";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
@@ -218,15 +218,23 @@ function RankingRow({
                 </Menu>
               )}
             </div>
-            <VoteButtons
-              value={item.myChoice}
-              counts={item.choiceCounts}
-              hideCounts={secret}
-              closed={historical || locked}
-              wouldPlayBlocked={!locked && wouldPlayBlocked}
-              onChange={historical || locked ? openAt : onChoose}
-              className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
-            />
+            {locked && !historical ? (
+              <RevealedVote
+                value={item.myChoice}
+                onSeeVotes={() => openAt(item.myChoice ?? voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
+                className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
+              />
+            ) : (
+              <VoteButtons
+                value={item.myChoice}
+                counts={item.choiceCounts}
+                hideCounts={secret}
+                closed={historical}
+                wouldPlayBlocked={wouldPlayBlocked}
+                onChange={historical ? openAt : onChoose}
+                className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
+              />
+            )}
           </div>
         )}
       </PreferenceParticipantsDialog>
@@ -270,6 +278,7 @@ export function VotingTab() {
     "ranking",
   );
   const participation = useUrlDialog("quem-falta-votar");
+  const quickPreparing = useQuickVotingPreparing();
   const [searchQuery, setSearchQuery] = useUrlText("modalQuery");
   const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
   const [createdGames, setCreatedGames] = useState<readonly Game[]>([]);
@@ -648,7 +657,7 @@ export function VotingTab() {
               />
             </div>
           </div>
-          <Button size="sm" onClick={requestQuickVoting} className="h-9 shrink-0">
+          <Button size="sm" loading={quickPreparing} onPointerDown={prepareQuickVoting} onClick={requestQuickVoting} className="h-9 shrink-0">
             <Zap aria-hidden className="size-4" />
             {votingProgressLabels.quickVotingAction}
           </Button>

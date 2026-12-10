@@ -88,6 +88,9 @@ rule that only tool directives may be comments.
 - `packages/data/src/database.types.ts`: `scripts/generate-database-types.sh` (`--check` compares
   without writing). It reads the schema of the local Supabase stack (`npm run db:local` first) and
   never connects to production.
+- `packages/domain/src/console-icon-paths.ts`: `node scripts/generate-console-icons.mjs` reads the
+  SVGs in `packages/domain/assets/console-icons/` (`--check` compares without writing). Licences
+  and the console → file table are in that folder's `README.md`.
 
 ### SQL
 

@@ -5,6 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
+import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
 import type { ProfileNumber } from './profile-view';
@@ -404,6 +405,9 @@ export const secretVotingLabels = {
   revealedTitle: 'Votos revelados',
   revealedMessage: 'Os votos estão trancados. Um administrador pode escondê-los de novo para liberar mudanças.',
   hiddenVotes: 'Votos secretos',
+  seeVotes: 'Ver votos',
+  yourVote: 'Seu voto',
+  noVote: 'Você não votou',
   reveal: 'Revelar votos',
   hide: 'Esconder e destrancar',
   revealConfirmTitle: 'Revelar os votos?',
@@ -461,3 +465,46 @@ export const listSortLabels: Readonly<Record<ListSortOrder, string>> = {
   recent: 'Mais recentes',
   size: 'Mais jogos',
 };
+export function pendingVotesCall(count: number): string {
+  return count === 1 ? 'Vote em 1 jogo' : `Vote em ${count} jogos`;
+}
+
+export const addToVoteLabels = {
+  action: 'Adicionar à votação',
+  short: 'Votação',
+  title: 'Adicionar à votação',
+  description: 'Seu voto “Jogaria” coloca o jogo na votação de cada clube escolhido.',
+  done: 'Concluir',
+  noClubs: 'Entre em um clube para votar.',
+  demo: 'A votação fica nos clubes de verdade.',
+  loadFailed: 'Não foi possível ver a votação deste clube.',
+  states: {
+    open: 'Votação aberta',
+    voted: 'Você já votou',
+    limit: 'Seus votos “Jogaria” acabaram',
+    closed: 'Sem votação aberta',
+    locked: 'Votos revelados e trancados',
+  } satisfies Record<AddToVoteState, string>,
+  outcomes: {
+    added: 'Adicionado',
+    already: 'Já estava na votação',
+    limit: 'Limite de votos atingido',
+    blocked: 'Não permitido',
+    failed: 'Não deu certo. Tente de novo.',
+  } satisfies Record<AddToVoteOutcome, string>,
+} as const;
+
+export function addToVoteConfirmLabel(count: number): string {
+  if (count === 0) return 'Escolha um clube';
+  return count === 1 ? 'Adicionar a 1 clube' : `Adicionar a ${count} clubes`;
+}
+
+export function addToVoteStateLabel(state: AddToVoteState, myChoice: VoteChoice | null): string {
+  return state === 'voted' && myChoice ? `Você votou ${voteChoiceLabels[myChoice]}` : addToVoteLabels.states[state];
+}
+
+export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clubName: string): string {
+  if (outcome === 'added') return `${gameTitle} entrou na votação · ${clubName}`;
+  return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
+}
+
