@@ -28,7 +28,8 @@ import { TextArea, TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { ListRow, ListSection } from '@/ui/list';
 import { Sheet } from '@/ui/sheet';
-import { DateTimeField, useDateTime, writer } from './pieces';
+import { DateTimeField, useDateTime } from '@/ui/date-time-field';
+import { writer } from './pieces';
 
 const MODE_OPTIONS = MEETING_MODES.map((value) => ({ value, label: MEETING_MODE_LABELS[value] }));
 

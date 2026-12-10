@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import PagerView from 'react-native-pager-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,8 +11,8 @@ import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { useBottomRoom } from '@/shell/insets';
 import { useColor } from '@/theme';
 import { Button } from '@/ui/button';
-import { Segmented } from '@/ui/controls';
 import { EmptyState, QueryState } from '@/ui/feedback';
+import { TabScreen } from '@/ui/screen';
 import { ClubStrip, GotyAnonCard, GotyCard, PendingVotesCard, useGotyLast } from './cards';
 import { FeedSections } from './feed';
 import { SectionsSkeleton } from './parts';
@@ -55,25 +54,26 @@ function FriendsFeed() {
   );
 }
 
-function usePullRefresh(tab: Tab | null) {
+function useHomeRefresh() {
   const session = useClientSession();
   const queryClient = useQueryClient();
-  const [refreshing, setRefreshing] = useState(false);
-  const tint = useColor('accent');
-  const refresh = async () => {
-    setRefreshing(true);
+  return async (tab: Tab | null) => {
     const scope = scopeOf(session);
     const targets = tab === 'amigos' ? [keys.exploreFriends(session)] : [keys.exploreHome(session), ...['pending-votes', 'goty', 'clubs', 'meetings', 'notifications'].map((root) => [root, ...scope])];
-    await Promise.all(targets.map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setRefreshing(false));
+    await Promise.all(targets.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
-  return <RefreshControl refreshing={refreshing} tintColor={tint} colors={[tint]} onRefresh={() => void refresh()} />;
 }
 
-function Page({ tab, children }: { tab: Tab | null; children: ReactNode }) {
+function Page({ children }: { children: ReactNode }) {
   const room = useBottomRoom();
-  const refresh = usePullRefresh(tab);
+  const refresh = useHomeRefresh();
+  const [refreshing, setRefreshing] = useState(false);
+  const tint = useColor('accent');
   return (
-    <ScrollView refreshControl={refresh} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap: 16 }}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={tint} colors={[tint]} onRefresh={() => (setRefreshing(true), void refresh(null).finally(() => setRefreshing(false)))} />}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap: 16 }}
+    >
       {children}
     </ScrollView>
   );
@@ -83,53 +83,40 @@ export function HomePage() {
   const { userId, club } = useApp();
   const { top } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ ver?: string }>();
-  const pager = useRef<PagerView>(null);
+  const refresh = useHomeRefresh();
   const tab: Tab = params.ver === 'amigos' ? 'amigos' : 'todos';
-  const index = TABS.findIndex((t) => t.value === tab);
-  useEffect(() => {
-    pager.current?.setPage(index);
-  }, [index]);
-  const choose = (next: Tab) => {
-    if (next === tab) return;
-    router.setParams({ ver: next === 'todos' ? undefined : next });
-  };
   if (!userId)
     return (
       <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
-        <Page tab={null}>
+        <Page>
           <EveryoneFeed />
         </Page>
       </View>
     );
   return (
-    <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
-      <View className="px-4 pt-2">
-        <Segmented
-          block
-          label="De quem"
-          value={tab}
-          options={TABS}
-          onChange={(next) => {
-            pager.current?.setPage(TABS.findIndex((t) => t.value === next));
-            choose(next);
-          }}
-        />
-      </View>
-      <PagerView ref={pager} style={{ flex: 1 }} initialPage={index} onPageSelected={(e) => TABS[e.nativeEvent.position] && choose(TABS[e.nativeEvent.position].value)}>
-        <View key="todos" collapsable={false}>
-          <Page tab="todos">
-            <ClubStrip />
-            {club ? <RetrospectiveBanner /> : null}
-            <PendingVotesCard />
-            <EveryoneFeed />
-          </Page>
-        </View>
-        <View key="amigos" collapsable={false}>
-          <Page tab="amigos">
-            <FriendsFeed />
-          </Page>
-        </View>
-      </PagerView>
+    <View className="flex-1 bg-bg">
+      <TabScreen
+        switcher="segmented"
+        label="De quem"
+        gap={16}
+        value={tab}
+        onChange={(next) => router.setParams({ ver: next === 'todos' ? undefined : next })}
+        tabs={[
+          {
+            ...TABS[0],
+            onRefresh: () => refresh('todos'),
+            content: (
+              <>
+                <ClubStrip />
+                {club ? <RetrospectiveBanner /> : null}
+                <PendingVotesCard />
+                <EveryoneFeed />
+              </>
+            ),
+          },
+          { ...TABS[1], onRefresh: () => refresh('amigos'), content: <FriendsFeed /> },
+        ]}
+      />
     </View>
   );
 }

@@ -142,6 +142,7 @@ export function Gallery() {
   const [liked, setLiked] = useState(false);
   const [text, setText] = useState('');
   const [sheet, setSheet] = useState(false);
+  const [platform, setPlatform] = useState<Platform>('none');
   const wheel = useHoldWheel(() => wheelMenu('full'), { anchor: 'pointer' });
   const list = useHoldList(() => listMenu, { anchor: 'pointer' });
   return (
@@ -286,6 +287,11 @@ export function Gallery() {
             </View>
           </ListSection>
           <TextArea label="O que você achou?" placeholder="Opcional" />
+          <ListSection>
+            <ListRow title="Quem vê" trailing="Todos" menu={[{ title: 'Todos', checked: true, onPress: () => {} }, { title: 'Só eu', onPress: () => {} }]} />
+            <ListRow title="Plataforma" trailing={<RowSelect label="Plataforma" value={platform} onValueChange={setPlatform} options={PLATFORMS} />} />
+          </ListSection>
+          <Button size="sm" variant="gray" title="Mais ações" menuOnTap menu={[{ title: 'Editar', icon: 'pencil', onPress: () => {} }, { title: 'Excluir', icon: 'trash-2', destructive: true, onPress: () => {} }]} />
         </View>
       </Sheet>
     </Screen>

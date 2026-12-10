@@ -1,8 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState, Keyboard } from 'react-native';
 import { nextAutoModalHolder, type AutoModal } from '@clube-do-jogo/domain';
-import { alertBox, menuBox, popoverBox } from '@/ui/overlayStore';
-import { sheetInProgress } from './sheet-presence';
+import { anyLayerOpen } from '@/ui/presence';
 
 const wanting = new Set<AutoModal>();
 const listeners = new Set<() => void>();
@@ -20,7 +19,7 @@ function subscribe(listener: () => void) {
 
 const getHolder = () => holder;
 
-const busy = () => AppState.currentState !== 'active' || Keyboard.isVisible() || Boolean(alertBox.get()?.open || menuBox.get()?.open || popoverBox.get()?.open) || sheetInProgress();
+const busy = () => AppState.currentState !== 'active' || Keyboard.isVisible() || anyLayerOpen();
 
 const CHECK_MS = 400;
 
