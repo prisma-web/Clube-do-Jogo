@@ -742,6 +742,31 @@ export function clubGameConfirmParts(mode: 'current' | 'next', gameTitle: string
   ];
 }
 
+export const CATALOG_PENDING_MIN_QUERY = 2;
+export const CATALOG_REQUEST_POLL_MS = 15_000;
+
+export const catalogPendingLabels = {
+  title: 'Ainda em catalogação',
+  description: 'Estes jogos já estão na lista aprovada. Solicitar aumenta a prioridade; a publicação depende de pesquisa e revisão e pode levar algum tempo.',
+  request: 'Solicitar',
+  requested: 'Solicitado',
+  offline: 'Sem conexão. Tente novamente.',
+} as const;
+
+export function catalogRequestMessage(outcome: { ok: true } | { ok: false; status: number }): string {
+  if (outcome.ok) return 'Solicitação registrada na fila. Você pode continuar usando o app.';
+  if (outcome.status === 429) return 'Muitas solicitações em pouco tempo. Tente novamente em um minuto.';
+  if (outcome.status === 401 || outcome.status === 403) return 'Sua sessão expirou. Entre novamente para solicitar.';
+  return 'Não foi possível solicitar agora.';
+}
+
+export function catalogStateMessage(state: string): string | null {
+  if (state === 'published') return 'Ficha publicada. A busca foi atualizada.';
+  if (state === 'manual_review') return 'A ficha está em revisão antes de ser publicada.';
+  if (state === 'researching' || state === 'reviewing') return 'Pesquisa e revisão em andamento. Você pode continuar usando o app.';
+  return null;
+}
+
 export const addToListLabels = {
   yourLists: 'Suas listas',
   empty: 'Você ainda não tem listas',

@@ -82,3 +82,4 @@ export function fetchDiscovery(
 }
 export * from './account';
 export * from './custom-games';
+export * from './catalog-requests';

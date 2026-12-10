@@ -11,6 +11,9 @@ import {
   clubGameAdminLabels,
   clubGameConfirmParts,
   clubGameDescription,
+  catalogPendingLabels,
+  catalogRequestMessage,
+  catalogStateMessage,
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
@@ -492,4 +495,16 @@ test('pins the club game decision copy', () => {
   assert.equal(text(clubGameConfirmParts('current', 'Hades', 'Celeste', true)), 'O jogo do ciclo será Hades. Celeste será substituído. Uma troca só é permitida enquanto o ciclo não tem comentários.');
   assert.equal(text(clubGameConfirmParts('current', 'Hades', null, false)), 'O jogo do ciclo será Hades. Uma troca só é permitida enquanto o ciclo não tem comentários.');
   assert.equal(clubGameAdminLabels.blockedMessage({ comments: 2, reactions: 1, votes: 3 }), 'Já existem contribuições neste ciclo (2 comentários, 1 reações, 3 votos). Elas não serão apagadas por esta ação.');
+});
+
+test('pins the catalogue request copy', () => {
+  assert.equal(catalogPendingLabels.title, 'Ainda em catalogação');
+  assert.equal(catalogRequestMessage({ ok: true }), 'Solicitação registrada na fila. Você pode continuar usando o app.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 429 }), 'Muitas solicitações em pouco tempo. Tente novamente em um minuto.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 401 }), 'Sua sessão expirou. Entre novamente para solicitar.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 500 }), 'Não foi possível solicitar agora.');
+  assert.equal(catalogStateMessage('published'), 'Ficha publicada. A busca foi atualizada.');
+  assert.equal(catalogStateMessage('manual_review'), 'A ficha está em revisão antes de ser publicada.');
+  assert.equal(catalogStateMessage('reviewing'), 'Pesquisa e revisão em andamento. Você pode continuar usando o app.');
+  assert.equal(catalogStateMessage('queued'), null);
 });

@@ -8,6 +8,7 @@ export const keys = {
   game: (s: Scope, gameId: string) => ['game', ...scopeOf(s), gameId] as const,
   discovery: (s: Scope, source: string) => ['discovery', ...scopeOf(s), source] as const,
   search: (s: Scope, query: string) => ['search', ...scopeOf(s), query] as const,
+  catalogPending: (s: Scope, query: string) => ['catalog-pending', ...scopeOf(s), query] as const,
   registros: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'registros', gameId] as const,
   followedRegistros: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'followed-registros', gameId] as const,
   visibility: (s: Scope) => ['diary', ...scopeOf(s), 'visibility'] as const,

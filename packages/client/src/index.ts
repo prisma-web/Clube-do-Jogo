@@ -14,4 +14,5 @@ export * from './notifications';
 export * from './vote-targets';
 export * from './custom-games';
 export * from './club-game';
+export * from './catalog-requests';
 export * from './explore';
