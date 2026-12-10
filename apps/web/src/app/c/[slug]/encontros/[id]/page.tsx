@@ -267,7 +267,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
       <TabBar id="meeting-sections" label={meetingConversationLabels.sections} value={tab} onChange={setTab} options={MEETING_TABS} className="flex w-full" />
 
       <TabPanel id="meeting-sections" tabs={MEETING_TAB_VALUES} value={tab}>
-      {tab === "conversa" ? (
+      {(shown) => shown === "conversa" ? (
         <Conversation
           kind="meeting"
           threadId={meeting.id}

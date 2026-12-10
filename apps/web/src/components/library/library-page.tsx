@@ -62,7 +62,9 @@ export const LibraryPage = personal(function LibraryPage() {
       />
       <TabBar id="biblioteca" label={libraryLabels.tabs} value={tab} onChange={setTab} options={TAB_OPTIONS} className="flex w-full sm:max-w-md" />
       <TabPanel id="biblioteca" tabs={LIBRARY_TABS} value={tab} className="min-h-[60svh] space-y-4">
-        {tab === "jogos" ? <LibraryGames /> : tab === "diario" ? <LibraryDiary /> : <LibraryLists onCreate={() => creatingList.show()} />}
+        {(shown) =>
+          shown === "jogos" ? <LibraryGames /> : shown === "diario" ? <LibraryDiary /> : <LibraryLists onCreate={() => creatingList.show()} />
+        }
       </TabPanel>
       <ListEditorSheet
         open={creatingList.open}

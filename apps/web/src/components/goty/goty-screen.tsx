@@ -289,28 +289,30 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         ]}
       />
       <TabPanel id="goty-sections" tabs={TABS} value={tab}>
-      <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle={gotyCopy.loadError}>
-        {(state) => (
-          <>
-            {tab === "bolao" ? (
-              <GotyBolao
-                state={state}
-                userId={userId}
-                everyone={everyone!}
-                audienceFilter={audienceFilter}
-                onOpenCategory={openCategory}
-                onSetConfirmation={setConfirmation}
-                onUpdateEvent={updateEvent}
-                onSetWinner={setWinner}
-                onSyncCovers={isDemo ? undefined : syncCovers}
-              />
-            ) : (
-              <GotyPersonal state={state} everyone={everyone!} audienceFilter={audienceFilter} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
+        {(section) => (
+          <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle={gotyCopy.loadError}>
+            {(state) => (
+              <>
+                {section === "bolao" ? (
+                  <GotyBolao
+                    state={state}
+                    userId={userId}
+                    everyone={everyone!}
+                    audienceFilter={audienceFilter}
+                    onOpenCategory={openCategory}
+                    onSetConfirmation={setConfirmation}
+                    onUpdateEvent={updateEvent}
+                    onSetWinner={setWinner}
+                    onSyncCovers={isDemo ? undefined : syncCovers}
+                  />
+                ) : (
+                  <GotyPersonal state={state} everyone={everyone!} audienceFilter={audienceFilter} userId={userId} onSavePick={savePick} onClearPick={clearPick} />
+                )}
+                {section === tab && <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />}
+              </>
             )}
-            <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />
-          </>
+          </QueryState>
         )}
-      </QueryState>
       </TabPanel>
     </div>
   );

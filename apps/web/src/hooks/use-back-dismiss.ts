@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 interface Watcher {
   onclose: ((event: Event) => void) | null;
@@ -14,12 +14,14 @@ export const hasBackDismiss = () => stack.length > 0;
 
 export function useBackDismiss(open: boolean, onClose: () => void) {
   const callback = useRef(onClose);
+  const current = useRef<{ close: () => void } | null>(null);
   useEffect(() => {
     callback.current = onClose;
   });
   useEffect(() => {
     if (!open) return;
     const layer = { close: () => callback.current() };
+    current.current = layer;
     stack.push(layer);
     const CW = getWatcher();
     let watcher: Watcher | null = null;
@@ -40,8 +42,10 @@ export function useBackDismiss(open: boolean, onClose: () => void) {
       if (index >= 0) stack.splice(index, 1);
       watcher?.destroy();
       window.removeEventListener("keydown", onKey);
+      if (current.current === layer) current.current = null;
     };
   }, [open]);
+  return useCallback(() => current.current !== null && stack[stack.length - 1] === current.current, []);
 }
 
 export function escapeTopLayer() {

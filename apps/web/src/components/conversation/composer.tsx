@@ -21,6 +21,7 @@ import {
 } from "@clube-do-jogo/domain/mentions";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
+import { useTabSlideActive } from "@/components/ui/tab-swipe";
 import { useToast } from "@/components/ui/toast";
 import type { ClubMember } from "@/lib/club-members";
 import { cn } from "@/lib/utils";
@@ -66,7 +67,8 @@ export function ComposerDock({
     };
   }, [anchor]);
 
-  const mounted = Boolean(box);
+  const shown = useTabSlideActive();
+  const mounted = Boolean(box) && shown;
   useLayoutEffect(() => {
     const element = dock.current;
     if (!element) return;
@@ -84,7 +86,7 @@ export function ComposerDock({
     };
   }, [mounted]);
 
-  if (!box) return null;
+  if (!box || !shown) return null;
   return createPortal(
     <div
       ref={dock}

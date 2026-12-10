@@ -243,28 +243,32 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
         <EmptyState icon={<Compass />} title={retrospectiveCopy.emptyTitle(data.year)} message={retrospectiveCopy.emptyMessage} />
       ) : (
         <TabPanel id="retrospective-modes" tabs={RETROSPECTIVE_VIEWS} value={view} className="space-y-5">
-          <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
-          {view === 'card' ? (
-            <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
-          ) : (
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-              <section className="card min-w-0 p-4 sm:p-6">
-                <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
-                  {journeyActive ? (
-                    <div className="min-w-0 flex-1"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>
-                  ) : (
-                    <>
-                      <h2 className="text-headline text-label">{retrospectiveCopy.cyclesOnMap(stages.length)}</h2>
-                      <Button variant="tinted" size="sm" onClick={startJourney}><Play aria-hidden />{retrospectiveCopy.startJourney}</Button>
-                    </>
-                  )}
+          {(shown) => (
+            <>
+              <KpiStrip data={data} personal={personal} view={shown} scale={scale} onSelectStage={selectStage} />
+              {shown === 'card' ? (
+                <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
+              ) : (
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+                  <section className="card min-w-0 p-4 sm:p-6">
+                    <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
+                      {journeyActive ? (
+                        <div className="min-w-0 flex-1"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>
+                      ) : (
+                        <>
+                          <h2 className="text-headline text-label">{retrospectiveCopy.cyclesOnMap(stages.length)}</h2>
+                          <Button variant="tinted" size="sm" onClick={startJourney}><Play aria-hidden />{retrospectiveCopy.startJourney}</Button>
+                        </>
+                      )}
+                    </div>
+                    <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
+                  </section>
+                  <div ref={shown === view ? panelRef : undefined} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
+                    <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
+                  </div>
                 </div>
-                <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
-              </section>
-              <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
-                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
-              </div>
-            </div>
+              )}
+            </>
           )}
         </TabPanel>
       )}
