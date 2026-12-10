@@ -9,6 +9,10 @@ export interface RegistroGame {
   platforms: string[] | null;
 }
 
+export function toRegistroGame(game: { id: string; title: string; image_url: string | null; release_year?: number | null; platforms?: string[] | null }): RegistroGame {
+  return { id: game.id, title: game.title, image_url: game.image_url, release_year: game.release_year ?? null, platforms: game.platforms ?? null };
+}
+
 export interface RegistroDraft {
   game: RegistroGame;
   before: GameRegistros;

@@ -9,6 +9,11 @@ import {
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
+  listLabels,
+  listItemRemovedLabel,
+  listItemAddedLabel,
+  listDeleteMessage,
+  listNoteCountLabel,
   appRoleLabels,
   clubBadgeDescription,
   clubBadgeKindLabels,
@@ -349,6 +354,19 @@ test('pins the shared error and list sort copy', () => {
     sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
   });
   assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
+});
+
+test('pins the list wording', () => {
+  assert.equal(listLabels.create, 'Criar lista');
+  assert.equal(listLabels.ranked, 'Lista ranqueada');
+  assert.equal(listLabels.rankedHint, 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.');
+  assert.equal(listLabels.titleRequired, 'Dê um título à lista.');
+  assert.equal(listLabels.notFoundMessage, 'Ela pode ser privada, só para seguidores, ou ter sido excluída.');
+  assert.equal(listLabels.noteField, 'Por que este jogo está na lista?');
+  assert.equal(listItemRemovedLabel('Hades'), 'Removido da lista: Hades');
+  assert.equal(listItemAddedLabel('Favoritos de 2026'), 'Adicionado a Favoritos de 2026');
+  assert.equal(listDeleteMessage('RPGs'), '“RPGs” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.');
+  assert.equal(listNoteCountLabel(12, 500), '12 de 500 caracteres');
 });
 
 test('pins the account settings wording', () => {
