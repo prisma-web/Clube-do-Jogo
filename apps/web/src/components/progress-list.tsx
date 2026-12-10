@@ -2,21 +2,16 @@
 
 import { useMemo } from "react";
 import { CheckCircle2, Circle, PlayCircle } from "lucide-react";
-import { CLUB_PROGRESS_EMPTY, CLUB_PROGRESS_LABELS, compareClassProgress, progressCountItems, progressCounts } from "@clube-do-jogo/domain";
-import { clubParticipantIds } from "@/lib/club-participants";
-import { useClub } from "@/components/club-provider";
-import { createClient } from "@/lib/supabase/client";
-import type { GameProgress, Profile, ProgressStatus } from "@/lib/types";
+import { CLUB_PROGRESS_EMPTY, CLUB_PROGRESS_LABELS, progressCountItems, progressCounts } from "@clube-do-jogo/domain";
+import { useClassProgress as useSharedClassProgress } from "@clube-do-jogo/client";
+import type { Profile, ProgressStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { Stars } from "./diary/stars";
-import { useSavedRegistros } from "./registros/use-registros";
 import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
 import { Counts } from "./ui/counts";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
-import { queryKeys } from "@clube-do-jogo/data";
 
 export const progressMeta: Record<ProgressStatus, { label: string; icon: typeof Circle; tone: string | null }> = {
   not_started: { label: CLUB_PROGRESS_LABELS.not_started, icon: Circle, tone: null },
@@ -31,8 +26,6 @@ export interface ClassProgressRow {
   profile: Pick<Profile, "id" | "name" | "avatar_url" | "avatar_crop">;
 }
 
-const sortRows = (rows: ClassProgressRow[]) => rows.sort(compareClassProgress);
-
 export function useViewerFinishedGameIds(gameId: string | null | undefined): string[] {
   const { user } = useApp();
   const progress = useClassProgress(gameId);
@@ -43,71 +36,18 @@ export function useViewerFinishedGameIds(gameId: string | null | undefined): str
 }
 
 export function useClassProgress(gameId: string | null | undefined, snapshotMonth?: string) {
-  const { clubId } = useClub();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { user, isDemo } = useApp();
-  const revision = useSavedRegistros(snapshotMonth ? null : gameId);
-  return useStaleQuery<ClassProgressRow[]>(
-    queryKeys.classProgress(gameId, snapshotMonth),
-    async () => {
-      if (isDemo) {
-        const { demoProgress } = await import("@/lib/demo-data");
-        return sortRows(
-          demoProgress.map((item) => ({
-            user_id: item.user_id,
-            status: item.status,
-            rating: item.rating ?? null,
-            profile: item.profile || { id: item.user_id, name: "Membro", avatar_url: null },
-          })),
-        );
-      }
-      if (snapshotMonth) {
-        const { data, error } = await supabase
-          .from("cycle_progress_snapshots")
-          .select(
-            "user_id, status, rating, profile:profiles!cycle_progress_snapshots_user_id_fkey (id, name, avatar_url, avatar_crop)",
-          )
-          .eq("cycle_month", snapshotMonth)
-          .eq("game_id", gameId!);
-        if (error) throw error;
-        return sortRows(
-          ((data || []) as unknown as GameProgress[]).map((item) => ({
-            user_id: item.user_id,
-            status: item.status,
-            rating: item.rating ?? null,
-            profile: item.profile || { id: item.user_id, name: "Membro", avatar_url: null },
-          })),
-        );
-      }
-      const participantIds = await clubParticipantIds(supabase, clubId, user!.id);
-      const [{ data: profiles, error: profilesError }, { data: progress, error: progressError }] = await Promise.all([
-        supabase.from("profiles").select("id, name, avatar_url, avatar_crop").in("id", participantIds),
-        supabase
-          .from("game_progress")
-          .select("user_id, status, rating")
-          .eq("game_id", gameId!)
-          .in("user_id", participantIds),
-      ]);
-      if (profilesError) throw profilesError;
-      if (progressError) throw progressError;
-      const byUser = new Map(
-        ((progress || []) as Array<Pick<GameProgress, "user_id" | "status" | "rating">>).map((item) => [
-          item.user_id,
-          item,
-        ]),
-      );
-      return sortRows(
-        (profiles as Profile[]).map((profile) => ({
-          user_id: profile.id,
-          status: byUser.get(profile.id)?.status || "not_started",
-          rating: byUser.get(profile.id)?.rating ?? null,
-          profile,
-        })),
-      );
-    },
-    Boolean(gameId && user),
-    { revision },
+  const { data: progress, error, refetch } = useSharedClassProgress(gameId, snapshotMonth ?? "", Boolean(snapshotMonth));
+  const data = useMemo<ClassProgressRow[] | undefined>(
+    () =>
+      progress?.map((item) => ({
+        user_id: item.user_id,
+        status: item.status,
+        rating: item.rating ?? null,
+        profile: item.profile || { id: item.user_id, name: "Membro", avatar_url: null },
+      })),
+    [progress],
   );
+  return { data, error, refetch };
 }
 
 export function ProgressCounts({ finished, playing, className }: { finished: number; playing: number; className?: string }) {
@@ -148,11 +88,11 @@ export function ProgressList({
 }) {
   const { user } = useApp();
   const query = useClassProgress(gameId, snapshotMonth);
-  if (query.status === "error" && !query.data)
+  if (query.error && !query.data)
     return (
       <div className="flex min-h-[3.25rem] items-center justify-between gap-3 px-4 pb-3">
         <p className="text-subhead text-label-2">Não foi possível carregar o progresso.</p>
-        <Button variant="gray" size="sm" onClick={() => void query.refresh()}>
+        <Button variant="gray" size="sm" onClick={() => void query.refetch()}>
           Tentar de novo
         </Button>
       </div>

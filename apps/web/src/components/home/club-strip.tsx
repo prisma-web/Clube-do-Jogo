@@ -2,39 +2,24 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
 import { ClubMark } from "@/components/club/club-mark";
-import type { ClubCardSummary } from "@/components/club/club-showcase-card";
 import { useClub } from "@/components/club-context";
 import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { nextMeeting, type ClubMeetingSummary } from "@/lib/meetings";
+import { nextMeeting } from "@/lib/meetings";
 import { clubHomeHref } from "@/lib/sections";
-import { createClient } from "@/lib/supabase/client";
 import { formatEventDate } from "@/lib/when";
-import { queryKeys, readClubMeetings, readMyClubCards } from "@clube-do-jogo/data";
+import { useClubCards, useMeetings } from "@clube-do-jogo/client";
 
 export function ClubStrip() {
   const { club: current, clubs, loading } = useClub();
-  const { isDemo } = useApp();
   const club = useLastClub(current, clubs);
   const badges = useNotificationBadgeValues();
-  const cards = useStaleQuery<ClubCardSummary[]>(
-    queryKeys.clubCards(clubs.map(({ id }) => id)),
-    () => (isDemo ? Promise.resolve([]) : readMyClubCards(createClient())),
-    Boolean(club),
-    { persist: true, keepPrevious: true },
-  );
-  const meetings = useStaleQuery<ClubMeetingSummary[]>(
-    queryKeys.homeMeetings(club?.id),
-    () => (isDemo ? Promise.resolve([]) : readClubMeetings(createClient(club!.id), club!.id)),
-    Boolean(club),
-    { persist: true, staleTime: 120_000 },
-  );
+  const cards = useClubCards();
+  const meetings = useMeetings(club?.id, { staleTime: 120_000 });
   if (!club) return loading ? <Skeleton className="h-[4.25rem] w-full rounded-card" /> : null;
   const game = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game;
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;

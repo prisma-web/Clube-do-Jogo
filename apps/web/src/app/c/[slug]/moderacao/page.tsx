@@ -3,14 +3,15 @@ import { useState } from "react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import { keys, patchQuery, useClientSession, useClubModeration } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { TextArea } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { blockUser, fileClubReport, queryKeys, readClubModeration, setClubReportResolved } from "@clube-do-jogo/data";
+import { blockUser, fileClubReport, setClubReportResolved } from "@clube-do-jogo/data";
 import { clubAuditActionLabel, clubReportStatusLabels } from "@clube-do-jogo/domain";
 import {
   CLUB_REPORT_MAX,
@@ -37,11 +38,9 @@ export default function Moderation() {
   const [busy, setBusy] = useState(false);
   const clubId = club?.id;
   const admin = !!club && canManageClub(club.role);
-  const query = useStaleQuery<Data>(
-    queryKeys.clubModeration(admin),
-    () => readClubModeration(createClient(), clubId!, admin),
-    Boolean(clubId),
-  );
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const query = useClubModeration(clubId ?? null, admin);
   if (!club) return null;
   const data = query.data;
 
@@ -59,7 +58,7 @@ export default function Moderation() {
     setBusy(false);
     setReason("");
     toast.show({ message: "Denúncia enviada aos administradores" });
-    void query.refresh();
+    void query.refetch();
   }
 
   async function block() {
@@ -77,7 +76,9 @@ export default function Moderation() {
   async function setResolved(report: Report, resolved: boolean, announce = true) {
     const resolved_at = resolved ? new Date().toISOString() : null;
     const apply = (value: string | null) =>
-      query.setData((current) => (current ? withReportResolved(current, report.id, value) : current!));
+      patchQuery<Data>(queryClient, keys.clubModeration(session, clubId!, admin), (current) =>
+        withReportResolved(current, report.id, value),
+      );
     apply(resolved_at);
     try {
       await setClubReportResolved(createClient(), report.id, resolved_at);
@@ -131,7 +132,7 @@ export default function Moderation() {
       <section className="min-h-40">
         <SectionHeader title={admin ? "Denúncias do clube" : "Minhas denúncias"} />
         <DelayedSkeleton
-          loading={query.status === "loading"}
+          loading={query.isLoading}
           fallback={<Skeleton className="mt-2 h-28 w-full rounded-card" />}
         >
           {data?.reports.length ? (
@@ -162,7 +163,7 @@ export default function Moderation() {
             </div>
           ) : (
             <p className="mt-2 text-subhead text-label-2">
-              {query.status === "error" ? "Não foi possível carregar as denúncias." : "Nenhuma denúncia registrada."}
+              {query.error && !data ? "Não foi possível carregar as denúncias." : "Nenhuma denúncia registrada."}
             </p>
           )}
         </DelayedSkeleton>

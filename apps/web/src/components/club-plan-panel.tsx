@@ -1,26 +1,20 @@
 "use client";
 import { useClub } from "./club-provider";
-import { createClient } from "@/lib/supabase/client";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Counts } from "./ui/counts";
 import { Notice } from "./ui/form";
 import { Skeleton } from "./ui/skeleton";
-import { queryKeys, readClubPlan } from "@clube-do-jogo/data";
-import { clubPlanEndLabel, clubPlanUsage, type ClubPlan } from "@clube-do-jogo/domain/club-admin";
+import { useClubPlan } from "@clube-do-jogo/client";
+import { useApp } from "./app-provider";
+import { clubPlanEndLabel, clubPlanUsage } from "@clube-do-jogo/domain/club-admin";
 import { formatNumericDay } from "@clube-do-jogo/domain/when";
-
-type Plan = ClubPlan;
 
 export function ClubPlanPanel() {
   const { club } = useClub();
   const id = club?.id;
-  const query = useStaleQuery<Plan>(
-    queryKeys.clubPlan,
-    () => readClubPlan(createClient(), id!),
-    Boolean(id),
-  );
+  const { isDemo } = useApp();
+  const query = useClubPlan(id ?? null);
   const state = query.data;
-  if (!state) return query.status === "error" ? null : <Skeleton className="h-[5.75rem] w-full rounded-card" />;
+  if (!state) return query.error || isDemo ? null : <Skeleton className="h-[5.75rem] w-full rounded-card" />;
   const usage = clubPlanUsage(state);
   const endLabel = clubPlanEndLabel(state);
   return (

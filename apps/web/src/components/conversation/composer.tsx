@@ -22,10 +22,15 @@ import {
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import type { ClubMember } from "@/lib/club-members";
+import type { AvatarCrop } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
+export interface MentionCandidate {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  avatar_crop?: AvatarCrop | null;
+}
 
 const drafts = new Map<string, { text: string; picked: MentionPerson[] }>();
 
@@ -112,7 +117,7 @@ export function Composer({
   focusSignal,
 }: {
   draftKey: string;
-  members: readonly Candidate[];
+  members: readonly MentionCandidate[];
   myId: string;
   replyTo: ThreadMessage | null;
   editing: ThreadMessage | null;
@@ -193,7 +198,7 @@ export function Composer({
   const pickerOpen = candidates.length > 0;
   const active = Math.min(activeIndex, Math.max(0, candidates.length - 1));
 
-  function pick(person: Candidate) {
+  function pick(person: MentionCandidate) {
     if (!query) return;
     const insert = `@${mentionName(person.name)} `;
     const next = text.slice(0, query.start) + insert + text.slice(caret);

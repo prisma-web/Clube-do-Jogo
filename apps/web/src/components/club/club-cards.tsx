@@ -91,7 +91,7 @@ export function NextMeetingCard({
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   return (
     <ClubCard label={nextMeetingCardLabels.title} href={`${base}/encontros`} hrefLabel={nextMeetingCardLabels.all} className={cn("min-h-[10.5rem]", className)}>
-      <Lines loading={meetings.data === undefined && meetings.status === "loading"} rows={2}>
+      <Lines loading={meetings.data === undefined && !meetings.error} rows={2}>
         {meeting ? (
           <div className="flex flex-1 flex-col">
             <Link
@@ -130,7 +130,7 @@ export function NextMeetingCard({
         ) : (
           <div className="flex flex-1 flex-col justify-center px-4 pb-4">
             <p className="text-headline text-label">
-              {meetings.status === "error" && !meetings.data ? nextMeetingCardLabels.loadFailed : nextMeetingCardLabels.none}
+              {meetings.error && !meetings.data ? nextMeetingCardLabels.loadFailed : nextMeetingCardLabels.none}
             </p>
             <p className="mt-1 text-subhead text-label-2">
               {isAdmin ? nextMeetingCardLabels.noneAdmin : nextMeetingCardLabels.noneMember}
@@ -161,7 +161,7 @@ export function ConversationCard({
   const messages = conversationPreview(thread.state?.messages || []);
   return (
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>
-      <Lines loading={open && !thread.state && thread.status === "loading"} rows={3}>
+      <Lines loading={open && !thread.state && !thread.query.error} rows={3}>
         {messages.length ? (
           <ul className="px-4 pb-1 pt-1">
             {groupThreadMessages(messages).map((group) =>
@@ -197,7 +197,7 @@ export function ConversationCard({
             <p className="text-subhead text-label-2">
               {!open
                 ? "A conversa começa junto com o primeiro ciclo."
-                : thread.status === "error" && !thread.state
+                : thread.query.error && !thread.state
                   ? "Não foi possível carregar a conversa."
                   : "Nenhuma mensagem ainda. Comece a conversa sobre o jogo do ciclo."}
             </p>

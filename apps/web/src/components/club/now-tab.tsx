@@ -80,7 +80,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
           manager={isAdmin}
           gameTitle={game?.title}
           onCreated={(created) => {
-            void meetings.refresh();
+            void meetings.refetch();
             toast.show({
               message: created.status === "proposed" ? "Proposta enviada aos administradores" : "Encontro criado",
             });
