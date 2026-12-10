@@ -29,7 +29,7 @@ const GUTTER = 2 * REM;
 const RING = 0.25 * REM;
 const AVATAR_FRAME_MAX = 16 * REM;
 
-export interface ImageCropEditorProps {
+interface ImageCropEditorProps {
   uri: string;
   name: string;
   shape: 'round' | 'rect';

@@ -228,9 +228,10 @@ export function useClubLook(club: ClubMembership): ClubAppearance & { ready: boo
 export function ClubCover({ clubId, art, picture, className = '' }: { clubId: string; art: number | null; picture: ClubPhoto | null; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
-  const [image, setImage] = useState<{ width: number; height: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ url: string; size: { width: number; height: number } | null } | null>(null);
   const url = imageUrl(picture?.url);
   const photo = picture && url && url !== failed ? { ...picture, url } : null;
+  const image = photo && loaded?.url === photo.url ? (loaded.size ?? frame) : null;
   const at = frame && image ? avatarCropPlacement(photo?.crop, frame, image) : null;
   return (
     <View
@@ -245,9 +246,7 @@ export function ClubCover({ clubId, art, picture, className = '' }: { clubId: st
           <Image
             source={photo.url}
             contentFit="cover"
-            onLoad={(e) => {
-              if (e.source.width > 0 && e.source.height > 0) setImage({ width: e.source.width, height: e.source.height });
-            }}
+            onLoad={(e) => setLoaded({ url: photo.url, size: e.source.width > 0 && e.source.height > 0 ? { width: e.source.width, height: e.source.height } : null })}
             onError={() => setFailed(photo.url)}
             style={{ width: '100%', height: '100%' }}
           />
