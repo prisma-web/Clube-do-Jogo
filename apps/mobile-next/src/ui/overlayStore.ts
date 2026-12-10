@@ -20,6 +20,8 @@ export function box<T>(initial: T) {
   };
 }
 
+export const sheetsShown = box(0);
+
 export interface MenuItem {
   title: string;
   icon?: IconName;

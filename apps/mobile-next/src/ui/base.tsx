@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
 import { withUniwind } from 'uniwind';
 import { useColor, useTint } from '@/theme';
+import { fontFamily, useThemeTokens } from '@/theme/surfaces';
 import { iconNamed, type IconName } from './icons.gen';
 import { openMenu, type MenuItems } from './overlayStore';
 
@@ -17,7 +18,13 @@ export interface TextProps extends RNTextProps {
   display?: boolean;
 }
 
-export function Text({ className = '', style, color, display, ...props }: TextProps) {
+const CAPS = /(^|\s)(uppercase|tracking-)/;
+
+export function Text(props: TextProps) {
+  return CAPS.test(props.className ?? '') ? <CapsText {...props} /> : <PlainText {...props} />;
+}
+
+function PlainText({ className = '', style, color, display, ...props }: TextProps) {
   return (
     <RNText
       maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -26,6 +33,11 @@ export function Text({ className = '', style, color, display, ...props }: TextPr
       {...props}
     />
   );
+}
+
+function CapsText({ style, ...props }: TextProps) {
+  const family = fontFamily(useThemeTokens()('caps-font'));
+  return <PlainText {...props} style={family ? [{ fontFamily: family }, style] : style} />;
 }
 const plain = { includeFontPadding: false } as const;
 
@@ -79,7 +91,8 @@ export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, m
           ? (e) => {
               const { width, height } = size.current;
               const at = { x: e.absoluteX - e.x, y: e.absoluteY - e.y };
-              onMenuOpen?.(openMenu(menuAlign ? { x: at.x + width - 60, y: at.y, width: 44, height } : { ...at, width, height }, menu));
+              const id = openMenu(menuAlign ? { x: at.x + width - 60, y: at.y, width: 44, height } : { ...at, width, height }, menu);
+              onMenuOpen?.(id);
             }
           : onPress && (() => onPress())
       }
@@ -87,7 +100,8 @@ export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, m
         menu && !tap
           ? (e) => {
               haptic.lift();
-              onMenuOpen?.(openMenu({ x: e.absoluteX - 20, y: e.absoluteY - 10, width: 40, height: 20 }, menu));
+              const id = openMenu({ x: e.absoluteX - 20, y: e.absoluteY - 10, width: 40, height: 20 }, menu);
+              onMenuOpen?.(id);
             }
           : onLongPress && (() => (haptic.lift(), onLongPress()))
       }

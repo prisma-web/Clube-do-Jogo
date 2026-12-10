@@ -126,6 +126,7 @@ function close(picked: boolean) {
 
 export const holdWheel = {
   isOpen: () => wheel.get().open,
+  subscribe: wheel.subscribe,
   open(req: WheelRequest) {
     if (!req.spec.items.length) return;
     patch({ req, seq: wheel.get().seq + 1, level: 0, hl: null, open: true, picked: false });

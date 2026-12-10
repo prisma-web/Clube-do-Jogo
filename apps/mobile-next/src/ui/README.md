@@ -28,17 +28,18 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 
 | File | Pieces | Use it for |
 | --- | --- | --- |
-| `base.tsx` | `Text` (`display` for the theme's display font), `Icon` (Lucide names; `scripts/icons.mjs` regenerates `icons.gen.ts`), `Press` (tap, long-press `menu`, `menuOnTap`, `onMenuOpen`), `haptic` | Every text, icon and touch |
+| `base.tsx` | `Text` (`display` for the theme's display font; `uppercase` or `tracking-*` text takes the theme's `caps-font`, like the web), `Icon` (Lucide names; `scripts/icons.mjs` regenerates `icons.gen.ts`), `Press` (tap, long-press `menu`, `menuOnTap`, `onMenuOpen` with the id of the opened menu), `haptic` | Every text, icon and touch |
 | `button.tsx` | `Button` (filled, tinted, gray, plain, destructive, glass; sm/md/lg; `grow`, `loading`, `menu`, `textClassName`), `IconButton`, `ButtonRow`, `useButtonFill` (`{ fill, ink }` for a selected cell painted like the filled button) | Actions. Fill, shadows, stripes and press depth per theme come from `themeShapes[id].buttons` |
 | `paint.tsx` | `Paint` (a theme paint or colour drawn as an absolutely filled SVG: linear angle, repeating stripes, radial shape/size/`at`, stop positions in px or %, `placement`), `Surface` (paint + CSS shadow + CSS border + radius), `roundedRect`, `cssLength`, `svgColor` | Any gradient the web draws with CSS: button fills, medals, card surfaces, tab indicator, scene layers |
-| `controls.tsx` | `Chip` (`size` sm/md), `ChipRow`, `Segmented` (sm/md, `block`), `Switch` | Filters, short exclusive choices, on/off |
+| `controls.tsx` | `Chip` (`size` sm/md), `ChipRow`, `Segmented` (sm/md, `block`, options with an `icon`), `Switch` | Filters, short exclusive choices, on/off |
 | `select.tsx` | `Select` (field with label), `RowSelect` (value at the end of a `ListRow`) | One choice out of a list; the list opens in a popover anchored to the field |
+| `date-time-field.tsx` | `DateTimeField` (date + typed time, `required`, `min`, `live` errors), `useDateTime` (value, raw parts, touched, `error(rules)`) | A deadline or a meeting time; rules and errors from `@clube-do-jogo/domain` `when.ts` |
 | `date-picker.tsx` | `DatePicker` (row or field), `Calendar` (swipe or arrows between months), `MonthPicker`, `YearPicker`, `CalendarPanel` | Day, month or year; dates come from `@clube-do-jogo/domain/calendar` |
 | `popover.tsx` | `Popover` (anchored panel, `align`, `matchWidth`), `TitleMenu` (page title with a chevron that opens a menu), `useRotation` | Content anchored to a trigger; it scrolls when taller than the room |
-| `fields.tsx` | `TextField` (`trailing`, `action`), `TextArea`, `SearchField` | Text input; keyboard-controller lifts only a covered field |
+| `fields.tsx` | `TextField` (`trailing`, `action`, `inputClassName` for the input itself, such as a centred code), `TextArea`, `SearchField` | Text input; keyboard-controller lifts only a covered field |
 | `form.tsx` | `Notice` (error, success, info), `Stepper`, `RowNumber`, `FormRow` | Form messages, numbers in rows, a row with its own error |
 | `disclosure.tsx` | `Disclosure` (summary, meta, controlled or not) | A row that expands in place |
-| `list.tsx` | `Card` (the web's `.card`: `surface-card` paint, `card-shadow`, Ilha Pacífica's `main-card-border`), `ListTitle` (the theme's `list-title-*` colour, font, case, tracking), `ListSection`, `ListRow` (chevron, trailing, `menu`), `SectionHeader` | Grouped rows. Inside a sheet a `ListSection` goes full width with hairlines, like the web's phone sheet |
+| `list.tsx` | `Card` (the web's `.card`: `surface-card` paint, `card-shadow`, Ilha Pacífica's `main-card-border`; `panel` for what the web draws as a page `article`: `panel-fill`/`panel-paper`, `panel-border` or `panel-edge`, `panel-radius`, `panel-shadow`), `ListTitle` (the theme's `list-title-*` colour, font, case, tracking), `ListSection`, `ListRow` (chevron, `chevron={false}` for an action row, trailing, `menu`, `subtitleLines`), `SectionHeader` | Grouped rows. Inside a sheet a `ListSection` goes full width with hairlines, like the web's phone sheet |
 | `sortable.tsx` | `Sortable`, `SortableGrip` | Reordering a list by its grip; auto-scrolls the `Screen` it sits in; accessibility actions move up and down |
 | `scroller.tsx` | `HorizontalScroller` | A row of cards that scrolls sideways, edge to edge |
 | `feedback.tsx` | `EmptyState`, `Skeleton`, `ListSkeleton`, `QueryState` (loading, error with "Tentar de novo", empty) | Every query on a screen |
@@ -52,8 +53,10 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `glass.tsx` | `Glass` | Floating surfaces over art |
 | `rating.tsx` | `Stars`, `AverageRating`, `RatingInput` (drag and tap on the UI thread; 10-point scale per preference) | Ratings |
 | `like.tsx` | `LikeHeart`, `LikeButton` | Favourites |
-| `sheet.tsx` | `Sheet` on TrueSheet (title, trailing action, footer, `dirty`), `useDiscardGuard`, `DiscardGuard`, `useInSheet` | Forms and pickers that slide up. Parts report changes with `useDiscardGuard(value)`; Back, drag and Cancelar then ask before discarding. A focused multiline field stays whole above the keyboard |
-| `screen.tsx` | `TopBar`, `Screen` (scroll, keyboard, refresh, hero), `ScreenList` (FlashList), `TabScreen` (chips + pager), `useScreenScroll` | The frame of every page |
+| `sheet.tsx` | `Sheet` on TrueSheet (title, trailing action, footer, `dirty`, `scrollKey`: back to the top when it changes; its scroll view is the `ScreenScroll` a `Sortable` inside drives), `useDiscardGuard`, `DiscardGuard`, `useInSheet` | Forms and pickers that slide up. Parts report changes with `useDiscardGuard(value)`; Back, drag and Cancelar then ask before discarding. A focused multiline field stays whole above the keyboard |
+| `screen.tsx` | `TopBar` (Ilha Pacífica's scalloped edge from `topbar-scallop`), `Screen` (scroll, keyboard, refresh, hero), `ScreenList` (FlashList), `TabScreen` (chips or `switcher="segmented"` with icons, `accessory` under the switcher, controlled by `value`/`onChange`, pages rendered only next to the current one, each page its own scroll with `onRefresh` and `ScreenScroll`), `useScreenScroll` | The frame of every page |
+| `page-tabs.tsx` | `PageTabs` (segmented tabs + a pager that sits inside a scrolling page, as tall as its page) | Tabs below other content of a page (GOTY) |
+| `presence.ts` | `anyLayerOpen()`, `useAnyLayerOpen()` | Whether a sheet, menu, popover, alert or hold menu is open (gates wait for it) |
 | `overlays.tsx`, `overlayStore.ts` | `menu`, `showPopover`, `confirm`, `choose`, `toast` (with undo), `OverlayHost`, `useBackClose`, `usePresence` | The top layer above sheets |
 | `hold-wheel.tsx` | `useHoldWheel(spec, { anchor })` | The web's hold wheel: long press, drag to pick, release |
 | `hold-list.tsx` | `useHoldList(menu, { measure })`, `holdList.openFrom(menu, frame)` | The web's hold list |

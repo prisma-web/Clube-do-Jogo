@@ -99,7 +99,6 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
   const [seen, setSeen] = usePref<boolean>(RETROSPECTIVE_ONBOARDING_SEEN_KEY, false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [view, setView] = useState<RetrospectiveView>(() => parseRetrospectiveView(params.modo));
-  const [tabEpoch, setTabEpoch] = useState(0);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(() => (data.stages.some((stage) => stage.month === params.ciclo) ? (params.ciclo ?? null) : null));
   const [memberId, setMemberId] = useState<string | null>(params.membro ?? null);
   const [compareParam, setCompareParam] = useState<string | null>(params.comparar ?? null);
@@ -173,7 +172,6 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
     selectMember(id);
     setSelectedMonth(null);
     setView('personal');
-    setTabEpoch((epoch) => epoch + 1);
     closeSheet();
   }
 
@@ -297,7 +295,6 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
     <RetrospectiveNav value={nav}>
       <View className="flex-1">
         <TabScreen
-          key={tabEpoch}
           title={retrospectiveCopy.title(data.year)}
           subtitle={retrospectiveSubtitle(view, personal)}
           back="/inicio"

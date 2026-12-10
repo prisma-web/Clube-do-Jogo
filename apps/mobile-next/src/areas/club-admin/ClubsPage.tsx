@@ -33,7 +33,7 @@ import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
-import { ListRow, ListSection } from '@/ui/list';
+import { Card, ListRow, ListSection } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { PersonAvatarStack } from '@/ui/people';
@@ -101,7 +101,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
 function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembership; summary: ClubCardSummary | null | undefined; look: ClubAppearance | undefined; onOpen: () => void }) {
   const members = summary?.members;
   return (
-    <View className="overflow-hidden rounded-card bg-surface-card">
+    <Card panel>
       <Press feedback="scale" label={`Abrir ${club.name}`} onPress={onOpen}>
         <View className="h-40">
           <ClubCover clubId={club.id} art={look?.art ?? null} picture={look?.picture ?? null} className="absolute inset-0" />
@@ -130,7 +130,7 @@ function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembershi
           <Icon name="settings-2" size={18} color="#ffffff" />
         </View>
       </Press>
-    </View>
+    </Card>
   );
 }
 
