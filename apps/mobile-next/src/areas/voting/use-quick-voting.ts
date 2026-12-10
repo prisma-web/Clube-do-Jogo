@@ -13,8 +13,8 @@ export function useQuickVotingLauncher(slug: string | null, month: string) {
   const queryClient = useQueryClient();
   const preparing = useDeckPreparing();
 
-  async function open() {
-    if (!slug || deckPreparing.get()) return;
+  async function open(): Promise<boolean> {
+    if (!slug || deckPreparing.get()) return false;
     deckPreparing.set(true);
     try {
       const key = keys.ranking(session, month, false);
@@ -25,6 +25,7 @@ export function useQuickVotingLauncher(slug: string | null, month: string) {
       const art = Promise.all([preloadDeckChrome(), ...quickDeckEntranceArt(cards).map((item) => measureCover(cardCover(item)))]);
       await Promise.race([art, timeout(QUICK_DECK_PRELOAD.artWaitMs)]);
       go(quickVotingPath(slug));
+      return true;
     } finally {
       deckPreparing.set(false);
     }

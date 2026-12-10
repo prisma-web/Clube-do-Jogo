@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useClientSession, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import {
   allVoted,
@@ -30,6 +31,7 @@ import {
   type VoteReason,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
+import { useGateTurn } from '@/areas/gates/turn';
 import { go } from '@/lib/nav';
 import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
@@ -39,7 +41,7 @@ import { EmptyState, Skeleton } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
-import { toast } from '@/ui/overlayStore';
+import { box, toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../club/use-club-cycle';
 import { AddGameSheet } from './AddGameSheet';
 import { Notice } from '@/ui/form';
@@ -213,20 +215,46 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const deckReady = active && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
   const pendingCards = deckReady ? quickDeckCards(ranking, ledger).length : 0;
   const openQuick = quick.open;
+  const [deckWant] = useState(() => box(false));
+  const deckWanted = deckWant.useValue();
+  const deckTurn = useGateTurn('voting-deck', deckWanted && active);
+  const deckOpened = useRef(false);
+  const releaseDeck = useRef(() => {});
+  useEffect(() => {
+    releaseDeck.current = () => {
+      if (!deckOpened.current) return;
+      deckOpened.current = false;
+      deckWant.set(false);
+    };
+  });
   useEffect(() => {
     if (!active) arrived.current = null;
     if (!deckReady) return;
     if (quickRequested) {
       arrived.current = progressKey;
       onQuickHandled();
-      if (pendingCards > 0) void openQuick();
+      if (pendingCards > 0) deckWant.set(true);
       return;
     }
     if (arrived.current === progressKey) return;
     arrived.current = progressKey;
     const closedAt = userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null;
-    if (quickVotingOpensOnArrival(pendingCards, closedAt, Date.now())) void openQuick();
-  }, [active, clubId, deckReady, onQuickHandled, openQuick, pendingCards, progressKey, quickRequested, userId]);
+    if (quickVotingOpensOnArrival(pendingCards, closedAt, Date.now())) deckWant.set(true);
+  }, [active, clubId, deckReady, deckWant, onQuickHandled, pendingCards, progressKey, quickRequested, userId]);
+  useEffect(() => {
+    if (!deckTurn || deckOpened.current) return;
+    deckOpened.current = true;
+    void openQuick().then((navigated) => {
+      if (navigated) return;
+      deckOpened.current = false;
+      deckWant.set(false);
+    });
+  }, [deckTurn, deckWant, openQuick]);
+  useFocusEffect(
+    useCallback(() => {
+      releaseDeck.current();
+    }, []),
+  );
 
   function choose(item: RankingItem, choice: VoteChoice) {
     if (historical || locked) return;
@@ -355,7 +383,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
               </View>
             </View>
-            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing} onPress={() => void quick.open()} />
+            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
           </View>
         ) : null
       ) : null}

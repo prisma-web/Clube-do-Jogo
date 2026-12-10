@@ -3,14 +3,14 @@ import { useMemo, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
-import { useClub, type Club } from "@/components/club-provider";
+import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
-import { progressRank } from "@clube-do-jogo/domain";
+import { clubMemberRoleTags, progressRank } from "@clube-do-jogo/domain";
 import { progressMeta, ProgressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -25,7 +25,6 @@ import { demoClubMembers, manageClubMember, queryKeys, readClubMembers, type Clu
 type Member = ClubMember;
 type Action = ClubMemberAction;
 
-const roleLabel: Record<Club["role"], string | null> = { owner: "Dono", admin: "Admin", member: null };
 
 function ProgressLine({ row }: { row: ClassProgressRow }) {
   const meta = progressMeta[row.status];
@@ -221,8 +220,8 @@ export function MembersTab({ gameId }: { gameId?: string }) {
                           </span>
                           {row && <ProgressLine row={row} />}
                         </span>
-                        {roleLabel[member.role] && (
-                          <span className="shrink-0 text-subhead text-label-2">{roleLabel[member.role]}</span>
+                        {clubMemberRoleTags[member.role] && (
+                          <span className="shrink-0 text-subhead text-label-2">{clubMemberRoleTags[member.role]}</span>
                         )}
                       </Link>
                       {(canPromote || canRemove) && (

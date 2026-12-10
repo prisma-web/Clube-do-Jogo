@@ -1,15 +1,13 @@
 import { View } from 'react-native';
 import { useClubPicture } from '@clube-do-jogo/client';
-import type { ClubMembership, ClubRole } from '@clube-do-jogo/data';
-import { clubHomeHref, clubTabHref, isClubTab } from '@clube-do-jogo/domain';
+import type { ClubMembership } from '@clube-do-jogo/data';
+import { clubHomeHref, clubRoleLabels, clubTabHref, isClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { ListRow, ListSection } from '@/ui/list';
 import { ClubMark as KitClubMark } from '@/ui/club-mark';
 import { Sheet } from '@/ui/sheet';
-
-export const clubRoleLabel: Record<ClubRole, string> = { owner: 'Dono', admin: 'Administrador', member: 'Membro' };
 
 export function ClubMark({ club, size = 36 }: { club: Pick<ClubMembership, 'id' | 'name' | 'art' | 'pictureVersion'>; size?: number }) {
   return <KitClubMark club={club} picture={useClubPicture(club)} size={size} />;
@@ -46,7 +44,7 @@ export function ClubSwitcherSheet({ open, onClose, tab }: { open: boolean; onClo
                 key={item.id}
                 leading={<ClubMark club={item} />}
                 title={item.name}
-                subtitle={clubRoleLabel[item.role]}
+                subtitle={clubRoleLabels[item.role]}
                 selected={item.id === club?.id}
                 trailing={item.id === club?.id ? <Icon name="check" size={20} color="accent-text" /> : undefined}
                 chevron={false}

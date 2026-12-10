@@ -93,11 +93,25 @@ export const nextMeetingCardLabels = {
   create: 'Novo encontro',
   propose: 'Propor encontro',
   dateUnknown: 'Data a definir',
-  online: 'Online',
-  yourAnswer: 'Sua resposta',
-  noAnswer: 'Você ainda não respondeu.',
-  change: 'Alterar',
-  answer: 'Responder',
+} as const;
+
+export const MEETING_TABS = [
+  { value: 'detalhes', label: 'Encontro' },
+  { value: 'conversa', label: 'Conversa' },
+] as const;
+
+export type MeetingTab = (typeof MEETING_TABS)[number]['value'];
+
+export const MEETING_TAB_VALUES: readonly MeetingTab[] = MEETING_TABS.map(tab => tab.value);
+
+export function meetingTabOf(value: string | null | undefined): MeetingTab {
+  return value === 'conversa' ? 'conversa' : 'detalhes';
+}
+
+export const meetingConversationLabels = {
+  sections: 'Seções do encontro',
+  empty: 'Combine os detalhes do encontro por aqui.',
+  placeholder: 'Mensagem sobre o encontro',
 } as const;
 
 export function nextMeetingPrompt(meeting: Pick<ClubMeetingSummary, 'option_count' | 'my_vote_count'>): { message: string; action: string } {

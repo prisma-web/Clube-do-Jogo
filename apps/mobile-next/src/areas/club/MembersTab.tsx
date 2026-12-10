@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { keys, useClassProgress, useClientSession, useClubMembers } from '@clube-do-jogo/client';
-import { isClubManager, type ClubMember, type ClubRole } from '@clube-do-jogo/data';
-import { clubErrorMessage, progressRank, type GameProgress } from '@clube-do-jogo/domain';
+import { isClubManager, type ClubMember } from '@clube-do-jogo/data';
+import { clubErrorMessage, clubMemberRoleTags, progressRank, type GameProgress } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
@@ -15,7 +15,6 @@ import { Stars } from '@/ui/rating';
 import { ProgressCounts, ProgressLabel } from './ProgressBits';
 import { useClubCycle } from './use-club-cycle';
 
-const roleLabel: Record<ClubRole, string | null> = { owner: 'Dono', admin: 'Admin', member: null };
 
 function MembersSkeleton() {
   return (
@@ -34,7 +33,7 @@ function MembersSkeleton() {
 }
 
 function MemberRow({ member, self, row, onManage }: { member: ClubMember; self: boolean; row: GameProgress | undefined; onManage?: () => void }) {
-  const role = roleLabel[member.role];
+  const role = clubMemberRoleTags[member.role];
   return (
     <ListRow
       leading={<Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={40} />}

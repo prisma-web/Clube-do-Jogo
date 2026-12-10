@@ -22,7 +22,10 @@ import {
   canRemoveMeetingOption,
   isLeadingOption,
   leadingMeetingOption,
+  MEETING_TAB_VALUES,
+  MEETING_TABS,
   meetingActions,
+  meetingConversationLabels,
   meetingOptionVotesLabel,
   rsvpAnsweredMessage,
   rsvpReasonSuggested,
@@ -70,11 +73,6 @@ import { formatDayHeading, formatEventDate, formatEventDateLong, formatEventDist
 import { cn } from "@/lib/utils";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TAB_VALUES = ["detalhes", "conversa"] as const;
-const TABS = [
-  { value: "detalhes", label: "Encontro" },
-  { value: "conversa", label: "Conversa" },
-] as const;
 
 type Member = ClubMeetingDetail["members"][number];
 type Saved = ClubMeeting & { label: string };
@@ -142,7 +140,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
   const toast = useToast();
-  const [tab, setTab] = useTabParam("aba", TAB_VALUES, "detalhes");
+  const [tab, setTab] = useTabParam("aba", MEETING_TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
@@ -265,16 +263,16 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         </div>
       </header>
 
-      <TabBar id="meeting-sections" label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
+      <TabBar id="meeting-sections" label={meetingConversationLabels.sections} value={tab} onChange={setTab} options={MEETING_TABS} className="flex w-full" />
 
-      <TabPanel id="meeting-sections" tabs={TAB_VALUES} value={tab}>
+      <TabPanel id="meeting-sections" tabs={MEETING_TAB_VALUES} value={tab}>
       {tab === "conversa" ? (
         <Conversation
           kind="meeting"
           threadId={meeting.id}
           members={detail.members}
-          emptyMessage="Combine os detalhes do encontro por aqui."
-          placeholder="Mensagem sobre o encontro"
+          emptyMessage={meetingConversationLabels.empty}
+          placeholder={meetingConversationLabels.placeholder}
         />
       ) : (
         <div className="min-h-[50svh] space-y-6">

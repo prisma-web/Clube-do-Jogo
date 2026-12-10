@@ -1,4 +1,3 @@
-import { clubTabHref } from './sections';
 import type { VoteChoice } from './types';
 
 export interface QuickVotingRound {
