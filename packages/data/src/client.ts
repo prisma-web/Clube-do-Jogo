@@ -59,6 +59,7 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
+import { sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
 import {
@@ -1309,6 +1310,10 @@ export class DataClient {
 
   removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {
     return this.castVote({ ...write, choice: null }, context);
+  }
+
+  sendVoteSideEffects(effects: readonly VoteSideEffect[]): void {
+    if (this.api && effects.length) sendVoteSideEffects(this.api, effects);
   }
 
   async setProgress(input: ProgressInput): Promise<void> {

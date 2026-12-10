@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
-import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote } from './vote-targets';
+import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote, sendVoteSideEffects } from './vote-targets';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -83,4 +83,24 @@ test('undo deletes only my would_play vote on that game in that club and month',
   const { supabase, filters } = fakeSupabase({}, {});
   assert.deepEqual(await removeGameFromClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' }), { error: null });
   assert.deepEqual(filters.votes, [['club_id', clubId], ['user_id', userId], ['game_id', 'tunic'], ['vote_month', '2026-12'], ['choice', 'would_play']]);
+});
+
+test('vote side effects post each push intent to its route and swallow transport failures', async () => {
+  const sent: Array<{ path: string; method?: string; body: unknown }> = [];
+  const transport = {
+    request: async (path: string, init?: RequestInit) => {
+      sent.push({ path, method: init?.method, body: JSON.parse(String(init?.body)) });
+      if (path.endsWith('voting-threshold')) throw new Error('offline');
+      return new Response('{}');
+    },
+  };
+  sendVoteSideEffects(transport, [
+    { kind: 'ranking-leader', clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' },
+    { kind: 'voting-threshold', clubId, voteMonth: '2027-02', gameId: 'g1' },
+  ]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [
+    { path: '/api/push/ranking-leader', method: 'POST', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' } },
+    { path: '/api/push/voting-threshold', method: 'POST', body: { clubId, action: 'vote-saved', voteMonth: '2027-02', gameId: 'g1' } },
+  ]);
 });

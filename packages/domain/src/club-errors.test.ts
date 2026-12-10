@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { clubErrorMessage, isVoteLimitError } from './club-errors';
+import { UserFacingError } from './user-errors';
+
+test('club errors turn server refusals into member copy', () => {
+  assert.equal(isVoteLimitError({ message: 'vote_limit_reached' }), true);
+  assert.equal(isVoteLimitError(new Error('timeout')), false);
+  assert.match(clubErrorMessage({ message: 'vote_limit_reached' }), /todos os seus votos “Jogaria”/);
+  assert.equal(clubErrorMessage({ message: 'admin required' }), 'Apenas administradores do clube podem fazer isso.');
+  assert.equal(clubErrorMessage({ message: 'some_rule_name', hint: 'Explicação do servidor.' }), 'Explicação do servidor.');
+  assert.equal(clubErrorMessage(new UserFacingError('Mensagem pronta.')), 'Mensagem pronta.');
+});

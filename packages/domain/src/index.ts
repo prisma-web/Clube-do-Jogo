@@ -66,6 +66,7 @@ export * from './id-set';
 export * from './vote-ledger';
 export * from './sections';
 export * from './user-errors';
+export * from './club-errors';
 export * from './vote-targets';
 export * from './console-icons';
 export * from './hold-wheel';
