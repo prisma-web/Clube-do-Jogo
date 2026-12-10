@@ -1,13 +1,11 @@
 @import 'tailwindcss';
 @import 'uniwind';
-@import './theme/themes.provisional.css';
+@import './theme/themes.generated.css';
 
 @custom-variant coarse (@media native);
 @custom-variant press (&:active);
 
 @theme {
-  --font-mono: 'Geist Mono';
-
   --text-large-title: 2rem;
   --text-large-title--line-height: 2.5rem;
   --text-large-title--letter-spacing: -0.82px;

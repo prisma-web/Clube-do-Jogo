@@ -24,10 +24,16 @@ o `color-scheme` do tema. `npm run themes:generate` escreve:
 
 - `apps/web/src/styles/themes.generated.css`: o `@theme inline` das cores e raios, o `:root` padrão, um bloco
   `:root[data-theme='<id>']` por tema e as regras de componente só dos temas que mudam aquele componente;
-- `apps/mobile-next/src/theme/themes.generated.css`: um `@variant <id>` do Uniwind por tema (e `light`/`dark`
-  iguais ao Clube Neon), com toda cor já resolvida e os mesmos nomes `--color-*` da web;
-- `apps/mobile-next/src/theme/theme-shapes.generated.ts`: o que não é cor (raios, fontes, degradês, sombras,
-  padrão de fundo, cena, cores por seção) e a lista de arquivos de fonte;
+- `apps/mobile-next/src/theme/themes.generated.css`: um `@variant <id>` do Uniwind por tema, mais `light` (o
+  primeiro tema claro, Retro Tech) e `dark` (Clube Neon), que o Uniwind sempre registra e exige com as mesmas
+  variáveis. Toda cor vem resolvida, com os mesmos nomes `--color-*` da web; `--color-surface-card` e
+  `--color-button-fill` são a cor de base dessas superfícies, e `--button-fill` é o degradê linear do corpo do
+  botão (`none` quando não há), que `useGradient` reembrulha;
+- `apps/mobile-next/src/theme/theme-shapes.generated.ts`: o que não é cor (raios, fontes, sombras, padrão de
+  fundo, cena, cores por seção), a lista de arquivos de fonte e `paints`: cada valor com degradê (superfícies,
+  botões, medalhas, indicador de aba) como dados — cor de base e camadas `linear`/`radial` com ângulo ou forma,
+  tamanho e centro, paradas de cor e posição — para o app desenhar com `react-native-svg` o que o Uniwind
+  descarta (radial, repetido, várias camadas);
 - `apps/mobile-next/src/theme/theme-ids.generated.json`: os ids, para o `extraThemes` do Metro.
 
 Nunca edite um `*.generated.*`: mude a fonte e rode o gerador. `npm run test:domain` (e o CI) falha se a saída
