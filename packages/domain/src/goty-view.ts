@@ -1,4 +1,5 @@
-import { formatLocalClock, localDayDistance } from './dates';
+import { dayDistance } from './club-view';
+import { formatLocalClock } from './dates';
 import {
   computeBolaoLeaderboard,
   isBolaoVotingOpen,
@@ -58,7 +59,7 @@ export function gotyTiming(event: GotyEventConfig, now = new Date()): string {
   if (phase === 'upcoming') return gotyCopy.votingOpensAt(formatGotyDeadline(event.voting_opens_at!));
   if (phase === 'closed') return gotyCopy.votingClosed;
   if (!event.voting_closes_at) return gotyCopy.votingOpen;
-  const days = localDayDistance(new Date(event.voting_closes_at), now);
+  const days = dayDistance(new Date(event.voting_closes_at), now);
   if (days > 1) return gotyCopy.votingClosesInDays(days);
   if (days === 1) return gotyCopy.votingClosesTomorrow(formatLocalClock(event.voting_closes_at));
   return gotyCopy.votingClosesToday(formatLocalClock(event.voting_closes_at));

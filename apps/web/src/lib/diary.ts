@@ -1,10 +1,10 @@
 import { queryKeys } from "@clube-do-jogo/data";
-import { diaryErrorText } from "@clube-do-jogo/domain";
+import { diaryErrorText, errorLabels } from "@clube-do-jogo/domain";
 import { userErrorMessage } from "./user-errors";
 
 export const diaryKeys = queryKeys.diary;
 
-export function diaryErrorMessage(error: unknown, fallback = "Não foi possível concluir. Tente de novo."): string {
+export function diaryErrorMessage(error: unknown, fallback: string = errorLabels.generic): string {
   return diaryErrorText(error) ?? userErrorMessage(error, fallback);
 }
 

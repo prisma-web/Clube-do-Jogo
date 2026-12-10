@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { GotyDataClient } from "@clube-do-jogo/data";
+import { GotyDataClient, queryKeys } from "@clube-do-jogo/data";
 import { GOTY_2026_DEFAULT_EVENT, type GotyEventConfig } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -16,7 +16,7 @@ export function useGotyEdition() {
   const { user, isDemo } = useApp();
   const goty = useGotyClient();
   return useStaleQuery<GotyEventConfig>(
-    "goty-edition",
+    queryKeys.gotyEdition,
     async () => (isDemo ? { ...GOTY_2026_DEFAULT_EVENT } : goty.readEdition()),
     Boolean(user),
     { persist: true, staleTime: 120_000 },

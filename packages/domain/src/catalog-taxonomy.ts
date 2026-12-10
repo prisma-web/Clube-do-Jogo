@@ -1,4 +1,4 @@
-import { discoverSourceLabels, type CatalogDiscoverSource } from "./labels";
+import { discoverSourceLabels, listSortLabels, type CatalogDiscoverSource, type ListSortOrder } from "./labels";
 
 export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
@@ -283,7 +283,7 @@ export interface FilterOption<T extends string = string> {
 export const SEARCH_KINDS = ["jogos", "tudo", "listas", "pessoas"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
-export type ListOrder = "recent" | "size";
+export type ListOrder = ListSortOrder;
 
 export const SEARCH_GENRES: readonly FilterOption[] = [
   { value: "12", label: "RPG" },
@@ -313,8 +313,8 @@ export const SEARCH_GAME_ORDERS: readonly FilterOption<CatalogDiscoverSource>[] 
 }));
 
 export const SEARCH_LIST_ORDERS: readonly FilterOption<ListOrder>[] = [
-  { value: "recent", label: "Mais recentes" },
-  { value: "size", label: "Mais jogos" },
+  { value: "recent", label: listSortLabels.recent },
+  { value: "size", label: listSortLabels.size },
 ];
 
 export function knownFilterValue(options: readonly FilterOption[], value: string | null): string {

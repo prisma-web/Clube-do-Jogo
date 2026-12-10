@@ -1,5 +1,6 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Trophy } from "lucide-react";
 import {
@@ -74,7 +75,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
   const userId = user!.id;
   const editionYear = event.edition_year;
   const query = useStaleQuery<GotyFullState>(
-    `goty:${editionYear}`,
+    queryKeys.goty(editionYear),
     () => goty.readFullState({ userId, isDemo, editionYear }),
     true,
     { staleTime: 20_000 },
@@ -103,7 +104,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
   const personId = PERSON_DIALOGS.has(params.get("modal") ?? "") ? params.get("item") : null;
   const known = !personId || !query.data || query.data.profiles.some((profile) => profile.id === personId);
   const person = useStaleQuery<GotyPersonAnswers | null>(
-    `goty-person:${editionYear}:${personId}`,
+    queryKeys.gotyPerson(editionYear, personId),
     () => goty.readPerson(personId!, { isDemo, editionYear }),
     !known,
   );

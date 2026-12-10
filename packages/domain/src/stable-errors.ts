@@ -1,3 +1,5 @@
+import { errorLabels } from './labels';
+
 export interface BackendErrorLike {
   code?: string | null;
   message?: string | null;
@@ -37,14 +39,14 @@ export function stableError(error: BackendErrorLike | null | undefined): StableE
   if (!error) return null;
   const message = error.message || '';
   if (error.code === 'P0001' && STABLE_KEY.test(message)) {
-    return { key: message, text: error.hint || 'Não foi possível concluir. Tente de novo.', kind: 'rule' };
+    return { key: message, text: error.hint || errorLabels.generic, kind: 'rule' };
   }
   if (error.code === '23514') {
     const constraint = Object.keys(LIMIT_MESSAGES).find(name => message.includes(`"${name}"`) || (error.details || '').includes(name));
     if (constraint) return { key: constraint, text: LIMIT_MESSAGES[constraint], kind: 'limit' };
   }
   if (error.code === '42501') {
-    return { key: 'forbidden', text: 'Você não tem permissão para fazer isso.', kind: 'forbidden' };
+    return { key: 'forbidden', text: errorLabels.forbidden, kind: 'forbidden' };
   }
   return null;
 }
@@ -66,7 +68,7 @@ export const DIARY_ERROR_TEXT: Record<string, string> = {
   follow_not_allowed: 'Este perfil não está disponível para seguir.',
   follow_limit_reached: 'Você chegou ao limite de 1.000 pessoas seguidas.',
   rate_limited: 'Muitas alterações em pouco tempo. Aguarde um minuto e tente de novo.',
-  forbidden: 'Você não tem permissão para fazer isso.',
+  forbidden: errorLabels.forbidden,
 };
 
 export function diaryErrorKey(error: unknown): string | null {

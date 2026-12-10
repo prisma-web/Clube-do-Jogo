@@ -23,8 +23,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys } from "@/lib/diary";
-import { fetchPublicProfile, type PublicProfile } from "@clube-do-jogo/data";
+import { fetchPublicProfile, queryKeys, type PublicProfile } from "@clube-do-jogo/data";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -517,7 +516,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const profileOnScreen = profileInPath(pathname);
   const profileId = profileOnScreen === OWN_PROFILE ? userId : profileOnScreen;
   const profileCard = useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(profileId ?? ""),
+    queryKeys.diary.publicProfile(profileId ?? ""),
     () => fetchPublicProfile(supabase, profileId!),
     Boolean(profileId) && sessionKnown && !isDemo,
   );

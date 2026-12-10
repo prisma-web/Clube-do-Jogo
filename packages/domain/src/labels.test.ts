@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  errorLabels,
+  listSortLabels,
   appRoleLabels,
   clubBadgeDescription,
   clubBadgeKindLabels,
@@ -281,4 +283,15 @@ test('voting progress wording', () => {
 test('cover link wording', () => {
   assert.equal(openGameShortLabel, 'Ver jogo');
   assert.equal(openGameLabel('Hades'), 'Ver o jogo Hades');
+});
+
+test('pins the shared error and list sort copy', () => {
+  assert.deepEqual(errorLabels, {
+    generic: 'Não foi possível concluir. Tente de novo.',
+    action: 'Não foi possível concluir a ação.',
+    forbidden: 'Você não tem permissão para fazer isso.',
+    offline: 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
+    sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
+  });
+  assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
 });

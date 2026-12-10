@@ -1,5 +1,6 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import {
   GOTY_2026_OFFICIAL_CATEGORIES,
   GOTY_MAIN_CATEGORY,
@@ -26,7 +27,7 @@ export function GotyClubCard() {
   const goty = useGotyClient();
   const event = edition.data;
   const data = useStaleQuery<CardData>(
-    `goty-card:${event?.edition_year}`,
+    queryKeys.gotyCard(event?.edition_year),
     async () => {
       const year = event!.edition_year;
       if (isDemo) {

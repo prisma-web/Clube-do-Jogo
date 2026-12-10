@@ -446,3 +446,18 @@ export function pendingVotesMessage(count: number): string {
   return `${pendingVotesLabel(count)} para você votar`;
 }
 
+
+export const errorLabels = {
+  generic: 'Não foi possível concluir. Tente de novo.',
+  action: 'Não foi possível concluir a ação.',
+  forbidden: 'Você não tem permissão para fazer isso.',
+  offline: 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
+  sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
+} as const;
+
+export type ListSortOrder = 'recent' | 'size';
+
+export const listSortLabels: Readonly<Record<ListSortOrder, string>> = {
+  recent: 'Mais recentes',
+  size: 'Mais jogos',
+};

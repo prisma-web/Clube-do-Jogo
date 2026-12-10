@@ -109,14 +109,6 @@ export function isPastMonth(month: string): boolean {
 
 const localClockFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-function startOfLocalDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-export function localDayDistance(date: Date, now = new Date()): number {
-  return Math.round((startOfLocalDay(date) - startOfLocalDay(now)) / 86_400_000);
-}
-
 export function formatLocalClock(value: string | Date): string {
   return localClockFormatter.format(new Date(value));
 }
