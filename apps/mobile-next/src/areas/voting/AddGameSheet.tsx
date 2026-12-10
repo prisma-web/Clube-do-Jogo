@@ -8,7 +8,7 @@ import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
-import { VoteButtons } from './VoteButtons';
+import { VoteButtons } from '@/ui/vote';
 
 export function AddGameSheet({ open, onClose, ranking, wouldPlayBlocked, onChoose }: {
   open: boolean;

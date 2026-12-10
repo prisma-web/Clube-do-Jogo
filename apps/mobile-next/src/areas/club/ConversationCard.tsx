@@ -9,7 +9,7 @@ import { Skeleton } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
 import { MessageFrame, MessageQuote, MessageRow } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
-import { ClubCard } from './NowTab';
+import { ClubCard } from './ClubCard';
 import { useClubCycle } from './use-club-cycle';
 
 function Lines({ rows }: { rows: number }) {

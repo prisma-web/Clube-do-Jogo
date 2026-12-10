@@ -19,7 +19,7 @@ import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
-import { Notice } from './Notice';
+import { Notice } from '@/ui/form';
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
   return (
@@ -71,7 +71,7 @@ function Participation({ onOpenGame }: { onOpenGame: (id: string) => void }) {
   const allCollapsed = everyMemberCollapsed(pending, collapsed);
   return (
     <View className="gap-4">
-      {everyoneVoted(data) ? <Notice tone="positive" title={votingProgressLabels.everyoneVoted} /> : null}
+      {everyoneVoted(data) ? <Notice tone="success" title={votingProgressLabels.everyoneVoted} /> : null}
       {pending.length > 1 ? (
         <View className="-mt-1 flex-row justify-end">
           <Button size="sm" variant="plain" title={allCollapsed ? votingProgressLabels.expandAll : votingProgressLabels.collapseAll} onPress={() => setCollapsed(toggleAllMembersCollapsed(pending, collapsed))} />

@@ -16,7 +16,7 @@ import { MessageBubble, type BubbleActions } from './conversation/MessageBubble'
 import { cycleThreadId } from './ConversationPage';
 import { CycleHero } from './CycleHero';
 import { MonthClosingPost } from './MonthClosing';
-import { ClubCard } from './NowTab';
+import { ClubCard } from './ClubCard';
 import { ProgressCounts, ProgressLabel, profileOf } from './ProgressBits';
 import { useClubCycle } from './use-club-cycle';
 

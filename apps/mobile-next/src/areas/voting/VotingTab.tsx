@@ -38,18 +38,20 @@ import { Chip, Segmented } from '@/ui/controls';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
-import { Avatar, Poster } from '@/ui/media';
+import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../club/use-club-cycle';
 import { AddGameSheet } from './AddGameSheet';
-import { Notice } from './Notice';
+import { Notice } from '@/ui/form';
 import { ParticipantsSheet, type ParticipantsTarget } from './ParticipantsSheet';
-import { PlacementMedal } from './PlacementMedal';
+import { PlacementMedal } from '@/ui/medal';
+import { PersonAvatarStack } from '@/ui/people';
 import { localQuickVotingStore } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
 import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
-import { VoteButtons, RevealedVote } from './VoteButtons';
+import { VoteButtons } from '@/ui/vote';
+import { RevealedVote } from './RevealedVote';
 import { VoteParticipationSheet } from './VoteParticipationSheet';
 import { VoteReasonSheet } from './VoteReasonSheet';
 
@@ -61,21 +63,6 @@ function Points({ value, className = '' }: { value: number; className?: string }
     <Text className={`tabular ${className}`}>
       {value.toFixed(dataClient.rankingFormula === 'legacy' ? 1 : 0)} {rankingPointsUnit(value)}
     </Text>
-  );
-}
-
-function AvatarStack({ people, max }: { people: RankingItem['voters']; max: number }) {
-  const shown = people.slice(0, max);
-  const rest = people.length - shown.length;
-  return (
-    <View className="flex-row items-center">
-      {shown.map((person, i) => (
-        <View key={person.id} className="rounded-full border-2 border-surface-card" style={{ marginLeft: i ? -8 : 0 }}>
-          <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={24} />
-        </View>
-      ))}
-      {rest > 0 ? <Text className="ml-1 text-caption text-label-2">+{rest}</Text> : null}
-    </View>
   );
 }
 
@@ -128,7 +115,7 @@ function RankingRow({ item, showPoints, historical, secret, locked, wouldPlayBlo
                 <>
                   {showPoints ? <Points value={item.totalPoints} className="text-subhead font-semibold" /> : null}
                   <Press feedback="none" label={`${item.votesCount} ${item.votesCount === 1 ? 'voto' : 'votos'}. Ver quem votou`} onPress={() => onSeeVotes(busiest())} className="h-7 min-w-7 justify-center">
-                    <AvatarStack people={item.voters} max={showPoints ? 3 : 5} />
+                    <PersonAvatarStack people={item.voters} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
                   </Press>
                 </>
               )}
@@ -357,7 +344,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
 
       {onBallot && !locked && !privacyQuery.isLoading ? (
         allVoted(progress) ? (
-          <Notice tone="positive" title={votingProgressLabels.allVotedTitle}>
+          <Notice tone="success" title={votingProgressLabels.allVotedTitle}>
             {votingProgressLabels.allVotedMessage}
           </Notice>
         ) : progress.pending > 0 ? (

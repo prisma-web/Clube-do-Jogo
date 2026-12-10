@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canMeetingAction, canTransitionMeeting, isMeetingChanged, isMeetingOpen, leadingMeetingOption, meetingActions, meetingLabel,
-  meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingReminder, rsvpReasonSuggested, sortMeetingOptions, withSummaryRsvp,
+  meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpReasonSuggested, sortMeetingOptions, withSummaryRsvp,
   type ClubMeetingSummary, type MeetingStatus,
 } from './meetings';
 
@@ -108,4 +108,10 @@ test('next meeting prefers a scheduled one still on, then planning, then propose
   assert.equal(nextMeeting([past, proposed, planning], now)?.id, 'planning');
   assert.equal(nextMeeting([past, proposed], now)?.id, 'proposed');
   assert.equal(nextMeeting([past], now), null);
+});
+
+test('the next-meeting card asks for dates first, then for a vote, then thanks', () => {
+  assert.deepEqual(nextMeetingPrompt({ option_count: 0, my_vote_count: 0 }), { message: 'Ainda sem sugestões de data.', action: 'Sugerir' });
+  assert.deepEqual(nextMeetingPrompt({ option_count: 3, my_vote_count: 0 }), { message: 'Marque o que você pode.', action: 'Votar' });
+  assert.deepEqual(nextMeetingPrompt({ option_count: 3, my_vote_count: 2 }), { message: 'Você já marcou o que pode.', action: 'Votar' });
 });

@@ -7,7 +7,7 @@ import { useApp } from '@/boot/app-provider';
 import { Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { confirm, toast } from '@/ui/overlayStore';
-import { Notice } from './Notice';
+import { Notice } from '@/ui/form';
 
 export function SecretVotingBanner({ state }: { state: VotePrivacy['state'] }) {
   const { isAdmin } = useApp();

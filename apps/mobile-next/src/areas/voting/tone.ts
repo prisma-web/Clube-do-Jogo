@@ -1,18 +1,10 @@
 import type { VoteChoice } from '@clube-do-jogo/domain';
 import { voteChoiceLabels } from '@clube-do-jogo/domain';
 import type { IconName } from '@/ui/base';
-import { useColors, useDark, useThemeId } from '@/theme';
-import { themeShapes } from '@/theme/theme-shapes.generated';
+import { useColors, useDark } from '@/theme';
 
 export type Tone = 'positive' | 'negative' | 'neutral' | 'warning' | 'info';
 
-const TONE_TOKEN: Record<Tone, string> = {
-  positive: 'sys-green',
-  negative: 'sys-red',
-  neutral: 'sys-gray',
-  warning: 'sys-orange',
-  info: 'sys-blue',
-};
 
 export const VOTE_CHOICE_OPTIONS = [
   { value: 'would_not_play', label: voteChoiceLabels.would_not_play, tone: 'negative', icon: 'circle-x' },
@@ -57,10 +49,4 @@ export function useTones(): Record<Tone, TonePaint> {
   const raw: Record<Tone, string> = { positive: green, negative: red, neutral: gray, warning: orange, info: blue };
   const paint = (tone: string): TonePaint => ({ tone, text: mix(tone, label, dark ? 0.7 : 0.26), soft: alpha(tone, 0.16), edge: alpha(tone, 0.48) });
   return { positive: paint(raw.positive), negative: paint(raw.negative), neutral: paint(raw.neutral), warning: paint(raw.warning), info: paint(raw.info) };
-}
-
-export const toneToken = (tone: Tone) => TONE_TOKEN[tone];
-
-export function useThemeSurfaces() {
-  return themeShapes[useThemeId()].surfaces;
 }
