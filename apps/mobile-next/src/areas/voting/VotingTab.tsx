@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useClientSession, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import {
   allVoted,
@@ -220,7 +220,10 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const deckTurn = useGateTurn('voting-deck', deckWanted && active);
   const deckOpened = useRef(false);
   const releaseDeck = useRef(() => {});
+  const focused = useIsFocused();
+  const present = useRef(false);
   useEffect(() => {
+    present.current = active && focused;
     releaseDeck.current = () => {
       if (!deckOpened.current) return;
       deckOpened.current = false;
@@ -228,7 +231,10 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     };
   });
   useEffect(() => {
-    if (!active) arrived.current = null;
+    if (!active) {
+      arrived.current = null;
+      deckWant.set(false);
+    }
     if (!deckReady) return;
     if (quickRequested) {
       arrived.current = progressKey;
@@ -244,7 +250,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   useEffect(() => {
     if (!deckTurn || deckOpened.current) return;
     deckOpened.current = true;
-    void openQuick().then((navigated) => {
+    void openQuick(() => present.current).then((navigated) => {
       if (navigated) return;
       deckOpened.current = false;
       deckWant.set(false);

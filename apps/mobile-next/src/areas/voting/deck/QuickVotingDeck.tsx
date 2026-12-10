@@ -151,8 +151,9 @@ function DeckCard({ item, art, depth, role, flight, held, shake, interactive, re
     pr.set(motion(place.rotate));
     ps.set(motion(place.scale));
     po.set(motion(1));
+    fade.set(1);
     dim.set(withTiming(QUICK_DECK_DIM[Math.min(depth, QUICK_DECK_DIM.length - 1)], FADE));
-  }, [depth, dim, place, po, pr, ps, px, py, reduced, role]);
+  }, [depth, dim, fade, place, po, pr, ps, px, py, reduced, role]);
 
   useEffect(() => {
     if (role !== 'top') return;
@@ -349,6 +350,7 @@ export function QuickVotingDeck() {
   useCoverVersion();
 
   const machine = useRef<QuickDeckState>(initialQuickDeckState);
+  const closed = useRef(false);
   const [deck, setDeck] = useState<QuickDeckState>(initialQuickDeckState);
   const [storedRound, setRound] = useState<QuickVotingRound>(() => quickVotingRound(roundKey));
   const round = roundForKey(storedRound, roundKey);
@@ -401,13 +403,16 @@ export function QuickVotingDeck() {
     setRound((current) => answerInRound(roundForKey(current, roundKey), gameId));
     setReturning((current) => (current === gameId ? null : current));
     void actions.quickVote(item, choice, reason, reasonText).then((result) => {
-      if (result.saved) return;
+      if (result.saved) {
+        if (closed.current) void actions.refresh();
+        return;
+      }
       setRound((current) => undoInRound(roundForKey(current, roundKey), gameId));
       setReturning(gameId);
-      if (result.limitReached) {
-        dispatch({ type: 'limitReached', roundKey, cap: voteLimitCap(result.error), usedBefore });
-        void actions.refresh();
-      } else toast({ message: clubErrorMessage(result.error), tone: 'error' });
+      toast({ message: clubErrorMessage(result.error), tone: 'error' });
+      if (!result.limitReached) return;
+      dispatch({ type: 'limitReached', roundKey, cap: voteLimitCap(result.error), usedBefore });
+      void actions.refresh();
     });
   }
 
@@ -491,7 +496,6 @@ export function QuickVotingDeck() {
     return () => subscription.remove();
   }, [actions.voteMonth, clubId, isDemo, session.dataClient, showing]);
 
-  const closed = useRef(false);
   const close = () => {
     if (closed.current) return;
     closed.current = true;

@@ -132,13 +132,13 @@ export function useClubModeration(clubId: string | null, manager: boolean) {
   });
 }
 
-export function useMeetings(clubId: string | null) {
+export function useMeetings(clubId: string | null | undefined) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const key = keys.meetings(session, clubId ?? '');
   const query = useQuery<ClubMeetingSummary[], Error>({
     queryKey: key,
-    enabled: session.ready && !!clubId,
+    enabled: session.ready && !!clubId && (session.isDemo || !!session.userId),
     queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     staleTime: 0,
   });

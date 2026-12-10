@@ -1,5 +1,5 @@
-import { rankingLeaderId } from './ranking';
-import type { RankingItem, VoteChoice } from './types';
+import { optimisticRanking, rankingLeaderId, type OptimisticVote } from './ranking';
+import type { RankingFormula, RankingItem, VoteChoice, VoteParticipant } from './types';
 
 export type VoteSideEffect =
   | { kind: 'ranking-leader'; clubId: string; voteMonth: string; previousLeaderId: string | null; leaderId: string | null }
@@ -9,6 +9,23 @@ export interface VoteRankingChange {
   previous: readonly RankingItem[];
   next: readonly RankingItem[];
   hidden: boolean;
+}
+
+export interface VoteEffectsInput {
+  previousChoice: VoteChoice | null;
+  ranking?: VoteRankingChange;
+}
+
+export function rankedVoteEffects(
+  previous: readonly RankingItem[],
+  vote: OptimisticVote,
+  me: VoteParticipant,
+  formula: RankingFormula,
+  hidden: boolean,
+): VoteEffectsInput {
+  const next = optimisticRanking(previous, vote, me, formula, { keepEmpty: hidden });
+  const previousChoice = previous.find(item => item.game.id === vote.gameId)?.myChoice ?? null;
+  return { previousChoice, ranking: { previous, next, hidden } };
 }
 
 export interface VoteSideEffectInput {

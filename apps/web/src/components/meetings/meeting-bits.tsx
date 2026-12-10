@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, CircleHelp, Clock3, MapPin, Video, X } from "lucide-react";
-import { MEETING_CHANGED_LABEL, MEETING_MODE_LABELS, MEETING_STATUS_LABELS, RSVP_LABELS, RSVP_ORDER, isMeetingChanged, nextMeetingCardLabels } from "@clube-do-jogo/domain/meetings";
+import { MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL, MEETING_MODE_LABELS, MEETING_STATUS_LABELS, RSVP_LABELS, RSVP_ORDER, isMeetingChanged } from "@clube-do-jogo/domain/meetings";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { ClubMeeting, MeetingStatus, RsvpStatus } from "@/lib/meetings";
 import { calendarTile, formatWeekdayTime } from "@/lib/when";
@@ -94,7 +94,7 @@ export function DateTile({ date, className }: { date: string | null; className?:
 }
 
 export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, "starts_at" | "location_name" | "mode" | "status"> }) {
-  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : nextMeetingCardLabels.dateUnknown;
+  const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL;
   const Place = meeting.location_name ? MapPin : Video;
   const place = meeting.location_name || (meeting.mode === "online" ? MEETING_MODE_LABELS.online : null);
   return (

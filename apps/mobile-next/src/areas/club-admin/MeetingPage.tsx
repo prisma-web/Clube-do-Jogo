@@ -7,6 +7,7 @@ import {
   canRemoveMeetingOption,
   isLeadingOption,
   leadingMeetingOption,
+  MEETING_DATE_UNKNOWN_LABEL,
   MEETING_MODE_LABELS,
   meetingActions,
   meetingOptionVotesLabel,
@@ -331,7 +332,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
         <InfoRow
           icon="calendar-days"
           label="Quando"
-          title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : 'Data a definir'}
+          title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL}
           detail={meeting.starts_at ? (meeting.status === 'scheduled' ? formatEventDistance(meeting.starts_at) : undefined) : polling ? 'Vote nas sugestões abaixo.' : undefined}
           note={meeting.status === 'scheduled' && meeting.changed_at ? `Alterado ${formatDayHeading(meeting.changed_at).toLowerCase()}. Confira a data e o lugar.` : undefined}
         />

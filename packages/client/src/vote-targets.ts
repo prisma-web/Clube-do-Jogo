@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   addGameToClubVote,
-  apiRoutes,
   readAddToVoteTarget,
   removeGameFromClubVote,
-  voteSideEffectRequest,
+  sendVoteSideEffects,
   type DataSupabaseClient,
 } from '@clube-do-jogo/data';
 import {
@@ -20,7 +19,6 @@ import {
   type AddToVoteOutcome,
   type AddToVoteTarget,
   type VoteLedgerStore,
-  type VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
@@ -41,17 +39,6 @@ export interface AddToVoteDeps {
   clientFor: (clubId: string) => DataSupabaseClient | null;
   ledger: VoteLedgerStore;
   request: ApiRequest;
-}
-
-export function sendVoteSideEffects(request: ApiRequest, effects: readonly VoteSideEffect[]) {
-  for (const effect of effects) {
-    const { route, body } = voteSideEffectRequest(effect);
-    void request(apiRoutes[route].path, {
-      method: apiRoutes[route].method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
-  }
 }
 
 export interface AddToVoteActions {
@@ -80,7 +67,7 @@ export function addToVoteActions(userId: string, deps: AddToVoteDeps): AddToVote
           const result = await trackVote(deps.ledger, voteBallot(clubId, userId, voteMonth), gameId, 'would_play', () =>
             addGameToClubVote(supabase, { clubId, userId, gameId, voteMonth }),
           );
-          sendVoteSideEffects(deps.request, result.effects);
+          sendVoteSideEffects({ request: deps.request }, result.effects);
           return result.outcome;
         } catch {
           return 'failed';

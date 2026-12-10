@@ -3,7 +3,7 @@ import test from 'node:test';
 import { demoGames } from './demo';
 import { applyMyVote, optimisticRanking, unvotedRankingItem } from './ranking';
 import type { RankingItem, VoteParticipant } from './types';
-import { voteSideEffects } from './vote-effects';
+import { rankedVoteEffects, voteSideEffects } from './vote-effects';
 
 const me: VoteParticipant = { id: 'me', name: 'Eu', avatar_url: null };
 const bia: VoteParticipant = { id: 'bia', name: 'Marina Costa', avatar_url: null };
@@ -67,4 +67,19 @@ test('emptying the ranking reports no leader', () => {
     voteSideEffects({ clubId, voteMonth, gameId: only[0].game.id, choice: null, previousChoice: 'would_play', ranking: { previous: mine, next: cleared, hidden: false } }),
     [{ kind: 'ranking-leader', clubId, voteMonth, previousLeaderId: only[0].game.id, leaderId: null }],
   );
+});
+
+test('a deck vote builds its effects context from the ranking it was cast on', () => {
+  const context = rankedVoteEffects(previous, { gameId: runnerUp.game.id, choice: 'would_play' }, me, 'preference', false);
+  const voted = optimisticRanking(previous, { gameId: runnerUp.game.id, choice: 'would_play' }, me, 'preference');
+  assert.equal(context.previousChoice, null);
+  assert.deepEqual(context.ranking?.next, voted);
+  assert.deepEqual(
+    voteSideEffects({ clubId, voteMonth, gameId: runnerUp.game.id, choice: 'would_play', ...context }).map(effect => effect.kind),
+    ['ranking-leader', 'voting-threshold'],
+  );
+  const changed = rankedVoteEffects(voted, { gameId: runnerUp.game.id, choice: 'neutral' }, me, 'preference', true);
+  assert.equal(changed.previousChoice, 'would_play');
+  assert.equal(changed.ranking?.hidden, true);
+  assert.ok(changed.ranking?.next.some(item => item.game.id === runnerUp.game.id), 'a hidden ballot keeps the game listed');
 });

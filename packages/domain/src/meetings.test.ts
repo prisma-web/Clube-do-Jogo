@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged,
+  attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged, MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL,
   isMeetingOpen, leadingMeetingOption, meetingActions, meetingCreatedMessage, meetingTabOf, MEETING_TAB_VALUES, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
   meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
   rsvpReasonSuggested, showsAttendance, sortMeetingOptions, splitMeetings, withDetailRsvp, withOptionVote, withSummaryRsvp,
@@ -68,6 +68,7 @@ test('labels, the "alterado" mark and the suggested reason', () => {
   assert.equal(meetingLabel({ title: null }), 'Encontro do clube');
   assert.equal(isMeetingChanged({ status: 'scheduled', changed_at: at(-1) }), true);
   assert.equal(isMeetingChanged({ status: 'scheduled', changed_at: null }), false);
+  assert.deepEqual([MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL], ['Alterado', 'Data a definir']);
   assert.deepEqual([rsvpReasonSuggested('going'), rsvpReasonSuggested('maybe'), rsvpReasonSuggested('not_going')], [false, true, true]);
 });
 

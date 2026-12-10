@@ -42,7 +42,7 @@ import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
-import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { fetchedForBallot, trackVote, useSettledVotes, voteBallot } from "@/lib/vote-ledger";
 import { sendVoteSideEffects } from "@/lib/vote-effects";
 import { DataClient, queryKeys, type VoteEffectsContext, type VoteWrite } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
@@ -310,18 +310,14 @@ export function VotingTab() {
   const locked = !isHistorical && votesLocked(privacy);
   const rankingQuery = useStaleQuery(
     queryKeys.ranking(selectedMonth, isHistorical, user?.id),
-    () =>
-      fetchRankingData(
-        supabase,
-        selectedMonth,
-        user!.id,
-        isDemo,
-        isHistorical,
-        clubId,
-      ),
+    () => {
+      const load = () => fetchRankingData(supabase, selectedMonth, user!.id, isDemo, isHistorical, clubId);
+      return isHistorical ? load() : fetchedForBallot(ballot, load);
+    },
     Boolean(user) && !noCycleYet,
     { revision: `${clubRevision}:${privacy.state}`, keepPrevious: true },
   );
+  useSettledVotes(ballot, isHistorical ? null : rankingQuery.data);
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
   const usedVotes = wouldPlayUsed(ranking);
   const wouldPlayBlocked =
@@ -353,7 +349,7 @@ export function VotingTab() {
     };
   }
 
-  async function saveVote(write: Omit<VoteWrite, "userId" | "voteMonth">, context?: VoteEffectsContext) {
+  async function saveVote(write: Omit<VoteWrite, "userId" | "voteMonth">, context: VoteEffectsContext) {
     const result = await trackVote(ballot, write.gameId, write.choice, () =>
       data.castVote({ ...write, userId: user!.id, voteMonth }, context),
     );
@@ -388,7 +384,17 @@ export function VotingTab() {
           void optimistic(
             () => rankingQuery.setData(revertChange),
             () => rankingQuery.setData(applyChange),
-            () => saveVote({ gameId: item.game.id, choice: restored, reason: previousRow.myReason, reasonText: previousRow.myReasonText }),
+            () =>
+              trackVote(ballot, item.game.id, restored, () =>
+                data.undoVote({
+                  gameId: item.game.id,
+                  choice: restored,
+                  reason: previousRow.myReason,
+                  reasonText: previousRow.myReasonText,
+                  userId: user!.id,
+                  voteMonth,
+                }),
+              ),
           );
         },
       });

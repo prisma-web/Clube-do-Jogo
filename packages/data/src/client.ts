@@ -50,13 +50,12 @@ import type {
   VoteParticipation,
   VotePrivacy,
   VoteReason,
-  ClubMeetingSummary,
-  VoteRankingChange,
+  VoteEffectsInput,
   VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, readActiveMemberIds, readClubMeetings, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { readComments } from './comments';
 import { CatalogRequestsClient } from './catalog-requests';
 import { ExploreDataClient } from './explore';
@@ -200,10 +199,7 @@ export interface VoteWrite {
   reasonText?: string | null;
 }
 
-export interface VoteEffectsContext {
-  previousChoice: VoteChoice | null;
-  ranking?: VoteRankingChange;
-}
+export type VoteEffectsContext = VoteEffectsInput;
 
 export interface VoteWriteResult {
   error: unknown;
@@ -922,11 +918,6 @@ export class DataClient {
     return readMyClubCards(this.client('ler cartões dos clubes'));
   }
 
-  async readMeetings(isDemo: boolean): Promise<ClubMeetingSummary[]> {
-    if (isDemo) return [];
-    return readClubMeetings(this.client('ler encontros'), this.requireClub('ler encontros'));
-  }
-
   async setSecretVoting(enabled: boolean): Promise<void> {
     await withDataErrors('mudar voto secreto', 'Não foi possível mudar o voto secreto.', async () => {
       const { data, error } = await this.client('mudar voto secreto')
@@ -1376,6 +1367,10 @@ export class DataClient {
 
   removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {
     return this.castVote({ ...write, choice: null }, context);
+  }
+
+  undoVote(write: VoteWrite): Promise<VoteWriteResult> {
+    return this.castVote(write);
   }
 
   sendVoteSideEffects(effects: readonly VoteSideEffect[]): void {

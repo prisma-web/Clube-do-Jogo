@@ -53,7 +53,9 @@ import {
   saveQuickVotingRound,
   undoInRound,
   voteChoiceLabels,
+  votesHidden,
   votesLocked,
+  rankedVoteEffects,
   releaseChoice,
   quickVoteLean,
   usableImageUrl,
@@ -78,7 +80,9 @@ import {
   setQuickVotingPreparing,
 } from "@/lib/quick-voting";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
-import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
+import { fetchedForBallot, trackVote, useSettledVotes, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
+import { sendVoteSideEffects } from "@/lib/vote-effects";
+import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -160,6 +164,7 @@ export function QuickVotingDeck() {
   const toast = useToast();
   const {
     user,
+    profile,
     isDemo,
     selectedMonth: chosenMonth,
     isHistorical: chosenIsHistorical,
@@ -188,17 +193,20 @@ export function QuickVotingDeck() {
   const rankingQuery = useStaleQuery(
     queryKeys.ranking(selectedMonth, isHistorical, user?.id),
     () =>
-      fetchRankingData(
-        supabase,
-        selectedMonth,
-        user!.id,
-        isDemo,
-        isHistorical,
-        clubId,
+      fetchedForBallot(ballot, () =>
+        fetchRankingData(
+          supabase,
+          selectedMonth,
+          user!.id,
+          isDemo,
+          isHistorical,
+          clubId,
+        ),
       ),
     enabled,
     { revision: `${clubRevision}:${privacy.state}` },
   );
+  useSettledVotes(ballot, rankingQuery.data);
 
   const refreshRanking = rankingQuery.refresh;
 
@@ -470,6 +478,8 @@ export function QuickVotingDeck() {
     if (isDemo) return;
     const usedBefore = usedVotes;
     const limitKey = dismissedKey;
+    const voter = { ...(profile || { id: user!.id, name: "Você", avatar_url: null }), reason, reasonText };
+    const context = rankedVoteEffects(rankingQuery.data || [], { gameId, choice }, voter, ACTIVE_RANKING_FORMULA, votesHidden(privacy));
     void optimistic(
       () => {},
       () => {
@@ -479,12 +489,13 @@ export function QuickVotingDeck() {
       },
       async () => {
         const result = await trackVote(ballot, gameId, choice, () =>
-          data.castVote({ userId: user!.id, gameId, voteMonth, choice, reason, reasonText }),
+          data.castVote({ userId: user!.id, gameId, voteMonth, choice, reason, reasonText }, context),
         );
         if (isVoteLimitError(result.error)) {
           setLearnedLimit({ key: limitKey, limit: learnedVoteLimit(voteLimitCap(result.error), usedBefore) });
           void refreshRanking();
         } else if (!result.error) {
+          sendVoteSideEffects(result.effects);
           if (deckOpen.current) pendingRefresh.current = true;
           else void refreshRanking();
         }

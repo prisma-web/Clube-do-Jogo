@@ -22,6 +22,7 @@ export const keys = {
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
   club: (s: ClubScope) => clubOf(s),
   cycles: (s: ClubScope) => [...clubOf(s), 'cycles'] as const,
+  rankings: (s: ClubScope) => [...clubOf(s), 'ranking'] as const,
   ranking: (s: ClubScope, month: string, historical: boolean) => [...clubOf(s), 'ranking', month, historical] as const,
   voteLimit: (s: ClubScope) => [...clubOf(s), 'vote-limit'] as const,
   votePrivacy: (s: ClubScope) => [...clubOf(s), 'vote-privacy'] as const,

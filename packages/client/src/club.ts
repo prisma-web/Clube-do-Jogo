@@ -1,8 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
-import type { ClubArtSource, GameProgress, MonthClosing, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
+import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession } from './session';
+import { voteLedger } from './votes';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (!!session.userId || session.isDemo);
 
@@ -18,12 +20,19 @@ export function useCycles() {
 
 export function useRanking(month: string, historical: boolean, enabled = true) {
   const session = useClientSession();
-  return useQuery<RankingItem[], Error>({
+  const ballot = month && !historical ? voteBallot(session.dataClient.clubId, session.userId, shiftMonth(month, 1)) : null;
+  const read = () => session.dataClient.readRanking({ userId: session.userId ?? '', isDemo: session.isDemo, month, historical });
+  const query = useQuery<RankingItem[], Error>({
     queryKey: keys.ranking(session, month, historical),
     enabled: enabled && signedIn(session) && !!month,
-    queryFn: () => session.dataClient.readRanking({ userId: session.userId ?? '', isDemo: session.isDemo, month, historical }),
+    queryFn: () => (ballot ? voteLedger.fetched(ballot, read) : read()),
     placeholderData: previous => previous,
   });
+  const { dataUpdatedAt } = query;
+  useEffect(() => {
+    if (ballot && dataUpdatedAt) voteLedger.settle(ballot);
+  }, [ballot, dataUpdatedAt]);
+  return query;
 }
 
 export function useVoteLimit() {
@@ -36,13 +45,26 @@ export function useVoteLimit() {
   });
 }
 
+const seenPrivacy = new Map<string, VotePrivacy['state']>();
+
 export function useVotePrivacy(enabled = true) {
   const session = useClientSession();
-  return useQuery<VotePrivacy, Error>({
+  const queryClient = useQueryClient();
+  const query = useQuery<VotePrivacy, Error>({
     queryKey: keys.votePrivacy(session),
     enabled: enabled && signedIn(session),
     queryFn: () => session.dataClient.readVotePrivacy(session.isDemo),
   });
+  const state = query.data?.state;
+  useEffect(() => {
+    if (!state) return;
+    const rankings = keys.rankings(session);
+    const scope = JSON.stringify(rankings);
+    const seen = seenPrivacy.get(scope);
+    seenPrivacy.set(scope, state);
+    if (seen && seen !== state) void queryClient.invalidateQueries({ queryKey: rankings });
+  }, [queryClient, session, state]);
+  return query;
 }
 
 export function useVoteParticipation(enabled = true) {

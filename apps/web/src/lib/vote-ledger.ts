@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   createVoteLedgerStore,
   trackVote as trackInStore,
@@ -24,4 +24,14 @@ export function trackVote<T extends { error: unknown }>(
   save: () => PromiseLike<T>,
 ): Promise<T> {
   return trackInStore(store, ballot, gameId, choice, save);
+}
+
+export function fetchedForBallot<T>(ballot: string, load: () => PromiseLike<T>): Promise<T> {
+  return store.fetched(ballot, load);
+}
+
+export function useSettledVotes(ballot: string, ranking: unknown) {
+  useEffect(() => {
+    if (ranking) store.settle(ballot);
+  }, [ballot, ranking]);
 }

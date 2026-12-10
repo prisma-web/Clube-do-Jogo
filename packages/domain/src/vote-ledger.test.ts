@@ -1,7 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RankingItem } from './types';
-import { createVoteLedgerStore, emptyVoteLedger, quickDeckCards, trackVote, voteBallot, voteFailed, voteLedgerExcludes, voteSaved, voteStarted, type VoteLedger } from './vote-ledger';
+import {
+  createVoteLedgerStore,
+  emptyVoteLedger,
+  quickDeckCards,
+  trackVote,
+  voteBallot,
+  voteFailed,
+  voteLedgerCovered,
+  voteLedgerExcludes,
+  voteSaved,
+  voteStarted,
+  wouldPlayUsed,
+  type VoteLedger,
+} from './vote-ledger';
 
 function item(id: string, addedAt: string, votedByMe = false): Pick<RankingItem, 'votedByMe' | 'addedAt' | 'game'> {
   return { votedByMe, addedAt, game: { id, title: id } as RankingItem['game'] };
@@ -43,13 +56,13 @@ test('the first save failing while the second is in flight keeps the game out, a
   ledger = voteFailed(ledger, 'a');
   assert.deepEqual(ids(ledger), ['b', 'c']);
   ledger = voteSaved(ledger, 'a', 'neutral');
-  assert.deepEqual(ledger.get('a'), { inFlight: 0, pending: null, saved: 'neutral' });
+  assert.deepEqual(ledger.get('a'), { inFlight: 0, pending: null, saved: 'neutral', savedAt: 0 });
 });
 
 test('a failed change of an already saved vote keeps the game saved', () => {
   const saved = voteSaved(voteStarted(emptyVoteLedger, 'a', 'would_play'), 'a', 'would_play');
   const failed = voteFailed(voteStarted(saved, 'a', 'neutral'), 'a');
-  assert.deepEqual(failed.get('a'), { inFlight: 0, pending: null, saved: 'would_play' });
+  assert.deepEqual(failed.get('a'), { inFlight: 0, pending: null, saved: 'would_play', savedAt: 0 });
 });
 
 test('removing a vote lets the game come back to the deck', () => {
@@ -84,4 +97,40 @@ test('a tracked vote stays out of the deck while saving and comes back when the 
   assert.ok(voteLedgerExcludes(store.get(ballot), 'b'));
   await assert.rejects(trackVote(store, ballot, 'c', 'neutral', async () => { throw new Error('offline'); }));
   assert.ok(!voteLedgerExcludes(store.get(ballot), 'c'));
+});
+
+test('a ranking fetched after a save drops the saved entry, so a later change made elsewhere counts', async () => {
+  const store = createVoteLedgerStore();
+  const ballot = voteBallot('club', 'me', '2027-02');
+  await trackVote(store, ballot, 'a', 'would_play', async () => ({ error: null }));
+  const before = [{ game: { id: 'a' }, myChoice: null }];
+  assert.equal(wouldPlayUsed(before, store.get(ballot)), 1, 'the saved vote counts while the ranking is older than it');
+  store.settle(ballot);
+  assert.equal(store.get(ballot).size, 1, 'no ranking was fetched yet');
+  const changedElsewhere = [{ game: { id: 'a' }, myChoice: 'neutral' as const }];
+  await store.fetched(ballot, async () => changedElsewhere);
+  store.settle(ballot);
+  assert.equal(store.get(ballot).size, 0);
+  assert.equal(wouldPlayUsed(changedElsewhere, store.get(ballot)), 0);
+});
+
+test('a ranking fetch that started before a save keeps that save in the ledger', async () => {
+  const store = createVoteLedgerStore();
+  const ballot = voteBallot('club', 'me', '2027-02');
+  let respond: (value: string[]) => void = () => undefined;
+  const fetching = store.fetched(ballot, () => new Promise<string[]>(resolve => { respond = resolve; }));
+  await trackVote(store, ballot, 'a', 'would_play', async () => ({ error: null }));
+  respond([]);
+  await fetching;
+  store.settle(ballot);
+  assert.ok(voteLedgerExcludes(store.get(ballot), 'a'));
+  await store.fetched(ballot, async () => []);
+  store.settle(ballot);
+  assert.equal(store.get(ballot).size, 0);
+});
+
+test('covering keeps votes still in flight and returns the same ledger when nothing is covered', () => {
+  const ledger = voteStarted(voteSaved(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral', 1), 'b', 'would_play');
+  assert.equal(voteLedgerCovered(ledger, 0), ledger);
+  assert.deepEqual([...voteLedgerCovered(ledger, 1).keys()], ['b']);
 });
