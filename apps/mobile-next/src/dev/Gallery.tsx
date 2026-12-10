@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useLocalSearchParams } from 'expo-router';
-import { demoGames } from '@clube-do-jogo/domain';
+import { chooseDate, dateChoiceLabels, demoGames, todayISO, type PartialDate } from '@clube-do-jogo/domain';
 import { resolveTheme } from '@clube-do-jogo/domain/themes';
 import { setThemePref, THEMES, useThemePref } from '@/theme';
 import { haptic, Icon, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Chip, ChipRow, Segmented, Switch } from '@/ui/controls';
+import { DatePicker, MonthPicker, YearPicker } from '@/ui/date-picker';
+import { Popover, TitleMenu } from '@/ui/popover';
+import { RowSelect, Select } from '@/ui/select';
+import { FormBlocks } from './gallery-forms';
+import { VisualBlocks } from './gallery-visual';
 import { EmptyState, ListSkeleton, Skeleton } from '@/ui/feedback';
 import { SearchField, TextArea, TextField } from '@/ui/fields';
 import type { QuickMenu } from '@/ui/hold-press';
@@ -54,6 +59,65 @@ const listMenu: QuickMenu = {
   onPick: (key) => toast({ message: key }),
 };
 
+const PLATFORMS = [
+  { value: 'none', label: 'Nenhuma' },
+  { value: 'pc', label: 'PC' },
+  { value: 'ps5', label: 'PlayStation 5' },
+  { value: 'switch', label: 'Nintendo Switch' },
+  { value: 'xbox', label: 'Xbox Series X|S' },
+  { value: 'mobile', label: 'Celular' },
+  { value: 'other', label: 'Outra', disabled: true },
+] as const;
+type Platform = (typeof PLATFORMS)[number]['value'];
+
+function PickedChip({ choice, value, onChange }: { choice: 'month' | 'year'; value: PartialDate | null; onChange: (value: PartialDate) => void }) {
+  const [open, setOpen] = useState(false);
+  const [today] = useState(todayISO);
+  const draft = chooseDate(choice, value, today) ?? { date: today, precision: choice };
+  const pick = (date: string) => {
+    onChange({ date, precision: choice });
+    setOpen(false);
+  };
+  const props = { value: draft.date, today, onPick: pick };
+  return (
+    <Popover open={open} onOpenChange={setOpen} label={dateChoiceLabels[choice]} content={choice === 'month' ? <MonthPicker {...props} /> : <YearPicker {...props} />}>
+      <Chip label={dateChoiceLabels[choice]} selected={value?.precision === choice} onPress={() => setOpen(true)} />
+    </Popover>
+  );
+}
+
+function PickerBlock() {
+  const [platform, setPlatform] = useState<Platform>('none');
+  const [day, setDay] = useState('2026-12-03');
+  const [when, setWhen] = useState<PartialDate | null>(null);
+  return (
+    <>
+      <Select label="Plataforma" value={platform} onValueChange={setPlatform} options={PLATFORMS} hint="Onde você jogou." />
+      <ListSection>
+        <ListRow title="Plataforma" trailing={<RowSelect label="Plataforma" value={platform} onValueChange={setPlatform} options={PLATFORMS} />} />
+        <ListRow title="Terminei em" trailing={<DatePicker label="Terminei em" value={day} onChange={setDay} max={todayISO()} />} />
+      </ListSection>
+      <DatePicker variant="field" label="Data do encontro" value={day} onChange={setDay} min={todayISO()} />
+      <View className="flex-row flex-wrap gap-2">
+        <PickedChip choice="month" value={when} onChange={setWhen} />
+        <PickedChip choice="year" value={when} onChange={setWhen} />
+        <Text className="self-center text-subhead text-label-2">{when ? `${when.precision}: ${when.date}` : 'Sem data'}</Text>
+      </View>
+      <TitleMenu eyebrow="Clube" title="Clube do Jogo" large menu={[{ title: 'Clube do Jogo', checked: true, onPress: () => {} }, { title: 'Retrô Local', checked: false, onPress: () => {} }, '-', { title: 'Seus clubes', icon: 'users-round', onPress: () => {} }]} />
+      <TitleMenu title="Dezembro de 2026" menu={[{ title: 'Novembro de 2026', onPress: () => {} }, { title: 'Dezembro de 2026', checked: true, onPress: () => {} }]} />
+    </>
+  );
+}
+
+const PARTS = [
+  { value: 'base', label: 'Base' },
+  { value: 'escolhas', label: 'Escolhas' },
+  { value: 'visual', label: 'Visual' },
+  { value: 'formularios', label: 'Formulários' },
+  { value: 'menus', label: 'Menus' },
+] as const;
+type Part = (typeof PARTS)[number]['value'];
+
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View className="gap-3">
@@ -64,7 +128,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 }
 
 export function Gallery() {
-  const { tema } = useLocalSearchParams<{ tema?: string }>();
+  const { tema, secao } = useLocalSearchParams<{ tema?: string; secao?: string }>();
+  const [part, setPart] = useState<Part>(PARTS.some((p) => p.value === secao) ? (secao as Part) : 'base');
   const [theme] = useThemePref();
   useEffect(() => {
     const t = resolveTheme(tema);
@@ -88,6 +153,15 @@ export function Gallery() {
           ))}
         </ChipRow>
       </Block>
+      <Block title="Seção">
+        <ChipRow label="Seção">
+          {PARTS.map((p) => (
+            <Chip key={p.value} label={p.label} selected={p.value === part} onPress={() => setPart(p.value)} />
+          ))}
+        </ChipRow>
+      </Block>
+      {part === 'base' ? (
+      <>
       <Block title="Texto">
         <Text display className="text-large-title">
           Large title
@@ -120,7 +194,10 @@ export function Gallery() {
         </View>
       </Block>
       <Block title="Controles">
-        <Segmented value={seg} onChange={setSeg} options={[{ value: 'a', label: 'Todos' }, { value: 'b', label: 'Amigos' }, { value: 'c', label: 'Clube' }]} />
+        <Segmented block value={seg} onChange={setSeg} options={[{ value: 'a', label: 'Todos' }, { value: 'b', label: 'Amigos' }, { value: 'c', label: 'Clube' }]} />
+        <ListSection>
+          <ListRow title="Resultado" trailing={<Segmented size="sm" label="Resultado" value={seg === 'a' ? 'a' : 'b'} onChange={setSeg} options={[{ value: 'a', label: 'Finalizado' }, { value: 'b', label: '100%' }]} />} />
+        </ListSection>
         <ChipRow>
           {['Jogando', 'Pausado', 'Terminado', 'Larguei'].map((l, i) => (
             <Chip key={l} label={l} selected={chip === i} onPress={() => setChip(i)} />
@@ -152,6 +229,17 @@ export function Gallery() {
         <TextField label="Com erro" value="abc" error="Use um e-mail válido." />
         <TextArea label="O que você achou?" placeholder="Opcional" />
       </Block>
+      </>
+      ) : null}
+      {part === 'escolhas' ? (
+      <Block title="Escolhas e datas">
+        <PickerBlock />
+      </Block>
+      ) : null}
+      {part === 'visual' ? <VisualBlocks /> : null}
+      {part === 'formularios' ? <FormBlocks /> : null}
+      {part === 'menus' ? (
+      <>
       <Block title="Capas e menus de segurar">
         <View className="flex-row gap-3">
           <GestureDetector gesture={wheel}>
@@ -183,6 +271,8 @@ export function Gallery() {
         <Skeleton className="h-11 rounded-button" />
         <ListSkeleton rows={2} />
       </Block>
+      </>
+      ) : null}
       <View className="flex-row items-center gap-2">
         <Icon name="check" color="sys-green" />
         <Text className="text-footnote text-label-2">Fim da galeria</Text>

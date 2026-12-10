@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard } from 'react-native';
 import type { IconName } from './icons.gen';
 
@@ -41,12 +41,40 @@ export interface Anchor {
 export const menuBox = box<{ id: number; anchor: Anchor; items: MenuItems; open: boolean } | null>(null);
 
 let ids = 0;
-export function openMenu(anchor: Anchor, items: MenuItems) {
-  if (items.some(Boolean)) menuBox.set({ id: ++ids, anchor, items, open: true });
+export function openMenu(anchor: Anchor, items: MenuItems): number | null {
+  if (!items.some(Boolean)) return null;
+  const id = ++ids;
+  menuBox.set({ id, anchor, items, open: true });
+  return id;
 }
 export function closeMenu() {
   const m = menuBox.get();
   if (m?.open) menuBox.set({ ...m, open: false });
+}
+
+export interface PopoverSpec {
+  anchor: Anchor;
+  content: ReactNode;
+  align: 'start' | 'end' | 'center';
+  label?: string;
+  minWidth?: number;
+  onClose: () => void;
+}
+export const popoverBox = box<(PopoverSpec & { id: number; open: boolean }) | null>(null);
+
+export function showPopover(spec: PopoverSpec): number {
+  const id = ++ids;
+  closeMenu();
+  popoverBox.set({ ...spec, id, open: true });
+  return id;
+}
+export function updatePopover(id: number, spec: Partial<PopoverSpec>) {
+  const p = popoverBox.get();
+  if (p?.id === id && p.open) popoverBox.set({ ...p, ...spec });
+}
+export function closePopover(id?: number) {
+  const p = popoverBox.get();
+  if (p?.open && (id === undefined || p.id === id)) popoverBox.set({ ...p, open: false });
 }
 
 export interface AlertOptions {

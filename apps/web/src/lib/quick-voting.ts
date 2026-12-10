@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { QuickVotingStore } from "@clube-do-jogo/domain";
 
 export { QUICK_VOTING_PARAM, QUICK_VOTING_START } from "@clube-do-jogo/domain";
 
@@ -50,3 +51,13 @@ function subscribePreparing(listener: () => void) {
 export function useQuickVotingPreparing() {
   return useSyncExternalStore(subscribePreparing, () => quickVotingPreparing, () => false);
 }
+
+export const sessionQuickVotingStore: QuickVotingStore = {
+  read: (key) => window.sessionStorage.getItem(key),
+  write: (key, value) => window.sessionStorage.setItem(key, value),
+};
+
+export const localQuickVotingStore: QuickVotingStore = {
+  read: (key) => window.localStorage.getItem(key),
+  write: (key, value) => window.localStorage.setItem(key, value),
+};

@@ -12,7 +12,6 @@ import {
   gotyGamePageId,
   gotyPhase,
   gotyTiming,
-  initials,
   pendingVotesCall,
   pendingVotesMessage,
   quickVotingHref,
@@ -27,7 +26,9 @@ import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { Poster } from '@/ui/media';
-import { Badge } from './parts';
+import { Badge } from '@/ui/badges';
+import { ClubMark } from '@/ui/club-mark';
+import { Card } from '@/ui/list';
 
 export function ClubStrip() {
   const { club, ready } = useApp();
@@ -39,14 +40,13 @@ export function ClubStrip() {
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   const detail = meeting?.starts_at ? `Encontro ${formatEventDate(meeting.starts_at)}` : game?.title;
   return (
-    <Press feedback="scale" label={club.name} onPress={() => go(clubHomeHref(club.slug))} className="h-[4.25rem] flex-row items-center gap-3 overflow-hidden rounded-card bg-surface-card px-3">
+    <Card>
+    <Press feedback="row" label={club.name} onPress={() => go(clubHomeHref(club.slug))} className="h-[4.25rem] flex-row items-center gap-3 px-3">
       <View className="w-10 shrink-0 items-center">
         {game ? (
           <Poster src={game.image_url} title={game.title} thumb width={40} />
         ) : (
-          <View className="size-10 items-center justify-center rounded-control bg-accent-soft">
-            <Text className="text-footnote font-semibold text-accent-text">{initials(club.name)}</Text>
-          </View>
+          <ClubMark club={club} size={40} />
         )}
       </View>
       <View className="min-w-0 flex-1">
@@ -60,6 +60,7 @@ export function ClubStrip() {
       <Badge count={unread} label={`${unread} novidades no clube`} />
       <Icon name="chevron-right" size={20} color="label-3" />
     </Press>
+    </Card>
   );
 }
 
@@ -67,7 +68,8 @@ export function PendingVotesCard() {
   const clubs = usePendingVotes().data ?? [];
   if (!clubs.length) return null;
   return (
-    <View accessibilityLabel="Votações com jogos sem o seu voto" className="overflow-hidden rounded-card bg-surface-card">
+    <Card>
+      <View accessibilityLabel="Votações com jogos sem o seu voto">
       {clubs.map((club, index) => (
         <Fragment key={club.clubId}>
           {index > 0 ? <View className="h-hairline bg-separator" /> : null}
@@ -85,7 +87,8 @@ export function PendingVotesCard() {
           </Press>
         </Fragment>
       ))}
-    </View>
+      </View>
+    </Card>
   );
 }
 
@@ -116,7 +119,8 @@ function NomineeTile({ title, imageUrl, kind, gameId }: { title: string; imageUr
 
 function GotyCardSkeleton() {
   return (
-    <View accessibilityElementsHidden className="rounded-card bg-surface-card p-4">
+    <Card>
+    <View accessibilityElementsHidden className="p-4">
       <Skeleton className="h-[1.375rem] w-1/3" />
       <View className="mt-3 flex-row gap-1.5">
         {Array.from({ length: 6 }, (_, index) => (
@@ -127,18 +131,21 @@ function GotyCardSkeleton() {
       </View>
       <Skeleton className="mt-3 h-11 w-1/2" />
     </View>
+    </Card>
   );
 }
 
 export function GotyAnonCard() {
   return (
-    <Press feedback="scale" label={GOTY_2026_DEFAULT_EVENT.title} onPress={() => go(GOTY_PATH)} className="flex-row items-center gap-4 rounded-card bg-surface-card p-4">
+    <Card>
+    <Press feedback="row" label={GOTY_2026_DEFAULT_EVENT.title} onPress={() => go(GOTY_PATH)} className="flex-row items-center gap-4 p-4">
       <View className="min-w-0 flex-1">
         <Text className="text-headline text-label">{GOTY_2026_DEFAULT_EVENT.title}</Text>
         <Text className="text-subhead text-label-2">{gotyCopy.cardInvite}</Text>
       </View>
       <Button size="sm" title={gotyCopy.cardGuess} onPress={() => go(GOTY_PATH)} />
     </Press>
+    </Card>
   );
 }
 
@@ -152,7 +159,8 @@ export function GotyCard() {
   const summary = gotyCardSummary(phase, card.data?.answered, total);
   const lineup = card.data?.nominees.slice(0, 6) ?? [];
   return (
-    <View accessibilityLabel={event.title} className="overflow-hidden rounded-card bg-surface-card">
+    <Card>
+    <View accessibilityLabel={event.title}>
       <Press feedback="row" label={gotyCopy.cardOpenLabel} onPress={() => go(GOTY_PATH)} className="px-4 pb-3 pt-4">
         <View className="flex-row items-center justify-between gap-3">
           <Text className="text-headline text-label">{event.title}</Text>
@@ -178,6 +186,7 @@ export function GotyCard() {
         <Button size="sm" variant={summary.primary ? 'filled' : 'tinted'} title={summary.action} onPress={() => go(GOTY_PATH)} />
       </View>
     </View>
+    </Card>
   );
 }
 

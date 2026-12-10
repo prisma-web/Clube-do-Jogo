@@ -104,6 +104,7 @@ export function HomePage() {
     <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
       <View className="px-4 pt-2">
         <Segmented
+          block
           label="De quem"
           value={tab}
           options={TABS}

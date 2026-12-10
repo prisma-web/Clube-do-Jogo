@@ -10,6 +10,7 @@
     "./ranking": "./src/ranking.ts",
     "./progress": "./src/progress.ts",
     "./dates": "./src/dates.ts",
+    "./calendar": "./src/calendar.ts",
     "./ratings": "./src/ratings.ts",
     "./demo": "./src/demo.ts",
     "./themes": "./src/themes.ts",
@@ -27,6 +28,8 @@
     "./stable-errors": "./src/stable-errors.ts",
     "./labels": "./src/labels.ts",
     "./theme-tokens": "./src/theme-tokens.ts",
-    "./when": "./src/when.ts"
+    "./when": "./src/when.ts",
+    "./catalog-cover": "./src/catalog-cover.ts",
+    "./club-art": "./src/club-art.ts"
   }
 }

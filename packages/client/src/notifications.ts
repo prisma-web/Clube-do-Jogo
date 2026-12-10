@@ -40,7 +40,19 @@ export function useUnreadSummary() {
     queryKey: keys.notificationSummary(session),
     enabled: signedIn(session),
     queryFn: () => fetchUnreadSummary(account(session)),
+    refetchInterval: 60_000,
   });
+}
+
+export interface NotificationBadges {
+  total: number;
+  byClub: Record<string, number>;
+}
+
+export function useNotificationBadges(): NotificationBadges {
+  useNotificationsLive();
+  const summary = useUnreadSummary().data ?? EMPTY_SUMMARY;
+  return { total: summary.total, byClub: summary.clubs };
 }
 
 export function useNotificationsLive() {

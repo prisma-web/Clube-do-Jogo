@@ -38,6 +38,7 @@ import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } f
 import { SlidingIndicator } from "./ui/indicator";
 import { BrandMark } from "./ui/auth-frame";
 import { Badge } from "./ui/badge";
+import { queryKeys } from "@clube-do-jogo/data";
 import { TitleMenu } from "./ui/title-menu";
 import { Skeleton } from "./ui/skeleton";
 import { holdTriggerClass } from "./ui/hold-press";
@@ -147,11 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!hasCycles) return;
       const supabase = createClient(clubId);
       void prefetchStaleQuery(
-        queryKey(
-          user.id,
-          clubId,
-          `ranking:${selectedMonth}:${isHistorical}:${user.id}`,
-        ),
+        queryKey(user.id, clubId, queryKeys.ranking(selectedMonth, isHistorical, user.id)),
         () =>
           fetchRankingData(
             supabase,
@@ -164,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         60_000,
       ).catch(() => undefined);
       void prefetchStaleQuery(
-        queryKey(user.id, clubId, `game-of-month:${selectedMonth}`),
+        queryKey(user.id, clubId, queryKeys.gameOfMonth(selectedMonth)),
         () => fetchGameOfMonth(supabase, selectedMonth, isDemo),
         60_000,
       ).catch(() => undefined);

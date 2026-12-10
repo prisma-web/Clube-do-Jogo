@@ -4,6 +4,7 @@ import { personDetail, type CommunityList, type CommunityPerson, type HomeSectio
 import { GameCard } from '@/components/GameCard';
 import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
+import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { ActivityCard, ListPreview } from './ActivityCard';
 import { HomeSection, Shelf } from './parts';
@@ -21,7 +22,8 @@ function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
   return (
     <Shelf label="Novidades da equipe">
       {posts.map((post) => (
-        <Press key={post.id} feedback="scale" label={post.title} onPress={() => go(`/novidades/${post.id}`)} className="overflow-hidden rounded-card bg-surface-card" style={{ width }}>
+        <Press key={post.id} feedback="scale" label={post.title} onPress={() => go(`/novidades/${post.id}`)} style={{ width }}>
+          <Card>
           {post.cover_url ? <Poster src={post.cover_url} title={post.title} ratio={single ? 2 : 16 / 9} radius={0} width={width} /> : null}
           <View className="px-4 py-3">
             <Text numberOfLines={2} className="text-headline text-label">
@@ -33,6 +35,7 @@ function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
               </Text>
             ) : null}
           </View>
+          </Card>
         </Press>
       ))}
     </Shelf>
@@ -44,8 +47,10 @@ function ListShelf({ label, lists }: { label: string; lists: readonly CommunityL
   return (
     <Shelf label={label}>
       {lists.map((item) => (
-        <View key={item.id} className="overflow-hidden rounded-card bg-surface-card" style={{ width }}>
-          <ListPreview list={item.list} owner={item.user.name} width={Math.min(256, width - 24)} />
+        <View key={item.id} style={{ width }}>
+          <Card>
+            <ListPreview list={item.list} owner={item.user.name} width={Math.min(256, width - 24)} />
+          </Card>
         </View>
       ))}
     </Shelf>
@@ -73,14 +78,14 @@ function PersonRow({ person }: { person: CommunityPerson }) {
 
 function Rows<T>({ items, render }: { items: readonly T[]; render: (item: T) => React.ReactNode }) {
   return (
-    <View className="overflow-hidden rounded-card bg-surface-card">
+    <Card>
       {items.map((item, index) => (
         <Fragment key={index}>
           {index > 0 ? <View className="h-hairline bg-separator" /> : null}
           {render(item)}
         </Fragment>
       ))}
-    </View>
+    </Card>
   );
 }
 

@@ -7,19 +7,10 @@ import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { apiFetch } from "@/lib/api-client";
 import { useGameSearch } from "@/hooks/use-game-search";
 import { fetchRankingData } from "@/lib/data";
 import { motionTokens } from "@/lib/motion";
-import {
-  ACTIVE_RANKING_FORMULA,
-  applyMyVote,
-  compareRankingItems,
-  countChoices,
-  emptyChoiceProfiles,
-  legacyPlaytimePoints,
-  voteChoices,
-} from "@/lib/ranking";
+import { ACTIVE_RANKING_FORMULA, voteChoices } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -33,13 +24,17 @@ import {
   secretVotingLabels,
   takeRankingGroups,
   justFinishedVoting,
+  optimisticRanking,
+  revertVote,
   unvotedGroups,
   type BallotProgress,
   votesHidden,
   votesLocked,
   votingProgress,
   votingProgressLabels,
+  votingTabLabels,
   type RankingGroup,
+  type VoteSideEffect,
   type RankingView,
   wouldPlayUsed,
 } from "@clube-do-jogo/domain";
@@ -48,7 +43,8 @@ import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
 import { trackVote, voteBallot } from "@/lib/vote-ledger";
-import { upsertVote } from "@/lib/votes";
+import { sendVoteSideEffects } from "@/lib/vote-effects";
+import { DataClient, queryKeys, type VoteEffectsContext, type VoteWrite } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -206,7 +202,7 @@ function RankingRow({
                         onSelect={onAddToMyGames}
                         icon={item.inBacklog ? <Check /> : <Library />}
                       >
-                        {item.inBacklog ? "Já está em Meus Jogos" : "Adicionar a Meus Jogos"}
+                        {item.inBacklog ? votingTabLabels.alreadyInMyGames : votingTabLabels.addToMyGames}
                       </MenuItem>
                     )}
                     {isAdmin && (
@@ -243,13 +239,10 @@ function RankingRow({
   );
 }
 
-function leaderOf(items: readonly RankingItem[]) {
-  return [...items].sort(compareRankingItems)[0]?.game.id || null;
-}
-
 export function VotingTab() {
   const { clubId, club } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const data = useMemo(() => new DataClient({ supabase, clubId }), [clubId, supabase]);
   const {
     user,
     profile,
@@ -316,7 +309,7 @@ export function VotingTab() {
   const secretHidden = votesHidden(privacy);
   const locked = !isHistorical && votesLocked(privacy);
   const rankingQuery = useStaleQuery(
-    `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
+    queryKeys.ranking(selectedMonth, isHistorical, user?.id),
     () =>
       fetchRankingData(
         supabase,
@@ -352,31 +345,19 @@ export function VotingTab() {
   }, [groups]);
   const hiddenGames = groups.slice(visibleGroups.length).reduce((total, group) => total + group.items.length, 0);
 
-  function notifyRankingLeader(
-    previousLeaderId: string | null,
-    leaderId: string | null,
-  ) {
-    void apiFetch("/api/push/ranking-leader", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clubId, voteMonth, previousLeaderId, leaderId }),
-    }).catch(() => {});
-  }
-
-  function notifyVotingThreshold(gameId: string) {
-    void apiFetch("/api/push/voting-threshold", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clubId, action: "vote-saved", voteMonth, gameId }),
-    }).catch(() => {});
-  }
-
   function me(reason?: VoteReason | null, reasonText?: string | null): VoteParticipant {
     return {
       ...(profile || { id: user!.id, name: "Você", avatar_url: null }),
       reason: reason ?? null,
       reasonText: reasonText ?? null,
     };
+  }
+
+  async function saveVote(write: Omit<VoteWrite, "userId" | "voteMonth">, context?: VoteEffectsContext) {
+    const result = await trackVote(ballot, write.gameId, write.choice, () =>
+      data.castVote({ ...write, userId: user!.id, voteMonth }, context),
+    );
+    return result;
   }
 
   async function setPreference(
@@ -389,28 +370,16 @@ export function VotingTab() {
     const previous = ranking;
     const previousRow = ranking.find((row) => row.game.id === item.game.id);
     const applyChange = (current: RankingItem[] | undefined) =>
-      (current || [])
-        .map((row) =>
-          row.game.id === item.game.id
-            ? applyMyVote(row, me(reason, reasonText), choice, ACTIVE_RANKING_FORMULA)
-            : row,
-        )
-        .filter((row) => secretHidden || row.votesCount > 0)
-        .sort(compareRankingItems);
-    const revertChange = (current: RankingItem[] | undefined) => {
-      const others = (current || []).filter(
-        (row) => row.game.id !== item.game.id,
-      );
-      return (previousRow ? [...others, previousRow] : others).sort(
-        compareRankingItems,
-      );
-    };
+      optimisticRanking(current || [], { gameId: item.game.id, choice }, me(reason, reasonText), ACTIVE_RANKING_FORMULA, {
+        keepEmpty: secretHidden,
+      });
+    const revertChange = (current: RankingItem[] | undefined) => revertVote(current || [], item.game.id, previousRow);
     const next = applyChange(ranking);
     const offerUndo = () => {
       if (choice || !previousRow?.myChoice) return;
       const restored = previousRow.myChoice;
       toast.show({
-        message: `Voto removido de ${item.game.title}`,
+        message: votingTabLabels.voteRemoved(item.game.title),
         undo: () => {
           if (isDemo) {
             rankingQuery.setData(revertChange);
@@ -419,18 +388,7 @@ export function VotingTab() {
           void optimistic(
             () => rankingQuery.setData(revertChange),
             () => rankingQuery.setData(applyChange),
-            () =>
-              trackVote(ballot, item.game.id, restored, () =>
-                upsertVote(supabase, {
-                  clubId: clubId!,
-                  userId: user!.id,
-                  gameId: item.game.id,
-                  voteMonth,
-                  choice: restored,
-                  reason: previousRow.myReason,
-                  reasonText: previousRow.myReasonText,
-                }),
-              ),
+            () => saveVote({ gameId: item.game.id, choice: restored, reason: previousRow.myReason, reasonText: previousRow.myReasonText }),
           );
         },
       });
@@ -440,25 +398,23 @@ export function VotingTab() {
       offerUndo();
       return;
     }
-    const request = () =>
-      choice
-        ? upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: item.game.id, voteMonth, choice, reason, reasonText })
-        : supabase
-            .from("votes")
-            .delete()
-            .eq("user_id", user!.id)
-            .eq("game_id", item.game.id)
-            .eq("vote_month", voteMonth);
+    let effects: VoteSideEffect[] = [];
     const saved = await optimistic(
       () => rankingQuery.setData(applyChange),
       () => rankingQuery.setData(revertChange),
-      () => trackVote(ballot, item.game.id, choice, request),
+      async () => {
+        const result = await saveVote(
+          { gameId: item.game.id, choice, reason, reasonText },
+          { previousChoice: item.myChoice, ranking: { previous, next, hidden: secretHidden } },
+        );
+        effects = result.effects;
+        return result;
+      },
     );
     if (saved) {
       if (secretHidden) void rankingQuery.refresh();
       offerUndo();
-      notifyRankingLeader(leaderOf(previous), leaderOf(next));
-      if (choice && !item.myChoice) notifyVotingThreshold(item.game.id);
+      sendVoteSideEffects(effects);
     }
   }
 
@@ -474,49 +430,32 @@ export function VotingTab() {
       await setPreference(existing, choice, reason, reasonText);
       return;
     }
-    const unvoted: RankingItem = {
-      game,
-      addedAt: new Date().toISOString(),
-      choiceCounts: countChoices(emptyChoiceProfiles()),
-      choiceProfiles: emptyChoiceProfiles(),
-      myChoice: null,
-      votesCount: 0,
-      completedCount: 0,
-      voters: [],
-      completedBy: [],
-      playtimePoints: legacyPlaytimePoints(game.duration_hours),
-      ratingMultiplier: Number(game.average_rating ?? 50) / 100,
-      totalPoints: 0,
-      legacyTotalPoints: 0,
-      votedByMe: false,
-      completedByMe: false,
-      inBacklog: false,
-    };
-    const item = applyMyVote(unvoted, me(reason, reasonText), choice, ACTIVE_RANKING_FORMULA);
-    const next = [...ranking, item].sort(compareRankingItems);
+    const vote = { gameId: game.id, choice, game, addedAt: new Date().toISOString() };
     const addItem = (current: RankingItem[] | undefined) =>
-      [...(current || []).filter((row) => row.game.id !== game.id), item].sort(
-        compareRankingItems,
-      );
-    const removeItem = (current: RankingItem[] | undefined) =>
-      (current || []).filter((row) => row.game.id !== game.id);
+      optimisticRanking(current || [], vote, me(reason, reasonText), ACTIVE_RANKING_FORMULA, { keepEmpty: secretHidden });
+    const removeItem = (current: RankingItem[] | undefined) => revertVote(current || [], game.id, undefined);
+    const next = addItem(ranking);
     if (isDemo) {
       rankingQuery.setData(addItem);
-      toast.show({ message: `${game.title} entrou na votação` });
+      toast.show({ message: votingTabLabels.gameAdded(game.title) });
       return;
     }
+    let effects: VoteSideEffect[] = [];
     const saved = await optimistic(
       () => rankingQuery.setData(addItem),
       () => rankingQuery.setData(removeItem),
-      () =>
-        trackVote(ballot, game.id, choice, () =>
-          upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId: game.id, voteMonth, choice, reason, reasonText }),
-        ),
+      async () => {
+        const result = await saveVote(
+          { gameId: game.id, choice, reason, reasonText },
+          { previousChoice: null, ranking: { previous: ranking, next, hidden: secretHidden } },
+        );
+        effects = result.effects;
+        return result;
+      },
     );
     if (saved) {
-      toast.show({ message: `${game.title} entrou na votação` });
-      notifyRankingLeader(leaderOf(ranking), leaderOf(next));
-      notifyVotingThreshold(game.id);
+      toast.show({ message: votingTabLabels.gameAdded(game.title) });
+      sendVoteSideEffects(effects);
     }
   }
 
@@ -573,7 +512,7 @@ export function VotingTab() {
               .from("backlogs")
               .upsert({ user_id: user!.id, game_id: item.game.id }, { onConflict: "user_id,game_id" }),
         );
-    if (saved) toast.show({ message: "Adicionado a Meus Jogos", undo });
+    if (saved) toast.show({ message: votingTabLabels.addedToMyGames, undo });
   }
 
   const loading = !noCycleYet && (votePrivacy.loading || (rankingQuery.data === undefined && rankingQuery.status === "loading"));
@@ -608,10 +547,10 @@ export function VotingTab() {
           ) : isHistorical ? (
             <p className="text-subhead text-label-2">Resultado de {cycleLabel}. Os votos não mudam mais.</p>
           ) : voteLimit === null ? (
-            <p className="text-subhead text-label-2">Para o próximo jogo do clube</p>
+            <p className="text-subhead text-label-2">{votingTabLabels.nextGame}</p>
           ) : (
             <p className={cn("tabular text-headline text-label", (!rankingQuery.data || stale) && "invisible")}>
-              {Math.min(usedVotes, voteLimit)} de {voteLimit} votos
+              {votingTabLabels.votesUsed(usedVotes, voteLimit)}
             </p>
           )}
         </div>
@@ -630,7 +569,7 @@ export function VotingTab() {
               (!rankingQuery.data || stale) && "invisible",
             )}
           >
-            {wouldPlayBlocked ? "Remova um “Jogaria” para trocar." : "Só “Jogaria” gasta voto."}
+            {wouldPlayBlocked ? votingTabLabels.removeWouldPlayToSwap : votingTabLabels.wouldPlaySpendsVotes}
           </p>
         )}
       </div>

@@ -1,14 +1,34 @@
-import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
-import { useColor, useDark, useRadius } from '@/theme';
+import { REM, useColor, useDark, useRadius } from '@/theme';
 import { MAX_FONT_SCALE, Press, Text } from './base';
 import { IconButton } from './button';
 import { confirm } from './overlayStore';
 
 export const InSheet = createContext(false);
 export const useInSheet = () => use(InSheet);
+
+const DirtyReport = createContext<((key: object, dirty: boolean) => void) | null>(null);
+
+export function useDiscardGuard(value: unknown) {
+  const report = use(DirtyReport);
+  const current = JSON.stringify(value) ?? '';
+  const [opening] = useState(current);
+  const [key] = useState(() => ({}));
+  const dirty = current !== opening;
+  useEffect(() => {
+    report?.(key, dirty);
+  }, [dirty, key, report]);
+  useEffect(() => () => report?.(key, false), [key, report]);
+  return dirty;
+}
+
+export function DiscardGuard({ value }: { value: unknown }) {
+  useDiscardGuard(value);
+  return null;
+}
 
 export interface SheetProps {
   open: boolean;
@@ -36,6 +56,14 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
   const grabber = useColor('fill');
   const dark = useDark();
   const radius = useRadius('sheet');
+  const parts = useRef(new Set<object>());
+  const [dirtyParts, setDirtyParts] = useState(0);
+  const report = useCallback((key: object, isDirty: boolean) => {
+    if (isDirty) parts.current.add(key);
+    else parts.current.delete(key);
+    setDirtyParts(parts.current.size);
+  }, []);
+  const guarded = dirty || dirtyParts > 0;
 
   useEffect(() => {
     if (open === up.current) return;
@@ -45,7 +73,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
   }, [open]);
 
   const leave = async () => {
-    if (!dirty || (await confirm({ title: 'Descartar alterações?', message: 'O que você mudou não será salvo.', confirm: 'Descartar', cancel: 'Continuar', destructive: true }))) onClose();
+    if (!guarded || (await confirm({ title: 'Descartar alterações?', message: 'O que você mudou não será salvo.', confirm: 'Descartar', cancel: 'Continuar', destructive: true }))) onClose();
   };
 
   const header = hideTitle ? null : (
@@ -74,7 +102,9 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
 
   const inside = (node: ReactNode, style = plain) => (
     <InSheet value={true}>
-      <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
+      <DirtyReport value={report}>
+        <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
+      </DirtyReport>
     </InSheet>
   );
 
@@ -88,7 +118,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
       dimOpacity={dark ? 0.5 : 0.28}
       grabberOptions={{ width: 36, height: 6, topMargin: 8, color: grabber, adaptive: false }}
       accessibilityOptions={{ paneTitle: title, grabberLabel: 'Puxador' }}
-      dismissible={!dirty}
+      dismissible={!guarded}
       onDismissAttempt={() => void leave()}
       onDidDismiss={() => {
         if (up.current) {
@@ -98,6 +128,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
         onClosed?.();
       }}
       scrollableRef={(scroll ? own : undefined) as never}
+      scrollableOptions={KEYBOARD}
       header={header ? (inside(header) as never) : undefined}
       footer={footer ? (inside(<View className="bg-sheet px-4 pb-4 pt-3">{footer}</View>) as never) : undefined}
       footerStyle={{ backgroundColor: bg }}
@@ -117,6 +148,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
   );
 }
 
+const KEYBOARD = { keyboardScrollOffset: 6 * REM };
 const plain = {};
 const fill = { flex: 1 } as const;
 const grow = { flexShrink: 1 } as const;

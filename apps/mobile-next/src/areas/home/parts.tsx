@@ -1,21 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { calendarTile } from '@clube-do-jogo/domain/when';
 import type { GameLog } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { useRadius } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
+import { Bubble } from '@/ui/badges';
 import { Stars } from '@/ui/rating';
-
-export function Bubble({ children, className = '' }: { children: ReactNode; className?: string }) {
-  const card = useRadius('card');
-  return (
-    <View className={`min-w-0 bg-fill-3 px-3 py-2 ${className}`} style={{ borderRadius: Math.min(card, 18) }}>
-      {children}
-    </View>
-  );
-}
+import { HorizontalScroller } from '@/ui/scroller';
 
 export function ReviewText({ text, masked, clamp, className = '' }: { text: string; masked: boolean; clamp?: boolean; className?: string }) {
   const [revealed, setRevealed] = useState(false);
@@ -67,15 +60,6 @@ export function DateTile({ date, size = 44 }: { date: string; size?: number }) {
   );
 }
 
-export function Badge({ count, label }: { count: number; label: string }) {
-  if (count <= 0) return null;
-  return (
-    <View accessibilityRole="text" accessibilityLabel={label} className="h-5 min-w-5 items-center justify-center rounded-full bg-sys-red px-1.5">
-      <Text className="tabular text-caption font-semibold text-white">{count > 99 ? '99+' : count}</Text>
-    </View>
-  );
-}
-
 export function HomeSection({ title, href, children }: { title: string; href?: string | null; children: ReactNode }) {
   return (
     <View accessibilityLabel={title}>
@@ -100,9 +84,9 @@ export function HomeSection({ title, href, children }: { title: string; href?: s
 
 export function Shelf({ label, gap = 12, children }: { label: string; gap?: number; children: ReactNode }) {
   return (
-    <ScrollView horizontal accessibilityLabel={label} showsHorizontalScrollIndicator={false} className="-mx-4" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap }}>
+    <HorizontalScroller label={label} gap={gap}>
       {children}
-    </ScrollView>
+    </HorizontalScroller>
   );
 }
 

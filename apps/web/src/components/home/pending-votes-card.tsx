@@ -6,11 +6,12 @@ import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function PendingVotesCard() {
   const { user, isDemo, dataClient } = useApp();
   const query = useStaleQuery<PendingClubVotes[]>(
-    `pending-votes:${user?.id}`,
+    queryKeys.pendingVotes(user?.id),
     () => dataClient.readPendingVotes(isDemo),
     Boolean(user),
     { persist: true, staleTime: 60_000 },

@@ -10,10 +10,11 @@ import { go } from '@/lib/nav';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, QueryState, Skeleton } from '@/ui/feedback';
-import { ListTitle } from '@/ui/list';
+import { Bubble } from '@/ui/badges';
+import { Card, ListTitle } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { Screen } from '@/ui/screen';
-import { Bubble, DateTile } from './parts';
+import { DateTile } from './parts';
 
 const ICONS: Partial<Record<NotificationKind, IconName>> = {
   meeting_proposed: 'calendar-days',
@@ -116,16 +117,16 @@ function NotificationRow({ notification, today, club, onOpen }: { notification: 
   );
 }
 
-function Card({ children }: { children: React.ReactNode[] }) {
+function Rows({ children }: { children: React.ReactNode[] }) {
   return (
-    <View className="overflow-hidden rounded-card bg-surface-card">
+    <Card>
       {children.map((child, index) => (
         <Fragment key={index}>
           {index > 0 ? <View className="h-hairline bg-separator" /> : null}
           {child}
         </Fragment>
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -135,7 +136,7 @@ function FollowRequests({ requests }: { requests: readonly FollowRequest[] }) {
   return (
     <View accessibilityLabel={followRequestLabels.title}>
       <ListTitle>{followRequestLabels.title}</ListTitle>
-      <Card>
+      <Rows>
         {requests.map((person) => (
           <View key={person.id} className="min-h-[4.25rem] flex-row gap-3 px-3 py-2.5">
             <Press feedback="scale" label={person.name} onPress={() => go(`/perfil/${person.id}`)} className="self-start">
@@ -159,7 +160,7 @@ function FollowRequests({ requests }: { requests: readonly FollowRequest[] }) {
             </View>
           </View>
         ))}
-      </Card>
+      </Rows>
     </View>
   );
 }
@@ -170,7 +171,7 @@ function NotificationsSkeleton() {
       {[3, 2].map((rows, section) => (
         <View key={section}>
           <Skeleton className="mb-2 ml-4 h-4 w-20" />
-          <View className="overflow-hidden rounded-card bg-surface-card">
+          <Card>
             {Array.from({ length: rows }, (_, index) => (
               <View key={index} className="h-[4.5rem] flex-row items-center gap-3 px-3">
                 <Skeleton className="size-11 rounded-full" />
@@ -180,7 +181,7 @@ function NotificationsSkeleton() {
                 </View>
               </View>
             ))}
-          </View>
+          </Card>
         </View>
       ))}
     </View>
@@ -219,11 +220,11 @@ export function NotificationsPage() {
             {groupNotificationsByDay(data.filter((item) => item.kind !== 'follow_request')).map((group) => (
               <View key={group.key} accessibilityLabel={group.heading}>
                 <ListTitle>{group.heading}</ListTitle>
-                <Card>
+                <Rows>
                   {group.items.map((notification) => (
                     <NotificationRow key={notification.id} notification={notification} today={group.today} club={clubs.length > 1} onOpen={() => markOpened(notification)} />
                   ))}
-                </Card>
+                </Rows>
               </View>
             ))}
           </View>

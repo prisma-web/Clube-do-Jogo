@@ -104,3 +104,72 @@ export function compareRankingItems<T extends Pick<RankingItem, 'totalPoints' | 
     || a.choiceCounts.would_not_play - b.choiceCounts.would_not_play
     || a.game.title.localeCompare(b.game.title, 'pt-BR');
 }
+
+export interface OptimisticVote {
+  gameId: string;
+  choice: VoteChoice | null;
+  game?: Game;
+  addedAt?: string;
+}
+
+export function unvotedRankingItem(game: Game, addedAt: string): RankingItem {
+  const choiceProfiles = emptyChoiceProfiles();
+  return {
+    game,
+    addedAt,
+    choiceCounts: countChoices(choiceProfiles),
+    choiceProfiles,
+    myChoice: null,
+    myReason: null,
+    myReasonText: null,
+    votesCount: 0,
+    completedCount: 0,
+    voters: [],
+    completedBy: [],
+    playtimePoints: legacyPlaytimePoints(game.duration_hours),
+    ratingMultiplier: Number(game.average_rating ?? 50) / 100,
+    totalPoints: 0,
+    legacyTotalPoints: 0,
+    votedByMe: false,
+    completedByMe: false,
+    inBacklog: false,
+  };
+}
+
+export function optimisticRanking(
+  items: readonly RankingItem[],
+  vote: OptimisticVote,
+  me: VoteParticipant,
+  formula: RankingFormula,
+  { keepEmpty = false }: { keepEmpty?: boolean } = {},
+): RankingItem[] {
+  const exists = items.some(item => item.game.id === vote.gameId);
+  const next = items.map(item => item.game.id === vote.gameId ? applyMyVote(item, me, vote.choice, formula) : item);
+  if (!exists && vote.choice && vote.game?.id === vote.gameId) {
+    next.push(applyMyVote(unvotedRankingItem(vote.game, vote.addedAt ?? ''), me, vote.choice, formula));
+  }
+  return next
+    .filter(item => keepEmpty || item.game.id !== vote.gameId || item.votesCount > 0)
+    .sort(compareRankingItems);
+}
+
+export function revertVote(
+  items: readonly RankingItem[],
+  gameId: string,
+  previous: RankingItem | undefined,
+): RankingItem[] {
+  const others = items.filter(item => item.game.id !== gameId);
+  return (previous ? [...others, previous] : others).sort(compareRankingItems);
+}
+
+export function isNewVote(
+  previous: readonly Pick<RankingItem, 'game' | 'myChoice'>[] | undefined,
+  vote: Pick<OptimisticVote, 'gameId' | 'choice'>,
+): boolean {
+  if (!vote.choice) return false;
+  return !previous?.find(item => item.game.id === vote.gameId)?.myChoice;
+}
+
+export function rankingLeaderId(items: readonly RankingItem[]): string | null {
+  return [...items].sort(compareRankingItems)[0]?.game.id ?? null;
+}
