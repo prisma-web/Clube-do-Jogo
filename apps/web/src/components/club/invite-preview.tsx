@@ -1,6 +1,7 @@
 "use client";
 
 import { ClubMark } from "./club-mark";
+export { inviteBlockText } from "@clube-do-jogo/domain/invites";
 import { Avatar, AvatarStack } from "@/components/ui/avatar";
 import type { ClubInvitePreview } from "@/lib/invites";
 import { inviteExpiryText } from "@/lib/invites";
@@ -34,10 +35,4 @@ export function InvitePreview({ preview }: { preview: ClubInvitePreview }) {
       <p className="mt-1 text-footnote text-label-2">{inviteExpiryText(preview.expires_at)}</p>
     </div>
   );
-}
-
-export function inviteBlockText(preview: ClubInvitePreview) {
-  if (preview.membership === "banned") return "Sua participação neste clube foi bloqueada por um administrador.";
-  if (preview.requires_email) return "Este convite vale só para o e-mail convidado. Entre com essa conta.";
-  return null;
 }

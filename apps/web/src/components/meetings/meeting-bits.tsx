@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, CircleHelp, Clock3, MapPin, Video, X } from "lucide-react";
-import { MEETING_STATUS_LABELS, RSVP_LABELS, isMeetingChanged } from "@clube-do-jogo/domain/meetings";
+import { MEETING_STATUS_LABELS, RSVP_LABELS, RSVP_ORDER, isMeetingChanged } from "@clube-do-jogo/domain/meetings";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { ClubMeeting, MeetingStatus, RsvpStatus } from "@/lib/meetings";
 import { calendarTile, formatWeekdayTime } from "@/lib/when";
@@ -113,7 +113,6 @@ export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, "starts_a
   );
 }
 
-const RSVP_ORDER = ["not_going", "maybe", "going"] as const satisfies readonly RsvpStatus[];
 
 export function RsvpMenu({ value, onChange }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void }) {
   const Icon = RSVP_ICON[value];

@@ -1,6 +1,17 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { secretVotingLabels } from "@clube-do-jogo/domain";
+import {
+  CLUB_CYCLE_DAYS_RANGE,
+  CLUB_SETTINGS_DEFAULTS,
+  CLUB_TIMEZONE_OPTIONS,
+  CLUB_VOTE_LIMIT_RANGE,
+  canManageClub,
+  clubSettingsChanged,
+  opensSecretVotes,
+  type ClubSettingsForm,
+} from "@clube-do-jogo/domain/club-admin";
+import { readClubSettings, saveClubSettings } from "@clube-do-jogo/data";
 import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
@@ -16,19 +27,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 
-const TIMEZONES = [
-  "America/Fortaleza",
-  "America/Sao_Paulo",
-  "America/Manaus",
-  "America/Rio_Branco",
-  "Europe/Lisbon",
-  "UTC",
-];
-
-const TIMEZONE_OPTIONS = TIMEZONES.map((zone) => ({ value: zone, label: (zone.split("/").pop() || zone).replace("_", " ") }));
-
-type Settings = { votes: number; custom: boolean; days: number; timezone: string; invites: boolean; secret: boolean };
-const DEFAULTS: Settings = { votes: 3, custom: false, days: 30, timezone: "America/Fortaleza", invites: true, secret: false };
+type Settings = ClubSettingsForm;
+const DEFAULTS = CLUB_SETTINGS_DEFAULTS;
 
 export default function ClubSettings() {
   const { club } = useClub();
@@ -45,39 +45,27 @@ export default function ClubSettings() {
   useEffect(() => {
     if (!clubId || isDemo) return;
     let active = true;
-    void createClient()
-      .from("club_settings")
-      .select("*")
-      .eq("club_id", clubId)
-      .single()
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) setLoadFailed(true);
-        if (data && !dirty.current) {
-          const stored: Settings = {
-            votes: data.vote_limit,
-            custom: data.vote_limit_custom,
-            days: data.cycle_days,
-            timezone: data.timezone,
-            invites: data.member_invites,
-            secret: data.secret_voting,
-          };
-          setForm(stored);
-          setSaved(stored);
-        }
-      });
+    void readClubSettings(createClient(), clubId).then(
+      (stored) => {
+        if (!active || dirty.current) return;
+        setForm(stored);
+        setSaved(stored);
+      },
+      () => {
+        if (active) setLoadFailed(true);
+      },
+    );
     return () => {
       active = false;
     };
   }, [clubId, isDemo]);
 
   if (!club) return null;
-  const admin = club.role !== "member";
+  const admin = canManageClub(club.role);
   const ready = saved !== null;
   const shown = ready || loadFailed;
   const locked = !admin || !ready;
-  const valid = form.days >= 7 && form.days <= 90 && form.votes >= 1 && form.votes <= 10;
-  const changed = ready && valid && JSON.stringify(form) !== JSON.stringify(saved);
+  const changed = clubSettingsChanged(form, saved);
   const patch = (next: Partial<Settings>) => {
     dirty.current = true;
     setForm((current) => ({ ...current, ...next }));
@@ -87,18 +75,7 @@ export default function ClubSettings() {
     setBusy(true);
     try {
       if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-      const { error } = await createClient()
-        .from("club_settings")
-        .update({
-          vote_limit: form.votes,
-          vote_limit_custom: form.custom,
-          cycle_days: form.days,
-          timezone: form.timezone,
-          member_invites: form.invites,
-          ...(form.secret !== saved?.secret && { secret_voting: form.secret }),
-        })
-        .eq("club_id", club!.id);
-      if (error) throw new Error("Não foi possível salvar as configurações.");
+      await saveClubSettings(createClient(), club!.id, form, saved);
       dirty.current = false;
       setSaved(form);
       toast.show({ message: "Configurações salvas" });
@@ -151,8 +128,8 @@ export default function ClubSettings() {
           trailing={
             <Stepper
               label="Jogos por pessoa"
-              min={1}
-              max={10}
+              min={CLUB_VOTE_LIMIT_RANGE.min}
+              max={CLUB_VOTE_LIMIT_RANGE.max}
               value={form.votes}
               disabled={locked || !form.custom}
               onChange={(votes) => patch({ votes })}
@@ -168,7 +145,7 @@ export default function ClubSettings() {
               checked={form.secret}
               disabled={locked}
               onCheckedChange={(secret) => {
-                if (!secret && saved?.secret) setAskingOpenVotes(true);
+                if (opensSecretVotes(secret, saved)) setAskingOpenVotes(true);
                 else patch({ secret });
               }}
             />
@@ -182,8 +159,8 @@ export default function ClubSettings() {
           trailing={
             <RowNumber
               label="Duração do ciclo em dias"
-              min={7}
-              max={90}
+              min={CLUB_CYCLE_DAYS_RANGE.min}
+              max={CLUB_CYCLE_DAYS_RANGE.max}
               suffix="dias"
               value={form.days}
               disabled={locked}
@@ -198,7 +175,7 @@ export default function ClubSettings() {
               label="Fuso horário"
               disabled={locked}
               value={form.timezone}
-              options={TIMEZONE_OPTIONS}
+              options={CLUB_TIMEZONE_OPTIONS}
               onValueChange={(timezone) => patch({ timezone })}
             />
           }
