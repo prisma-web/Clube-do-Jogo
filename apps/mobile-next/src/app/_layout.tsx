@@ -12,8 +12,9 @@ import { AppData } from '@/boot/AppData';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { AuthGate } from '@/shell/AuthGate';
 import { NavFloor } from '@/shell/NavFloor';
-import { ErrorBoundary, pageFrame } from '@/shell/PageFrame';
+import { ErrorBoundary, stackPage } from '@/shell/PageFrame';
 import { TabBar } from '@/shell/TabBar';
+import { SectionScope } from '@/shell/ThemeBackdrop';
 import { useColor, useDark, useThemeSync } from '@/theme';
 import { OverlayHost } from '@/ui/overlays';
 
@@ -33,12 +34,14 @@ export default function RootLayout() {
               <AppData>
                 <StatusBar style={dark ? 'light' : 'dark'} />
                 <MotionConfig />
-                <Stack screenLayout={pageFrame} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
-                  <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-                </Stack>
-                <ErrorBoundary fallback={null}>
-                  <TabBar />
-                </ErrorBoundary>
+                <SectionScope>
+                  <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
+                    <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+                  </Stack>
+                  <ErrorBoundary fallback={null}>
+                    <TabBar />
+                  </ErrorBoundary>
+                </SectionScope>
                 <NavFloor />
                 <ErrorBoundary fallback={null}>
                   <RegistroSheet />

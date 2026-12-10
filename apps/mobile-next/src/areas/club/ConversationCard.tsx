@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useThread } from '@clube-do-jogo/client';
-import { conversationPreview, formatRelative, groupThreadMessages, messagePreviewText } from '@clube-do-jogo/domain';
+import { conversationPreview, groupThreadMessages, messagePreviewText } from '@clube-do-jogo/domain';
+import { formatRelative } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';

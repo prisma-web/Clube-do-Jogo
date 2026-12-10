@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { AuthCallbackScreen } from '@/areas/auth/AuthCallbackScreen';
 
 export default function AuthCallbackRoute() {
-  return <Placeholder title="Entrando" />;
+  return <AuthCallbackScreen />;
 }

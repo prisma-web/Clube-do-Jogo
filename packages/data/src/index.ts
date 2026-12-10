@@ -21,6 +21,7 @@ export * from './public-profile';
 export * from './registros';
 export * from './profiles';
 export * from './notification-images';
+export * from './notifications';
 export * from './profile-showcase';
 export * from './rewards';
 export * from './goty';
@@ -81,3 +82,4 @@ export function fetchDiscovery(
 ) {
   return client.readDiscovery({ userId, isDemo, source, search, month });
 }
+export * from './account';

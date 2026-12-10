@@ -6,7 +6,6 @@ import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboar
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useClubMembers, useThread } from '@clube-do-jogo/client';
 import {
-  formatDayHeading,
   messagePreviewText,
   previewText,
   spoilerVisibility,
@@ -17,6 +16,7 @@ import {
   type ThreadMessage,
   type ThreadNotificationLevel,
 } from '@clube-do-jogo/domain';
+import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';

@@ -1,0 +1,104 @@
+{
+  "geist": {
+    "family": "Geist",
+    "weights": [
+      400,
+      500,
+      600,
+      700,
+      800,
+      900
+    ],
+    "files": {
+      "400": "Geist-400.ttf",
+      "500": "Geist-500.ttf",
+      "600": "Geist-600.ttf",
+      "700": "Geist-700.ttf",
+      "800": "Geist-800.ttf",
+      "900": "Geist-900.ttf"
+    },
+    "licence": "OFL-1.1"
+  },
+  "geist-mono": {
+    "family": "Geist Mono",
+    "weights": [
+      400,
+      500,
+      600,
+      700,
+      800,
+      900
+    ],
+    "files": {
+      "400": "GeistMono-400.ttf",
+      "500": "GeistMono-500.ttf",
+      "600": "GeistMono-600.ttf",
+      "700": "GeistMono-700.ttf",
+      "800": "GeistMono-800.ttf",
+      "900": "GeistMono-900.ttf"
+    },
+    "licence": "OFL-1.1"
+  },
+  "nunito": {
+    "family": "Nunito",
+    "weights": [
+      400,
+      500,
+      600,
+      700,
+      800,
+      900
+    ],
+    "files": {
+      "400": "Nunito-400.ttf",
+      "500": "Nunito-500.ttf",
+      "600": "Nunito-600.ttf",
+      "700": "Nunito-700.ttf",
+      "800": "Nunito-800.ttf",
+      "900": "Nunito-900.ttf"
+    },
+    "licence": "OFL-1.1"
+  },
+  "fredoka": {
+    "family": "Fredoka",
+    "weights": [
+      500,
+      600
+    ],
+    "files": {
+      "500": "Fredoka-500.ttf",
+      "600": "Fredoka-600.ttf"
+    },
+    "licence": "OFL-1.1"
+  },
+  "gelasio": {
+    "family": "Gelasio",
+    "weights": [
+      400,
+      500,
+      600,
+      700
+    ],
+    "files": {
+      "400": "Gelasio-400.ttf",
+      "500": "Gelasio-500.ttf",
+      "600": "Gelasio-600.ttf",
+      "700": "Gelasio-700.ttf"
+    },
+    "licence": "OFL-1.1",
+    "replaces": "Georgia"
+  },
+  "domitian": {
+    "family": "Domitian",
+    "weights": [
+      400,
+      700
+    ],
+    "files": {
+      "400": "Domitian-400.ttf",
+      "700": "Domitian-700.ttf"
+    },
+    "licence": "OFL-1.1",
+    "replaces": "Palatino"
+  }
+}

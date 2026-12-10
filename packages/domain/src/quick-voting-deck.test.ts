@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerInRound, QUICK_VOTING_REST_MS, quickVotingOpensOnArrival, quickVotingRound, quickVotingStartHref } from './quick-voting';
+import { answerInRound, QUICK_VOTING_REST_MS, quickVotingOpensOnArrival, quickVotingRound } from './quick-voting';
 import {
   claimQuickDeckOpened,
   initialQuickDeckState,
@@ -352,8 +352,4 @@ test('preload: a preparation is reused for three seconds; a long-hidden page ref
   assert.equal(quickDeckStaleAfterHidden(0, at), false);
   assert.equal(quickDeckStaleAfterHidden(at, at + QUICK_DECK_PRELOAD.staleAfterHiddenMs), false);
   assert.equal(quickDeckStaleAfterHidden(at, at + QUICK_DECK_PRELOAD.staleAfterHiddenMs + 1), true);
-});
-
-test('o atalho da votação rápida abre a aba de votação já pedindo o baralho', () => {
-  assert.equal(quickVotingStartHref('clube-neon'), '/c/clube-neon?aba=votacao&rapida=iniciar');
 });

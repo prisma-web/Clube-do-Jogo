@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { mfaVerifyMessage } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/redirects";
 import { releaseBrowserPush } from "@/lib/push-client";
@@ -11,16 +12,6 @@ import { Select } from "@/components/ui/select";
 import { TextField } from "@/components/ui/text-field";
 
 type Factor = { id: string; friendly_name?: string | null };
-
-function verifyMessage(error: unknown) {
-  const status = (error as { status?: number })?.status;
-  const code = (error as { code?: string })?.code;
-  if (status === 429 || code === "over_request_rate_limit")
-    return "Muitas tentativas. Aguarde um minuto e tente de novo.";
-  if (code === "mfa_verification_failed" || code === "mfa_challenge_expired")
-    return "Código inválido ou expirado. Confira o aplicativo e tente novamente.";
-  return "Não foi possível verificar agora. Tente novamente.";
-}
 
 export default function Verify() {
   const hydrated = useHydrated();
@@ -90,7 +81,7 @@ export default function Verify() {
             );
           } catch (verifyError) {
             setCode("");
-            setError(verifyMessage(verifyError));
+            setError(mfaVerifyMessage(verifyError));
           } finally {
             setBusy(false);
           }

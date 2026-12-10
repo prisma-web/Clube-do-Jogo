@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useClassProgress, useThread } from '@clube-do-jogo/client';
-import { spoilerVisibility, threadDayGroups, formatDayHeading, type ThreadMessage } from '@clube-do-jogo/domain';
+import { spoilerVisibility, threadDayGroups, type ThreadMessage } from '@clube-do-jogo/domain';
+import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Text } from '@/ui/base';

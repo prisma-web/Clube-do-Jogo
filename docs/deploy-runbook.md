@@ -257,6 +257,9 @@ altera `game_logs`.
   - `https://clube-do-jogo-coral.vercel.app/auth/callback**`
   - `https://clube-do-jogo-coral.vercel.app/auth/confirm**`
   - para previews da Vercel, `https://*-<time>.vercel.app/auth/**`.
+  - o app (OAuth volta para ele, não para o site): `clubedojogo://auth/callback**` e, para o build
+    de teste do app novo, `clubedojogo-next://auth/callback**`. Sem elas o Supabase manda o retorno do
+    OAuth para o Site URL e o app mostra "Link aberto em outro navegador".
 
 **Authentication → Sign In / Providers → Email**
 - [ ] "Confirm email" **ligado** só depois do SMTP próprio abaixo. Sem SMTP, o Supabase só entrega
@@ -567,6 +570,10 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 
 - [ ] Configure o EAS com `EXPO_PUBLIC_SUPABASE_URL` e `EXPO_PUBLIC_SUPABASE_ANON_KEY` de produção e
       o deep link do domínio. Veja `docs/mobile-release.md`.
+- [ ] Se o captcha estiver ligado no Supabase (passo 4), configure também `EXPO_PUBLIC_TURNSTILE_SITE_KEY` com a
+      mesma site key de `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. Sem ela o app não mostra o captcha e o Supabase recusa
+      entrar e criar conta pelo app. Inclua o domínio do site nos hostnames da chave no Turnstile: o app carrega o
+      widget com o site como origem.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
 - [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,
       `explorar-catalogo-proprio` e `perfil-para-mostrar` só aparecem no site e no app quando sai um

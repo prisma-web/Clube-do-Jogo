@@ -7,6 +7,7 @@ import {
   type AccountPreferences,
   type AccountPreferencesChange,
 } from "@clube-do-jogo/data";
+import { ACCOUNT_MESSAGES } from "@clube-do-jogo/domain";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-provider";
 import { Notice } from "@/components/ui/form";
@@ -46,7 +47,7 @@ export function useAccountPreferences() {
       await saveAccountPreferences(createClient(), user.id, change);
     } catch {
       setSaved(previous);
-      toast.show({ message: "Não foi possível salvar a preferência.", tone: "error" });
+      toast.show({ message: ACCOUNT_MESSAGES.preferencesSaveFailed, tone: "error" });
       return false;
     }
     if (message) toast.show({ message });
@@ -70,7 +71,7 @@ export function PreferencesFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <Notice
       tone="error"
-      title="Não foi possível carregar suas preferências"
+      title={ACCOUNT_MESSAGES.preferencesLoadFailed}
       action={
         <button type="button" className="hit shrink-0 text-subhead font-medium text-accent-text" onClick={onRetry}>
           Tentar de novo

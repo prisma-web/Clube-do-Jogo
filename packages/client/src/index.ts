@@ -7,3 +7,6 @@ export * from './rewards';
 export * from './club';
 export * from './votes';
 export * from './threads';
+export * from './account';
+export * from './home';
+export * from './notifications';

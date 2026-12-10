@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gameCoverUrl, usableImageUrl } from './game-cover';
+import { absoluteImageUrl, gameCoverUrl, usableImageUrl } from './game-cover';
 
 test('a stored cover is displayed exactly as stored', () => {
   assert.equal(
@@ -19,4 +19,13 @@ test('a game without art falls back to the placeholder cover', () => {
 test('the first usable screenshot skips blanks and the placeholder image', () => {
   assert.equal(usableImageUrl('/game-placeholder.svg'), null);
   assert.equal(usableImageUrl(' https://cdn/c.jpg'), 'https://cdn/c.jpg');
+});
+
+test('an app resolves a cover stored as a site path against the site address', () => {
+  assert.equal(absoluteImageUrl('/api/local-catalog/7/cover?v=2', 'https://clube.example/'), 'https://clube.example/api/local-catalog/7/cover?v=2');
+  assert.equal(absoluteImageUrl('/api/local-catalog/7/cover', null), null);
+  assert.equal(absoluteImageUrl('//cdn.example/c.jpg', null), 'https://cdn.example/c.jpg');
+  assert.equal(absoluteImageUrl('https://cdn.example/c.jpg', null), 'https://cdn.example/c.jpg');
+  assert.equal(absoluteImageUrl('/game-placeholder.svg', 'https://clube.example'), null);
+  assert.equal(absoluteImageUrl('  ', 'https://clube.example'), null);
 });

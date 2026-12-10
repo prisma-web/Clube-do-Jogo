@@ -59,13 +59,6 @@ export function quickVoteLean(choice: VoteChoice, dx: number, dy: number): numbe
   return 0;
 }
 
-export const QUICK_VOTING_PARAM = 'rapida';
-export const QUICK_VOTING_START = 'iniciar';
-
-export function quickVotingStartHref(slug: string): string {
-  return `${clubTabHref(slug, 'votacao')}&${QUICK_VOTING_PARAM}=${QUICK_VOTING_START}`;
-}
-
 export const QUICK_VOTING_REST_MS = 6 * 60 * 60 * 1000;
 
 export function quickVotingClosedKey(userId: string, clubId: string): string {

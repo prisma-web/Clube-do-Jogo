@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Zap } from "lucide-react";
-import { pendingVotesCall, pendingVotesMessage, quickVotingStartHref, votingProgressLabels, type PendingClubVotes } from "@clube-do-jogo/domain";
+import { pendingVotesCall, pendingVotesMessage, quickVotingHref, votingProgressLabels, type PendingClubVotes } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -23,7 +23,7 @@ export function PendingVotesCard() {
       {clubs.map((club) => (
         <Link
           key={club.clubId}
-          href={quickVotingStartHref(club.clubSlug)}
+          href={quickVotingHref(club.clubSlug)}
           onPointerDown={() => void preloadDeckChrome()}
           aria-label={`${pendingVotesMessage(club.pending)} em ${club.clubName}. ${votingProgressLabels.quickVoting}`}
           className="flex items-center gap-3 py-2.5 pl-3 pr-3 transition-colors hover:bg-fill-4"

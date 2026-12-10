@@ -89,7 +89,7 @@ function GameSkeleton() {
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   return (
-    <View accessibilityLabel="Carregando o jogo" className="flex-1 bg-bg">
+    <View accessibilityLabel="Carregando o jogo" className="flex-1">
       <View style={{ height: Math.min((width * 9) / 16, height * 0.44) + top }} className="bg-fill-3 opacity-60" />
       <View className="-mt-16 flex-row items-end gap-4 px-4">
         <Skeleton className="aspect-[2/3] w-[6.5rem] rounded-card" />
@@ -126,7 +126,7 @@ export function GamePage({ id }: { id: string }) {
 
   if (!game && gameQuery.error)
     return (
-      <View className="flex-1 justify-center bg-bg">
+      <View className="flex-1 justify-center">
         <EmptyState
           icon="cloud-off"
           title="Não foi possível carregar o jogo"
@@ -140,7 +140,7 @@ export function GamePage({ id }: { id: string }) {
   if (game === undefined || !mineReady) return <GameSkeleton />;
   if (!game)
     return (
-      <View className="flex-1 justify-center bg-bg">
+      <View className="flex-1 justify-center">
         <EmptyState icon="gamepad-2" title="Jogo não encontrado" />
       </View>
     );
@@ -153,7 +153,7 @@ export function GamePage({ id }: { id: string }) {
   const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || platforms.length);
   const latest = mine && (latestRegistro(mine.registros) ?? mine.registros[0]);
   return (
-    <ScrollView className="flex-1 bg-bg" contentContainerStyle={{ paddingBottom: room }}>
+    <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: room }}>
       <Hero game={game} onShare={() => void share()} />
       <View className="px-4">
         <View className="-mt-16 flex-row items-end gap-4">

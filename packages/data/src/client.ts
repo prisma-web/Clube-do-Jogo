@@ -50,12 +50,13 @@ import type {
   VoteParticipation,
   VotePrivacy,
   VoteReason,
+  ClubMeetingSummary,
   VoteRankingChange,
   VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, readActiveMemberIds, readClubPicture, type ClubPicture, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, readClubMeetings, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { readComments } from './comments';
 import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
@@ -911,6 +912,16 @@ export class DataClient {
   subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
     if (!this.supabase || !this.clubId) return () => {};
     return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
+  }
+
+  async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
+    if (isDemo) return [];
+    return readMyClubCards(this.client('ler cartões dos clubes'));
+  }
+
+  async readMeetings(isDemo: boolean): Promise<ClubMeetingSummary[]> {
+    if (isDemo) return [];
+    return readClubMeetings(this.client('ler encontros'), this.requireClub('ler encontros'));
   }
 
   async setSecretVoting(enabled: boolean): Promise<void> {

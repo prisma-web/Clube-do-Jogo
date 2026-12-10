@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
-import type { ClubArtSource, GameProgress, MonthClosing, PendingClubVotes, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
+import type { ClubArtSource, GameProgress, MonthClosing, RankingItem, VoteParticipation, VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession } from './session';
 
@@ -51,15 +51,6 @@ export function useVoteParticipation(enabled = true) {
     queryKey: keys.voteParticipation(session),
     enabled: enabled && signedIn(session),
     queryFn: () => session.dataClient.readVoteParticipation(session.isDemo),
-  });
-}
-
-export function usePendingVotes() {
-  const session = useClientSession();
-  return useQuery<PendingClubVotes[], Error>({
-    queryKey: keys.pendingVotes(session),
-    enabled: signedIn(session),
-    queryFn: () => session.dataClient.readPendingVotes(session.isDemo),
   });
 }
 

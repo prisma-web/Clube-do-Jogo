@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { HomePage } from '@/areas/home/HomePage';
 
 export default function InicioRoute() {
-  return <Placeholder title="Início" back={false} />;
+  return <HomePage />;
 }

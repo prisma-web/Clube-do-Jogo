@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { LegalScreen } from '@/areas/auth/LegalScreen';
 
 export default function LegalPageRoute() {
-  return <Placeholder title="Termos" />;
+  const { page } = useLocalSearchParams<{ page: string }>();
+  return <LegalScreen key={page} page={page} />;
 }

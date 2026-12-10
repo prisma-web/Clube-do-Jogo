@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { NotificationsPage } from '@/areas/home/NotificationsPage';
 
 export default function AtividadeRoute() {
-  return <Placeholder title="Notificações" />;
+  return <NotificationsPage />;
 }

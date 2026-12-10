@@ -14,6 +14,13 @@ export function clubTabHref(slug: string, tab: ClubTab) {
   return tab === 'agora' ? clubHomeHref(slug) : `${clubHomeHref(slug)}?aba=${tab}`;
 }
 
+export const QUICK_VOTING_PARAM = 'rapida';
+export const QUICK_VOTING_START = 'iniciar';
+
+export function quickVotingHref(slug: string) {
+  return `${clubTabHref(slug, 'votacao')}&${QUICK_VOTING_PARAM}=${QUICK_VOTING_START}`;
+}
+
 export function isClubTab(value: string | null | undefined): value is ClubTab {
   return CLUB_TABS.includes(value as ClubTab);
 }

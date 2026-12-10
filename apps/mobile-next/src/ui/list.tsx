@@ -1,16 +1,54 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type TextStyle } from 'react-native';
+import { REM, useRadius } from '@/theme';
+import { cssPixels, emPixels, fontFamily, useFill, useThemeTokens } from '@/theme/surfaces';
 import { Icon, Press, Text } from './base';
 import type { MenuItems } from './overlayStore';
+import { Surface } from './paint';
+import { useInSheet } from './sheet';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <View className={`overflow-hidden rounded-card bg-surface-card ${className}`}>{children}</View>;
+  const token = useThemeTokens();
+  const fill = useFill('surface-card');
+  const radius = useRadius('card');
+  const painted = fill && typeof fill !== 'string';
+  return (
+    <Surface
+      fill={painted ? fill : undefined}
+      shadow={token('main-card-shadow') ?? token('card-shadow')}
+      border={token('main-card-border')}
+      radius={radius}
+      className={`overflow-hidden rounded-card ${painted ? '' : 'bg-surface-card'} ${className}`}
+    >
+      {children}
+    </Surface>
+  );
 }
 
-export function ListTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+const SUBHEAD = 0.875 * REM;
+const CASES: Record<string, TextStyle['textTransform']> = { uppercase: 'uppercase', lowercase: 'lowercase', none: 'none' };
+
+function useListTitleStyle(): TextStyle {
+  const token = useThemeTokens();
+  const size = cssPixels(token('list-title-size')) ?? SUBHEAD;
+  const weight = token('list-title-weight');
+  const style: TextStyle = {
+    color: token('list-title-color'),
+    fontFamily: fontFamily(token('list-title-font')),
+    fontSize: size,
+    fontWeight: weight === '600' || weight === '700' ? weight : undefined,
+    letterSpacing: emPixels(token('list-title-tracking'), size),
+    textTransform: CASES[token('list-title-case') ?? ''],
+    fontVariant: token('list-title-variant') === 'small-caps' ? ['small-caps'] : undefined,
+  };
+  return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined));
+}
+
+export function ListTitle({ children, aside, flush }: { children: ReactNode; aside?: ReactNode; flush?: boolean }) {
+  const style = useListTitleStyle();
   return (
-    <View className="mb-1.5 min-h-6 flex-row items-end justify-between gap-3 px-4">
-      <Text accessibilityRole="header" className="text-subhead font-semibold text-label-2">
+    <View className={`mb-1.5 min-h-6 flex-row items-end justify-between gap-3 ${flush ? 'pr-4' : 'px-4'}`}>
+      <Text accessibilityRole="header" className="text-subhead font-semibold text-label-2" style={style}>
         {children}
       </Text>
       {aside}
@@ -18,20 +56,28 @@ export function ListTitle({ children, aside }: { children: ReactNode; aside?: Re
   );
 }
 
+function separated(rows: ReturnType<typeof Children.toArray>) {
+  return rows.map((row, i) => (
+    <Fragment key={isValidElement(row) ? (row.key ?? i) : i}>
+      {i > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
+      {row}
+    </Fragment>
+  ));
+}
+
 export function ListSection({ title, aside, footer, children, bleed, className = '' }: { title?: string; aside?: ReactNode; footer?: ReactNode; children: ReactNode; bleed?: boolean; className?: string }) {
   const rows = Children.toArray(children).filter(isValidElement);
+  const inSheet = useInSheet();
+  const flat = bleed ?? inSheet;
   return (
     <View className={`min-w-0 ${className}`}>
-      {title || aside ? <ListTitle aside={aside}>{title}</ListTitle> : null}
-      <View className={bleed ? 'border-y-hairline border-separator' : 'overflow-hidden rounded-card bg-surface-card'}>
-        {rows.map((row, i) => (
-          <Fragment key={row.key ?? i}>
-            {i > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
-            {row}
-          </Fragment>
-        ))}
-      </View>
-      {footer ? <Text className="mt-1.5 px-4 text-footnote text-label-3">{footer}</Text> : null}
+      {title || aside ? <ListTitle aside={aside} flush={inSheet}>{title}</ListTitle> : null}
+      {flat ? (
+        <View className={`border-y-hairline border-separator ${inSheet ? '-mx-4' : ''}`}>{separated(rows)}</View>
+      ) : (
+        <Card>{separated(rows)}</Card>
+      )}
+      {footer ? <Text className={`mt-1.5 text-footnote text-label-3 ${inSheet ? 'pr-4' : 'px-4'}`}>{footer}</Text> : null}
     </View>
   );
 }
