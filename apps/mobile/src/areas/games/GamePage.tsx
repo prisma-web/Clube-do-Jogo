@@ -8,7 +8,7 @@ import { go, goBack } from '@/lib/nav';
 import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { ListSection, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
@@ -83,6 +83,11 @@ export function GamePage({ id }: { id: string }) {
 
   const refresh = () => Promise.allSettled([gameQuery.refetch(), mineQuery.refetch(), followedQuery.refetch(), relationsQuery.refetch()]);
 
+  const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
+  const mineReady = !signedIn || (mine !== undefined && (followedQuery.data !== undefined || !!followedQuery.error || isDemo));
+  const loading = (game === undefined && !gameQuery.error) || (game !== undefined && !mineReady);
+  const holding = useDelayedFlag(loading);
+
   if (!game && gameQuery.error)
     return (
       <Centered>
@@ -94,9 +99,12 @@ export function GamePage({ id }: { id: string }) {
         />
       </Centered>
     );
-  const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
-  const mineReady = !signedIn || (mine !== undefined && (followedQuery.data !== undefined || !!followedQuery.error || isDemo));
-  if (game === undefined || !mineReady) return <GameSkeleton />;
+  if (loading || holding)
+    return (
+      <SkeletonHold shown={holding}>
+        <GameSkeleton />
+      </SkeletonHold>
+    );
   if (!game)
     return (
       <Centered>
