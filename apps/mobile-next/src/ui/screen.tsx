@@ -48,7 +48,7 @@ function Scallop() {
   const { width: tile, height, radius, lift } = SCALLOP;
   const offset = (((width - tile) / 2) % tile + tile) % tile;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: '100%', left: 0, right: 0, height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View pointerEvents="none" style={{ position: 'absolute', bottom: -height, left: 0, right: 0, height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width ? (
         <Svg width={width} height={height}>
           <Defs>
