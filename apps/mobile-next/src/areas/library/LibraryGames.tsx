@@ -21,6 +21,7 @@ import {
   type ShelfOrder,
 } from '@clube-do-jogo/domain';
 import { platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
+import { PlatformsSheet } from '@/areas/account/consoles';
 import { useApp } from '@/boot/app-provider';
 import { GameCollection, GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
@@ -30,8 +31,10 @@ import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Chip, ChipRow } from '@/ui/controls';
 import { EmptyState, Skeleton } from '@/ui/feedback';
+import { ListRow, ListSection } from '@/ui/list';
 import { SearchField } from '@/ui/fields';
 import { Stars } from '@/ui/rating';
+import { RowSelect } from '@/ui/select';
 import { TopBar } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { GamePicker } from './GamePicker';
@@ -66,21 +69,23 @@ function shelfEntry({ game, rating }: LibraryEntry<DiaryGame>): GameEntry {
   return { game: toRegistroGame(game), aside: <Stars rating={rating} size="sm" /> };
 }
 
-function ChoiceRow<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly { value: T; label: string }[]; onChange: (value: T | null) => void }) {
+function FilterRow<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly { value: T; label: string }[]; onChange: (value: T | null) => void }) {
   return (
-    <View>
-      <Text className="mb-1.5 px-4 text-subhead font-semibold text-label-2">{label}</Text>
-      <ChipRow label={label}>
-        <Chip role="radio" label="Todos" selected={value === null} onPress={() => onChange(null)} />
-        {options.map((option) => (
-          <Chip key={String(option.value)} role="radio" label={option.label} selected={value === option.value} onPress={() => onChange(option.value)} />
-        ))}
-      </ChipRow>
-    </View>
+    <ListRow
+      title={label}
+      trailing={
+        <RowSelect
+          label={label}
+          value={value === null ? '' : String(value)}
+          onValueChange={(next) => onChange(options.find((option) => String(option.value) === next)?.value ?? null)}
+          options={[{ value: '', label: 'Todos' }, ...options.map((option) => ({ value: String(option.value), label: option.label }))]}
+        />
+      }
+    />
   );
 }
 
-function FilterSheet({ open, onClose, entries, filters, onChange, onClear }: { open: boolean; onClose: () => void; entries: readonly LibraryEntry<DiaryGame>[]; filters: ShelfFilters; onChange: (patch: Partial<ShelfFilters>) => void; onClear: () => void }) {
+function FilterSheet({ open, onClose, entries, filters, onChange, onClear, onEditConsoles }: { open: boolean; onClose: () => void; entries: readonly LibraryEntry<DiaryGame>[]; filters: ShelfFilters; onChange: (patch: Partial<ShelfFilters>) => void; onClear: () => void; onEditConsoles: () => void }) {
   const mine = useMyPlatforms();
   const [scale] = useRatingScale();
   const facets = useMemo(() => shelfFacets(entries), [entries]);
@@ -95,16 +100,21 @@ function FilterSheet({ open, onClose, entries, filters, onChange, onClear }: { o
   }, [facets, mine.data]);
   return (
     <Sheet open={open} onClose={onClose} title="Filtros" trailing={<Button variant="plain" size="sm" title="Limpar" disabled={!activeShelfFilters(filters)} onPress={onClear} />}>
-      <View className="gap-5 pb-2">
-        <ChoiceRow label="Console" value={filters.platformId} options={consoles} onChange={(platformId) => onChange({ platformId })} />
-        <ChoiceRow label="Gênero" value={filters.genre} options={facets.genres.map((genre) => ({ value: genre, label: genre }))} onChange={(genre) => onChange({ genre })} />
-        <ChoiceRow label="Ano" value={filters.year} options={facets.years.map((year) => ({ value: year, label: String(year) }))} onChange={(year) => onChange({ year })} />
-        <ChoiceRow
-          label="Nota mínima"
-          value={filters.minRating}
-          options={SHELF_MIN_RATINGS.map((rating) => ({ value: rating, label: scale === 5 ? `${formatRating(rating, scale)} ★` : formatRating(rating, scale) }))}
-          onChange={(minRating) => onChange({ minRating })}
-        />
+      <View className="gap-6 pb-2">
+        <ListSection>
+          <FilterRow label="Console" value={filters.platformId} options={consoles} onChange={(platformId) => onChange({ platformId })} />
+          <ListRow title="Editar meus consoles" chevron onPress={onEditConsoles} />
+        </ListSection>
+        <ListSection>
+          <FilterRow label="Gênero" value={filters.genre} options={facets.genres.map((genre) => ({ value: genre, label: genre }))} onChange={(genre) => onChange({ genre })} />
+          <FilterRow label="Ano" value={filters.year} options={facets.years.map((year) => ({ value: year, label: String(year) }))} onChange={(year) => onChange({ year })} />
+          <FilterRow
+            label="Nota mínima"
+            value={filters.minRating}
+            options={SHELF_MIN_RATINGS.map((rating) => ({ value: rating, label: scale === 5 ? `${formatRating(rating, scale)} ★` : formatRating(rating, scale) }))}
+            onChange={(minRating) => onChange({ minRating })}
+          />
+        </ListSection>
       </View>
     </Sheet>
   );
@@ -133,6 +143,7 @@ export function LibraryGames() {
   const pager = useRef<PagerView>(null);
   const [filters, setFilters] = useState<ShelfFilters>(() => initialFilters(params));
   const [filtering, setFiltering] = useState(false);
+  const [consolesOpen, setConsolesOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const section = sectionOf(filters);
@@ -221,7 +232,19 @@ export function LibraryGames() {
         {SECTIONS.map(page)}
       </PagerView>
 
-      <FilterSheet open={filtering} onClose={() => setFiltering(false)} entries={everything} filters={filters} onChange={patch} onClear={() => patch({ platformId: null, genre: null, year: null, minRating: null })} />
+      <FilterSheet
+        open={filtering}
+        onClose={() => setFiltering(false)}
+        entries={everything}
+        filters={filters}
+        onChange={patch}
+        onClear={() => patch({ platformId: null, genre: null, year: null, minRating: null })}
+        onEditConsoles={() => {
+          setFiltering(false);
+          setConsolesOpen(true);
+        }}
+      />
+      <PlatformsSheet open={consolesOpen} onClose={() => setConsolesOpen(false)} />
       <OrganizeFavorites open={organizing} onClose={() => setOrganizing(false)} />
       <Sheet open={adding} onClose={() => setAdding(false)} title={addTitle} size="full">
         <GamePicker

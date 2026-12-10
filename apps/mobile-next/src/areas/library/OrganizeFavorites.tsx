@@ -8,8 +8,9 @@ import { toRegistroGame } from '@/components/registro-store';
 import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { ListSkeleton } from '@/ui/feedback';
-import { Card } from '@/ui/list';
+import { ScreenScroll } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
+import { Sortable, SortableGrip } from '@/ui/sortable';
 import { GamePicker } from './GamePicker';
 
 const signature = (entries: readonly FavoriteEntry[]) => entries.map((entry) => `${entry.game.id}:${entry.hidden}`).join('|');
@@ -34,24 +35,30 @@ function Editor({ entries, picking, setPicking, draft, setDraft }: { entries: Fa
       <Text className="px-1 text-subhead text-label-2">{entries.length || draft.length ? 'Todos aparecem no seu perfil. Toque no olho para esconder um jogo.' : 'Os jogos que você favoritar aparecem no seu perfil.'}</Text>
       <Button variant="tinted" block icon="plus" title="Adicionar favorito" onPress={() => setPicking(true)} />
       {draft.length > 0 ? (
-        <Card>
-          {draft.map((entry, index) => (
-            <View key={entry.game.id}>
-              {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
-              <View className="min-h-[67px] flex-row items-center gap-3 py-1.5 pl-4 pr-1">
-                <View className="min-w-0 flex-1 flex-row items-center gap-3" style={{ opacity: entry.hidden ? 0.45 : 1 }}>
-                  <GameRowBody game={toRegistroGame(entry.game)} aside={entry.hidden ? <Text className="text-footnote text-label-2">Escondido</Text> : null} />
+        <ScreenScroll value={null}>
+          <Sortable
+            items={draft.map((entry) => entry.game.id)}
+            onOrderChange={(order) => setDraft((list) => order.flatMap((id) => list.find((entry) => entry.game.id === id) ?? []))}
+            renderItem={(id) => {
+              const entry = draft.find((item) => item.game.id === id);
+              if (!entry) return <View />;
+              return (
+                <View className="min-h-[67px] flex-row items-center gap-3 py-1.5 pl-4 pr-4">
+                  <View className="min-w-0 flex-1 flex-row items-center gap-3" style={{ opacity: entry.hidden ? 0.45 : 1 }}>
+                    <GameRowBody game={toRegistroGame(entry.game)} meta={entry.hidden ? 'Escondido' : undefined} />
+                  </View>
+                  <IconButton
+                    icon={entry.hidden ? 'eye-off' : 'eye'}
+                    variant="plain"
+                    label={entry.hidden ? 'Mostrar no perfil' : 'Esconder do perfil'}
+                    onPress={() => setDraft((list) => list.map((item) => (item.game.id === id ? { ...item, hidden: !item.hidden } : item)))}
+                  />
+                  <SortableGrip label={`Mover ${entry.game.title}`} />
                 </View>
-                <IconButton
-                  icon={entry.hidden ? 'eye-off' : 'eye'}
-                  variant="plain"
-                  label={entry.hidden ? 'Mostrar no perfil' : 'Esconder do perfil'}
-                  onPress={() => setDraft((list) => list.map((item) => (item.game.id === entry.game.id ? { ...item, hidden: !item.hidden } : item)))}
-                />
-              </View>
-            </View>
-          ))}
-        </Card>
+              );
+            }}
+          />
+        </ScreenScroll>
       ) : null}
     </View>
   );

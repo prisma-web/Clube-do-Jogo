@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Share, View } from 'react-native';
+import { AccessibilityInfo, Share, View } from 'react-native';
 import { useListActions, useListDetail } from '@clube-do-jogo/client';
 import type { ListDetail, ListEntry } from '@clube-do-jogo/data';
 import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel, listPath } from '@clube-do-jogo/domain';
@@ -17,6 +17,7 @@ import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
+import { Sortable, SortableGrip } from '@/ui/sortable';
 import { FollowButton } from './FollowButton';
 import { GamePicker } from './GamePicker';
 import { ListEditorSheet, RankedTag, VisibilityTag } from './list-parts';
@@ -67,19 +68,24 @@ function NoteSheet({ entry, onClose, onSave }: { entry: ListEntry | null; onClos
   );
 }
 
-function EditRows({ detail, onRemove }: { detail: ListDetail; onRemove: (entry: ListEntry) => void }) {
+function EditRows({ detail, onRemove, onReorder }: { detail: ListDetail; onRemove: (entry: ListEntry) => void; onReorder: (next: ListEntry[]) => void }) {
+  const byId = new Map(detail.items.map((entry) => [entry.game.id, entry]));
   return (
-    <Card>
-      {detail.items.map((entry, index) => (
-        <View key={entry.game.id}>
-          {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
-          <View className="min-h-[67px] flex-row items-center gap-3 py-1.5 pl-4 pr-1">
+    <Sortable
+      items={detail.items.map((entry) => entry.game.id)}
+      onOrderChange={(order) => onReorder(order.flatMap((id) => byId.get(id) ?? []))}
+      renderItem={(id, index) => {
+        const entry = byId.get(id);
+        if (!entry) return <View />;
+        return (
+          <View className="min-h-[67px] flex-row items-center gap-3 py-1.5 pl-4 pr-4">
             <GameRowBody game={toRegistroGame(entry.game)} note={entry.note} rank={detail.list.ranked ? index + 1 : undefined} />
             <IconButton icon="x" variant="plain" label={`Remover ${entry.game.title} da lista`} onPress={() => onRemove(entry)} />
+            <SortableGrip label={`Mover ${entry.game.title}`} />
           </View>
-        </View>
-      ))}
-    </Card>
+        );
+      }}
+    />
   );
 }
 
@@ -163,7 +169,16 @@ function Detail({ detail }: { detail: ListDetail }) {
           ) : own ? (
             <>
               <Button variant="tinted" icon="plus" title={listLabels.addGame} onPress={() => setAdding(true)} />
-              {items.length > 0 ? <Button variant="gray" title={listLabels.reorder} onPress={() => setOrdering(true)} /> : null}
+              {items.length > 0 ? (
+                <Button
+                  variant="gray"
+                  title={listLabels.reorder}
+                  onPress={() => {
+                    setOrdering(true);
+                    AccessibilityInfo.announceForAccessibility(listLabels.reorderHint);
+                  }}
+                />
+              ) : null}
             </>
           ) : (
             <>
@@ -177,7 +192,7 @@ function Detail({ detail }: { detail: ListDetail }) {
 
       {items.length > 0 ? (
         editMode ? (
-          <EditRows detail={detail} onRemove={(entry) => void actions.removeListItem(list, entry)} />
+          <EditRows detail={detail} onRemove={(entry) => void actions.removeListItem(list, entry)} onReorder={(next) => void actions.setListOrder(list, next, items)} />
         ) : (
           <GameCollection entries={entries} signedIn={!!userId} />
         )
