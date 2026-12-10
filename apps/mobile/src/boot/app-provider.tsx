@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppStateStatus } from 'react-native';
-import { onlineManager, focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, focusManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -16,6 +16,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
+import { createQueryClient, persistedCacheKey, persistQueries } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   bindSupabaseAppState,
@@ -30,6 +31,7 @@ import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSna
 import { clearPushSession, preparePushSignOut } from '@/state/push-session';
 import { publishIdentity } from '@/state/identity-scope';
 import { authMessage } from '@/state/auth-messages';
+import { queryCacheBuster, queryCacheStorage } from './query-storage';
 import { activeClubStorageKey, demoClubSelection, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
 
 export interface MfaChallenge {
@@ -104,15 +106,14 @@ function initialState(): SessionState {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  const [queryClient] = useState(() => new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: 1,
-        staleTime: 30_000,
-        refetchOnReconnect: true,
-      },
-    },
-  }));
+  const [queryClient] = useState(createQueryClient);
+  const persistence = useRef<{ stop: () => void } | null>(null);
+  const dropQueries = useCallback(() => {
+    persistence.current?.stop();
+    persistence.current = null;
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
   const dataClients = useRef(new Map<string, DataClient>());
   const dataClientFor = useCallback((clubId: string | null): DataClient => {
     const key = clubId || '';
@@ -164,6 +165,16 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, [state.userId, state.isDemo, sessionEpoch]);
 
   useEffect(() => {
+    if (state.isDemo || !state.userId) return undefined;
+    const started = persistQueries({ queryClient, storage: queryCacheStorage, scope: { userId: state.userId, isDemo: false, sessionEpoch }, buster: queryCacheBuster });
+    persistence.current = started;
+    return () => {
+      started.stop();
+      if (persistence.current === started) persistence.current = null;
+    };
+  }, [queryClient, state.userId, state.isDemo, sessionEpoch]);
+
+  useEffect(() => {
     focusManager.setEventListener(handleFocus => {
       const subscription = AppState.addEventListener('change', (status: AppStateStatus) => {
         handleFocus(status === 'active');
@@ -201,8 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (!mounted || request !== hydrateRequest) return;
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
-      void queryClient.cancelQueries();
-      queryClient.clear();
+      dropQueries();
       const nextEpoch = sessionEpochRef.current + 1;
       sessionEpochRef.current = nextEpoch;
       setSessionEpoch(nextEpoch);
@@ -289,7 +299,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       recheckRef.current = () => undefined;
       stopRefresh();
     };
-  }, [loadClubSession, queryClient, supabase]);
+  }, [dropQueries, loadClubSession, supabase]);
 
   const setSelectedMonth = useCallback((month: string) => {
     if (!stateRef.current.months.includes(month)) return;
@@ -298,12 +308,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, []);
 
   const bumpSessionEpoch = useCallback(() => {
-    void queryClient.cancelQueries();
-    queryClient.clear();
+    dropQueries();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
-  }, [queryClient]);
+  }, [dropQueries]);
 
   const selectClub = useCallback(async (clubId: string) => {
     const current = stateRef.current;
@@ -321,14 +330,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
-    void queryClient.cancelQueries();
-    queryClient.clear();
+    dropQueries();
     dataClientFor(demoClubSelection().clubId).resetDemo();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
     setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth }));
-  }, [dataClientFor, queryClient]);
+  }, [dataClientFor, dropQueries]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error('Configure o Supabase para entrar com uma conta.');
@@ -363,6 +371,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       resetSessionBoundary();
       return;
     }
+    const leaving = stateRef.current.userId;
+    if (leaving) queryCacheStorage.removeItem(persistedCacheKey(leaving));
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
     if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
@@ -384,8 +394,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const cycleState = await dataClient.readCycles(true);
     const profile = await dataClient.readProfile('demo-user', true);
     generationRef.current += 1;
-    void queryClient.cancelQueries();
-    queryClient.clear();
+    dropQueries();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
@@ -404,7 +413,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       ...demo,
       clubRole: 'admin',
     });
-  }, [dataClientFor, queryClient]);
+  }, [dataClientFor, dropQueries]);
 
   const refresh = useCallback(async (options?: { selectedMonth?: string }) => {
     if (stateRef.current.isDemo) {
