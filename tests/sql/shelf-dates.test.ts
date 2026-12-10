@@ -5,7 +5,7 @@ import { connect, helpers, setup, teardown, world } from './phase2-helpers';
 
 const w = world(9801);
 const db = connect();
-const { as, asRoot, asService, call, resetLimits, rows, step } = helpers(db, w);
+const { as, asRoot, call, resetLimits, rows, step } = helpers(db, w);
 const [OLD, WANTED, CHANGED] = w.GAMES;
 const DEPLOY = '2 hours';
 
@@ -33,16 +33,12 @@ async function shelvesFromTheFirstMigration() {
 
 step('shelves filled by the 2.0 migration get their own dates back and stop looking like news', async () => {
   await shelvesFromTheFirstMigration();
-  const trending = async () => {
-    await asService();
-    const found = (await call<Array<{ game_id: string; people: number }>>('trending_signals(30, 7)'))
-      .filter((item) => item.people > 0 && w.GAMES.includes(item.game_id)).map((item) => item.game_id).sort();
-    await asRoot();
-    return found;
-  };
-  assert.deepEqual(await trending(), [OLD, WANTED, CHANGED].sort(), 'before: years-old shelves count as this month');
+  const recentShelves = async () =>
+    (await rows<{ game_id: string }>("SELECT DISTINCT game_id FROM game_statuses WHERE updated_at > now() - interval '30 days' AND game_id = ANY ($1) ORDER BY game_id", [w.GAMES]))
+      .map((item) => item.game_id);
+  assert.deepEqual(await recentShelves(), [OLD, WANTED, CHANGED].sort(), 'before: years-old shelves count as this month');
   await repair();
-  assert.deepEqual(await trending(), [CHANGED], 'after: only what changed since');
+  assert.deepEqual(await recentShelves(), [CHANGED], 'after: only what changed since');
   const dates = await rows<{ game_id: string; day: string }>(
     "SELECT game_id, to_char(updated_at, 'YYYY-MM-DD') AS day FROM game_statuses WHERE user_id = $1 AND game_id <> $2 ORDER BY day", [w.U.C, CHANGED]);
   assert.deepEqual(dates, [{ game_id: OLD, day: '2025-03-01' }, { game_id: WANTED, day: '2025-06-01' }]);

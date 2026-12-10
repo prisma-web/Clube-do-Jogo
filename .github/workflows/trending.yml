@@ -23,8 +23,8 @@ jobs:
           TRENDING_URL: https://clubedojogo.prismasoft.net/api/explore/trending
         run: |
           if [ -z "$CRON_SECRET" ]; then
-            echo "::warning::CRON_SECRET is not set in the Production environment; skipping."
-            exit 0
+            echo "::error::CRON_SECRET is not set in the Production environment; Em alta was not refreshed."
+            exit 1
           fi
           status=$(curl --silent --show-error --max-time 150 \
             --request POST \

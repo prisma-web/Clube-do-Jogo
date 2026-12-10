@@ -1,103 +1,154 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before } from 'node:test';
 import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
 
 const w = world(9611);
 const db = connect();
-const { as, asRoot, asService, call, failure, rows, step } = helpers(db, w);
-const [G0, G1, G2, G3] = w.GAMES;
+const { as, asRoot, asService, call, failure, resetLimits, rows, step } = helpers(db, w);
+const [G0] = w.GAMES;
+const PRIVATE_REGISTROS = w.id(261);
+const SHELVES = w.id(262);
+const FRESH = w.id(263);
 const CUSTOM = w.id(250);
-const OURS = [...w.GAMES, CUSTOM];
+const OURS = [G0, PRIVATE_REGISTROS, SHELVES, FRESH, CUSTOM];
+const NAMES = new Map([[G0, 'G0'], [PRIVATE_REGISTROS, 'private registros'], [SHELVES, 'shelves'], [FRESH, 'fresh accounts'], [CUSTOM, 'club game']]);
+const OLD: UserKey[] = ['A', 'B', 'C', 'D', 'H'];
 
 interface Signal { game_id: string; score: number; people: number }
 interface Trend { people: number | null; game: { id: string; title: string } }
 
 before(async () => {
   await setup(db, w);
+  for (const [n, game] of [PRIVATE_REGISTROS, SHELVES, FRESH].entries())
+    await db.query('INSERT INTO public.games(id, title) VALUES ($1, $2)', [game, `Jogo em alta ${n}`]);
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("INSERT INTO public.games(id, title, custom_club_id) VALUES ($1, 'Jogo secreto do clube', $2)", [CUSTOM, w.CLUB]);
   await db.query('SET LOCAL session_replication_role = origin');
+  await db.query("UPDATE auth.users SET created_at = now() - interval '30 days' WHERE id = ANY ($1)", [OLD.map((key) => w.U[key])]);
 });
 after(() => teardown(db));
 
-const days = (n: number) => `now() - interval '${n} days'`;
+const signIn = async (key: UserKey) => {
+  await as(key);
+  await resetLimits();
+};
+const registro = (game: string, visibility: string) =>
+  call('save_registro($1, $2, $3)', [game, JSON.stringify({ id: randomUUID(), status_after: 'playing', started_on: '2026-12-01', started_precision: 'day', visibility }), null]);
+const shelf = (game: string) =>
+  db.query("INSERT INTO game_statuses(user_id, game_id, status) VALUES (auth.uid(), $1, 'playing') ON CONFLICT (user_id, game_id) DO UPDATE SET status = 'playing'", [game]);
 
 async function activity() {
+  for (const [key, visibility] of [['C', 'public'], ['D', 'followers']] as const) {
+    await signIn(key);
+    await registro(G0, visibility);
+  }
+  await signIn('H');
+  await db.query('INSERT INTO favorite_games(user_id, game_id, hidden) VALUES (auth.uid(), $1, false)', [G0]);
+  await signIn('A');
+  await shelf(G0);
+  for (const key of OLD) {
+    await signIn(key);
+    await registro(PRIVATE_REGISTROS, 'private');
+  }
+  for (const key of ['A', 'B', 'D'] as const) {
+    await signIn(key);
+    await shelf(SHELVES);
+  }
+  for (const key of ['E', 'F', 'G'] as const) {
+    await signIn(key);
+    await registro(FRESH, 'public');
+  }
   await asRoot();
-  await db.query('SET LOCAL session_replication_role = replica');
-  const { U } = w;
-  await db.query(`INSERT INTO game_statuses(user_id, game_id, status, updated_at) VALUES
-    ($1, $5, 'playing', now()), ($2, $6, 'want', ${days(14)}), ($3, $7, 'abandoned', now()), ($4, $7, 'playing', ${days(40)}),
-    ($1, $8, 'playing', now()), ($2, $8, 'playing', now()), ($3, $8, 'playing', now())`,
-  [U.C, U.H, U.D, U.E, G1, G2, G3, CUSTOM]);
-  await db.query(`INSERT INTO game_logs(user_id, game_id, status_after, rating, visibility, implied, played_on, created_at) VALUES
-    ($1, $4, NULL, 8, 'public', false, current_date, now()),
-    ($2, $4, 'playing', NULL, 'private', true, current_date, now()),
-    ($3, $5, NULL, 9, 'private', false, current_date, now()),
-    ($2, $5, 'finished', NULL, 'public', false, '2019-05-01', now())`,
-  [U.C, U.D, U.A, G1, G3]);
-  await db.query('INSERT INTO favorite_games(user_id, game_id, hidden) VALUES ($1, $3, false), ($2, $4, true)', [U.E, U.B, G1, G3]);
-  const list = async (owner: string, visibility: string, game: string) => {
-    const [{ id }] = await rows<{ id: string }>('INSERT INTO game_lists(owner_id, title, visibility) VALUES ($1, $2, $3) RETURNING id', [owner, `Lista ${visibility}`, visibility]);
-    await db.query('INSERT INTO game_list_items(list_id, game_id, position) VALUES ($1, $2, 1)', [id, game]);
-  };
-  await list(U.F, 'public', G2);
-  await list(U.C, 'private', G3);
-  await db.query('SET LOCAL session_replication_role = origin');
 }
 
-const signals = async () => {
+const signals = async (atMost = 200) => {
   await asService();
-  const found = (await call<Signal[]>('trending_signals(30, 7)')).filter(({ game_id }) => OURS.includes(game_id));
-  return found.map(({ game_id, score, people }) => [w.GAMES.indexOf(game_id), Math.round(score * 100) / 100, people]);
+  const found = await call<Signal[]>('trending_signals(30, 7, 3, 7, $1)', [atMost]);
+  await asRoot();
+  return found.filter(({ game_id }) => OURS.includes(game_id)).map(({ game_id, score, people }) => [NAMES.get(game_id), Math.round(score * 100) / 100, people]);
 };
 
-step('the daily aggregate counts each person once, weighs what they did and lets older activity fade', async () => {
+step('three public people qualify a game; private shelves and the clubs that picked it only add weight', async () => {
   await activity();
-  assert.deepEqual(await signals(), [
-    [1, 7.5, 3],
-    [0, 4, 0],
-    [2, Math.round((1 + 0.5 ** 2) * 100) / 100, 2],
-  ], 'G1: playing, an implied log and a favourite, one rating on top of a play counts once; G0: two clubs picked it; G2: a public list today and a wish two weeks ago');
+  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3 + 2 * 2, 3]],
+    'C public and D followers-only registros and H favourite qualify it with 3; A private shelf and two clubs add weight, not people');
+  await db.query('UPDATE clubs SET archived_at = now() WHERE id = $1', [w.OTHER_CLUB]);
+  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3 + 2, 3]], 'an archived club stops counting');
+  await db.query("UPDATE club_cycles SET started_at = now() - interval '31 days' WHERE id = $1", [w.CYCLE]);
+  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3, 3]], 'a pick older than the window stops counting');
 });
 
-step('what a member hid, gave up, logged from years ago or did long ago never counts, nor a club game', async () => {
+step('a private registro with Jogando, which rewrites the shelf, never qualifies a game; nor do shelves of private libraries', async () => {
   await activity();
-  const found = (await signals()).map(([game]) => game);
-  assert.ok(!found.includes(3), 'private registro, hidden favourite, private list, abandoned shelf, a 2019 playthrough and a 40-day-old shelf');
-  assert.ok(!found.includes(-1), 'the club game');
+  const shelves = await rows<{ n: number }>("SELECT count(*)::int AS n FROM game_statuses WHERE game_id = $1 AND status = 'playing'", [PRIVATE_REGISTROS]);
+  assert.deepEqual(shelves, [{ n: OLD.length }], 'the private registros did reach the shelves');
+  const found = (await signals()).map(([name]) => name);
+  assert.ok(!found.includes('private registros'));
+  assert.ok(!found.includes('shelves'));
+});
+
+step('three brand-new accounts cannot push a game; a week later the same three can, and a suspended account does not count', async () => {
+  await activity();
+  assert.ok(!(await signals()).some(([name]) => name === 'fresh accounts'));
+  await db.query("UPDATE auth.users SET created_at = now() - interval '8 days' WHERE id = ANY ($1)", [[w.U.E, w.U.F, w.U.G]]);
+  assert.deepEqual((await signals()).find(([name]) => name === 'fresh accounts'), ['fresh accounts', 9, 3]);
+  await db.query('ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS banned_until timestamptz');
+  await db.query("UPDATE auth.users SET banned_until = now() + interval '1 day' WHERE id = $1", [w.U.H]);
+  assert.ok(!(await signals()).some(([name]) => name === 'G0'), 'without H, G0 has two qualifying people');
+});
+
+step('a club game never enters, whoever plays it', async () => {
+  await activity();
+  await db.query('SET LOCAL session_replication_role = replica');
+  await db.query("INSERT INTO game_logs(user_id, game_id, status_after, visibility, played_on) SELECT id, $1, 'playing', 'public', current_date FROM unnest($2::uuid[]) id",
+    [CUSTOM, OLD.map((key) => w.U[key])]);
+  await db.query('SET LOCAL session_replication_role = origin');
+  assert.ok(!(await signals()).some(([name]) => name === 'club game'));
+});
+
+step('the limit applies after the qualifying rule, so heavier private-only games cannot push a real one out', async () => {
+  await activity();
+  const [{ heaviest }] = await rows<{ heaviest: string }>(
+    "SELECT game_id AS heaviest FROM game_statuses WHERE game_id = ANY ($1) AND status = 'playing' GROUP BY game_id ORDER BY count(*) DESC LIMIT 1", [OURS]);
+  assert.equal(heaviest, PRIVATE_REGISTROS, 'five private registros outweigh G0 before the rule');
+  await asService();
+  assert.deepEqual((await call<Signal[]>('trending_signals(30, 7, 3, 7, 1)')).map(({ game_id }) => game_id), [G0]);
+  const everything = await call<Signal[]>('trending_signals(30, 7, 3, 7)');
+  assert.ok(everything.every(({ people }) => people >= 3), 'nothing below three people leaves the database');
 });
 
 step('only the service reads the signals and saves the list', async () => {
   for (const reader of [null, 'C'] as Array<UserKey | null>) {
     await as(reader);
-    assert.match((await failure('trending_signals(30, 7)')) || '', /permission denied/);
+    assert.match((await failure('trending_signals(30, 7, 3, 7)')) || '', /permission denied/);
     assert.match((await failure("save_trending_games('[]'::jsonb)")) || '', /permission denied/);
   }
   await asService();
   assert.match((await failure("save_trending_games('{}'::jsonb)")) || '', /Invalid entries/);
 });
 
-step('every reader gets the saved list in order, without club games or repeats, and a new save replaces it', async () => {
+step('every reader gets the saved list with its number, without club games or repeats, and a stale list is hidden', async () => {
+  await activity();
   await asService();
-  const saved = await call<number>('save_trending_games($1::jsonb)', [JSON.stringify([
-    { game_id: G1, people: 3 }, { game_id: CUSTOM, people: 5 }, { game_id: G2, people: null }, { game_id: G1, people: 9 },
-  ])]);
-  assert.equal(saved, 2);
+  const ranked = (await call<Signal[]>('trending_signals(30, 7, 3, 7)')).map(({ game_id, people }) => ({ game_id, people }));
+  const saved = await call<number>('save_trending_games($1::jsonb)', [JSON.stringify([...ranked, { game_id: CUSTOM, people: 5 }, { game_id: G0, people: 9 }])]);
+  assert.equal(saved, ranked.length);
   for (const reader of [null, 'F', 'D'] as Array<UserKey | null>) {
     await as(reader);
     const trending = await call<Trend[]>('trending_games()');
-    assert.deepEqual(trending.map(({ game, people }) => [game.id, people]), [[G1, 3], [G2, null]], `${reader ?? 'signed out'}`);
-    assert.equal(trending[0].game.title, 'Jogo fase 2 1');
-    const home = await call<{ trending: Trend[] }>('explore_home()');
-    assert.deepEqual(home.trending, trending);
-    assert.equal((await call<Trend[]>('trending_games(1)')).length, 1);
+    const ours = trending.filter(({ game }) => OURS.includes(game.id));
+    assert.deepEqual(ours.map(({ game, people }) => [game.title, people]), [['Jogo fase 2 0', 3]], `${reader ?? 'signed out'}`);
+    assert.deepEqual((await call<{ trending: Trend[] }>('explore_home()')).trending, trending);
     assert.ok(!JSON.stringify(trending).includes(w.U.C), 'nobody is named');
   }
-  await asService();
-  await call('save_trending_games($1::jsonb)', [JSON.stringify([{ game_id: G0, people: null }])]);
-  await as(null);
-  assert.deepEqual((await call<Trend[]>('trending_games()')).map(({ game }) => game.id), [G0]);
   await asRoot();
   assert.deepEqual(await rows('SELECT count(*)::int AS n FROM private.trending_snapshot'), [{ n: 1 }]);
+  await db.query("UPDATE private.trending_snapshot SET computed_at = now() - interval '2 days'");
+  await as(null);
+  assert.ok((await call<Trend[]>('trending_games()')).length > 0, 'yesterday’s list still shows');
+  await asRoot();
+  await db.query("UPDATE private.trending_snapshot SET computed_at = now() - interval '3 days 1 minute'");
+  await as(null);
+  assert.deepEqual(await call<Trend[]>('trending_games()'), [], 'a list the job stopped refreshing is hidden');
 });

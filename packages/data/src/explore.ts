@@ -76,6 +76,8 @@ export async function readTrendingSignals(supabase: DataSupabaseClient): Promise
   const rows = answer<Array<{ game_id: string; score: number | string; people: number }>>(await supabase.rpc('trending_signals', {
     window_days: TRENDING.windowDays,
     half_life_days: TRENDING.halfLifeDays,
+    min_people: TRENDING.minPeople,
+    min_account_days: TRENDING.minAccountDays,
   }));
   return rows.map(({ game_id, score, people }) => ({ game_id, score: Number(score), people }));
 }

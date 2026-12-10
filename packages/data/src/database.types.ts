@@ -4132,7 +4132,13 @@ export type Database = {
       }
       trending_games: { Args: { page_size?: number }; Returns: Json }
       trending_signals: {
-        Args: { at_most?: number; half_life_days: number; window_days: number }
+        Args: {
+          at_most?: number
+          half_life_days: number
+          min_account_days: number
+          min_people: number
+          window_days: number
+        }
         Returns: Json
       }
       undo_club_game_change: {

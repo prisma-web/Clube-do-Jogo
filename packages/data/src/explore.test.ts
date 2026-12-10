@@ -52,14 +52,14 @@ function rpcStub(data: unknown, error: unknown = null) {
 }
 
 test('the daily job reads the aggregate with the window and half-life of the domain, and numeric scores become numbers', async () => {
-  const { calls, supabase } = rpcStub([{ game_id: 'g1', score: '7.5000', people: 3 }, { game_id: 'g2', score: 4, people: 0 }]);
-  assert.deepEqual(await readTrendingSignals(supabase), [{ game_id: 'g1', score: 7.5, people: 3 }, { game_id: 'g2', score: 4, people: 0 }]);
-  assert.deepEqual(calls, [{ name: 'trending_signals', args: { window_days: TRENDING.windowDays, half_life_days: TRENDING.halfLifeDays } }]);
+  const { calls, supabase } = rpcStub([{ game_id: 'g1', score: '7.5000', people: 3 }, { game_id: 'g2', score: 4, people: 3 }]);
+  assert.deepEqual(await readTrendingSignals(supabase), [{ game_id: 'g1', score: 7.5, people: 3 }, { game_id: 'g2', score: 4, people: 3 }]);
+  assert.deepEqual(calls, [{ name: 'trending_signals', args: { window_days: TRENDING.windowDays, half_life_days: TRENDING.halfLifeDays, min_people: TRENDING.minPeople, min_account_days: TRENDING.minAccountDays } }]);
 });
 
 test('the daily job saves the ranked list as it is and reports how many games were kept', async () => {
   const { calls, supabase } = rpcStub(1);
-  const entries = [{ game_id: 'g1', people: 3 }, { game_id: 'g2', people: null }];
+  const entries = [{ game_id: 'g1', people: 3 }, { game_id: 'g2', people: 4 }];
   assert.equal(await saveTrendingGames(supabase, entries), 1);
   assert.deepEqual(calls, [{ name: 'save_trending_games', args: { entries } }]);
 });

@@ -8,42 +8,51 @@ CREATE TABLE IF NOT EXISTS private.trending_snapshot (
 ALTER TABLE private.trending_snapshot ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.trending_snapshot FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.trending_signals(window_days integer, half_life_days numeric, at_most integer DEFAULT 200) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.trending_signals(window_days integer, half_life_days numeric, min_people integer, min_account_days integer,
+  at_most integer DEFAULT 200) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
- WITH since AS (SELECT now() - make_interval(days => greatest(1, least(window_days, 90))) AS at, greatest(half_life_days, 0.5) AS half_life),
+ WITH since AS (SELECT now() - make_interval(days => greatest(1, least(window_days, 90))) AS at, greatest(half_life_days, 0.5) AS half_life,
+   now() - make_interval(days => greatest(0, min_account_days)) AS born_before),
+ eligible AS (
+  SELECT u.id FROM auth.users u, since
+  WHERE u.created_at <= since.born_before
+   AND (to_jsonb(u)->>'deleted_at') IS NULL
+   AND coalesce((to_jsonb(u)->>'banned_until')::timestamptz <= now(), true)
+   AND coalesce((to_jsonb(u)->>'is_anonymous')::boolean, false) = false),
  events AS (
-  SELECT s.user_id, s.game_id, s.updated_at AS at,
-   CASE s.status WHEN 'playing' THEN 3 WHEN 'finished' THEN 2.5 WHEN 'completed' THEN 2.5 WHEN 'paused' THEN 1 WHEN 'want' THEN 1 ELSE 0 END AS weight
-  FROM game_statuses s, since WHERE s.updated_at > since.at
-  UNION ALL
-  SELECT l.user_id, l.game_id, l.created_at, greatest(
+  SELECT l.user_id, l.game_id, l.created_at AS at, l.visibility IN ('public', 'followers') AS public, greatest(
    CASE WHEN l.status_after = 'playing' THEN 3
-    WHEN l.status_after IN ('finished', 'completed') AND l.played_on >= since.at::date THEN 2.5 ELSE 0 END,
+    WHEN l.status_after IN ('finished', 'completed') AND l.played_on >= since.at::date THEN 2.5
+    WHEN l.status_after IN ('want', 'paused') THEN 1 ELSE 0 END,
    CASE WHEN l.rating IS NOT NULL OR l.review IS NOT NULL THEN 2 ELSE 0 END,
-   CASE WHEN l.liked THEN 1.5 ELSE 0 END)
-  FROM game_logs l, since WHERE l.created_at > since.at AND (l.implied OR l.visibility <> 'private')
+   CASE WHEN l.liked THEN 1.5 ELSE 0 END) AS weight
+  FROM game_logs l, since WHERE l.created_at > since.at
   UNION ALL
-  SELECT f.user_id, f.game_id, f.created_at, 1.5 FROM favorite_games f, since
+  SELECT f.user_id, f.game_id, f.created_at, true, 1.5 FROM favorite_games f, since
   WHERE f.created_at > since.at AND (f.position IS NOT NULL OR NOT f.hidden)
   UNION ALL
-  SELECT gl.owner_id, i.game_id, i.added_at, 1 FROM game_list_items i JOIN game_lists gl ON gl.id = i.list_id, since
-  WHERE i.added_at > since.at AND gl.visibility <> 'private'),
+  SELECT gl.owner_id, i.game_id, i.added_at, true, 1 FROM game_list_items i JOIN game_lists gl ON gl.id = i.list_id, since
+  WHERE i.added_at > since.at AND gl.visibility <> 'private'
+  UNION ALL
+  SELECT s.user_id, s.game_id, s.updated_at, false,
+   CASE s.status WHEN 'playing' THEN 3 WHEN 'finished' THEN 2.5 WHEN 'completed' THEN 2.5 WHEN 'paused' THEN 1 WHEN 'want' THEN 1 ELSE 0 END
+  FROM game_statuses s, since WHERE s.updated_at > since.at),
  people AS (
-  SELECT e.game_id, max(e.weight * power(0.5, extract(epoch FROM now() - e.at) / 86400 / since.half_life)) AS weight, max(e.at) AS at
-  FROM events e, since WHERE e.weight > 0 GROUP BY e.game_id, e.user_id),
- per_game AS (
-  SELECT p.game_id, sum(p.weight) AS weight, count(*) AS people, max(p.at) AS at FROM people p GROUP BY p.game_id),
+  SELECT e.game_id, bool_or(e.public) AS public,
+   max(e.weight * power(0.5, extract(epoch FROM now() - e.at) / 86400 / since.half_life)) AS weight, max(e.at) AS at
+  FROM events e JOIN eligible p ON p.id = e.user_id, since WHERE e.weight > 0 GROUP BY e.game_id, e.user_id),
+ qualified AS (
+  SELECT p.game_id, sum(p.weight) AS weight, count(*) FILTER (WHERE p.public) AS people, max(p.at) AS at
+  FROM people p GROUP BY p.game_id HAVING count(*) FILTER (WHERE p.public) >= greatest(min_people, 1)),
  picks AS (
-  SELECT c.game_id, 2 * count(DISTINCT c.club_id) AS weight, max(c.started_at) AS at
-  FROM club_cycles c WHERE c.status = 'active' AND c.game_id IS NOT NULL GROUP BY c.game_id),
- scored AS (
-  SELECT coalesce(p.game_id, k.game_id) AS game_id, coalesce(p.weight, 0) + coalesce(k.weight, 0) AS score,
-   coalesce(p.people, 0) AS people, greatest(p.at, k.at) AS latest
-  FROM per_game p FULL JOIN picks k ON k.game_id = p.game_id)
+  SELECT c.game_id, 2 * count(DISTINCT c.club_id) AS weight
+  FROM club_cycles c JOIN clubs k ON k.id = c.club_id AND k.archived_at IS NULL, since
+  WHERE c.game_id IS NOT NULL AND c.started_at > since.at GROUP BY c.game_id)
  SELECT coalesce(jsonb_agg(jsonb_build_object('game_id', t.game_id, 'score', round(t.score::numeric, 4), 'people', t.people)
-   ORDER BY t.score DESC, t.latest DESC, t.game_id), '[]'::jsonb)
- FROM (SELECT s.* FROM scored s JOIN games g ON g.id = s.game_id AND g.custom_club_id IS NULL
-  ORDER BY s.score DESC, s.latest DESC, s.game_id LIMIT greatest(1, least(coalesce(at_most, 200), 1000))) t;
+   ORDER BY t.score DESC, t.at DESC, t.game_id), '[]'::jsonb)
+ FROM (SELECT q.game_id, q.weight + coalesce(k.weight, 0) AS score, q.people, q.at
+  FROM qualified q LEFT JOIN picks k ON k.game_id = q.game_id JOIN games g ON g.id = q.game_id AND g.custom_club_id IS NULL
+  ORDER BY score DESC, q.at DESC, q.game_id LIMIT greatest(1, least(coalesce(at_most, 200), 1000))) t;
 $$;
 
 CREATE OR REPLACE FUNCTION public.save_trending_games(entries jsonb) RETURNS integer
@@ -74,11 +83,12 @@ BEGIN
    FROM private.trending_snapshot s
    CROSS JOIN LATERAL jsonb_array_elements(s.entries) WITH ORDINALITY AS e(item, place)
    JOIN games g ON g.id = (e.item->>'game_id')::uuid AND g.custom_club_id IS NULL
+   WHERE s.computed_at >= now() - interval '3 days'
    ORDER BY e.place LIMIT greatest(1, least(coalesce(page_size, 12), 40))) t);
 END $$;
 
-REVOKE ALL ON FUNCTION public.trending_signals(integer, numeric, integer), public.save_trending_games(jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.trending_signals(integer, numeric, integer), public.save_trending_games(jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.trending_signals(integer, numeric, integer, integer, integer), public.save_trending_games(jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.trending_signals(integer, numeric, integer, integer, integer), public.save_trending_games(jsonb) TO service_role;
 REVOKE ALL ON FUNCTION public.trending_games(integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.trending_games(integer) TO anon, authenticated, service_role;
 
