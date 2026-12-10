@@ -8,11 +8,8 @@ export const REWARD_UNLOCK_SVG = `<svg width="480" height="360" viewBox="0 0 480
       <stop stop-color="#F0ABFC"/>
       <stop offset="1" stop-color="#8B5CF6"/>
     </linearGradient>
-    <filter id="shadow" x="74" y="74" width="332" height="260" filterUnits="userSpaceOnUse">
-      <feGaussianBlur stdDeviation="15"/>
-    </filter>
   </defs>
-  <ellipse cx="240" cy="291" rx="128" ry="22" fill="#09090B" fill-opacity=".22" filter="url(#shadow)"/>
+  <ellipse cx="240" cy="291" rx="128" ry="22" fill="#09090B" fill-opacity=".14"/>
   <path d="M137 155H343V286C343 300.359 331.359 312 317 312H163C148.641 312 137 300.359 137 286V155Z" fill="url(#box)"/>
   <path d="M110 132C110 118.745 120.745 108 134 108H346C359.255 108 370 118.745 370 132V171H110V132Z" fill="url(#lid)"/>
   <path d="M218 108H262V312H218V108Z" fill="#FCD34D"/>

@@ -9,13 +9,13 @@ import { useRewardArt } from './reward-art';
 import { useGateTurn } from './turn';
 
 export function RewardGate() {
-  const { club } = useApp();
+  const { club, isDemo } = useApp();
   const path = usePathname();
   const grants = useRewardGrants().data;
   useRewardGrantsRealtime();
   const acknowledge = useAcknowledgeRewardGrant();
   const [closed, setClosed] = useState<readonly string[]>([]);
-  const grant = club && grants ? nextUnseenRewardGrant(grants, closed) : null;
+  const grant = (club || isDemo) && grants ? nextUnseenRewardGrant(grants, closed) : null;
   const art = useRewardArt(grant);
   const turn = useGateTurn('reward', Boolean(grant && art) && pageAllowsGates(path));
   if (!grant || !art || !turn) return null;
