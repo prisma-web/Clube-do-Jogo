@@ -108,6 +108,10 @@ reason here, and remove the one it replaces.
 | Image resizing | `expo-image-manipulator`: load bounded to the largest step, crop, resize, WebP, quality steps from the shared rule | Native decode and encode, no web page in the app; re-encoding drops EXIF | A hidden WebView canvas (removed) |
 | Social login | `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android); the returned callback goes to `/auth/callback`, the one PKCE exchange; while a session is open `+native-intent` hands the same deep link to the session instead of the router (`src/areas/auth/auth-session.ts`). Hermes has no WebCrypto, so `src/platform/web-crypto.ts` gives supabase-js `crypto.subtle.digest` and `getRandomValues` from `expo-crypto` before the client exists: PKCE uses S256, not `plain` | System sign-in sheet that returns to the app; one consumer per code | `Linking.openURL` to the external browser |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
+| URL | Expo's built-in `URL`/`URLSearchParams` (SDK 58 winter runtime) | Already global | `react-native-url-polyfill` |
+| Haptics | `expo-haptics` through `src/ui/haptics.ts`; Android uses `performAndroidHapticsAsync`, with an older constant where the API level lacks one | The system's haptic constants and the member's touch-feedback setting | Vibrator-based calls on Android |
+| Web toasts | `sonner` (`toast.custom`, one visible toast) with our classes and `styles/toast.css` for placement | Swipe, timers and live region from a library | A hand-made toast |
+| Web emoji picker | `frimousse`, data from `emojibase-data` served by `app/emojibase` (the CSP only allows our origin), in Portuguese | Unstyled, small, follows every theme | `emoji-picker-react` (large, own look); the library's default CDN |
 
 ## Uniwind spike (December 2026)
 
