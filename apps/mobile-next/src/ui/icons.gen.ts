@@ -19,6 +19,7 @@ const load = {
   'calendar-clock': () => require('lucide-react-native/icons/calendar-clock').default as LucideIcon,
   'calendar-days': () => require('lucide-react-native/icons/calendar-days').default as LucideIcon,
   'calendar-plus-2': () => require('lucide-react-native/icons/calendar-plus-2').default as LucideIcon,
+  'calendar-x-2': () => require('lucide-react-native/icons/calendar-x-2').default as LucideIcon,
   'check': () => require('lucide-react-native/icons/check').default as LucideIcon,
   'check-circle-2': () => require('lucide-react-native/icons/check-circle-2').default as LucideIcon,
   'chevron-down': () => require('lucide-react-native/icons/chevron-down').default as LucideIcon,

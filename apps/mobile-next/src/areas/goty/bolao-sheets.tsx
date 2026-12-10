@@ -120,6 +120,7 @@ export function GuessSheet({ state, userId, phase, slug, onSlug, onClose, onSele
       open={Boolean(category)}
       onClose={close}
       size="full"
+      scrollKey={current?.id}
       title={current?.name_pt ?? ''}
       description={current ? gotyCopy.guessPosition(index + 1, ordered.length, sectionLabel(current.section)) : undefined}
       footer={

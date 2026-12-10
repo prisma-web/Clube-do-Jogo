@@ -16,6 +16,7 @@ import {
   type GotyEventConfig,
 } from '@clube-do-jogo/domain';
 import { Segmented } from '@/ui/controls';
+import { PageTabs } from '@/ui/page-tabs';
 import { ListSkeleton, QueryState, Skeleton } from '@/ui/feedback';
 import { Screen } from '@/ui/screen';
 import { usePrefetchCategories } from './art';
@@ -24,7 +25,6 @@ import { GuessSheet, InspectSheet } from './bolao-sheets';
 import { GotyHero } from './hero';
 import { GameSheet, GotyPersonal, MemberSheet } from './personal';
 import { PickerSheet } from './picker-sheet';
-import { PageTabs } from './page-tabs';
 import { useNow } from './use-now';
 
 export type GotyTab = 'bolao' | 'seu-goty';
@@ -118,11 +118,13 @@ function GotyEdition({ event, params }: { event: GotyEventConfig; params: GotyLi
                 {
                   value: 'bolao',
                   label: gotyCopy.tabBolao,
+                  icon: 'trophy',
                   content: <GotyBolao state={shown} userId={userId} isDemo={session.isDemo} phase={phase} audienceFilter={audienceFilter} actions={actions} onOpenCategory={openCategory} onInspect={setInspectId} />,
                 },
                 {
                   value: 'seu-goty',
                   label: gotyCopy.tabPersonal,
+                  icon: 'heart',
                   content: (
                     <GotyPersonal
                       state={shown}

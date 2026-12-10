@@ -10,7 +10,7 @@ import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
 import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
-import { MAX_FONT_SCALE, Text } from './base';
+import { MAX_FONT_SCALE, Text, type IconName } from './base';
 import { IconButton } from './button';
 import { Chip, ChipRow, Segmented } from './controls';
 
@@ -140,6 +140,7 @@ export function ScreenList<T>({ contentContainerStyle, ref, header, ...props }: 
 export interface ScreenTab<T extends string> {
   value: T;
   label: string;
+  icon?: IconName;
   content: ReactNode;
   onRefresh?: () => Promise<unknown>;
 }
@@ -175,10 +176,6 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
     pager.current?.setPage(index);
   }, [index]);
   const pick = (next: T) => {
-    const i = tabs.findIndex((t) => t.value === next);
-    if (i < 0) return;
-    shown.current = i;
-    pager.current?.setPage(i);
     if (next !== value) onChange(next);
   };
   return (
@@ -186,7 +183,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, swit
       <TopBar {...header} />
       <View className="gap-3 px-4 pt-2">
         {switcher === 'segmented' ? (
-          <Segmented block label={label} value={value} options={tabs} onChange={pick} />
+          <Segmented block label={label} value={value} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
         ) : (
           <ChipRow label={label}>
             {tabs.map((t) => (
