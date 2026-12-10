@@ -1,5 +1,5 @@
-import { LibraryHome } from '@/areas/library/LibraryHome';
+import { LibraryPage } from '@/areas/library/LibraryPage';
 
 export default function BibliotecaRoute() {
-  return <LibraryHome />;
+  return <LibraryPage />;
 }

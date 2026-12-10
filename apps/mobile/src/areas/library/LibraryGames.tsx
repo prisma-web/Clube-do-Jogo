@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useFavoriteActions, useLibrary, useMyPlatforms } from '@clube-do-jogo/client';
 import type { DiaryGame } from '@clube-do-jogo/data';
 import {
   activeShelfFilters,
   countGames,
+  libraryLabels,
   EMPTY_SHELF_FILTERS,
   filterShelf,
   formatRating,
@@ -32,7 +33,8 @@ import { ListRow, ListSection } from '@/ui/list';
 import { SearchField } from '@/ui/fields';
 import { Stars } from '@/ui/rating';
 import { RowSelect } from '@/ui/select';
-import { TabScreen } from '@/ui/screen';
+import { useTabState } from '@/ui/screen';
+import { Chip, ChipRow } from '@/ui/controls';
 import { Sheet } from '@/ui/sheet';
 import { GamePicker } from './GamePicker';
 import { OrganizeFavorites } from './OrganizeFavorites';
@@ -40,19 +42,22 @@ import { useShelfMove } from './use-shelf-move';
 
 type Section = GameStatus | 'all' | 'favorites';
 const SECTIONS: readonly Section[] = ['all', ...GAME_STATUSES, 'favorites'];
+type Narrowing = Omit<ShelfFilters, 'status' | 'favorites'>;
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
 const platformNames = new Map<number, string>(platformCatalog.map((item) => [item.id, item.name]));
 
-function sectionOf(filters: ShelfFilters): Section {
-  return filters.favorites ? 'favorites' : (filters.status ?? 'all');
+function sectionOf(params: Record<string, string | undefined>): Section {
+  return params.favoritos === '1' ? 'favorites' : (GAME_STATUSES.find((status) => status === params.status) ?? 'all');
 }
 
-function initialFilters(params: Record<string, string | undefined>): ShelfFilters {
+function shelfTarget(params: Record<string, string | undefined>): { favorites: boolean; status: GameStatus } {
+  const section = sectionOf(params);
+  return { favorites: section === 'favorites', status: section === 'all' || section === 'favorites' ? 'want' : section };
+}
+
+function initialNarrowing(params: Record<string, string | undefined>): Narrowing {
   const number = (key: string) => Number(params[key]) || null;
   return {
-    ...EMPTY_SHELF_FILTERS,
-    status: GAME_STATUSES.find((status) => status === params.status) ?? null,
-    favorites: params.favoritos === '1',
     platformId: number('console'),
     genre: params.genero ?? null,
     year: number('ano'),
@@ -82,7 +87,7 @@ function FilterRow<T extends string | number>({ label, value, options, onChange 
   );
 }
 
-function FilterSheet({ open, onClose, entries, filters, onChange, onClear, onEditConsoles }: { open: boolean; onClose: () => void; entries: readonly LibraryEntry<DiaryGame>[]; filters: ShelfFilters; onChange: (patch: Partial<ShelfFilters>) => void; onClear: () => void; onEditConsoles: () => void }) {
+function FilterSheet({ open, onClose, entries, filters, onChange, onClear, onEditConsoles }: { open: boolean; onClose: () => void; entries: readonly LibraryEntry<DiaryGame>[]; filters: ShelfFilters; onChange: (patch: Partial<Narrowing>) => void; onClear: () => void; onEditConsoles: () => void }) {
   const mine = useMyPlatforms();
   const [scale] = useRatingScale();
   const facets = useMemo(() => shelfFacets(entries), [entries]);
@@ -130,24 +135,18 @@ function CollectionSkeleton() {
   );
 }
 
-export function LibraryGames() {
+export function LibraryGames({ onAdd }: { onAdd: () => void }) {
   const params = useLocalSearchParams<Record<string, string>>();
   const { userId, isDemo } = useApp();
   const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
-  const shelf = useShelfMove();
-  const favoriteActions = useFavoriteActions();
-  const [filters, setFilters] = useState<ShelfFilters>(() => initialFilters(params));
+  const [narrowing, setNarrowing] = useTabState<Narrowing>('filters', initialNarrowing(params));
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [organizing, setOrganizing] = useState(false);
-  const section = sectionOf(filters);
-  const patch = (next: Partial<ShelfFilters>) => setFilters((current) => ({ ...current, ...next }));
-  const openAdding = () => {
-    shelf.start();
-    setAdding(true);
-  };
-  const pick = (next: Section) => patch({ status: next === 'all' || next === 'favorites' ? null : next, favorites: next === 'favorites' });
+  const section = sectionOf(params);
+  const filters: ShelfFilters = { ...narrowing, status: section === 'all' || section === 'favorites' ? null : section, favorites: section === 'favorites' };
+  const patch = (next: Partial<Narrowing>) => setNarrowing({ ...narrowing, ...next });
+  const pick = (next: Section) => router.setParams({ status: next === 'all' || next === 'favorites' ? undefined : next, favoritos: next === 'favorites' ? '1' : undefined });
 
   const counts = useMemo(() => {
     const totals = new Map<GameStatus, number>();
@@ -155,19 +154,28 @@ export function LibraryGames() {
     return totals;
   }, [entries]);
   const sectionCount = (value: Section) => (value === 'all' ? everything.length : value === 'favorites' ? favoriteIds.size : (counts.get(value) ?? 0));
+  const sectionName = (value: Section) => (value === 'all' ? libraryLabels.all : value === 'favorites' ? libraryLabels.favorites : GAME_STATUS_LABELS[value]);
   const active = activeShelfFilters(filters);
   const narrowed = active > 0 || !!filters.text.trim();
-  const target = filters.status ?? 'want';
-  const taken = useMemo(() => (filters.favorites ? favoriteIds : new Set(entries.filter((entry) => entry.status === target).map((entry) => entry.game.id))), [entries, favoriteIds, filters.favorites, target]);
-  const addTitle = filters.favorites ? 'Adicionar favorito' : `Adicionar a ${GAME_STATUS_LABELS[target]}`;
-  const clear = () => setFilters((current) => ({ ...EMPTY_SHELF_FILTERS, status: current.status, favorites: current.favorites, order: current.order }));
+  const clear = () => setNarrowing({ ...initialNarrowing({}), order: narrowing.order });
+  const games = filterShelf(everything, filters, favoriteIds).map(shelfEntry);
 
-  const page = (value: Section) => {
-    const shown = value === section ? filters : { ...filters, status: value === 'all' || value === 'favorites' ? null : value, favorites: value === 'favorites' };
-    const games = filterShelf(everything, shown, favoriteIds).map(shelfEntry);
-    return (
-      <>
-        {shelves.data && (narrowed || shown.favorites) ? (
+  return (
+    <>
+      <View className="gap-3">
+        <ChipRow label={libraryLabels.status}>
+          {SECTIONS.map((value) => (
+            <Chip key={value} role="radio" label={`${sectionName(value)}${shelves.data ? `  ${sectionCount(value)}` : ''}`} selected={value === section} onPress={() => pick(value)} />
+          ))}
+        </ChipRow>
+        <View className="flex-row items-center gap-2">
+          <SearchField value={filters.text} onChangeText={(text) => patch({ text })} placeholder="Buscar" accessibilityLabel="Buscar nos meus jogos" className="flex-1" />
+          <IconButton icon="list-filter" label={active ? `Filtros (${active})` : 'Filtros'} variant={active ? 'tinted' : 'gray'} onPress={() => setFiltering(true)} />
+          <GameDisplayMenu sort={{ value: filters.order, options: ORDERS, onChange: (order) => patch({ order }) }} />
+        </View>
+      </View>
+      <View className="gap-4">
+        {shelves.data && (narrowed || filters.favorites) ? (
           <View className="min-h-9 flex-row items-center justify-between gap-3">
             <Text accessibilityLiveRegion="polite" className="tabular text-subhead text-label-2">
               {countGames(games.length)}
@@ -182,43 +190,17 @@ export function LibraryGames() {
             <CollectionSkeleton />
           )
         ) : games.length > 0 ? (
-          <GameCollection entries={games.map((entry) => ({ ...entry, showStatus: !shown.status }))} signedIn={!!userId || isDemo} />
+          <GameCollection entries={games.map((entry) => ({ ...entry, showStatus: !filters.status }))} signedIn={!!userId || isDemo} />
         ) : narrowed ? (
           <EmptyState icon="search-x" title="Nenhum jogo com esses filtros" />
         ) : (
           <EmptyState
-            icon={shown.favorites ? 'heart' : 'gamepad-2'}
-            title={shown.favorites ? 'Nenhum favorito ainda' : shown.status ? `Nada em ${GAME_STATUS_LABELS[shown.status]}` : 'Nenhum jogo ainda'}
-            action={<Button variant="tinted" icon="plus" title="Adicionar jogo" onPress={openAdding} />}
+            icon={filters.favorites ? 'heart' : 'gamepad-2'}
+            title={filters.favorites ? 'Nenhum favorito ainda' : filters.status ? `Nada em ${GAME_STATUS_LABELS[filters.status]}` : 'Nenhum jogo ainda'}
+            action={<Button variant="tinted" icon="plus" title={libraryLabels.add.jogos} onPress={onAdd} />}
           />
         )}
-      </>
-    );
-  };
-
-  return (
-    <View className="flex-1 bg-bg">
-      <TabScreen
-        title="Jogos"
-        back="/biblioteca"
-        trailing={<IconButton icon="plus" label="Adicionar jogo" variant="tinted" onPress={openAdding} />}
-        label="Situação"
-        gap={16}
-        value={section}
-        onChange={pick}
-        tabs={SECTIONS.map((value) => ({
-          value,
-          label: `${value === 'all' ? 'Todos' : value === 'favorites' ? 'Favoritos' : GAME_STATUS_LABELS[value]}${shelves.data ? `  ${sectionCount(value)}` : ''}`,
-          content: page(value),
-        }))}
-        accessory={
-          <View className="flex-row items-center gap-2">
-            <SearchField value={filters.text} onChangeText={(text) => patch({ text })} placeholder="Buscar" accessibilityLabel="Buscar nos meus jogos" className="flex-1" />
-            <IconButton icon="list-filter" label={active ? `Filtros (${active})` : 'Filtros'} variant={active ? 'tinted' : 'gray'} onPress={() => setFiltering(true)} />
-            <GameDisplayMenu sort={{ value: filters.order, options: ORDERS, onChange: (order) => patch({ order }) }} />
-          </View>
-        }
-      />
+      </View>
 
       <FilterSheet
         open={filtering}
@@ -234,14 +216,33 @@ export function LibraryGames() {
       />
       <PlatformsSheet open={consolesOpen} onClose={() => setConsolesOpen(false)} />
       <OrganizeFavorites open={organizing} onClose={() => setOrganizing(false)} />
-      <Sheet open={adding} onClose={() => setAdding(false)} title={addTitle} size="full">
-        <GamePicker
-          taken={taken}
-          suggestions={filters.favorites ? undefined : []}
-          onPick={(game) => (filters.favorites ? favoriteActions.setFavorite(game, true) : shelf.add(game, target))}
-          onRemove={(game) => (filters.favorites ? favoriteActions.setFavorite(game, false) : shelf.takeBack(game))}
-        />
-      </Sheet>
-    </View>
+    </>
+  );
+}
+
+export function AddToShelfSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const params = useLocalSearchParams<Record<string, string>>();
+  const { entries, favoriteIds } = useLibrary();
+  const shelf = useShelfMove();
+  const favoriteActions = useFavoriteActions();
+  const target = shelfTarget(params);
+  const taken = useMemo(() => (target.favorites ? favoriteIds : new Set(entries.filter((entry) => entry.status === target.status).map((entry) => entry.game.id))), [entries, favoriteIds, target.favorites, target.status]);
+  return (
+    <Sheet
+      open={open}
+      onClose={() => {
+        shelf.start();
+        onClose();
+      }}
+      title={target.favorites ? 'Adicionar favorito' : `Adicionar a ${GAME_STATUS_LABELS[target.status]}`}
+      size="full"
+    >
+      <GamePicker
+        taken={taken}
+        suggestions={target.favorites ? undefined : []}
+        onPick={(game) => (target.favorites ? favoriteActions.setFavorite(game, true) : shelf.add(game, target.status))}
+        onRemove={(game) => (target.favorites ? favoriteActions.setFavorite(game, false) : shelf.takeBack(game))}
+      />
+    </Sheet>
   );
 }

@@ -1,0 +1,10 @@
+{
+  "eyebrow": "BIBLIOTECA",
+  "title": "Biblioteca em abas: Jogos, Diário e Listas",
+  "body": "A Biblioteca abre direto nos seus jogos, com abas no topo para Diário e Listas. A barra de cima continua lá, com notificações e o seu perfil, e o botão + faz o que a aba pede: adicionar jogo, registrar um jogo ou criar lista.",
+  "highlights": [
+    "Em Jogos, a situação (Jogando, Quero jogar, Favoritos…) fica em etiquetas, como os filtros de Buscar.",
+    "No app, as seções do clube, o Encontro e a Conversa e os modos da Retrospectiva também viraram abas, como no site."
+  ],
+  "image": { "file": "biblioteca-abas.webp", "alt": "Biblioteca com as abas Jogos, Diário e Listas, as etiquetas de situação e a busca.", "width": 860, "height": 573, "position": "top" }
+}

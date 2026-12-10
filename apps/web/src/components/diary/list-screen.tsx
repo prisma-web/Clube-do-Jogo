@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
 import { fetchListDetail, type ListDetail, type ListEntry, queryKeys } from "@clube-do-jogo/data";
-import { countGames, listPath } from "@clube-do-jogo/domain";
+import { countGames, libraryHref, listPath } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
@@ -32,7 +32,7 @@ import { VisibilityTag } from "./parts";
 import { PersonalScope, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
 
-const LISTS_HREF = "/biblioteca/listas";
+const LISTS_HREF = libraryHref("listas");
 const COMMUNITY_LISTS_HREF = "/jogos?em=listas";
 
 function ListSkeleton() {

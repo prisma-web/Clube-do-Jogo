@@ -1,7 +1,7 @@
 import { GAME_STATUS_LABELS, type GameStatus } from './diary';
 import { addToVoteLabels, gameActionShortLabels, gameMenuLabels, registroLabels, tabMenuLabels, tabMenuUnreadLabel } from './labels';
 import { canWant, gameActions, latestRegistro, type GameAction, type GameRegistros } from './registros';
-import { clubHomeHref, clubTabHref, type AppSection } from './sections';
+import { clubHomeHref, clubTabHref, libraryHref, type AppSection } from './sections';
 
 export interface MenuItemSpec<K extends string = string> {
   key: K;
@@ -124,9 +124,9 @@ export function tabMenu(
         title: t.biblioteca.title,
         items: [
           { key: 'log', label: t.biblioteca.log, short: t.biblioteca.logShort },
-          { key: '/biblioteca/jogos', label: t.biblioteca.games },
-          { key: '/biblioteca/diario', label: t.biblioteca.diary },
-          { key: '/biblioteca/listas', label: t.biblioteca.lists },
+          { key: libraryHref('jogos'), label: t.biblioteca.games },
+          { key: libraryHref('diario'), label: t.biblioteca.diary },
+          { key: libraryHref('listas'), label: t.biblioteca.lists },
         ],
       };
   }

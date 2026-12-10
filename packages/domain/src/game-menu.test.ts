@@ -127,8 +127,8 @@ test('buscar and biblioteca menus', () => {
   assert.equal(library?.title, 'Biblioteca');
   assert.deepEqual(library?.items.map((item) => [item.key, item.label, item.short]), [
     ['log', 'Registrar um jogo', 'Registrar'],
-    ['/biblioteca/jogos', 'Jogos', undefined],
-    ['/biblioteca/diario', 'Diário', undefined],
-    ['/biblioteca/listas', 'Listas', undefined],
+    ['/biblioteca', 'Jogos', undefined],
+    ['/biblioteca?aba=diario', 'Diário', undefined],
+    ['/biblioteca?aba=listas', 'Listas', undefined],
   ]);
 });

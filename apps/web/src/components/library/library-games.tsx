@@ -21,26 +21,23 @@ import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { FavoritesEditor } from "@/components/diary/favorites-editor";
 import { GamePicker } from "@/components/diary/game-picker";
 import { PlatformsSheet, useMyPlatforms } from "@/components/diary/platforms-sheet";
-import { personal } from "@/components/diary/scope";
 import { Stars } from "@/components/diary/stars";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { useShelfMove } from "@/components/registros/use-shelf-move";
 import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
 import { Button, IconButton } from "@/components/ui/button";
-import { ChipTabs } from "@/components/ui/chip";
+import { Chip, ChipRow } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
-import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { SearchField } from "@/components/ui/search-field";
 import { RowSelect, type SelectOption } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
-import { TabPanel } from "@/components/ui/tab-swipe";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import type { DiaryGame } from "@clube-do-jogo/data";
-import { countGames } from "@clube-do-jogo/domain";
+import { countGames, libraryLabels } from "@clube-do-jogo/domain";
 import { useLibrary } from "./use-library";
 
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
@@ -160,7 +157,7 @@ function FilterSheet({
 
 type ShelfSection = GameStatus | "all" | "favorites";
 
-export const LibraryGames = personal(function LibraryGames() {
+export function LibraryGames() {
   const actions = useDiaryActions();
   const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
   const { filters, setText, keepText, clear } = useFilters();
@@ -190,40 +187,29 @@ export const LibraryGames = personal(function LibraryGames() {
   );
   const section: ShelfSection = filters.favorites ? "favorites" : (filters.status ?? "all");
   const sections: Array<{ value: ShelfSection; name: string; count: number }> = [
-    { value: "all", name: "Todos", count: everything.length },
+    { value: "all", name: libraryLabels.all, count: everything.length },
     ...GAME_STATUSES.map((status) => ({ value: status, name: GAME_STATUS_LABELS[status], count: counts.get(status) || 0 })),
-    { value: "favorites", name: "Favoritos", count: favoriteIds.size },
+    { value: "favorites", name: libraryLabels.favorites, count: favoriteIds.size },
   ];
   const addTitle = filters.favorites ? "Adicionar favorito" : `Adicionar a ${GAME_STATUS_LABELS[target]}`;
 
   return (
-    <Page width="lg" className="space-y-4">
-      <PageHeader
-        title="Jogos"
-        back="/biblioteca"
-        trailing={
-          <IconButton label="Adicionar jogo" variant="tinted" onClick={() => openAdding(true)}>
-            <Plus />
-          </IconButton>
-        }
-      />
-      <ChipTabs
-        id="biblioteca-jogos"
-        label="Situação"
-        value={section}
-        onChange={(next) =>
-          replaceUrlParams({ status: next === "all" || next === "favorites" ? null : next, favoritos: next === "favorites" ? "1" : null })
-        }
-        options={sections.map(({ value, name, count }) => ({
-          value,
-          label: (
-            <>
-              {name}
-              <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelves.data ? count : ""}</span>
-            </>
-          ),
-        }))}
-      />
+    <>
+      <ChipRow label={libraryLabels.status} exclusive>
+        {sections.map(({ value, name, count }) => (
+          <Chip
+            key={value}
+            role="radio"
+            selected={value === section}
+            onClick={() =>
+              replaceUrlParams({ status: value === "all" || value === "favorites" ? null : value, favoritos: value === "favorites" ? "1" : null })
+            }
+          >
+            {name}
+            <span className="tabular min-w-[1ch] text-footnote opacity-80">{shelves.data ? count : ""}</span>
+          </Chip>
+        ))}
+      </ChipRow>
       <div className="flex items-center gap-2">
         <SearchField
           value={filters.text}
@@ -245,7 +231,7 @@ export const LibraryGames = personal(function LibraryGames() {
         />
       </div>
 
-      <TabPanel id="biblioteca-jogos" group="biblioteca-jogos" value={section} className="min-h-[60svh] space-y-4">
+      <div className="space-y-4">
         {shelves.data && (narrowed || filters.favorites) && (
           <div className="flex min-h-9 items-center justify-between gap-3">
             <p role="status" className="tabular text-subhead text-label-2">
@@ -283,7 +269,7 @@ export const LibraryGames = personal(function LibraryGames() {
             )
           }
         </QueryState>
-      </TabPanel>
+      </div>
 
       <FilterSheet
         open={filtering}
@@ -307,6 +293,6 @@ export const LibraryGames = personal(function LibraryGames() {
           onRemove={(game) => (filters.favorites ? actions.setFavorite(game, false) : shelf.takeBack(game))}
         />
       </Sheet>
-    </Page>
+    </>
   );
-});
+}
