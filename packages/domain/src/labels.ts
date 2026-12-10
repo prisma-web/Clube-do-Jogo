@@ -508,3 +508,69 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
   return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 
+
+export const listLabels = {
+  create: 'Criar lista',
+  newTitle: 'Nova lista',
+  editTitle: 'Editar lista',
+  createAction: 'Criar',
+  saveAction: 'Salvar',
+  titleField: 'Título',
+  titlePlaceholder: 'Ex.: Metroidvanias essenciais',
+  descriptionField: 'Descrição',
+  descriptionPlaceholder: 'Do que é esta lista? (opcional)',
+  ranked: 'Lista ranqueada',
+  rankedTag: 'Ranqueada',
+  rankedHint: 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.',
+  titleRequired: 'Dê um título à lista.',
+  saveFailed: 'Não foi possível salvar a lista. Tente de novo.',
+  updated: 'Lista atualizada',
+  deleted: 'Lista excluída',
+  reordered: 'Ordem da lista atualizada',
+  linkCopied: 'Link da lista copiado',
+  shareFailed: 'Não foi possível compartilhar agora.',
+  options: 'Opções da lista',
+  share: 'Compartilhar',
+  delete: 'Excluir lista',
+  deleteTitle: 'Excluir esta lista?',
+  deleteConfirm: 'Excluir',
+  addGame: 'Adicionar jogo',
+  addSheet: 'Adicionar à lista',
+  reorder: 'Editar',
+  reorderDone: 'OK',
+  reorderHint: 'Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.',
+  you: 'Você',
+  empty: 'Lista vazia',
+  emptyOwn: 'Adicione o primeiro jogo.',
+  emptyOther: 'Ainda não há jogos nesta lista.',
+  noLists: 'Nenhuma lista ainda',
+  notFound: 'Lista não encontrada',
+  notFoundMessage: 'Ela pode ser privada, só para seguidores, ou ter sido excluída.',
+  seeLists: 'Ver listas',
+  loadFailed: 'Não foi possível abrir a lista',
+  loading: 'Carregando a lista',
+  noteTitle: 'Nota do item',
+  noteField: 'Por que este jogo está na lista?',
+  notePlaceholder: 'Uma nota curta (opcional)',
+  addNote: 'Adicionar nota',
+  editNote: 'Editar nota',
+  noteShort: 'Nota',
+  removeItem: 'Remover desta lista',
+  removeItemShort: 'Tirar',
+} as const;
+
+export function listItemRemovedLabel(title: string): string {
+  return `Removido da lista: ${title}`;
+}
+
+export function listItemAddedLabel(listTitle: string): string {
+  return `Adicionado a ${listTitle}`;
+}
+
+export function listDeleteMessage(title: string): string {
+  return `“${title}” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.`;
+}
+
+export function listNoteCountLabel(length: number, max: number): string {
+  return `${length} de ${max} caracteres`;
+}

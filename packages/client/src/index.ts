@@ -4,3 +4,6 @@ export * from './games';
 export * from './registros';
 export * from './favorites';
 export * from './rewards';
+export * from './library';
+export * from './lists';
+export * from './follows';

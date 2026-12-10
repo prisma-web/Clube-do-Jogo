@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
-import { LIST_ITEM_NOTE_MAX_LENGTH } from "@clube-do-jogo/domain";
+import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, profilePath } from "@/components/person-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -37,7 +37,7 @@ const COMMUNITY_LISTS_HREF = "/jogos?em=listas";
 
 function ListSkeleton() {
   return (
-    <div className="space-y-5" aria-label="Carregando a lista">
+    <div className="space-y-5" aria-label={listLabels.loading}>
       <div className="space-y-2.5">
         <Skeleton className="h-8 w-3/5" />
         <Skeleton className="h-5 w-2/5" />
@@ -80,7 +80,7 @@ function NoteSheet({
     <Sheet
       open={Boolean(entry)}
       onOpenChange={(open) => !open && onClose()}
-      title="Nota do item"
+      title={listLabels.noteTitle}
       description={shown?.game.title}
       trailing={
         <Button type="submit" form={formId} size="sm">
@@ -97,12 +97,12 @@ function NoteSheet({
         }}
       >
         <TextArea
-          label="Por que este jogo está na lista?"
+          label={listLabels.noteField}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           maxLength={LIST_ITEM_NOTE_MAX_LENGTH}
-          placeholder="Uma nota curta (opcional)"
-          hint={`${note.length} de ${LIST_ITEM_NOTE_MAX_LENGTH} caracteres`}
+          placeholder={listLabels.notePlaceholder}
+          hint={listNoteCountLabel(note.length, LIST_ITEM_NOTE_MAX_LENGTH)}
           autoFocus
         />
       </form>
@@ -142,8 +142,8 @@ function Detail({ detail }: { detail: ListDetail }) {
     rank: list.ranked ? index + 1 : undefined,
     actions: own
       ? [
-          { key: "note", label: entry.note ? "Editar nota" : "Adicionar nota", short: "Nota", icon: <StickyNote aria-hidden />, onPick: () => setNoteFor(entry) },
-          { key: "remove-item", label: "Remover desta lista", short: "Tirar", icon: <Trash2 aria-hidden />, onPick: () => void actions.removeListItem(list, entry) },
+          { key: "note", label: entry.note ? listLabels.editNote : listLabels.addNote, short: listLabels.noteShort, icon: <StickyNote aria-hidden />, onPick: () => setNoteFor(entry) },
+          { key: "remove-item", label: listLabels.removeItem, short: listLabels.removeItemShort, icon: <Trash2 aria-hidden />, onPick: () => void actions.removeListItem(list, entry) },
         ]
       : undefined,
   }));
@@ -165,10 +165,10 @@ function Detail({ detail }: { detail: ListDetail }) {
       if (navigator.share) await navigator.share({ title: list.title, url });
       else {
         await navigator.clipboard.writeText(url);
-        show({ message: "Link da lista copiado" });
+        show({ message: listLabels.linkCopied });
       }
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) show({ message: "Não foi possível compartilhar agora.", tone: "error" });
+      if (!(error instanceof DOMException && error.name === "AbortError")) show({ message: listLabels.shareFailed, tone: "error" });
     }
   }
 
@@ -180,22 +180,22 @@ function Detail({ detail }: { detail: ListDetail }) {
           {own && (
             <Menu>
               <MenuTrigger asChild>
-                <IconButton label="Opções da lista" disabled={editMode}>
+                <IconButton label={listLabels.options} disabled={editMode}>
                   <Ellipsis />
                 </IconButton>
               </MenuTrigger>
               <MenuContent>
                 <MenuItem onSelect={() => setEditing(true)} icon={<Pencil />}>
-                  Editar lista
+                  {listLabels.editTitle}
                 </MenuItem>
                 {list.visibility === "public" && (
                   <MenuItem onSelect={() => void share()} icon={<Share2 />}>
-                    Compartilhar
+                    {listLabels.share}
                   </MenuItem>
                 )}
                 <MenuSeparator />
                 <MenuItem destructive onSelect={() => setDeleting(true)} icon={<Trash2 />}>
-                  Excluir lista
+                  {listLabels.delete}
                 </MenuItem>
               </MenuContent>
             </Menu>
@@ -209,14 +209,14 @@ function Detail({ detail }: { detail: ListDetail }) {
               className="inline-flex min-w-0 items-center gap-2 text-subhead text-label"
             >
               <Avatar src={owner.avatar_url} crop={owner.avatar_crop} name={owner.name} className="size-6 text-[9px]" />
-              <span className="truncate">{own ? "Você" : owner.name}</span>
+              <span className="truncate">{own ? listLabels.you : owner.name}</span>
             </Link>
           )}
           <span className="tabular">{countGames(items.length)}</span>
           {list.ranked && (
             <span className="inline-flex items-center gap-1">
               <ListOrdered aria-hidden className="size-3.5" />
-              Ranqueada
+              {listLabels.rankedTag}
             </span>
           )}
           <VisibilityTag visibility={list.visibility} />
@@ -228,19 +228,19 @@ function Detail({ detail }: { detail: ListDetail }) {
         {editMode ? (
           <>
             <p className="sr-only" role="status">
-              Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.
+              {listLabels.reorderHint}
             </p>
-            <Button onClick={() => setOrdering(false)}>OK</Button>
+            <Button onClick={() => setOrdering(false)}>{listLabels.reorderDone}</Button>
           </>
         ) : own ? (
           <>
             <Button variant="tinted" onClick={() => adding.show()}>
               <Plus aria-hidden />
-              Adicionar jogo
+              {listLabels.addGame}
             </Button>
             {items.length > 0 && (
               <Button variant="gray" onClick={() => setOrdering(true)}>
-                Editar
+                {listLabels.reorder}
               </Button>
             )}
           </>
@@ -250,7 +250,7 @@ function Detail({ detail }: { detail: ListDetail }) {
             {list.visibility === "public" && (
               <Button variant="gray" onClick={() => void share()}>
                 <Share2 aria-hidden />
-                Compartilhar
+                {listLabels.share}
               </Button>
             )}
           </>
@@ -284,8 +284,8 @@ function Detail({ detail }: { detail: ListDetail }) {
         <div className="card">
           <EmptyState
             compact
-            title="Lista vazia"
-            message={own ? "Adicione o primeiro jogo." : "Ainda não há jogos nesta lista."}
+            title={listLabels.empty}
+            message={own ? listLabels.emptyOwn : listLabels.emptyOther}
             className={cn(!own && "py-10")}
           />
         </div>
@@ -294,7 +294,7 @@ function Detail({ detail }: { detail: ListDetail }) {
       <Sheet
         open={own && adding.open}
         onOpenChange={(open) => (open ? adding.show() : adding.close())}
-        title="Adicionar à lista"
+        title={listLabels.addSheet}
         description={list.title}
       >
         <GamePicker
@@ -312,9 +312,9 @@ function Detail({ detail }: { detail: ListDetail }) {
       <Confirm
         open={deleting}
         onOpenChange={setDeleting}
-        title="Excluir esta lista?"
-        message={`“${list.title}” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.`}
-        confirmLabel="Excluir"
+        title={listLabels.deleteTitle}
+        message={listDeleteMessage(list.title)}
+        confirmLabel={listLabels.deleteConfirm}
         destructive
         onConfirm={async () => {
           if (await actions.removeList(list)) router.replace(LISTS_HREF);
@@ -339,16 +339,16 @@ function Screen({ listId }: { listId: string }) {
         {query.data === null ? (
           <EmptyState
             icon={<ListX />}
-            title="Lista não encontrada"
-            message="Ela pode ser privada, só para seguidores, ou ter sido excluída."
+            title={listLabels.notFound}
+            message={listLabels.notFoundMessage}
             action={
               <ButtonLink href={COMMUNITY_LISTS_HREF} variant="tinted">
-                Ver listas
+                {listLabels.seeLists}
               </ButtonLink>
             }
           />
         ) : (
-          <QueryState query={query} skeleton={<ListSkeleton />} errorTitle="Não foi possível abrir a lista">
+          <QueryState query={query} skeleton={<ListSkeleton />} errorTitle={listLabels.loadFailed}>
             {(detail) => (detail ? <Detail detail={detail} /> : null)}
           </QueryState>
         )}

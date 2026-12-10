@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EyeOff, Globe, Lock, MessageSquareText, UsersRound } from "lucide-react";
 import {
+  DIARY_VISIBILITY_HINTS,
   DIARY_VISIBILITY_LABELS,
   GAME_STATUS_LABELS,
   groupEntriesByMonth,
@@ -24,12 +25,6 @@ import { cn } from "@/lib/utils";
 import { Stars } from "./stars";
 
 const visibilityIcons = { public: Globe, followers: UsersRound, private: Lock } as const;
-
-const visibilityHints: Record<DiaryVisibility, string> = {
-  public: "Quem pode ver seu perfil vê.",
-  followers: "Só quem segue você pode ver.",
-  private: "Só você vê.",
-};
 
 export function VisibilityTag({ visibility, className }: { visibility: DiaryVisibility; className?: string }) {
   const Icon = visibilityIcons[visibility];
@@ -63,7 +58,7 @@ export function VisibilityField({
           label: DIARY_VISIBILITY_LABELS[option],
         }))}
       />
-      <p className="mt-1.5 px-1 text-footnote text-label-2">{visibilityHints[value]}</p>
+      <p className="mt-1.5 px-1 text-footnote text-label-2">{DIARY_VISIBILITY_HINTS[value]}</p>
     </div>
   );
 }

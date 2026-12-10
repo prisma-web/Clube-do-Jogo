@@ -16,6 +16,7 @@ export * from './backdrop-tones';
 export * from './backdrop-layout';
 export * from './cover-framing';
 export * from './reorder';
+export * from './lists';
 export * from './game-description';
 export * from './avatar';
 export * from './product-updates';
