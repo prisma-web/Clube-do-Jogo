@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { arrangeFavoriteEntries, followResultLabel, followState, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
+import { arrangeFavoriteEntries, followResultLabel, followState, listCoverSummary, profileLabels, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
 import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
@@ -69,7 +69,7 @@ export function useDiaryActions() {
       }
       if (!quiet)
         show({
-          message: "Favoritos do perfil atualizados",
+          message: profileLabels.favoritesSaved,
           undo: () =>
             void (async () => {
               if (!(await arrangeFavorites(previous, next, { quiet: true }))) return;

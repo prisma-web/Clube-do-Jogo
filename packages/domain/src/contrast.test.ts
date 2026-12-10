@@ -29,3 +29,10 @@ test('compõe fundo translúcido sobre a base antes de medir', () => {
   assert.equal(contrastRatio('#000000', 'rgba(0,0,0,0.5)', '#ffffff'), contrastRatio('#000000', 'rgb(127.5,127.5,127.5)'));
   assert.ok(contrastRatio('#ffffff', 'rgba(255,255,255,0.05)', '#000000') > 15);
 });
+
+test('hsl colours parse like the browser does', () => {
+  assert.deepEqual(parseColor('hsl(0, 70%, 50%)'), { r: 217, g: 38, b: 38, a: 1 });
+  assert.deepEqual(parseColor('hsl(215, 70%, 50%)'), { r: 38, g: 113, b: 217, a: 1 });
+  assert.deepEqual(parseColor('hsl(0, 0%, 88%)'), { r: 224, g: 224, b: 224, a: 1 });
+  assert.deepEqual(parseColor('hsl(198 50% 9%)'), { r: 11, g: 28, b: 34, a: 1 });
+});

@@ -18,6 +18,16 @@ export function parseColor(value: string): Rgba | null {
     const channel = (index: number) => parseInt(digits.slice(index, index + 2), 16);
     return { r: channel(0), g: channel(2), b: channel(4), a: digits.length === 8 ? channel(6) / 255 : 1 };
   }
+  const hsl = /^hsla?\(\s*(-?[\d.]+)(?:deg)?\s*[, ]\s*([\d.]+)%\s*[, ]\s*([\d.]+)%\s*(?:[,/]\s*([\d.]+)\s*)?\)$/.exec(color);
+  if (hsl) {
+    const [hue, saturation, lightness] = [Number(hsl[1]), Number(hsl[2]) / 100, Number(hsl[3]) / 100];
+    const chroma = saturation * Math.min(lightness, 1 - lightness);
+    const channel = (n: number) => {
+      const k = (n + hue / 30) % 12;
+      return Math.round(255 * (lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return { r: channel(0), g: channel(8), b: channel(4), a: hsl[4] === undefined ? 1 : Number(hsl[4]) };
+  }
   const functional = /^rgba?\(([^)]+)\)$/.exec(color);
   if (!functional) return null;
   const parts = functional[1].split(',').map(part => Number(part.trim()));

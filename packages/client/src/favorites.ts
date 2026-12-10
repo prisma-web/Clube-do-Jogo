@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { addFavorite, fetchFavorites, fetchIsFavorite, removeFavorite, saveFavoriteArrangement, type FavoriteEntry, type FavoritePlace } from '@clube-do-jogo/data';
-import { arrangeFavoriteEntries, diaryErrorMessage, sortFavorites } from '@clube-do-jogo/domain';
+import { arrangeFavoriteEntries, diaryErrorMessage, profileLabels, sortFavorites } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
 
@@ -67,9 +67,10 @@ export function useFavoriteActions() {
         session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
         return false;
       }
+      if (!session.isDemo) void queryClient.invalidateQueries({ queryKey: key, predicate: (query) => query.queryKey.length > key.length });
       if (!quiet)
         session.notify.show({
-          message: 'Favoritos do perfil atualizados',
+          message: profileLabels.favoritesSaved,
           undo: () =>
             void (async () => {
               if (!(await arrangeFavorites(previous, next, { quiet: true }))) return;

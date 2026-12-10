@@ -54,10 +54,14 @@ export interface GameMugshotsResponse {
 
 export interface GotyResolveCoversRequest {
   limit?: number;
+  offset?: number;
+  editionYear?: number;
 }
 
 export interface GotyResolveCoversResponse {
   updated: number;
+  unmatched: number;
+  next: number;
   remaining: number;
 }
 

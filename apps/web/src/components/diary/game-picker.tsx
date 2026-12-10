@@ -1,5 +1,6 @@
 "use client";
 
+import { profileLabels } from "@clube-do-jogo/domain";
 import { useMemo, useRef, useState } from "react";
 import { Check, SearchX } from "lucide-react";
 import { useGameSearch } from "@/hooks/use-game-search";
@@ -106,8 +107,8 @@ export function GamePicker({
         value={text}
         onValueChange={setText}
         busy={busy}
-        label="Buscar jogo"
-        placeholder="Buscar jogo"
+        label={profileLabels.searchGame}
+        placeholder={profileLabels.searchGame}
         autoFocus
         autoComplete="off"
         maxLength={120}

@@ -10,6 +10,7 @@ import {
   createPersonalPick,
   gameFromPersonalPick,
   GOTY_MAIN_CATEGORY,
+  gotyCopy,
   gotyAudiences,
   gotyAudienceView,
   hasUnresolvedGameCovers,
@@ -58,7 +59,7 @@ export function GotyScreen() {
       <QueryState
         query={edition}
         skeleton={<Skeleton className="h-[27rem] rounded-[calc(var(--r-card)+6px)]" />}
-        errorTitle="Não foi possível abrir o GOTY"
+        errorTitle={gotyCopy.openError}
       >
         {(event) => <GotyEdition event={event} />}
       </QueryState>
@@ -131,7 +132,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         const payload = (await response.json().catch(() => null)) as
           | { updated?: number; next?: number; remaining?: number; error?: string }
           | null;
-        if (!response.ok || !payload) throw new Error(payload?.error || "Não foi possível buscar as capas.");
+        if (!response.ok || !payload) throw new Error(payload?.error || gotyCopy.coversError);
         return payload;
       },
     });
@@ -166,7 +167,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
         () => update((state) => setBolaoSubmission(state, userId, previous)),
         () => goty.setBolaoConfirmation({ userId, isDemo, editionYear, confirm }),
       );
-      if (saved) toast.show({ message: confirm ? "Palpites confirmados" : "Palpites reabertos para ajustes" });
+      if (saved) toast.show({ message: confirm ? gotyCopy.confirmedToast : gotyCopy.reopenedToast });
       return saved;
     },
     [editionYear, goty, isDemo, optimistic, query.data, toast, update, userId],
@@ -202,7 +203,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
       );
       if (saved)
         toast.show({
-          message: `${previous.game_title} saiu do Seu GOTY`,
+          message: gotyCopy.pickRemoved(previous.game_title),
           undo: () =>
             void optimistic(
               () => replacePick(categoryId, previous),
@@ -255,9 +256,9 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
     if (isDemo) return;
     try {
       const updated = await resolveCovers();
-      toast.show({ message: updated ? `${updated} ${updated === 1 ? "capa encontrada" : "capas encontradas"}` : "Nenhuma capa nova no catálogo" });
+      toast.show({ message: updated ? gotyCopy.coversFound(updated) : gotyCopy.noNewCovers });
     } catch (error) {
-      toast.show({ message: error instanceof Error ? error.message : "Não foi possível buscar as capas.", tone: "error" });
+      toast.show({ message: error instanceof Error ? error.message : gotyCopy.coversError, tone: "error" });
     }
   }, [isDemo, resolveCovers, toast]);
 
@@ -275,17 +276,17 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
       <GotyHero event={query.data?.event ?? event} state={view} userId={userId} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
       <TabBar
         id="goty-sections"
-        label="Seção do GOTY"
+        label={gotyCopy.sectionsLabel}
         value={tab}
         onChange={setTab}
         className="flex w-full sm:w-80"
         options={[
-          { value: "bolao", label: (<><Trophy aria-hidden className="size-4" />Bolão</>) },
-          { value: "seu-goty", label: (<><Heart aria-hidden className="size-4" />Seu GOTY</>) },
+          { value: "bolao", label: (<><Trophy aria-hidden className="size-4" />{gotyCopy.tabBolao}</>) },
+          { value: "seu-goty", label: (<><Heart aria-hidden className="size-4" />{gotyCopy.tabPersonal}</>) },
         ]}
       />
       <TabPanel id="goty-sections" tabs={TABS} value={tab}>
-      <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle="Não foi possível carregar o GOTY">
+      <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle={gotyCopy.loadError}>
         {(state) => (
           <>
             {tab === "bolao" ? (

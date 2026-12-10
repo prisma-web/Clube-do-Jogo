@@ -24,6 +24,7 @@ import {
   gotyEventStatusLabels,
   type GotyBallotFilter,
 } from './labels';
+import { GOTY_2026_CURATED_CATALOG } from './goty-data-2026';
 import type { Profile } from './types';
 
 export const GOTY_PATH = '/goty-2026';
@@ -486,4 +487,41 @@ export function gotyCardSummary(phase: GotyPhase, answered: number | undefined, 
   if (phase === 'open' && answered !== undefined && answered < total)
     return { line, action: answered === 0 ? gotyCopy.cardGuess : gotyCopy.cardContinue, primary: true };
   return { line, action: phase === 'results' ? gotyCopy.cardResults : gotyCopy.cardOpen, primary: false };
+}
+
+export const GOTY_WALL_TOP_GAMES = 6;
+
+export function gotyGuessAdvanceMs(reducedMotion: boolean): number {
+  return reducedMotion ? 250 : 450;
+}
+
+export function gotyGuessAdvanceTarget(
+  ordered: readonly GotyCategory[],
+  mine: ReadonlyMap<string, string>,
+  index: number,
+  categoryId: string,
+  nomineeId: string,
+): GotyCategory | null {
+  if (mine.has(categoryId)) return null;
+  return nextPendingCategory(ordered, new Map(mine).set(categoryId, nomineeId), index);
+}
+
+export function gotyPersonName(profile: Pick<Profile, 'name'> | null | undefined): string {
+  return profile?.name || gotyCopy.memberFallback;
+}
+
+export function gotySharedPickCount(
+  showcase: { user_id: string; picks: ReadonlyArray<{ pick: Pick<GotyPersonalPick, 'game_title'> }> },
+  userId: string,
+  myTitles: ReadonlySet<string>,
+): number {
+  if (showcase.user_id === userId) return 0;
+  return new Set(showcase.picks.map(({ pick }) => titleKey(pick.game_title)).filter(title => myTitles.has(title))).size;
+}
+
+const foldTitle = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+export function searchGotyCuratedCatalog(query: string, limit = 18): GotySearchGameResult[] {
+  const needle = foldTitle(query);
+  return GOTY_2026_CURATED_CATALOG.filter(game => !needle || foldTitle(game.title).includes(needle)).slice(0, limit);
 }

@@ -39,7 +39,7 @@ export function GotyHero({
           <button
             type="button"
             onClick={onOpenMain}
-            aria-label={`${caption}. Abrir Jogo do Ano`}
+            aria-label={gotyCopy.openMainLabel(caption)}
             className="group block w-full rounded-[calc(var(--r-card)-2px)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
           >
             <span aria-hidden className="grid grid-cols-6 gap-1.5 sm:gap-2">
