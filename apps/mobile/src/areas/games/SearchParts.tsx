@@ -7,7 +7,7 @@ import type { RegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { Skeleton } from '@/ui/feedback';
+import { Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Card, ListRow, SectionHeader } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { FollowButton } from '@/components/FollowButton';
@@ -48,16 +48,33 @@ export function GameCell({ game, scale, signedIn, view }: { game: Game; scale: R
   return <GameCard game={registroGameOf(game)} signedIn={signedIn} aside={<RatingMeta game={game} scale={scale} />} />;
 }
 
-export function GameGridSkeleton({ count }: { count: number }) {
+export function GameGridSkeleton({ count, view = 'grid' }: { count: number; view?: 'grid' | 'list' }) {
+  if (view === 'list')
+    return (
+      <View accessibilityLabel="Carregando jogos">
+        {Array.from({ length: count }, (_, i) => (
+          <View key={i} className="min-h-[4.5rem] flex-row items-center gap-3 py-2">
+            <Skeleton className="aspect-[2/3] w-11" />
+            <View className="min-w-0 flex-1 gap-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3.5 w-1/4" />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
   const rows = Array.from({ length: Math.ceil(count / 2) }, (_, i) => i);
   return (
     <View accessibilityLabel="Carregando jogos" className="gap-4">
       {rows.map((row) => (
         <View key={row} className="flex-row gap-3">
           {[0, 1].map((col) => (
-            <View key={col} className="flex-1 gap-2">
+            <View key={col} className="min-w-0 flex-1">
               <Skeleton className="aspect-[264/374] w-full rounded-card" />
-              <Skeleton className="h-3.5 w-3/4" />
+              <View className="pt-2">
+                <Skeleton className="h-8 w-3/4" />
+                <Skeleton className="mt-0.5 h-4 w-1/3" />
+              </View>
             </View>
           ))}
         </View>
@@ -159,15 +176,33 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
   );
 }
 
-export function RowsSkeleton({ count }: { count: number }) {
+export function RowsSkeleton({ count, kind, joined = false }: { count: number; kind: 'lists' | 'people'; joined?: boolean }) {
+  const holding = useDelayedFlag(true);
+  const lists = kind === 'lists';
+  const row = (
+    <View className="h-16 flex-row items-center gap-3 px-4">
+      <Skeleton className={lists ? 'h-12 w-16' : 'size-11 rounded-full'} />
+      <Skeleton className="h-4 w-2/5" />
+    </View>
+  );
   return (
-    <Card>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={i} className="min-h-16 flex-row items-center gap-3 px-4 py-2">
-          <Skeleton className="size-11 rounded-full" />
-          <Skeleton className="h-4 w-2/5" />
-        </View>
-      ))}
-    </Card>
+    <SkeletonHold shown={holding}>
+      {joined ? (
+        <Card>
+          {Array.from({ length: count }, (_, i) => (
+            <View key={i}>
+              {i ? <View className="ml-4 h-hairline bg-separator" /> : null}
+              {row}
+            </View>
+          ))}
+        </Card>
+      ) : (
+        Array.from({ length: count }, (_, i) => (
+          <View key={i} className={lists ? 'mb-3' : 'mb-2'}>
+            <Card>{row}</Card>
+          </View>
+        ))
+      )}
+    </SkeletonHold>
   );
 }

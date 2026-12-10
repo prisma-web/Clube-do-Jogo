@@ -30,7 +30,7 @@ function Lines({ rows }: { rows: number }) {
 
 export function ConversationCard({ slug }: { slug: string }) {
   const { userId, profile, isDemo } = useApp();
-  const { activeCycle } = useClubCycle();
+  const { activeCycle, loaded } = useClubCycle();
   const threadId = cycleThreadId(activeCycle, isDemo);
   const open = !!activeCycle;
   const thread = useThread('cycle', threadId, { id: userId ?? '', name: profile?.name || 'Você', avatar_url: profile?.avatar_url ?? null, avatar_crop: profile?.avatar_crop ?? null });
@@ -38,7 +38,7 @@ export function ConversationCard({ slug }: { slug: string }) {
   const href = `/c/${slug}/conversa`;
   return (
     <ClubCard label="Conversa" href={href} hrefLabel="Abrir">
-      {open && !thread.state && thread.query.isPending ? (
+      {!loaded || (open && !thread.state && thread.query.isPending) ? (
         <Lines rows={3} />
       ) : messages.length ? (
         <Press feedback="none" label="Abrir a conversa" onPress={() => go(href)} className="px-4 pb-1 pt-1">

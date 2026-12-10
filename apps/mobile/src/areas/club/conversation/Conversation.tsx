@@ -20,7 +20,7 @@ import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { confirm, toast, type MenuItems } from '@/ui/overlayStore';
 import { Sheet } from '@/ui/sheet';
@@ -41,9 +41,10 @@ function useMinuteTick() {
   return now;
 }
 
-function ConversationSkeleton() {
+function ConversationSkeleton({ shown }: { shown: boolean }) {
   return (
-    <View accessibilityLabel="Carregando a conversa" className="gap-4 px-4 pt-4">
+    <SkeletonHold shown={shown}>
+    <View accessibilityLabel="Carregando a conversa" className="flex-1 justify-end gap-4 px-4 pb-3 pt-2">
       {(
         [
           ['w-2/3', false],
@@ -58,6 +59,7 @@ function ConversationSkeleton() {
         </View>
       ))}
     </View>
+    </SkeletonHold>
   );
 }
 
@@ -228,6 +230,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
   };
 
   const canWrite = !readOnly && !!threadId;
+  const holding = useDelayedFlag(!state && !thread.query.isError);
   const menu = state ? threadMenu(state.level, state.levelCustom, state.clubDefault, (level) => void thread.setLevel(level)) : null;
   const renderScroll = (props: ScrollViewProps) => <KeyboardChatScrollView {...props} offset={bottom} keyboardLiftBehavior="whenAtEnd" />;
 
@@ -244,7 +247,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
               action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />}
             />
           ) : (
-            <ConversationSkeleton />
+            <ConversationSkeleton shown={holding} />
           )
         ) : state.messages.length === 0 ? (
           <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message={readOnly ? undefined : emptyMessage} />

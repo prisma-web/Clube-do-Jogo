@@ -44,7 +44,7 @@ import { imageUrl } from '@/platform/config';
 import { REM, useColor, usePaintTheme } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
 import { MediaScreen } from '@/ui/screen';
 import { PlatformsSheet } from '@/areas/account/consoles';
@@ -163,22 +163,27 @@ function Frame({
   );
 }
 
-function ProfileSkeleton() {
+function ProfileSkeleton({ shown }: { shown: boolean }) {
   const { band } = useBackdropBand();
   return (
-    <View accessibilityLabel={profileLabels.loadingProfile} className="flex-1">
-      <View style={{ height: band }} className="bg-fill-3 opacity-60" />
-      <View className="items-center px-4" style={{ marginTop: -2.75 * REM }}>
-        <View className="overflow-hidden rounded-full" style={{ width: PORTRAIT, height: PORTRAIT }}>
-          <Skeleton className="size-full rounded-full" />
+    <SkeletonHold shown={shown}>
+      <View accessibilityLabel={profileLabels.loadingProfile} className="flex-1">
+        <View style={{ height: band }} className="bg-fill-3 opacity-60" />
+        <View className="items-center px-4" style={{ marginTop: -2.75 * REM }}>
+          <View className="overflow-hidden rounded-full" style={{ width: PORTRAIT, height: PORTRAIT }}>
+            <Skeleton className="size-full rounded-full" />
+          </View>
+          <Skeleton className="mt-3 h-7 w-44" />
+          <Skeleton className="mt-2 h-4 w-56" />
         </View>
-        <Skeleton className="mt-3 h-7 w-44" />
-        <Skeleton className="mt-2 h-4 w-56" />
+        <View className="mt-2 px-4">
+          <Skeleton className="h-[52px] w-full" />
+        </View>
+        <View className="mt-6 px-4">
+          <FavoritesShowcaseSkeleton />
+        </View>
       </View>
-      <View className="mt-6 px-4">
-        <FavoritesShowcaseSkeleton />
-      </View>
-    </View>
+    </SkeletonHold>
   );
 }
 
@@ -217,14 +222,16 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const retry = () => void (isDemo ? demo.refetch() : card.refetch());
   const backHref = own ? '/conta' : '/inicio';
 
+  const loadingProfile = person === undefined && !loadError;
+  const holding = useDelayedFlag(loadingProfile);
+
+  if (loadingProfile || holding) return <ProfileSkeleton shown={holding} />;
   if (person === undefined)
     return loadError ? (
       <Centered>
         <EmptyState icon="cloud-off" title={profileLabels.loadFailedTitle} message={profileLabels.loadFailedMessage} action={<Button variant="tinted" title={profileLabels.retry} onPress={retry} />} />
       </Centered>
-    ) : (
-      <ProfileSkeleton />
-    );
+    ) : null;
   if (person === null)
     return (
       <Centered>

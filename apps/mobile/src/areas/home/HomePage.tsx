@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { keys, scopeOf, useClientSession, useExploreFriends, useExploreHome } from '@clube-do-jogo/client';
+import { keys, scopeOf, useClientSession, useExploreFriends, useExploreHome, usePendingVotes } from '@clube-do-jogo/client';
 import { everyoneSections, friendSections, friendsEmptyState } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
@@ -11,7 +11,7 @@ import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { useBottomRoom } from '@/shell/insets';
 import { useColor } from '@/theme';
 import { Button } from '@/ui/button';
-import { EmptyState, QueryState } from '@/ui/feedback';
+import { EmptyState, QueryState, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { TabScreen } from '@/ui/screen';
 import { ClubStrip, GotyAnonCard, GotyCard, PendingVotesCard, useGotyLast } from './cards';
 import { FeedSections } from './feed';
@@ -23,11 +23,22 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
-function EveryoneFeed() {
+function EveryoneFeed({ waiting = false }: { waiting?: boolean }) {
   const { userId } = useApp();
   const home = useExploreHome();
   const gotyLast = useGotyLast();
+  const holding = useDelayedFlag(waiting);
   const goty = userId ? <GotyCard /> : <GotyAnonCard />;
+  if (waiting || holding)
+    return (
+      <View className="gap-5">
+        {gotyLast ? null : goty}
+        <SkeletonHold shown={holding}>
+          <SectionsSkeleton />
+        </SkeletonHold>
+        {gotyLast ? goty : null}
+      </View>
+    );
   return (
     <View className="gap-5">
       {gotyLast ? null : goty}
@@ -84,6 +95,8 @@ export function HomePage() {
   const { top } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ ver?: string }>();
   const refresh = useHomeRefresh();
+  const pendingVotes = usePendingVotes();
+  const waitingPending = pendingVotes.isLoading;
   const tab: Tab = params.ver === 'amigos' ? 'amigos' : 'todos';
   if (!userId)
     return (
@@ -110,7 +123,7 @@ export function HomePage() {
                 <ClubStrip />
                 {club ? <RetrospectiveBanner /> : null}
                 <PendingVotesCard />
-                <EveryoneFeed />
+                <EveryoneFeed waiting={waitingPending} />
               </>
             ),
           },

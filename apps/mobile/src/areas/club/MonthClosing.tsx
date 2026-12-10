@@ -38,7 +38,7 @@ export function MonthClosingPost({ month, slug }: { month: string; slug: string 
   const query = useMonthClosing(month);
   const closing = query.data;
   const [scale] = useRatingScale();
-  if (query.isPending) return <Skeleton className="h-56 w-full rounded-card" />;
+  if (query.isPending) return <Skeleton className="h-[280px] w-full rounded-card" />;
   if (!closing) return null;
   return (
     <View accessibilityLabel={`Fechamento de ${closing.label}`} className="rounded-card bg-surface-card p-4">
@@ -239,8 +239,8 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
 export function MonthClosingSkeleton() {
   return (
     <View className="gap-4">
-      <Skeleton className="h-56 w-full rounded-card" />
-      <Skeleton className="h-44 w-full rounded-card" />
+      <Skeleton className="h-[300px] w-full rounded-card" />
+      <Skeleton className="h-[370px] w-full rounded-card" />
     </View>
   );
 }

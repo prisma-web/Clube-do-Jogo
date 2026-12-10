@@ -7,7 +7,7 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { haptic, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
@@ -24,13 +24,16 @@ function safeDecode(value: string) {
 
 function PreviewSkeleton() {
   return (
-    <View className="items-center">
-      <Skeleton className="size-20 rounded-[24px]" />
-      <Skeleton className="mt-5 h-4 w-44" />
-      <Skeleton className="mt-2 h-8 w-56" />
-      <Skeleton className="mt-4 h-8 w-40 rounded-button" />
-      <Skeleton className="mt-5 h-5 w-48" />
-      <Skeleton className="mt-2 h-4 w-28" />
+    <View className="gap-6">
+      <View className="items-center">
+        <Skeleton className="size-20 rounded-[24px]" />
+        <Skeleton className="mt-5 h-4 w-44" />
+        <Skeleton className="mt-2 h-8 w-56" />
+        <Skeleton className="mt-4 h-8 w-40 rounded-button" />
+        <Skeleton className="mt-5 h-5 w-48" />
+        <Skeleton className="mt-2 h-4 w-28" />
+      </View>
+      <Skeleton className="h-[3.25rem] w-full" />
     </View>
   );
 }
@@ -47,6 +50,7 @@ export function InvitePage({ token }: { token: string }) {
   const query = useInvitePreview(input?.value ?? null, canLookUp);
   const preview = query.data;
   const loading = !!input && preview === undefined && !query.error && (canLookUp || !ready);
+  const holding = useDelayedFlag(loading);
   const login = () => go(`/entrar?next=${encodeURIComponent(`/convite/${token}`)}`);
 
   async function join() {
@@ -71,6 +75,13 @@ export function InvitePage({ token }: { token: string }) {
   return (
     <Screen back={signedIn ? '/clubes' : true}>
       <View className="flex-1 justify-center py-6">
+        {loading || holding ? (
+          <SkeletonHold shown={holding}>
+            <View className="min-h-[26rem] justify-center rounded-card bg-surface-card px-5 py-7">
+              <PreviewSkeleton />
+            </View>
+          </SkeletonHold>
+        ) : (
         <View className="min-h-[26rem] justify-center rounded-card bg-surface-card px-5 py-7">
           {preview ? (
             <View className="gap-6">
@@ -85,8 +96,6 @@ export function InvitePage({ token }: { token: string }) {
                 </View>
               )}
             </View>
-          ) : loading ? (
-            <PreviewSkeleton />
           ) : query.error ? (
             <EmptyState icon="cloud-off" title="Não foi possível abrir o convite" message={errorText(query.error, 'Tente de novo.')} action={<Button variant="tinted" title="Tentar de novo" onPress={() => void query.refetch()} />} />
           ) : input && input.kind === 'code' && !signedIn ? (
@@ -105,6 +114,7 @@ export function InvitePage({ token }: { token: string }) {
             />
           )}
         </View>
+        )}
         <Text className="mt-5 text-center text-footnote text-label-2">Clube do Jogo</Text>
       </View>
     </Screen>

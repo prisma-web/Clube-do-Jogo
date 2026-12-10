@@ -31,7 +31,7 @@ import { go } from '@/lib/nav';
 import { Counts } from '@/ui/badges';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { Card, ListRow, ListSection } from '@/ui/list';
@@ -137,10 +137,10 @@ function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembershi
 
 function ClubShowcaseSkeleton() {
   return (
-    <View className="overflow-hidden rounded-card bg-surface-card">
+    <Card panel>
       <Skeleton className="h-40 rounded-none" />
       <CycleLine summary={undefined} />
-    </View>
+    </Card>
   );
 }
 
@@ -314,16 +314,19 @@ export function ClubsPage() {
     }
   };
   const loading = !ready;
+  const holding = useDelayedFlag(loading);
   return (
     <Screen title="Clubes" back onRefresh={() => Promise.all([refresh(), cards.refetch(), looks.refetch()])}>
       <View accessibilityLabel="Seus clubes" className="min-h-[7.5rem]">
         {error && !clubs.length ? (
           <EmptyState icon="cloud-off" title="Não foi possível carregar seus clubes" action={<Button variant="tinted" size="sm" title="Tentar novamente" onPress={() => void refresh()} />} />
-        ) : loading ? (
-          <View className="gap-4">
-            <ClubShowcaseSkeleton />
-            <ClubShowcaseSkeleton />
-          </View>
+        ) : loading || holding ? (
+          <SkeletonHold shown={holding}>
+            <View className="gap-4">
+              <ClubShowcaseSkeleton />
+              <ClubShowcaseSkeleton />
+            </View>
+          </SkeletonHold>
         ) : clubs.length ? (
           <View className="gap-4">
             {clubs.map((club) => (

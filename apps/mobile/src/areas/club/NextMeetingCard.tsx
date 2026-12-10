@@ -16,16 +16,17 @@ export function NextMeetingCard({ clubId, base }: { clubId: string | null; base:
   return (
     <ClubCard label={nextMeetingCardLabels.title} href={`${base}/encontros`} hrefLabel={nextMeetingCardLabels.all}>
       {meetings.data === undefined && meetings.isPending && !!clubId ? (
-        <View className="gap-3 px-4 pb-4">
-          {[0, 1].map((row) => (
-            <View key={row} className="h-10 flex-row items-center gap-3">
-              <Skeleton className="size-9 rounded-full" />
-              <View className="flex-1 gap-2">
-                <Skeleton className="h-3.5 w-1/2" />
-                <Skeleton className="h-3 w-3/4" />
-              </View>
+        <View>
+          <View className="h-[64px] flex-row items-center gap-3 px-4">
+            <Skeleton className="size-12" />
+            <View className="flex-1 gap-2">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-2/3" />
             </View>
-          ))}
+          </View>
+          <View className="px-4 pb-4 pt-2">
+            <Skeleton className="h-11 w-full" />
+          </View>
         </View>
       ) : meeting ? (
         <View>

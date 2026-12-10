@@ -7,7 +7,7 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
@@ -16,19 +16,24 @@ import { ProgressCounts, ProgressLabel } from './ProgressBits';
 import { useClubCycle } from './use-club-cycle';
 
 
-function MembersSkeleton() {
+function MembersSkeleton({ shown }: { shown: boolean }) {
   return (
-    <View accessibilityLabel="Carregando membros" className="overflow-hidden rounded-card bg-surface-card">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <View key={i} className="h-[60px] flex-row items-center gap-3 px-4">
-          <Skeleton className="size-10 rounded-full" />
-          <View className="flex-1 gap-2">
-            <Skeleton className="h-4 w-2/5" />
-            <Skeleton className="h-3 w-1/4" />
+    <SkeletonHold shown={shown}>
+      <View accessibilityLabel="Carregando membros" className="overflow-hidden rounded-card bg-surface-card">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <View key={i}>
+            {i > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
+            <View className="h-[54px] flex-row items-center gap-3 px-4">
+              <Skeleton className="size-10 rounded-full" />
+              <View className="flex-1 gap-2">
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="h-3 w-1/4" />
+              </View>
+            </View>
           </View>
-        </View>
-      ))}
-    </View>
+        ))}
+      </View>
+    </SkeletonHold>
   );
 }
 
@@ -68,6 +73,7 @@ export function MembersTab({ slug }: { slug: string }) {
   const banned = people.filter((person) => person.status === 'banned');
   const me = members.find((member) => member.user_id === userId);
   const loading = query.isPending || (!!gameId && progress.isPending);
+  const holding = useDelayedFlag(loading && !query.isError);
 
   const leave = async () => {
     const yes = await confirm({
@@ -113,8 +119,8 @@ export function MembersTab({ slug }: { slug: string }) {
           title="Não foi possível carregar os membros"
           action={<Button variant="tinted" title="Tentar novamente" onPress={() => void query.refetch()} />}
         />
-      ) : loading ? (
-        <MembersSkeleton />
+      ) : loading || holding ? (
+        <MembersSkeleton shown={holding} />
       ) : (
         <View className="gap-6">
           <ListSection>

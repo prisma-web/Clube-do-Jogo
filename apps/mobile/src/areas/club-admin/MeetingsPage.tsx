@@ -18,14 +18,19 @@ function MeetingsSkeleton() {
     <View className="gap-6">
       {[2, 1].map((rows, section) => (
         <View key={section}>
-          <Skeleton className="mb-2 ml-4 h-4 w-28" />
+          <View className="mb-1.5 ml-4 h-6 justify-center">
+            <Skeleton className="h-4 w-28" />
+          </View>
           <View className="overflow-hidden rounded-card bg-surface-card">
             {Array.from({ length: rows }).map((_, index) => (
-              <View key={index} className="h-16 flex-row items-center gap-3 px-4">
-                <Skeleton className="size-12" />
-                <View className="flex-1 gap-2">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-2/3" />
+              <View key={index}>
+                {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
+                <View className="h-[92px] flex-row items-center gap-3 px-4">
+                  <Skeleton className="size-12" />
+                  <View className="flex-1 gap-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </View>
                 </View>
               </View>
             ))}
