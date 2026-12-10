@@ -54,7 +54,8 @@ test('entering, reloading and leaving a club keeps the theme of the person', asy
     ...new Set([...(window as unknown as { seenThemes: string[] }).seenThemes, document.documentElement.dataset.theme]),
   ]);
   await page.goto('/biblioteca/diario');
-  await expect(page.getByRole('heading', { name: 'Diário', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/biblioteca\?aba=diario$/);
+  await expect(page.getByRole('tab', { name: 'Diário', selected: true })).toBeVisible();
   await page.getByRole('link', { name: /Clube do Jogo/ }).last().click();
   await expect(page).toHaveURL(/\/c\/clube-do-jogo/);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
