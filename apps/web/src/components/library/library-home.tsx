@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
-import { BookOpen, ChevronRight, Gamepad2, LayoutList, NotebookPen, Plus } from "lucide-react";
+import { BookOpen, ChevronRight, Gamepad2, LayoutList, Plus } from "lucide-react";
 import { GAME_STATUS_LABELS, shelvesByStatus, type GameStatus, type LibraryEntry } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { ListEditorSheet, useLists } from "@/components/diary/lists";
@@ -18,7 +18,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listPath, type DiaryGame } from "@/lib/diary";
-import { useLibrary, useNotedGames } from "./use-library";
+import { useLibrary } from "./use-library";
 
 const SHELF_PREVIEW = 12;
 const DIARY_PREVIEW = 5;
@@ -32,10 +32,10 @@ function Tile({ href, label, count, icon: Icon }: { href: string; label: string;
     <li>
       <Link
         href={href}
-        className="card flex min-h-[4.25rem] items-center gap-3 px-3.5 py-2.5 transition-[background-color,transform] duration-150 hover:bg-fill-4 press:scale-[0.98]"
+        className="card flex min-h-[4.25rem] gap-1.5 px-3.5 py-2.5 max-[899px]:flex-col max-[899px]:items-start min-[900px]:items-center min-[900px]:gap-3 transition-[background-color,transform] duration-150 hover:bg-fill-4 press:scale-[0.98]"
       >
         <Icon aria-hidden className="size-6 shrink-0 text-accent-text" />
-        <span className="min-w-0">
+        <span className="min-w-0 max-w-full">
           <span className="block truncate text-headline text-label">{label}</span>
           <span className="tabular block h-[1.125rem] text-footnote text-label-2">{count?.toLocaleString("pt-BR")}</span>
         </span>
@@ -90,7 +90,6 @@ export const LibraryHome = personal(function LibraryHome() {
   const { shelves, everything, entries } = useLibrary();
   const stats = useProfileStats(userId);
   const lists = useLists(userId);
-  const noted = useNotedGames();
   const diary = useDiaryLogs(userId);
   const { edit } = useGameActions();
   const [creating, setCreating] = useState(false);
@@ -120,11 +119,10 @@ export const LibraryHome = personal(function LibraryHome() {
           </Menu>
         </div>
         <nav aria-label="Biblioteca" className="max-[899px]:order-first">
-          <ul className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-4">
+          <ul className="grid grid-cols-3 gap-3">
             <Tile href="/biblioteca/jogos" label="Jogos" icon={Gamepad2} count={shelves.data && everything.length} />
             <Tile href="/biblioteca/diario" label="Diário" icon={BookOpen} count={stats.data?.visible ? stats.data.logs : undefined} />
             <Tile href="/biblioteca/listas" label="Listas" icon={LayoutList} count={lists.data?.length} />
-            <Tile href="/biblioteca/anotacoes" label="Anotações" icon={NotebookPen} count={noted.data?.length} />
           </ul>
         </nav>
       </div>

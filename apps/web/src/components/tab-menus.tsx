@@ -13,7 +13,6 @@ import {
   NotebookPen,
   Search,
   Shapes,
-  StickyNote,
   Trophy,
   UsersRound,
 } from "lucide-react";
@@ -106,7 +105,6 @@ export function useTabMenuSpecs({
         { key: "/biblioteca/jogos", label: "Jogos", icon: icon(Shapes) },
         { key: "/biblioteca/diario", label: "Diário", icon: icon(BookOpen) },
         { key: "/biblioteca/listas", label: "Listas", icon: icon(ListOrdered) },
-        { key: "/biblioteca/anotacoes", label: "Anotações", icon: icon(StickyNote) },
       ],
       onPick: (key) => (key === "log" ? openRegistroSheet({ kind: "pick" }) : go(key)),
     }),
