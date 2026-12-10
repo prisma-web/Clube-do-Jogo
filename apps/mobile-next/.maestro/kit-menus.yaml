@@ -1,0 +1,23 @@
+appId: com.clubedojogo.mobile.next
+---
+- launchApp
+- runFlow:
+    when:
+      visible: Explorar no modo demonstração
+    commands:
+      - tapOn: Explorar no modo demonstração
+- openLink: clubedojogo-next://dev/ui?secao=menus
+- tapOn: Menu
+- assertVisible: Editar
+- tapOn: Excluir
+- assertNotVisible: Editar
+- tapOn: Folha
+- tapOn: Mais ações
+- assertVisible: Editar
+- tapOn: Editar
+- tapOn: "Plataforma: .*"
+- assertVisible: PlayStation 5
+- tapOn: PC
+- longPressOn: Quem vê.*
+- assertVisible: Só eu
+- tapOn: Só eu

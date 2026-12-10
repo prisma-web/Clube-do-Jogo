@@ -61,6 +61,8 @@ const TABLE_ACCESS_SELECTOR = [
   ":matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'], [callee.object.name=/supabase|client/i], [callee.object.property.name=/supabase|client/i], [callee.object.callee.property.name='schema'])",
 ].join("");
 
+const SKIPPED_CALL_SELECTOR = "ChainExpression > CallExpression[optional=true] > CallExpression.arguments";
+
 const TABLE_ACCESS_PREDATING_RULE = [
   "apps/web/src/app/c/\\[slug\\]/configuracoes/page.tsx",
   "apps/web/src/app/c/\\[slug\\]/convites/page.tsx",
@@ -120,6 +122,9 @@ const boundaryConfigs = [
         "no-restricted-syntax": ["error", {
           selector: TABLE_ACCESS_SELECTOR,
           message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
+        }, {
+          selector: SKIPPED_CALL_SELECTOR,
+          message: "An optional call skips its arguments when the callee is missing (`onOpen?.(open())` never calls open()). Call it first, then pass the result.",
         }],
       },
     },

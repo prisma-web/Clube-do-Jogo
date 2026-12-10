@@ -15,7 +15,14 @@ import { HoldWheelLayer } from './hold-wheel';
 import { useRadius } from '@/theme';
 import { alertBox, closeMenu, dismissToast, menuBox, popoverBox, toastBox, type MenuEntry, type MenuItem } from './overlayStore';
 
+let hosts = 0;
+
 export function OverlayHost() {
+  useEffect(() => {
+    hosts += 1;
+    if (__DEV__ && hosts > 1) console.error('OverlayHost is mounted twice: menus, popovers, alerts and toasts would render in both. Mount it once, in src/app/_layout.tsx.');
+    return () => void (hosts -= 1);
+  }, []);
   return (
     <TrueSheetOverlay>
       <ToastHost />
