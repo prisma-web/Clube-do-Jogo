@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { LOADER_DELAY_MS, LOADER_MIN_MS, loaderStep, SKELETON_FADE_MS, SKELETON_PULSE_MS, SKELETON_PULSE_OPACITY } from '@clube-do-jogo/domain';
 import { useReduceMotion } from '@/lib/motion';
@@ -47,7 +47,7 @@ function useCalm() {
 const half = SKELETON_PULSE_MS / 2;
 const pulseCurve = Easing.inOut(Easing.ease);
 
-export function Skeleton({ className = '' }: { className?: string }) {
+export function Skeleton({ className = '', style: extra }: { className?: string; style?: StyleProp<ViewStyle> }) {
   const busy = useContext(SkeletonBusy);
   const calm = useCalm();
   const opacity = useSharedValue(busy ? 1 : 0);
@@ -58,7 +58,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
     return () => cancelAnimation(opacity);
   }, [busy, calm, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  return <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`rounded-control bg-fill-3 ${className}`} style={style} />;
+  return <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`rounded-control bg-fill-3 ${className}`} style={[extra, style]} />;
 }
 
 export function SkeletonHold({ shown, children }: { shown: boolean; children: ReactNode }) {

@@ -238,7 +238,7 @@ function CoverArt({ src, title, size, priority }: { src: string; title: string; 
         if (known === undefined) setLate({ uri: cover, ratio });
       }}
       onError={fail}
-      style={{ width: '100%', height: '100%', backgroundColor: `hsl(${hueOf(title)}, 24%, 30%)`, opacity: known === undefined ? 0 : 1 }}
+      style={{ width: '100%', height: '100%', opacity: known === undefined ? 0 : 1 }}
     />
   );
   return late?.uri === cover && !hints?.contain ? <Arrive>{image}</Arrive> : image;
