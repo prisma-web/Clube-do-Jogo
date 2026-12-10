@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useRetrospectiveYear } from '@clube-do-jogo/client';
 import {
+  errorLabels,
   buildRetrospectiveKpis,
   gameCoverUrl,
   gameHref,
@@ -61,12 +62,18 @@ function useImagesReady(urls: string[]): boolean {
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), PREFETCH_TIMEOUT_MS));
-    void Promise.race([urls.length ? Image.prefetch(urls) : Promise.resolve(true), timeout]).then(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), PREFETCH_TIMEOUT_MS);
+    });
+    const prefetch = urls.length ? Image.prefetch(urls).catch(() => false) : Promise.resolve(true);
+    void Promise.race([prefetch, timeout]).finally(() => {
+      clearTimeout(timer);
       if (alive) setDone(key);
     });
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, [key, urls]);
   return done === key;
@@ -194,8 +201,12 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
   async function copyLink() {
     const site = getMobileSiteUrl();
     if (!site) return;
-    await Clipboard.setStringAsync(`${site}${retrospectiveHref(club?.slug, data.year)}`);
-    toast({ message: retrospectiveCopy.linkCopied });
+    try {
+      await Clipboard.setStringAsync(`${site}${retrospectiveHref(club?.slug, data.year)}`);
+      toast({ message: retrospectiveCopy.linkCopied });
+    } catch {
+      toast({ message: errorLabels.generic, tone: 'error' });
+    }
   }
 
   function closeOnboarding() {

@@ -26,6 +26,8 @@ test('personal member resolution prefers the requested member, then the viewer, 
   assert.ok(other && personal);
   assert.equal(resolveRetrospectivePersonalId(year, other.id, 'demo-user'), other.id);
   assert.equal(resolveRetrospectivePersonalId(year, 'unknown', 'demo-user'), 'demo-user');
+  assert.equal(resolveRetrospectivePersonalId(year, 'constructor', 'demo-user'), 'demo-user');
+  assert.equal(resolveRetrospectivePersonalId(year, 'toString', null), year.members[0].id);
   assert.equal(resolveRetrospectivePersonalId(year, null, null), year.members[0].id);
   assert.equal(resolveRetrospectivePersonalId({ personalByUserId: {}, members: [] }, null, 'demo-user'), null);
 });

@@ -28,8 +28,8 @@ export function resolveRetrospectivePersonalId(
   memberParam: string | null,
   userId: string | null,
 ): string | null {
-  if (memberParam && data.personalByUserId[memberParam]) return memberParam;
-  if (userId && data.personalByUserId[userId]) return userId;
+  if (memberParam && Object.hasOwn(data.personalByUserId, memberParam)) return memberParam;
+  if (userId && Object.hasOwn(data.personalByUserId, userId)) return userId;
   return data.members[0]?.id ?? null;
 }
 
