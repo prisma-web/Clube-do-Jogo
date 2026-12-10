@@ -10,9 +10,9 @@ export function RowSelect<T extends string>({ label, value, options, onChange, d
       menuOnTap
       menuAlign="end"
       menu={options.map((option) => ({ title: option.label, checked: option.value === value, onPress: () => option.value !== value && onChange(option.value) }))}
-      className={`h-11 max-w-[55%] min-w-0 flex-row items-center gap-1 pl-2 ${disabled ? 'opacity-70' : ''}`}
+      className={`h-11 max-w-52 flex-row items-center gap-1 pl-2 ${disabled ? 'opacity-70' : ''}`}
     >
-      <Text numberOfLines={1} className="min-w-0 shrink text-right text-body text-label-2">
+      <Text numberOfLines={1} className="shrink text-right text-body text-label-2">
         {current}
       </Text>
       <Icon name="chevrons-up-down" size={16} color="label-3" />
