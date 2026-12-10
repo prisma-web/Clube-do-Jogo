@@ -84,6 +84,11 @@ export function sortFavorites<T extends { position: number | null; created_at: s
   });
 }
 
+export function arrangedFavorites<T extends { hidden?: boolean; position: number | null }>(entries: readonly T[]): T[] {
+  let place = 0;
+  return entries.map(entry => ({ ...entry, position: entry.hidden ? null : ++place }));
+}
+
 export function countGames(count: number): string {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
 }

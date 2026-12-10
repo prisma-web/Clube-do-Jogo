@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ProfileDiaryScreen } from '@/areas/profile';
 
 export default function PerfilIdDiarioRoute() {
-  return <Placeholder title="Diário" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfileDiaryScreen profileId={id} />;
 }

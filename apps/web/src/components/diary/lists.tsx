@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { diaryErrorMessage } from "@/lib/diary";
 import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary, queryKeys } from "@clube-do-jogo/data";
-import { countGames, listPath } from "@clube-do-jogo/domain";
+import { countGames, listPath, profileLabels } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
@@ -77,7 +77,7 @@ export function ListCard({ list, owner }: { list: ListSummary; owner?: string | 
             {list.ranked && (
               <span className="inline-flex items-center gap-1">
                 <ListOrdered aria-hidden className="size-3.5" />
-                Ranqueada
+                {profileLabels.ranked}
               </span>
             )}
             <VisibilityTag visibility={list.visibility} />

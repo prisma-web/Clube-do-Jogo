@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { OwnProfileScreen } from '@/areas/profile';
 
 export default function PerfilIndexRoute() {
-  return <Placeholder title="Perfil" />;
+  return <OwnProfileScreen />;
 }

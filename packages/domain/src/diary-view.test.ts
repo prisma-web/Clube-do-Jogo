@@ -16,6 +16,7 @@ import {
   shelvesByStatus,
   isFavoriteHidden,
   sortFavorites,
+  arrangedFavorites,
   todayISO,
   upsertEntry,
 } from './diary-view';
@@ -111,4 +112,13 @@ test('feed times cross the hour and day boundaries', () => {
   assert.equal(formatAgo(new Date(2026, 10, 24, 11, 0).toISOString(), now), 'há 1 h');
   assert.equal(formatAgo(new Date(2026, 10, 24, 11, 1).toISOString(), now), 'há 59 min');
   assert.equal(formatAgo(new Date(2026, 10, 17, 12, 0).toISOString(), now), '17 de nov.');
+});
+
+test('arranged favorites number only the shown ones, in order', () => {
+  const entry = (id: string, hidden: boolean) => ({ id, hidden, position: 9 as number | null });
+  assert.deepEqual(arrangedFavorites([entry('a', false), entry('b', true), entry('c', false)]).map(item => [item.id, item.position]), [
+    ['a', 1],
+    ['b', null],
+    ['c', 2],
+  ]);
 });

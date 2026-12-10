@@ -6,3 +6,4 @@ export * from './favorites';
 export * from './rewards';
 export * from './account';
 export * from './notifications';
+export * from './profile';

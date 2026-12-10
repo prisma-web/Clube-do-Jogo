@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  averageRatingNote,
+  avatarUrlProblem,
+  bioTooLong,
+  blockQuestion,
+  blockResultLabel,
+  genresHint,
+  hiddenPeopleNote,
+  parseAudience,
+  peopleEmptyTitle,
+  previewAudience,
+  previewLibraryNote,
+  PROFILE_AVATAR_URL_MAX,
+  profileClosed,
+  profileDisplayName,
+  profileShareTitle,
+  recordTitle,
+  moveLabel,
+  pickGameLabel,
+  registroCount,
+  reportIntro,
+  reportTitle,
+  sectionsAudience,
+  showMoreLabel,
   latestPerGame,
   PROFILE_RECENT,
   profileDiaryNumbers,
@@ -75,4 +98,81 @@ test('profile sections cap each block and offer more only when something is hidd
   assert.equal(paged.games.more, true);
   assert.equal(paged.reviews.more, true);
   assert.deepEqual(paged.lists, { title: 'Listas públicas', items: [], more: false });
+});
+
+test('profile copy keeps the web wording', () => {
+  assert.equal(profileShareTitle('Ana'), 'Ana no Clube do Jogo');
+  assert.equal(blockQuestion('Ana'), 'Bloquear Ana?');
+  assert.equal(blockResultLabel('Ana', true), 'Ana bloqueado para você');
+  assert.equal(blockResultLabel('Ana', false), 'Ana desbloqueado');
+  assert.equal(reportTitle('Ana'), 'Denunciar Ana');
+  assert.equal(reportIntro(['Clube A']), 'Só os administradores de Clube A leem o que você enviar.');
+  assert.equal(reportIntro(['Clube A', 'Clube B']), 'Só os administradores do clube escolhido leem o que você enviar.');
+  assert.equal(recordTitle('Ana'), 'Registro de Ana');
+  assert.equal(recordTitle(null), 'Registro');
+  assert.equal(averageRatingNote('4,2'), '4,2 de média');
+  assert.equal(showMoreLabel(3), 'Mostrar mais 3');
+  assert.equal(genresHint(8), 'Escolha até 8. Eles aparecem no seu perfil.');
+  assert.equal(bioTooLong(), 'Encurte para até 50 caracteres.');
+});
+
+test('people pages say who follows whom, and count the people the viewer cannot see', () => {
+  assert.equal(peopleEmptyTitle('followers', true, 'Ana'), 'Ninguém segue você ainda');
+  assert.equal(peopleEmptyTitle('followers', false, 'Ana'), 'Ninguém segue Ana ainda');
+  assert.equal(peopleEmptyTitle('following', true, 'Ana'), 'Você ainda não segue ninguém');
+  assert.equal(peopleEmptyTitle('following', false, 'Ana'), 'Ana ainda não segue ninguém');
+  assert.equal(hiddenPeopleNote(1, true), 'E mais 1 pessoa cujo perfil você não vê.');
+  assert.equal(hiddenPeopleNote(4, false), 'São 4 pessoas cujos perfis você não vê.');
+});
+
+test('avatar links must be https and short, and an empty link is fine', () => {
+  assert.equal(avatarUrlProblem(''), '');
+  assert.equal(avatarUrlProblem('https://example.com/a.png'), '');
+  assert.equal(avatarUrlProblem('http://example.com/a.png'), 'Use um link de imagem que comece com https://.');
+  assert.equal(avatarUrlProblem('https://exa mple.com/a.png'), 'Use um link de imagem que comece com https://.');
+  assert.equal(avatarUrlProblem('não é link'), 'Use um link de imagem que comece com https://.');
+  assert.equal(avatarUrlProblem(`https://example.com/${'a'.repeat(PROFILE_AVATAR_URL_MAX)}`), 'Esse link de imagem é longo demais.');
+});
+
+test('a blank name shows the member fallback', () => {
+  assert.equal(profileDisplayName('  Ana '), 'Ana');
+  assert.equal(profileDisplayName('   '), 'Membro do clube');
+  assert.equal(profileDisplayName(null), 'Membro do clube');
+});
+
+test('the visitor preview reads its audience from the URL and falls back to anyone', () => {
+  assert.deepEqual(parseAudience('seguidor'), { follower: true });
+  assert.deepEqual(parseAudience('publico'), { follower: false });
+  assert.deepEqual(parseAudience(null), { follower: false });
+  assert.deepEqual(parseAudience('admin'), { follower: false });
+  assert.equal(previewAudience({ follower: true }).label, 'Um seguidor');
+  assert.equal(previewLibraryNote({ library_visibility: 'private', profile_locked: true }), 'Seus status e consoles não aparecem para ninguém.');
+  assert.equal(previewLibraryNote({ library_visibility: 'club_members', profile_locked: true }), 'Seus status e consoles aparecem só para seguidores que estão nos seus clubes.');
+  assert.equal(previewLibraryNote({ library_visibility: 'club_members', profile_locked: false }), 'Seus status e consoles aparecem só para quem está nos seus clubes.');
+});
+
+test('own profile sections show what a follower sees; a preview shows its audience', () => {
+  assert.deepEqual(sectionsAudience(true, null), { follower: true });
+  assert.equal(sectionsAudience(false, null), null);
+  assert.deepEqual(sectionsAudience(true, { follower: false }), { follower: false });
+});
+
+test('a profile is closed when the server says so, or in a preview of a locked profile as a non-follower', () => {
+  assert.equal(profileClosed({ can_view: false }, null), true);
+  assert.equal(profileClosed({ can_view: true, profile_locked: true }, null), false);
+  assert.equal(profileClosed(undefined, null), false);
+  assert.equal(profileClosed({ profile_locked: true, can_view: true }, { follower: false }), true);
+  assert.equal(profileClosed({ profile_locked: true, can_view: true }, { follower: true }), false);
+  assert.equal(profileClosed({ profile_locked: false }, { follower: false }), false);
+});
+
+test('month headers count registros in the singular and plural', () => {
+  assert.equal(registroCount(1), '1 registro');
+  assert.equal(registroCount(3), '3 registros');
+});
+
+test('favorite editor rows name the game they act on', () => {
+  assert.equal(moveLabel('Hades'), 'Mover Hades');
+  assert.equal(pickGameLabel('Hades', false), 'Adicionar Hades');
+  assert.equal(pickGameLabel('Hades', true), 'Remover Hades');
 });
