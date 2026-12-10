@@ -6,7 +6,6 @@ import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2,
 import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, profilePath } from "@/components/person-link";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -22,15 +21,15 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, useSortable } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
-import { fetchListDetail, type ListDetail, type ListEntry, queryKeys } from "@clube-do-jogo/data";
+import { useClientSession, useListActions, useListDetail } from "@clube-do-jogo/client";
+import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
 import { countGames, libraryHref, listPath } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
 import { ListEditorSheet } from "./lists";
 import { VisibilityTag } from "./parts";
-import { PersonalScope, useDiary } from "./scope";
-import { useDiaryActions } from "./use-diary-actions";
+import { PersonalScope } from "./scope";
 
 const LISTS_HREF = libraryHref("listas");
 const COMMUNITY_LISTS_HREF = "/jogos?em=listas";
@@ -114,8 +113,8 @@ const REORDERING = "editar";
 
 function Detail({ detail }: { detail: ListDetail }) {
   const { list, owner, items } = detail;
-  const { userId } = useDiary();
-  const actions = useDiaryActions();
+  const { userId } = useClientSession();
+  const actions = useListActions();
   const router = useAppRouter();
   const { show } = useToast();
   const own = list.owner_id === userId;
@@ -325,13 +324,8 @@ function Detail({ detail }: { detail: ListDetail }) {
 }
 
 function Screen({ listId }: { listId: string }) {
-  const { supabase, userId, isDemo } = useDiary();
-  const query = useStaleQuery<ListDetail | null>(
-    queryKeys.diary.list(listId),
-    () => (isDemo ? Promise.resolve(null) : fetchListDetail(supabase, listId)),
-    true,
-    { isEmpty: (detail) => detail === null },
-  );
+  const { userId } = useClientSession();
+  const query = useListDetail(listId);
   return (
     <div className="mx-auto w-full max-w-3xl">
       <BackLink fallbackHref={userId && query.data?.list.owner_id === userId ? LISTS_HREF : COMMUNITY_LISTS_HREF} label="Listas" />

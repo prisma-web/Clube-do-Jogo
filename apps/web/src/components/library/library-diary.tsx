@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { NotebookPen, Plus, Sparkles } from "lucide-react";
 import { getRetrospectiveAvailability, profileDiaryNumbers, retrospectiveHref } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-provider";
@@ -15,9 +14,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage } from "@/lib/diary";
-import { fetchDiaryPage } from "@clube-do-jogo/data";
 
 function DiarySkeleton() {
   return (
@@ -68,27 +64,9 @@ function YearSummary() {
 }
 
 export function LibraryDiary() {
-  const { supabase, userId } = useDiary();
-  const { show } = useToast();
+  const { userId } = useDiary();
   const diary = useDiaryLogs(userId);
   const { edit } = useGameActions();
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  async function loadMore() {
-    if (!diary.data || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchDiaryPage(supabase, userId!, { offset: diary.data.entries.length });
-      diary.setData((current) => {
-        const known = new Set((current?.entries || []).map((entry) => entry.id));
-        return { entries: [...(current?.entries || []), ...page.entries.filter((entry) => !known.has(entry.id))], hasMore: page.hasMore };
-      });
-    } catch (error) {
-      show({ message: diaryErrorMessage(error, "Não foi possível carregar mais registros."), tone: "error" });
-    } finally {
-      setLoadingMore(false);
-    }
-  }
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -96,6 +74,7 @@ export function LibraryDiary() {
       <QueryState
         query={diary}
         skeleton={<DiarySkeleton />}
+        isEmpty={(page) => page.entries.length === 0}
         empty={
           <EmptyState
             icon={<NotebookPen />}
@@ -114,7 +93,7 @@ export function LibraryDiary() {
             <DiaryMonths entries={page.entries} onOpen={(entry) => void edit(entry.game, entry)} />
             {page.hasMore && (
               <div className="flex justify-center">
-                <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
+                <Button variant="gray" loading={diary.loadingMore} onClick={() => void diary.loadMore()}>
                   Mostrar mais antigos
                 </Button>
               </div>

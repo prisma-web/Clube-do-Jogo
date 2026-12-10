@@ -3,29 +3,20 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, Eye, EyeOff, Plus } from "lucide-react";
 import { isFavoriteHidden, moveLabel, profileLabels } from "@clube-do-jogo/domain";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
 import { GameRowBody } from "@/components/game/game-card";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
-import { fetchFavorites, type FavoriteEntry, queryKeys } from "@clube-do-jogo/data";
+import { useClientSession, useFavoriteActions, useFavoritesOf } from "@clube-do-jogo/client";
+import type { FavoriteEntry } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { AfterFreshRead } from "./after-fresh-read";
-import { useAudienceKey, useProfileAudience } from "./profile-audience";
+import { useProfileAudience } from "./profile-audience";
 import { GamePicker } from "./game-picker";
-import { personal, useDiary } from "./scope";
-import { useDiaryActions } from "./use-diary-actions";
+import { personal } from "./scope";
 
 export function useFavorites(userId: string | null) {
-  const { supabase, isDemo } = useDiary();
-  const audience = useProfileAudience();
-  const key = useAudienceKey();
-  return useStaleQuery<FavoriteEntry[]>(
-    key(queryKeys.diary.favorites(userId || "")),
-    () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!, audience)),
-    Boolean(userId),
-    { isEmpty: (entries) => entries.length === 0 },
-  );
+  return useFavoritesOf(userId, useProfileAudience());
 }
 
 const signature = (entries: readonly FavoriteEntry[]) => entries.map((entry) => `${entry.game.id}:${entry.hidden}`).join("|");
@@ -114,8 +105,8 @@ function Editor({
 }
 
 export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { userId } = useDiary();
-  const actions = useDiaryActions();
+  const { userId } = useClientSession();
+  const actions = useFavoriteActions();
   const favorites = useFavorites(userId);
   const [dirty, setDirty] = useState(false);
   const close = () => {
@@ -124,7 +115,7 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
   };
   return (
     <Sheet open={open} dirty={dirty} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title={profileLabels.favoritesTitle}>
-      <AfterFreshRead read={favorites.refresh}>
+      <AfterFreshRead read={() => favorites.refetch().then((result) => !result.isError)}>
         {favorites.data && (
           <Editor
             entries={favorites.data.map((entry) => ({ ...entry, hidden: isFavoriteHidden(entry) }))}

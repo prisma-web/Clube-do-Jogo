@@ -2,24 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
-import { queryKeys } from "@clube-do-jogo/data";
 import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
 import { registrosHref } from "@/components/diary/parts";
-import { personal, useDiary } from "@/components/diary/scope";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
-import { useShelves } from "@/components/diary/use-shelves";
+import { personal } from "@/components/diary/scope";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { AddToVoteLayer, useAddToVote } from "@/components/game/add-to-vote";
 import { RegistroSheet } from "@/components/registros/registro-sheet";
 import { useGameActions } from "@/components/registros/use-game-actions";
-import { useRegistroActions } from "@/components/registros/use-registros";
 import type { QuickMenu } from "@/components/ui/hold-press";
 import { useAppRouter } from "@/hooks/use-app-router";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { useFavoriteActions, useRegistroActions } from "@clube-do-jogo/client";
+import type { DiaryGame } from "@/lib/diary";
 
 type ListRequest = { game: DiaryGame | null; open: boolean };
 let listRequest: ListRequest = { game: null, open: false };
@@ -62,24 +58,6 @@ export interface GameMenuSubject {
   extra?: readonly ExtraGameAction[];
 }
 
-export function useGameMarks() {
-  const { supabase, userId, isDemo } = useDiary();
-  const shelves = useShelves();
-  const favorites = useStaleQuery<FavoriteEntry[]>(
-    queryKeys.diary.favorites(userId || ""),
-    () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!)),
-    Boolean(userId),
-    { isEmpty: (entries) => entries.length === 0 },
-  );
-  return useMemo(
-    () => ({
-      status: new Map((shelves.data || []).map((entry) => [entry.game.id, entry.status])),
-      favorites: new Set((favorites.data || []).map((entry) => entry.game.id)),
-    }),
-    [favorites.data, shelves.data],
-  );
-}
-
 const icon = (Icon: typeof Bookmark, props?: { fill?: boolean }) => (
   <Icon aria-hidden strokeWidth={2.1} className={props?.fill ? "fill-current" : undefined} />
 );
@@ -101,7 +79,7 @@ function Hub({ game }: { game: DiaryGame }) {
 }
 
 function useMenuTools() {
-  const actions = useDiaryActions();
+  const actions = useFavoriteActions();
   const registros = useRegistroActions();
   const { run, want } = useGameActions();
   const router = useAppRouter();

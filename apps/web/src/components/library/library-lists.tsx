@@ -14,6 +14,7 @@ export function LibraryLists({ onCreate }: { onCreate: () => void }) {
   return (
     <QueryState
       query={lists}
+      isEmpty={(items) => items.length === 0}
       skeleton={
         <ListGrid>
           <ListCardSkeleton />

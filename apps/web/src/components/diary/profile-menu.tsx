@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Ban, Ellipsis, Flag, Share2, UserMinus } from "lucide-react";
-import { fetchIsBlocked, fetchSharedClubs, removeFollower, reportMember, saveBlock, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
-import { blockQuestion, blockResultLabel, followerRemovedLabel, followRequestLabels, profileLabels, REPORT_REASON_MAX, REPORT_REASON_MIN, reportIntro, reportTitle } from "@clube-do-jogo/domain";
+import { useClientSession, useFollowGraph, useProfileBlocked, useProfileModeration, useSharedClubs } from "@clube-do-jogo/client";
+import { blockQuestion, followRequestLabels, profileLabels, REPORT_REASON_MAX, REPORT_REASON_MIN, reportIntro, reportTitle } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
 import { Button } from "@/components/ui/button";
@@ -12,16 +12,12 @@ import { TextArea } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
-import { useToast } from "@/components/ui/toast";
-import { invalidateStaleQueries, useStaleQuery } from "@/hooks/use-stale-query";
 import { cn } from "@/lib/utils";
-import { useFollowGraph } from "./follow-button";
-import { personal, useDiary } from "./scope";
+import { personal } from "./scope";
 
 export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onShare }: { profileId: string; name: string; onShare: () => void }) {
-  const { supabase, userId, isDemo } = useDiary();
+  const { userId, isDemo } = useClientSession();
   const { clubs } = useClub();
-  const { show } = useToast();
   const [blocking, setBlocking] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
@@ -29,58 +25,22 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
   const [busy, setBusy] = useState(false);
   const enabled = Boolean(userId) && !isDemo;
   const graph = useFollowGraph();
-  const blocked = useStaleQuery<boolean>(
-    queryKeys.profileBlocked(profileId),
-    () => fetchIsBlocked(supabase, userId!, profileId),
-    enabled,
-  );
-  const memberships = useStaleQuery<string[]>(
-    queryKeys.profileClubs(profileId),
-    () => fetchSharedClubs(supabase, profileId),
-    enabled && clubs.length > 0,
-  );
+  const blocked = useProfileBlocked(profileId);
+  const memberships = useSharedClubs(profileId, clubs.length > 0);
+  const moderation = useProfileModeration(profileId, name);
   const together = clubs.filter((entry) => memberships.data?.includes(entry.id));
   const clubId = club || together[0]?.id;
-
-  async function dismissFollower() {
-    try {
-      await removeFollower(supabase, profileId);
-    } catch {
-      show({ message: profileLabels.removeFailed, tone: "error" });
-      return;
-    }
-    void graph.refresh();
-    show({ message: followerRemovedLabel(name) });
-  }
-
-  async function setBlocked(next: boolean) {
-    try {
-      await saveBlock(supabase, userId!, profileId, next);
-    } catch {
-      show({ message: next ? profileLabels.blockFailed : profileLabels.unblockFailed, tone: "error" });
-      return;
-    }
-    blocked.setData(next);
-    queryInvalidations.afterBlockChanged().forEach(invalidateStaleQueries);
-    void graph.refresh();
-    show({ message: blockResultLabel(name, next) });
-  }
+  const dismissFollower = () => moderation.dismissFollower();
+  const setBlocked = (next: boolean) => moderation.setBlocked(next);
 
   async function report(event: React.FormEvent) {
     event.preventDefault();
     if (!clubId) return;
     setBusy(true);
-    try {
-      await reportMember(supabase, { clubId, userId: userId!, profileId, reason: reason.trim() });
-    } catch {
-      show({ message: profileLabels.reportFailed, tone: "error" });
-      return;
-    } finally {
-      setBusy(false);
-    }
+    const sent = await moderation.report(clubId, reason).finally(() => setBusy(false));
+    if (!sent) return;
     setReporting(false);
     setReason("");
-    show({ message: profileLabels.reportSent });
   }
 
   return (

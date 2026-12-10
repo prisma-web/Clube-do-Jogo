@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import { Check, ListPlus, Plus } from "lucide-react";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { ListEditorSheet, useLists } from "@/components/diary/lists";
-import { personal, useDiary } from "@/components/diary/scope";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useClientSession, useListMembershipActions, useListMemberships, useLists } from "@clube-do-jogo/client";
+import { ListEditorSheet } from "@/components/diary/lists";
+import { personal } from "@/components/diary/scope";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { addToListLabels, countGames, gameMenuLabels, listLabels } from "@clube-do-jogo/domain";
 
 export const AddToListSheet = personal(function AddToListSheet({
@@ -23,36 +22,13 @@ export const AddToListSheet = personal(function AddToListSheet({
   onOpenChange: (open: boolean) => void;
   game: DiaryGame;
 }) {
-  const { supabase, userId, isDemo } = useDiary();
-  const actions = useDiaryActions();
+  const { userId } = useClientSession();
+  const actions = useListMembershipActions(game);
   const lists = useLists(open ? userId : null);
-  const memberships = useStaleQuery<ListMembership[]>(
-    queryKeys.diary.gameLists(game.id),
-    () => (isDemo ? Promise.resolve([]) : fetchListMemberships(supabase, userId!, game.id)),
-    Boolean(userId) && open,
-  );
+  const memberships = useListMemberships(game.id, open);
   const [creating, setCreating] = useState(false);
   const member = new Map((memberships.data || []).map((item) => [item.list_id, item]));
   const loading = lists.data === undefined || memberships.data === undefined;
-
-  const mark = (listId: string, entry: ListMembership | null) =>
-    memberships.setData((current) => [...(current || []).filter((item) => item.list_id !== listId), ...(entry ? [entry] : [])]);
-
-  async function toggle(list: ListSummary) {
-    const existing = member.get(list.id);
-    if (existing) {
-      mark(list.id, null);
-      const removed = await actions.removeListItem(list, { game, position: existing.position, note: existing.note });
-      if (!removed) mark(list.id, existing);
-    } else {
-      const entry = { list_id: list.id, position: list.item_count + 1, note: null };
-      mark(list.id, entry);
-      const added = await actions.addListItem(list, game);
-      if (!added) mark(list.id, null);
-    }
-    void lists.refresh();
-    void memberships.refresh();
-  }
 
   return (
     <>
@@ -66,7 +42,7 @@ export const AddToListSheet = personal(function AddToListSheet({
             />
           </ListSection>
           <DelayedSkeleton
-            loading={loading && lists.status !== "error"}
+            loading={loading && !lists.error}
             fallback={
               <div className="card space-y-px overflow-hidden">
                 {Array.from({ length: 3 }).map((_, index) => (
@@ -75,7 +51,7 @@ export const AddToListSheet = personal(function AddToListSheet({
               </div>
             }
           >
-            {lists.status === "empty" ? (
+            {lists.data?.length === 0 ? (
               <EmptyState
                 compact
                 icon={<ListPlus />}
@@ -88,7 +64,7 @@ export const AddToListSheet = personal(function AddToListSheet({
                   return (
                     <ListRow
                       key={list.id}
-                      onClick={() => void toggle(list)}
+                      onClick={() => void actions.toggle(list)}
                       selected={has}
                       leading={
                         list.covers[0] ? (
@@ -121,13 +97,7 @@ export const AddToListSheet = personal(function AddToListSheet({
       <ListEditorSheet
         open={creating}
         onOpenChange={setCreating}
-        onSaved={(list) => {
-          mark(list.id, { list_id: list.id, position: 1, note: null });
-          void actions.addListItem(list, game).then((added) => {
-            if (!added) mark(list.id, null);
-            void lists.refresh();
-          });
-        }}
+        onSaved={(list) => void actions.addToNew(list)}
       />
     </>
   );

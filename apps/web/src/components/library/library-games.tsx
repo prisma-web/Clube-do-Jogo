@@ -20,9 +20,9 @@ import {
 import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { FavoritesEditor } from "@/components/diary/favorites-editor";
 import { GamePicker } from "@/components/diary/game-picker";
-import { PlatformsSheet, useMyPlatforms } from "@/components/diary/platforms-sheet";
+import { PlatformsSheet } from "@/components/diary/platforms-sheet";
 import { Stars } from "@/components/diary/stars";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useFavoriteActions, useLibrary, useMyPlatforms } from "@clube-do-jogo/client";
 import { useShelfMove } from "@/components/registros/use-shelf-move";
 import { GameCollection, GameCollectionSkeleton, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
@@ -38,7 +38,6 @@ import { useRatingScale } from "@/hooks/use-rating-scale";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { countGames, libraryLabels } from "@clube-do-jogo/domain";
-import { useLibrary } from "./use-library";
 
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
 const NO_FILTERS = { console: null, genero: null, ano: null, nota: null };
@@ -158,7 +157,7 @@ function FilterSheet({
 type ShelfSection = GameStatus | "all" | "favorites";
 
 export function LibraryGames() {
-  const actions = useDiaryActions();
+  const actions = useFavoriteActions();
   const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
   const { filters, setText, keepText, clear } = useFilters();
   const [filtering, setFiltering] = useState(false);

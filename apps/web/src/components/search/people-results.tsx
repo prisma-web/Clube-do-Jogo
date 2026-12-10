@@ -4,7 +4,7 @@ import { useState } from "react";
 import { UsersRound } from "lucide-react";
 import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type CommunityPerson } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
-import { useFollowGraph } from "@/components/diary/follow-button";
+import { useFollowGraph } from "@clube-do-jogo/client";
 import { personal, useDiary } from "@/components/diary/scope";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/page";
