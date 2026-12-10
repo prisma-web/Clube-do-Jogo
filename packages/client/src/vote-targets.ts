@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   addGameToClubVote,
   apiRoutes,
@@ -23,6 +24,7 @@ import {
   type VoteLedger,
   type VoteSideEffect,
 } from '@clube-do-jogo/domain';
+import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
 
 export interface VoteGame {
@@ -182,8 +184,30 @@ export async function runAddToVote(
 }
 
 export function useAddToVoteActions(deps: AddToVoteDeps): AddToVoteActions | null {
-  const { userId, isDemo } = useClientSession();
-  return useMemo(() => (userId && !isDemo ? addToVoteActions(userId, deps) : null), [deps, isDemo, userId]);
+  const session = useClientSession();
+  const { userId, isDemo } = session;
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    if (!userId || isDemo) return null;
+    const actions = addToVoteActions(userId, deps);
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: ['club'] });
+      void queryClient.invalidateQueries({ queryKey: keys.pendingVotes(session) });
+    };
+    return {
+      readTarget: actions.readTarget,
+      add: (clubId, gameId, voteMonth) =>
+        actions.add(clubId, gameId, voteMonth).then((outcome) => {
+          if (outcome === 'added') refresh();
+          return outcome;
+        }),
+      remove: (clubId, gameId, voteMonth) =>
+        actions.remove(clubId, gameId, voteMonth).then((result) => {
+          if (!result.error) refresh();
+          return result;
+        }),
+    };
+  }, [deps, isDemo, queryClient, session, userId]);
 }
 
 export function useAddToVote(deps: AddToVoteDeps, flow: AddToVoteFlow) {

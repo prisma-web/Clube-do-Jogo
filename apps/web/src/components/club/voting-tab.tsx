@@ -54,7 +54,7 @@ import { gameHref } from "@/lib/sections";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
-import { matchesSearch, withCustomGames } from "@/lib/custom-games";
+import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";

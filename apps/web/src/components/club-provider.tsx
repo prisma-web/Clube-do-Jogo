@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { LEGACY_CLUB_ID, uniqueTopic } from "@clube-do-jogo/data";
+import { DEMO_CLUB, uniqueTopic } from "@clube-do-jogo/data";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeChannel } from "@/lib/realtime";
 import { ClubContext, type Club } from "./club-context";
@@ -64,12 +64,7 @@ function writeClubsCache(snapshot: ClubsSnapshot | null) {
 
 const noSubscription = () => () => {};
 const DEMO_CLUBS: Club[] = [
-  {
-    id: LEGACY_CLUB_ID,
-    name: "Clube do Jogo",
-    slug: "clube-do-jogo",
-    role: "owner",
-  },
+  { id: DEMO_CLUB.id, name: DEMO_CLUB.name, slug: DEMO_CLUB.slug, role: DEMO_CLUB.role },
 ];
 const NO_CLUBS: Club[] = [];
 

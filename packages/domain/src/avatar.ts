@@ -2,6 +2,17 @@ import { coverPanRoom, focusAfterZoom, type FrameSize } from './cover-framing';
 import type { AvatarCrop } from './types';
 
 export const DEFAULT_AVATAR_CROP: AvatarCrop = { x: 50, y: 50, zoom: 1 };
+export const DEFAULT_AVATAR_SELECTION_CROP: AvatarCrop = { ...DEFAULT_AVATAR_CROP, zoom: 1.1 };
+export const AVATAR_ZOOM_STEP = 0.1;
+
+export function imageAvatarUrl(url: string, secureOrigin: string | null): string | null {
+  let absolute = url.trim();
+  if (absolute.startsWith('/') && !absolute.startsWith('//')) {
+    if (!secureOrigin?.startsWith('https://')) return null;
+    absolute = `${secureOrigin.replace(/\/$/, '')}${absolute}`;
+  }
+  return /^(https:)?\/\/\S+$/.test(absolute) && absolute.length <= 2048 ? absolute : null;
+}
 
 function finiteOr(value: number | undefined, fallback: number) {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;

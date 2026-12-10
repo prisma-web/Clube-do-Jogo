@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ProfileReviewsScreen } from '@/areas/profile';
 
 export default function PerfilIdResenhasRoute() {
-  return <Placeholder title="Resenhas" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfileReviewsScreen profileId={id} />;
 }

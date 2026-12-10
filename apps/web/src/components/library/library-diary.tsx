@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { NotebookPen, Plus, Sparkles } from "lucide-react";
-import { getRetrospectiveAvailability, profileDiaryNumbers } from "@clube-do-jogo/domain";
+import { getRetrospectiveAvailability, profileDiaryNumbers, retrospectiveHref } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-provider";
 import { DiaryMonths } from "@/components/diary/parts";
 import { useDiaryLogs, useProfileStats } from "@/components/diary/profile-diary-sections";
 import { personal, useDiary } from "@/components/diary/scope";
-import { retrospectiveHref } from "@/components/retrospective/retrospective-banner";
 import { openRegistroSheet } from "@/components/registros/registro-store";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { Button, IconButton } from "@/components/ui/button";

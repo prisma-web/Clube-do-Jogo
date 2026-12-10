@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { archiveClub } from "@clube-do-jogo/data";
+import { canArchiveClub } from "@clube-do-jogo/domain/club-admin";
 import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
 import { Confirm } from "./ui/confirm";
@@ -12,7 +14,7 @@ export function ArchiveClub() {
   const { showError } = useApp();
   const router = useAppRouter();
   const [open, setOpen] = useState(false);
-  if (!club || club.role !== "owner") return null;
+  if (!club || !canArchiveClub(club.role)) return null;
   return (
     <>
       <ListSection footer="O acesso é encerrado para todos, sem apagar o histórico nem as bibliotecas pessoais.">
@@ -29,8 +31,9 @@ export function ArchiveClub() {
         confirmLabel="Arquivar"
         destructive
         onConfirm={async () => {
-          const { error } = await createClient().rpc("archive_club", { target_club: club.id });
-          if (error) {
+          try {
+            await archiveClub(createClient(), club.id);
+          } catch (error) {
             showError(error);
             return;
           }

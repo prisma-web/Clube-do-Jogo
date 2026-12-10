@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { View } from 'react-native';
 import type { FollowedRegistro } from '@clube-do-jogo/data';
 import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
-import { addToVoteLabels, canWant, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { addToVoteLabels, canWant, gameMenuLabels, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
@@ -11,8 +11,8 @@ import { LikeButton } from '@/ui/like';
 import { ListRow } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { Stars } from '@/ui/rating';
-import { LISTS_LATER, notesHref } from './game-menu';
-import { toast } from '@/ui/overlayStore';
+import { useAddToList } from './add-to-list';
+import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
 import { useGameActions } from './use-game-actions';
@@ -77,6 +77,7 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
   const { want } = useGameActions();
   const { clubs, isDemo } = useApp();
   const addToVote = useAddToVote();
+  const addToList = useAddToList();
   const wanted = status === 'want';
   return (
     <View className="flex-row overflow-hidden rounded-card bg-surface-card">
@@ -89,9 +90,9 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
       <LikeButton liked={favorite.data ?? false} onLikedChange={(next) => void setFavorite(game, next)} className="h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-1">
         Favorito
       </LikeButton>
-      <Tile label="Lista" onPress={() => toast({ message: LISTS_LATER })}>
+      <Tile label={gameMenuLabels.list} onPress={() => addToList(game)}>
         <Icon name="list-plus" size={22} />
-        <Text className="text-caption text-label-2">Lista</Text>
+        <Text className="text-caption text-label-2">{gameMenuLabels.listShort}</Text>
       </Tile>
       {clubs.length > 0 || isDemo ? (
         <Tile label={addToVoteLabels.action} onPress={() => void addToVote(game)}>

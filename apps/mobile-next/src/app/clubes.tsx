@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { ClubsPage } from '@/areas/club-admin/ClubsPage';
 
 export default function ClubesRoute() {
-  return <Placeholder title="Seus clubes" />;
+  return <ClubsPage />;
 }

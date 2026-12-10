@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addDays, addMonths, calendarBounds, calendarWeekdays, calendarWeeks, clampDate, dateShortcuts, formatCalendarMonth, formatPickerDate, fromISODate, weekdayIndex } from './calendar';
+import { formatClockMinutes, parseClockTime } from './when';
 
 test('reads only well-formed ISO days', () => {
   assert.equal(fromISODate('2026-02-30')?.getDate(), 2);
@@ -41,4 +42,19 @@ test('formats in Portuguese', () => {
   assert.equal(formatCalendarMonth('2026-12-10'), 'Dezembro de 2026');
   assert.equal(formatPickerDate('2026-12-10'), '10 de dez. de 2026');
   assert.equal(formatPickerDate(''), '');
+});
+
+test('reads typed clock times like the web time field', () => {
+  assert.equal(parseClockTime('19:30'), 19 * 60 + 30);
+  assert.equal(parseClockTime(' 9h '), 9 * 60);
+  assert.equal(parseClockTime('9h15'), 9 * 60 + 15);
+  assert.equal(parseClockTime('1930'), 19 * 60 + 30);
+  assert.equal(parseClockTime('930'), 9 * 60 + 30);
+  assert.equal(parseClockTime('20.05'), 20 * 60 + 5);
+  assert.equal(parseClockTime('24:00'), null);
+  assert.equal(parseClockTime('12:60'), null);
+  assert.equal(parseClockTime('meio-dia'), null);
+  assert.equal(parseClockTime(''), null);
+  assert.equal(formatClockMinutes(9 * 60 + 5), '09:05');
+  assert.equal(formatClockMinutes(23 * 60 + 59), '23:59');
 });

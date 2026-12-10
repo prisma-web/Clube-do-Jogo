@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
-import { genreLabels, libraryEntries, type ProfileStats } from '@clube-do-jogo/domain';
+import { audienceCode, genreLabels, libraryEntries, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { keys } from './keys';
-import { account, useClientSession } from './session';
+import { account, reader, useClientSession } from './session';
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };
@@ -44,12 +44,13 @@ export function useLibrary() {
   return { shelves, favorites, entries, everything, favoriteIds };
 }
 
-export function useProfileStats(userId: string | null) {
+export function useProfileStats(userId: string | null, audience: ProfileAudience | null = null) {
   const session = useClientSession();
   return useQuery<ProfileStats, Error>({
-    queryKey: keys.stats(session, userId ?? ''),
+    queryKey: [...keys.stats(session, userId ?? ''), audience ? audienceCode(audience) : 'live'],
     enabled: session.ready && !!userId,
-    queryFn: () => (session.isDemo ? Promise.resolve({ user_id: userId!, visible: false }) : fetchProfileStats(account(session), userId!)),
+    queryFn: () =>
+      session.isDemo ? Promise.resolve({ user_id: userId!, visible: false }) : fetchProfileStats(reader(session), userId!, audience),
   });
 }
 

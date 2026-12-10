@@ -58,9 +58,15 @@ function RowsSkeleton() {
   );
 }
 
-export function GamePicker({ taken, onPick, onRemove, suggestions }: { taken: ReadonlySet<string>; onPick: (game: DiaryGame) => unknown; onRemove: (game: DiaryGame) => unknown; suggestions?: readonly DiaryGame[] }) {
+type Write = (game: DiaryGame) => unknown;
+
+export function GamePicker({ taken: cached, onPick, onRemove, suggestions }: { taken: ReadonlySet<string>; onPick: Write; onRemove: Write; suggestions?: readonly DiaryGame[] }) {
   const [text, setText] = useState('');
   const saving = useRef(new Set<string>());
+  const [held, setHeld] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const settled = [...held].filter(([id, chosen]) => cached.has(id) === chosen);
+  if (settled.length) setHeld(new Map([...held].filter(([id, chosen]) => cached.has(id) !== chosen)));
+  const taken = useMemo(() => new Set([...[...cached].filter((id) => held.get(id) !== false), ...[...held].filter(([, chosen]) => chosen).map(([id]) => id)]), [cached, held]);
   const term = text.trim();
   const active = term.length > 1;
   const search = useGameSearch(text);
@@ -68,11 +74,20 @@ export function GamePicker({ taken, onPick, onRemove, suggestions }: { taken: Re
   const offered = useMemo(() => (suggestions ? [...suggestions] : (shelves.data ?? []).map((entry) => entry.game)).slice(0, 8), [shelves.data, suggestions]);
   const results = useMemo(() => (search.data ?? []).map(diaryGame), [search.data]);
 
+  const release = (id: string) =>
+    setHeld((current) => {
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
   const toggle = async (game: DiaryGame, chosen: boolean) => {
-    if (saving.current.has(game.id)) return;
+    if (saving.current.has(game.id) || held.has(game.id)) return;
     saving.current.add(game.id);
+    setHeld((current) => new Map(current).set(game.id, !chosen));
     try {
-      await (chosen ? onRemove(game) : onPick(game));
+      if ((await (chosen ? onRemove(game) : onPick(game))) === false) release(game.id);
+    } catch {
+      release(game.id);
     } finally {
       saving.current.delete(game.id);
     }

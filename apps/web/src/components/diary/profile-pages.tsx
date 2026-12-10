@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
 import { fetchDiaryPage, fetchFollowPeople, fetchPublicProfile, type FollowDirection, type FollowPeople, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
+import { hiddenPeopleNote, peopleEmptyTitle, profileLabels } from "@clube-do-jogo/domain";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
@@ -53,7 +54,7 @@ function Header({ profileId, title, person }: { profileId: string; title: string
 
 function ProfileContent({ person, children }: { person: PublicProfile | null | undefined; children: React.ReactNode }) {
   if (person === null)
-    return <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />;
+    return <EmptyState icon={<UserRound />} title={profileLabels.notFoundTitle} message={profileLabels.notFoundMessage} />;
   if (person?.can_view === false)
     return <ClosedProfileNotice profileId={person.id} name={person.name || "Membro"} locked={person.profile_locked === true} />;
   return children;
@@ -80,7 +81,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
     () => (isDemo ? Promise.resolve({ people: [], total: 0, hidden: 0 }) : fetchFollowPeople(supabase, profileId, direction)),
   );
   const self = profileId === userId;
-  const name = person.data?.name || "Esta pessoa";
+  const name = person.data?.name || profileLabels.someone;
   return (
     <Page width="sm">
       <Header profileId={profileId} title={direction === "followers" ? "Seguidores" : "Seguindo"} person={person.data} />
@@ -90,16 +91,8 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
             !page || page.total === 0 ? (
               <EmptyState
                 icon={<UsersRound />}
-                title={
-                  direction === "followers"
-                    ? self
-                      ? "Ninguém segue você ainda"
-                      : `Ninguém segue ${name} ainda`
-                    : self
-                      ? "Você ainda não segue ninguém"
-                      : `${name} ainda não segue ninguém`
-                }
-                message={self && direction === "following" ? "Encontre pessoas em Buscar › Pessoas." : undefined}
+                title={peopleEmptyTitle(direction, self, name)}
+                message={self && direction === "following" ? profileLabels.findPeople : undefined}
               />
             ) : (
               <div className="space-y-2">
@@ -120,10 +113,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
                   </ul>
                 )}
                 {page.hidden > 0 && (
-                  <p className="px-4 text-footnote text-label-2">
-                    {page.people.length ? "E mais" : "São"} <span className="tabular">{page.hidden}</span>{" "}
-                    {page.hidden === 1 ? "pessoa cujo perfil você não vê" : "pessoas cujos perfis você não vê"}.
-                  </p>
+                  <p className="tabular px-4 text-footnote text-label-2">{hiddenPeopleNote(page.hidden, page.people.length > 0)}</p>
                 )}
               </div>
             )
@@ -177,7 +167,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
         return { entries: [...(current?.entries || []), ...page.entries.filter((entry) => !known.has(entry.id))], hasMore: page.hasMore };
       });
     } catch (error) {
-      show({ message: diaryErrorMessage(error, "Não foi possível carregar mais registros."), tone: "error" });
+      show({ message: diaryErrorMessage(error, profileLabels.olderFailed), tone: "error" });
     } finally {
       setLoadingMore(false);
     }
@@ -190,7 +180,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
         <QueryState
           query={diary}
           skeleton={<DiarySkeleton />}
-          empty={<EmptyState icon={<BookOpen />} title="Nada por aqui" message="Só aparece o que a pessoa compartilha com você." />}
+          empty={<EmptyState icon={<BookOpen />} title={profileLabels.nothingHere} message={profileLabels.sharedOnly} />}
         >
           {(page) => (
             <div className="space-y-6">
@@ -202,7 +192,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
               {page.hasMore && (
                 <div className="flex justify-center">
                   <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
-                    Mostrar mais antigos
+                    {profileLabels.olderEntries}
                   </Button>
                 </div>
               )}
@@ -238,7 +228,7 @@ export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId
               <ListCardSkeleton />
             </ListGrid>
           }
-          empty={<EmptyState icon={<ListPlus />} title="Nenhuma lista por aqui" message="Só aparecem as listas que a pessoa compartilha com você." />}
+          empty={<EmptyState icon={<ListPlus />} title={profileLabels.noLists} message={profileLabels.sharedListsOnly} />}
         >
           {(all) => (
             <ListGrid>

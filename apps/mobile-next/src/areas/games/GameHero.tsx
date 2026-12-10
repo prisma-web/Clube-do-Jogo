@@ -5,15 +5,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
+import type { MenuItems } from '@/ui/overlayStore';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 
 export function heroHeight(width: number, height: number, top: number) {
   return Math.min((width * 9) / 16, height * 0.44) + top;
 }
 
-export function OverMedia({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+export function OverMedia({ icon, label, onPress, menu }: { icon: IconName; label: string; onPress?: () => void; menu?: MenuItems }) {
   return (
-    <Press label={label} onPress={onPress} className="size-9 items-center justify-center rounded-full bg-black/40">
+    <Press label={label} onPress={onPress} menu={menu} menuOnTap={!!menu} className="size-9 items-center justify-center rounded-full bg-black/40">
       <Icon name={icon} size={icon === 'chevron-left' ? 20 : 18} strokeWidth={icon === 'chevron-left' ? 2.4 : 2} color="#ffffff" />
     </Press>
   );

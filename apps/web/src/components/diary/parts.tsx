@@ -8,6 +8,8 @@ import {
   GAME_STATUS_LABELS,
   groupEntriesByMonth,
   registroDateLabel,
+  profileLabels,
+  registroCount,
   todayISO,
   type DiaryVisibility,
   type GameLog,
@@ -70,14 +72,14 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
       <div className={cn("flex min-h-11 items-center justify-between gap-3 rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 pl-3 pr-1", className)}>
         <span className="inline-flex min-w-0 items-center gap-2 text-subhead text-label-2">
           <EyeOff aria-hidden className="size-4 shrink-0" />
-          <span className="truncate">Contém spoilers</span>
+          <span className="truncate">{profileLabels.spoilers}</span>
         </span>
         <button
           type="button"
           onClick={() => setRevealed(true)}
           className="hit h-9 shrink-0 rounded-button px-3 text-subhead font-medium text-accent-text transition-colors hover:bg-fill-4"
         >
-          Mostrar
+          {profileLabels.reveal}
         </button>
       </div>
     );
@@ -96,7 +98,7 @@ export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "re
     <span className={cn("flex min-w-0 items-center gap-2 text-label-2", className)}>
       <Stars rating={log.rating} size="sm" />
       {log.review && (
-        <span role="img" aria-label="Tem resenha" className="inline-flex">
+        <span role="img" aria-label={profileLabels.hasReview} className="inline-flex">
           <MessageSquareText aria-hidden className="size-3.5" />
         </span>
       )}
@@ -172,7 +174,7 @@ export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[
         <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
           <h2 className="list-title">{month.label}</h2>
           <span className="tabular text-footnote text-label-2">
-            {total} {total === 1 ? "registro" : "registros"}
+            {registroCount(total)}
           </span>
         </div>
         <ul className="card divide-y divide-separator overflow-hidden">

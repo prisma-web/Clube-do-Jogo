@@ -60,8 +60,11 @@ export function settleNoteImage(plan: Extract<NoteImagePlan, { kind: 'encode' }>
   return candidates[0] ? { kind: 'ready', dataUrl: candidates[0] } : { kind: 'error', message: NOTE_IMAGE_MESSAGES.notReduced };
 }
 
-export function noteImageEncodeCall(id: string, source: string): string {
-  return `window.encodeNoteImage(${JSON.stringify(id)}, ${JSON.stringify(source)});true;`;
+export type ImageEncoding = { encodings: ReadonlyArray<readonly [side: number, quality: number]>; target: number };
+
+export function noteImageEncodeCall(id: string, source: string, encoding?: ImageEncoding): string {
+  const extra = encoding ? `, ${JSON.stringify(encoding.encodings)}, ${encoding.target}` : '';
+  return `window.encodeNoteImage(${JSON.stringify(id)}, ${JSON.stringify(source)}${extra});true;`;
 }
 
 export type NoteImageEncoderMessage =
@@ -107,16 +110,18 @@ export const NOTE_IMAGE_ENCODER_HTML = `<!doctype html><html><head><meta charset
     canvas.height = 0;
     return encoded;
   }
-  window.encodeNoteImage = function (id, source) {
+  window.encodeNoteImage = function (id, source, encodings, target) {
+    var list = encodings || ENCODINGS;
+    var limit = target || TARGET;
     var image = new Image();
     image.onload = function () {
       try {
         var smallest = null;
-        for (var index = 0; index < ENCODINGS.length; index += 1) {
-          var encoded = encode(image, ENCODINGS[index][0], ENCODINGS[index][1]);
+        for (var index = 0; index < list.length; index += 1) {
+          var encoded = encode(image, list[index][0], list[index][1]);
           if (!encoded) break;
           if (!smallest || encoded.length < smallest.length) smallest = encoded;
-          if (smallest.length <= TARGET) break;
+          if (smallest.length <= limit) break;
         }
         post({ type: 'result', id: id, dataUrl: smallest });
       } catch (error) {

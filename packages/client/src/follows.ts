@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchFollowGraph, saveFollow, type FollowGraph } from '@clube-do-jogo/data';
-import { diaryErrorMessage, followResultLabel, followState, type FollowState } from '@clube-do-jogo/domain';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { fetchFollowGraph, saveFollow, type FollowGraph, type PublicProfile } from '@clube-do-jogo/data';
+import { diaryErrorMessage, followResultLabel, followState, type FollowState, type ProfileStats } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
 
@@ -23,6 +23,10 @@ export function useFollowState(userId: string, locked?: boolean): FollowState | 
   return followState({ following: graph.data.following.includes(userId), requested: graph.data.requested.includes(userId), locked });
 }
 
+function patchStats(queryClient: QueryClient, prefix: QueryKey, update: (stats: Extract<ProfileStats, { visible: true }>) => ProfileStats) {
+  queryClient.setQueriesData<ProfileStats>({ queryKey: prefix }, (stats) => (stats?.visible ? update(stats) : stats));
+}
+
 export interface FollowTarget {
   id: string;
   name?: string | null;
@@ -42,7 +46,17 @@ export function useFollowActions() {
         const graph = queryClient.getQueryData<FollowGraph>(graphKey) ?? EMPTY_GRAPH;
         const before = followState({ following: graph.following.includes(id), requested: graph.requested.includes(id), locked });
         const place = (ids: string[], placed: boolean) => [...ids.filter((other) => other !== id), ...(placed ? [id] : [])];
-        queryClient.setQueryData<FollowGraph>(graphKey, { ...graph, following: place(graph.following, next === 'following'), requested: place(graph.requested, next === 'requested') });
+        const following = next === 'following';
+        queryClient.setQueryData<FollowGraph>(graphKey, { ...graph, following: place(graph.following, following), requested: place(graph.requested, next === 'requested') });
+        const step = following ? 1 : -1;
+        patchStats(queryClient, keys.stats(session, id), (stats) =>
+          stats.is_following !== following ? { ...stats, is_following: following, followers: Math.max(0, stats.followers + step) } : stats,
+        );
+        if ((before === 'following') !== following)
+          patchStats(queryClient, keys.stats(session, me), (stats) => ({ ...stats, following: Math.max(0, stats.following + step) }));
+        queryClient.setQueryData<PublicProfile | null>(keys.publicProfile(session, id), (card) =>
+          card?.profile_locked && !following ? { ...card, can_view: false } : card,
+        );
         return before;
       };
       const closed = followState({ following: false, locked });
@@ -62,10 +76,8 @@ export function useFollowActions() {
           message: followResultLabel(before, after, person.name || 'esta pessoa'),
           undo: () => void setFollow(person, !follow, { quiet: true }),
         });
-      if (!session.isDemo) {
-        void queryClient.invalidateQueries({ queryKey: keys.stats(session, id) });
-        void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
-      }
+      if (!session.isDemo)
+        for (const queryKey of [graphKey, keys.stats(session, id), keys.stats(session, me), keys.followPeople(session), keys.publicProfile(session, id), keys.exploreFriends(session)]) void queryClient.invalidateQueries({ queryKey });
       return true;
     }
     return { setFollow };

@@ -11,8 +11,11 @@ import {
   gotyDeadlineFromInputValue,
   gotyDeadlineToInputValue,
   gotyGamePageId,
+  gotyGuessAdvanceMs,
+  gotyGuessAdvanceTarget,
   gotyLeaderboard,
   gotyNomineeOf,
+  gotyPersonName,
   gotyPhase,
   gotyProgressLine,
   gotyVerdict,
@@ -180,14 +183,14 @@ export function GotyBolao({
 
       {state.event.source_url && (
         <p className="px-4 text-footnote text-label-3">
-          Indicados e categorias oficiais do{" "}
+          {gotyCopy.sourcePrefix}{" "}
           <a
             href={state.event.source_url}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-0.5 font-medium text-accent-text hover:underline"
           >
-            The Game Awards
+            {gotyCopy.ceremonyHost}
             <ExternalLink aria-hidden className="size-3" />
           </a>
           .
@@ -233,23 +236,17 @@ function Progress({
   const scored = announced > 0 && me;
   const line = gotyProgressLine({ phase, progress, confirmedAt, me, announced });
   return (
-    <section aria-label="Seu progresso no Bolão" className="card p-4">
+    <section aria-label={gotyCopy.progressLabel} className="card p-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-headline text-label">
           {scored ? (
             <>
               <span className="tabular">{me.correctCount}</span> {gotyCopy.correctCount(me.correctCount)}
-              <span className="font-normal text-label-2">
-                {" "}
-                em {announced} {gotyCopy.announcedCount(announced)}
-              </span>
+              <span className="font-normal text-label-2"> {gotyCopy.announcedIn(announced)}</span>
             </>
           ) : (
             <>
-              <span className="tabular">
-                {progress.answered} de {progress.total}
-              </span>{" "}
-              palpites
+              <span className="tabular">{gotyCopy.guessesOf(progress.answered, progress.total)}</span>
             </>
           )}
         </p>
@@ -262,7 +259,7 @@ function Progress({
       </div>
       <div
         role="progressbar"
-        aria-label={scored ? "Acertos" : "Palpites dados"}
+        aria-label={scored ? gotyCopy.correctBarLabel : gotyCopy.guessesBarLabel}
         aria-valuemin={0}
         aria-valuemax={scored ? announced : progress.total}
         aria-valuenow={scored ? me.correctCount : progress.answered}
@@ -277,8 +274,8 @@ function Progress({
         <Counts
           className="mt-3"
           items={[
-            { value: `${me.rank}º`, label: "lugar" },
-            { value: `${me.accuracyPercent}%`, label: "de acerto" },
+            { value: `${me.rank}º`, label: gotyCopy.placeUnit },
+            { value: `${me.accuracyPercent}%`, label: gotyCopy.accuracyUnit },
           ]}
         />
       )}
@@ -294,7 +291,7 @@ function Progress({
                 await onSetConfirmation(false).finally(() => setBusy(false));
               }}
             >
-              Reabrir para ajustes
+              {gotyCopy.reopen}
             </Button>
           ) : (
             progress.answered > 0 && (
@@ -303,13 +300,13 @@ function Progress({
                 onClick={() => (missing ? setConfirming(true) : void onSetConfirmation(true))}
                 className={missing ? undefined : "flex-1"}
               >
-                {missing ? "Confirmar" : "Confirmar palpites"}
+                {missing ? gotyCopy.confirm : gotyCopy.confirmGuesses}
               </Button>
             )
           )}
           {missing > 0 && !confirmedAt && (
             <Button onClick={onContinue} className="flex-1">
-              {progress.answered === 0 ? "Começar" : "Continuar"}
+              {progress.answered === 0 ? gotyCopy.start : gotyCopy.cardContinue}
               <ChevronRight aria-hidden />
             </Button>
           )}
@@ -320,7 +317,7 @@ function Progress({
         onOpenChange={setConfirming}
         title={gotyCopy.confirmWithBlanksTitle}
         message={gotyCopy.confirmWithBlanksMessage(missing)}
-        confirmLabel="Confirmar"
+        confirmLabel={gotyCopy.confirm}
         onConfirm={() => onSetConfirmation(true)}
       />
     </section>
@@ -405,14 +402,11 @@ export function GotyGuessSheet({
   const last = index === ordered.length - 1;
 
   function choose(nomineeId: string) {
-    const first = !mine.has(current!.id);
+    const target = gotyGuessAdvanceTarget(ordered, mine, index, current!.id, nomineeId);
     onSelectVote(current!.id, nomineeId);
-    if (!first) return;
-    const after = new Map(mine).set(current!.id, nomineeId);
-    const target = nextPendingCategory(ordered, after, index);
     if (!target) return;
     cancelAdvance();
-    advance.current = window.setTimeout(() => go(target), prefersReducedMotion() ? 250 : 450);
+    advance.current = window.setTimeout(() => go(target), gotyGuessAdvanceMs(prefersReducedMotion()));
   }
 
   return (
@@ -425,7 +419,7 @@ export function GotyGuessSheet({
         }
       }}
       title={current.name_pt}
-      description={`${index + 1} de ${ordered.length} · ${sectionLabel(current.section)}`}
+      description={gotyCopy.guessPosition(index + 1, ordered.length, sectionLabel(current.section))}
     >
       <div className="pt-1">
         {current.description && <p className="text-subhead text-label-2">{current.description}</p>}
@@ -441,7 +435,7 @@ export function GotyGuessSheet({
                 <VerdictMark value={result} />
               </>
             ) : (
-              <span className="text-label-2">Palpites encerrados. O vencedor aparece aqui depois da cerimônia.</span>
+              <span className="text-label-2">{gotyCopy.closedAwaitingWinner}</span>
             )}
           </p>
         )}
@@ -506,7 +500,7 @@ export function GotyGuessSheet({
         <div className="sticky bottom-0 -mx-4 mt-5 flex items-center gap-2 bg-bg px-4 pb-1 pt-3 hairline-t">
           <Button
             variant="gray"
-            aria-label="Categoria anterior"
+            aria-label={gotyCopy.previousCategory}
             disabled={index === 0}
             onClick={() => go(ordered[index - 1])}
             className="w-11 px-0"
@@ -514,11 +508,11 @@ export function GotyGuessSheet({
             <ChevronLeft aria-hidden />
           </Button>
           <span className="tabular min-w-0 flex-1 text-center text-footnote text-label-2">
-            {progress.answered} de {progress.total} palpites
+            {gotyCopy.guessesOf(progress.answered, progress.total)}
           </span>
           {last ? (
             <Button onClick={() => dialog.close()} className="px-5">
-              Concluir
+              {gotyCopy.finish}
             </Button>
           ) : (
             <Button
@@ -526,7 +520,7 @@ export function GotyGuessSheet({
               onClick={() => go(ordered[index + 1])}
               className="px-4"
             >
-              {chosenId || !open ? "Próxima" : "Pular"}
+              {chosenId || !open ? gotyCopy.nextCategory : gotyCopy.skipCategory}
               <ChevronRight aria-hidden />
             </Button>
           )}
@@ -564,8 +558,8 @@ function Ranking({
       }
       title={
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{entry.profile.name || "Membro"}</span>
-          {entry.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
+          <span className="truncate">{gotyPersonName(entry.profile)}</span>
+          {entry.user_id === userId && <span className="shrink-0 text-footnote text-label-3">{gotyCopy.you}</span>}
         </span>
       }
       subtitle={scored ? entry.hitGoty && gotyCopy.rankingHitMainCategory : entry.confirmedAt && gotyCopy.confirmed}
@@ -602,7 +596,7 @@ function Ranking({
       </ListSection>
       {rest.length > 0 && (
         <Disclosure
-          summary={<span className="text-subhead font-medium text-accent-text">Ver mais {rest.length}</span>}
+          summary={<span className="text-subhead font-medium text-accent-text">{gotyCopy.seeMore(rest.length)}</span>}
           triggerClassName="min-h-11 px-4"
           chevronClassName="text-accent-text"
           contentClassName="pt-1"
@@ -634,12 +628,12 @@ function InspectSheet({
     [person, state.bolaoVotes],
   );
   const ordered = useMemo(() => orderedCategories(state.categories), [state.categories]);
-  const name = person?.profile.name || "Membro";
+  const name = gotyPersonName(person?.profile);
   return (
     <Sheet
       open={Boolean(entry)}
       onOpenChange={(next) => !next && onClose()}
-      title={`Palpites de ${name}`}
+      title={gotyCopy.guessesOfPerson(name)}
     >
       {person && (
         <div className="space-y-4 pb-2 pt-1">
@@ -712,8 +706,8 @@ function Apuracao({
       className="card"
       summary={
         <span className="min-w-0">
-          <span className="block text-body text-label">Apuração</span>
-          <span className="block text-subhead text-label-2">Administradores</span>
+          <span className="block text-body text-label">{gotyCopy.adminTitle}</span>
+          <span className="block text-subhead text-label-2">{gotyCopy.adminSubtitle}</span>
         </span>
       }
       meta={<span className="tabular text-subhead text-label-2">{announced}/{state.categories.length}</span>}
@@ -721,9 +715,9 @@ function Apuracao({
       contentClassName="space-y-6 px-4 pb-4 pt-2"
     >
       <section className="space-y-2">
-        <h3 className="list-title">Bolão</h3>
+        <h3 className="list-title">{gotyCopy.adminBolao}</h3>
         <Segmented
-          label="Estado do Bolão"
+          label={gotyCopy.adminStatusLabel}
           value={state.event.status}
           onChange={(status) => onUpdateEvent({ status })}
           className="flex w-full"
@@ -733,7 +727,7 @@ function Apuracao({
       </section>
 
       <section className="space-y-3">
-        <DateTimeField label="Prazo dos palpites" value={deadline} onChange={setDeadline} />
+        <DateTimeField label={gotyCopy.deadlineLabel} value={deadline} onChange={setDeadline} />
         <div className="flex flex-wrap gap-2">
           {state.event.voting_closes_at && (
             <Button
@@ -744,7 +738,7 @@ function Apuracao({
                 onUpdateEvent({ votingClosesAt: null });
               }}
             >
-              Sem prazo
+              {gotyCopy.noDeadline}
             </Button>
           )}
           <Button
@@ -755,17 +749,17 @@ function Apuracao({
               if (votingClosesAt) onUpdateEvent({ votingClosesAt });
             }}
           >
-            Salvar prazo
+            {gotyCopy.saveDeadline}
           </Button>
         </div>
       </section>
 
-      <ListSection footer="Independente do Bolão: as escolhas pessoais podem continuar abertas depois da cerimônia.">
+      <ListSection footer={gotyCopy.personalOpenFooter}>
         <ListRow
-          title="Seu GOTY aceita escolhas"
+          title={gotyCopy.personalOpenLabel}
           trailing={
             <Switch
-              label="Seu GOTY aceita escolhas"
+              label={gotyCopy.personalOpenLabel}
               checked={state.event.personal_voting_open}
               onCheckedChange={(personalVotingOpen) => onUpdateEvent({ personalVotingOpen })}
             />
@@ -784,13 +778,13 @@ function Apuracao({
           }}
         >
           <RefreshCw aria-hidden />
-          Buscar capas no catálogo
+          {gotyCopy.syncCovers}
         </Button>
       )}
 
       <section className="space-y-2">
-        <h3 className="list-title">Vencedores oficiais</h3>
-        <SearchField value={search} onValueChange={setSearch} label="Buscar categoria" placeholder="Categoria" />
+        <h3 className="list-title">{gotyCopy.officialWinners}</h3>
+        <SearchField value={search} onValueChange={setSearch} label={gotyCopy.searchCategoryLabel} placeholder={gotyCopy.searchCategoryPlaceholder} />
         <ListSection>
           {categories.map((category) => {
             const winner = gotyWinnerOf(category);
@@ -807,12 +801,12 @@ function Apuracao({
                 title={category.name_pt}
                 trailing={
                   <RowSelect
-                    label={`Vencedor de ${category.name_pt}`}
-                    placeholder="Definir"
+                    label={gotyCopy.winnerOf(category.name_pt)}
+                    placeholder={gotyCopy.setWinner}
                     value={category.winner_nominee_id || ""}
                     onValueChange={(value) => onSetWinner(category.id, value || null)}
                     options={[
-                      { value: "", label: "Não definido" },
+                      { value: "", label: gotyCopy.noWinner },
                       ...category.nominees.map((nominee) => ({ value: nominee.id, label: nominee.title })),
                     ]}
                   />

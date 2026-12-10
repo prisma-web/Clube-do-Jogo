@@ -2,6 +2,7 @@
 
 import { saveProfileTheme, queryKeys } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
+import { profileLabels } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ThemeColors } from "@/components/theme-selector";
 import { Sheet } from "@/components/ui/sheet";
@@ -28,7 +29,7 @@ export function ProfileThemeSheet({ open, onOpenChange }: { open: boolean; onOpe
   const toast = useToast();
   const card = useOwnProfileTheme(open);
   const current = card.data?.profile_theme ?? null;
-  const options = [{ id: null, name: "Nenhum: cada um vê no próprio tema", colors: [] }, ...getSelectableThemes(unlockedThemeIds)];
+  const options = [{ id: null, name: profileLabels.themeNone, colors: [] }, ...getSelectableThemes(unlockedThemeIds)];
 
   async function choose(theme: ThemeId | null) {
     if (!card.data || theme === current) return;
@@ -38,16 +39,14 @@ export function ProfileThemeSheet({ open, onOpenChange }: { open: boolean; onOpe
       await saveProfileTheme(supabase, theme);
     } catch (error) {
       show(current);
-      toast.show({ message: diaryErrorMessage(error, "Não foi possível mudar o tema do perfil."), tone: "error" });
+      toast.show({ message: diaryErrorMessage(error, profileLabels.themeFailed), tone: "error" });
     }
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Tema do perfil">
-      <p className="px-1 pb-3 pt-1 text-subhead text-label-2">
-        Quem abre seu perfil vê o app neste tema enquanto estiver nele. Ao sair, volta ao tema de cada um.
-      </p>
-      <div role="radiogroup" aria-label="Tema do perfil" className="card divide-y divide-separator overflow-hidden">
+    <Sheet open={open} onOpenChange={onOpenChange} title={profileLabels.profileTheme}>
+      <p className="px-1 pb-3 pt-1 text-subhead text-label-2">{profileLabels.themeHint}</p>
+      <div role="radiogroup" aria-label={profileLabels.profileTheme} className="card divide-y divide-separator overflow-hidden">
         {options.map((option) => {
           const selected = option.id === current;
           return (

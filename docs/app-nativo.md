@@ -47,6 +47,9 @@ and the app on an emulator) in every theme the change touches.
 | theme material (Dec 2026) | Scene art copied into `apps/mobile-next/assets/themes/` (`luminous-grove/forest-mobile.webp`, `cosmic-campfire/hearth-mobile-v2.webp`, `hearth-planet.webp`, `hearth-flame-{back,main,front}.webp`) from `apps/web/public/themes/` | both | The assets should move to a shared package both apps read |
 | theme material (Dec 2026) | Scene layers (Bosque Luminoso's veil, glow and fireflies; Fogueira Cósmica's light layers, fire geometry and keyframes) typed in `apps/mobile-next/src/shell/scenes.tsx` from the web's `styles/themes/luminous-grove.css` and `cosmic-campfire.css` | both | Move the scene values into the theme source (`scripts/themes/tokens.mjs`) so both apps read them; needs a web change |
 | theme material (Dec 2026) | Ilha Pacífica's scalloped top-bar edge (`peaceful-island.css` `.shell-topbar::after`) and the bordered page panels (`panel-fill`, `panel-border`, `panel-edge` on `main article`/`section.border`) | app | No app piece is a page panel yet; the top bar shows `topbar-fill` without the scallop |
+| club admin (Dec 2026) | Club photo upload and crop (`club-picture-settings.tsx`: "Enviar foto", "Ajustar foto") | app | Needs an image resizer (`expo-image-manipulator`, a native dependency) to meet the 1280 px / 435 kB rule; the app offers art choice and photo removal |
+| club admin (Dec 2026) | Meeting "Conversa" tab (`encontros/[id]`) | app | The conversation module belongs to the club lane; the meeting page shows only the "Encontro" content |
+| club admin (Dec 2026) | Invite and meeting links opening the app (`/convite/*`, `/c/*/encontros/*`) | app | Needs Android `intentFilters` with `autoVerify` plus `/.well-known/assetlinks.json` on the site, and iOS `associatedDomains`; `+native-intent.tsx` already maps the paths |
 | kit (Dec 2026) | Owned platforms in the registro form's platform list | app | No client hook for the member's platforms yet; the app offers the game's platforms and "Outra" |
 
 ## Differences on purpose
@@ -56,6 +59,8 @@ and the app on an emulator) in every theme the change touches.
 | Sheets, page stack, Back, keyboard, in-page tabs | imitated in DOM/CSS | system mechanisms | principle 3 |
 | Offline notes queue | none | durable queue with conflict UI (`formal-verify-pending-notes-mobile`) | the phone loses connection |
 | Push | Web Push | native push | platform |
+| Buying club premium | checkout in the page | Android opens the checkout in the browser; iOS shows the plan and history and points to the site | store rules on in-app purchases |
+| Date and time of a meeting | calendar popover and a typed time | kit calendar and a typed time | no native time picker in the app yet |
 
 ## Decisions
 

@@ -7,15 +7,9 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import type { AvatarCrop, GameMugshot as Mugshot } from "@/lib/types";
 import { useApp } from "./app-provider";
-import {
-  AVATAR_UNAVAILABLE_MESSAGE,
-  avatarUrlFor,
-  ImageGalleryDialog,
-} from "./game-gallery";
-import {
-  AvatarCropEditor,
-  DEFAULT_AVATAR_SELECTION_CROP,
-} from "./avatar-crop-editor";
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels } from "@clube-do-jogo/domain";
+import { avatarUrlFor, ImageGalleryDialog } from "./game-gallery";
+import { AvatarCropEditor } from "./avatar-crop-editor";
 import { normalizeAvatarCrop } from "./ui/avatar";
 import { SectionHeader } from "./ui/page";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
@@ -74,7 +68,7 @@ export function GameMugshots({
     const avatarUrl = avatarUrlFor(mugshot.image_url);
     if (!avatarUrl) {
       setCropTarget(null);
-      notify(AVATAR_UNAVAILABLE_MESSAGE);
+      notify(imageAvatarLabels.unavailable);
       return;
     }
     setUpdatingUrl(mugshot.image_url);
@@ -85,7 +79,7 @@ export function GameMugshots({
     setUpdatingUrl(null);
     if (saved) {
       setCropTarget(null);
-      notify(`${mugshot.name} agora representa seu perfil.`);
+      notify(imageAvatarLabels.portraitDone(mugshot.name));
     }
   }
 
@@ -95,7 +89,7 @@ export function GameMugshots({
     <section>
       <div className={query.status === "loading" ? "invisible" : undefined}>
         <SectionHeader title="Personagens" />
-        {canChoose && <p className="text-footnote text-label-2">Toque no ícone de um retrato para usá-lo como avatar.</p>}
+        {canChoose && <p className="text-footnote text-label-2">{imageAvatarLabels.portraitHint}</p>}
       </div>
       <DelayedSkeleton
         loading={query.status === "loading"}
@@ -133,10 +127,10 @@ export function GameMugshots({
                     type="button"
                     disabled={updating}
                     onClick={() =>
-                      avatarUrlFor(mugshot.image_url) ? setCropTarget(mugshot) : notify(AVATAR_UNAVAILABLE_MESSAGE)
+                      avatarUrlFor(mugshot.image_url) ? setCropTarget(mugshot) : notify(imageAvatarLabels.unavailable)
                     }
-                    aria-label={selected ? `Ajustar o avatar ${mugshot.name}` : `Usar ${mugshot.name} como avatar`}
-                    title={selected ? "Ajustar enquadramento" : "Usar como avatar"}
+                    aria-label={selected ? imageAvatarLabels.portraitAdjust(mugshot.name) : imageAvatarLabels.portraitUse(mugshot.name)}
+                    title={selected ? imageAvatarLabels.adjustShort : imageAvatarLabels.useShort}
                     className={`hit absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full transition-transform press:scale-90 disabled:opacity-70 ${selected ? "bg-accent text-accent-fg" : "glass text-label"}`}
                   >
                     {selected ? <Check className="size-4" /> : <UserRound className="size-4" />}

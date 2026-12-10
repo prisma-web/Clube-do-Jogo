@@ -1,6 +1,7 @@
 "use client";
 
 import { untypedClient } from "@clube-do-jogo/data";
+import { clubGameAdminLabels, clubGameConfirmParts, clubGameDescription, type ClubGamePhase } from "@clube-do-jogo/domain";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
@@ -165,7 +166,7 @@ export function ClubGameAdminDialog({
 
   const currentGameTitle = activeCycle?.game?.title;
   const isCurrentGame = activeCycle?.game_id === game.id;
-  const phase = dialog.getParam("modalTab") || "choose";
+  const phase = (dialog.getParam("modalTab") || "choose") as ClubGamePhase;
   const confirmMode = phase === "confirm-next" ? "next" : "current";
   const undoEventId = dialog.getParam("action");
   const previousUndoEventId = dialog.getParam("source");
@@ -213,16 +214,7 @@ export function ClubGameAdminDialog({
     dialog.setParam("modalTab", "done");
   }
 
-  const dialogTitle =
-    phase === "choose"
-      ? "Definir jogo do clube"
-      : phase === "done"
-        ? "Decisão aplicada"
-        : phase === "undone"
-          ? "Decisão desfeita"
-          : phase === "confirm-undo"
-            ? "Desfazer esta decisão?"
-            : "Confirmar decisão";
+  const dialogTitle = clubGameAdminLabels.titles[phase] ?? clubGameAdminLabels.titles["confirm-current"];
 
   return (
     <>
@@ -246,14 +238,7 @@ export function ClubGameAdminDialog({
         open={dialog.open}
         onOpenChange={(open) => (open ? dialog.show() : dialog.close())}
         title={dialogTitle}
-        description={
-          (club ? `${club.name} · ` : "") +
-          (phase === "choose"
-            ? "Escolha o que deve acontecer com o ciclo."
-            : phase === "confirm-undo"
-              ? "Revise o que será removido antes de continuar."
-              : "A alteração fica no histórico administrativo.")
-        }
+        description={clubGameDescription(phase, club?.name)}
       >
         <div className="space-y-4 pt-1">
           {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
@@ -263,23 +248,15 @@ export function ClubGameAdminDialog({
               <ChoiceButton
                 icon={RefreshCw}
                 disabled={isCurrentGame || !cycleKnown}
-                title={activeCycle ? "Trocar jogo do ciclo atual" : "Definir jogo do ciclo"}
-                description={
-                  isCurrentGame
-                    ? "Este já é o jogo do ciclo ativo."
-                    : activeCycle
-                      ? `${game.title} substituirá ${currentGameTitle || "o jogo atual"}. Se já houver comentários, inicie um novo ciclo.`
-                      : `${game.title} será o jogo deste ciclo.`
-                }
+                title={clubGameAdminLabels.currentChoiceTitle(Boolean(activeCycle))}
+                description={clubGameAdminLabels.currentChoiceDescription(game.title, isCurrentGame, currentGameTitle, Boolean(activeCycle))}
                 onClick={() => dialog.setParam("modalTab", "confirm-current")}
               />
               <ChoiceButton
                 icon={CalendarPlus2}
                 disabled={!cycleKnown}
-                title={activeCycle ? `Encerrar ciclo e iniciar ${game.title}` : "Iniciar ciclo com este jogo"}
-                description={
-                  activeCycle ? "Encerra o ciclo atual e inicia o próximo agora." : "Inicia o ciclo agora."
-                }
+                title={clubGameAdminLabels.nextChoiceTitle(game.title, Boolean(activeCycle))}
+                description={clubGameAdminLabels.nextChoiceDescription(Boolean(activeCycle))}
                 onClick={() => dialog.setParam("modalTab", "confirm-next")}
               />
             </div>
@@ -288,30 +265,22 @@ export function ClubGameAdminDialog({
           {(phase === "confirm-current" || phase === "confirm-next") && (
             <>
               <p className="px-1 text-body text-label-2">
-                {confirmMode === "next" ? (
-                  <>
-                    {activeCycle && <>O ciclo atual será encerrado. </>}O próximo ciclo começa agora com{" "}
-                    <strong className="font-semibold text-label">{game.title}</strong>.
-                  </>
-                ) : (
-                  <>
-                    O jogo do ciclo será <strong className="font-semibold text-label">{game.title}</strong>.
-                    {currentGameTitle && currentGameTitle !== game.title ? (
-                      <>
-                        {" "}
-                        <strong className="font-semibold text-label">{currentGameTitle}</strong> será substituído.
-                      </>
-                    ) : null}{" "}
-                    Uma troca só é permitida enquanto o ciclo não tem comentários.
-                  </>
+                {clubGameConfirmParts(confirmMode, game.title, currentGameTitle, Boolean(activeCycle)).map((part, index) =>
+                  part.strong ? (
+                    <strong key={index} className="font-semibold text-label">
+                      {part.text}
+                    </strong>
+                  ) : (
+                    part.text
+                  ),
                 )}
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <Button variant="gray" onClick={() => dialog.setParam("modalTab", null)}>
-                  Voltar
+                  {clubGameAdminLabels.back}
                 </Button>
                 <Button loading={submitting} onClick={() => void confirm(confirmMode)}>
-                  Confirmar
+                  {clubGameAdminLabels.confirm}
                 </Button>
               </div>
             </>
@@ -319,8 +288,8 @@ export function ClubGameAdminDialog({
 
           {phase === "done" && (
             <>
-              <Notice tone="success" title="Decisão registrada">
-                Você pode desfazê-la e, se necessário, continuar voltando pelos ciclos anteriores.
+              <Notice tone="success" title={clubGameAdminLabels.doneTitle}>
+                {clubGameAdminLabels.doneMessage}
               </Notice>
               <div className="grid grid-cols-2 gap-3">
                 <Button
@@ -330,9 +299,9 @@ export function ClubGameAdminDialog({
                   onClick={() => undoEventId && void beginUndo(undoEventId)}
                 >
                   <Undo2 aria-hidden />
-                  Desfazer
+                  {clubGameAdminLabels.undo}
                 </Button>
-                <Button onClick={() => dialog.close()}>Concluir</Button>
+                <Button onClick={() => dialog.close()}>{clubGameAdminLabels.finish}</Button>
               </div>
             </>
           )}
@@ -348,14 +317,14 @@ export function ClubGameAdminDialog({
 
           {phase === "undone" && (
             <>
-              <Notice tone="info" title="Decisão desfeita">
-                Você tem 5 minutos para refazê-la. Uma nova definição manual cancela essa possibilidade.
+              <Notice tone="info" title={clubGameAdminLabels.undoneTitle}>
+                {clubGameAdminLabels.undoneMessage}
               </Notice>
               <div className="grid gap-3">
                 <div className="grid grid-cols-2 gap-3">
                   <Button variant="gray" disabled={!undoEventId || submitting} onClick={() => void redo()}>
                     <RotateCcw aria-hidden />
-                    Refazer
+                    {clubGameAdminLabels.redo}
                   </Button>
                   {previousUndoEventId ? (
                     <Button
@@ -364,14 +333,14 @@ export function ClubGameAdminDialog({
                       onClick={() => void beginUndo(previousUndoEventId)}
                     >
                       <Undo2 aria-hidden />
-                      Continuar voltando
+                      {clubGameAdminLabels.keepGoingBack}
                     </Button>
                   ) : (
                     <span />
                   )}
                 </div>
                 <Button block onClick={() => dialog.close()}>
-                  Concluir
+                  {clubGameAdminLabels.finish}
                 </Button>
               </div>
             </>
@@ -428,21 +397,18 @@ function UndoConfirmation({
     <>
       <Notice
         tone="warning"
-        title={removesCycle ? "O ciclo recém-criado será removido" : "O jogo anterior será restaurado"}
+        title={removesCycle ? clubGameAdminLabels.removesCycleTitle : clubGameAdminLabels.restoresGameTitle}
       >
-        {removesCycle
-          ? "O ciclo anterior será reaberto e seus retratos históricos e recompensas de encerramento serão recalculados no próximo fechamento. Seu backlog e suas anotações pessoais permanecem."
-          : "Esta troca mantém votos, progresso e anotações pessoais."}
+        {removesCycle ? clubGameAdminLabels.removesCycleMessage : clubGameAdminLabels.restoresGameMessage}
       </Notice>
       {preview.blocked && (
-        <Notice tone="error" title="Não é possível desfazer">
-          Já existem contribuições neste ciclo ({preview.comments} comentários, {preview.reactions} reações,{" "}
-          {preview.votes} votos). Elas não serão apagadas por esta ação.
+        <Notice tone="error" title={clubGameAdminLabels.blockedTitle}>
+          {clubGameAdminLabels.blockedMessage(preview)}
         </Notice>
       )}
       <div className="grid grid-cols-2 gap-3">
         <Button variant="gray" onClick={onBack}>
-          Voltar
+          {clubGameAdminLabels.back}
         </Button>
         <Button
           variant="destructive"
@@ -451,7 +417,7 @@ function UndoConfirmation({
           disabled={preview.blocked}
           onClick={onConfirm}
         >
-          Desfazer decisão
+          {clubGameAdminLabels.undoDecision}
         </Button>
       </div>
     </>

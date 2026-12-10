@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Map as MapIcon, Share2, Users } from 'lucide-react';
-import { RETROSPECTIVE_ONBOARDING_STEPS, type RetrospectiveOnboardingStep } from '@clube-do-jogo/domain';
+import { RETROSPECTIVE_ONBOARDING_STEPS, retrospectiveCopy, type RetrospectiveOnboardingStep } from '@clube-do-jogo/domain';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -43,7 +43,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
         </AnimatePresence>
       </div>
       <div className="mt-5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5" aria-label={`Passo ${position.index + 1} de ${steps.length}`} role="img">
+        <div className="flex items-center gap-1.5" aria-label={retrospectiveCopy.onboardingStepLabel(position.index, steps.length)} role="img">
           {steps.map((item, index) => (
             <motion.span
               key={item.id}
@@ -55,9 +55,9 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
           ))}
         </div>
         <div className="flex items-center gap-1.5">
-          {!last && <Button variant="plain" size="sm" onClick={onDone}>Pular</Button>}
-          {position.index > 0 && <Button variant="gray" size="sm" onClick={() => go(-1)}>Voltar</Button>}
-          <Button size="sm" onClick={() => (last ? onDone() : go(1))}>{last ? 'Começar' : 'Próximo'}</Button>
+          {!last && <Button variant="plain" size="sm" onClick={onDone}>{retrospectiveCopy.skip}</Button>}
+          {position.index > 0 && <Button variant="gray" size="sm" onClick={() => go(-1)}>{retrospectiveCopy.back}</Button>}
+          <Button size="sm" onClick={() => (last ? onDone() : go(1))}>{last ? retrospectiveCopy.start : retrospectiveCopy.next}</Button>
         </div>
       </div>
     </div>
@@ -66,7 +66,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
 
 export function RetrospectiveOnboarding({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Sheet open={open} onOpenChange={next => { if (!next) onClose(); }} title="Como funciona a retrospectiva" description="Três passos rápidos antes de explorar.">
+    <Sheet open={open} onOpenChange={next => { if (!next) onClose(); }} title={retrospectiveCopy.onboardingTitle} description={retrospectiveCopy.onboardingDescription}>
       <OnboardingSteps onDone={onClose} />
     </Sheet>
   );
