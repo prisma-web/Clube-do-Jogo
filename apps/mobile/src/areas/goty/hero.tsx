@@ -40,7 +40,7 @@ export function GotyHero({ event, state, userId, now, onOpenMain }: { event: Got
                   </View>
                 ))}
               </View>
-              <Text numberOfLines={1} className="mt-2 text-footnote text-label-2">
+              <Text numberOfLines={1} className="mt-2 text-center text-footnote text-label-2">
                 {caption}
               </Text>
             </Press>

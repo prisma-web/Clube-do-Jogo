@@ -8,7 +8,7 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { useThemePref } from '@/theme';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
-import { ListRow, ListSection } from '@/ui/list';
+import { Card, ListRow, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
@@ -26,7 +26,8 @@ export function AccountScreen() {
   const [consolesOpen, setConsolesOpen] = useState(false);
   return (
     <Screen title={accountLabels.title} back="/inicio">
-      <Press feedback="row" label={profile?.name || accountLabels.profileFallback} onPress={() => go('/perfil')} className="min-h-20 flex-row items-center gap-4 rounded-card bg-surface-card p-4">
+      <Card>
+      <Press feedback="row" label={profile?.name || accountLabels.profileFallback} onPress={() => go('/perfil')} className="min-h-20 flex-row items-center gap-4 p-4">
         <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} size={64} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-title3 text-label">
@@ -35,6 +36,7 @@ export function AccountScreen() {
           <Text className="mt-0.5 text-subhead text-accent-text">{accountLabels.viewProfile}</Text>
         </View>
       </Press>
+      </Card>
 
       <ListSection>
         <ListRow leading={lead('palette')} title={accountLabels.appearance} trailing={themeName} onPress={() => go('/conta/aparencia')} />

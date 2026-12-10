@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
+const SHELF_FADE = 32;
+
 interface BaseProps {
   label?: string;
   className?: string;
@@ -34,6 +36,7 @@ export function HorizontalScroller<T>(props: HorizontalScrollerProps<T>): ReactE
         renderItem={props.renderItem}
         keyExtractor={props.keyExtractor}
         showsHorizontalScrollIndicator={false}
+        fadingEdgeLength={SHELF_FADE}
         ItemSeparatorComponent={() => <View style={{ width: gap }} />}
         className={className}
         contentContainerClassName={contentClassName}
@@ -41,7 +44,7 @@ export function HorizontalScroller<T>(props: HorizontalScrollerProps<T>): ReactE
     );
   }
   return (
-    <ScrollView horizontal accessibilityLabel={label} showsHorizontalScrollIndicator={false} className={className} contentContainerClassName={contentClassName} contentContainerStyle={{ gap }}>
+    <ScrollView horizontal accessibilityLabel={label} showsHorizontalScrollIndicator={false} fadingEdgeLength={SHELF_FADE} className={className} contentContainerClassName={contentClassName} contentContainerStyle={{ gap }}>
       {props.children}
     </ScrollView>
   );

@@ -71,7 +71,7 @@ function LoadingState({ year }: { year: number }) {
         <Skeleton className="h-24 w-full rounded-card" />
         <View className="flex-row flex-wrap gap-2">
           {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-14" />
+            <Skeleton key={index} className="h-14 w-[48%]" />
           ))}
         </View>
         <Skeleton className="h-[26rem] w-full rounded-card" />

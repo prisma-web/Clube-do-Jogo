@@ -90,7 +90,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
               haptic.tick();
               onChange(o.value);
             }}
-            className={`items-center justify-center px-3.5 ${block ? 'flex-1' : ''} ${size === 'sm' ? 'h-7' : 'h-10'}`}
+            className={`items-center justify-center ${block ? 'flex-1 px-2' : 'px-3.5'} ${size === 'sm' ? 'h-7' : 'h-10'}`}
             style={!block && measured ? { width: seg } : undefined}
           >
             <View className="min-w-0 max-w-full flex-row items-center gap-1.5">

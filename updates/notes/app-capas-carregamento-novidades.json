@@ -1,0 +1,12 @@
+{
+  "minor": [
+    "No app, capas que não são verticais aparecem no mesmo palco com reflexo do site, em todas as telas.",
+    "No app, os cartões de jogo mostram o seu status desde o primeiro carregamento.",
+    "No app, as novidades da versão têm o botão Fechar, como no site.",
+    "No app, os carregamentos só aparecem depois de um instante, pulsam com calma e ocupam o lugar do conteúdo, sem pulos quando ele chega.",
+    "No app, o Início ganhou a barra do topo e não mostra mais a tela de visitante enquanto a conta abre.",
+    "No app, a aba Agora do clube segue a ordem do site, com a retrospectiva, e a presença no encontro vira \"Vou · Alterar\" depois de responder.",
+    "No app, os membros do clube têm o botão de ações visível e os banidos podem ser desbanidos na lista.",
+    "Os clubes aparecem em ordem alfabética também no app."
+  ]
+}

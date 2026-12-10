@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
-import { keys, useClientSession } from '@clube-do-jogo/client';
+import { keys, useClientSession, useGameMarks } from '@clube-do-jogo/client';
 import { GAME_STATUS_LABELS, gameHref, openGameLabel, type GameRegistros } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { useRadius } from '@/theme';
@@ -15,14 +15,20 @@ import { statusIcons } from './game-icons';
 import { useGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
 import type { RegistroGame } from './registro-store';
 
-export function useGameSubject(game: RegistroGame) {
+export function useGameSubject(game: RegistroGame, signedIn = true) {
   const session = useClientSession();
   const queryClient = useQueryClient();
-  return (): GameMenuSubject => ({
-    game,
-    status: queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id))?.status ?? null,
-    favorite: queryClient.getQueryData<boolean>(keys.favorite(session, game.id)) ?? false,
-  });
+  const marks = useGameMarks(signedIn);
+  const registros = queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id));
+  const status = registros ? registros.status : (marks.status.get(game.id) ?? null);
+  return {
+    status,
+    subject: (): GameMenuSubject => ({
+      game,
+      status: queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id))?.status ?? marks.status.get(game.id) ?? null,
+      favorite: queryClient.getQueryData<boolean>(keys.favorite(session, game.id)) ?? marks.favorites.has(game.id),
+    }),
+  };
 }
 
 export interface GameCardExtras {
@@ -38,12 +44,12 @@ export interface GameCardExtras {
 export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus = true, extra, href, more = true }: { game: RegistroGame; signedIn: boolean; more?: boolean } & GameCardExtras) {
   const baseMenu = useGameMenu();
   const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
-  const subject = useGameSubject(game);
+  const { status: known, subject } = useGameSubject(game, signedIn);
   const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
   const { ref: moreRef, onLayout: moreLayout, measure: moreMeasure, get: moreGet } = useFrame();
   const card = useRadius('card');
   const radius = Math.max(0, Math.min(12, card - 6));
-  const status = signedIn && showStatus ? subject().status : null;
+  const status = signedIn && showStatus ? known : null;
   return (
     <View className="min-w-0 flex-1">
       <GestureDetector gesture={wheel}>
@@ -52,7 +58,7 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
           <View className={more ? 'pr-8 pt-2' : 'pt-2'}>
-            <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
+            <Text numberOfLines={2} android_hyphenationFrequency="none" textBreakStrategy="simple" className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
             <View className="mt-0.5 min-h-4 flex-row items-center gap-2">

@@ -17,7 +17,7 @@ import { removeFactorMessage, SECURITY_MESSAGES } from '@clube-do-jogo/domain';
 import { Icon, Text } from '@/ui/base';
 import { Button, ButtonRow } from '@/ui/button';
 import { TextField } from '@/ui/fields';
-import { ListRow, ListSection } from '@/ui/list';
+import { Card, ListRow, ListSection } from '@/ui/list';
 import { confirm } from '@/ui/overlayStore';
 import type { SecurityActions } from './perform';
 
@@ -37,7 +37,7 @@ function Enrollment({ db, totp, actions, onDone }: { db: DataSupabaseClient; tot
   const { busy, perform, setMessage } = actions;
   const qr = qrMarkup(totp.qrCode);
   return (
-    <View className="gap-4 rounded-card bg-surface-card p-4">
+    <Card className="gap-4 p-4">
       <Text accessibilityRole="header" className="text-headline text-label">
         Novo autenticador
       </Text>
@@ -81,7 +81,7 @@ function Enrollment({ db, totp, actions, onDone }: { db: DataSupabaseClient; tot
         <Button title="Cancelar" variant="gray" grow={1} disabled={busy} onPress={() => void perform(() => cancelTotpEnrollment(db, totp.factorId), SECURITY_MESSAGES.totpCancelled).then((ok) => ok && onDone())} />
         <Button title="Ativar" grow={1} disabled={busy || code.length !== 6} onPress={() => void perform(() => confirmTotpEnrollment(db, totp.factorId, code), SECURITY_MESSAGES.totpActivated).then((ok) => ok && onDone())} />
       </ButtonRow>
-    </View>
+    </Card>
   );
 }
 

@@ -1,12 +1,20 @@
-import { memo } from 'react';
-import { View } from 'react-native';
+import { createContext, memo, useContext, useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { parseMentions } from '@clube-do-jogo/domain/mentions';
 import { formatLocalClock, isPendingMessage, maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type SpoilerVisibility, type ThreadMessage } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
-import { useColor } from '@/theme';
+import { REM, useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Avatar } from '@/ui/media';
 import { alpha, mix } from '../../voting/tone';
+
+const TIME_ESTIMATE = 2.5 * REM;
+const TimeRoom = createContext(TIME_ESTIMATE);
+
+export function TimeTail() {
+  const room = useContext(TimeRoom);
+  return <View style={{ width: room + 8, height: 1 }} />;
+}
 
 export interface BubbleActions {
   onOpen: (message: ThreadMessage) => void;
@@ -78,6 +86,8 @@ export function MessageFrame({ mine, first, inCard = false, author, time, timeLa
   children: React.ReactNode;
 }) {
   const [bubbleMine, theirs, quote, accent] = [useColor('bubble-mine'), useColor('bg-2'), useColor('fill-3'), useColor('accent')];
+  const [room, setRoom] = useState(TIME_ESTIMATE);
+  const measured = (event: LayoutChangeEvent) => setRoom(Math.ceil(event.nativeEvent.layout.width));
   const corner = first ? (mine ? { borderTopRightRadius: 4 } : { borderTopLeftRadius: 4 }) : null;
   return (
     <View
@@ -89,8 +99,8 @@ export function MessageFrame({ mine, first, inCard = false, author, time, timeLa
           {author.name}
         </Text>
       ) : null}
-      {children}
-      <View className="mt-0.5 flex-row items-center gap-1 self-end">
+      <TimeRoom.Provider value={room}>{children}</TimeRoom.Provider>
+      <View onLayout={measured} className="absolute bottom-2 right-3 flex-row items-center gap-1">
         {edited ? <Text className="text-caption2 text-label-2">editada</Text> : null}
         {pending ? (
           <View accessible accessibilityLabel="Enviando">
@@ -142,18 +152,23 @@ export const MessageBubble = memo(function MessageBubble({ message, myId, first,
           <MessageFrame mine={mine} first={first} author={message.author} time={message.created_at} edited={!!message.edited_at && !deleted} pending={pending} highlighted={highlighted}>
             {message.parent && !deleted ? <MessageQuote parent={message.parent} myId={myId} mine={mine} onJump={actions.onJump} /> : null}
             {deleted ? (
-              <Text className="text-callout italic text-label-2">Mensagem apagada</Text>
+              <Text className="text-callout italic text-label-2">
+                Mensagem apagada
+                <TimeTail />
+              </Text>
             ) : spoiler === 'hidden' ? (
               <Press feedback="none" label={spoilerVeilLabel(message.spoiler_hint ?? null)} onPress={() => actions.onReveal(message.id)}>
                 <Text className="text-footnote font-semibold text-accent-text">{spoilerVeilLabel(message.spoiler_hint ?? null)}</Text>
                 <Text accessibilityElementsHidden importantForAccessibility="no" className="mt-0.5 text-body opacity-40">
                   {maskSpoiler(message.body)}
+                  <TimeTail />
                 </Text>
               </Press>
             ) : (
               <Text className="text-body">
                 {spoiler === 'revealed' ? <Text className="text-caption font-semibold text-label-2">{`${spoilerTagLabel(message.spoiler_hint ?? null)}\n`}</Text> : null}
                 <Body message={message} myId={myId} />
+                <TimeTail />
               </Text>
             )}
           </MessageFrame>

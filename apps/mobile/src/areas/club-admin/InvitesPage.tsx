@@ -25,7 +25,7 @@ import { Button, IconButton } from '@/ui/button';
 import { Chip, ChipRow, Switch } from '@/ui/controls';
 import { EmptyState, ListSkeleton, QueryState } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
-import { ListSection } from '@/ui/list';
+import { Card, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
@@ -60,7 +60,7 @@ async function share(secret: InviteSecret, clubName: string) {
 
 function InviteCard({ secret }: { secret: InviteSecret }) {
   return (
-    <View className="overflow-hidden rounded-card bg-surface-card">
+    <Card className="overflow-hidden">
       {secret.code ? (
         <View className="items-center px-4 pb-3 pt-4">
           <Text className="text-footnote font-medium text-label-2">Código</Text>
@@ -75,7 +75,7 @@ function InviteCard({ secret }: { secret: InviteSecret }) {
           {secret.url}
         </Text>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -159,13 +159,13 @@ function CreateInviteSheet({ open, onClose, club, onCreated }: { open: boolean; 
               ))}
             </ChipRow>
           </View>
-          <View className="min-h-[3.75rem] flex-row items-center gap-3 rounded-card bg-surface-card px-4 py-2">
+          <Card className="min-h-[3.75rem] flex-row items-center gap-3 px-4 py-2">
             <View className="min-w-0 flex-1">
               <Text className="text-body text-label">Incluir código curto</Text>
               <Text className="text-subhead text-label-2">8 caracteres para digitar, como K7QX-M2PA.</Text>
             </View>
             <Switch value={withCode} onChange={setWithCode} label="Incluir código curto" />
-          </View>
+          </Card>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Button block loading={busy} title="Criar convite" onPress={() => void submit()} />
         </View>

@@ -3,15 +3,18 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros } from '@clube-do-jogo/client';
 import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { useNotes } from '@/areas/games/notes/notes-sync';
 import { imageUrl } from '@/platform/config';
 import { notesHref, registrosHref } from '@/components/game-menu';
 import type { RegistroGame } from '@/components/registro-store';
 import { RegistroActions } from '@/components/registros';
 import { go } from '@/lib/nav';
-import { useColor } from '@/theme';
+import { useColor, useDark } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
+import { Card } from '@/ui/list';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
+import { alpha } from '../voting/tone';
 import { ClubFaces } from './ProgressBits';
 
 export function registroGameOf(game: Game): RegistroGame {
@@ -20,6 +23,7 @@ export function registroGameOf(game: Game): RegistroGame {
 
 export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (status: GameStatus | null) => void }) {
   const mine = useGameRegistros(game.id).data;
+  const noteCount = useNotes(game.id).data?.length ?? 0;
   const status = mine?.status;
   const report = useRef(onStatus);
   useEffect(() => {
@@ -44,6 +48,7 @@ export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (statu
         )}
         <Press feedback="none" label="Anotações" onPress={() => go(notesHref(game.id))} className="min-h-11 flex-row items-center gap-1">
           <Text className="text-subhead font-medium">Anotações</Text>
+          {noteCount ? <Text className="text-subhead tabular text-label-2">{noteCount}</Text> : null}
           <Icon name="chevron-right" size={16} color="label-3" />
         </Press>
       </View>
@@ -69,13 +74,8 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
   const timing = cycleTiming(cycle, past);
   const open = () => go(`/jogos/${game.id}`);
   return (
-    <View accessibilityLabel={`${name}: ${game.title}`} className="overflow-hidden rounded-card bg-surface-card">
-      {glow ? (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow]}>
-          <Image source={glow} blurRadius={40} contentFit="cover" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(to top, ${ring} 0%, transparent 75%)` }]} />
-        </View>
-      ) : null}
+    <Card className="min-w-0">
+      {glow ? <ArtGlow src={glow} /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
           <Image source={art} contentFit="cover" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
@@ -99,12 +99,45 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
         {actions}
         <View className="min-h-11">{rows && rows.length > 0 ? <ClubFaces rows={rows} onOpen={onOpenProgress} /> : null}</View>
       </View>
+    </Card>
+  );
+}
+
+const GLOW_SOURCE = 64;
+const GLOW_SCALE = 16;
+
+function ArtGlow({ src }: { src: string }) {
+  const card = useColor('surface-card');
+  const dark = useDark();
+  const veil = dark ? alpha(card, 0) : alpha(card, 0.55);
+  return (
+    <View pointerEvents="none" style={styles.glow}>
+      <View style={styles.glowArt}>
+        <Image
+          source={src}
+          blurRadius={6}
+          contentFit="cover"
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            width: GLOW_SOURCE,
+            height: GLOW_SOURCE,
+            marginLeft: -GLOW_SOURCE / 2,
+            marginTop: -GLOW_SOURCE / 2,
+            transform: [{ scale: GLOW_SCALE }],
+            filter: 'saturate(1.5)',
+          }}
+        />
+      </View>
+      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(to bottom, ${card} 0%, ${card} 25%, ${veil} 100%)` }]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  glow: { opacity: 0.26 },
+  glow: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  glowArt: { ...StyleSheet.absoluteFill, opacity: 0.26 },
   art: { width: '100%', aspectRatio: 5 / 2 },
   posterLift: { marginTop: -56 },
 });

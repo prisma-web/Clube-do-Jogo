@@ -1,21 +1,38 @@
 import { useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
+import { compositeOver, parseColor } from '@clube-do-jogo/domain';
 import { useColor } from '@/theme';
 import { haptic, Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
 
 const tones = {
-  info: { icon: 'info', color: 'sys-blue', box: 'border-sys-blue/30 bg-sys-blue/10' },
-  success: { icon: 'circle-check', color: 'sys-green', box: 'border-sys-green/30 bg-sys-green/10' },
-  warning: { icon: 'triangle-alert', color: 'sys-orange', box: 'border-sys-orange/30 bg-sys-orange/10' },
-  error: { icon: 'alert-circle', color: 'sys-red', box: 'border-sys-red/30 bg-sys-red/10' },
-} satisfies Record<string, { icon: IconName; color: string; box: string }>;
+  info: { icon: 'info', color: 'sys-blue' },
+  success: { icon: 'circle-check', color: 'sys-green' },
+  warning: { icon: 'triangle-alert', color: 'sys-orange' },
+  error: { icon: 'alert-circle', color: 'sys-red' },
+} satisfies Record<string, { icon: IconName; color: string }>;
+
+function mixColor(front: string, back: string, share: number, opaque = true): string | undefined {
+  const top = parseColor(front);
+  const bottom = parseColor(back);
+  if (!top) return undefined;
+  if (!opaque || !bottom) return `rgba(${top.r}, ${top.g}, ${top.b}, ${share})`;
+  const { r, g, b } = compositeOver({ ...top, a: share }, bottom);
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
 
 export function Notice({ tone = 'info', title, children, action, icon, className = '' }: { tone?: keyof typeof tones; title?: string; children?: ReactNode; action?: ReactNode; icon?: IconName; className?: string }) {
   const style = tones[tone];
+  const notice = useColor(style.color);
+  const base = useColor('bg-2');
+  const label = useColor('label');
   return (
-    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} className={`flex-row items-start gap-3 rounded-card border-hairline px-4 py-3 ${style.box} ${className}`}>
+    <View
+      accessibilityRole={tone === 'error' ? 'alert' : undefined}
+      className={`flex-row items-start gap-3 rounded-card border-hairline px-4 py-3 ${className}`}
+      style={{ backgroundColor: mixColor(notice, base, 0.12), borderColor: mixColor(notice, base, 0.32, false) }}
+    >
       <View className="mt-0.5">
-        <Icon name={icon ?? style.icon} size={20} color={style.color} />
+        <Icon name={icon ?? style.icon} size={20} color={mixColor(notice, label, 0.7) ?? style.color} />
       </View>
       <View className="min-w-0 flex-1">
         {title ? <Text className="text-subhead font-semibold text-label">{title}</Text> : null}

@@ -20,7 +20,7 @@ import { haptic, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { TextArea } from '@/ui/fields';
-import { SectionHeader } from '@/ui/list';
+import { Card, SectionHeader } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { Select } from '@/ui/select';
 import { Screen } from '@/ui/screen';
@@ -92,7 +92,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
 
   return (
     <Screen title="Moderação" subtitle={club.name} back={`/c/${club.slug}/configuracoes`} keyboard onRefresh={() => query.refetch()}>
-      <View className="gap-4 rounded-card bg-surface-card p-4">
+      <Card className="gap-4 p-4">
         <View>
           <Text accessibilityRole="header" className="text-headline text-label">
             Nova denúncia
@@ -105,13 +105,13 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
           {target ? <Button variant="gray" disabled={busy} title="Bloquear para mim" onPress={() => void block()} /> : null}
           <Button loading={busy} disabled={!clubReportReady(reason)} title="Enviar denúncia" onPress={() => void submit()} />
         </View>
-      </View>
+      </Card>
       <View className="min-h-40">
         <SectionHeader title={admin ? 'Denúncias do clube' : 'Minhas denúncias'} />
         {query.isLoading ? (
           <Skeleton className="mt-2 h-28 w-full rounded-card" />
         ) : data?.reports.length ? (
-          <View className="mt-2 overflow-hidden rounded-card bg-surface-card">
+          <Card className="mt-2 overflow-hidden">
             {data.reports.map((report, index) => (
               <View key={report.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
                 <Text selectable className="text-body text-label">
@@ -125,7 +125,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
                 </View>
               </View>
             ))}
-          </View>
+          </Card>
         ) : (
           <Text className="mt-2 text-subhead text-label-2">{query.error ? 'Não foi possível carregar as denúncias.' : 'Nenhuma denúncia registrada.'}</Text>
         )}
@@ -133,14 +133,14 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
       {admin && data?.events.length ? (
         <View>
           <SectionHeader title="Histórico administrativo" />
-          <View className="mt-2 overflow-hidden rounded-card bg-surface-card">
+          <Card className="mt-2 overflow-hidden">
             {data.events.map((event, index) => (
               <View key={event.id} className={`min-h-11 flex-row items-center justify-between gap-3 px-4 py-2 ${index ? 'border-t-hairline border-separator' : ''}`}>
                 <Text className="min-w-0 shrink text-subhead text-label">{clubAuditActionLabel(event.action)}</Text>
                 <Text className="tabular text-footnote text-label-2">{formatShortDateTime(event.created_at)}</Text>
               </View>
             ))}
-          </View>
+          </Card>
         </View>
       ) : null}
     </Screen>

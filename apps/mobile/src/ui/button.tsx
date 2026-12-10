@@ -129,7 +129,7 @@ export type IconLook = 'gray' | 'plain' | 'tinted' | 'glass' | 'filled';
 
 export function IconButton({ icon, label, variant = 'gray', size = 'md', onPress, disabled, menu, menuOnTap, className = '', fill: solid }: { icon: IconName; label: string; variant?: IconLook; size?: 'sm' | 'md'; onPress?: () => void; disabled?: boolean; menu?: MenuItems; menuOnTap?: boolean; className?: string; fill?: boolean }) {
   const look = disabled && variant === 'filled' ? 'gray' : variant;
-  const face = useButtonLook(look, !disabled);
+  const face = useButtonLook(look === 'filled' ? look : 'plain', !disabled);
   const radius = useRadius('button');
   const tone = look === 'gray' || look === 'plain' ? 'label-2' : look === 'tinted' ? 'accent-text' : look === 'glass' ? 'label' : 'accent-fg';
   const color = useColor(tone);

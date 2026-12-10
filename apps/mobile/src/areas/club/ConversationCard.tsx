@@ -7,7 +7,7 @@ import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
-import { MessageFrame, MessageQuote, MessageRow } from './conversation/MessageBubble';
+import { MessageFrame, MessageQuote, MessageRow, TimeTail } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
 import { ClubCard } from './ClubCard';
 import { useClubCycle } from './use-club-cycle';
@@ -30,7 +30,7 @@ function Lines({ rows }: { rows: number }) {
 
 export function ConversationCard({ slug }: { slug: string }) {
   const { userId, profile, isDemo } = useApp();
-  const { activeCycle } = useClubCycle();
+  const { activeCycle, loaded } = useClubCycle();
   const threadId = cycleThreadId(activeCycle, isDemo);
   const open = !!activeCycle;
   const thread = useThread('cycle', threadId, { id: userId ?? '', name: profile?.name || 'Você', avatar_url: profile?.avatar_url ?? null, avatar_crop: profile?.avatar_crop ?? null });
@@ -38,7 +38,7 @@ export function ConversationCard({ slug }: { slug: string }) {
   const href = `/c/${slug}/conversa`;
   return (
     <ClubCard label="Conversa" href={href} hrefLabel="Abrir">
-      {open && !thread.state && thread.query.isPending ? (
+      {!loaded || (open && !thread.state && thread.query.isPending) ? (
         <Lines rows={3} />
       ) : messages.length ? (
         <Press feedback="none" label="Abrir a conversa" onPress={() => go(href)} className="px-4 pb-1 pt-1">
@@ -50,7 +50,10 @@ export function ConversationCard({ slug }: { slug: string }) {
                   <View className="max-w-[80%]">
                     <MessageFrame inCard mine={mine} first={index === 0} author={message.author} time={message.created_at} timeLabel={formatRelative(message.created_at)}>
                       {message.parent ? <MessageQuote parent={message.parent} myId={profile?.id} inCard mine={mine} /> : null}
-                      <Text className="text-body">{messagePreviewText(message, 110)}</Text>
+                      <Text className="text-body">
+                        {messagePreviewText(message, 110)}
+                        <TimeTail />
+                      </Text>
                     </MessageFrame>
                   </View>
                 </MessageRow>

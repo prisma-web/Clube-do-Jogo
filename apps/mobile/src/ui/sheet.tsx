@@ -106,7 +106,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
         </View>
       ) : null}
       <View className={`min-w-0 ${cancel ? 'items-center' : 'flex-1'}`}>
-        <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.15} className="text-headline">
+        <Text heading="heading" numberOfLines={1} maxFontSizeMultiplier={1.15} className="text-headline">
           {title}
         </Text>
         {description ? (

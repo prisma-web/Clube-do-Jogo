@@ -170,14 +170,19 @@ function NotificationsSkeleton() {
     <View accessibilityLabel="Carregando notificações" className="gap-6">
       {[3, 2].map((rows, section) => (
         <View key={section}>
-          <Skeleton className="mb-2 ml-4 h-4 w-20" />
+          <View className="mb-1.5 ml-4 h-6 justify-center">
+            <Skeleton className="h-4 w-20" />
+          </View>
           <Card>
             {Array.from({ length: rows }, (_, index) => (
-              <View key={index} className="h-[4.5rem] flex-row items-center gap-3 px-3">
-                <Skeleton className="size-11 rounded-full" />
-                <View className="flex-1 gap-2">
-                  <Skeleton className="h-4 w-3/5" />
-                  <Skeleton className="h-3 w-4/5" />
+              <View key={index}>
+                {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
+                <View className="h-[68px] flex-row items-center gap-3 px-3">
+                  <Skeleton className="size-11 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <Skeleton className="h-4 w-3/5" />
+                    <Skeleton className="h-3 w-4/5" />
+                  </View>
                 </View>
               </View>
             ))}
