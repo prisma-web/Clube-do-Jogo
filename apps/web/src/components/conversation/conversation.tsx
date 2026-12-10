@@ -39,7 +39,7 @@ import { queryKeys } from "@clube-do-jogo/data";
 
 const EmojiPicker = dynamic(() => import("./emoji-picker"), {
   ssr: false,
-  loading: () => <Skeleton className="h-[380px] w-full rounded-card" />,
+  loading: () => <Skeleton className="h-[420px] w-full rounded-card" />,
 });
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
