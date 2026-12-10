@@ -24,6 +24,10 @@ the web (`apps/web`) and in the Expo app (`apps/mobile`). It follows what worked
    haptics) rather than with the web's DOM tricks.
 5. **Look up in this order** for any interaction: a kit component (`apps/mobile/src/ui`) → a system mechanism via
    Expo or a maintained Fabric library → Reanimated + Gesture Handler. JavaScript on every frame, never.
+   **Prefer a well-known, robust library to building from scratch.** When a widely used, maintained library solves
+   the problem well (pagers, tab views, lists, sheets, gestures, animation engines such as Skia, Rive or Lottie,
+   image handling, caching), use it rather than hand-rolling the same thing, on the app and on the web. Build our
+   own only when no such library fits; record the choice in the Decisions table below.
 6. **Smooth first.** Nothing animates while what it shows is still loading: images, fonts and code an animation needs
    are prefetched and decoded before it starts (on entering the screen or on press-in), with a loading state if they
    are not ready. Check animations in a release build on a device, not only in dev.
