@@ -150,17 +150,26 @@ async function authenticatedClient(supabase: DataSupabaseClient, userId: string,
   return supabase;
 }
 
-async function readRemote(supabase: DataSupabaseClient, input: RewardsQuery): Promise<RewardGrant[]> {
-  const client = await authenticatedClient(supabase, input.userId, 'ler recompensas');
-  const { data, error } = await client
+export async function fetchRewardGrants(supabase: DataSupabaseClient, userId: string): Promise<RewardGrant[]> {
+  const { data, error } = await supabase
     .from('user_reward_grants')
     .select(REWARD_SELECT)
-    .eq('user_id', input.userId)
+    .eq('user_id', userId)
     .order('granted_at', { ascending: false });
   if (error) throw error;
   return (data || [])
     .map(parseGrant)
     .filter((grant): grant is RewardGrant => Boolean(grant));
+}
+
+export async function acknowledgeRewardGrant(supabase: DataSupabaseClient, grantId: string): Promise<void> {
+  const { error } = await supabase.rpc('acknowledge_reward_grant', { target_grant_id: grantId });
+  if (error) throw error;
+}
+
+async function readRemote(supabase: DataSupabaseClient, input: RewardsQuery): Promise<RewardGrant[]> {
+  const client = await authenticatedClient(supabase, input.userId, 'ler recompensas');
+  return fetchRewardGrants(client, input.userId);
 }
 
 function demoEligible(userId: string) {
@@ -290,8 +299,7 @@ export function createRewardsClient(options: RewardsClientOptions = {}): Rewards
     if (!options.supabase) return Promise.reject(new DataError('reconhecer recompensa', 'Configure o Supabase para acessar suas recompensas.'));
     return withDataErrors('reconhecer recompensa', 'Não foi possível reconhecer a recompensa.', async () => {
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'reconhecer recompensa');
-      const { error } = await client.rpc('acknowledge_reward_grant', { target_grant_id: input.grantId });
-      if (error) throw error;
+      await acknowledgeRewardGrant(client, input.grantId);
     });
   };
   const subscribe = (input: RewardsSubscriptionOptions) => {

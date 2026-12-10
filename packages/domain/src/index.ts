@@ -32,13 +32,14 @@ export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, reso
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
 export { themeShapes } from './theme-shapes';
 export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorOutline, ThemeDecorRim, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';
-export { isRewardEligibility, themeIdFromReward, unlockedThemeIds } from './rewards';
+export { isRewardEligibility, markRewardGrantSeen, nextUnseenRewardGrant, themeIdFromReward, unlockedThemeIds } from './rewards';
 export type { RewardEligibility } from './rewards';
 export * from './invites';
 export * from './meetings';
 export * from './mentions';
 export * from './notifications';
 export * from './diary';
+export * from './notes-sync';
 export * from './explore';
 export * from './follow';
 export * from './log-platform';
