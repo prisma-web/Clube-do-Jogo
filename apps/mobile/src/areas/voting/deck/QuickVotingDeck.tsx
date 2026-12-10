@@ -7,11 +7,13 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
+  type FrameInfo,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -73,8 +75,9 @@ import { VoteReasonSheet } from '../VoteReasonSheet';
 import { cardAccessibilityLabel, CardFace } from './CardFace';
 import { CARD_RATIO, cardRadius, type CardTilt } from './CardSurface';
 import { DeckEntrance, type EntranceCard } from './DeckEntrance';
-import { entranceTotal, phase } from './entrance';
+import { advanceDealClock, entranceTotal, phase } from './entrance';
 
+const PREPARE_CAP_MS = 600;
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
 const FLIGHT = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.7, 1) } as const;
 const FADE = { duration: 200 } as const;
@@ -362,6 +365,8 @@ export function QuickVotingDeck() {
   const leanX = useSharedValue(0);
   const leanY = useSharedValue(0);
   const clock = useSharedValue(0);
+  const prepared = useRef(new Set<string>());
+  const armRef = useRef(() => {});
 
   const cards = useMemo(
     () => quickDeckCards(ranking, ledger, { reviewed: round.reviewed, held: deck.held ?? returning ?? deck.resume }),
@@ -462,28 +467,77 @@ export function QuickVotingDeck() {
     if (!showing || machine.current.entrance !== 'waiting') return;
     const ids = live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).map((item) => item.game.id);
     void preloadDeckChrome();
+    prepared.current.clear();
     setOpening(ids);
     dispatchRef.current({ type: 'shown' });
   }, [live, showing]);
 
   const dealing = deck.entrance === 'dealing';
+  const [armed, setArmed] = useState(false);
+  const expected = opening?.length ?? 0;
+  const totalMs = entranceTotal(reduced);
   const endOpening = useCallback(() => {
+    setArmed(false);
     setOpening(null);
     dispatchRef.current({ type: 'dealt' });
   }, []);
   useEffect(() => {
     if (!dealing) return;
-    const totalMs = entranceTotal(reduced);
+    clock.set(-1);
+    let frame = 0;
+    const arm = () => {
+      clearTimeout(cap);
+      armRef.current = () => {};
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          setArmed(true);
+        });
+      });
+    };
+    const cap = setTimeout(arm, reduced ? 0 : PREPARE_CAP_MS);
+    armRef.current = arm;
+    if (prepared.current.size >= expected) arm();
+    return () => {
+      clearTimeout(cap);
+      cancelAnimationFrame(frame);
+      armRef.current = () => {};
+    };
+  }, [clock, dealing, expected, reduced]);
+  const onEntranceReady = useCallback(
+    (gameId: string) => {
+      prepared.current.add(gameId);
+      if (prepared.current.size >= expected) armRef.current();
+    },
+    [expected],
+  );
+  const playing = useSharedValue(false);
+  const advance = useCallback(
+    (frame: FrameInfo) => {
+      'worklet';
+      if (!playing.get()) return;
+      const next = advanceDealClock(clock.get(), frame.timeSincePreviousFrame, totalMs);
+      clock.set(next);
+      if (next < totalMs) return;
+      playing.set(false);
+      scheduleOnRN(endOpening);
+    },
+    [clock, endOpening, playing, totalMs],
+  );
+  const driver = useFrameCallback(advance, false);
+  useEffect(() => {
+    if (!dealing || !armed) return;
     clock.set(0);
-    clock.set(withTiming(totalMs, { duration: totalMs, easing: Easing.linear }, (done) => {
-      if (done) scheduleOnRN(endOpening);
-    }));
-    return () => cancelAnimation(clock);
-  }, [clock, dealing, endOpening, reduced]);
+    playing.set(true);
+    driver.setActive(true);
+    return () => {
+      playing.set(false);
+      driver.setActive(false);
+    };
+  }, [armed, clock, dealing, driver, endOpening, playing, totalMs]);
 
   function skipOpening() {
-    cancelAnimation(clock);
-    clock.set(entranceTotal(reduced));
+    playing.set(false);
+    clock.set(totalMs);
     endOpening();
   }
 
@@ -521,9 +575,9 @@ export function QuickVotingDeck() {
     ...flights.map((entry) => ({ item: entry.item, depth: -1, role: 'flying' as Role, flight: entry.choice })),
   ];
   const entrance: EntranceCard[] = opening
-    ? opening.flatMap((id, index) => {
+    ? opening.flatMap((id) => {
         const item = live.find((entry) => entry.game.id === id);
-        return item ? [{ item, art: artFor(item, index === 0) }] : [];
+        return item ? [{ item, art: artFor(item, true) }] : [];
       })
     : [];
   const idle = quickDeckIdle(deck);
@@ -599,7 +653,7 @@ export function QuickVotingDeck() {
                   />
                 ))}
               </Animated.View>
-              {opening && dealing && !reduced ? <DeckEntrance cards={entrance} width={width} height={height} clock={clock} /> : null}
+              {opening && dealing && !reduced ? <DeckEntrance cards={entrance} width={width} height={height} clock={clock} onReady={onEntranceReady} /> : null}
             </View>
           </View>
           <View style={styles.controls} pointerEvents={dealing ? 'none' : 'auto'}>

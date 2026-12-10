@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image, type ImageRef } from 'expo-image';
 import Svg, { Defs, LinearGradient, Polygon, RadialGradient, Stop } from 'react-native-svg';
@@ -194,7 +194,7 @@ function Window({ cover, ratio, bleed, stage, unit }: { cover: ImageRef; ratio: 
   );
 }
 
-export const CardFace = memo(function CardFace({ item, cover, layout, ratio, width, tilt, foil = true }: {
+export const CardFace = memo(function CardFace({ item, cover, layout, ratio, width, tilt, foil = true, onReady }: {
   item: RankingItem;
   cover: ImageRef | null;
   layout: QuickCardLayout;
@@ -202,6 +202,7 @@ export const CardFace = memo(function CardFace({ item, cover, layout, ratio, wid
   width: number;
   tilt: CardTilt | null;
   foil?: boolean;
+  onReady?: () => void;
 }) {
   const height = width * CARD_RATIO;
   const unit = width / 100;
@@ -216,6 +217,10 @@ export const CardFace = memo(function CardFace({ item, cover, layout, ratio, wid
         setStage((current) => (current && current.y === next.y && current.height === next.height && current.width === next.width ? current : { y: next.y, width: next.width, height: next.height }));
       }
     : undefined;
+  const drawn = !framed || stage !== null;
+  useEffect(() => {
+    if (drawn) onReady?.();
+  }, [drawn, onReady]);
   const frame = recipe.frame.length && foil ? (layout === 'full' && cover ? <FrameBand layers={recipe.frame} width={width} height={height} unit={unit} tilt={tilt} /> : <FoilStack layers={recipe.frame} width={width} height={height} tilt={tilt} />) : null;
   return (
     <CardShell width={width} height={height} edge={recipe.edge} tilt={tilt}>

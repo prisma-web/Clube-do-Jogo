@@ -30,7 +30,9 @@ the web (`apps/web`) and in the Expo app (`apps/mobile`). It follows what worked
    own only when no such library fits; record the choice in the Decisions table below.
 6. **Smooth first.** Nothing animates while what it shows is still loading: images, fonts and code an animation needs
    are prefetched and decoded before it starts (on entering the screen or on press-in), with a loading state if they
-   are not ready. Check animations in a release build on a device, not only in dev.
+   are not ready. Check animations in a release build on a device, not only in dev. Showpiece animations (the deck
+   deal, celebrations, theme scenes) follow [animacoes.md](./animacoes.md): prepare backstage, rasterize what flies,
+   one clock with a capped step, only `transform` and `opacity` per frame.
 7. **Platform-only features are allowed and recorded.** Push, haptics, the share sheet, the offline notes queue,
    pinch-zoom galleries exist where the platform gives them. List them under "Differences" below so nobody "fixes"
    them away.
@@ -87,6 +89,7 @@ reason here, and remove the one it replaces.
 | Lists | FlashList 2 | Recycles and measures itself | `FlatList` |
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
+| Animated props on Android | Reanimated static flag `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (`apps/mobile/package.json`, needs a native rebuild) | `transform` and `opacity` reach the native view without a shadow-tree commit per frame; Reanimated's documented fix for Fabric animation cost (`docs/animacoes.md`) | Per-frame commits of every animated view |
 | Styling | Uniwind (Tailwind 4) with the web's token names | Web class names mean the same; theme switches without re-render, right at first frame | StyleSheet + a hand-kept palette |
 | Themes | One source in `packages/domain/src/theme-tokens.ts`; `npm run themes:generate` writes the web's `themes.generated.css` and the app's `src/theme/themes.generated.css` (one Uniwind `@variant` per theme id, colours resolved, `light` = Retro Tech and `dark` = Clube Neon, `--button-fill` = the button's linear body gradient), `theme-shapes.generated.ts` (radii, fonts, shadows, pattern, scene, Ilha Pacífica's section colours, and every gradient as `paints` data for `react-native-svg`) and `theme-ids.generated.json` (Metro `extraThemes`); `Uniwind.setTheme(<theme id>)` | Identical values, no drift; same `--color-*` names, so `bg-bg-2` means the same on both | Hand-kept copies per app |
 | Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |

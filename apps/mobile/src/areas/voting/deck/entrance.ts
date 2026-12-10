@@ -16,6 +16,14 @@ export function entranceTotal(reduced: boolean): number {
   return reduced ? E.reducedDuration : E.buttonsAt + E.buttonsStagger * 2 + E.buttonsDuration;
 }
 
+export const DEAL_MAX_STEP_MS = 50;
+
+export function advanceDealClock(current: number, elapsed: number | null | undefined, total: number): number {
+  'worklet';
+  const step = Math.min(Math.max(0, elapsed ?? 0), DEAL_MAX_STEP_MS);
+  return Math.min(total, Math.max(0, current) + step);
+}
+
 export function phase(t: number, start: number, duration: number): number {
   'worklet';
   return Math.min(1, Math.max(0, (t - start) / duration));
