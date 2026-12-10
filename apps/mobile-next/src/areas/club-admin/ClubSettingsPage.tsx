@@ -22,6 +22,7 @@ import {
   secretVotingLabels,
   type AvatarCrop,
   type ClubSettingsForm,
+  UserFacingError,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { ImageCropSheet } from '@/components/ImageCropEditor';
@@ -96,6 +97,13 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
     keepPicture({ url, crop });
   }
 
+  async function storeUpload(upload: PreparedImage) {
+    if (session.isDemo) throw new UserFacingError(clubPictureLabels.demo);
+    if (uploads) return (await uploadImage<ClubPictureResponse>(upload, apiRoutes.clubPicture.path(club.id))).url;
+    await setClubPicture(writer(session), club.id, upload.dataUrl);
+    return upload.dataUrl;
+  }
+
   function frame(next: Framing) {
     setFraming(next);
     if (choosing) {
@@ -129,10 +137,10 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
     setBusy(true);
     try {
       if (framing.upload) {
-        const stored = await uploadImage<ClubPictureResponse>(framing.upload, apiRoutes.clubPicture.path(club.id));
-        keepPicture({ url: stored.url, crop: null });
-        setFraming({ ...framing, url: stored.url, crop, upload: null });
-        if (!sameAvatarCrop(crop, CENTERED)) await storeCrop(stored.url, crop);
+        const url = await storeUpload(framing.upload);
+        keepPicture({ url, crop: null });
+        setFraming({ ...framing, url, crop, upload: null });
+        if (!sameAvatarCrop(crop, CENTERED)) await storeCrop(url, crop);
       } else {
         await storeCrop(framing.url, crop);
       }
@@ -197,19 +205,15 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
       </ListSection>
       <Sheet open={choosing} onClose={() => setChoosing(false)} onClosed={choosingClosed} title={clubPictureLabels.section} size="full">
         <View className="gap-6 pt-1">
-          {uploads || hasPicture ? (
-            <ListSection>
-              {uploads ? (
-                <ListRow
-                  leading={<Icon name="image-plus" color="accent-text" />}
-                  title={<Text className="text-body text-accent-text">{hasPicture ? clubPictureLabels.uploadAnother : clubPictureLabels.upload}</Text>}
-                  subtitle={clubPictureLabels.types}
-                  onPress={busy ? undefined : () => void pickPhoto()}
-                />
-              ) : null}
-              {hasPicture ? <ListRow leading={<Icon name="trash-2" color="sys-red" />} title={clubPictureLabels.remove} destructive onPress={busy ? undefined : () => void remove()} /> : null}
-            </ListSection>
-          ) : null}
+          <ListSection>
+            <ListRow
+              leading={<Icon name="image-plus" color="accent-text" />}
+              title={<Text className="text-body text-accent-text">{hasPicture ? clubPictureLabels.uploadAnother : clubPictureLabels.upload}</Text>}
+              subtitle={clubPictureLabels.types}
+              onPress={busy ? undefined : () => void pickPhoto()}
+            />
+            {hasPicture ? <ListRow leading={<Icon name="trash-2" color="sys-red" />} title={clubPictureLabels.remove} destructive onPress={busy ? undefined : () => void remove()} /> : null}
+          </ListSection>
           <ListSection title={clubPictureLabels.arts} footer={hasPicture ? clubPictureLabels.photoFirst : clubPictureLabels.automaticArt(CLUB_ARTS[automatic].name)}>
             <View accessibilityRole="radiogroup" accessibilityLabel={clubPictureLabels.artGroup} className="flex-row flex-wrap gap-2 p-3">
               {ART_OPTIONS.map((option) => {

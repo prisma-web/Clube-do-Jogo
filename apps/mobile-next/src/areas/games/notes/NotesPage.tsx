@@ -4,7 +4,6 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
-import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useGame, useGameRegistros } from '@clube-do-jogo/client';
 import {
@@ -42,8 +41,8 @@ import { TopBar } from '@/ui/screen';
 import { clearNoteStart, peekNoteStart, showNoteGallery, takeNoteFocus } from '../note-start';
 import { imagesPath } from '../paths';
 import { NoteComposer } from './NoteComposer';
-import { planNoteImage, readRemoteImage, settleNoteImage, type PickedImage } from './note-image';
-import { useNoteImageEncoder } from './NoteImageEncoder';
+import { pickImage as pickPhoto } from '@/components/image-upload';
+import { prepareNoteImage, prepareNoteImageFromUrl } from './note-image';
 import { NotesSyncPanel, type NotesSyncActions } from './NotesSyncPanel';
 import {
   createNativeNoteId,
@@ -271,7 +270,6 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
   const deleteNote = useDeleteNote();
   const draftState = useNoteDraft(gameId);
   const pendingQueue = useNotesPendingQueue(gameId);
-  const imageEncoder = useNoteImageEncoder();
 
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -474,27 +472,17 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     draftState.clearDraft();
   };
 
-  const { encode } = imageEncoder;
   const { setDraft } = draftState;
-  const attachImage = useCallback(
-    async (picked: PickedImage) => {
-      const planned = planNoteImage(picked);
-      const plan = planned.kind === 'encode' ? settleNoteImage(planned, await encode(planned.source)) : planned;
-      if (plan.kind === 'error') throw new Error(plan.message);
-      return plan.dataUrl;
-    },
-    [encode],
-  );
 
   const pickImage = async () => {
     const pick = ++imagePick.current;
     setImageError('');
     setScene(null);
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.8 });
-      if (pick !== imagePick.current || result.canceled || !result.assets?.length) return;
+      const picked = await pickPhoto();
+      if (pick !== imagePick.current || !picked) return;
       setPreparing(true);
-      const dataUrl = await attachImage(result.assets[0]);
+      const dataUrl = await prepareNoteImage(picked);
       if (pick !== imagePick.current) return;
       setDraft((current) => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
     } catch (error) {
@@ -511,8 +499,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     clearNoteStart(gameId);
     const pick = ++imagePick.current;
     const focus = setTimeout(() => input.current?.focus(), 350);
-    void readRemoteImage(start.imageUrl)
-      .then(attachImage)
+    void prepareNoteImageFromUrl(start.imageUrl)
       .then((dataUrl) => {
         if (pick === imagePick.current) setDraft((current) => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
       })
@@ -527,7 +514,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
         setScene(null);
       });
     return () => clearTimeout(focus);
-  }, [attachImage, draftState.loading, gameId, setDraft, start]);
+  }, [draftState.loading, gameId, setDraft, start]);
 
   const openImage = (note: LocalNote) => {
     const index = Math.max(0, gallery.indexOf(note.id));
@@ -637,7 +624,6 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
           onSubmit={submit}
         />
       </KeyboardAvoidingView>
-      {imageEncoder.encoder}
     </View>
   );
 }

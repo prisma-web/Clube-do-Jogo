@@ -3,8 +3,8 @@ import { safeNext } from '@clube-do-jogo/domain';
 import { getMobileSiteUrl } from '@/platform';
 import { firstParam, type RouteParam } from './params';
 
-export function appCallbackUrl(next: string): string {
-  return Linking.createURL('auth/callback', { queryParams: { next } });
+export function appCallbackUrl(next?: string): string {
+  return Linking.createURL('auth/callback', next === undefined ? undefined : { queryParams: { next } });
 }
 
 export function emailRedirectUrl(next: string): string {

@@ -1,6 +1,6 @@
 "use client";
 
-import { mediaImageLabels, mediaImageType, type MediaImageRule } from "@clube-do-jogo/domain";
+import { mediaImageDataUrlLength, mediaImageLabels, mediaImageType, type MediaImageRule } from "@clube-do-jogo/domain";
 import { uploadMediaPicture, type MediaPictureResponse } from "@clube-do-jogo/data";
 import { encodeImage } from "@/components/notes/note-image";
 import { apiFetch } from "./api-client";
@@ -18,7 +18,7 @@ function dataUrlBlob(dataUrl: string) {
 
 export async function uploadPicture<T extends MediaPictureResponse>(endpoint: string, file: File, rule: MediaImageRule): Promise<T> {
   if (!mediaImageType(file.type)) throw new Error(mediaImageLabels.wrongType);
-  const encoded = await encodeImage(file, Math.floor(rule.maxBytes / 3) * 4, rule.encodings);
+  const encoded = await encodeImage(file, mediaImageDataUrlLength(rule), rule.encodings);
   const blob = dataUrlBlob(encoded);
   const type = mediaImageType(blob.type);
   if (!type) throw new Error(mediaImageLabels.wrongType);

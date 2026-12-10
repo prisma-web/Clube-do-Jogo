@@ -2,7 +2,7 @@
 
 import { apiRoutes, setClubArt, setClubPicture, setClubPictureCrop, type ClubPictureResponse } from "@clube-do-jogo/data";
 import { useEffect, useRef, useState } from "react";
-import { CLUB_PICTURE_IMAGE, clubPictureLabels, mediaImageLabels, sameAvatarCrop, type AvatarCrop } from "@clube-do-jogo/domain";
+import { CLUB_PICTURE_IMAGE, clubPictureLabels, mediaImageDataUrlLength, mediaImageLabels, sameAvatarCrop, type AvatarCrop } from "@clube-do-jogo/domain";
 import { Check, Crop, ImagePlus, Images, Trash2 } from "lucide-react";
 import { useClub, type Club } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
@@ -19,14 +19,7 @@ import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture, type ClubPhoto } from "./club-art";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
-const MAX_PICTURE_LENGTH = 580_000;
-const ENCODINGS: Array<[number, number]> = [
-  [1280, 0.8],
-  [1280, 0.7],
-  [1024, 0.7],
-  [800, 0.65],
-  [640, 0.6],
-];
+const MAX_PICTURE_LENGTH = mediaImageDataUrlLength(CLUB_PICTURE_IMAGE);
 
 const CENTERED = DEFAULT_AVATAR_CROP;
 
@@ -83,7 +76,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
       keepPicture({ url: stored.url, crop: null }, stored.updatedAt);
       return stored.url;
     }
-    const encoded = await encodeImage(file, MAX_PICTURE_LENGTH, ENCODINGS);
+    const encoded = await encodeImage(file, MAX_PICTURE_LENGTH, CLUB_PICTURE_IMAGE.encodings);
     if (encoded.length > MAX_PICTURE_LENGTH) throw new Error(mediaImageLabels.tooBigAfterEncoding);
     await storePicture(encoded);
     return encoded;
