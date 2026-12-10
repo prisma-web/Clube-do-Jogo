@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ProfileListsScreen } from '@/areas/profile';
 
 export default function PerfilIdListasRoute() {
-  return <Placeholder title="Listas" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfileListsScreen profileId={id} />;
 }

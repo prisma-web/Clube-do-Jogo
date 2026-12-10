@@ -1,0 +1,347 @@
+import { useState, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  useMyPlatforms,
+  usePersonLibrary,
+  useProfileCard,
+  useProfileDiary,
+  useProfileFavorites,
+  useProfileLists,
+  useProfileShowcase,
+  useProfileStats,
+  usePublicProfile,
+} from '@clube-do-jogo/client';
+import type { DiaryEntry, PublicProfile } from '@clube-do-jogo/data';
+import {
+  automaticCover,
+  backdropFraming,
+  backdropIntensity,
+  followLabels,
+  isFavoriteHidden,
+  lockedProfileLabels,
+  profileClosed,
+  profileCoverFollowsFavorites,
+  profileCoverGames,
+  profileCoverTone,
+  profileDisplayName,
+  profileLabels,
+  profileNumbers,
+  profileSubPath,
+  resolveTheme,
+  sectionsAudience,
+  shouldHideReview,
+  type ProfileAudience,
+  type ProfileStats,
+} from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
+import { go, goBack } from '@/lib/nav';
+import { useBottomRoom } from '@/shell/insets';
+import { REM, useColor, usePaintTheme } from '@/theme';
+import { Press, Text } from '@/ui/base';
+import { Button } from '@/ui/button';
+import { EmptyState, Skeleton } from '@/ui/feedback';
+import { Avatar } from '@/ui/media';
+import { PlatformsSheet } from '@/areas/account/consoles';
+import { FavoritesShowcase, FavoritesShowcaseSkeleton } from './FavoritesShowcase';
+import { FollowButton, FollowPill, overMediaPill } from './follow';
+import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
+import { OverMedia } from './OverMedia';
+import { PreviewBanner } from './PreviewBanner';
+import { ProfileFinished, ProfileTastes } from './ProfileAbout';
+import { PORTRAIT, ProfileBackdrop } from './ProfileBackdrop';
+import { ProfileMenu } from './ProfileMenu';
+import { ProfileSections } from './ProfileSections';
+import { OwnSheets, type OwnSheet } from './OwnSheets';
+import { shareProfile } from './share';
+
+const OVERHANG = 0.64;
+
+function useBand() {
+  const { height } = useWindowDimensions();
+  return Math.min(13 * REM, Math.max(9 * REM, height * 0.22));
+}
+
+function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
+  if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
+  if (!stats.visible) return null;
+  return (
+    <View accessibilityLabel={profileLabels.followers} className="mt-2 flex-row self-center" style={{ width: 15 * REM }}>
+      {profileNumbers(stats).map(({ key, value, label }) => {
+        const content = (
+          <>
+            <Text className="tabular text-title3 leading-6 text-label">{value}</Text>
+            <Text className="text-footnote text-label-2">{label}</Text>
+          </>
+        );
+        const cell = 'min-h-[3.25rem] flex-1 items-center justify-center rounded-control';
+        return linked ? (
+          <Press key={key} feedback="row" label={`${value} ${label}`} onPress={() => go(profileSubPath(profileId, key === 'followers' ? 'seguidores' : 'seguindo'))} className={cell}>
+            {content}
+          </Press>
+        ) : (
+          <View key={key} className={cell}>
+            {content}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Identity({ person, name }: { person: { avatar_url: string | null; avatar_crop: PublicProfile['avatar_crop']; bio: string | null }; name: string }) {
+  const bg = useColor('bg');
+  return (
+    <View className="items-center">
+      <View className="rounded-full" style={{ borderWidth: 4, borderColor: bg }}>
+        <Avatar src={person.avatar_url} crop={person.avatar_crop} name={name} size={PORTRAIT} />
+      </View>
+      <Text accessibilityRole="header" display className="mt-2 max-w-full text-center text-title2 text-label">
+        {name}
+      </Text>
+      {person.bio ? (
+        <Text numberOfLines={1} className="mt-0.5 max-w-full text-subhead text-label-2">
+          {person.bio}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Frame({
+  backdrop,
+  actions,
+  banner,
+  identity,
+  numbers,
+  backHref,
+  onRefresh,
+  children,
+}: {
+  backdrop: (height: number) => ReactNode;
+  actions: ReactNode;
+  banner?: ReactNode;
+  identity: ReactNode;
+  numbers: ReactNode;
+  backHref: string;
+  onRefresh?: () => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const { top } = useSafeAreaInsets();
+  const band = useBand();
+  const room = useBottomRoom();
+  const tint = useColor('accent');
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <View className="flex-1">
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: room }}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              tintColor={tint}
+              colors={[tint]}
+              progressViewOffset={top}
+              onRefresh={() => {
+                setRefreshing(true);
+                void onRefresh().finally(() => setRefreshing(false));
+              }}
+            />
+          ) : undefined
+        }
+      >
+        {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
+        <View style={{ height: banner ? band - top : band }}>{backdrop((banner ? band - top : band) + PORTRAIT * OVERHANG)}</View>
+        <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
+          {identity}
+          {numbers}
+          {children}
+        </View>
+      </ScrollView>
+      <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between p-3" style={{ top }}>
+        <OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />
+        <View className="flex-row gap-3">{actions}</View>
+      </View>
+    </View>
+  );
+}
+
+function ProfileSkeleton() {
+  const band = useBand();
+  return (
+    <View accessibilityLabel={profileLabels.loadingProfile} className="flex-1">
+      <View style={{ height: band }} className="bg-fill-3 opacity-60" />
+      <View className="items-center px-4" style={{ marginTop: -2.75 * REM }}>
+        <View className="overflow-hidden rounded-full" style={{ width: PORTRAIT, height: PORTRAIT }}>
+          <Skeleton className="size-full rounded-full" />
+        </View>
+        <Skeleton className="mt-3 h-7 w-44" />
+        <Skeleton className="mt-2 h-4 w-56" />
+      </View>
+      <View className="mt-6 px-4">
+        <FavoritesShowcaseSkeleton />
+      </View>
+    </View>
+  );
+}
+
+function Centered({ children }: { children: ReactNode }) {
+  return <View className="flex-1 justify-center px-4">{children}</View>;
+}
+
+export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void }) {
+  const { userId, isDemo } = useApp();
+  const signedIn = !!userId || isDemo;
+  const card = usePublicProfile(profileId);
+  const demo = useProfileCard(profileId);
+  const audience = own ? preview : null;
+  const mine = own && !audience;
+  const sectionsFor = sectionsAudience(profileId === userId, audience);
+  const stats = useProfileStats(profileId, audience);
+  const favorites = useProfileFavorites(profileId, audience);
+  const showcase = useProfileShowcase(profileId);
+  const heroDiary = useProfileDiary(profileId, audience);
+  const diary = useProfileDiary(profileId, sectionsFor);
+  const lists = useProfileLists(profileId, sectionsFor);
+  const library = usePersonLibrary(profileId, signedIn && !audience && !mine);
+  const myPlatforms = useMyPlatforms();
+  const [sheet, setSheet] = useState<OwnSheet | null>(null);
+  const { width } = useWindowDimensions();
+  const detail = useLogDetail(
+    (entry) => !sectionsFor && entry.user_id === userId,
+  );
+  usePaintTheme(isDemo ? null : resolveTheme(card.data?.profile_theme));
+
+  const person = isDemo
+    ? demo.data && { id: demo.data.id, name: demo.data.name, avatar_url: demo.data.avatar_url, avatar_crop: demo.data.avatar_crop ?? null, bio: demo.data.bio ?? null, profile_locked: false, can_view: true, profile_themes: false }
+    : card.data;
+  const loadError = isDemo ? demo.error : card.error;
+  const refresh = () => Promise.all([card.refetch(), stats.refetch(), favorites.refetch(), showcase.refetch(), diary.refetch(), lists.refetch(), heroDiary.refetch()]);
+  const retry = () => void (isDemo ? demo.refetch() : card.refetch());
+  const backHref = own ? '/conta' : '/inicio';
+
+  if (person === undefined)
+    return loadError ? (
+      <Centered>
+        <EmptyState icon="cloud-off" title={profileLabels.loadFailedTitle} message={profileLabels.loadFailedMessage} action={<Button variant="tinted" title={profileLabels.retry} onPress={retry} />} />
+      </Centered>
+    ) : (
+      <ProfileSkeleton />
+    );
+  if (person === null)
+    return (
+      <Centered>
+        <EmptyState icon="user-round" title={profileLabels.notFoundTitle} message={profileLabels.notFoundMessage} />
+      </Centered>
+    );
+
+  const name = profileDisplayName(person.name);
+  const locked = person.profile_locked === true;
+  const closed = profileClosed(person, audience);
+  const banner = audience && onPreviewChange ? <PreviewBanner audience={audience} onChange={onPreviewChange} onLeave={() => onPreviewChange(null)} /> : undefined;
+  const share = () => void shareProfile(profileId, name);
+  const identity = <Identity person={person} name={name} />;
+
+  if (closed)
+    return (
+      <Frame
+        banner={banner}
+        backHref={backHref}
+        identity={identity}
+        numbers={<Numbers profileId={profileId} stats={stats.data} linked={false} />}
+        backdrop={(height) => <ProfileBackdrop panels={[]} seed={profileId} tone={profileCoverTone(undefined)} intensity={backdropIntensity(undefined)} width={width} height={height} />}
+        actions={userId && profileId !== userId ? <ProfileMenu profileId={profileId} name={name} onShare={share} /> : null}
+        onRefresh={refresh}
+      >
+        <View className="mt-8">
+          {locked ? (
+            <EmptyState icon="lock" title={lockedProfileLabels.title} message={lockedProfileLabels.message} action={<FollowButton userId={profileId} name={name} locked />} />
+          ) : (
+            <EmptyState icon="user-round" title={lockedProfileLabels.unavailableTitle} message={lockedProfileLabels.unavailable} />
+          )}
+        </View>
+      </Frame>
+    );
+
+  const entries = stats.data?.visible === false ? [] : favorites.data || [];
+  const shown = entries.filter((entry) => !isFavoriteHidden(entry)).map((entry) => entry.game);
+  const followsFavorites = profileCoverFollowsFavorites(showcase.data);
+  const needsLibrary = (mine || followsFavorites) && favorites.data !== undefined && !automaticCover(entries).length;
+  const played = [...(heroDiary.data?.entries ?? []), ...(library.data?.library ?? [])].map((entry) => entry.game);
+  const loading = stats.data === undefined || favorites.data === undefined || showcase.data === undefined || (needsLibrary && heroDiary.data === undefined);
+  const games = profileCoverGames(showcase.data, [...entries.map((entry) => entry.game), ...(showcase.data?.games ?? [])], automaticCover(entries, played));
+  const panels = games.flatMap((game) => {
+    const url = game.image_url?.trim();
+    return url ? [{ id: game.id, url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
+  });
+  const platforms = mine ? (myPlatforms.data ?? []) : audience ? [] : (library.data?.platforms ?? []);
+  const masked = (entry: DiaryEntry) => (sectionsFor ? entry.spoiler : shouldHideReview(entry, userId));
+  const pill = overMediaPill(audience?.follower);
+
+  const actions = mine ? (
+    <>
+      <OverMedia
+        icon="pencil"
+        label={profileLabels.editShowcase}
+        menu={[
+          { title: profileLabels.editIdentity, icon: 'user-round', onPress: () => setSheet('identity') },
+          { title: profileLabels.editFavorites, icon: 'heart', onPress: () => setSheet('favorites') },
+          { title: profileLabels.genres, icon: 'tags', onPress: () => setSheet('genres') },
+          { title: profileLabels.myConsoles, icon: 'gamepad-2', onPress: () => setSheet('platforms') },
+          person.profile_themes === true && { title: profileLabels.profileTheme, icon: 'swatch-book', onPress: () => setSheet('theme') },
+        ]}
+      />
+      <OverMedia icon="share-2" label={profileLabels.shareProfile} onPress={share} />
+    </>
+  ) : audience ? (
+    <View className={pill.className} style={{ width: pill.width }}>
+      <Text className={`text-subhead font-semibold ${pill.text}`}>{followLabels[audience.follower ? 'following' : 'open']}</Text>
+    </View>
+  ) : profileId !== userId ? (
+    <>
+      <FollowPill userId={profileId} name={name} locked={showcase.data?.locked} />
+      <ProfileMenu profileId={profileId} name={name} onShare={share} />
+    </>
+  ) : null;
+
+  return (
+    <>
+      <Frame
+        banner={banner}
+        backHref={backHref}
+        identity={identity}
+        numbers={<Numbers profileId={profileId} stats={stats.data} linked={!audience} />}
+        backdrop={(height) =>
+          loading ? null : (
+            <ProfileBackdrop
+              panels={panels}
+              seed={profileId}
+              cuts={showcase.data?.cuts}
+              tone={profileCoverTone(showcase.data)}
+              intensity={backdropIntensity(showcase.data?.intensity)}
+              width={width}
+              height={height}
+            />
+          )
+        }
+        actions={actions}
+        onRefresh={refresh}
+      >
+        <View className="mt-3 gap-4">
+          {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
+          <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />
+        </View>
+        <View className="mt-8">
+          <ProfileTastes genres={showcase.data?.genres ?? []} platforms={platforms} />
+        </View>
+        <View className="mt-8">
+          <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+        </View>
+      </Frame>
+      <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
+      {mine ? <OwnSheets open={sheet} onClose={() => setSheet(null)} profileId={profileId} person={person} genres={showcase.data?.genres ?? []} theme={resolveTheme(card.data?.profile_theme) ?? null} /> : null}
+      {mine ? <PlatformsSheet open={sheet === 'platforms'} onClose={() => setSheet(null)} /> : null}
+    </>
+  );
+}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Ban, Ellipsis, Flag, Share2, UserMinus } from "lucide-react";
 import { fetchIsBlocked, fetchSharedClubs, removeFollower, reportMember, saveBlock, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
-import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
+import { blockQuestion, blockResultLabel, followerRemovedLabel, followRequestLabels, profileLabels, REPORT_REASON_MAX, REPORT_REASON_MIN, reportIntro, reportTitle } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     try {
       await removeFollower(supabase, profileId);
     } catch {
-      show({ message: "Não foi possível remover.", tone: "error" });
+      show({ message: profileLabels.removeFailed, tone: "error" });
       return;
     }
     void graph.refresh();
@@ -57,13 +57,13 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     try {
       await saveBlock(supabase, userId!, profileId, next);
     } catch {
-      show({ message: next ? "Não foi possível bloquear." : "Não foi possível desbloquear.", tone: "error" });
+      show({ message: next ? profileLabels.blockFailed : profileLabels.unblockFailed, tone: "error" });
       return;
     }
     blocked.setData(next);
     queryInvalidations.afterBlockChanged().forEach(invalidateStaleQueries);
     void graph.refresh();
-    show({ message: next ? `${name} bloqueado para você` : `${name} desbloqueado` });
+    show({ message: blockResultLabel(name, next) });
   }
 
   async function report(event: React.FormEvent) {
@@ -73,27 +73,27 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     try {
       await reportMember(supabase, { clubId, userId: userId!, profileId, reason: reason.trim() });
     } catch {
-      show({ message: "Não foi possível enviar a denúncia.", tone: "error" });
+      show({ message: profileLabels.reportFailed, tone: "error" });
       return;
     } finally {
       setBusy(false);
     }
     setReporting(false);
     setReason("");
-    show({ message: "Denúncia enviada aos administradores" });
+    show({ message: profileLabels.reportSent });
   }
 
   return (
     <>
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" aria-label="Mais opções do perfil" className={cn("hit", overMediaButton)}>
+          <button type="button" aria-label={profileLabels.moreOptions} className={cn("hit", overMediaButton)}>
             <Ellipsis aria-hidden />
           </button>
         </MenuTrigger>
         <MenuContent align="end">
           <MenuItem icon={<Share2 />} onSelect={onShare}>
-            Compartilhar
+            {profileLabels.share}
           </MenuItem>
           {enabled && blocked.data !== undefined && (
             <>
@@ -104,13 +104,13 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
                 </MenuItem>
               )}
               <MenuItem icon={<Ban />} destructive={!blocked.data} onSelect={() => (blocked.data ? void setBlocked(false) : setBlocking(true))}>
-                {blocked.data ? "Desbloquear" : "Bloquear"}
+                {blocked.data ? profileLabels.unblock : profileLabels.block}
               </MenuItem>
             </>
           )}
           {together.length > 0 && (
             <MenuItem icon={<Flag />} destructive onSelect={() => setReporting(true)}>
-              Denunciar
+              {profileLabels.report}
             </MenuItem>
           )}
         </MenuContent>
@@ -118,35 +118,33 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
       <Confirm
         open={blocking}
         onOpenChange={setBlocking}
-        title={`Bloquear ${name}?`}
-        message="Você pode desbloquear em Ajustes, Privacidade."
-        confirmLabel="Bloquear"
+        title={blockQuestion(name)}
+        message={profileLabels.blockMessage}
+        confirmLabel={profileLabels.block}
         destructive
         onConfirm={() => setBlocked(true)}
       />
-      <Sheet open={reporting} onOpenChange={(open) => !busy && setReporting(open)} title={`Denunciar ${name}`} dirty={Boolean(reason.trim())}>
+      <Sheet open={reporting} onOpenChange={(open) => !busy && setReporting(open)} title={reportTitle(name)} dirty={Boolean(reason.trim())}>
         <form onSubmit={(event) => void report(event)} className="space-y-4 pt-1">
-          <p className="text-subhead text-label-2">
-            {together.length > 1 ? "Só os administradores do clube escolhido" : `Só os administradores de ${together[0]?.name}`} leem o que você enviar.
-          </p>
+          <p className="text-subhead text-label-2">{reportIntro(together.map((entry) => entry.name))}</p>
           {together.length > 1 && (
             <Select
-              label="Clube"
+              label={profileLabels.reportClub}
               value={clubId ?? ""}
               onValueChange={setClub}
               options={together.map((entry) => ({ value: entry.id, label: entry.name }))}
             />
           )}
           <TextArea
-            label="O que aconteceu?"
+            label={profileLabels.reportReason}
             required
-            minLength={5}
-            maxLength={2000}
+            minLength={REPORT_REASON_MIN}
+            maxLength={REPORT_REASON_MAX}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-          <Button type="submit" block loading={busy} disabled={reason.trim().length < 5}>
-            Enviar denúncia
+          <Button type="submit" block loading={busy} disabled={reason.trim().length < REPORT_REASON_MIN}>
+            {profileLabels.reportSend}
           </Button>
         </form>
       </Sheet>

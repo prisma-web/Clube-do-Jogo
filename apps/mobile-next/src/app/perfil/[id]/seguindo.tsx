@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ProfilePeopleScreen } from '@/areas/profile';
 
 export default function PerfilIdSeguindoRoute() {
-  return <Placeholder title="Seguindo" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfilePeopleScreen profileId={id} direction="following" />;
 }

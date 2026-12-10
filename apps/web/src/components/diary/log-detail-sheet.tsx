@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Gamepad2 } from "lucide-react";
-import { GAME_STATUS_LABELS, registroDateLabel, todayISO } from "@clube-do-jogo/domain";
+import { GAME_STATUS_LABELS, profileLabels, recordTitle, registroDateLabel, todayISO } from "@clube-do-jogo/domain";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { ButtonLink } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
@@ -53,7 +53,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
   const shown = entry || last;
 
   return (
-    <Sheet open={Boolean(entry)} onOpenChange={(open) => !open && onClose()} title={author ? `Registro de ${author}` : "Registro"}>
+    <Sheet open={Boolean(entry)} onOpenChange={(open) => !open && onClose()} title={recordTitle(author)}>
       {shown && (
         <div className="space-y-5">
           <div className="flex min-w-0 gap-4">
@@ -70,7 +70,7 @@ export const LogDetailSheet = personal(function LogDetailSheet({
           {shown.review && <ReviewText key={shown.id} text={shown.review} masked={shown.spoiler} />}
           <ButtonLink href={gameHref(shown.game.id)} variant="gray" block>
             <Gamepad2 aria-hidden />
-            Ver o jogo
+            {profileLabels.seeGame}
           </ButtonLink>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { createContext, use, type ReactNode } from 'react';
 import type { DataClient, DataSupabaseClient } from '@clube-do-jogo/data';
+import { profileLabels } from '@clube-do-jogo/domain';
 
 export interface Toast {
   message: string;
@@ -33,6 +34,12 @@ export function useClientSession(): ClientSession {
 export function account(session: ClientSession): DataSupabaseClient {
   const client = session.supabase();
   if (!client || !session.userId) throw new Error('Entre na sua conta para continuar.');
+  return client;
+}
+
+export function reader(session: ClientSession): DataSupabaseClient {
+  const client = session.supabase();
+  if (!client) throw new Error(profileLabels.loadFailedMessage);
   return client;
 }
 
