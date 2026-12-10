@@ -20,6 +20,7 @@ import {
   catalogRequestMessage,
   catalogStateMessage,
   tabMenuLabels,
+  libraryLabels,
   tabMenuUnreadLabel,
   listSortLabels,
   listLabels,
@@ -614,4 +615,10 @@ test('pins the club picture copy', () => {
   );
   assert.equal(clubPictureLabels.photoOf('Clube Neon'), 'Foto de Clube Neon');
   assert.equal(clubPictureLabels.automaticArt('Aurora'), 'Automática usa a arte sorteada para este clube (Aurora), a mesma para todos.');
+});
+
+test('library tabs and their add actions', () => {
+  assert.deepEqual(libraryLabels.tab, { jogos: 'Jogos', diario: 'Diário', listas: 'Listas' });
+  assert.deepEqual(libraryLabels.add, { jogos: 'Adicionar jogo', diario: 'Registrar um jogo', listas: 'Criar lista' });
+  assert.equal(libraryLabels.status, 'Situação');
 });

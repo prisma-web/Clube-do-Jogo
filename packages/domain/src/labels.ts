@@ -982,6 +982,16 @@ export const tabMenuLabels = {
   biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
 } as const;
 
+export const libraryLabels = {
+  title: tabMenuLabels.biblioteca.title,
+  tabs: 'Seções da biblioteca',
+  tab: { jogos: tabMenuLabels.biblioteca.games, diario: tabMenuLabels.biblioteca.diary, listas: tabMenuLabels.biblioteca.lists },
+  add: { jogos: 'Adicionar jogo', diario: tabMenuLabels.biblioteca.log, listas: listLabels.create },
+  status: 'Situação',
+  all: 'Todos',
+  favorites: 'Favoritos',
+} as const;
+
 export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }

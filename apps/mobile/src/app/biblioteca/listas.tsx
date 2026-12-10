@@ -1,5 +1,7 @@
-import { LibraryLists } from '@/areas/library/LibraryLists';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { libraryHref, libraryHrefForPath } from '@clube-do-jogo/domain';
 
-export default function BibliotecaListasRoute() {
-  return <LibraryLists />;
+export default function LegacyLibraryRoute() {
+  const params = useLocalSearchParams<Record<string, string>>();
+  return <Redirect href={(libraryHrefForPath('/biblioteca/listas', params) ?? libraryHref()) as Href} />;
 }

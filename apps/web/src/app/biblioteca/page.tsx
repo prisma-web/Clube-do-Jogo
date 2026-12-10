@@ -1,5 +1,5 @@
-import { LibraryHome } from "@/components/library/library-home";
+import { LibraryPage } from "@/components/library/library-page";
 
-export default function LibraryPage() {
-  return <LibraryHome />;
+export default function LibraryRoute() {
+  return <LibraryPage />;
 }
