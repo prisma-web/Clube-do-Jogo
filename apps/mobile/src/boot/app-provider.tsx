@@ -16,7 +16,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryClient, persistedCacheKey, persistQueries } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   bindSupabaseAppState,
@@ -107,13 +107,9 @@ function initialState(): SessionState {
 
 export function AppProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [queryClient] = useState(createQueryClient);
-  const persistence = useRef<{ stop: () => void } | null>(null);
-  const dropQueries = useCallback(() => {
-    persistence.current?.stop();
-    persistence.current = null;
-    void queryClient.cancelQueries();
-    queryClient.clear();
-  }, [queryClient]);
+  const [cacheKeeper] = useState(() => createQueryCacheKeeper({ queryClient, storage: queryCacheStorage, buster: queryCacheBuster }));
+  const dropQueries = cacheKeeper.drop;
+  const forgetStoredQueries = cacheKeeper.forget;
   const dataClients = useRef(new Map<string, DataClient>());
   const dataClientFor = useCallback((clubId: string | null): DataClient => {
     const key = clubId || '';
@@ -166,13 +162,15 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   useEffect(() => {
     if (state.isDemo || !state.userId) return undefined;
-    const started = persistQueries({ queryClient, storage: queryCacheStorage, scope: { userId: state.userId, isDemo: false, sessionEpoch }, buster: queryCacheBuster });
-    persistence.current = started;
+    const started = cacheKeeper.start({ userId: state.userId, isDemo: false, sessionEpoch });
+    const subscription = AppState.addEventListener('change', (status: AppStateStatus) => {
+      if (status !== 'active') started.flush();
+    });
     return () => {
+      subscription.remove();
       started.stop();
-      if (persistence.current === started) persistence.current = null;
     };
-  }, [queryClient, state.userId, state.isDemo, sessionEpoch]);
+  }, [cacheKeeper, state.userId, state.isDemo, sessionEpoch]);
 
   useEffect(() => {
     focusManager.setEventListener(handleFocus => {
@@ -200,6 +198,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   useEffect(() => {
     if (!supabase) {
+      forgetStoredQueries();
       setState(current => ({ ...current, ready: true }));
       return undefined;
     }
@@ -213,6 +212,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
       dropQueries();
+      if (!session || mfaPending) forgetStoredQueries();
       const nextEpoch = sessionEpochRef.current + 1;
       sessionEpochRef.current = nextEpoch;
       setSessionEpoch(nextEpoch);
@@ -299,7 +299,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       recheckRef.current = () => undefined;
       stopRefresh();
     };
-  }, [dropQueries, loadClubSession, supabase]);
+  }, [dropQueries, forgetStoredQueries, loadClubSession, supabase]);
 
   const setSelectedMonth = useCallback((month: string) => {
     if (!stateRef.current.months.includes(month)) return;
@@ -331,12 +331,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
     dropQueries();
+    forgetStoredQueries();
     dataClientFor(demoClubSelection().clubId).resetDemo();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
     setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth }));
-  }, [dataClientFor, dropQueries]);
+  }, [dataClientFor, dropQueries, forgetStoredQueries]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error('Configure o Supabase para entrar com uma conta.');
@@ -371,8 +372,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       resetSessionBoundary();
       return;
     }
-    const leaving = stateRef.current.userId;
-    if (leaving) queryCacheStorage.removeItem(persistedCacheKey(leaving));
+    forgetStoredQueries();
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
     if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
       console.warn(`Push remoto não desassociado durante logout (${pushResult.reason}).`);
@@ -386,7 +386,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     } finally {
       clearPushSession();
     }
-  }, [resetSessionBoundary, supabase]);
+  }, [forgetStoredQueries, resetSessionBoundary, supabase]);
 
   const enterDemo = useCallback(async () => {
     const demo = demoClubSelection();
@@ -453,6 +453,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       const session = data.session;
       generationRef.current += 1;
       bumpSessionEpoch();
+      forgetStoredQueries();
       setState(current => ({ ...initialState(), ready: true, selectedMonth: current.selectedMonth, mfaChallenge: mfaChallengeOf(session) }));
       return;
     }
@@ -473,7 +474,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       error: null,
       ...loaded,
     }));
-  }, [bumpSessionEpoch, dataClientFor, loadClubSession, resetSessionBoundary, supabase]);
+  }, [bumpSessionEpoch, dataClientFor, forgetStoredQueries, loadClubSession, resetSessionBoundary, supabase]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
   const recheckSession = useCallback(() => recheckRef.current(), []);

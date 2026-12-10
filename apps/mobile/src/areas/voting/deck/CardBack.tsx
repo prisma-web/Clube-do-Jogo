@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { QUICK_CARD_BACK_DOTS } from '@clube-do-jogo/domain';
@@ -7,16 +7,21 @@ import { QUICK_DECK_BACK, QUICK_DECK_MARK } from '../quick-voting';
 import { CardShell, CARD_RATIO, FoilLayer, FoilStack, Glare, type CardTilt } from './CardSurface';
 import { BACK_EDGE, BACK_FOIL, BACK_SWEEP } from './paint';
 
-export const CardBack = memo(function CardBack({ width, tilt, foil = true }: { width: number; tilt: CardTilt | null; foil?: boolean }) {
+export const CardBack = memo(function CardBack({ width, tilt, foil = true, onDrawn }: { width: number; tilt: CardTilt | null; foil?: boolean; onDrawn?: () => void }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (shown >= 2) onDrawn?.();
+  }, [onDrawn, shown]);
+  const showOne = onDrawn ? () => setShown((count) => count + 1) : undefined;
   const height = width * CARD_RATIO;
   const unit = width / 100;
   const mark = unit * 56;
   return (
     <CardShell width={width} height={height} edge={BACK_EDGE} tilt={tilt}>
-      <Image source={QUICK_DECK_BACK} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} />
+      <Image source={QUICK_DECK_BACK} style={StyleSheet.absoluteFill} contentFit="fill" transition={0} onDisplay={showOne} />
       <View pointerEvents="none" style={[styles.frame, { left: unit * 4.4, top: unit * 4.4, right: unit * 4.4, bottom: unit * 4.4, borderRadius: unit * 3, boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.26), inset 0 0 0 ${unit * 0.9}px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.3)` }]} />
       {foil ? <FoilStack layers={BACK_FOIL} width={width} height={height} tilt={tilt} /> : null}
-      <Image source={QUICK_DECK_MARK} style={{ position: 'absolute', width: mark, height: mark, left: (width - mark) / 2, top: height * 0.43 - mark / 2 }} contentFit="contain" transition={0} />
+      <Image source={QUICK_DECK_MARK} style={{ position: 'absolute', width: mark, height: mark, left: (width - mark) / 2, top: height * 0.43 - mark / 2 }} contentFit="contain" transition={0} onDisplay={showOne} />
       <View pointerEvents="none" style={[styles.word, { bottom: height * 0.155, gap: unit * 2.4 }]}>
         <View style={[styles.rule, { width: unit * 7 }]} />
         <Text maxFontSizeMultiplier={1} style={[styles.label, { fontSize: unit * 3.9, lineHeight: unit * 4.6, letterSpacing: unit * 1.64, paddingLeft: unit * 1.64, textShadowOffset: { width: 0, height: unit * 0.47 } }]}>

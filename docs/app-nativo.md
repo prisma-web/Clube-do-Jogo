@@ -30,7 +30,9 @@ the web (`apps/web`) and in the Expo app (`apps/mobile`). It follows what worked
    own only when no such library fits; record the choice in the Decisions table below.
 6. **Smooth first.** Nothing animates while what it shows is still loading: images, fonts and code an animation needs
    are prefetched and decoded before it starts (on entering the screen or on press-in), with a loading state if they
-   are not ready. Check animations in a release build on a device, not only in dev.
+   are not ready. Check animations in a release build on a device, not only in dev. Showpiece animations (the deck
+   deal, celebrations, theme scenes) follow [animacoes.md](./animacoes.md): prepare backstage, rasterize what flies,
+   one clock with a capped step, only `transform` and `opacity` per frame.
 7. **Platform-only features are allowed and recorded.** Push, haptics, the share sheet, the offline notes queue,
    pinch-zoom galleries exist where the platform gives them. List them under "Differences" below so nobody "fixes"
    them away.
@@ -88,13 +90,14 @@ reason here, and remove the one it replaces.
 | Lists | FlashList 2 | Recycles and measures itself | `FlatList` |
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
+| Animated props on Android | Reanimated static flag `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (`apps/mobile/package.json`, needs a native rebuild) | `transform` and `opacity` reach the native view without a shadow-tree commit per frame; Reanimated's documented fix for Fabric animation cost (`docs/animacoes.md`) | Per-frame commits of every animated view |
 | Styling | Uniwind (Tailwind 4) with the web's token names | Web class names mean the same; theme switches without re-render, right at first frame | StyleSheet + a hand-kept palette |
 | Themes | One source in `packages/domain/src/theme-tokens.ts`; `npm run themes:generate` writes the web's `themes.generated.css` and the app's `src/theme/themes.generated.css` (one Uniwind `@variant` per theme id, colours resolved, `light` = Retro Tech and `dark` = Clube Neon, `--button-fill` = the button's linear body gradient), `theme-shapes.generated.ts` (radii, fonts, shadows, pattern, scene, Ilha Pacífica's section colours, and every gradient as `paints` data for `react-native-svg`) and `theme-ids.generated.json` (Metro `extraThemes`); `Uniwind.setTheme(<theme id>)` | Identical values, no drift; same `--color-*` names, so `bg-bg-2` means the same on both | Hand-kept copies per app |
 | Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
-| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV with TanStack's `query-async-storage-persister` | A visited screen paints at once, also after a restart or a club switch; TanStack's own persister handles throttling, buster and storage-full retries | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV |
+| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV in the cache directory with TanStack's `query-async-storage-persister`, written every 10 s at most and when the app goes to the background | A visited screen paints at once, also after a restart or a club switch; TanStack's persister handles restore, buster and storage-full retries; the write schedule is ours because TanStack's subscriber dehydrates on every cache event | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV; `persistQueryClientSubscribe` |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
 | Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
 | Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
@@ -116,6 +119,8 @@ reason here, and remove the one it replaces.
 | Haptics | `expo-haptics` through `src/ui/haptics.ts`; Android uses `performAndroidHapticsAsync`, with an older constant where the API level lacks one | The system's haptic constants and the member's touch-feedback setting | Vibrator-based calls on Android |
 | Web toasts | `sonner` (`toast.custom`, one visible toast) with our classes and `styles/toast.css` for placement | Swipe, timers and live region from a library | A hand-made toast |
 | Web emoji picker | `frimousse`, data from `emojibase-data` served by `app/emojibase` (the CSP only allows our origin), in Portuguese | Unstyled, small, follows every theme | `emoji-picker-react` (large, own look); the library's default CDN |
+| Web image viewer | `yet-another-react-lightbox` 3.33 with its Zoom plugin, inside our Radix `Dialog` (`components/image-viewer.tsx`); counter, caption, per-image action and thumbnail strip are our controls; `useBackDismiss` closes it with Back | Spike (Dec 2026) at 390 px and desktop: both candidates passed pinch, double tap, swipe, pull down to close, keyboard and focus return. YARL is React-controlled (the `?image=` URL state drives it), needs no image sizes, marks the dialog modal, honours reduced motion and ships monthly. Cost: it opens with a fade, not by flying from the thumbnail | `photoswipe` 5.4 (best opening zoom, but every image needs width and height up front, its UI is DOM outside React, no `aria-modal`, last release May 2024); the hand-made viewer (about 840 lines of gesture physics) |
+| Web drag-to-reorder | `@dnd-kit/core` 6.3 + `@dnd-kit/sortable` 10 (`components/ui/sortable.tsx`: `SortableList`, `SortableItem`, `Grip`): mouse after 4 px, touch after a 180 ms press (a flick on the grip still scrolls), auto-scroll, keyboard (↑ ↓ on a grip moves at once; Space picks up, arrows carry, Space drops, Esc cancels), announcements in Portuguese (`sortLabels`); one save per drop | Frozen, complete API with sensors, auto-scroll and screen-reader support. Move to `@dnd-kit/react` when it reaches 1.0 | `@dnd-kit/react` 0.x; `@atlaskit/pragmatic-drag-and-drop` (HTML5 drag, weak on touch); motion `Reorder` (no auto-scroll); the hand-made `useSortable` |
 
 ## Navigation and caching
 
@@ -143,23 +148,34 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
   is any); hooks set a longer `staleTime` only for data that changes slowly. Never gate a screen on `isFetching`.
 - **Persisted cache.** The signed-in member's queries are saved to MMKV (`clube-do-jogo.queries`, key per user)
-  with TanStack's `query-async-storage-persister`, throttled to one write every 2 s, and restored when the session
-  starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch on restore and
-  drops entries of anyone else. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
-  sessions, invites, billing or search. The buster is the native version, build and update id
-  (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes
-  its data shape. Entries older than 3 days are discarded; signing out deletes the member's cache. Demo mode is
-  never persisted.
-- **Before clearing the cache** (sign-in, sign-out, club switch, demo) the app stops persistence first
-  (`dropQueries` in `src/boot/app-provider.tsx`); clearing with the persister subscribed would save an empty cache.
+  in the OS cache directory, which Android Auto Backup and iCloud skip and the OS may empty: it is a cache. TanStack's
+  persister and `persistQueryClientRestore` read and write it; `persistQueries` schedules the writes itself: at most
+  one every 10 s while queries change, and at once when the app leaves the foreground (`flush`). TanStack's own
+  subscriber dehydrates the whole cache on every cache event, which costs JS time on every fetch. Restore runs when
+  the session starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch,
+  drops entries of anyone else and marks every restored query invalidated: it paints at once and always refetches
+  when a screen mounts it. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
+  sessions, invites, billing, search, nor data that depends on the club without the club in its key (`discovery`).
+  The buster is the native version, build and update id (`src/boot/query-storage.ts`) plus
+  `PERSISTED_CACHE.version`: bump the version when a persisted query changes its data shape. Entries older than
+  3 days are discarded. Demo mode is never persisted.
+- **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
+  `drop` (sign-in, club switch, demo) stops persisting before it clears memory, or the cleared cache would be
+  saved over the stored one; `forget` stops persisting and deletes every stored copy whenever no member is signed
+  in by any path (sign-out, before its network calls; an expired or revoked session; MFA pending; no Supabase);
+  `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
+  the disk.
 
 ### Measuring
 
 `EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one
 `[navperf]` line to logcat (`adb logcat -s ReactNativeJS`) with `route` (tap to the first frame after the path
 changed), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query was
-fetching, closed by 600 ms of quiet), `longestBlock`, and in dev builds React commits and render time. Measure
-with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times slower.
+fetching, closed by 600 ms of quiet), `longestBlock`, the cost of one cache write at that moment (`persistMs`,
+`persistKB`, `persisted`), and in dev builds React commits, render time and render time per main tab (`tabs`).
+Measure with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times
+slower. Tabs out of focus are not frozen: in dev they re-render 3–25 ms while a pushed page opens, and a freeze
+would blank the neighbour during a swipe.
 
 ## Uniwind spike (December 2026)
 

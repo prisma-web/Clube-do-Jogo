@@ -19,7 +19,7 @@ import { GameDisplayMenu } from "@/components/game/game-display";
 import { QueryState } from "@/components/ui/query-state";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Grip, useSortable } from "@/components/ui/sortable";
+import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
 import { useClientSession, useListActions, useListDetail } from "@clube-do-jogo/client";
 import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
@@ -146,17 +146,14 @@ function Detail({ detail }: { detail: ListDetail }) {
         ]
       : undefined,
   }));
-  const sort = useSortable({
-    items: rows.map((entry) => entry.game.id),
-    onCommit: (order) => {
-      setPending(order);
-      void actions.setListOrder(
-        list,
-        order.flatMap((id) => byId.get(id) ?? []),
-        items,
-      );
-    },
-  });
+  const commitOrder = (order: string[]) => {
+    setPending(order);
+    void actions.setListOrder(
+      list,
+      order.flatMap((id) => byId.get(id) ?? []),
+      items,
+    );
+  };
 
   async function share() {
     const url = `${window.location.origin}${listPath(list.id)}`;
@@ -259,23 +256,32 @@ function Detail({ detail }: { detail: ListDetail }) {
 
       {rows.length > 0 ? (
         editMode ? (
-          <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
-            {sort.render((id, index) => {
+          <SortableList
+            items={rows.map((entry) => entry.game.id)}
+            nameOf={(id) => byId.get(id)?.game.title ?? ""}
+            onCommit={commitOrder}
+            className="card divide-y divide-separator"
+          >
+            {(id, index) => {
               const entry = byId.get(id);
               if (!entry) return null;
               return (
-                <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
-                  <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} coverLink />
-                  <span className="flex shrink-0 items-center">
-                    <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
-                      <X />
-                    </IconButton>
-                    <Grip label={`Mover ${entry.game.title}`} handle={sort.handle(id)} />
-                  </span>
-                </li>
+                <SortableItem key={id} id={id} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
+                  {(handle) => (
+                    <>
+                      <GameRowBody game={entry.game} note={entry.note} rank={list.ranked ? index + 1 : undefined} coverLink />
+                      <span className="flex shrink-0 items-center">
+                        <IconButton label={`Remover ${entry.game.title} da lista`} variant="plain" onClick={() => void actions.removeListItem(list, entry)}>
+                          <X />
+                        </IconButton>
+                        <Grip label={`Mover ${entry.game.title}`} handle={handle} />
+                      </span>
+                    </>
+                  )}
+                </SortableItem>
               );
-            }, "li")}
-          </ol>
+            }}
+          </SortableList>
         ) : (
           <GameCollection ordered entries={entries} />
         )

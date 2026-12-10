@@ -1,7 +1,8 @@
 import { Profiler, useEffect, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 import { usePathname } from 'expo-router';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { dehydrate, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { isPersistable } from '@clube-do-jogo/client';
 
 export const NAV_PERF = process.env.EXPO_PUBLIC_NAV_PERF === '1';
 
@@ -18,6 +19,7 @@ interface Run {
   longest: number;
   commits: number;
   renderMs: number;
+  tabs: Record<string, number>;
   fetched: number;
 }
 
@@ -35,6 +37,7 @@ function finish() {
   const done = run;
   run = null;
   if (!done) return;
+  const persist = client ? persistCost(client) : null;
   console.log(
     `[navperf] ${JSON.stringify({
       label: done.label,
@@ -43,9 +46,18 @@ function finish() {
       longestBlock: round(done.longest),
       commits: done.commits,
       renderMs: round(done.renderMs),
+      tabs: Object.fromEntries(Object.entries(done.tabs).map(([id, ms]) => [id, round(ms)])),
       fetched: done.fetched,
+      ...persist,
     })}`,
   );
+}
+
+function persistCost(queryClient: QueryClient) {
+  const start = now();
+  const state = dehydrate(queryClient, { shouldDehydrateQuery: isPersistable, shouldDehydrateMutation: () => false });
+  const text = JSON.stringify(state);
+  return { persistMs: round(now() - start), persistKB: round(text.length / 1024), persisted: state.queries.length };
 }
 
 function tick() {
@@ -70,7 +82,7 @@ export function markNav(label: string) {
   if (!NAV_PERF) return;
   finish();
   const t = now();
-  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, fetched: 0 };
+  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0 };
   lastTick = t;
   timer = setTimeout(tick, TICK);
 }
@@ -83,8 +95,12 @@ function routeShown() {
   });
 }
 
-function onCommit(_id: string, _phase: string, actualDuration: number) {
+function onCommit(id: string, _phase: string, actualDuration: number) {
   if (!run) return;
+  if (id !== 'nav') {
+    run.tabs[id] = (run.tabs[id] ?? 0) + actualDuration;
+    return;
+  }
   run.commits += 1;
   run.renderMs += actualDuration;
 }
@@ -109,6 +125,15 @@ function Probe() {
     routeShown();
   }, [path]);
   return null;
+}
+
+export function NavPerfScope({ id, children }: { id: string; children: ReactNode }) {
+  if (!NAV_PERF) return children;
+  return (
+    <Profiler id={id} onRender={onCommit}>
+      {children}
+    </Profiler>
+  );
 }
 
 export function NavPerf({ children }: { children: ReactNode }) {
