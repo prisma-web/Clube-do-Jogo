@@ -62,3 +62,5 @@ export * from './id-set';
 export * from './vote-ledger';
 export * from './sections';
 export * from './user-errors';
+export * from './catalog-cover';
+export * from './club-art';

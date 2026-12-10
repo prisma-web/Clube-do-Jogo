@@ -18,6 +18,7 @@ import {
   todayISODate,
   type ISODate,
 } from '@clube-do-jogo/domain';
+import { REM } from '@/theme';
 import { timing } from '@/theme/motion';
 import { haptic, Icon, Press, Text, type IconName } from './base';
 import { useButtonFill } from './button';
@@ -25,7 +26,9 @@ import { Popover } from './popover';
 
 export type { ISODate };
 
-const PANEL = 314;
+const PANEL = 18.5 * REM;
+const DAY_ROW = 2.75 * REM;
+const YEAR_ROW = 3 * REM;
 const FIRST_YEAR = 1970;
 const WEEKDAYS = calendarWeekdays();
 
@@ -136,8 +139,8 @@ export function Calendar({ value, onPick, min, max }: { value: ISODate | null; o
         ))}
       </View>
       <GestureDetector gesture={pan}>
-        <View collapsable={false} className="overflow-hidden" style={{ width: W, height: 6 * 44 }}>
-          <Animated.View style={[{ position: 'absolute', top: 0, left: 0, height: 6 * 44 }, slide]}>
+        <View collapsable={false} className="overflow-hidden" style={{ width: W, height: 6 * DAY_ROW }}>
+          <Animated.View style={[{ position: 'absolute', top: 0, left: 0, height: 6 * DAY_ROW }, slide]}>
             {shown.map(({ i, m }) => (
               <View key={m} style={{ position: 'absolute', left: i * W, width: W }}>
                 <MonthGrid month={m} value={value} today={today} min={min} max={max} onPick={onPick} live={i === at} />
@@ -191,10 +194,10 @@ export function YearPicker({ value, today, onPick }: PickerProps) {
   return (
     <ScrollView
       ref={list}
-      style={{ width: W, maxHeight: 256 }}
+      style={{ width: W, maxHeight: 16 * REM }}
       contentContainerClassName="flex-row flex-wrap p-2"
       showsVerticalScrollIndicator={false}
-      onLayout={(e) => row > 0 && list.current?.scrollTo({ y: Math.max(0, 8 + row * 48 - (e.nativeEvent.layout.height - 48) / 2), animated: false })}
+      onLayout={(e) => row > 0 && list.current?.scrollTo({ y: Math.max(0, 8 + row * YEAR_ROW - (e.nativeEvent.layout.height - YEAR_ROW) / 2), animated: false })}
     >
       {years.map((year) => (
         <View key={year} className="w-1/4 p-0.5">

@@ -5,7 +5,7 @@ import { spring, timing } from '@/theme/motion';
 import { useColors, useDark, useRadius } from '@/theme';
 import { haptic, Icon, Press, Text, type IconName } from './base';
 
-export function Chip({ label, icon, selected, onPress, disabled, role }: { label: string; icon?: IconName; selected?: boolean; onPress?: () => void; disabled?: boolean; role?: 'tab' | 'radio' | 'button' }) {
+export function Chip({ label, icon, selected, onPress, disabled, role, size = 'md' }: { label: string; icon?: IconName; selected?: boolean; onPress?: () => void; disabled?: boolean; role?: 'tab' | 'radio' | 'button'; size?: 'sm' | 'md' }) {
   return (
     <Press
       label={label}
@@ -13,10 +13,10 @@ export function Chip({ label, icon, selected, onPress, disabled, role }: { label
       disabled={disabled}
       accessibilityRole={role === 'tab' ? 'tab' : role === 'radio' ? 'radio' : 'button'}
       accessibilityState={{ selected: !!selected, disabled: !!disabled }}
-      className={`h-9 shrink-0 flex-row items-center gap-1.5 rounded-button px-3.5 ${selected ? 'bg-accent-soft' : 'bg-fill-3'} ${disabled ? 'opacity-70' : ''}`}
+      className={`shrink-0 flex-row items-center gap-1.5 rounded-button ${size === 'sm' ? 'h-7 px-3' : 'h-9 px-3.5'} ${selected ? 'bg-accent-soft' : 'bg-fill-3'} ${disabled ? 'opacity-70' : ''}`}
     >
       {icon ? <Icon name={icon} size={16} color={selected ? 'accent-text' : 'label-2'} /> : null}
-      <Text className={`text-subhead ${selected ? 'font-semibold text-accent-text' : 'text-label-2'}`}>{label}</Text>
+      <Text className={`${size === 'sm' ? 'text-footnote' : 'text-subhead'} ${selected ? 'font-semibold text-accent-text' : 'text-label-2'}`}>{label}</Text>
     </Press>
   );
 }
@@ -29,24 +29,37 @@ export function ChipRow({ children, label }: { children: ReactNode; label?: stri
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, className = '' }: { value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void; label?: string; className?: string }) {
-  const [width, setWidth] = useState(0);
+export function Segmented<T extends string>({ value, options, onChange, label, size = 'md', block, className = '' }: { value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void; label?: string; size?: 'sm' | 'md'; block?: boolean; className?: string }) {
+  const [natural, setNatural] = useState<Record<string, number>>({});
+  const [box, setBox] = useState(0);
+  const measured = options.every((o) => natural[o.value] !== undefined);
+  const seg = block ? (box ? (box - 4) / options.length : 0) : measured ? Math.ceil(Math.max(...options.map((o) => natural[o.value]))) + 1 : 0;
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const x = useSharedValue(0);
-  const seg = options.length ? (width - 4) / options.length : 0;
+  const placed = useSharedValue(0);
   useEffect(() => {
-    x.set(withSpring(index * seg, spring.snappy));
-  }, [index, seg, x]);
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+    if (!seg) return;
+    if (placed.get()) x.set(withSpring(index * seg, spring.snappy));
+    else {
+      x.set(index * seg);
+      placed.set(1);
+    }
+  }, [index, seg, x, placed]);
+  const thumb = useAnimatedStyle(() => ({ opacity: placed.get(), transform: [{ translateX: x.get() }] }));
   const dark = useDark();
-  const radius = useRadius('button');
+  const radius = Math.max(0, useRadius('button') - 2);
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} className={`flex-row rounded-button bg-fill-3 p-0.5 ${className}`}>
-      {width > 0 ? (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      onLayout={block ? (e: LayoutChangeEvent) => setBox(e.nativeEvent.layout.width) : undefined}
+      className={`flex-row rounded-button bg-fill-3 p-0.5 ${block ? 'self-stretch' : 'self-start'} ${className}`}
+    >
+      {seg ? (
         <Animated.View
           pointerEvents="none"
           className={`absolute bottom-0.5 left-0.5 top-0.5 ${dark ? 'bg-fill' : 'bg-white'}`}
-          style={[{ width: seg, borderRadius: Math.max(0, radius - 2), elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, thumb]}
+          style={[{ width: seg, borderRadius: radius, elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, thumb]}
         />
       ) : null}
       {options.map((o) => {
@@ -55,17 +68,29 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
           <Press
             key={o.value}
             feedback="none"
-            accessibilityRole="tab"
+            accessibilityRole="radio"
             accessibilityState={{ selected: on }}
             label={o.label}
+            onLayout={
+              block || measured
+                ? undefined
+                : (e: LayoutChangeEvent) => {
+                    const width = e.nativeEvent.layout.width;
+                    setNatural((n) => (n[o.value] === width ? n : { ...n, [o.value]: width }));
+                  }
+            }
             onPress={() => {
               if (on) return;
               haptic.tick();
               onChange(o.value);
             }}
-            className="h-8 flex-1 items-center justify-center px-3"
+            className={`items-center justify-center px-3.5 ${block ? 'flex-1' : ''} ${size === 'sm' ? 'h-7' : 'h-10'}`}
+            style={!block && measured ? { width: seg } : undefined}
           >
-            <Text numberOfLines={1} className={`text-subhead ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
+            <Text numberOfLines={1} className={`${size === 'sm' ? 'text-footnote' : 'text-subhead'} ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
+              {o.label}
+            </Text>
+            <Text accessible={false} numberOfLines={1} className={`h-0 font-semibold opacity-0 ${size === 'sm' ? 'text-footnote' : 'text-subhead'}`}>
               {o.label}
             </Text>
           </Press>

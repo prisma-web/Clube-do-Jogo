@@ -6,6 +6,7 @@ import { getPref, setPref, usePref } from '@/lib/prefs';
 
 export type { ThemeId };
 export const THEMES = themes;
+export const REM = 17;
 
 const stored = resolveTheme(getPref<string | null>(THEME_STORAGE_KEY, null)) ?? DEFAULT_THEME;
 Uniwind.setTheme(stored);
@@ -81,7 +82,7 @@ export function useGradient(name: string): string | undefined {
   return /^[a-z-]+-gradient\(/.test(raw) ? raw : `linear-gradient(${raw})`;
 }
 
-function hexMix(a: string, b: string, t: number): string {
+export function hexMix(a: string, b: string, t: number): string {
   const parse = (h: string) => {
     const s = h.replace('#', '');
     return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));

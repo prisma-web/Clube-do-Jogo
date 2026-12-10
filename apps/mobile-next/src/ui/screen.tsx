@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { createContext, use, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedRef, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
@@ -12,6 +13,9 @@ import { IconButton } from './button';
 import { Chip, ChipRow } from './controls';
 
 export const TOP_BAR = 52;
+
+export const ScreenScroll = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
+export const useScreenScroll = () => use(ScreenScroll);
 
 export interface HeaderProps {
   title?: string;
@@ -73,6 +77,7 @@ function useRefresh(onRefresh?: () => Promise<unknown>) {
 export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, hero, ...header }: ScreenProps) {
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
+  const scroller = useAnimatedRef<Animated.ScrollView>();
   const content = { paddingHorizontal: bleed ? 0 : 16, paddingTop: hero ? 0 : 12, paddingBottom: room, gap: 24 };
   const body = !scroll ? (
     <View className="flex-1" style={content}>
@@ -83,10 +88,10 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
       {children}
     </KeyboardAwareScrollView>
   ) : (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
+    <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
       {hero}
-      {children}
-    </ScrollView>
+      <ScreenScroll value={scroller}>{children}</ScreenScroll>
+    </Animated.ScrollView>
   );
   return (
     <View className="flex-1 bg-bg">

@@ -5,7 +5,7 @@ import { avatarNativeTransform, initials, openGameLabel, usableImageUrl, type Av
 import { useRadius } from '@/theme';
 import { Press, Text } from './base';
 
-function hueOf(title: string) {
+export function hueOf(title: string) {
   return [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
 }
 

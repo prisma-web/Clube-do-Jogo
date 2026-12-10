@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { REM } from '@/theme';
 import { haptic, Icon, Press, Text } from './base';
 import { Popover } from './popover';
 
@@ -17,9 +18,9 @@ interface SelectCoreProps<T extends string> {
   placeholder?: string;
 }
 
-const ROW = 44;
-const LIST_MAX = 374;
-const LIST_MIN = 204;
+const ROW = 2.75 * REM;
+const LIST_MAX = 22 * REM;
+const LIST_MIN = 12 * REM;
 
 function OptionList<T extends string>({ options, value, onChoose }: { options: readonly SelectOption<T>[]; value: T; onChoose: (value: T) => void }) {
   const { width } = useWindowDimensions();

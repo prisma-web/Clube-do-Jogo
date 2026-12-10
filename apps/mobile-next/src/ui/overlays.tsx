@@ -186,7 +186,13 @@ function PopoverSurface({ id, anchor, content, align, label, minWidth = 0, open,
         ]}
         className="overflow-hidden border-hairline border-glass-edge bg-raised shadow-xl"
       >
-        {content}
+        {size && height > room ? (
+          <ScrollView bounces={false} style={{ maxHeight: room }}>
+            {content}
+          </ScrollView>
+        ) : (
+          content
+        )}
       </Animated.View>
     </GestureHandlerRootView>
   );
