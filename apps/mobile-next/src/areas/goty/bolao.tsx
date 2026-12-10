@@ -7,6 +7,7 @@ import {
   GOTY_EVENT_STATUS_OPTIONS,
   GOTY_SECTIONS,
   gotyCopy,
+  canSaveGotyDeadline,
   gotyDeadlineFromInputValue,
   gotyDeadlineToInputValue,
   gotyLeaderboard,
@@ -282,7 +283,7 @@ function Admin({ state, announced, actions, isDemo }: { state: GotyFullState; an
             <Button
               size="sm"
               title={gotyCopy.saveDeadline}
-              disabled={!deadline || deadline === saved}
+              disabled={!canSaveGotyDeadline(deadline, saved)}
               onPress={() => {
                 const votingClosesAt = gotyDeadlineFromInputValue(deadline);
                 if (votingClosesAt) update({ votingClosesAt });

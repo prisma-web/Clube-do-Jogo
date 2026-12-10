@@ -1,5 +1,6 @@
 import { dayDistance } from './club-view';
 import { formatLocalClock } from './dates';
+import { fromLocalInputValue } from './when';
 import {
   computeBolaoLeaderboard,
   isBolaoVotingOpen,
@@ -274,7 +275,11 @@ export function gotyDeadlineToInputValue(iso: string | null | undefined): string
 }
 
 export function gotyDeadlineFromInputValue(value: string): string | null {
-  return parseDate(value)?.toISOString() ?? null;
+  return fromLocalInputValue(value);
+}
+
+export function canSaveGotyDeadline(value: string, saved: string): boolean {
+  return value !== saved && gotyDeadlineFromInputValue(value) !== null;
 }
 
 export function formatDeadlineText(iso?: string | null): string {
@@ -421,10 +426,29 @@ export function applyEventPatch(state: GotyFullState, patch: GotyEventPatch): Go
   };
 }
 
+export interface GotyWinnerChange {
+  nomineeId: string | null;
+  setAt: string | null;
+  setBy: string | null;
+}
+
+export function gotyWinnerChangeOf(category: GotyCategory | undefined): GotyWinnerChange {
+  return { nomineeId: category?.winner_nominee_id ?? null, setAt: category?.winner_set_at ?? null, setBy: category?.winner_set_by ?? null };
+}
+
+export const GOTY_EVENT_FIELDS = ['status', 'votingClosesAt', 'personalVotingOpen'] as const satisfies readonly (keyof GotyEventPatch)[];
+
+export function gotyEventValue(event: GotyEventConfig | undefined, field: keyof GotyEventPatch): unknown {
+  if (!event) return undefined;
+  if (field === 'status') return event.status;
+  if (field === 'votingClosesAt') return event.voting_closes_at;
+  return event.personal_voting_open;
+}
+
 export function setCategoryWinner(
   state: GotyFullState,
   categoryId: string,
-  winner: { nomineeId: string | null; setAt: string | null; setBy: string | null },
+  winner: GotyWinnerChange,
 ): GotyFullState {
   return {
     ...state,

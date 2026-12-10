@@ -5,7 +5,6 @@ import { Check } from "lucide-react";
 import {
   gotyCopy,
   gotyGamePageId,
-  searchGotyCuratedCatalog,
   type GotyPersonalCategory,
   type GotyPersonalPick,
   type GotySearchGameResult,
@@ -24,7 +23,6 @@ import { Switch } from "@/components/ui/switch";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useUrlText } from "@/hooks/use-url-state";
-import { apiFetch } from "@/lib/api-client";
 
 const ALL_YEARS = "todos-os-anos";
 
@@ -45,7 +43,8 @@ export function GotyPickerSheet({
   onPick: (game: GotySearchGameResult) => Promise<boolean>;
   onClear: () => Promise<void>;
 }) {
-  const { isDemo } = useApp();
+  const { isDemo, dataClient } = useApp();
+  const goty = dataClient.goty;
   const [query, setQuery] = useUrlText("modalQuery");
   const [yearsParam, setYearsParam] = useUrlText("modalTab");
   const allYears = yearsParam === ALL_YEARS;
@@ -58,17 +57,11 @@ export function GotyPickerSheet({
 
   useEffect(() => {
     if (!open) return;
-    if (isDemo) {
-      queueMicrotask(() => setResults({ key, items: searchGotyCuratedCatalog(debounced), error: null }));
-      return;
-    }
     let cancelled = false;
-    const params = new URLSearchParams({ q: debounced, includeAllYears: String(allYears), limit: "18" });
-    void apiFetch(`/api/goty/search-games?${params}`)
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => null)) as { items?: GotySearchGameResult[]; error?: string } | null;
-        if (!response.ok) throw new Error(payload?.error || gotyCopy.searchError);
-        if (!cancelled) setResults({ key, items: payload?.items || [], error: null });
+    void goty
+      .searchGames({ query: debounced, includeAllYears: allYears, isDemo })
+      .then((items) => {
+        if (!cancelled) setResults({ key, items, error: null });
       })
       .catch((error: unknown) => {
         if (!cancelled)
@@ -77,7 +70,7 @@ export function GotyPickerSheet({
     return () => {
       cancelled = true;
     };
-  }, [allYears, debounced, isDemo, key, open]);
+  }, [allYears, debounced, goty, isDemo, key, open]);
 
   const loading = !results || results.key !== key;
   const searching = useDelayedFlag(open && loading);

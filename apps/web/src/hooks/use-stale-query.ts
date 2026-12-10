@@ -240,6 +240,7 @@ export function useStaleQuery<T>(
     (next: T | ((current: T | undefined) => T)) => setQueryData(key, next),
     [key],
   );
+  const getData = useCallback(() => getQueryData<T>(key), [key]);
 
   useEffect(() => {
     void Promise.resolve().then(() => load(false));
@@ -283,5 +284,6 @@ export function useStaleQuery<T>(
     error,
     refresh,
     setData,
+    getData,
   };
 }

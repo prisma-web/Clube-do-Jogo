@@ -8,6 +8,7 @@ import { keys, scopeOf, useClientSession, useExploreFriends, useExploreHome } fr
 import { everyoneSections, friendSections, friendsEmptyState } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
+import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { useBottomRoom } from '@/shell/insets';
 import { useColor } from '@/theme';
 import { Button } from '@/ui/button';
@@ -79,7 +80,7 @@ function Page({ tab, children }: { tab: Tab | null; children: ReactNode }) {
 }
 
 export function HomePage() {
-  const { userId } = useApp();
+  const { userId, club } = useApp();
   const { top } = useSafeAreaInsets();
   const params = useLocalSearchParams<{ ver?: string }>();
   const pager = useRef<PagerView>(null);
@@ -118,6 +119,7 @@ export function HomePage() {
         <View key="todos" collapsable={false}>
           <Page tab="todos">
             <ClubStrip />
+            {club ? <RetrospectiveBanner /> : null}
             <PendingVotesCard />
             <EveryoneFeed />
           </Page>

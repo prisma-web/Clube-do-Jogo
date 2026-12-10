@@ -228,7 +228,7 @@ function isAbort(error: unknown): boolean {
 async function copySummary(text: string, notify: (message: string) => void) {
   try {
     await navigator.clipboard.writeText(text);
-    notify('Resumo copiado');
+    notify(retrospectiveCopy.passportSummaryCopied);
   } catch {
     notify(retrospectiveCopy.passportShareFailed);
   }
@@ -274,7 +274,7 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
     try {
       downloadBlob(await renderPassportPng(model), model.fileName);
     } catch {
-      notify('Não foi possível gerar a imagem do cartão.');
+      notify(retrospectiveCopy.passportImageFailed);
     } finally {
       setBusy(null);
     }
@@ -286,8 +286,8 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
       if (typeof navigator.share === 'function') {
         const file = new File([await renderPassportPng(model)], model.fileName, { type: 'image/png' });
         const payload: ShareData = navigator.canShare?.({ files: [file] })
-          ? { title: `Retrospectiva ${data.year}`, text: model.shareText, files: [file] }
-          : { title: `Retrospectiva ${data.year}`, text: model.shareText };
+          ? { title: retrospectiveCopy.passportTitle(data.year), text: model.shareText, files: [file] }
+          : { title: retrospectiveCopy.passportTitle(data.year), text: model.shareText };
         await navigator.share(payload);
         return;
       }
@@ -319,7 +319,7 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
           <p className="text-footnote text-label-2">{retrospectiveCopy.passportPrivacy}</p>
         </section>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
-          <Button onClick={() => void download()} disabled={busy !== null || !model.covers.length} loading={busy === 'download'}><Download aria-hidden />Baixar imagem</Button>
+          <Button onClick={() => void download()} disabled={busy !== null || !model.covers.length} loading={busy === 'download'}><Download aria-hidden />{retrospectiveCopy.passportDownload}</Button>
           <Button variant="gray" onClick={() => void share()} disabled={busy !== null} loading={busy === 'share'}><Share2 aria-hidden />{retrospectiveCopy.passportShare}</Button>
         </div>
       </div>

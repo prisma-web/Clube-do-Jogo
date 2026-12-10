@@ -74,7 +74,7 @@ export interface GotySearchGamesRequestQuery {
 
 export interface GotySearchGamesResponse {
   items: GotySearchGameResult[];
-  source: 'igdb' | 'cache' | 'curated';
+  source: 'catalog' | 'curated';
   only2026: boolean;
 }
 
@@ -238,8 +238,8 @@ export interface ApiContracts {
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
-  gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500>;
-  gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500>;
+  gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500 | 503>;
+  gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500 | 503>;
   pushSubscribe: RouteTypes<never, PushSubscribeRequest, PushSubscribeResponse, 400 | 401 | 500>;
   pushVotingThreshold: RouteTypes<never, PushVotingThresholdRequest, PushVotingThresholdResponse, 400 | 401 | 500>;
   pushClubGame: RouteTypes<never, PushClubGameRequest, PushClubGameResponse, 400 | 401 | 403 | 500>;

@@ -78,7 +78,7 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
     try {
       const site = getMobileSiteUrl();
       const link = site ? `${site}${retrospectiveHref(club?.slug, data.year)}` : null;
-      await Share.share({ title: `Retrospectiva ${data.year}`, message: link ? `${model.shareText}\n${link}` : model.shareText });
+      await Share.share({ title: retrospectiveCopy.passportTitle(data.year), message: link ? `${model.shareText}\n${link}` : model.shareText });
     } catch {
       toast({ message: retrospectiveCopy.passportShareFailed });
     } finally {
