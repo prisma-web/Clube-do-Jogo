@@ -151,6 +151,15 @@ test('reads grants with nested reward metadata and keeps the server eligibility'
   assert.match(fake.selections[0] || '', /eligibility/);
 });
 
+test('keeps the cycle game title when the game has no cover', async () => {
+  const base = rawGrant();
+  const reward = { ...(base.reward as Row), cycle: { month: '2026-07', game: { title: 'Hades', image_url: null } } };
+  const fake = fakeSupabase('member', [{ ...base, reward }]);
+  const client = createRewardsClient({ supabase: fake.supabase });
+  const grants = await client.read({ userId: 'member', isDemo: false });
+  assert.deepEqual(grants[0]?.reward.cycle?.game, { title: 'Hades', image_url: null });
+});
+
 test('acknowledge sends only the idempotent server RPC on every repeat', async () => {
   const fake = fakeSupabase('member', [rawGrant()]);
   const client = createRewardsClient({ supabase: fake.supabase });

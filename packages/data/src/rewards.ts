@@ -93,7 +93,7 @@ function parseCycle(value: unknown): Cycle | null | undefined {
   if (!gameRow) return { month };
   const title = requiredString(gameRow.title);
   const imageUrl = nullableString(gameRow.image_url);
-  if (!title || typeof imageUrl !== 'string') return { month };
+  if (!title || imageUrl === undefined) return { month };
   return { month, game: { title, image_url: imageUrl } };
 }
 

@@ -750,7 +750,10 @@ function Apuracao({
           <Button
             size="sm"
             disabled={!deadline || deadline === saved}
-            onClick={() => onUpdateEvent({ votingClosesAt: gotyDeadlineFromInputValue(deadline) })}
+            onClick={() => {
+              const votingClosesAt = gotyDeadlineFromInputValue(deadline);
+              if (votingClosesAt) onUpdateEvent({ votingClosesAt });
+            }}
           >
             Salvar prazo
           </Button>
