@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
+import { usePathname } from 'expo-router';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { clubHomeHref, type AppSection } from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
+import { go } from '@/lib/nav';
+import { useColor, useRadius } from '@/theme';
+import { spring } from '@/theme/motion';
+import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from '@/ui/base';
+import { useFrame } from '@/ui/measure';
+import { useHoldList } from '@/ui/hold-list';
+import type { QuickMenu } from '@/ui/hold-press';
+import { BAR, BAR_GAP, BAR_MAX_WIDTH, useTyping } from './insets';
+import { sectionOfPath, useBarVisible } from './route';
+import { tabMenus } from './tab-menus';
+import { openRegistroPick } from './registro-pick';
+
+const TABS: { key: AppSection; label: string; icon: IconName }[] = [
+  { key: 'inicio', label: 'Início', icon: 'house' },
+  { key: 'clube', label: 'Clube', icon: 'users-round' },
+  { key: 'buscar', label: 'Buscar', icon: 'search' },
+  { key: 'biblioteca', label: 'Biblioteca', icon: 'library-big' },
+];
+
+export function TabBar() {
+  const visible = useBarVisible();
+  const typing = useTyping();
+  const path = usePathname();
+  const { clubs, club } = useApp();
+  const insets = useSafeAreaInsets();
+  const radius = useRadius('button');
+  const bg = useColor('bg').slice(0, 7);
+  const [width, setWidth] = useState(0);
+  const active = sectionOfPath(path);
+  const index = Math.max(0, TABS.findIndex((t) => t.key === active));
+  const seg = width ? (width - 8) / 4 : 0;
+  const x = useSharedValue(index * seg);
+  useEffect(() => {
+    x.set(withSpring(index * seg, spring.snappy));
+  }, [index, seg, x]);
+  const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const menus = tabMenus({ clubs, current: club, unread: 0, onLog: openRegistroPick });
+  const hrefs: Record<AppSection, string> = {
+    inicio: '/inicio',
+    clube: club ? clubHomeHref(club.slug) : clubs[0] ? clubHomeHref(clubs[0].slug) : '/clubes',
+    buscar: '/jogos',
+    biblioteca: '/biblioteca',
+  };
+  if (!visible || typing) return null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + BAR + BAR_GAP + 24, justifyContent: 'flex-end' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, experimental_backgroundImage: `linear-gradient(to top, ${bg} 30%, ${bg}99 65%, ${bg}00)` }} />
+      <View
+        accessibilityRole="tablist"
+        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+        className="mx-3 flex-row self-center border-hairline border-glass-edge bg-glass p-1"
+        style={{ height: BAR, width: '100%', maxWidth: BAR_MAX_WIDTH, marginBottom: insets.bottom + BAR_GAP, borderRadius: radius, elevation: 8, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } }}
+      >
+        {active && seg ? <Animated.View pointerEvents="none" className="absolute bottom-1 left-1 top-1 bg-fill-3" style={[{ width: seg, borderRadius: Math.max(0, radius - 4) }, indicator]} /> : null}
+        {TABS.map((tab) => (
+          <Tab key={tab.key} tab={tab} on={tab.key === active} href={hrefs[tab.key]} menu={menus[tab.key]} here={path} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Tab({ tab, on, href, menu, here }: { tab: (typeof TABS)[number]; on: boolean; href: string; menu: () => QuickMenu | null; here: string }) {
+  const { ref: frameRef, onLayout: frameLayout, get: frameGet, measure: frameMeasure } = useFrame();
+  const hold = useHoldList(menu, { measure: frameGet });
+  return (
+    <GestureDetector gesture={hold}>
+      <View ref={frameRef} onLayout={frameLayout} collapsable={false} className="flex-1">
+        <Press
+          feedback="none"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: on }}
+          label={tab.label}
+          onPress={() => {
+            frameMeasure();
+            if (here.split('?')[0] !== href.split('?')[0]) go(href);
+          }}
+          className="h-full items-center justify-center gap-px"
+        >
+          <Icon name={tab.icon} size={21} strokeWidth={on ? 2.3 : 1.9} color={on ? 'accent-text' : 'label-2'} />
+          <Text maxFontSizeMultiplier={Math.min(MAX_FONT_SCALE, 1.15)} className={`text-[10px] font-medium leading-3 ${on ? 'text-accent-text' : 'text-label-2'}`}>
+            {tab.label}
+          </Text>
+        </Press>
+      </View>
+    </GestureDetector>
+  );
+}

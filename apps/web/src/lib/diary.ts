@@ -6,7 +6,6 @@ import {
   registroLabels,
   registroStart,
   sortFavorites,
-  stableError,
   todayISO,
   type DiaryVisibility,
   type FollowPersonState,
@@ -18,7 +17,6 @@ import {
   type PersonCard,
   type ProfileStats,
 } from "@clube-do-jogo/domain";
-import { userErrorMessage } from "./user-errors";
 
 export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
 const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
@@ -141,32 +139,8 @@ export const diaryKeys = {
   platforms: "diary:platforms",
 } as const;
 
-export const DIARY_ERROR_TEXT: Record<string, string> = {
-  log_date_future: "A data do registro não pode estar no futuro.",
-  game_not_found: "Este jogo não está mais no catálogo.",
-  list_limit_reached: "Você chegou ao limite de 100 listas.",
-  list_item_limit_reached: "Uma lista aceita até 500 jogos.",
-  list_reorder_mismatch: "A lista mudou em outro lugar. Confira a ordem e tente de novo.",
-  list_item_duplicate: "Este jogo já está na lista.",
-  follow_invalid: "Não é possível seguir a própria conta.",
-  follow_not_allowed: "Este perfil não está disponível para seguir.",
-  follow_limit_reached: "Você chegou ao limite de 1.000 pessoas seguidas.",
-  rate_limited: "Muitas alterações em pouco tempo. Aguarde um minuto e tente de novo.",
-  forbidden: "Você não tem permissão para fazer isso.",
-};
-
-export function diaryErrorKey(error: unknown): string | null {
-  const row = error as { code?: string; message?: string; details?: string } | null;
-  if (row?.code === "23505" && /game_list_items/.test(`${row.message} ${row.details}`)) return "list_item_duplicate";
-  return stableError(row)?.key ?? null;
-}
-
-export function diaryErrorMessage(error: unknown, fallback = "Não foi possível concluir. Tente de novo."): string {
-  const key = diaryErrorKey(error);
-  if (key && DIARY_ERROR_TEXT[key]) return DIARY_ERROR_TEXT[key];
-  const stable = stableError(error as Parameters<typeof stableError>[0]);
-  return stable?.text || userErrorMessage(error, fallback);
-}
+export { DIARY_ERROR_TEXT, diaryErrorKey, diaryErrorMessage } from "@clube-do-jogo/domain";
+export { fetchIsFavorite } from "@clube-do-jogo/data";
 
 export function parseDay(value: string): Date {
   const [year, month, day] = value.split("-").map(Number);
@@ -348,12 +322,6 @@ export async function fetchGameNoteTimes(supabase: DataSupabaseClient, userId: s
   const { data, error } = await supabase.from("game_notes").select("id,created_at").eq("user_id", userId).eq("game_id", gameId);
   if (error) fail(error);
   return data.map((note) => ({ id: note.id, createdAt: note.created_at }));
-}
-
-export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {
-  const { data, error } = await supabase.from("favorite_games").select("game_id").eq("user_id", userId).eq("game_id", gameId).maybeSingle();
-  if (error) fail(error);
-  return Boolean(data);
 }
 
 export async function fetchGameClubRelations(supabase: DataSupabaseClient, gameId: string): Promise<GameClubRelation[]> {

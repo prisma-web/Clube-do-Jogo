@@ -1,5 +1,5 @@
 import type { LocalNote } from '@clube-do-jogo/domain';
-import { identityScope } from '../hooks/mobile-preferences-core';
+import { identityScope } from './identity-scope';
 import type { NoteConflictsByNoteId, PendingNotesQueue } from './notes-queue';
 
 const NOTES_CACHE_PREFIX = '@clube-do-jogo/notes-synced-cache';

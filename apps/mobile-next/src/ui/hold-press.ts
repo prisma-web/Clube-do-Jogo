@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { usePanGesture } from 'react-native-gesture-handler';
 import type { IconName } from './icons.gen';
 
@@ -51,7 +51,9 @@ export function pickItem(menu: QuickMenu, key: string, later: (menu: QuickMenu) 
 export function useHoldGesture(handlers: HoldHandlers, measure?: () => Frame | null, enabled = true) {
   const live = useRef({ open: false, slid: false, x: 0, y: 0 });
   const latest = useRef({ handlers, measure });
-  latest.current = { handlers, measure };
+  useLayoutEffect(() => {
+    latest.current = { handlers, measure };
+  });
   return usePanGesture({
     enabled,
     runOnJS: true,

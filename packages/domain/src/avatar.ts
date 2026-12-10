@@ -89,3 +89,12 @@ export function largestImageUrl(url: string): string {
     .replace(/^(https:\/\/lh3\.googleusercontent\.com\/.+)=s\d+(-c)?$/, '$1=s1024')
     .replace(/^(https:\/\/cdn\.discordapp\.com\/[^?]+\?(?:.*&)?size=)\d+/, (_, start: string) => `${start}1024`);
 }
+
+export function initials(name?: string | null) {
+  return (name || 'Membro')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}

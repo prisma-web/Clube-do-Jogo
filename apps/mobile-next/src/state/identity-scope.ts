@@ -29,3 +29,8 @@ export function subscribeIdentity(listener: Listener): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+export function identityScope(userId: string | null, isDemo: boolean, sessionEpoch: number): string {
+  const scope = userId ? encodeURIComponent(userId) : `anonymous-${sessionEpoch}`;
+  return `${isDemo ? 'demo' : 'account'}/${scope}`;
+}

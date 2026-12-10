@@ -1,0 +1,97 @@
+import { useRef } from 'react';
+import { View } from 'react-native';
+import type { FollowedRegistro } from '@clube-do-jogo/data';
+import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
+import { canWant, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { go } from '@/lib/nav';
+import { Icon, Press, Text } from '@/ui/base';
+import { Button } from '@/ui/button';
+import { LikeButton } from '@/ui/like';
+import { ListRow } from '@/ui/list';
+import { Avatar } from '@/ui/media';
+import { Stars } from '@/ui/rating';
+import { LISTS_LATER, notesHref } from './game-menu';
+import { toast } from '@/ui/overlayStore';
+import type { RegistroGame } from './registro-store';
+import { useGameActions } from './use-game-actions';
+
+const SECOND_TAP_MS = 600;
+
+export function RegistroActions({ game, registros, onRun }: { game: RegistroGame; registros: GameRegistros; onRun?: (action: GameAction) => void }) {
+  const { run } = useGameActions();
+  const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  return (
+    <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2">
+      {gameActions(registros.status, latestRegistro(registros.registros)).map((action) => (
+        <Button
+          key={action.id}
+          title={action.label}
+          variant={action.primary ? 'filled' : 'gray'}
+          grow={action.primary ? 1.6 : 1}
+          className="min-w-0 px-2"
+          onPress={() => {
+            const now = Date.now();
+            if (now - lastTap.current < SECOND_TAP_MS) return;
+            lastTap.current = now;
+            onRun?.(action);
+            void run(game, action);
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+export function RegistroRow({ registro, onOpen }: { registro: GameLog; onOpen: () => void }) {
+  const details = [registro.status_after && GAME_STATUS_LABELS[registro.status_after], registro.platform].filter(Boolean).join(' · ');
+  return <ListRow onPress={onOpen} chevron title={registroDateLabel(registro, todayISO())} subtitle={registro.review ? `“${registro.review}”` : details || undefined} trailing={<Stars rating={registro.rating} size="sm" />} />;
+}
+
+export function FollowedRegistroRow({ followed: { user, registro } }: { followed: FollowedRegistro }) {
+  const review = registro.review && (registro.spoiler ? 'Resenha com spoilers' : `“${registro.review}”`);
+  return (
+    <ListRow
+      onPress={() => go(`/perfil/${user.id}`)}
+      leading={<Avatar src={user.avatar_url} crop={user.avatar_crop} name={user.name} size={36} />}
+      title={user.name}
+      subtitle={review || (registro.status_after && GAME_STATUS_LABELS[registro.status_after]) || undefined}
+      trailing={<Stars rating={registro.rating} size="sm" />}
+    />
+  );
+}
+
+function Tile({ wide, label, onPress, children, selected }: { wide?: boolean; label: string; onPress: () => void; children: React.ReactNode; selected?: boolean }) {
+  return (
+    <Press feedback="row" label={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} className="h-[3.75rem] min-w-0 items-center justify-center gap-1" style={{ flexGrow: wide ? 1.25 : 1, flexBasis: 0 }}>
+      {children}
+    </Press>
+  );
+}
+
+export function GameTiles({ game, status }: { game: RegistroGame; status: GameStatus | null }) {
+  const favorite = useFavorite(game.id);
+  const { setFavorite } = useFavoriteActions();
+  const { want } = useGameActions();
+  const wanted = status === 'want';
+  return (
+    <View className="flex-row overflow-hidden rounded-card bg-surface-card">
+      {canWant(status) ? (
+        <Tile wide label={GAME_STATUS_LABELS.want} selected={wanted} onPress={() => void want(game, !wanted)}>
+          <Icon name="bookmark" size={22} fill={wanted} color={wanted ? 'accent-text' : 'label'} />
+          <Text className="text-caption text-label-2">{GAME_STATUS_LABELS.want}</Text>
+        </Tile>
+      ) : null}
+      <LikeButton liked={favorite.data ?? false} onLikedChange={(next) => void setFavorite(game, next)} className="h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-1">
+        Favorito
+      </LikeButton>
+      <Tile label="Lista" onPress={() => toast({ message: LISTS_LATER })}>
+        <Icon name="list-plus" size={22} />
+        <Text className="text-caption text-label-2">Lista</Text>
+      </Tile>
+      <Tile label="Anotar" onPress={() => go(notesHref(game.id))}>
+        <Icon name="notebook-pen" size={22} />
+        <Text className="text-caption text-label-2">Anotar</Text>
+      </Tile>
+    </View>
+  );
+}

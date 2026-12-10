@@ -128,6 +128,12 @@ export async function addFavorite(supabase: DataSupabaseClient, userId: string, 
   if (error) throw error;
 }
 
+export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('favorite_games').select('game_id').eq('user_id', userId).eq('game_id', gameId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
 export async function removeFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<FavoritePlace | null> {
   const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
   if (error) throw error;

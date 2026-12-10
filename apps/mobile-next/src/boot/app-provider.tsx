@@ -26,11 +26,11 @@ import {
   nativeStorage,
   signOutCurrentDevice,
 } from '@/platform';
-import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSnapshot } from './auth-lifecycle';
-import { clearPushSession, preparePushSignOut } from './push-session';
-import { publishIdentity } from './identity-scope';
-import { authMessage } from './auth-messages';
-import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from './club-session';
+import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSnapshot } from '@/state/auth-lifecycle';
+import { clearPushSession, preparePushSignOut } from '@/state/push-session';
+import { publishIdentity } from '@/state/identity-scope';
+import { authMessage } from '@/state/auth-messages';
+import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
 
 export interface MfaChallenge {
   userId: string;

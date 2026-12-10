@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -186,8 +186,10 @@ function List({ req, hl, open, picked, reduced }: { req: ListRequest; hl: number
   const tap = req.mode === 'tap';
   const radius = useRadius('control') + 4;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  rowsArea.top = frame.top + PAD + TITLE;
-  rowsArea.bottom = frame.top + frame.height - PAD;
+  useLayoutEffect(() => {
+    rowsArea.top = frame.top + PAD + TITLE;
+    rowsArea.bottom = frame.top + frame.height - PAD;
+  });
 
   const p = useSharedValue(0);
   const fade = useSharedValue(0);

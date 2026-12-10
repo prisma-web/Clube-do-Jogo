@@ -1,6 +1,7 @@
-import { createContext, use } from 'react';
+import { createContext } from 'react';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBarVisible } from './route';
 
 export const BAR = 52;
 export const BAR_GAP = 8;
@@ -20,5 +21,5 @@ export function useBarSpace(): number {
 export function useBottomRoom(): number {
   const { bottom } = useSafeAreaInsets();
   const bar = useBarSpace();
-  return (use(InTabs) ? bar : bottom) + 32;
+  return (useBarVisible() ? bar : bottom) + 32;
 }

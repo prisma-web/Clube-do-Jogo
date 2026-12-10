@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { createElement, useRef } from 'react';
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
@@ -31,8 +31,7 @@ const plain = { includeFontPadding: false } as const;
 
 export function Icon({ name, size = 20, color = 'label', strokeWidth = 2, fill }: { name: IconName; size?: number; color?: string; strokeWidth?: number; fill?: boolean }) {
   const tint = useTint(color);
-  const Lucide = iconNamed(name);
-  return <Lucide size={size} color={tint} strokeWidth={strokeWidth} fill={fill ? tint : 'none'} />;
+  return createElement(iconNamed(name), { size, color: tint, strokeWidth, fill: fill ? tint : 'none' });
 }
 
 export const haptic = {
