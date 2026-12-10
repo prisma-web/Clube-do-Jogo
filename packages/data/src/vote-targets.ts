@@ -45,6 +45,14 @@ export function sendVoteSideEffects(transport: ApiTransport, effects: readonly V
   }
 }
 
+export function sendQuickVotingPresence(transport: ApiTransport, body: { clubId: string; voteMonth: string; action: 'opened' | 'closed' }): void {
+  void transport.request(apiRoutes.pushVotingThreshold.path, {
+    method: apiRoutes.pushVotingThreshold.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body satisfies ApiRequestBody<'pushVotingThreshold'>),
+  }).catch(() => undefined);
+}
+
 export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: AddToVoteScope): Promise<AddToVoteTarget> {
   const [cycle, privacy, voteLimit] = await Promise.all([
     supabase

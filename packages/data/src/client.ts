@@ -59,7 +59,7 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
-import { sendVoteSideEffects } from './vote-targets';
+import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
 import {
@@ -1314,6 +1314,10 @@ export class DataClient {
 
   sendVoteSideEffects(effects: readonly VoteSideEffect[]): void {
     if (this.api && effects.length) sendVoteSideEffects(this.api, effects);
+  }
+
+  sendQuickVotingPresence(action: 'opened' | 'closed', voteMonth: string): void {
+    if (this.api && this.clubId) sendQuickVotingPresence(this.api, { clubId: this.clubId, voteMonth, action });
   }
 
   async setProgress(input: ProgressInput): Promise<void> {

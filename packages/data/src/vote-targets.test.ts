@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
-import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote, sendVoteSideEffects } from './vote-targets';
+import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote, sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -103,4 +103,11 @@ test('vote side effects post each push intent to its route and swallow transport
     { path: '/api/push/ranking-leader', method: 'POST', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' } },
     { path: '/api/push/voting-threshold', method: 'POST', body: { clubId, action: 'vote-saved', voteMonth: '2027-02', gameId: 'g1' } },
   ]);
+});
+
+test('quick voting presence posts the opened and closed intents to the threshold route', async () => {
+  const sent: unknown[] = [];
+  sendQuickVotingPresence({ request: async (path: string, init?: RequestInit) => (sent.push([path, JSON.parse(String(init?.body))]), new Response('{}')) }, { clubId, voteMonth: '2027-02', action: 'opened' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [['/api/push/voting-threshold', { clubId, voteMonth: '2027-02', action: 'opened' }]]);
 });
