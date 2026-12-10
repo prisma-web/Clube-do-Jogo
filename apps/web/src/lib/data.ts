@@ -1,4 +1,4 @@
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { fetchUserPlatforms, type DataSupabaseClient } from "@clube-do-jogo/data";
 import { CATALOG_GAME_COLUMNS } from "./public-catalog";
 import type {
   Game,
@@ -9,7 +9,6 @@ import type {
   RankingItem,
   RatingDetails,
   RatingMode,
-  UserPlatform,
   VoteChoice,
   VoteParticipant,
   VoteReason,
@@ -470,32 +469,7 @@ export async function fetchGameOfMonth(
   return data.games as unknown as Game;
 }
 
-export async function fetchUserPlatforms(
-  supabase: DataSupabaseClient,
-  userId: string,
-  isDemo: boolean,
-): Promise<UserPlatform[]> {
-  if (isDemo)
-    return [
-      {
-        igdb_platform_id: 130,
-        name: "Nintendo Switch",
-        abbreviation: "Switch",
-      },
-      {
-        igdb_platform_id: 6,
-        name: "PC (Microsoft Windows)",
-        abbreviation: "PC",
-      },
-    ];
-  const { data, error } = await supabase
-    .from("user_platforms")
-    .select("id, user_id, igdb_platform_id, name, abbreviation, logo_url")
-    .eq("user_id", userId)
-    .order("name");
-  if (error) throw error;
-  return (data || []) as UserPlatform[];
-}
+export { fetchUserPlatforms };
 
 const LIBRARY_GAME_COLUMNS =
   "id, igdb_id, title, duration_hours, average_rating, release_year, image_url, genres, platforms, platform_ids";

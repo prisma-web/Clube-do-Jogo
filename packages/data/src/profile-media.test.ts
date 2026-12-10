@@ -110,6 +110,50 @@ test('real platform writes use RLS-compatible insert/delete and tolerate duplica
   assert.deepEqual(calls, ['user_platforms', 'insert', 'user_platforms', 'delete', 'eq', 'eq']);
 });
 
+test('demo consoles follow the order the member chose and new ones go last', async () => {
+  const client = createDataClient();
+  const ids = async () => (await client.readUserPlatforms(userId, true)).map(platform => platform.igdb_platform_id);
+  assert.deepEqual(await ids(), [130, 6]);
+  await client.reorderUserPlatforms({ userId, isDemo: true, order: [6, 130] });
+  assert.deepEqual(await ids(), [6, 130]);
+  await client.setUserPlatform({ userId, isDemo: true, platform: { igdb_platform_id: 167, name: 'PlayStation 5' } });
+  assert.deepEqual(await ids(), [6, 130, 167]);
+  await assert.rejects(client.reorderUserPlatforms({ userId, isDemo: true, order: [6, 6] }), DataError);
+});
+
+test('real consoles are read in the saved order, before the order column exists too, and reordered through the RPC', async () => {
+  const rpcs: Array<{ name: string; args: unknown }> = [];
+  let rows: Array<Record<string, unknown>> = [
+    { id: 'a', user_id: userId, igdb_platform_id: 6, name: 'PC', abbreviation: 'PC', logo_url: null, created_at: 'x' },
+    { id: 'b', user_id: userId, igdb_platform_id: 130, name: 'Nintendo Switch', abbreviation: 'Switch', logo_url: null, created_at: 'x' },
+  ];
+  const supabase = {
+    auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) },
+    rpc(name: string, args: unknown) {
+      rpcs.push({ name, args });
+      return Promise.resolve({ data: null, error: null });
+    },
+    from() {
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        then(resolve: (value: { data: unknown[]; error: null }) => unknown) {
+          return Promise.resolve(resolve({ data: rows, error: null }));
+        },
+      };
+      return query;
+    },
+  } as unknown as DataSupabaseClient;
+  const client = createDataClient({ supabase });
+  assert.deepEqual((await client.readUserPlatforms(userId, false)).map(platform => [platform.igdb_platform_id, platform.position]), [[130, null], [6, null]]);
+  rows = rows.map(row => ({ ...row, position: row.igdb_platform_id === 6 ? 1 : null }));
+  const ordered = await client.readUserPlatforms(userId, false);
+  assert.deepEqual(ordered.map(platform => platform.igdb_platform_id), [6, 130]);
+  assert.equal('created_at' in ordered[0], false);
+  await client.reorderUserPlatforms({ userId, isDemo: false, order: [130, 6] });
+  assert.deepEqual(rpcs, [{ name: 'reorder_my_platforms', args: { platform_ids: [130, 6] } }]);
+});
+
 test('real media requests use the existing API routes and preserve their payloads', async () => {
   const calls: Array<{ path: string; method?: string }> = [];
   const api = {

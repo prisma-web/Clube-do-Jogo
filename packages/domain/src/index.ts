@@ -84,6 +84,7 @@ export * from './catalog-cover';
 export * from './club-art';
 export * from './vote-targets';
 export * from './console-icons';
+export * from './user-platforms';
 export * from './auth';
 export * from './account';
 export * from './legal';

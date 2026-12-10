@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { averageRatingNote, profileLabels, showMoreLabel, formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { averageRatingNote, consoleLabels, consoleTiles, profileLabels, showMoreLabel, formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConsoleIcon } from "@/components/ui/console-icon";
@@ -13,7 +13,6 @@ import { personal } from "./scope";
 
 const FINISHED_COVERS = 4;
 const CHIPS_SHOWN = 6;
-const CONSOLES_SHOWN = 5;
 
 export const ProfileFinished = personal(function ProfileFinished({ profileId }: { profileId: string }) {
   const stats = useProfileStats(profileId);
@@ -76,27 +75,27 @@ function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: st
 function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
   const [open, setOpen] = useState(false);
   if (!platforms.length) return null;
-  const rest = platforms.length - CONSOLES_SHOWN;
-  const shown = open || rest <= 1 ? platforms : platforms.slice(0, CONSOLES_SHOWN);
+  const { count, toggle } = consoleTiles(platforms.length, open);
   return (
     <section aria-label={profileLabels.consoles} className="min-w-0 flex-1 basis-72">
       <h2 className="text-title3 text-label">{profileLabels.consoles}</h2>
       <ul className="mt-2.5 grid grid-cols-2 gap-2 min-[480px]:grid-cols-3" data-console-tiles>
-        {shown.map((item) => (
+        {platforms.slice(0, count).map((item) => (
           <li key={item.igdb_platform_id} className="flex min-h-14 min-w-0 items-center gap-2 rounded-card bg-fill-4 px-2.5 py-2 text-label">
             <ConsoleIcon platform={item} className="size-5" />
             <span className="line-clamp-2 min-w-0 text-subhead leading-tight [overflow-wrap:anywhere]">{item.name}</span>
           </li>
         ))}
-        {shown.length < platforms.length && (
+        {toggle && (
           <li className="flex">
             <button
               type="button"
-              aria-label={showMoreLabel(rest)}
-              onClick={() => setOpen(true)}
+              aria-label={toggle.kind === "more" ? showMoreLabel(toggle.rest) : consoleLabels.showLessA11y}
+              aria-expanded={toggle.kind === "less"}
+              onClick={() => setOpen(toggle.kind === "more")}
               className="flex min-h-14 flex-1 items-center justify-center rounded-card border border-dashed border-separator px-3 text-subhead font-semibold text-label-2 transition-colors hover:bg-fill-4"
             >
-              +{rest}
+              {toggle.kind === "more" ? `+${toggle.rest}` : consoleLabels.showLess}
             </button>
           </li>
         )}

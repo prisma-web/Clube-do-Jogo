@@ -5,15 +5,20 @@ import { Check } from "lucide-react";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { SearchField } from "@/components/ui/search-field";
 import { ConsoleIcon } from "@/components/ui/console-icon";
+import { SectionHeader } from "@/components/ui/page";
 import { Sheet } from "@/components/ui/sheet";
+import { Grip, useSortable } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
+import { consoleLabels, moveLabel, orderUserPlatforms, withoutUserPlatform, withUserPlatform } from "@clube-do-jogo/domain";
 import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchUserPlatforms } from "@/lib/data";
 import { diaryErrorMessage } from "@/lib/diary";
 import type { UserPlatform } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
-import { queryKeys } from "@clube-do-jogo/data";
+import { createLatestSave, queryKeys, saveUserPlatformOrder } from "@clube-do-jogo/data";
+
+const orderSaves = createLatestSave();
 
 export function useMyPlatforms() {
   const { supabase, userId, isDemo } = useDiary();
@@ -39,10 +44,7 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
     const has = owned.has(item.id);
     const row: UserPlatform = { igdb_platform_id: item.id, name: item.name, abbreviation: item.abbreviation };
     const apply = (add: boolean) =>
-      platforms.setData((current) => {
-        const rest = (current || []).filter((entry) => entry.igdb_platform_id !== item.id);
-        return add ? [...rest, row].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : rest;
-      });
+      platforms.setData((current) => (add ? withUserPlatform(current || [], row) : withoutUserPlatform(current || [], item.id)));
     apply(!has);
     if (isDemo) return;
     const { error } = has
@@ -56,10 +58,24 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
     }
   }
 
+  async function reorder(order: number[]) {
+    platforms.setData((current) => orderUserPlatforms(current || [], order));
+    if (isDemo) return;
+    const outcome = await orderSaves(userId!, () => saveUserPlatformOrder(supabase, userId!, order));
+    if (outcome.status !== "failed") return;
+    void platforms.refresh();
+    show({ message: diaryErrorMessage(outcome.error, consoleLabels.reorderFailed), tone: "error" });
+  }
+
+  const mine = platforms.data || [];
+  const ordering = !filter.trim() && mine.length > 1;
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Meus consoles">
       <div className="space-y-4">
         <SearchField value={filter} onValueChange={setFilter} label="Filtrar consoles" placeholder="Filtrar" />
+        {ordering && <PlatformOrder platforms={mine} onReorder={(order) => void reorder(order)} />}
+        {ordering && <SectionHeader title={consoleLabels.allTitle} />}
         <ul className="card min-h-[22rem] divide-y divide-separator overflow-hidden">
           {visible.map((item) => {
             const has = owned.has(item.id);
@@ -86,3 +102,27 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
     </Sheet>
   );
 });
+
+function PlatformOrder({ platforms, onReorder }: { platforms: readonly UserPlatform[]; onReorder: (order: number[]) => void }) {
+  const byId = new Map(platforms.map((item) => [String(item.igdb_platform_id), item]));
+  const sort = useSortable({ items: [...byId.keys()], onCommit: (order) => onReorder(order.map(Number)) });
+  return (
+    <section aria-label={consoleLabels.orderTitle} className="space-y-2">
+      <SectionHeader title={consoleLabels.orderTitle} />
+      <ol className={cn("card relative divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
+        {sort.render((id) => {
+          const item = byId.get(id);
+          if (!item) return null;
+          return (
+            <li key={id} ref={sort.itemRef(id)} className="flex min-h-11 items-center gap-3 pl-4 pr-1">
+              <ConsoleIcon platform={item} className="size-5 text-label" />
+              <span className="min-w-0 flex-1 truncate text-body text-label">{item.name}</span>
+              <Grip label={moveLabel(item.name)} handle={sort.handle(id)} />
+            </li>
+          );
+        }, "li")}
+      </ol>
+      <p className="px-1 text-footnote text-label-2">{consoleLabels.orderHint}</p>
+    </section>
+  );
+}
