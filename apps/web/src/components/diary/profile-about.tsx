@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { formatAverageRating, isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Poster } from "@/components/ui/poster";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { UserPlatform } from "@/lib/types";
-import { latestPerGame, useDiaryLogs, useProfileStats } from "./profile-diary-sections";
+import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
 
 const FINISHED_COVERS = 4;

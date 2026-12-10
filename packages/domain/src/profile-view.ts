@@ -1,4 +1,4 @@
-import type { ProfileStats } from './diary';
+import type { DiaryVisibility, ProfileStats } from './diary';
 import { profileNumberLabels } from './labels';
 
 type VisibleProfileStats = Extract<ProfileStats, { visible: true }>;
@@ -41,4 +41,62 @@ export function profileDiaryNumbers(stats: DiaryStats, year: number) {
 
 export function profileDiarySummary(stats: DiaryStats, year: number): string {
   return profileDiaryNumbers(stats, year).map(({ value, label }) => `${value} ${label}`).join(' · ');
+}
+
+export type ProfileSubPage = 'seguidores' | 'seguindo' | 'diario' | 'resenhas' | 'listas';
+
+export function profileSubPath(profileId: string, page: ProfileSubPage): string {
+  return `/perfil/${encodeURIComponent(profileId)}/${page}`;
+}
+
+export const PROFILE_RECENT = { games: 10, reviews: 3, lists: 4 } as const;
+
+export const profileSectionTitles = {
+  games: 'Últimos jogos',
+  reviews: 'Resenhas',
+  lists: 'Listas',
+  publicLists: 'Listas públicas',
+} as const;
+
+export function latestPerGame<T extends { game: { id: string } }>(entries: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return entries.filter(entry => !seen.has(entry.game.id) && Boolean(seen.add(entry.game.id)));
+}
+
+export interface ProfileSection<T> {
+  title: string;
+  items: T[];
+  more: boolean;
+}
+
+export interface ProfileSectionsView<E, L> {
+  games: ProfileSection<E>;
+  reviews: ProfileSection<E>;
+  lists: ProfileSection<L>;
+}
+
+export function profileSections<E extends { game: { id: string }; review: string | null }, L extends { visibility: DiaryVisibility }>(
+  entries: readonly E[],
+  hasMore: boolean,
+  lists: readonly L[],
+): ProfileSectionsView<E, L> {
+  const games = latestPerGame(entries);
+  const reviews = entries.filter(entry => entry.review);
+  return {
+    games: {
+      title: profileSectionTitles.games,
+      items: games.slice(0, PROFILE_RECENT.games),
+      more: hasMore || entries.length > Math.min(games.length, PROFILE_RECENT.games),
+    },
+    reviews: {
+      title: profileSectionTitles.reviews,
+      items: reviews.slice(0, PROFILE_RECENT.reviews),
+      more: hasMore || reviews.length > PROFILE_RECENT.reviews,
+    },
+    lists: {
+      title: lists.every(list => list.visibility === 'public') ? profileSectionTitles.publicLists : profileSectionTitles.lists,
+      items: lists.slice(0, PROFILE_RECENT.lists),
+      more: lists.length > PROFILE_RECENT.lists,
+    },
+  };
 }

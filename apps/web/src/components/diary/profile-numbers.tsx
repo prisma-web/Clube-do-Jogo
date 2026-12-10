@@ -1,8 +1,8 @@
 "use client";
 
-import { profileNumbers } from "@clube-do-jogo/domain";
+import { profileNumbers, profileSubPath } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { profileSubPath, useProfileStats } from "./profile-diary-sections";
+import { useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
 
 const row = "mx-auto mt-2 grid min-h-[3.25rem] w-60 grid-cols-2";

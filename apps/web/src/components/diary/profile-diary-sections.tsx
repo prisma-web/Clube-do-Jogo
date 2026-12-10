@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, CloudOff } from "lucide-react";
-import { loadedTail, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
+import { loadedTail, profileSections, profileSubPath, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
@@ -60,10 +60,6 @@ export function useDiaryLogs(profileId: string | null) {
   );
 }
 
-export function profileSubPath(profileId: string, page: "seguidores" | "seguindo" | "diario" | "resenhas" | "listas") {
-  return `/perfil/${encodeURIComponent(profileId)}/${page}`;
-}
-
 function ProfileSection({ title, href, children }: { title: string; href?: string | false; children: React.ReactNode }) {
   return (
     <section aria-label={title}>
@@ -119,15 +115,6 @@ export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[
   );
 }
 
-const RECENT_GAMES = 10;
-const RECENT_REVIEWS = 3;
-const RECENT_LISTS = 4;
-
-export function latestPerGame(entries: readonly DiaryEntry[]) {
-  const seen = new Set<string>();
-  return entries.filter((entry) => !seen.has(entry.game.id) && Boolean(seen.add(entry.game.id)));
-}
-
 export const ProfileSections = personal(function ProfileSections({ profileId, name, linked }: { profileId: string; name: string; linked: boolean }) {
   const diary = useDiaryLogs(profileId);
   const lists = useLists(profileId);
@@ -135,20 +122,16 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
 
   const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
   if (!settled(diary) || !settled(lists)) return <Skeleton className="h-64 w-full rounded-card" />;
-  const entries = diary.data?.entries || [];
-  const more = diary.data?.hasMore;
-  const games = latestPerGame(entries);
-  const reviews = entries.filter((entry) => entry.review);
-  const shared = lists.data || [];
-  const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean | undefined) => linked && hasMore && profileSubPath(profileId, page);
+  const { games, reviews, lists: shared } = profileSections(diary.data?.entries || [], Boolean(diary.data?.hasMore), lists.data || []);
+  const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean) => linked && hasMore && profileSubPath(profileId, page);
 
   return (
     <div className="space-y-8">
-      {games.length > 0 && (
-        <ProfileSection title="Últimos jogos" href={href("diario", more || entries.length > Math.min(games.length, RECENT_GAMES))}>
+      {games.items.length > 0 && (
+        <ProfileSection title={games.title} href={href("diario", games.more)}>
           <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName="gap-3 px-4 pb-1 sm:px-0" fade={24}>
             <GameCollection
-              entries={games.slice(0, RECENT_GAMES).map((entry) => ({
+              entries={games.items.map((entry) => ({
                 game: entry.game,
                 hideYear: true,
                 meta: entry.rating ? <LogMarks log={{ ...entry, review: null }} /> : <span className="tabular">{formatRegistroDay(entry)}</span>,
@@ -160,15 +143,15 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
           </HorizontalScroller>
         </ProfileSection>
       )}
-      {reviews.length > 0 && (
-        <ProfileSection title="Resenhas" href={href("resenhas", more || reviews.length > RECENT_REVIEWS)}>
-          <ReviewCards entries={reviews.slice(0, RECENT_REVIEWS)} onOpen={detail.show} />
+      {reviews.items.length > 0 && (
+        <ProfileSection title={reviews.title} href={href("resenhas", reviews.more)}>
+          <ReviewCards entries={reviews.items} onOpen={detail.show} />
         </ProfileSection>
       )}
-      {shared.length > 0 && (
-        <ProfileSection title={shared.every((list) => list.visibility === "public") ? "Listas públicas" : "Listas"} href={href("listas", shared.length > RECENT_LISTS)}>
+      {shared.items.length > 0 && (
+        <ProfileSection title={shared.title} href={href("listas", shared.more)}>
           <ListGrid>
-            {shared.slice(0, RECENT_LISTS).map((list) => (
+            {shared.items.map((list) => (
               <ListCard key={list.id} list={list} />
             ))}
           </ListGrid>

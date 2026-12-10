@@ -9,7 +9,7 @@ import { notesHref, registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
 import { Stars } from "@/components/diary/stars";
 import { useNoteTimes } from "@/components/notes/use-note-times";
-import { progressMeta, type ClassProgressRow } from "@/components/progress-list";
+import type { ClassProgressRow } from "@/components/progress-list";
 import { RegistroActions } from "@/components/registros/registro-actions";
 import { useGameRegistros } from "@/components/registros/use-registros";
 import { Avatar } from "@/components/ui/avatar";
@@ -24,6 +24,7 @@ import {
   cycleTiming,
   GAME_STATUS_LABELS,
   gameCoverUrl,
+  clubProgressAccessibleLabel,
   groupProgress,
   type GameStatus,
 } from "@clube-do-jogo/domain";
@@ -36,9 +37,7 @@ const faceMark = {
 } as const;
 
 function ClubFaces({ rows, href, onOpen }: { rows: readonly ClassProgressRow[]; href?: string; onOpen?: () => void }) {
-  const label = `Progresso do clube: ${rows
-    .map((row) => `${row.profile.name || "Membro"}, ${progressMeta[row.status].label.toLowerCase()}`)
-    .join("; ")}`;
+  const label = clubProgressAccessibleLabel(rows);
   const people = groupProgress(rows).flatMap((group) => group.rows);
   const shown = people.length > MAX_FACES ? people.slice(0, MAX_FACES - 1) : people;
   const content = (

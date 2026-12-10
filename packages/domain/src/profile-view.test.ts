@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { profileDiaryNumbers, profileDiarySummary, profileHighlights, profileNumbers } from './profile-view';
+import {
+  latestPerGame,
+  PROFILE_RECENT,
+  profileDiaryNumbers,
+  profileDiarySummary,
+  profileHighlights,
+  profileNumbers,
+  profileSections,
+  profileSubPath,
+} from './profile-view';
 
 test('profile numbers always show both sides, agree in number and group thousands', () => {
   assert.deepEqual(profileNumbers({ followers: 0, following: 3 }), [
@@ -30,4 +39,40 @@ test('diary numbers pair each count with its label and leave zeros out', () => {
     { key: 'games_this_year', value: '7', label: 'jogos em 2026' },
     { key: 'finished', value: '1', label: 'finalizado' },
   ]);
+});
+
+const entry = (id: string, gameId: string, review: string | null = null) => ({ id, game: { id: gameId }, review });
+
+test('profile sub-pages are addressed by the encoded profile id', () => {
+  assert.equal(profileSubPath('ana souza', 'resenhas'), '/perfil/ana%20souza/resenhas');
+});
+
+test('latest per game keeps the first (newest) registro of each game', () => {
+  assert.deepEqual(latestPerGame([entry('1', 'zelda'), entry('2', 'mario'), entry('3', 'zelda')]).map(item => item.id), ['1', '2']);
+});
+
+test('profile sections cap each block and offer more only when something is hidden', () => {
+  const entries = Array.from({ length: 12 }, (_, index) => entry(`r${index}`, `g${index}`, index < 4 ? 'boa' : null));
+  const lists = Array.from({ length: 5 }, (_, index) => ({ id: `l${index}`, visibility: 'public' as const }));
+  const view = profileSections(entries, false, lists);
+  assert.equal(view.games.title, 'Últimos jogos');
+  assert.equal(view.games.items.length, PROFILE_RECENT.games);
+  assert.equal(view.games.more, true);
+  assert.deepEqual(view.reviews.items.map(item => item.id), ['r0', 'r1', 'r2']);
+  assert.equal(view.reviews.more, true);
+  assert.equal(view.lists.title, 'Listas públicas');
+  assert.equal(view.lists.items.length, PROFILE_RECENT.lists);
+  assert.equal(view.lists.more, true);
+
+  const small = profileSections([entry('a', 'zelda', 'ótimo'), entry('b', 'zelda')], false, [{ visibility: 'followers' as const }]);
+  assert.deepEqual(small.games.items.map(item => item.id), ['a']);
+  assert.equal(small.games.more, true, 'a second registro of the same game lives in the full diary');
+  assert.equal(small.reviews.more, false);
+  assert.equal(small.lists.title, 'Listas');
+  assert.equal(small.lists.more, false);
+
+  const paged = profileSections([entry('a', 'zelda')], true, []);
+  assert.equal(paged.games.more, true);
+  assert.equal(paged.reviews.more, true);
+  assert.deepEqual(paged.lists, { title: 'Listas públicas', items: [], more: false });
 });
