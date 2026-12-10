@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   imageAvatarUrl,
+  sameAvatarUrl,
   avatarCropAfterPan,
-  avatarCropAfterZoom, croppedImageArea,
+  avatarCropAfterZoom, croppedImageArea, croppedImageFraction,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
@@ -132,6 +133,7 @@ test('o deslocamento é o da sobra que o recorte pede', () => {
   assert.deepEqual(avatarPreviewOffset(FRAME, SQUARE, { x: 0, y: 100, zoom: 2 }), { x: 120, y: -120 });
   assert.deepEqual(avatarPreviewOffset(FRAME, LANDSCAPE, { x: 0, y: 0, zoom: 1 }), { x: 60, y: 0 });
   assert.deepEqual(avatarPreviewOffset(FRAME, PORTRAIT, { x: 0, y: 100, zoom: 1 }), { x: 0, y: -60 });
+  assert.deepEqual(avatarPreviewOffset({ width: 300, height: 400 }, SQUARE, { x: 0, y: 0, zoom: 1 }), { x: 50, y: 0 });
 });
 
 test('arrastar move a imagem junto com o dedo', () => {
@@ -209,4 +211,19 @@ test('an image becomes an avatar only through an https address', () => {
   assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', null), null);
   assert.equal(imageAvatarUrl('http://insecure.example/a.jpg', null), null);
   assert.equal(imageAvatarUrl(`https://a.example/${'x'.repeat(2048)}`, null), null);
+});
+
+test('a 3:4 cover crop is the same share of the image at any decoded size', () => {
+  const frame = { width: 300, height: 400 };
+  assert.deepEqual(croppedImageFraction({ x: 50, y: 50, zoom: 1 }, frame, { width: 800, height: 800 }), { x: 0.125, y: 0, width: 0.75, height: 1 });
+  assert.deepEqual(croppedImageFraction({ x: 0, y: 100, zoom: 2 }, frame, { width: 400, height: 400 }), croppedImageFraction({ x: 0, y: 100, zoom: 2 }, frame, { width: 1600, height: 1600 }));
+});
+
+test('the current avatar matches whether it was saved with https or a protocol-relative address', () => {
+  assert.equal(sameAvatarUrl('//images.igdb.com/a.jpg', 'https://images.igdb.com/a.jpg'), true);
+  assert.equal(sameAvatarUrl('https://images.igdb.com/a.jpg', '//images.igdb.com/a.jpg'), true);
+  assert.equal(sameAvatarUrl('https://images.igdb.com/a.jpg', 'https://images.igdb.com/b.jpg'), false);
+  assert.equal(sameAvatarUrl('http://images.igdb.com/a.jpg', 'https://images.igdb.com/a.jpg'), false);
+  assert.equal(sameAvatarUrl(null, null), false);
+  assert.equal(sameAvatarUrl('', ''), false);
 });

@@ -12,6 +12,10 @@ import {
   customGameFields,
   customGameLabels,
   customGameYearInput,
+  croppedImageFraction,
+  DEFAULT_AVATAR_CROP,
+  type AvatarCrop,
+  type AvatarImageSize,
   type Game,
 } from '@clube-do-jogo/domain';
 import { Text } from '@/ui/base';
@@ -21,6 +25,7 @@ import { Notice } from '@/ui/form';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
+import { ImageCropEditor } from './ImageCropEditor';
 import { useNoteImageEncoder } from './notes/NoteImageEncoder';
 import type { ImageEncoding } from './notes/note-image';
 
@@ -29,9 +34,25 @@ const COVER_ENCODING: ImageEncoding = {
   target: CUSTOM_GAME_COVER_MAX,
 };
 const ACCEPTED: readonly string[] = CUSTOM_GAME_COVER_TYPES;
+const PICK_QUALITY = 0.7;
+const PREVIEW_FRAME = { width: 180, height: 240 };
+
+type Photo = { uri: string; data: string; size: AvatarImageSize | null; crop: AvatarCrop };
 const THIS_YEAR = new Date().getFullYear();
 
-function CustomGameForm({ club, game, initialTitle, onDone }: { club: { id: string }; game?: Game | null; initialTitle: string; onDone: (saved: Game | null) => void }) {
+function CustomGameForm({
+  club,
+  game,
+  initialTitle,
+  onDone,
+  onFraming,
+}: {
+  club: { id: string };
+  game?: Game | null;
+  initialTitle: string;
+  onDone: (saved: Game | null) => void;
+  onFraming: (framing: boolean) => void;
+}) {
   const actions = useCustomGameActions();
   const { encoder, encode } = useNoteImageEncoder();
   const [title, setTitle] = useState(game?.title || initialTitle.trim());
@@ -40,29 +61,52 @@ function CustomGameForm({ club, game, initialTitle, onDone }: { club: { id: stri
   const [description, setDescription] = useState(game?.description || '');
   const [cover, setCover] = useState<string | null | undefined>(game ? undefined : null);
   const [encoding, setEncoding] = useState(false);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [framing, setFraming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const saving = useRef(false);
   const shownCover = cover === undefined ? game?.image_url || null : cover;
   useDiscardGuard({ title, year, platform, description, cover });
 
+  function frame(next: boolean) {
+    setFraming(next);
+    onFraming(next);
+  }
+
   async function chooseCover() {
     setError('');
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [CUSTOM_GAME_COVER_FRAME.width, CUSTOM_GAME_COVER_FRAME.height], base64: true, quality: 1 });
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, base64: true, quality: PICK_QUALITY });
       const asset = result.canceled ? null : result.assets?.[0];
       if (!asset?.base64) return;
       const type = asset.mimeType ?? 'image/jpeg';
       if (!ACCEPTED.includes(type)) return setError(customGameLabels.coverType);
-      setEncoding(true);
-      const encoded = await encode(`data:${type};base64,${asset.base64}`, COVER_ENCODING);
-      if (!encoded) return setError(customGameLabels.coverUnreadable);
-      if (encoded.length > CUSTOM_GAME_COVER_MAX) return setError(customGameLabels.coverTooLarge);
-      setCover(encoded);
+      setPhoto({ uri: asset.uri, data: `data:${type};base64,${asset.base64}`, size: asset.width && asset.height ? { width: asset.width, height: asset.height } : null, crop: DEFAULT_AVATAR_CROP });
+      frame(true);
+    } catch {
+      setError(customGameLabels.coverUnreadable);
+    }
+  }
+
+  async function applyFraming(crop: AvatarCrop, shown: AvatarImageSize | null) {
+    const size = shown ?? photo?.size;
+    if (!photo || !size) return;
+    setEncoding(true);
+    setError('');
+    try {
+      const encoded = await encode(photo.data, { ...COVER_ENCODING, area: croppedImageFraction(crop, CUSTOM_GAME_COVER_FRAME, size) });
+      if (!encoded) setError(customGameLabels.coverUnreadable);
+      else if (encoded.length > CUSTOM_GAME_COVER_MAX) setError(customGameLabels.coverTooLarge);
+      else {
+        setCover(encoded);
+        setPhoto({ ...photo, crop });
+      }
     } catch {
       setError(customGameLabels.coverUnreadable);
     } finally {
       setEncoding(false);
+      frame(false);
     }
   }
 
@@ -83,6 +127,26 @@ function CustomGameForm({ club, game, initialTitle, onDone }: { club: { id: stri
       saving.current = false;
       setBusy(false);
     }
+  }
+
+  if (framing && photo) {
+    return (
+      <View className="gap-4">
+        <ImageCropEditor
+          source={photo.uri}
+          name={title.trim() || customGameLabels.adjustCover}
+          initial={photo.crop}
+          centered={DEFAULT_AVATAR_CROP}
+          frame={PREVIEW_FRAME}
+          round={false}
+          saveTitle={customGameLabels.useCover}
+          saving={encoding}
+          onSave={(crop, shown) => void applyFraming(crop, shown)}
+        />
+        <Button block variant="plain" disabled={encoding} title={customGameLabels.backToForm} onPress={() => frame(false)} />
+        {encoder}
+      </View>
+    );
   }
 
   return (
@@ -111,13 +175,25 @@ function CustomGameForm({ club, game, initialTitle, onDone }: { club: { id: stri
 
 export function CustomGameSheet({ open, onClose, club, game, initialTitle = '', onSaved }: { open: boolean; onClose: () => void; club: { id: string }; game?: Game | null; initialTitle?: string; onSaved?: (game: Game) => void }) {
   const [round, setRound] = useState(0);
+  const [framing, setFraming] = useState(false);
+  const title = framing ? customGameLabels.adjustCover : game ? customGameLabels.editTitle : customGameLabels.addTitle;
   return (
-    <Sheet open={open} onClose={onClose} onClosed={() => setRound((n) => n + 1)} title={game ? customGameLabels.editTitle : customGameLabels.addTitle} description={game ? undefined : customGameLabels.addDescription}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      onClosed={() => {
+        setFraming(false);
+        setRound((n) => n + 1);
+      }}
+      title={title}
+      description={game || framing ? undefined : customGameLabels.addDescription}
+    >
       <CustomGameForm
         key={round}
         club={club}
         game={game}
         initialTitle={initialTitle}
+        onFraming={setFraming}
         onDone={(saved) => {
           onClose();
           if (saved) onSaved?.(saved);

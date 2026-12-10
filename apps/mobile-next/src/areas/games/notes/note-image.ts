@@ -60,10 +60,11 @@ export function settleNoteImage(plan: Extract<NoteImagePlan, { kind: 'encode' }>
   return candidates[0] ? { kind: 'ready', dataUrl: candidates[0] } : { kind: 'error', message: NOTE_IMAGE_MESSAGES.notReduced };
 }
 
-export type ImageEncoding = { encodings: ReadonlyArray<readonly [side: number, quality: number]>; target: number };
+export type ImageFraction = { x: number; y: number; width: number; height: number };
+export type ImageEncoding = { encodings: ReadonlyArray<readonly [side: number, quality: number]>; target: number; area?: ImageFraction };
 
 export function noteImageEncodeCall(id: string, source: string, encoding?: ImageEncoding): string {
-  const extra = encoding ? `, ${JSON.stringify(encoding.encodings)}, ${encoding.target}` : '';
+  const extra = encoding ? `, ${JSON.stringify(encoding.encodings)}, ${encoding.target}, ${JSON.stringify(encoding.area ?? null)}` : '';
   return `window.encodeNoteImage(${JSON.stringify(id)}, ${JSON.stringify(source)}${extra});true;`;
 }
 
@@ -90,15 +91,18 @@ export const NOTE_IMAGE_ENCODER_HTML = `<!doctype html><html><head><meta charset
   var ENCODINGS = ${ENCODINGS_JSON};
   var TARGET = ${NOTE_IMAGE_TARGET_LENGTH};
   function post(message) { window.ReactNativeWebView.postMessage(JSON.stringify(message)); }
-  function encode(image, side, quality) {
-    var natural = Math.max(image.naturalWidth, image.naturalHeight);
+  function encode(image, side, quality, area) {
+    var width = image.naturalWidth;
+    var height = image.naturalHeight;
+    var part = area ? { x: area.x * width, y: area.y * height, width: area.width * width, height: area.height * height } : { x: 0, y: 0, width: width, height: height };
+    var natural = Math.max(part.width, part.height);
     var scale = Math.min(1, side / natural);
     var canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.width = Math.max(1, Math.round(part.width * scale));
+    canvas.height = Math.max(1, Math.round(part.height * scale));
     var context = canvas.getContext('2d');
     if (!context) return null;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    context.drawImage(image, part.x, part.y, part.width, part.height, 0, 0, canvas.width, canvas.height);
     var encoded = canvas.toDataURL('image/webp', quality);
     if (encoded.indexOf('data:image/webp') !== 0) {
       context.globalCompositeOperation = 'destination-over';
@@ -110,7 +114,7 @@ export const NOTE_IMAGE_ENCODER_HTML = `<!doctype html><html><head><meta charset
     canvas.height = 0;
     return encoded;
   }
-  window.encodeNoteImage = function (id, source, encodings, target) {
+  window.encodeNoteImage = function (id, source, encodings, target, area) {
     var list = encodings || ENCODINGS;
     var limit = target || TARGET;
     var image = new Image();
@@ -118,7 +122,7 @@ export const NOTE_IMAGE_ENCODER_HTML = `<!doctype html><html><head><meta charset
       try {
         var smallest = null;
         for (var index = 0; index < list.length; index += 1) {
-          var encoded = encode(image, list[index][0], list[index][1]);
+          var encoded = encode(image, list[index][0], list[index][1], area);
           if (!encoded) break;
           if (!smallest || encoded.length < smallest.length) smallest = encoded;
           if (smallest.length <= limit) break;

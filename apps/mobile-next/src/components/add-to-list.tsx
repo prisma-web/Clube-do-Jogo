@@ -74,14 +74,18 @@ function AddToListBody({ current }: { current: Request }) {
                       key={list.id}
                       selected={has}
                       chevron={false}
-                      onPress={() => {
-                        haptic.tick();
-                        void toggle(list);
-                      }}
+                      onPress={
+                        memberships.data
+                          ? () => {
+                              haptic.tick();
+                              void toggle(list);
+                            }
+                          : undefined
+                      }
                       leading={cover ? <Poster src={cover.image_url} title={cover.title} thumb width={36} /> : <View className="aspect-[3/4] w-9 rounded-[6px] bg-fill-3" />}
                       title={list.title}
                       subtitle={countGames(list.item_count)}
-                      trailing={memberships.data || memberships.isError ? <Mark on={has} /> : <Skeleton className="size-7 rounded-full" />}
+                      trailing={memberships.data ? <Mark on={has} /> : memberships.isError ? null : <Skeleton className="size-7 rounded-full" />}
                     />
                   );
                 })}

@@ -595,6 +595,30 @@ test('demo mantém avanço, undo, redo e expiração no mesmo escopo', async () 
 });
 
 
+test('desfazer depois de refazer só oferece a decisão anterior real do mesmo ciclo', async () => {
+  let minute = 0;
+  const ids = ['event-a', 'event-b', 'event-b-redo'];
+  const client = createAdminDataClient({ demo: new DemoStore(), demoScope: 'epoch-9', now: () => new Date(Date.UTC(2026, 8, 10, 12, minute++)), randomId: () => ids.shift() || 'unexpected-id' });
+  const scope = { userId: 'demo-user', isDemo: true };
+  const opened = await client.setClubGame({ ...scope, preview: await client.previewClubGameChange({ ...scope, gameId: 'game-a', mode: 'next' }) });
+  assert.equal(opened.undoEventId, 'event-a');
+  const swapped = await client.setClubGame({ ...scope, preview: await client.previewClubGameChange({ ...scope, gameId: 'game-b', mode: 'current' }) });
+  assert.equal(swapped.undoEventId, 'event-b');
+
+  const first = await client.previewClubGameUndo({ ...scope, eventId: 'event-b' });
+  assert.ok(first);
+  const undone = await client.undoClubGameChange({ ...scope, preview: first, forceDelete: false });
+  assert.equal(undone.previousUndoEventId, 'event-a');
+  const redone = await client.redoClubGameChange({ ...scope, eventId: 'event-b' });
+  assert.equal(redone.undoEventId, 'event-b-redo');
+
+  const again = await client.previewClubGameUndo({ ...scope, eventId: 'event-b-redo' });
+  assert.ok(again);
+  const undoneAgain = await client.undoClubGameChange({ ...scope, preview: again, forceDelete: false });
+  assert.equal(undoneAgain.redoEventId, 'event-b-redo');
+  assert.equal(undoneAgain.previousUndoEventId, 'event-a');
+});
+
 test('demo publica mudanças administrativas para os leitores do app e restaura o estado ao sair', async () => {
   const demo = new DemoStore();
   const reader = createDataClient({ demo });
