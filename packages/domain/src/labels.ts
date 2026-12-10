@@ -771,6 +771,159 @@ export function unreadNotificationsLabel(unread: number): string {
   return unread === 1 ? '1 não lida' : `${unread} não lidas`;
 }
 
+export const customGameLabels = {
+  addTitle: 'Adicionar jogo personalizado',
+  addDescription: 'Para um jogo que o catálogo ainda não tem.',
+  editTitle: 'Editar jogo personalizado',
+  deleteAction: 'Excluir jogo personalizado',
+  name: 'Nome do jogo',
+  year: 'Ano',
+  platform: 'Plataforma',
+  platformPlaceholder: 'Ex.: PC, Switch',
+  chooseCover: 'Escolher capa',
+  replaceCover: 'Trocar capa',
+  adjustCover: 'Ajustar capa',
+  useCover: 'Usar capa',
+  removeCover: 'Remover capa',
+  coverHint: 'Opcional. PNG, JPEG ou WebP.',
+  description: 'Descrição curta',
+  descriptionHint: 'Opcional. Ajuda o catálogo a encontrar o jogo certo.',
+  addNote:
+    'Só membros do clube veem este jogo. Ele também vira um pedido para o catálogo: quando o jogo entrar lá, a ficha oficial substitui esta em votos, ciclos e diários.',
+  save: 'Salvar',
+  add: 'Adicionar ao clube',
+  updated: 'Jogo atualizado',
+  added: (title: string) => `${title} adicionado ao clube`,
+  deleteTitle: 'Excluir jogo personalizado?',
+  deleteMessage: 'Só dá para excluir um jogo que ainda não foi usado no clube (votos, ciclo ou diário).',
+  deleteConfirm: 'Excluir',
+  deleted: (title: string) => `${title} foi excluído`,
+  deleteFailed: 'Não foi possível excluir o jogo.',
+  saveFailed: 'Não foi possível salvar o jogo.',
+  nameRequired: 'Dê um nome ao jogo.',
+  yearRange: 'Use um ano entre 1950 e 2100.',
+  coverType: 'Use uma imagem PNG, JPEG ou WebP.',
+  coverTooLarge: 'A imagem ficou grande demais. Escolha outra imagem.',
+  coverUnreadable: 'Não foi possível ler a imagem.',
+  demo: 'Disponível após configurar autenticação local.',
+} as const;
+
+export type ClubGamePhase = 'choose' | 'confirm-current' | 'confirm-next' | 'done' | 'confirm-undo' | 'undone';
+export type TextPart = { text: string; strong?: boolean };
+
+export const clubGameAdminLabels = {
+  moreActions: 'Mais ações',
+  section: 'Definir como jogo do clube',
+  titles: {
+    choose: 'Definir jogo do clube',
+    'confirm-current': 'Confirmar decisão',
+    'confirm-next': 'Confirmar decisão',
+    done: 'Decisão aplicada',
+    'confirm-undo': 'Desfazer esta decisão?',
+    undone: 'Decisão desfeita',
+  } satisfies Record<ClubGamePhase, string>,
+  chooseDescription: 'Escolha o que deve acontecer com o ciclo.',
+  undoDescription: 'Revise o que será removido antes de continuar.',
+  historyDescription: 'A alteração fica no histórico administrativo.',
+  back: 'Voltar',
+  confirm: 'Confirmar',
+  undo: 'Desfazer',
+  finish: 'Concluir',
+  redo: 'Refazer',
+  keepGoingBack: 'Continuar voltando',
+  undoDecision: 'Desfazer decisão',
+  doneTitle: 'Decisão registrada',
+  doneMessage: 'Você pode desfazê-la e, se necessário, continuar voltando pelos ciclos anteriores.',
+  undoneTitle: 'Decisão desfeita',
+  undoneMessage: 'Você tem 5 minutos para refazê-la. Uma nova definição manual cancela essa possibilidade.',
+  removesCycleTitle: 'O ciclo recém-criado será removido',
+  removesCycleMessage:
+    'O ciclo anterior será reaberto e seus retratos históricos e recompensas de encerramento serão recalculados no próximo fechamento. Seu backlog e suas anotações pessoais permanecem.',
+  restoresGameTitle: 'O jogo anterior será restaurado',
+  restoresGameMessage: 'Esta troca mantém votos, progresso e anotações pessoais.',
+  blockedTitle: 'Não é possível desfazer',
+  blockedMessage: (counts: { comments: number; reactions: number; votes: number }) =>
+    `Já existem contribuições neste ciclo (${counts.comments} comentários, ${counts.reactions} reações, ${counts.votes} votos). Elas não serão apagadas por esta ação.`,
+  currentChoiceTitle: (hasCycle: boolean) => (hasCycle ? 'Trocar jogo do ciclo atual' : 'Definir jogo do ciclo'),
+  currentChoiceDescription: (gameTitle: string, isCurrent: boolean, activeTitle: string | null | undefined, hasCycle: boolean) =>
+    isCurrent
+      ? 'Este já é o jogo do ciclo ativo.'
+      : hasCycle
+        ? `${gameTitle} substituirá ${activeTitle || 'o jogo atual'}. Se já houver comentários, inicie um novo ciclo.`
+        : `${gameTitle} será o jogo deste ciclo.`,
+  nextChoiceTitle: (gameTitle: string, hasCycle: boolean) => (hasCycle ? `Encerrar ciclo e iniciar ${gameTitle}` : 'Iniciar ciclo com este jogo'),
+  nextChoiceDescription: (hasCycle: boolean) => (hasCycle ? 'Encerra o ciclo atual e inicia o próximo agora.' : 'Inicia o ciclo agora.'),
+} as const;
+
+export function clubGameDescription(phase: ClubGamePhase, clubName?: string | null): string {
+  const text = phase === 'choose' ? clubGameAdminLabels.chooseDescription : phase === 'confirm-undo' ? clubGameAdminLabels.undoDescription : clubGameAdminLabels.historyDescription;
+  return clubName ? `${clubName} · ${text}` : text;
+}
+
+export function clubGameConfirmParts(mode: 'current' | 'next', gameTitle: string, activeTitle: string | null | undefined, hasCycle: boolean): TextPart[] {
+  if (mode === 'next')
+    return [{ text: `${hasCycle ? 'O ciclo atual será encerrado. ' : ''}O próximo ciclo começa agora com ` }, { text: gameTitle, strong: true }, { text: '.' }];
+  return [
+    { text: 'O jogo do ciclo será ' },
+    { text: gameTitle, strong: true },
+    { text: '.' },
+    ...(activeTitle && activeTitle !== gameTitle ? [{ text: ' ' }, { text: activeTitle, strong: true }, { text: ' será substituído.' }] : []),
+    { text: ' Uma troca só é permitida enquanto o ciclo não tem comentários.' },
+  ];
+}
+
+export const CATALOG_PENDING_MIN_QUERY = 2;
+export const CATALOG_REQUEST_POLL_MS = 15_000;
+
+export const catalogPendingLabels = {
+  title: 'Ainda em catalogação',
+  description: 'Estes jogos já estão na lista aprovada. Solicitar aumenta a prioridade; a publicação depende de pesquisa e revisão e pode levar algum tempo.',
+  request: 'Solicitar',
+  requested: 'Solicitado',
+  offline: 'Sem conexão. Tente novamente.',
+} as const;
+
+export function catalogRequestMessage(outcome: { ok: true } | { ok: false; status: number }): string {
+  if (outcome.ok) return 'Solicitação registrada na fila. Você pode continuar usando o app.';
+  if (outcome.status === 429) return 'Muitas solicitações em pouco tempo. Tente novamente em um minuto.';
+  if (outcome.status === 401 || outcome.status === 403) return 'Sua sessão expirou. Entre novamente para solicitar.';
+  return 'Não foi possível solicitar agora.';
+}
+
+export function catalogStateMessage(state: string): string | null {
+  if (state === 'published') return 'Ficha publicada. A busca foi atualizada.';
+  if (state === 'manual_review') return 'A ficha está em revisão antes de ser publicada.';
+  if (state === 'researching' || state === 'reviewing') return 'Pesquisa e revisão em andamento. Você pode continuar usando o app.';
+  return null;
+}
+
+export const imageAvatarLabels = {
+  unavailable: 'Não é possível usar esta imagem como avatar aqui.',
+  use: 'Usar imagem como avatar',
+  useShort: 'Usar como avatar',
+  adjust: 'Ajustar enquadramento do avatar atual',
+  adjustShort: 'Ajustar enquadramento',
+  galleryDone: 'Imagem da galeria definida como avatar.',
+  imageOf: (title: string) => `Imagem de ${title}`,
+  portraitHint: 'Toque no ícone de um retrato para usá-lo como avatar.',
+  portraitUse: (name: string) => `Usar ${name} como avatar`,
+  portraitAdjust: (name: string) => `Ajustar o avatar ${name}`,
+  portraitDone: (name: string) => `${name} agora representa seu perfil.`,
+  editorTitle: 'Ajustar avatar',
+  save: 'Usar avatar',
+  center: 'Centralizar',
+  zoom: 'Zoom',
+  zoomOf: (name: string) => `Zoom de ${name}`,
+  zoomIn: 'Aumentar zoom',
+  zoomOut: 'Diminuir zoom',
+} as const;
+
+export const addToListLabels = {
+  yourLists: 'Suas listas',
+  empty: 'Você ainda não tem listas',
+  loadFailed: 'Não foi possível carregar suas listas.',
+} as const;
+
 export const gameMenuLabels = {
   log: 'Registrar',
   favorite: 'Favoritar',

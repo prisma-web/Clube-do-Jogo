@@ -13,7 +13,8 @@ import { audienceCode, avatarUrlProblem, bioTooLong, PROFILE_AVATAR_URL_MAX, PRO
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
-import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from "./avatar-crop-editor";
+import { DEFAULT_AVATAR_SELECTION_CROP } from "@clube-do-jogo/domain";
+import { AvatarCropEditor } from "./avatar-crop-editor";
 import { ZoomableImage } from "./zoomable-image";
 import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";

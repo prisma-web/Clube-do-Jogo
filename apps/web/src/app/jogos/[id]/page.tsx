@@ -16,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { fetchFollowedRegistros, type FollowedRegistro, queryKeys } from "@clube-do-jogo/data";
-import { GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameNeedsMedia, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameNeedsMedia, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
@@ -34,7 +34,7 @@ import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-ad
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Confirm } from "@/components/ui/confirm";
-import { deleteCustomGame } from "@/lib/custom-games";
+import { deleteCustomGame } from "@clube-do-jogo/data";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useSignInHref } from "@/components/public-chrome";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -127,12 +127,7 @@ function GamePage() {
       (!game?.custom_club_id || club.id === game.custom_club_id),
   );
   const customClub = game?.custom_club_id ? clubs.find((club) => club.id === game.custom_club_id) : undefined;
-  const canEditCustom = Boolean(
-    game?.custom_club_id &&
-      !game.merged_into &&
-      customClub &&
-      (game.created_by === userId || customClub.role === "owner" || customClub.role === "admin"),
-  );
+  const canEditCustom = canEditCustomGame(game, customClub, userId);
   const [customEditOpen, setCustomEditOpen] = useState(false);
   const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
 
@@ -225,7 +220,7 @@ function GamePage() {
             {personalUi && (adminClubs.length > 0 || canEditCustom) && (
               <Menu>
                 <MenuTrigger asChild>
-                  <button type="button" aria-label="Mais ações" className={overMediaButton}>
+                  <button type="button" aria-label={clubGameAdminLabels.moreActions} className={overMediaButton}>
                     <Ellipsis aria-hidden />
                   </button>
                 </MenuTrigger>
@@ -233,14 +228,14 @@ function GamePage() {
                   {canEditCustom && (
                     <>
                       <MenuItem icon={<Pencil />} onSelect={() => setCustomEditOpen(true)}>
-                        Editar jogo personalizado
+                        {customGameLabels.editTitle}
                       </MenuItem>
                       <MenuItem icon={<Trash2 />} destructive onSelect={() => setCustomDeleteOpen(true)}>
-                        Excluir jogo personalizado
+                        {customGameLabels.deleteAction}
                       </MenuItem>
                     </>
                   )}
-                  {adminClubs.length > 0 && <MenuLabel>Definir como jogo do clube</MenuLabel>}
+                  {adminClubs.length > 0 && <MenuLabel>{clubGameAdminLabels.section}</MenuLabel>}
                   {adminClubs.map((club) => (
                     <AdminClubItem key={club.id} club={club} gameId={game.id} />
                   ))}
@@ -445,17 +440,17 @@ function GamePage() {
           <Confirm
             open={customDeleteOpen}
             onOpenChange={setCustomDeleteOpen}
-            title="Excluir jogo personalizado?"
-            message="Só dá para excluir um jogo que ainda não foi usado no clube (votos, ciclo ou diário)."
-            confirmLabel="Excluir"
+            title={customGameLabels.deleteTitle}
+            message={customGameLabels.deleteMessage}
+            confirmLabel={customGameLabels.deleteConfirm}
             destructive
             onConfirm={async () => {
               try {
                 await deleteCustomGame(supabase, game.id);
-                toast.show({ message: `${game.title} foi excluído` });
+                toast.show({ message: customGameLabels.deleted(game.title) });
                 goBack();
               } catch (error) {
-                toast.show({ message: userErrorMessage(error, "Não foi possível excluir o jogo.") });
+                toast.show({ message: userErrorMessage(error, customGameLabels.deleteFailed) });
               }
             }}
           />

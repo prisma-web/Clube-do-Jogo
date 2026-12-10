@@ -9,6 +9,15 @@ import {
   notificationCenterLabels,
   unreadNotificationsLabel,
   gameMenuLabels,
+  addToListLabels,
+  customGameLabels,
+  clubGameAdminLabels,
+  clubGameConfirmParts,
+  clubGameDescription,
+  catalogPendingLabels,
+  imageAvatarLabels,
+  catalogRequestMessage,
+  catalogStateMessage,
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
@@ -451,6 +460,15 @@ test('pins the game and tab menu copy', () => {
     listShort: 'Lista',
     registrosShort: 'Registros',
   });
+  assert.equal(customGameLabels.editTitle, 'Editar jogo personalizado');
+  assert.equal(customGameLabels.deleted('Celeste'), 'Celeste foi excluído');
+  assert.equal(customGameLabels.added('Celeste'), 'Celeste adicionado ao clube');
+  assert.equal(customGameLabels.yearRange, 'Use um ano entre 1950 e 2100.');
+  assert.deepEqual(addToListLabels, {
+    yourLists: 'Suas listas',
+    empty: 'Você ainda não tem listas',
+    loadFailed: 'Não foi possível carregar suas listas.',
+  });
   assert.deepEqual(tabMenuLabels, {
     inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
     clube: { clubShort: 'Clube', voting: 'Votação', members: 'Membros', shelf: 'Estante', meetings: 'Encontros', conversation: 'Conversa', yourClubs: 'Seus clubes' },
@@ -530,4 +548,38 @@ test('pins the app update copy', () => {
   assert.equal(appUpdateLabels.later, 'Depois');
   assert.equal(appUpdateLabels.available('2.1.0'), 'Versão 2.1.0 disponível');
   assert.equal(appUpdateLabels.downloading(40), 'Baixando… 40%');
+});
+
+test('pins the club game decision copy', () => {
+  assert.equal(clubGameAdminLabels.titles.choose, 'Definir jogo do clube');
+  assert.equal(clubGameDescription('choose', 'Clube A'), 'Clube A · Escolha o que deve acontecer com o ciclo.');
+  assert.equal(clubGameDescription('done'), 'A alteração fica no histórico administrativo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', false, 'Celeste', true), 'Hades substituirá Celeste. Se já houver comentários, inicie um novo ciclo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', true, 'Hades', true), 'Este já é o jogo do ciclo ativo.');
+  assert.equal(clubGameAdminLabels.nextChoiceTitle('Hades', true), 'Encerrar ciclo e iniciar Hades');
+  const text = (parts: { text: string }[]) => parts.map((part) => part.text).join('');
+  assert.equal(text(clubGameConfirmParts('next', 'Hades', 'Celeste', true)), 'O ciclo atual será encerrado. O próximo ciclo começa agora com Hades.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', 'Celeste', true)), 'O jogo do ciclo será Hades. Celeste será substituído. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', null, false)), 'O jogo do ciclo será Hades. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(clubGameAdminLabels.blockedMessage({ comments: 2, reactions: 1, votes: 3 }), 'Já existem contribuições neste ciclo (2 comentários, 1 reações, 3 votos). Elas não serão apagadas por esta ação.');
+});
+
+test('pins the catalogue request copy', () => {
+  assert.equal(catalogPendingLabels.title, 'Ainda em catalogação');
+  assert.equal(catalogRequestMessage({ ok: true }), 'Solicitação registrada na fila. Você pode continuar usando o app.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 429 }), 'Muitas solicitações em pouco tempo. Tente novamente em um minuto.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 401 }), 'Sua sessão expirou. Entre novamente para solicitar.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 500 }), 'Não foi possível solicitar agora.');
+  assert.equal(catalogStateMessage('published'), 'Ficha publicada. A busca foi atualizada.');
+  assert.equal(catalogStateMessage('manual_review'), 'A ficha está em revisão antes de ser publicada.');
+  assert.equal(catalogStateMessage('reviewing'), 'Pesquisa e revisão em andamento. Você pode continuar usando o app.');
+  assert.equal(catalogStateMessage('queued'), null);
+});
+
+test('pins the use-as-avatar copy', () => {
+  assert.equal(imageAvatarLabels.unavailable, 'Não é possível usar esta imagem como avatar aqui.');
+  assert.equal(imageAvatarLabels.galleryDone, 'Imagem da galeria definida como avatar.');
+  assert.equal(imageAvatarLabels.portraitDone('Zagreus'), 'Zagreus agora representa seu perfil.');
+  assert.equal(imageAvatarLabels.portraitUse('Zagreus'), 'Usar Zagreus como avatar');
+  assert.equal(imageAvatarLabels.editorTitle, 'Ajustar avatar');
 });

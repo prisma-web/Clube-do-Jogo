@@ -3,13 +3,14 @@ import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import type { GameClubRelation } from '@clube-do-jogo/data';
 import { useGameMugshots } from '@clube-do-jogo/client';
-import { gameClubRelationsTitle, gameClubRelationView, type CatalogCredit, type GamePlatformChip } from '@clube-do-jogo/domain';
+import { gameClubRelationsTitle, gameClubRelationView, imageAvatarLabels, type CatalogCredit, type GamePlatformChip } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Card, ListRow, ListSection, SectionHeader } from '@/ui/list';
 import { HorizontalScroller } from '@/ui/scroller';
 import { resolvedImages, resolvedMugshots } from './images';
+import { useImageAvatar } from './AvatarCropSheet';
 import { imagesPath } from './paths';
 
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
@@ -24,10 +25,19 @@ export function CustomGameBadge({ clubName }: { clubName: string | null }) {
   );
 }
 
+function AvatarPick({ selected, label, small, onPress }: { selected: boolean; label: string; small?: boolean; onPress: () => void }) {
+  return (
+    <Press label={label} onPress={onPress} className={`absolute items-center justify-center rounded-full ${small ? 'right-1.5 top-1.5 size-8' : 'right-2.5 top-2.5 size-9'} ${selected ? 'bg-accent-solid' : 'bg-black/40'}`}>
+      <Icon name={selected ? 'check' : 'user-round'} size={16} color={selected ? 'accent-fg' : '#ffffff'} />
+    </Press>
+  );
+}
+
 export function GameGallery({ gameId, title, sources }: { gameId: string; title: string; sources: readonly string[] }) {
   const { width } = useWindowDimensions();
   const key = sources.join('\n');
   const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
+  const avatar = useImageAvatar();
   useEffect(() => {
     if (images.length) void Image.prefetch([...images], 'memory-disk');
   }, [images]);
@@ -40,13 +50,20 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
       <SectionHeader title="Galeria" />
       <View className="mt-2">
         <HorizontalScroller label={`Galeria de imagens de ${title}`}>
-          {images.map((url, index) => (
-            <Press key={`${url}-${index}`} label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: cardWidth, height: cardHeight }}>
-              <Image source={url} accessibilityLabel={`Cena ${index + 1} de ${title}`} contentFit="cover" recyclingKey={url} style={{ width: cardWidth, height: cardHeight }} />
-            </Press>
-          ))}
+          {images.map((url, index) => {
+            const selected = avatar.isCurrent(url);
+            return (
+              <View key={`${url}-${index}`} style={{ width: cardWidth, height: cardHeight }}>
+                <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: cardWidth, height: cardHeight }}>
+                  <Image source={url} accessibilityLabel={`Cena ${index + 1} de ${title}`} contentFit="cover" recyclingKey={url} style={{ width: cardWidth, height: cardHeight }} />
+                </Press>
+                {avatar.enabled ? <AvatarPick selected={selected} label={selected ? imageAvatarLabels.adjust : imageAvatarLabels.use} onPress={() => avatar.choose(url, imageAvatarLabels.imageOf(title), imageAvatarLabels.galleryDone)} /> : null}
+              </View>
+            );
+          })}
         </HorizontalScroller>
       </View>
+      {avatar.sheet}
     </View>
   );
 }
@@ -124,6 +141,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
   const { width } = useWindowDimensions();
   const query = useGameMugshots(gameId, enabled);
   const mugshots = useMemo(() => resolvedMugshots(query.data), [query.data]);
+  const avatar = useImageAvatar();
   useEffect(() => {
     if (mugshots.length) void Image.prefetch(mugshots.map((m) => m.image_url), 'memory-disk');
   }, [mugshots]);
@@ -133,6 +151,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
     <View>
       <View style={{ opacity: query.isPending ? 0 : 1 }}>
         <SectionHeader title="Personagens" />
+        {avatar.enabled ? <Text className="mt-1 text-footnote text-label-2">{imageAvatarLabels.portraitHint}</Text> : null}
       </View>
       <View className="mt-3 flex-row flex-wrap" style={{ gap: 12 }}>
         {query.isPending
@@ -143,9 +162,19 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
             ))
           : mugshots.map((mugshot, index) => (
               <View key={mugshot.id} style={{ width: size }}>
-                <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath(gameId, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">
-                  <Image source={mugshot.image_url} contentFit="cover" recyclingKey={mugshot.image_url} style={{ width: size, height: size }} />
-                </Press>
+                <View style={{ width: size, height: size }}>
+                  <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath(gameId, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">
+                    <Image source={mugshot.image_url} contentFit="cover" recyclingKey={mugshot.image_url} style={{ width: size, height: size }} />
+                  </Press>
+                  {avatar.enabled ? (
+                    <AvatarPick
+                      small
+                      selected={avatar.isCurrent(mugshot.image_url)}
+                      label={avatar.isCurrent(mugshot.image_url) ? imageAvatarLabels.portraitAdjust(mugshot.name) : imageAvatarLabels.portraitUse(mugshot.name)}
+                      onPress={() => avatar.choose(mugshot.image_url, mugshot.name, imageAvatarLabels.portraitDone(mugshot.name))}
+                    />
+                  ) : null}
+                </View>
                 <Text numberOfLines={1} className="mt-1.5 text-footnote">
                   {mugshot.name}
                 </Text>
@@ -153,6 +182,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
             ))}
       </View>
       {!query.isPending ? <Text className="mt-3 text-footnote text-label-3">{`Personagens associados a ${title} pela IGDB.`}</Text> : null}
+      {avatar.sheet}
     </View>
   );
 }

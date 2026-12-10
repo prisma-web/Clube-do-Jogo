@@ -209,6 +209,26 @@ interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
 
 export type AccountExportResponse = Record<string, unknown>;
 
+export type CatalogRequestState = 'queued' | 'researching' | 'reviewing' | 'manual_review' | 'published' | (string & {});
+
+export interface CatalogPendingGame {
+  id: string;
+  title: string;
+  state: CatalogRequestState;
+}
+
+export interface CatalogPendingQuery {
+  q: string;
+}
+
+export interface CatalogRequestBody {
+  id: string;
+}
+
+export interface CatalogRequestResponse {
+  state: CatalogRequestState;
+}
+
 export interface ApiContracts {
   accountExport: RouteTypes<never, never, AccountExportResponse, 401 | 413 | 503>;
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
@@ -231,6 +251,9 @@ export interface ApiContracts {
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
   billingProducts: RouteTypes<never, never, BillingProductsResponse, never>;
   billingCheckout: RouteTypes<never, BillingCheckoutRequest, BillingCheckoutResponse, 400 | 401 | 403 | 410 | 503>;
+  catalogPending: RouteTypes<CatalogPendingQuery, never, CatalogPendingGame[], 503>;
+  catalogRequestStatus: RouteTypes<never, never, CatalogPendingGame, 400 | 404 | 503>;
+  catalogRequest: RouteTypes<never, CatalogRequestBody, CatalogRequestResponse, 400 | 401 | 404 | 429 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -297,4 +320,7 @@ export const apiRoutes = {
   productUpdate: { method: 'GET', path: '/api/product-update' },
   billingProducts: { method: 'GET', path: '/api/billing/products' },
   billingCheckout: { method: 'POST', path: '/api/billing/checkout' },
+  catalogPending: { method: 'GET', path: (query: CatalogPendingQuery) => withQuery('/api/catalog/requests', { q: query.q.trim() }) },
+  catalogRequestStatus: { method: 'GET', path: (id: string) => withQuery('/api/catalog/requests', { id }) },
+  catalogRequest: { method: 'POST', path: '/api/catalog/requests' },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

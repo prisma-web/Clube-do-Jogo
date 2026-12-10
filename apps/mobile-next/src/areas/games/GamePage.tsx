@@ -19,6 +19,7 @@ import { registrosHref } from '@/components/game-menu';
 import { FollowedRegistroRow, GameTiles, RegistroActions, RegistroRow } from '@/components/registros';
 import type { RegistroGame } from '@/components/registro-store';
 import { useGameActions } from '@/components/use-game-actions';
+import { GameAdminActions } from './GameAdminActions';
 import { GameHero, heroHeight, OverMedia } from './GameHero';
 import { CustomGameBadge, GameClubRelations, GameGallery, GameInformation, GameMugshots } from './GameSections';
 import { imagesPath } from './paths';
@@ -126,7 +127,12 @@ export function GamePage({ id }: { id: string }) {
         cover={game.image_url}
         trailer={game.trailer_url}
         leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}
-        trailing={<OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />}
+        trailing={
+          <View className="flex-row gap-2">
+            <OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />
+            <GameAdminActions game={game} />
+          </View>
+        }
       />
       <View className="px-4">
         <View className="-mt-16 flex-row items-end gap-4">

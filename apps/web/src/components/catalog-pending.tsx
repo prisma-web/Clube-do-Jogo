@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { CatalogPendingGame } from "@clube-do-jogo/data";
+import {
+  CATALOG_PENDING_MIN_QUERY,
+  CATALOG_REQUEST_POLL_MS,
+  catalogPendingLabels,
+  catalogRequestMessage,
+  catalogStateMessage,
+} from "@clube-do-jogo/domain";
+import { useApp } from "./app-provider";
 import { Button } from "./ui/button";
 export function CatalogPending({
   query,
@@ -8,9 +17,9 @@ export function CatalogPending({
   query: string;
   onPublished: () => unknown;
 }) {
-  const [items, setItems] = useState<
-    { id: string; title: string; state: string }[]
-  >([]);
+  const { dataClient } = useApp();
+  const requests = dataClient.catalogRequests;
+  const [items, setItems] = useState<CatalogPendingGame[]>([]);
   const [busy, setBusy] = useState("");
   const [requestedIds, setRequestedIds] = useState<Set<string>>(
     () => new Set(),
@@ -23,65 +32,53 @@ export function CatalogPending({
   const [loadedQuery, setLoadedQuery] = useState("");
   useEffect(() => {
     if (!requested || requested.query !== query) return;
-    const abort = new AbortController();
+    let alive = true;
     async function poll() {
       if (document.visibilityState === "hidden") return;
       try {
-        const response = await fetch(
-          `/api/catalog/requests?id=${requested!.id}`,
-          { signal: abort.signal },
-        );
-        if (!response.ok) return;
-        const result = await response.json();
-        if (abort.signal.aborted) return;
+        const result = await requests.status(requested!.id);
+        if (!alive) return;
+        const text = catalogStateMessage(result.state);
+        if (text) setMessage(text);
         if (result.state === "published") {
-          setMessage("Ficha publicada. A busca foi atualizada.");
           setRequested(null);
           setItems((previous) =>
             previous.filter((item) => item.id !== result.id),
           );
           void onPublished();
-        } else if (result.state === "manual_review")
-          setMessage("A ficha está em revisão antes de ser publicada.");
-        else if (["researching", "reviewing"].includes(result.state))
-          setMessage(
-            "Pesquisa e revisão em andamento. Você pode continuar usando o app.",
-          );
+        }
       } catch {
       }
     }
     void poll();
-    const timer = setInterval(() => void poll(), 15000);
+    const timer = setInterval(() => void poll(), CATALOG_REQUEST_POLL_MS);
     return () => {
-      abort.abort();
+      alive = false;
       clearInterval(timer);
     };
-  }, [requested, query, onPublished]);
+  }, [requested, query, onPublished, requests]);
   useEffect(() => {
-    const abort = new AbortController();
-    if (query.length >= 2)
-      void fetch(`/api/catalog/requests?q=${encodeURIComponent(query)}`, {
-        signal: abort.signal,
-      })
-        .then((r) => (r.ok ? r.json() : []))
+    let alive = true;
+    if (query.length >= CATALOG_PENDING_MIN_QUERY)
+      void requests
+        .pending(query)
+        .catch(() => [])
         .then((data) => {
-          if (!abort.signal.aborted) {
+          if (alive) {
             setItems(data);
             setLoadedQuery(query);
           }
-        })
-        .catch(() => {});
-    return () => abort.abort();
-  }, [query]);
-  if (query.length < 2 || loadedQuery !== query || !items.length) return null;
+        });
+    return () => {
+      alive = false;
+    };
+  }, [query, requests]);
+  if (query.length < CATALOG_PENDING_MIN_QUERY || loadedQuery !== query || !items.length) return null;
   return (
     <section className="space-y-2">
       <div className="px-4">
-        <h2 className="text-headline text-label">Ainda em catalogação</h2>
-        <p className="mt-0.5 text-footnote text-label-2">
-          Estes jogos já estão na lista aprovada. Solicitar aumenta a prioridade; a publicação depende de
-          pesquisa e revisão e pode levar algum tempo.
-        </p>
+        <h2 className="text-headline text-label">{catalogPendingLabels.title}</h2>
+        <p className="mt-0.5 text-footnote text-label-2">{catalogPendingLabels.description}</p>
       </div>
       <div className="card overflow-hidden">
         <ul className="divide-y divide-separator">
@@ -96,32 +93,20 @@ export function CatalogPending({
                 onClick={async () => {
                   setBusy(item.id);
                   try {
-                    const r = await fetch("/api/catalog/requests", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ id: item.id }),
-                    });
-                    if (r.ok) {
+                    const outcome = await requests.request(item.id);
+                    if (outcome.ok) {
                       setRequested({ id: item.id, query });
                       setRequestedIds((current) => new Set(current).add(item.id));
                     }
-                    setMessage(
-                      r.ok
-                        ? "Solicitação registrada na fila. Você pode continuar usando o app."
-                        : r.status === 429
-                          ? "Muitas solicitações em pouco tempo. Tente novamente em um minuto."
-                          : r.status === 401 || r.status === 403
-                            ? "Sua sessão expirou. Entre novamente para solicitar."
-                            : "Não foi possível solicitar agora.",
-                    );
+                    setMessage(catalogRequestMessage(outcome));
                   } catch {
-                    setMessage("Sem conexão. Tente novamente.");
+                    setMessage(catalogPendingLabels.offline);
                   } finally {
                     setBusy("");
                   }
                 }}
               >
-                {requestedIds.has(item.id) ? "Solicitado" : "Solicitar"}
+                {requestedIds.has(item.id) ? catalogPendingLabels.requested : catalogPendingLabels.request}
               </Button>
             </li>
           ))}
