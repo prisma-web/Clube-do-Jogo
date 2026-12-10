@@ -45,6 +45,7 @@ export * from './notifications';
 export * from './conversation';
 export * from './diary';
 export * from './notes-sync';
+export * from './notes-journal';
 export * from './explore';
 export * from './follow';
 export * from './log-platform';

@@ -1,8 +1,9 @@
+import { formatDayHeading, formatLocalClock, localDayDistance, localDayKey } from "@clube-do-jogo/domain/dates";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const timeFormat = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const dayMonthFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
 const dayMonthYearFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
 const longDayFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" });
@@ -13,63 +14,40 @@ const monthShortFormat = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 
 const clean = (text: string) => text.replace(/\./g, "");
 
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
+export { formatDayHeading, formatLocalClock as formatClock, localDayDistance as dayDistance, localDayKey as dayKey };
 
-export function dayDistance(date: Date, now = new Date()) {
-  return Math.round((startOfDay(date) - startOfDay(now)) / DAY);
-}
-
-export function formatClock(value: string | Date) {
-  return timeFormat.format(new Date(value));
-}
 
 export function formatRelative(value: string | Date, now = new Date()) {
   const date = new Date(value);
   const elapsed = now.getTime() - date.getTime();
   if (elapsed < MINUTE) return "agora";
   if (elapsed < HOUR) return `há ${Math.floor(elapsed / MINUTE)} min`;
-  const days = dayDistance(date, now);
+  const days = localDayDistance(date, now);
   if (days === 0) return `há ${Math.floor(elapsed / HOUR)} h`;
   if (days === -1) return "ontem";
   if (days > -7) return `há ${-days} dias`;
   return clean((date.getFullYear() === now.getFullYear() ? dayMonthFormat : dayMonthYearFormat).format(date));
 }
 
-export function formatDayHeading(value: string | Date, now = new Date()) {
-  const date = new Date(value);
-  const days = dayDistance(date, now);
-  if (days === 0) return "Hoje";
-  if (days === -1) return "Ontem";
-  if (days === 1) return "Amanhã";
-  return (date.getFullYear() === now.getFullYear() ? longDayFormat : longDayYearFormat).format(date);
-}
-
-export function dayKey(value: string | Date) {
-  const date = new Date(value);
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
 export function formatEventDate(value: string | Date, now = new Date()) {
   const date = new Date(value);
   const day = clean((date.getFullYear() === now.getFullYear() ? dayMonthFormat : dayMonthYearFormat).format(date));
-  return `${clean(weekdayFormat.format(date))}, ${day} · ${formatClock(date)}`;
+  return `${clean(weekdayFormat.format(date))}, ${day} · ${formatLocalClock(date)}`;
 }
 
 export function formatWeekdayTime(value: string | Date) {
   const date = new Date(value);
-  return `${clean(weekdayFormat.format(date))}, ${formatClock(date)}`;
+  return `${clean(weekdayFormat.format(date))}, ${formatLocalClock(date)}`;
 }
 
 export function formatEventDateLong(value: string | Date, now = new Date()) {
   const date = new Date(value);
   const day = (date.getFullYear() === now.getFullYear() ? longDayFormat : longDayYearFormat).format(date);
-  return `${weekdayLongFormat.format(date)}, ${day} às ${formatClock(date)}`;
+  return `${weekdayLongFormat.format(date)}, ${day} às ${formatLocalClock(date)}`;
 }
 
 export function formatEventDistance(value: string | Date, now = new Date()) {
-  const days = dayDistance(new Date(value), now);
+  const days = localDayDistance(new Date(value), now);
   if (days === 0) return "hoje";
   if (days === 1) return "amanhã";
   if (days === -1) return "ontem";

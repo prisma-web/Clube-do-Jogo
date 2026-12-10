@@ -2,18 +2,39 @@ import { View } from 'react-native';
 import { useGame, useGameMugshots } from '@clube-do-jogo/client';
 import { gameGalleryImages } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
-import { go } from '@/lib/nav';
+import { go, goBack } from '@/lib/nav';
 import { EmptyState } from '@/ui/feedback';
 import { ImageViewer } from './ImageViewer';
 import { notesPath } from './paths';
-import { startNoteWith } from './note-start';
+import { focusNoteLater, noteGallery, startNoteWith } from './note-start';
 
-export type ImageSource = 'midia' | 'capa' | 'personagens';
+export type ImageSource = 'midia' | 'capa' | 'personagens' | 'anotacoes';
 
 export function GameImagesPage({ gameId, source, initial }: { gameId: string; source: ImageSource; initial: number }) {
   const { userId } = useApp();
   const game = useGame(gameId).data;
   const mugshots = useGameMugshots(gameId, source === 'personagens').data;
+  if (source === 'anotacoes') {
+    const gallery = noteGallery(gameId);
+    if (!gallery?.images.length) return <EmptyState icon="image-plus" title="Sem imagens" />;
+    return (
+      <ImageViewer
+        images={gallery.images}
+        title={game ? `anotações de ${game.title}` : 'anotações'}
+        initial={initial}
+        labelFor={(i) => gallery.captions[i] ?? 'Imagem da anotação'}
+        action={{
+          label: (i) => gallery.captions[i] ?? '',
+          icon: 'notebook-pen',
+          onSelect: (index) => {
+            const noteId = gallery.noteIds[index];
+            if (noteId) focusNoteLater(gameId, noteId);
+            goBack(notesPath(gameId));
+          },
+        }}
+      />
+    );
+  }
   if (!game) return <View className="flex-1" style={{ backgroundColor: '#000000' }} />;
   if (source === 'capa') {
     const cover = game.image_url && game.image_url !== '/game-placeholder.svg' ? game.image_url : null;

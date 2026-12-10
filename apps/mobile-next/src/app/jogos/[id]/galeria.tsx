@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { GameImagesPage, type ImageSource } from '@/areas/games/GameImagesPage';
 
-const SOURCES: readonly ImageSource[] = ['midia', 'capa', 'personagens'];
+const SOURCES: readonly ImageSource[] = ['midia', 'capa', 'personagens', 'anotacoes'];
 
 export default function GameImagesRoute() {
   const { id, fonte, imagem } = useLocalSearchParams<{ id: string; fonte?: string; imagem?: string }>();

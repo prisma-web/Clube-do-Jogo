@@ -60,6 +60,8 @@ import {
   voteReasonOrder,
   votingTabLabels,
   searchKindLabels,
+  notesJournalLabels,
+  notesSyncLabels,
   trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
@@ -392,4 +394,26 @@ test('pins the search kinds and their fields', () => {
       ['Pessoas', 'Nome da pessoa'],
     ],
   );
+});
+
+test('pins the notes journal and sync copy', () => {
+  assert.deepEqual(
+    [notesJournalLabels.subtitle(), notesJournalLabels.subtitle(1), notesJournalLabels.subtitle(3), notesJournalLabels.emptyTitle('Hades'), notesJournalLabels.emptyTitle(null)],
+    ['só você vê', '1 anotação · só você vê', '3 anotações · só você vê', 'Seu diário de Hades', 'Seu diário deste jogo'],
+  );
+  assert.equal(notesJournalLabels.counter(9500, 10000), '9.500 de 10.000');
+  assert.deepEqual(
+    [notesSyncLabels.failed(0), notesSyncLabels.failed(2), notesSyncLabels.onDevice(1), notesSyncLabels.onDevice(2), notesSyncLabels.review(1), notesSyncLabels.review(4)],
+    ['Falha ao sincronizar', 'Falha ao sincronizar · tentativa 2', '1 anotação neste aparelho', '2 anotações neste aparelho', '1 anotação precisa de revisão', '4 anotações precisam de revisão'],
+  );
+  assert.deepEqual(
+    [notesSyncLabels.rejected('Imagem grande demais.'), notesSyncLabels.discard, notesSyncLabels.sendWithoutImage, notesSyncLabels.keepAsNew, notesSyncLabels.editRemote, notesSyncLabels.savedCopy('ontem, 08:05')],
+    ['Anotação não enviada: Imagem grande demais.', 'Descartar', 'Enviar sem a imagem', 'Manter como nova anotação', 'Editar versão do servidor', 'Cópia salva ontem, 08:05'],
+  );
+  assert.deepEqual(notesSyncLabels.resolutions, {
+    'use-local': 'Manter minha versão',
+    'use-remote': 'Usar versão do servidor',
+    'restore-local': 'Restaurar minha versão',
+    'accept-remote-deletion': 'Aceitar exclusão',
+  });
 });

@@ -829,7 +829,7 @@ const IMAGE_TOO_LARGE_PATTERN = /note_image_too_large/i;
 const IMAGE_QUOTA_PATTERN = /note_image_quota_exceeded/i;
 const BODY_LIMIT_PATTERN = /game_notes_body_check/i;
 const EMPTY_NOTE_PATTERN = /game_notes_check/i;
-export const NOTE_BODY_MAX_LENGTH = 10_000;
+export { NOTE_BODY_MAX_LENGTH } from "@clube-do-jogo/domain";
 
 const WRITE_MESSAGES = {
   rateLimited:

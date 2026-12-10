@@ -135,7 +135,7 @@ function Round({ icon, label, onPress }: { icon: IconName; label: string; onPres
 }
 
 export interface ViewerAction {
-  label: string;
+  label: string | ((index: number) => string);
   icon: IconName;
   onSelect: (index: number) => void;
 }
@@ -148,6 +148,7 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor }: { 
   const [zoomed, setZoomed] = useState(false);
   const [chrome, setChrome] = useState(true);
   const closing = useRef(false);
+  const actionLabel = typeof action?.label === 'function' ? action.label(index) : (action?.label ?? '');
 
   useEffect(() => {
     if (images.length) void Image.prefetch([...images], 'memory-disk');
@@ -179,11 +180,11 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor }: { 
             <View className="size-10" />
           </View>
           {action ? (
-            <View className="absolute inset-x-0 items-center" style={{ bottom: bottom + 20 }}>
-              <Press label={action.label} onPress={() => action.onSelect(index)} className="h-11 flex-row items-center gap-2 rounded-full bg-black/55 px-5">
+            <View className="absolute inset-x-0 items-center px-4" style={{ bottom: bottom + 20 }}>
+              <Press label={actionLabel} onPress={() => action.onSelect(index)} className="h-11 max-w-full flex-row items-center gap-2 rounded-full bg-black/55 px-5">
                 <Icon name={action.icon} size={18} color="#ffffff" />
-                <Text className="text-body font-semibold" style={{ color: '#ffffff' }}>
-                  {action.label}
+                <Text numberOfLines={1} className="shrink text-body font-semibold" style={{ color: '#ffffff' }}>
+                  {actionLabel}
                 </Text>
               </Press>
             </View>
