@@ -17,6 +17,14 @@ export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
   would_not_play: 'Não',
 };
 
+export function voteChoiceAriaLabel(choice: VoteChoice, count?: number, closed = false): string {
+  const label = voteChoiceLabels[choice];
+  const text = count === undefined ? label : `${label}: ${count} ${count === 1 ? 'voto' : 'votos'}`;
+  return closed ? `${text}. Ver quem votou` : text;
+}
+
+export const voteLimitReachedHint = 'Você já usou todos os seus votos “Jogaria” neste ciclo.';
+
 export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
   played_before: 'Já joguei e prefiro não repetir',
   cannot_run: 'Não consigo rodar',

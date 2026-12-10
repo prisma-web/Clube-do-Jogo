@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { relative } from 'node:path';
 import type { ExpoConfig } from 'expo/config';
+import themeFonts from './src/theme/theme-fonts.generated.json';
 
 const variant = process.env.APP_VARIANT ?? 'development';
 const isDistributed = variant === 'preview' || variant === 'production';
@@ -41,21 +41,9 @@ const apkUpdates = variant === 'production' ? { repo: 'prisma-web/Clube-do-Jogo'
 const productUpdatesReleases = variant === 'development' ? process.env.EXPO_PRODUCT_UPDATES_RELEASES_URL : undefined;
 const productUpdates = productUpdatesReleases ? { releases: productUpdatesReleases } : null;
 
-type Family = { family: string; pkg: string; prefix: string; weights: readonly (readonly [number, string])[] };
-
-const FAMILIES: readonly Family[] = [
-  { family: 'Geist', pkg: 'geist', prefix: 'Geist', weights: [[400, '400Regular'], [500, '500Medium'], [600, '600SemiBold'], [700, '700Bold']] },
-  { family: 'Geist Mono', pkg: 'geist-mono', prefix: 'GeistMono', weights: [[400, '400Regular'], [500, '500Medium'], [600, '600SemiBold'], [700, '700Bold']] },
-  { family: 'Nunito', pkg: 'nunito', prefix: 'Nunito', weights: [[400, '400Regular'], [500, '500Medium'], [600, '600SemiBold'], [700, '700Bold'], [800, '800ExtraBold']] },
-  { family: 'Fredoka', pkg: 'fredoka', prefix: 'Fredoka', weights: [[400, '400Regular'], [500, '500Medium'], [600, '600SemiBold'], [700, '700Bold']] },
-];
-
-const fonts = FAMILIES.map(({ family, pkg, prefix, weights }) => ({
+const fonts = Object.values(themeFonts as Record<string, { family: string; files: Record<string, string> }>).map(({ family, files }) => ({
   fontFamily: family,
-  fontDefinitions: weights.map(([weight, name]) => ({
-    weight,
-    path: relative(__dirname, require.resolve(`@expo-google-fonts/${pkg}/${name}/${prefix}_${name}.ttf`)),
-  })),
+  fontDefinitions: Object.entries(files).map(([weight, file]) => ({ weight: Number(weight), path: `./assets/fonts/${file}` })),
 }));
 
 const config: ExpoConfig = {

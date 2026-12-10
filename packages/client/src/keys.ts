@@ -13,4 +13,5 @@ export const keys = {
   visibility: (s: Scope) => ['diary', ...scopeOf(s), 'visibility'] as const,
   favorite: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'favorite', gameId] as const,
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
+  notificationBadges: (s: Scope) => ['notifications', ...scopeOf(s), 'badges'] as const,
 };
