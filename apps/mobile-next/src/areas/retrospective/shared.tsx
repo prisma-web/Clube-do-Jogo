@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { retrospectiveMemberName, retrospectiveShortMonth, type Profile, type RetrospectiveStageTone } from '@clube-do-jogo/domain';
+import { retrospectiveCopy, retrospectiveMemberName, retrospectiveShortMonth, type Profile, type RetrospectiveStageTone } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import { timing } from '@/theme/motion';
@@ -140,7 +140,7 @@ export function GameRowButton({ month, gameId, title, coverUrl, onPress, childre
         {children}
         <Icon name="chevron-right" size={16} color="label-4" />
       </Press>
-      <IconButton icon="info" size="sm" variant="plain" label={`Abrir ${title}`} onPress={() => openGame(gameId)} />
+      <IconButton icon="info" size="sm" variant="plain" label={retrospectiveCopy.openGame(title)} onPress={() => openGame(gameId)} />
     </View>
   );
 }
@@ -150,7 +150,7 @@ export function RoundCover({ src, size, dim }: { src: string | null | undefined;
   const url = imageUrl(src);
   return (
     <View className="overflow-hidden rounded-full bg-fill-3" style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }}>
-      {url && !failed ? <Image source={url} contentFit="cover" onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
+      {url && !failed ? <Image source={url} contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
     </View>
   );
 }

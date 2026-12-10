@@ -33,13 +33,13 @@ export function ClubRetrospective({ slug, year }: { slug: string; year: number }
   const active = club?.slug === slug;
   useEffect(() => {
     if (!ready || isDemo || active || !target) return;
-    selectClub(target.id).catch((error: unknown) => toast({ message: error instanceof Error ? error.message : 'Não foi possível abrir o clube.', tone: 'error' }));
+    selectClub(target.id).catch((error: unknown) => toast({ message: error instanceof Error ? error.message : retrospectiveCopy.openClubFailed, tone: 'error' }));
   }, [ready, isDemo, active, target, selectClub]);
   if (isDemo || active) return <RetrospectivePage year={year} />;
   if (ready && !target) {
     return (
       <Screen title={retrospectiveCopy.title(year)} back="/inicio">
-        <EmptyState icon="users-round" title="Clube não encontrado" message="Você não participa deste clube." action={<Button variant="tinted" size="sm" title="Ver meus clubes" onPress={() => go('/clubes')} />} />
+        <EmptyState icon="users-round" title={retrospectiveCopy.clubNotFoundTitle} message={retrospectiveCopy.clubNotFoundMessage} action={<Button variant="tinted" size="sm" title={retrospectiveCopy.myClubs} onPress={() => go('/clubes')} />} />
       </Screen>
     );
   }

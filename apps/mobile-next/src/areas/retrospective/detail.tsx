@@ -213,8 +213,7 @@ export function PersonalOverview({ data, personal, comparison, scale, onSelectSt
               {outlier.gameTitle}
             </Text>
             <Text className="mt-0.5 text-subhead text-label-2">
-              Nota {formatRating(outlier.myRating, scale)} contra média {formatAverageRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}
-              {formatAverageRating(Math.abs(outlier.delta), scale)})
+              {retrospectiveCopy.outlierDetail(formatRating(outlier.myRating, scale), formatAverageRating(outlier.clubAverage, scale), outlier.delta > 0 ? '+' : '−', formatAverageRating(Math.abs(outlier.delta), scale))}
             </Text>
           </Panel>
         </Press>

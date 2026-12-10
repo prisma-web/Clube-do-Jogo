@@ -1,5 +1,6 @@
 import { DEMO_RETROSPECTIVE_YEAR } from './retrospective-demo';
 import {
+  retrospectiveViewParams,
   formatRetrospectiveCount,
   retrospectiveMemberName,
   type RetrospectiveAvailability,
@@ -16,6 +17,23 @@ export const RETROSPECTIVE_STILL_CLOSE_PERCENT = 85;
 
 export function retrospectiveHref(slug: string | null | undefined, year: number): string {
   return slug ? `/c/${slug}/retrospectiva/${year}` : `/retrospectiva/${year}`;
+}
+
+export interface RetrospectiveShareState {
+  view: RetrospectiveView;
+  month?: string | null;
+  memberId?: string | null;
+  compareId?: string | null;
+}
+
+export function retrospectiveShareHref(slug: string | null | undefined, year: number, state: RetrospectiveShareState): string {
+  const params = new URLSearchParams();
+  if (state.view !== 'club') params.set('modo', retrospectiveViewParams[state.view]);
+  if (state.month) params.set('ciclo', state.month);
+  if (state.memberId) params.set('membro', state.memberId);
+  if (state.compareId) params.set('comparar', state.compareId);
+  const query = params.toString();
+  return `${retrospectiveHref(slug, year)}${query ? `?${query}` : ''}`;
 }
 
 export function parseRetrospectiveYear(value: string | undefined): number {
@@ -55,6 +73,19 @@ export const retrospectiveCopy = {
   help: 'Como funciona',
   copyLink: 'Copiar link',
   linkCopied: 'Link copiado. Só quem participa do clube consegue abrir.',
+  linkUnavailable: 'Não foi possível montar o link da retrospectiva agora.',
+  linkCopyFailed: 'Não foi possível copiar o link. Copie o endereço da barra do navegador.',
+  tryAgain: 'Tentar de novo',
+  clubNotFoundTitle: 'Clube não encontrado',
+  clubNotFoundMessage: 'Você não participa deste clube.',
+  myClubs: 'Ver meus clubes',
+  openClubFailed: 'Não foi possível abrir o clube.',
+  openGame: (title: string) => `Abrir ${title}`,
+  outlierDetail: (mine: string, average: string, sign: string, delta: string) => `Nota ${mine} contra média ${average} do clube (${sign}${delta})`,
+  passportTitle: (year: number) => `Retrospectiva ${year}`,
+  passportSummaryCopied: 'Resumo copiado',
+  passportImageFailed: 'Não foi possível gerar a imagem do cartão.',
+  passportDownload: 'Baixar imagem',
   yearLabel: 'Ano',
   partialYear: 'Ano em andamento · ',
   availableUntil: (availability: Pick<RetrospectiveAvailability, 'endsLabel'>) => `Disponível até ${availability.endsLabel}`,
