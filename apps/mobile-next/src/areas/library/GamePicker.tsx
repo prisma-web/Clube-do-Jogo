@@ -42,16 +42,18 @@ function Rows({ games, taken, onToggle }: { games: readonly DiaryGame[]; taken: 
 
 function RowsSkeleton() {
   return (
-    <View accessibilityLabel="Buscando jogos" className="overflow-hidden rounded-card bg-surface-card">
-      {[0, 1, 2, 3].map((index) => (
-        <View key={index} className="min-h-[67px] flex-row items-center gap-3 px-4 py-1.5">
-          <Skeleton className="aspect-[3/4] w-10 rounded-[8px]" />
-          <View className="flex-1 gap-2">
-            <Skeleton className="h-4 w-3/5" />
-            <Skeleton className="h-3 w-1/4" />
+    <View accessibilityLabel="Buscando jogos">
+      <Card>
+        {[0, 1, 2, 3].map((index) => (
+          <View key={index} className="min-h-[67px] flex-row items-center gap-3 px-4 py-1.5">
+            <Skeleton className="aspect-[3/4] w-10 rounded-[8px]" />
+            <View className="flex-1 gap-2">
+              <Skeleton className="h-4 w-3/5" />
+              <Skeleton className="h-3 w-1/4" />
+            </View>
           </View>
-        </View>
-      ))}
+        ))}
+      </Card>
     </View>
   );
 }

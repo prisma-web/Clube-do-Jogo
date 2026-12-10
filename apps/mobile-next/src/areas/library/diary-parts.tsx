@@ -82,7 +82,7 @@ export function DiarySkeleton() {
       {[4, 3].map((rows, group) => (
         <View key={group}>
           <Skeleton className="mb-2 ml-4 h-4 w-32" />
-          <View className="overflow-hidden rounded-card bg-surface-card">
+          <Card>
             {Array.from({ length: rows }, (_, index) => (
               <View key={index} className="min-h-[4.25rem] flex-row items-center gap-3 px-4 py-2">
                 <Skeleton className="size-9" />
@@ -93,22 +93,7 @@ export function DiarySkeleton() {
                 </View>
               </View>
             ))}
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-export function Counts({ items }: { items: readonly { value: number | string; label: string }[] }) {
-  const shown = items.filter((item) => item.value !== 0);
-  if (!shown.length) return null;
-  return (
-    <View className="flex-row flex-wrap gap-x-5 gap-y-1">
-      {shown.map((item) => (
-        <View key={item.label}>
-          <Text className="tabular text-headline">{item.value}</Text>
-          <Text className="text-caption text-label-2">{item.label}</Text>
+          </Card>
         </View>
       ))}
     </View>

@@ -10,7 +10,7 @@ import { Button } from '@/ui/button';
 import { Segmented, Switch } from '@/ui/controls';
 import { Skeleton } from '@/ui/feedback';
 import { TextArea, TextField } from '@/ui/fields';
-import { ListRow, ListSection } from '@/ui/list';
+import { Card, ListRow, ListSection } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
 
@@ -51,7 +51,8 @@ export function CoverStrip({ covers }: { covers: readonly DiaryGame[] }) {
 
 export function ListCard({ list, owner }: { list: ListSummary; owner?: string | null }) {
   return (
-    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list.id))} className="rounded-card bg-surface-card p-3">
+    <Press feedback="scale" label={list.title} onPress={() => go(listPath(list.id))}>
+      <Card className="p-3">
       <CoverStrip covers={list.covers} />
       <Text numberOfLines={1} className="mt-3 text-headline">
         {list.title}
@@ -66,14 +67,15 @@ export function ListCard({ list, owner }: { list: ListSummary; owner?: string | 
         {list.ranked ? <RankedTag /> : null}
         <VisibilityTag visibility={list.visibility} />
       </View>
+      </Card>
     </Press>
   );
 }
 
 export function ListCardSkeleton() {
   return (
-    <View accessibilityElementsHidden className="rounded-card bg-surface-card p-3">
-      <View className="flex-row">
+    <Card className="p-3">
+      <View accessibilityElementsHidden className="flex-row">
         {[0, 1, 2, 3, 4].map((index) => (
           <View key={index} style={{ width: '22%', marginLeft: index > 0 ? '-2.5%' : 0 }}>
             <Skeleton className="aspect-[3/4] w-full rounded-[8px]" />
@@ -82,7 +84,7 @@ export function ListCardSkeleton() {
       </View>
       <Skeleton className="mt-3 h-[1.375rem] w-3/5" />
       <Skeleton className="mt-1 h-4 w-2/5" />
-    </View>
+    </Card>
   );
 }
 

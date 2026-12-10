@@ -34,7 +34,7 @@ function ListSkeleton() {
         <Skeleton className="h-5 w-4/5" />
       </View>
       <Skeleton className="h-11 w-56 rounded-button" />
-      <View className="overflow-hidden rounded-card bg-surface-card">
+      <Card>
         {[0, 1, 2, 3, 4].map((index) => (
           <View key={index} className="min-h-[5.25rem] flex-row items-center gap-3 px-4 py-2.5">
             <Skeleton className="aspect-[3/4] w-12 rounded-[8px]" />
@@ -44,7 +44,7 @@ function ListSkeleton() {
             </View>
           </View>
         ))}
-      </View>
+      </Card>
     </View>
   );
 }

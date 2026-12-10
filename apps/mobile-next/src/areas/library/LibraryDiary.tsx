@@ -9,13 +9,14 @@ import { useGameActions } from '@/components/use-game-actions';
 import { go } from '@/lib/nav';
 import { useColor, useRadius } from '@/theme';
 import { openRegistroPick } from '@/shell/registro-pick';
+import { Counts } from '@/ui/badges';
 import { Icon } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { ScreenList } from '@/ui/screen';
-import { Counts, DiaryRow, DiarySkeleton, MonthHeader } from './diary-parts';
+import { DiaryRow, DiarySkeleton, MonthHeader } from './diary-parts';
 
 type Item = { kind: 'summary' } | { kind: 'state' } | { kind: 'month'; key: string; label: string; total: number; first: boolean } | { kind: 'row'; entry: DiaryEntry; first: boolean; last: boolean } | { kind: 'more' };
 

@@ -12,6 +12,7 @@ import { openRegistroPick } from '@/shell/registro-pick';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
+import { Card } from '@/ui/list';
 import { Screen } from '@/ui/screen';
 import { DiaryRows } from './diary-parts';
 import { ListEditorSheet } from './list-parts';
@@ -25,14 +26,16 @@ const HOME_SHELVES: ReadonlyArray<{ status: GameStatus; title: string }> = [
 
 function Tile({ href, label, count, icon }: { href: string; label: string; count: number | undefined; icon: IconName }) {
   return (
-    <Press feedback="scale" label={count === undefined ? label : `${label}, ${count}`} onPress={() => go(href)} className="min-h-[4.25rem] flex-1 gap-1.5 rounded-card bg-surface-card px-3.5 py-2.5">
-      <Icon name={icon} size={24} color="accent-text" />
-      <View className="min-w-0">
-        <Text numberOfLines={1} className="text-headline">
-          {label}
-        </Text>
-        <Text className="tabular h-[1.125rem] text-footnote text-label-2">{count?.toLocaleString('pt-BR') ?? ''}</Text>
-      </View>
+    <Press feedback="scale" label={count === undefined ? label : `${label}, ${count}`} onPress={() => go(href)} className="flex-1">
+      <Card className="min-h-[4.25rem] gap-1.5 px-3.5 py-2.5">
+        <Icon name={icon} size={24} color="accent-text" />
+        <View className="min-w-0">
+          <Text numberOfLines={1} className="text-headline">
+            {label}
+          </Text>
+          <Text className="tabular h-[1.125rem] text-footnote text-label-2">{count?.toLocaleString('pt-BR') ?? ''}</Text>
+        </View>
+      </Card>
     </Press>
   );
 }

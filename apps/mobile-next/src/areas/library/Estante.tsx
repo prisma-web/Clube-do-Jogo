@@ -7,7 +7,7 @@ import { GameCollection, GameDisplayMenu, type GameEntry } from '@/components/Ga
 import { toRegistroGame } from '@/components/registro-store';
 import { Icon, Text, type IconName } from '@/ui/base';
 import { EmptyState, Skeleton } from '@/ui/feedback';
-import { ListTitle, SectionHeader } from '@/ui/list';
+import { Card, ListTitle, SectionHeader } from '@/ui/list';
 import { Poster } from '@/ui/media';
 
 const badgeTone: Readonly<Record<ClubBadgeKind, string>> = { finish_streak: 'bg-sys-green', first_finisher: 'bg-sys-yellow', comment_of_month: 'bg-sys-blue' };
@@ -15,8 +15,9 @@ const badgeIcon: Readonly<Record<ClubBadgeKind, IconName>> = { finish_streak: 'f
 
 function BadgeCard({ badge }: { badge: ClubBadge }) {
   return (
-    <View accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`} className="min-w-0 flex-row items-center gap-4 rounded-card bg-surface-card p-3">
-      <View className="shrink-0">
+    <View accessible accessibilityLabel={`${clubBadgeTitle(badge)}, ${badge.game.title}. ${clubBadgeDescription(badge)}`}>
+      <Card className="min-w-0 flex-row items-center gap-4 p-3">
+        <View className="shrink-0">
         <Poster src={badge.game.image_url} title={badge.game.title} thumb width={42} />
         <View className={`absolute -bottom-1.5 -right-2.5 size-7 items-center justify-center rounded-full ${badgeTone[badge.kind]}`}>
           <Icon name={badgeIcon[badge.kind]} size={16} color="#ffffff" fill />
@@ -31,6 +32,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
         </Text>
         <Text className="text-footnote text-label-3">{formatMonth(badge.month)}</Text>
       </View>
+      </Card>
     </View>
   );
 }
@@ -52,7 +54,9 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
           ))}
         </View>
       ) : (
-        <Text className="rounded-card bg-surface-card px-4 py-5 text-center text-subhead text-label-2">{clubBadgesEmptyLabel}</Text>
+        <Card className="px-4 py-5">
+          <Text className="text-center text-subhead text-label-2">{clubBadgesEmptyLabel}</Text>
+        </Card>
       )}
     </View>
   );
