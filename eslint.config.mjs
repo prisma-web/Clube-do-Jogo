@@ -99,30 +99,50 @@ const boundaryConfigs = [
   ...perDepth("packages/data", (depth) => dataImports(depth)),
   ...perDepth("packages/data", (depth) => dataImports(depth, { tests: true }), "*.test.ts"),
 
-  ...perDepth("apps/mobile", (depth) => [
+  ...["apps/mobile", "apps/mobile-next"].flatMap((app) => [
+    ...perDepth(app, (depth) => [
+      {
+        regex: escapesRoot(depth, "web/"),
+        message: `${app} must not import apps/web. Move shared code to packages/domain, packages/data or packages/client and import it by name.`,
+      },
+      {
+        regex: escapesRoot(depth + 1, "packages/"),
+        message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data, @clube-do-jogo/client), not by path.",
+      },
+      ...(app === "apps/mobile-next"
+        ? [{ regex: escapesRoot(depth, "mobile/"), message: "apps/mobile-next must not import the old app. Copy what it needs or move it to a package." }]
+        : []),
+    ]),
     {
-      regex: escapesRoot(depth, "web/"),
-      message: "apps/mobile must not import apps/web. Move shared code to packages/domain or packages/data and import it by name.",
+      files: [`${app}/**/*.${SOURCE_EXT}`],
+      ignores: TABLE_ACCESS_PREDATING_RULE,
+      rules: {
+        "no-restricted-syntax": ["error", {
+          selector: TABLE_ACCESS_SELECTOR,
+          message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
+        }],
+      },
     },
+  ]),
+  ...perDepth("packages/client", (depth) => [
     {
-      regex: escapesRoot(depth + 1, "packages/"),
-      message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data), not by path.",
+      regex: escapesRoot(depth),
+      message: "packages/client must not import outside itself by path. Import @clube-do-jogo/domain and @clube-do-jogo/data by name.",
     },
   ]),
   {
-    files: [`apps/mobile/**/*.${SOURCE_EXT}`],
-    ignores: TABLE_ACCESS_PREDATING_RULE,
+    files: [`packages/client/**/*.${SOURCE_EXT}`],
     rules: {
       "no-restricted-syntax": ["error", {
         selector: TABLE_ACCESS_SELECTOR,
-        message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
+        message: "No table access in packages/client. Add or use a DataClient method in packages/data/src/client.ts.",
       }],
     },
   },
 
   ...perDepth("apps/web/src", (depth) => [
     { regex: escapesRoot(depth + 2, "apps/"), message: webImportsApps },
-    { regex: escapesRoot(depth + 1, "mobile/"), message: webImportsApps },
+    { regex: escapesRoot(depth + 1, "mobile(-next)?/"), message: webImportsApps },
     { regex: "^@clube-do-jogo/mobile(/|$)", message: webImportsApps },
     {
       regex: "^next/navigation$",
@@ -215,7 +235,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["apps/mobile/**/*.tsx"],
+    files: ["apps/mobile/**/*.tsx", "apps/mobile-next/**/*.tsx"],
     rules: {
       "jsx-a11y/alt-text": "off",
     },
@@ -227,7 +247,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["apps/mobile/metro.config.js"],
+    files: ["apps/mobile/metro.config.js", "apps/mobile-next/metro.config.js", "apps/mobile-next/src/ui/icons.gen.ts"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },
@@ -255,6 +275,12 @@ const eslintConfig = defineConfig([
     "apps/mobile/dist/**",
     "apps/mobile/android/**",
     "apps/mobile/ios/**",
+    "apps/mobile-next/expo-env.d.ts",
+    "apps/mobile-next/src/uniwind-types.d.ts",
+    "apps/mobile-next/.expo/**",
+    "apps/mobile-next/dist/**",
+    "apps/mobile-next/android/**",
+    "apps/mobile-next/ios/**",
   ]),
 ]);
 

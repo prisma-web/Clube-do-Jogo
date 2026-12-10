@@ -75,6 +75,22 @@ reason here, and remove the one it replaces.
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
+| Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
+| Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
+| Tab bar | Drawn once at the root, shown where the web shows it (`showsPhoneTabBar` in `packages/domain/src/sections.ts`) | The web keeps the bar on game, list and profile pages too | Router tab bar (hidden on every pushed page) |
+| Theme | Device preference in MMKV (`clube-do-jogo:theme`), a profile page paints its owner's theme while open; set before first paint | Same rule as the web; no account or club theme exists there | Theme stored on the account |
+| Shared hooks | `packages/client`: session context, query keys, game, registro, favorite and reward hooks | Web-shaped logic without React Native; the web can adopt it | Copies inside each app |
+| Dev data | No `EXPO_PUBLIC_SUPABASE_*` in a dev build → demo mode | A dev build never reaches production data | Dev builds pointed at production |
+
+## Uniwind spike (December 2026)
+
+- Per-theme colours, radii and font families through `@variant <theme>` work, and `Uniwind.setTheme` from MMKV at
+  module load paints the stored theme in the first frame.
+- Uniwind always registers `light` and `dark` and logs an error unless they declare the same variables as the other
+  themes: the theme CSS defines both (aliases of a dark and a light theme). It is a log, not a failure.
+- A gradient kept in a CSS variable comes back without its `linear-gradient(` wrapper: `useGradient` re-wraps it and
+  applies it with `experimental_backgroundImage`. Radial gradients are dropped: draw them with `react-native-svg`.
+- An arbitrary `calc()` radius class is unreliable: read the token with `useRadius()` and compute in style.
 
 ## Pitfalls already paid (Simple Life, same SDK)
 
@@ -89,5 +105,11 @@ reason here, and remove the one it replaces.
 - A rounded `View` whose background appears and disappears needs `collapsable={false}`.
 - Never edit the generated `android/` or `ios/` folders; native changes go through config plugins. A leftover
   `android/` from a release build turns the next dev build into a production one: prebuild again.
+- Gesture Handler 3: gestures are hooks (`usePanGesture`, `useTapGesture`, `useCompetingGestures`); the `Touchable`
+  switch is `disabled`, not `enabled`. Reanimated 4 timing configs are objects (`{ duration, easing }`).
+- RN 0.88 refs are `useRef<ComponentRef<typeof View>>`. The compiler lint refuses `ref.current = …` while rendering and
+  `.ref` read from an object returned by a hook: write refs in `useLayoutEffect`, destructure hook results.
+- `expo export` of both platforms at once runs out of memory beside other builds: export one platform at a time with
+  `--max-workers 2`.
 - Behaviour that depends on the phone maker (audio, system settings) is checked on the real phone; the emulator runs
   stock Android and hides it.

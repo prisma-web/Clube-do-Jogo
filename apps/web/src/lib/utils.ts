@@ -63,12 +63,5 @@ export function youtubeEmbedUrl(url?: string | null) {
   }
 }
 
-export function initials(name?: string | null) {
-  return (name || "Membro")
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-}
+export { initials } from "@clube-do-jogo/domain";
 
