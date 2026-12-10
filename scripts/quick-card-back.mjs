@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { quickCardBackArtSvg, quickCardBackMarkSvg } from '../packages/domain/src/quick-card-back.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const out = join(root, 'apps/mobile-next/assets/cards');
+const out = join(root, 'apps/mobile/assets/cards');
 const WIDTH = 945;
 const HEIGHT = Math.round((WIDTH * 880) / 630);
 const MARK = Math.round(WIDTH * 0.56);

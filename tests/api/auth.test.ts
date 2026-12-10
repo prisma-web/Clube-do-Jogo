@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AuthCallbackClient } from '../../apps/mobile/src/platform/auth';
 
 const publicEnvironment = [
   'EXPO_PUBLIC_SUPABASE_URL',
@@ -21,13 +20,12 @@ delete process.env.EXPO_PUBLIC_RANKING_FORMULA;
 
 const modulesPromise = (async () => {
   try {
-    const [authModule, apiModule, configModule, storageModule] = await Promise.all([
-      import('../../apps/mobile/src/platform/auth'),
+    const [apiModule, configModule, storageModule] = await Promise.all([
       import('../../apps/mobile/src/platform/api'),
       import('../../apps/mobile/src/platform/config'),
       import('../../apps/mobile/src/platform/storage'),
     ]);
-    return { authModule, apiModule, configModule, storageModule };
+    return { apiModule, configModule, storageModule };
   } finally {
     for (const key of publicEnvironment) {
       const value = savedEnvironment.get(key);
@@ -37,29 +35,6 @@ const modulesPromise = (async () => {
   }
 })();
 
-function callbackClient(exchangeCodeForSession: (code: string) => Promise<{ error: Error | null }>): AuthCallbackClient {
-  return {
-    auth: {
-      exchangeCodeForSession: async code => {
-        const result = await exchangeCodeForSession(code);
-        const user = result.error ? null : { id: 'callback-user' };
-        return { data: { session: user ? { user } : null, user, redirectType: null }, error: result.error };
-      },
-    },
-  } as unknown as AuthCallbackClient;
-}
-
-function callbackSessionClient(userId: string): AuthCallbackClient {
-  return {
-    auth: {
-      exchangeCodeForSession: async () => ({
-        data: { session: { user: { id: userId } }, user: { id: userId }, redirectType: null },
-        error: null,
-      }),
-    },
-  } as unknown as AuthCallbackClient;
-}
-
 function sessionClient(session: { access_token: string } | null, error: Error | null = null): SupabaseClient {
   return {
     auth: {
@@ -67,94 +42,6 @@ function sessionClient(session: { access_token: string } | null, error: Error | 
     },
   } as unknown as SupabaseClient;
 }
-
-afterEach(() => {
-  return modulesPromise.then(({ authModule }) => authModule.resetAuthCallbacksForTests());
-});
-
-test('callback PKCE troca uma vez e compartilha a promessa concorrente', async () => {
-  const { authModule } = await modulesPromise;
-  let calls = 0;
-  let release!: (value: { error: null }) => void;
-  const exchange = new Promise<{ error: null }>(resolve => {
-    release = resolve;
-  });
-  const client = callbackClient(async code => {
-    calls += 1;
-    assert.equal(code, 'concurrent-code');
-    return exchange;
-  });
-  const url = 'clubedojogo://auth/callback?code=concurrent-code';
-
-  const first = authModule.completeAuthCallback(url, client);
-  const second = authModule.completeAuthCallback(url, client);
-  assert.equal(calls, 1);
-  release({ error: null });
-  assert.deepEqual(await Promise.all([first, second]), [
-    { userId: 'callback-user' },
-    { userId: 'callback-user' },
-  ]);
-
-  assert.deepEqual(await authModule.completeAuthCallback(url, client), { userId: 'callback-user' });
-  assert.equal(calls, 1);
-});
-
-test('callback PKCE devolve a identidade confirmada para sessão warm', async () => {
-  const { authModule } = await modulesPromise;
-
-  const result = await authModule.completeAuthCallback(
-    'clubedojogo://auth/callback?code=warm-session-code',
-    callbackSessionClient('warm-user'),
-  );
-
-  assert.deepEqual(result, { userId: 'warm-user' });
-});
-
-test('callback PKCE permite nova tentativa depois de erro de troca', async () => {
-  const { authModule } = await modulesPromise;
-  let calls = 0;
-  const client = callbackClient(async () => {
-    calls += 1;
-    return { error: new Error('code verifier expired') };
-  });
-  const url = 'clubedojogo://auth/callback?code=expired-code';
-
-  await assert.rejects(authModule.completeAuthCallback(url, client), /link de autenticação expirou/);
-  await assert.rejects(authModule.completeAuthCallback(url, client), /link de autenticação expirou/);
-  assert.equal(calls, 2);
-});
-
-test('callback rejeita links inválidos, com erro ou sem código', async () => {
-  const { authModule } = await modulesPromise;
-  const client = callbackClient(async () => ({ error: null }));
-
-  await assert.rejects(authModule.completeAuthCallback('not a url', client), /link de autenticação é inválido/);
-  await assert.rejects(
-    authModule.completeAuthCallback('clubedojogo://auth/callback?error=access_denied', client),
-    /access_denied/,
-  );
-  await assert.rejects(
-    authModule.completeAuthCallback('clubedojogo://auth/callback?state=missing-code', client),
-    /não contém um código/,
-  );
-});
-
-test('callback rejeita troca sem sessão confirmada', async () => {
-  const { authModule } = await modulesPromise;
-  const client = {
-    auth: {
-      exchangeCodeForSession: async () => ({
-        data: { session: null, user: null, redirectType: null },
-        error: null,
-      }),
-    },
-  } as unknown as AuthCallbackClient;
-
-  await assert.rejects(
-    authModule.completeAuthCallback('clubedojogo://auth/callback?code=missing-session', client),
-    /não foi possível confirmar sua sessão/,
-  );
-});
 
 test('storage preserva payload acima de 8KB e propaga falha de espaço', async () => {
   const { storageModule } = await modulesPromise;
@@ -187,12 +74,23 @@ test('storage preserva payload acima de 8KB e propaga falha de espaço', async (
   await assert.rejects(failingStorage.setItem('supabase-session', payload), quotaError);
 });
 
-test('configuração pública aceita URL Supabase e expõe callback/API sem credencial privada', () => {
+test('build de release aceita URL Supabase e expõe callback/API sem credencial privada', () => {
   return modulesPromise.then(({ configModule }) => {
-    assert.deepEqual(configModule.getSupabaseConfig(), {
-      url: 'https://supabase.example.test',
-      publishableKey: 'publishable-test-key',
-    });
+    Object.assign(globalThis, { __DEV__: false });
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://supabase.example.test/';
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'publishable-test-key';
+    try {
+      assert.deepEqual(configModule.getSupabaseConfig(), {
+        url: 'https://supabase.example.test',
+        publishableKey: 'publishable-test-key',
+      });
+    } finally {
+      for (const key of ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'] as const) {
+        const value = savedEnvironment.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
     assert.equal(configModule.getApiBaseUrl(), 'https://api.example.test');
     assert.equal(configModule.getRankingFormula(), 'preference');
     assert.equal(configModule.AUTH_CALLBACK_URL, 'clubedojogo://auth/callback');

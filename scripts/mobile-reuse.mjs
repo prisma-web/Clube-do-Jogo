@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const clients = { web: ['src'], mobile: ['apps/mobile/src', 'apps/mobile/app'] };
+const clients = { web: ['apps/web/src'], mobile: ['apps/mobile/src'] };
 const packages = ['@clube-do-jogo/domain', '@clube-do-jogo/data'];
 const result = Object.fromEntries(packages.map(name => [name, { web: [], mobile: [] }]));
 

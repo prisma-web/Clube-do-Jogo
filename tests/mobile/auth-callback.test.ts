@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { callbackStep, signedOutTarget } from '../../apps/mobile-next/src/areas/auth/callback';
-import { authCallbackPath, beginAuthSession, captureAuthRedirect, endAuthSession } from '../../apps/mobile-next/src/areas/auth/auth-session';
-import { firstParam } from '../../apps/mobile-next/src/areas/auth/params';
+import { callbackStep, signedOutTarget } from '../../apps/mobile/src/areas/auth/callback';
+import { authCallbackPath, beginAuthSession, captureAuthRedirect, endAuthSession } from '../../apps/mobile/src/areas/auth/auth-session';
+import { firstParam } from '../../apps/mobile/src/areas/auth/params';
 
 const site = 'https://club.example';
 

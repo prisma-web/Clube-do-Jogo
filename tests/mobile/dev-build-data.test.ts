@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { devBuildMayUse, getSupabaseConfig, isLocalHost } from '../../apps/mobile-next/src/platform/config';
+import { devBuildMayUse, getSupabaseConfig, isLocalHost } from '../../apps/mobile/src/platform/config';
 
 test('a dev build only talks to a Supabase stack on this machine or the local network', () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]', '10.0.2.2', '192.168.1.20', '172.20.0.5', 'ppm-pc.taild9a8d4.ts.net', 'mac.local'])

@@ -7,7 +7,7 @@ import { themes } from '../../packages/domain/src/themes';
 import { renderShapes, renderUniwindCss, renderWebCss } from '../../scripts/themes/generate.mjs';
 import { parsePaint, resolveValue, resolvedColor } from '../../scripts/themes/tokens.mjs';
 
-const fontsDir = new URL('../../apps/mobile-next/assets/fonts/', import.meta.url);
+const fontsDir = new URL('../../apps/mobile/assets/fonts/', import.meta.url);
 
 test('o app recebe o arquivo e a licença de cada peso de cada família', () => {
   for (const [key, font] of Object.entries(themeFontFamilies) as [ThemeFontKey, (typeof themeFontFamilies)[ThemeFontKey]][]) {

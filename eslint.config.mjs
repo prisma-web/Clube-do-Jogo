@@ -90,7 +90,6 @@ const TABLE_ACCESS_PREDATING_RULE = [
   "apps/web/src/components/progress-list.tsx",
   "apps/web/src/components/purchase-history.tsx",
   "apps/web/src/components/quick-voting-deck.tsx",
-  "apps/mobile/src/state/diary-data.ts",
 ];
 
 const webImportsApps = "The web must not import apps/. Move shared code to packages/domain or packages/data.";
@@ -101,7 +100,7 @@ const boundaryConfigs = [
   ...perDepth("packages/data", (depth) => dataImports(depth)),
   ...perDepth("packages/data", (depth) => dataImports(depth, { tests: true }), "*.test.ts"),
 
-  ...["apps/mobile", "apps/mobile-next"].flatMap((app) => [
+  ...["apps/mobile"].flatMap((app) => [
     ...perDepth(app, (depth) => [
       {
         regex: escapesRoot(depth, "web/"),
@@ -111,9 +110,6 @@ const boundaryConfigs = [
         regex: escapesRoot(depth + 1, "packages/"),
         message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data, @clube-do-jogo/client), not by path.",
       },
-      ...(app === "apps/mobile-next"
-        ? [{ regex: escapesRoot(depth, "mobile/"), message: "apps/mobile-next must not import the old app. Copy what it needs or move it to a package." }]
-        : []),
     ]),
     {
       files: [`${app}/**/*.${SOURCE_EXT}`],
@@ -147,7 +143,7 @@ const boundaryConfigs = [
 
   ...perDepth("apps/web/src", (depth) => [
     { regex: escapesRoot(depth + 2, "apps/"), message: webImportsApps },
-    { regex: escapesRoot(depth + 1, "mobile(-next)?/"), message: webImportsApps },
+    { regex: escapesRoot(depth + 1, "mobile/"), message: webImportsApps },
     { regex: "^@clube-do-jogo/mobile(/|$)", message: webImportsApps },
     {
       regex: "^next/navigation$",
@@ -240,7 +236,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["apps/mobile/**/*.tsx", "apps/mobile-next/**/*.tsx"],
+    files: ["apps/mobile/**/*.tsx"],
     rules: {
       "jsx-a11y/alt-text": "off",
     },
@@ -252,7 +248,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["apps/mobile/metro.config.js", "apps/mobile-next/metro.config.js", "apps/mobile-next/src/ui/icons.gen.ts"],
+    files: ["apps/mobile/metro.config.js", "apps/mobile/src/ui/icons.gen.ts"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },
@@ -280,12 +276,7 @@ const eslintConfig = defineConfig([
     "apps/mobile/dist/**",
     "apps/mobile/android/**",
     "apps/mobile/ios/**",
-    "apps/mobile-next/expo-env.d.ts",
-    "apps/mobile-next/src/uniwind-types.d.ts",
-    "apps/mobile-next/.expo/**",
-    "apps/mobile-next/dist/**",
-    "apps/mobile-next/android/**",
-    "apps/mobile-next/ios/**",
+    "apps/mobile/src/uniwind-types.d.ts",
   ]),
 ]);
 

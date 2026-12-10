@@ -23,11 +23,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 export const outputs = {
   web: "apps/web/src/styles/themes.generated.css",
-  uniwind: "apps/mobile-next/src/theme/themes.generated.css",
-  shapes: "apps/mobile-next/src/theme/theme-shapes.generated.ts",
-  ids: "apps/mobile-next/src/theme/theme-ids.generated.json",
-  fonts: "apps/mobile-next/src/theme/theme-fonts.generated.json",
-  patterns: "apps/mobile-next/src/theme/theme-patterns.generated.ts",
+  uniwind: "apps/mobile/src/theme/themes.generated.css",
+  shapes: "apps/mobile/src/theme/theme-shapes.generated.ts",
+  ids: "apps/mobile/src/theme/theme-ids.generated.json",
+  fonts: "apps/mobile/src/theme/theme-fonts.generated.json",
+  patterns: "apps/mobile/src/theme/theme-patterns.generated.ts",
 };
 
 const patternSource = (image) => `apps/web/public/patterns/${image}.svg`;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomFillSync } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { installWebCrypto, type NativeCrypto } from '../../apps/mobile-next/src/platform/web-crypto';
+import { installWebCrypto, type NativeCrypto } from '../../apps/mobile/src/platform/web-crypto';
 
 const nodeCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
 

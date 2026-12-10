@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import type { ClubMembership } from '@clube-do-jogo/data';
 import { CLUB_OPEN_FAILED } from '@clube-do-jogo/domain';
-import { clubScopeTarget, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile-next/src/state/club-session';
+import { clubScopeTarget, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile/src/state/club-session';
 
 const membership = (id: string, slug: string, role: ClubMembership['role'] = 'member'): ClubMembership => ({ id, name: `Clube ${slug}`, slug, role, joinedAt: '2026-01-01' });
 const alpha = membership('club-a', 'alfa', 'owner');
@@ -65,7 +65,7 @@ function sources(dir: string): string[] {
 }
 
 test('only explicit actions change the active club: no screen selects its own club when it mounts', () => {
-  const src = join(import.meta.dirname, '../../apps/mobile-next/src');
+  const src = join(import.meta.dirname, '../../apps/mobile/src');
   const callers = sources(src)
     .filter((path) => /\bselectClub\(/.test(readFileSync(path, 'utf8')))
     .map((path) => relative(src, path))

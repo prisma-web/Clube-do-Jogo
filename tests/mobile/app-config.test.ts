@@ -19,12 +19,14 @@ function readConfig(variables: Record<string, string> = {}) {
   });
 }
 
-test('build local mantém identidade de desenvolvimento e usa somente o bundle embarcado', () => {
+test('build local tem identidade própria, para instalar ao lado do app de produção, e usa somente o bundle embarcado', () => {
   const result = readConfig();
   assert.equal(result.status, 0, result.stderr);
   const config = JSON.parse(result.stdout);
-  assert.equal(config.android.package, 'com.clubedojogo.mobile.dev');
-  assert.equal(config.ios.bundleIdentifier, 'com.clubedojogo.mobile.dev');
+  assert.equal(config.android.package, 'com.clubedojogo.mobile.next');
+  assert.equal(config.ios.bundleIdentifier, 'com.clubedojogo.mobile.next');
+  assert.equal(config.name, 'Clube do Jogo Next');
+  assert.equal(config.scheme, 'clubedojogo-next');
   assert.equal(config.updates.enabled, false);
   assert.equal(config.updates.url, undefined);
   assert.deepEqual(config.runtimeVersion, { policy: 'fingerprint' });
@@ -59,6 +61,8 @@ test('preview e produção geram configuração sem projeto EAS e usam somente o
     const config = JSON.parse(result.stdout);
     assert.equal(config.android.package, `com.example.club.${variant}`);
     assert.equal(config.ios.bundleIdentifier, `com.example.club.${variant}`);
+    assert.equal(config.name, 'Clube do Jogo');
+    assert.equal(config.scheme, 'clubedojogo');
     assert.equal(config.updates.enabled, false);
     assert.equal(config.updates.url, undefined);
     assert.equal(config.extra?.eas, undefined);
@@ -69,7 +73,7 @@ test('configuração EAS herdada não altera variante nem adiciona serviços rem
   const result = readConfig({ EAS_BUILD_PROFILE: 'production', EXPO_EAS_PROJECT_ID: 'unused' });
   assert.equal(result.status, 0, result.stderr);
   const config = JSON.parse(result.stdout);
-  assert.equal(config.android.package, 'com.clubedojogo.mobile.dev');
+  assert.equal(config.android.package, 'com.clubedojogo.mobile.next');
   assert.equal(config.updates.enabled, false);
   assert.equal(config.updates.url, undefined);
   assert.equal(config.extra?.eas, undefined);
