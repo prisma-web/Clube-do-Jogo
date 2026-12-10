@@ -2,8 +2,8 @@ import { View } from 'react-native';
 import { useOwnPrivacy } from '@clube-do-jogo/client';
 import { DEFAULT_ACCOUNT_PREFERENCES } from '@clube-do-jogo/data';
 import { audienceCode, PROFILE_AUDIENCES, previewAudience, previewLibraryNote, profileLabels, type ProfileAudience } from '@clube-do-jogo/domain';
-import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
+import { TextLink } from '@/ui/link';
 
 export function PreviewBanner({ audience, onChange, onLeave }: { audience: ProfileAudience; onChange: (audience: ProfileAudience) => void; onLeave: () => void }) {
   const preferences = useOwnPrivacy(true).data;
@@ -34,9 +34,7 @@ export function PreviewBanner({ audience, onChange, onLeave }: { audience: Profi
       <Text className="pb-0.5 pl-6 text-footnote text-label-2">{closed ? profileLabels.previewClosed : current.hint}</Text>
       <Text className={`mt-1.5 pl-6 text-footnote text-label-2 ${preferences ? '' : 'opacity-0'}`}>
         {previewLibraryNote(preferences ?? DEFAULT_ACCOUNT_PREFERENCES)}{' '}
-        <Text accessibilityRole="link" className="font-semibold text-accent-text" onPress={preferences ? () => go('/conta/privacidade') : undefined}>
-          {profileLabels.privacy}
-        </Text>
+        <TextLink href={preferences ? '/conta/privacidade' : undefined}>{profileLabels.privacy}</TextLink>
       </Text>
     </View>
   );

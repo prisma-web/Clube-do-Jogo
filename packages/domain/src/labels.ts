@@ -921,6 +921,27 @@ export const imageAvatarLabels = {
   frameOf: (name: string) => `Enquadramento de ${name}. Setas movem, mais e menos mudam o zoom.`,
 } as const;
 
+export const clubPictureLabels = {
+  section: 'Imagem do clube',
+  sectionFooter: 'Aparece na lista de clubes e no seletor de clubes.',
+  adjust: 'Ajustar foto',
+  replace: 'Trocar imagem',
+  upload: 'Enviar foto',
+  uploadAnother: 'Enviar outra foto',
+  types: 'PNG, JPEG ou WebP',
+  remove: 'Remover foto',
+  arts: 'Artes',
+  artGroup: 'Arte do clube',
+  automatic: 'Automática',
+  photoFirst: 'A foto tem prioridade: a arte aparece se ela for removida.',
+  automaticArt: (art: string) => `Automática usa a arte sorteada para este clube (${art}), a mesma para todos.`,
+  photoOf: (club: string) => `Foto de ${club}`,
+  save: 'Usar foto',
+  updated: 'Foto do clube atualizada',
+  removed: 'Foto removida. O clube volta a usar a arte.',
+  demo: 'Disponível após configurar autenticação local.',
+} as const;
+
 export const addToListLabels = {
   yourLists: 'Suas listas',
   empty: 'Você ainda não tem listas',

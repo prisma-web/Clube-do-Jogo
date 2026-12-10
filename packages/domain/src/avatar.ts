@@ -47,6 +47,12 @@ export function normalizeAvatarCrop(crop?: Partial<AvatarCrop> | null): AvatarCr
   };
 }
 
+export function sameAvatarCrop(a: Partial<AvatarCrop> | null | undefined, b: Partial<AvatarCrop> | null | undefined): boolean {
+  const left = normalizeAvatarCrop(a);
+  const right = normalizeAvatarCrop(b);
+  return left.x === right.x && left.y === right.y && left.zoom === right.zoom;
+}
+
 export function avatarNativeTransform(crop: Partial<AvatarCrop> | null | undefined, size: number) {
   const next = normalizeAvatarCrop(crop);
   const shift = (percent: number) => (1 - next.zoom) * (percent / 100 - 0.5) * size;
@@ -142,6 +148,12 @@ export function avatarCropPlacement(crop: Partial<AvatarCrop> | null | undefined
     translateY: round(along(box.height, cover.height, next.y)),
     scale: next.zoom,
   };
+}
+
+export function cropFrameSize(available: number, aspect: number, maxWidth?: number): FrameSize {
+  const width = Math.max(1, Math.min(available, maxWidth ?? available));
+  const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
+  return { width, height: round(width / ratio) };
 }
 
 export function avatarContentPosition(crop: Partial<AvatarCrop> | null | undefined) {

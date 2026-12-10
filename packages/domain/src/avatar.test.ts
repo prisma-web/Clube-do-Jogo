@@ -13,6 +13,8 @@ import {
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
+  cropFrameSize,
+  sameAvatarCrop,
   DEFAULT_AVATAR_CROP,
   DEFAULT_AVATAR_SELECTION_CROP,
   normalizeAvatarCrop,
@@ -288,4 +290,20 @@ test('the current avatar matches whether it was saved with https or a protocol-r
   assert.equal(sameAvatarUrl('http://images.igdb.com/a.jpg', 'https://images.igdb.com/a.jpg'), false);
   assert.equal(sameAvatarUrl(null, null), false);
   assert.equal(sameAvatarUrl('', ''), false);
+});
+
+test('a crop frame fills the room up to its widest size and keeps its aspect ratio', () => {
+  assert.deepEqual(cropFrameSize(358, 1, 272), { width: 272, height: 272 });
+  assert.deepEqual(cropFrameSize(240, 1, 272), { width: 240, height: 240 });
+  assert.deepEqual(cropFrameSize(180, 3 / 4), { width: 180, height: 240 });
+  assert.deepEqual(cropFrameSize(360, 9 / 4), { width: 360, height: 160 });
+  assert.deepEqual(cropFrameSize(300, 0), { width: 300, height: 300 });
+  assert.deepEqual(cropFrameSize(-5, 1), { width: 1, height: 1 });
+});
+
+test('two crops are the same when they frame the image the same way', () => {
+  assert.equal(sameAvatarCrop({ x: 50, y: 50, zoom: 1 }, DEFAULT_AVATAR_CROP), true);
+  assert.equal(sameAvatarCrop(null, DEFAULT_AVATAR_CROP), true);
+  assert.equal(sameAvatarCrop({ x: 50, y: 50, zoom: 1.1 }, DEFAULT_AVATAR_CROP), false);
+  assert.equal(sameAvatarCrop({ x: 120, y: 0, zoom: 1 }, { x: 100, y: 0, zoom: 1 }), true);
 });

@@ -52,6 +52,7 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `badges.tsx` | `Badge`, `Bubble`, `Counts`, `Indicator` | Unread counts, chat bubbles, stat pairs, dots |
 | `glass.tsx` | `Glass` | Floating surfaces over art |
 | `rating.tsx` | `Stars`, `AverageRating`, `RatingInput` (drag and tap on the UI thread; 10-point scale per preference) | Ratings |
+| `slider.tsx` | `Slider` (min, max, step; `value` a number or a shared value; `onChange` a worklet runs on the UI thread, a plain function on JS; `ticks` for haptics per step; adjustable with increment/decrement) | Zoom and intensity: drag and tap on the UI thread, the web's range input |
 | `like.tsx` | `LikeHeart`, `LikeButton` | Favourites |
 | `sheet.tsx` | `Sheet` on TrueSheet (title, trailing action, footer, `dirty`, `scrollKey`: back to the top when it changes; its scroll view is the `ScreenScroll` a `Sortable` inside drives), `useDiscardGuard`, `DiscardGuard`, `useInSheet` | Forms and pickers that slide up. Parts report changes with `useDiscardGuard(value)`; Back, drag and Cancelar then ask before discarding. A focused multiline field stays whole above the keyboard |
 | `screen.tsx` | `TopBar` (Ilha Pacífica's scalloped edge from `topbar-scallop`), `Screen` (scroll, keyboard, refresh, hero), `ScreenList` (FlashList), `TabScreen` (chips or `switcher="segmented"` with icons, `accessory` under the switcher, controlled by `value`/`onChange`, pages rendered only next to the current one, each page its own scroll with `onRefresh` and `ScreenScroll`), `useScreenScroll` | The frame of every page |
@@ -97,3 +98,5 @@ The `/jogos/[id]/registros` page is the worked example; `/jogos/[id]` is the sam
    `packages/client`. Forms open in a `Sheet` through a store in `src/components` (`openRegistroSheet`).
 6. **Navigation** with `go(path)` / `goBack()` from `src/lib/nav`, using the web's paths.
 7. **Check** the page on the emulator in all six themes against the web at 390 px (`/dev/ui` for the pieces).
+
+`TextLink` (`src/ui/link.tsx`): inline link inside a `Text`, accent colour, link role; `href` navigates with `go`, `onPress` for anything else.

@@ -204,6 +204,10 @@ export interface MediaPictureResponse {
   url: string;
 }
 
+export interface ClubPictureResponse extends MediaPictureResponse {
+  updatedAt: string;
+}
+
 interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
   query: Query;
   body: Body;
@@ -243,6 +247,7 @@ export interface ApiContracts {
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
   mediaAvatar: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, MediaPictureResponse, 400 | 401 | 404 | 413 | 502>;
+  clubPicture: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, ClubPictureResponse, 400 | 401 | 403 | 404 | 413 | 429 | 502>;
   gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500 | 503>;
   gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500 | 503>;
   pushSubscribe: RouteTypes<never, PushSubscribeRequest, PushSubscribeResponse, 400 | 401 | 500>;
@@ -313,6 +318,7 @@ export const apiRoutes = {
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
   mediaAvatar: { method: 'POST', path: '/api/media/avatar' },
+  clubPicture: { method: 'POST', path: (clubId: string) => `/api/clubs/${encodeURIComponent(clubId)}/picture` },
   gotyResolveCovers: { method: 'POST', path: '/api/goty/resolve-covers' },
   gotySearchGames: { method: 'GET', path: (query: GotySearchGamesRequestQuery) => withQuery('/api/goty/search-games', query) },
   pushSubscribe: { method: 'POST', path: '/api/push/subscribe' },

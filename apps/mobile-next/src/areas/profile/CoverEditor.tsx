@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { ClipPath, Defs, Polygon } from 'react-native-svg';
@@ -57,20 +57,20 @@ import {
 } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { REM, useColor } from '@/theme';
-import { haptic, Icon, Press, Text } from '@/ui/base';
+import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { Card, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
+import { Slider } from '@/ui/slider';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { CUT, PORTRAIT, ProfileBackdrop, useBackdropBand, useCoverSamples, type BackdropLive } from './ProfileBackdrop';
 
 const GRIP_REACH = 24;
 const GRIP = 1.5 * REM;
 const CUT_STEP = 0.1;
-const THUMB = 1.5 * REM;
 const IDENTITY_RISE = 1.14;
 
 interface StagePanel {
@@ -410,61 +410,13 @@ function ToneSwatches({ value, onChange }: { value: string; onChange: (key: stri
 }
 
 function IntensitySlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const level = useSharedValue(value);
-  const width = useSharedValue(1);
-  useEffect(() => {
-    level.set(value);
-  }, [level, value]);
-  const pick = (x: number) => {
-    'worklet';
-    const share = Math.min(1, Math.max(0, (x - THUMB / 2) / Math.max(1, width.get() - THUMB)));
-    const next = Math.round((share * 100) / COVER_INTENSITY_STEP) * COVER_INTENSITY_STEP;
-    if (next === level.get()) return;
-    level.set(next);
-    scheduleOnRN(haptic.tick);
-    scheduleOnRN(onChange, next);
-  };
-  const pan = usePanGesture({
-    activeOffsetX: [-4, 4],
-    failOffsetY: [-12, 12],
-    onActivate: (e) => {
-      pick(e.x);
-    },
-    onUpdate: (e) => {
-      pick(e.x);
-    },
-  });
-  const tap = useTapGesture({
-    onActivate: (e) => {
-      pick(e.x);
-    },
-  });
-  const gesture = useCompetingGestures(pan, tap);
-  const fill = useAnimatedStyle(() => ({ width: THUMB / 2 + (level.get() / 100) * (width.get() - THUMB) }));
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: (level.get() / 100) * (width.get() - THUMB) }] }));
-  const step = (direction: 1 | -1) => onChange(Math.min(100, Math.max(0, value + direction * COVER_INTENSITY_STEP)));
+  const percent = (level: number) => `${level}%`;
   return (
     <View className="mt-1 min-h-11 flex-row items-center gap-3 px-1">
       <Text className="shrink-0 text-footnote text-label-2">{coverEditorLabels.intensity}</Text>
-      <GestureDetector gesture={gesture}>
-        <View
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={coverEditorLabels.intensity}
-          accessibilityValue={{ min: 0, max: 100, now: value, text: `${value}%` }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-          onLayout={(e) => width.set(Math.max(1, e.nativeEvent.layout.width))}
-          className="h-11 min-w-0 flex-1 justify-center"
-        >
-          <View className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-            <Animated.View className="h-full rounded-full bg-accent" style={fill} />
-          </View>
-          <Animated.View className="absolute left-0 rounded-full border-hairline border-separator bg-accent" style={[{ width: THUMB, height: THUMB }, thumb]} />
-        </View>
-      </GestureDetector>
+      <Slider min={0} max={100} step={COVER_INTENSITY_STEP} value={value} onChange={onChange} label={coverEditorLabels.intensity} format={percent} ticks className="min-w-0 flex-1" />
       <Text className="tabular shrink-0 text-right text-footnote text-label-2" style={{ width: 2.5 * REM }}>
-        {`${value}%`}
+        {percent(value)}
       </Text>
     </View>
   );

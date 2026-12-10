@@ -25,7 +25,7 @@ import { Notice } from '@/ui/form';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
-import { ImageCropEditor } from './ImageCropEditor';
+import { ImageCropEditor } from '@/components/ImageCropEditor';
 import { useNoteImageEncoder } from './notes/NoteImageEncoder';
 import type { ImageEncoding } from './notes/note-image';
 
@@ -35,7 +35,7 @@ const COVER_ENCODING: ImageEncoding = {
 };
 const ACCEPTED: readonly string[] = CUSTOM_GAME_COVER_TYPES;
 const PICK_QUALITY = 0.7;
-const PREVIEW_FRAME = { width: 180, height: 240 };
+const PREVIEW_WIDTH = 180;
 
 type Photo = { uri: string; data: string; size: AvatarImageSize | null; crop: AvatarCrop };
 const THIS_YEAR = new Date().getFullYear();
@@ -133,12 +133,14 @@ function CustomGameForm({
     return (
       <View className="gap-4">
         <ImageCropEditor
-          source={photo.uri}
+          uri={photo.uri}
           name={title.trim() || customGameLabels.adjustCover}
+          caption={title.trim() || customGameLabels.adjustCover}
+          shape="rect"
+          aspect={CUSTOM_GAME_COVER_FRAME.width / CUSTOM_GAME_COVER_FRAME.height}
+          maxWidth={PREVIEW_WIDTH}
           initial={photo.crop}
           centered={DEFAULT_AVATAR_CROP}
-          frame={PREVIEW_FRAME}
-          round={false}
           saveTitle={customGameLabels.useCover}
           saving={encoding}
           onSave={(crop, shown) => void applyFraming(crop, shown)}

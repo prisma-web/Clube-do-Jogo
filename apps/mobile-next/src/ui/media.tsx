@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { avatarNativeTransform, initials, openGameLabel, type AvatarCrop } from '@clube-do-jogo/domain';
+import { avatarContentPosition, avatarNativeTransform, initials, openGameLabel, type AvatarCrop } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useRadius } from '@/theme';
 import { Press, Text } from './base';
@@ -49,7 +49,7 @@ export function Avatar({ src, name, crop, size = 40 }: { src?: string | null; na
   return (
     <View className="shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill-2" style={{ width: size, height: size }}>
       {show ? (
-        <Image source={url} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => setFailed(url)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
+        <Image source={url} accessibilityLabel={name || 'Avatar'} contentFit="cover" contentPosition={avatarContentPosition(crop)} onError={() => setFailed(url)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
       ) : (
         <Text className="font-semibold text-label-2" style={{ fontSize: Math.max(10, size * 0.32) }}>
           {initials(name)}
