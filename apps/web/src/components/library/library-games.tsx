@@ -38,7 +38,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
-import { countGames, type DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
+import { countGames } from "@clube-do-jogo/domain";
 import { useLibrary } from "./use-library";
 
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;

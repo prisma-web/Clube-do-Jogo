@@ -19,6 +19,7 @@ import {
 import { normalizeAvatarCrop } from "./ui/avatar";
 import { SectionHeader } from "./ui/page";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function GameMugshots({
   gameId,
@@ -35,7 +36,7 @@ export function GameMugshots({
     source: `game-mugshots-${gameId}`,
   });
   const query = useStaleQuery<{ mugshots: Mugshot[] }>(
-    `game-mugshots:${gameId}`,
+    queryKeys.gameMugshots(gameId),
     async () => {
       const response = await apiFetch(`/api/games/${gameId}/mugshots`);
       if (!response.ok)

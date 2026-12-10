@@ -11,7 +11,8 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { countGames, diaryKeys, fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary } from "@/lib/diary";
+import { fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import { countGames } from "@clube-do-jogo/domain";
 
 export const AddToListSheet = personal(function AddToListSheet({
   open,
@@ -26,7 +27,7 @@ export const AddToListSheet = personal(function AddToListSheet({
   const actions = useDiaryActions();
   const lists = useLists(open ? userId : null);
   const memberships = useStaleQuery<ListMembership[]>(
-    diaryKeys.gameLists(game.id),
+    queryKeys.diary.gameLists(game.id),
     () => (isDemo ? Promise.resolve([]) : fetchListMemberships(supabase, userId!, game.id)),
     Boolean(userId) && open,
   );

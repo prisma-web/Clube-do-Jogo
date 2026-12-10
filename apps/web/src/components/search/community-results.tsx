@@ -8,7 +8,7 @@ import { ListCard, ListCardSkeleton, ListGrid } from "@/components/diary/lists";
 import { useProfileLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ListSummary } from "@/lib/diary";
+import type { ListSummary } from "@clube-do-jogo/data";
 
 function listSummary({ list, user, created_at }: CommunityList): ListSummary {
   return {

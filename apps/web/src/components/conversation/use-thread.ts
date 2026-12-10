@@ -6,27 +6,21 @@ import { useApp } from "@/components/app-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { uniqueTopic, queryKeys } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { errorText } from "@/lib/club-rpc";
 import {
   appendMessage,
   composeBody,
-  deleteThreadMessage,
-  editThreadMessage,
   emptyThread,
-  fetchThreadPage,
   mergeLatestPage,
   optimisticMessage,
   patchMessage,
-  postThreadMessage,
   prependOlderPage,
   removeMessage,
   replaceMessage,
   sameSpoiler,
-  setThreadLevel,
-  setThreadReaction,
-  threadKey,
+  threadNotificationLevelLabels,
   withReaction,
   type MentionPerson,
   type MessageSpoiler,
@@ -34,14 +28,15 @@ import {
   type ThreadMessage,
   type ThreadNotificationLevel,
   type ThreadState,
+} from "@clube-do-jogo/domain";
+import {
+  deleteThreadMessage,
+  editThreadMessage,
+  fetchThreadPage,
+  postThreadMessage,
+  setThreadLevel,
+  setThreadReaction,
 } from "@/lib/conversation";
-
-const LEVEL_LABELS: Record<ThreadNotificationLevel, string> = {
-  all: "Todas as mensagens",
-  replies: "Respostas e menções",
-  mentions: "Só menções",
-  muted: "Silenciada",
-};
 
 async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
   const { demoComments } = await import("@/lib/demo-data");
@@ -94,7 +89,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   const { user, profile, isDemo } = useApp();
   const toast = useToast();
   const myId = user?.id || "";
-  const key = threadKey(kind, threadId || "none");
+  const key = queryKeys.thread(kind, threadId || "none");
   const known = useRef<{ key: string; data: ThreadState | undefined }>({ key, data: undefined });
   const localVersion = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -197,6 +192,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       const { body, mentionIds } = composeBody(text, picked);
       if (!body) return false;
       const pending = optimisticMessage({
+        uuid: crypto.randomUUID(),
         kind,
         threadId,
         clubId: clubId || "demo",
@@ -309,7 +305,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       if (!previous || previous.level === level) return;
       if (await applyLevel(level))
         toast.show({
-          message: `Notificações: ${LEVEL_LABELS[level]}`,
+          message: `Notificações: ${threadNotificationLevelLabels[level]}`,
           undo: () => void applyLevel(previous.level, previous.levelCustom),
         });
     },
@@ -346,4 +342,3 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   };
 }
 
-export { LEVEL_LABELS };

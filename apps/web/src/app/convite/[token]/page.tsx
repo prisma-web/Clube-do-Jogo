@@ -17,6 +17,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
+import { queryKeys } from "@clube-do-jogo/data";
 
 function safeDecode(value: string) {
   try {
@@ -51,7 +52,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   const canLookUp = Boolean(input) && sessionKnown && (input!.kind === "token" || signedIn);
   const query = useStaleQuery<ClubInvitePreview | null>(
-    `invite-preview:${input?.value}:${signedIn ? user!.id : "anon"}`,
+    queryKeys.invitePreview(input?.value, signedIn ? user!.id : null),
     () => previewInvite(createClient(), input!.value),
     canLookUp,
     { staleTime: 0, isEmpty: (preview) => preview === null },

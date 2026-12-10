@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
-import { groupThreadMessages, spoilerTagLabel } from "@clube-do-jogo/domain";
+import { conversationPreview, groupThreadMessages, messagePreviewText } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { MessageFrame, MessageQuote, MessageRow } from "@/components/conversation/message-row";
@@ -20,7 +20,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
-import { previewText } from "@/lib/conversation";
 import { nextMeeting } from "@/lib/meetings";
 import { formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
@@ -165,7 +164,7 @@ export function ConversationCard({
   className?: string;
 }) {
   const { profile } = useApp();
-  const messages = (thread.state?.messages || []).filter((message) => !message.deleted_at).slice(-3);
+  const messages = conversationPreview(thread.state?.messages || []);
   return (
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>
       <Lines loading={open && !thread.state && thread.status === "loading"} rows={3}>
@@ -190,7 +189,7 @@ export function ConversationCard({
                         href={`${base}/conversa`}
                         className="[overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
                       >
-                        {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 110)}
+                        {messagePreviewText(message, 110)}
                       </Link>
                     </MessageFrame>
                   </MessageRow>

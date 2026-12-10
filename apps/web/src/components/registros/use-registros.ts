@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { fetchRegistros, removeRegistro, saveRegistro, saveWant, undoRegistro, type RegistroResult } from "@clube-do-jogo/data";
+import { fetchRegistros, removeRegistro, saveRegistro, saveWant, undoRegistro, type RegistroResult, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import {
   applyChange,
   compareEntries,
@@ -22,16 +22,8 @@ import { patchQuery, refreshQuery, useDiary } from "@/components/diary/scope";
 import { useToast } from "@/components/ui/toast";
 import { getQueryData, invalidateStaleQueries, prefetchStaleQuery, setQueryData, useStaleQuery } from "@/hooks/use-stale-query";
 import { demoRegistros, keepDemoRegistros } from "@/lib/demo-registros";
-import {
-  diaryErrorMessage,
-  diaryKeys,
-  fetchDiaryVisibility,
-  fetchProfileStats,
-  shelfRatings,
-  type DiaryGame,
-  type DiaryPage,
-  type ShelfEntry,
-} from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryVisibility, fetchProfileStats, shelfRatings, type DiaryGame, type DiaryPage, type ShelfEntry } from "@clube-do-jogo/data";
 
 const turns = new Map<string, number>();
 const queue = new Map<string, Promise<unknown>>();
@@ -58,7 +50,7 @@ export function useSavedRegistros(gameId: string | null | undefined) {
 export function useGameRegistros(gameId: string) {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<GameRegistros>(
-    diaryKeys.registros(gameId),
+    queryKeys.diary.registros(gameId),
     () => (isDemo ? Promise.resolve(demoRegistros(gameId)) : fetchRegistros(supabase, { userId: userId!, gameId })),
     Boolean(userId),
   );
@@ -95,7 +87,7 @@ export function useRegistroActions() {
 
   return useMemo(() => {
     const me = userId || "";
-    const keyOf = (gameId: string) => cacheKey(diaryKeys.registros(gameId));
+    const keyOf = (gameId: string) => cacheKey(queryKeys.diary.registros(gameId));
     const target = (gameId: string) => ({ userId: me, gameId });
     const read = (gameId: string) => (isDemo ? Promise.resolve(demoRegistros(gameId)) : fetchRegistros(supabase, target(gameId)));
     const load = (gameId: string) => prefetchStaleQuery<GameRegistros>(keyOf(gameId), () => read(gameId));
@@ -105,16 +97,16 @@ export function useRegistroActions() {
       const state: GameRegistros = { status: next.status, registros: next.registros };
       if (isDemo) keepDemoRegistros(game, state);
       setQueryData<GameRegistros>(keyOf(game.id), state);
-      void patchQuery<ShelfEntry[]>(cacheKey(diaryKeys.shelves(me)), (entries) => shelfWith(entries, game, state));
-      void patchQuery<DiaryPage>(cacheKey(diaryKeys.logs(me)), (page) => diaryWith(page, game, state.registros));
+      void patchQuery<ShelfEntry[]>(cacheKey(queryKeys.diary.shelves(me)), (entries) => shelfWith(entries, game, state));
+      void patchQuery<DiaryPage>(cacheKey(queryKeys.diary.logs(me)), (page) => diaryWith(page, game, state.registros));
     }
 
     function settle(gameId: string) {
       bump(saved, gameId);
       savedListeners.forEach((listener) => listener());
       if (isDemo) return;
-      for (const prefix of ["class-progress:", "club-badges:", "explore-friends", diaryKeys.stats(me)]) invalidateStaleQueries(prefix);
-      void refreshQuery(cacheKey(diaryKeys.stats(me)), () => fetchProfileStats(supabase, me));
+      queryInvalidations.afterRegistroSaved(me).forEach(invalidateStaleQueries);
+      void refreshQuery(cacheKey(queryKeys.diary.stats(me)), () => fetchProfileStats(supabase, me));
     }
 
     async function commit<T>(game: DiaryGame, before: GameRegistros, next: GameRegistros, send: () => Promise<T>, onSaved: (result: T) => GameRegistros) {
@@ -184,7 +176,7 @@ export function useRegistroActions() {
       const next = applyChange(before.registros, registro, {
         userId: me,
         gameId: game.id,
-        visibility: getQueryData<DiaryVisibility>(cacheKey(diaryKeys.visibility)) ?? "public",
+        visibility: getQueryData<DiaryVisibility>(cacheKey(queryKeys.diary.visibility)) ?? "public",
         now: new Date().toISOString(),
       });
       const expected = latest?.id === registro.id ? latest.status_after : null;
@@ -215,7 +207,7 @@ export function useRegistroActions() {
     const defaultVisibility = () =>
       isDemo
         ? Promise.resolve<DiaryVisibility>("public")
-        : prefetchStaleQuery(cacheKey(diaryKeys.visibility), () => fetchDiaryVisibility(supabase, me), 300_000).catch((): DiaryVisibility => "public");
+        : prefetchStaleQuery(cacheKey(queryKeys.diary.visibility), () => fetchDiaryVisibility(supabase, me), 300_000).catch((): DiaryVisibility => "public");
 
     return { load, cached, act, saveForm, remove, setWant, defaultVisibility };
   }, [cacheKey, dismiss, isDemo, show, supabase, userId]);

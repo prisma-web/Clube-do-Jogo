@@ -16,6 +16,7 @@ import { fetchMeetings, nextMeeting, type ClubMeetingSummary } from "@/lib/meeti
 import { clubHomeHref } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 import { formatEventDate } from "@/lib/when";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export function ClubStrip() {
   const { club: current, clubs, loading } = useClub();
@@ -23,7 +24,7 @@ export function ClubStrip() {
   const club = useLastClub(current, clubs);
   const badges = useNotificationBadgeValues();
   const cards = useStaleQuery<ClubCardSummary[]>(
-    `club-cards:${clubs.map(({ id }) => id).join(",")}`,
+    queryKeys.clubCards(clubs.map(({ id }) => id)),
     async () => {
       if (isDemo) return [];
       const { data, error } = await createClient().rpc("my_club_cards");
@@ -34,7 +35,7 @@ export function ClubStrip() {
     { persist: true, keepPrevious: true },
   );
   const meetings = useStaleQuery<ClubMeetingSummary[]>(
-    `home-meetings:${club?.id}`,
+    queryKeys.homeMeetings(club?.id),
     () => (isDemo ? Promise.resolve([]) : fetchMeetings(createClient(club!.id), club!.id)),
     Boolean(club),
     { persist: true, staleTime: 120_000 },

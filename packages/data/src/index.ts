@@ -6,6 +6,7 @@ export * from './admin';
 export * from './client';
 export * from './club-scope';
 export * from './clubs';
+export * from './diary';
 export * from './demo';
 export * from './errors';
 export * from './explore';
@@ -23,6 +24,7 @@ export * from './rewards';
 export * from './goty';
 export * from './retrospective';
 export * from './badges';
+export * from './query-keys';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';

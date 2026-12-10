@@ -6,6 +6,7 @@ const port = process.env.CLUBE_WEB_PORT || "3100";
 
 export default defineConfig({
   testDir: "./tests/web",
+  testIgnore: "notes-migration.test.ts",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {

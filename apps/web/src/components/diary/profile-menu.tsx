@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Ban, Ellipsis, Flag, Share2, UserMinus } from "lucide-react";
-import { fetchIsBlocked, fetchSharedClubs, removeFollower, reportMember, saveBlock } from "@clube-do-jogo/data";
+import { fetchIsBlocked, fetchSharedClubs, removeFollower, reportMember, saveBlock, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
@@ -30,12 +30,12 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
   const enabled = Boolean(userId) && !isDemo;
   const graph = useFollowGraph();
   const blocked = useStaleQuery<boolean>(
-    `profile:blocked:${profileId}`,
+    queryKeys.profileBlocked(profileId),
     () => fetchIsBlocked(supabase, userId!, profileId),
     enabled,
   );
   const memberships = useStaleQuery<string[]>(
-    `profile:clubs:${profileId}`,
+    queryKeys.profileClubs(profileId),
     () => fetchSharedClubs(supabase, profileId),
     enabled && clubs.length > 0,
   );
@@ -61,7 +61,7 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
       return;
     }
     blocked.setData(next);
-    invalidateStaleQueries("explore-");
+    queryInvalidations.afterBlockChanged().forEach(invalidateStaleQueries);
     void graph.refresh();
     show({ message: next ? `${name} bloqueado para você` : `${name} desbloqueado` });
   }

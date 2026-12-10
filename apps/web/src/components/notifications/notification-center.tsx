@@ -17,7 +17,6 @@ import {
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import {
-  NOTIFICATIONS_KEY,
   fetchNotifications,
   groupByDay,
   markNotificationsRead,
@@ -28,6 +27,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { FollowRequests } from "./follow-requests";
 import { NotificationRow } from "./notification-row";
+import { queryKeys } from "@clube-do-jogo/data";
 
 function NotificationsSkeleton() {
   return (
@@ -63,7 +63,7 @@ export function NotificationCenter() {
   const toast = useToast();
   const supabase = useMemo(() => createClient(), []);
   const query = useStaleQuery<NotificationEntry[]>(
-    NOTIFICATIONS_KEY,
+    queryKeys.notifications,
     () => fetchNotifications(supabase),
     Boolean(accountId),
     {

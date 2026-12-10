@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createRewardsClient, type RewardRealtimeEvent } from '@clube-do-jogo/data';
+import { acknowledgeRewardGrant, createRewardsClient, fetchRewardGrants, type RewardRealtimeEvent } from '@clube-do-jogo/data';
 
 type Row = Record<string, unknown>;
 
-class FakeQuery implements PromiseLike<{ data: unknown; error: null }> {
+type ServerError = { message: string; code: string };
+
+class FakeQuery implements PromiseLike<{ data: unknown; error: ServerError | null }> {
   private filters: Array<[string, unknown]> = [];
   private selected = false;
 
-  constructor(private readonly rows: Row[], private readonly table: string, private readonly selections: string[]) {}
+  constructor(
+    private readonly rows: Row[],
+    private readonly table: string,
+    private readonly selections: string[],
+    private readonly orders: Array<[string, unknown]>,
+    private readonly error: ServerError | null,
+  ) {}
 
   select(selection: string) {
     this.selected = true;
@@ -22,14 +30,16 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null }> {
     return this;
   }
 
-  order() {
+  order(column: string, options?: unknown) {
+    this.orders.push([column, options]);
     return this;
   }
 
-  then<TResult1 = { data: unknown; error: null }, TResult2 = never>(
-    onfulfilled?: ((value: { data: unknown; error: null }) => TResult1 | PromiseLike<TResult1>) | null,
+  then<TResult1 = { data: unknown; error: ServerError | null }, TResult2 = never>(
+    onfulfilled?: ((value: { data: unknown; error: ServerError | null }) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
   ): PromiseLike<TResult1 | TResult2> {
+    if (this.error) return Promise.resolve({ data: null, error: this.error }).then(onfulfilled, onrejected);
     const values = this.rows.filter(row => this.filters.every(([column, value]) => row[column] === value));
     const data = this.selected || this.table === 'user_reward_grants' ? values.map(value => ({ ...value })) : null;
     return Promise.resolve({ data, error: null }).then(onfulfilled, onrejected);
@@ -60,18 +70,29 @@ class FakeChannel {
   }
 }
 
-function fakeSupabase(userId: string, rows: Row[]) {
+function fakeSupabase(userId: string, rows: Row[], failure: ServerError | null = null) {
   let currentUserId = userId;
+  let userLookups = 0;
+  const tables: string[] = [];
   const selections: string[] = [];
+  const orders: Array<[string, unknown]> = [];
   const rpcCalls: Array<{ name: string; args: unknown }> = [];
   const channels: FakeChannel[] = [];
   let removedChannels = 0;
   const supabase = {
-    auth: { getUser: async () => ({ data: { user: { id: currentUserId } }, error: null }) },
-    from: () => new FakeQuery(rows, 'user_reward_grants', selections),
+    auth: {
+      getUser: async () => {
+        userLookups += 1;
+        return { data: { user: { id: currentUserId } }, error: null };
+      },
+    },
+    from: (table: string) => {
+      tables.push(table);
+      return new FakeQuery(rows, 'user_reward_grants', selections, orders, failure);
+    },
     rpc: async (name: string, args: unknown) => {
       rpcCalls.push({ name, args });
-      return { data: null, error: null };
+      return { data: null, error: failure };
     },
     channel: () => {
       const channel = new FakeChannel();
@@ -85,9 +106,12 @@ function fakeSupabase(userId: string, rows: Row[]) {
   } as unknown as SupabaseClient;
   return {
     supabase,
+    tables,
     selections,
+    orders,
     rpcCalls,
     channels,
+    get userLookups() { return userLookups; },
     get removedChannels() { return removedChannels; },
     setUserId: (value: string) => { currentUserId = value; },
   };
@@ -198,4 +222,38 @@ test('reward consumers share a channel and release it only after the last unsubs
   assert.equal(backend.channels.length, 2);
   stopThird();
   assert.equal(backend.removedChannels, 2);
+});
+
+test('fetchRewardGrants reads the member grants newest first with the shared select, without a session lookup', async () => {
+  const fake = fakeSupabase('member', [
+    rawGrant({ id: 'grant-new', granted_at: '2026-10-10T10:00:00.000Z' }),
+    rawGrant({ id: 'grant-other-member', user_id: 'other' }),
+  ]);
+  const grants = await fetchRewardGrants(fake.supabase, 'member');
+  assert.deepEqual(grants.map(grant => grant.id), ['grant-new']);
+  assert.deepEqual(fake.tables, ['user_reward_grants']);
+  assert.deepEqual(fake.orders, [['granted_at', { ascending: false }]]);
+  assert.match(fake.selections[0] || '', /^id, reward_id, granted_at, seen_at, reward:club_rewards\(/);
+  assert.match(fake.selections[0] || '', /cycle:club_cycles\(month, game:games\(title, image_url\)\)/);
+  assert.equal(fake.userLookups, 0);
+});
+
+test('fetchRewardGrants returns nothing for a member without grants and drops rows it cannot read', async () => {
+  assert.deepEqual(await fetchRewardGrants(fakeSupabase('member', []).supabase, 'member'), []);
+  const fake = fakeSupabase('member', [rawGrant({ id: 'grant-kept' }), rawGrant({ id: 'grant-broken', reward: null })]);
+  assert.deepEqual((await fetchRewardGrants(fake.supabase, 'member')).map(grant => grant.id), ['grant-kept']);
+});
+
+test('fetchRewardGrants and acknowledgeRewardGrant pass the server error through unchanged', async () => {
+  const failure = { message: 'permission denied for table user_reward_grants', code: '42501' };
+  const fake = fakeSupabase('member', [rawGrant()], failure);
+  await assert.rejects(fetchRewardGrants(fake.supabase, 'member'), error => error === failure);
+  await assert.rejects(acknowledgeRewardGrant(fake.supabase, 'grant-ori'), error => error === failure);
+});
+
+test('acknowledgeRewardGrant calls only the acknowledge RPC for that grant', async () => {
+  const fake = fakeSupabase('member', [rawGrant()]);
+  await acknowledgeRewardGrant(fake.supabase, 'grant-ori');
+  assert.deepEqual(fake.rpcCalls, [{ name: 'acknowledge_reward_grant', args: { target_grant_id: 'grant-ori' } }]);
+  assert.equal(fake.userLookups, 0);
 });

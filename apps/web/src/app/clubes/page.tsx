@@ -18,8 +18,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
+import { queryKeys } from "@clube-do-jogo/data";
 
-const CLUB_CARDS_KEY = "club-cards";
 
 function ClubListSkeleton() {
   return (
@@ -42,7 +42,7 @@ function ClubsPage() {
   const { clubs, refresh, error: loadError, loading } = useClub();
   const { isDemo } = useApp();
   const cards = useStaleQuery<ClubCardSummary[]>(
-    `${CLUB_CARDS_KEY}:${clubs.map((club) => club.id).join(",")}`,
+    queryKeys.clubCards(clubs.map((club) => club.id)),
     async () => {
       if (isDemo) return [];
       const { data, error } = await createClient().rpc("my_club_cards");

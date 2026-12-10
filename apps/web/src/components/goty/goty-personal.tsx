@@ -4,7 +4,10 @@ import { useMemo, useState } from "react";
 import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, ThumbsDown, Users, Zap } from "lucide-react";
 import {
   computePersonalCommunityWall,
+  coverIndex,
   gotyGamePageId,
+  pickMetaLine,
+  titleKey,
   type GotyCommunityGameSummary,
   type GotyFullState,
   type GotyPersonalCategory,
@@ -26,7 +29,6 @@ import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { GotyPickerSheet } from "./goty-picker";
-import { coverIndex } from "./use-goty";
 
 const glyphs: Record<string, typeof Crown> = {
   "meu-goty": Crown,
@@ -45,9 +47,6 @@ function Glyph({ slug, className }: { slug: string; className?: string }) {
   return <Icon aria-hidden className={className} />;
 }
 
-const titleKey = (title: string) => title.trim().toLocaleLowerCase("pt-BR");
-const facts = (year: number | null, genres: string[], platforms: string[]) =>
-  [year ? String(year) : null, ...genres.slice(0, 2), ...platforms.slice(0, 1)].filter(Boolean).join(" · ");
 const people = (count: number) => `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
 
 const TOP_GAMES = 6;
@@ -117,7 +116,7 @@ export function GotyPersonal({
                 {mainPick ? mainPick.game_title : "Qual foi o seu jogo do ano?"}
               </h3>
               <p className="mt-1 line-clamp-3 text-subhead text-label-2">
-                {mainPick ? facts(mainPick.game_release_year, mainPick.game_genres, mainPick.game_platforms) : main.description}
+                {mainPick ? pickMetaLine(mainPick, { platforms: 1 }) : main.description}
               </p>
               <div className="mt-3 flex items-center gap-1 empty:hidden">
                 {open && (

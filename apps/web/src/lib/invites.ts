@@ -12,7 +12,6 @@ import { formatRemaining } from "./when";
 
 export type { ClubInviteListItem, ClubInvitePreview, CreatedClubInvite, RedeemedClubInvite };
 
-export const INVITES_KEY = "club-invites";
 
 export function listInvites(supabase: DataSupabaseClient, clubId: string) {
   return callRpc<ClubInviteListItem[] | null>(

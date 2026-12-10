@@ -16,9 +16,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink, Page } from "@/components/ui/page";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { CLUB_MEMBERS_KEY, fetchClubMembers, type ClubMember } from "@/lib/club-members";
+import { fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { clubHomeHref, clubTabHref } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
@@ -34,7 +35,7 @@ export default function CyclePage() {
   const finishedGameIds = useViewerFinishedGameIds(game?.id);
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const members = useStaleQuery<ClubMember[]>(
-    CLUB_MEMBERS_KEY,
+    queryKeys.clubMembers,
     () => fetchClubMembers(supabase, clubId!),
     Boolean(clubId) && !isDemo,
     { staleTime: 5 * 60_000 },

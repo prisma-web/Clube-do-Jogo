@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  errorLabels,
+  listSortLabels,
   appRoleLabels,
   clubBadgeDescription,
   clubBadgeKindLabels,
@@ -16,7 +18,10 @@ import {
   gameActionLabels,
   gameDescriptionFallback,
   gotyAudienceLabels,
+  gotyBallotFilterLabels,
   gotyCategorySectionLabels,
+  gotyCategorySectionOrder,
+  gotyCopy,
   gotyEventStatusLabels,
   libraryQuickFilterLabels,
   librarySortModeLabels,
@@ -85,10 +90,70 @@ test('pins the visible names of domain concepts', () => {
   assert.deepEqual(gotyAudienceLabels, { clubs: 'Meus clubes', following: 'Quem eu sigo' });
   assert.deepEqual(gotyCategorySectionLabels, {
     main: 'Principais',
-    craft: 'Arte & Técnica',
+    craft: 'Arte e técnica',
     genre: 'Gêneros',
-    community_esports: 'Comunidade & Esports',
+    community_esports: 'Comunidade e esports',
   });
+  assert.deepEqual(gotyCategorySectionOrder, ['main', 'craft', 'genre', 'community_esports']);
+  assert.deepEqual(gotyBallotFilterLabels, {
+    all: 'Todas',
+    pending: 'Pendentes',
+    answered: 'Respondidas',
+    main: 'Principais',
+    craft: 'Arte e técnica',
+    genre: 'Gêneros',
+    community_esports: 'Comunidade e esports',
+  });
+  assert.equal(gotyCopy.resultsPublished, 'Resultados publicados');
+  assert.equal(gotyCopy.votingClosed, 'Palpites encerrados');
+  assert.equal(gotyCopy.votingOpen, 'Palpites abertos');
+  assert.equal(gotyCopy.votingOpensAt('1 dez., 09:00'), 'Palpites abrem em 1 dez., 09:00');
+  assert.equal(gotyCopy.votingClosesInDays(3), 'Palpites fecham em 3 dias');
+  assert.equal(gotyCopy.votingClosesTomorrow('20:30'), 'Palpites fecham amanhã, 20:30');
+  assert.equal(gotyCopy.votingClosesToday('20:30'), 'Palpites fecham hoje, 20:30');
+  assert.equal(gotyCopy.noGuess, 'Sem palpite');
+  assert.equal(gotyCopy.winnerLine('Hades'), 'Vencedor: Hades');
+  assert.equal(gotyCopy.winnerBadge, 'Vencedor');
+  assert.equal(gotyCopy.missingCategories(1), 'Falta 1 categoria');
+  assert.equal(gotyCopy.missingCategories(4), 'Faltam 4 categorias');
+  assert.equal(gotyCopy.allGuessed, 'Todas as categorias têm palpite');
+  assert.equal(gotyCopy.guessIntro, 'Um palpite por categoria. Cada um fica salvo na hora.');
+  assert.equal(gotyCopy.votingNotOpenYet, 'Os palpites ainda não abriram');
+  assert.equal(gotyCopy.noGuessesGiven, 'Você não deu palpites');
+  assert.equal(gotyCopy.awaitingWinners, 'Aguardando os vencedores');
+  assert.equal(gotyCopy.hitMainCategory, 'Você acertou o Jogo do Ano');
+  assert.equal(gotyCopy.confirmedAt('3 dez.'), 'Confirmado em 3 dez.');
+  assert.equal(gotyCopy.confirmed, 'Confirmado');
+  assert.equal(gotyCopy.announcedCount(1), 'apurada');
+  assert.equal(gotyCopy.announcedCount(2), 'apuradas');
+  assert.equal(gotyCopy.confirmWithBlanksTitle, 'Confirmar com categorias em branco?');
+  assert.equal(
+    gotyCopy.confirmWithBlanksMessage(2),
+    'Faltam 2 categorias. Confirmar mostra que você terminou; dá para reabrir até o prazo.',
+  );
+  assert.equal(gotyCopy.heroCaptionWinner('Hades'), 'Jogo do Ano: Hades');
+  assert.equal(gotyCopy.heroCaptionChosen('Hades'), 'Seu Jogo do Ano: Hades');
+  assert.equal(gotyCopy.heroCaptionEmpty, 'Jogo do Ano: sem palpite');
+  assert.equal(gotyCopy.ceremonyHost, 'The Game Awards');
+  assert.equal(gotyCopy.rankingTitle, 'Ranking');
+  assert.equal(gotyCopy.guessingTitle, 'Quem está palpitando');
+  assert.equal(gotyCopy.rankingEmpty, 'Ninguém deu palpites ainda.');
+  assert.equal(gotyCopy.rankingFooterScored, 'Toque em alguém para ver os palpites.');
+  assert.equal(
+    gotyCopy.rankingFooterUnscored,
+    'A pontuação começa quando os vencedores forem registrados. Toque em alguém para ver os palpites.',
+  );
+  assert.equal(gotyCopy.rankingHitMainCategory, 'Acertou o Jogo do Ano');
+  assert.equal(gotyCopy.guessesUnit, 'palpites');
+  assert.equal(
+    gotyCopy.statusHelp,
+    'Aberto aceita palpites até o prazo. Encerrado trava os palpites. Apurado mostra os resultados como finais.',
+  );
+  assert.equal(gotyCopy.deadlineFormatError, 'Use o formato DD/MM/AAAA HH:mm.');
+  assert.equal(gotyCopy.deadlineInvalidError, 'Data ou horário inválido.');
+  assert.equal(gotyCopy.deadlineMissingDayError, 'Data inexistente no calendário.');
+  assert.equal(gotyCopy.hit, 'Acertou');
+  assert.equal(gotyCopy.miss, 'Errou');
   assert.deepEqual(gotyEventStatusLabels, {
     open: { label: 'Aberto', description: 'Aceita votos' },
     locked: { label: 'Encerrado', description: 'Bloqueia edição' },
@@ -218,4 +283,15 @@ test('voting progress wording', () => {
 test('cover link wording', () => {
   assert.equal(openGameShortLabel, 'Ver jogo');
   assert.equal(openGameLabel('Hades'), 'Ver o jogo Hades');
+});
+
+test('pins the shared error and list sort copy', () => {
+  assert.deepEqual(errorLabels, {
+    generic: 'Não foi possível concluir. Tente de novo.',
+    action: 'Não foi possível concluir a ação.',
+    forbidden: 'Você não tem permissão para fazer isso.',
+    offline: 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
+    sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
+  });
+  assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
 });

@@ -7,6 +7,12 @@ import {
   getRetrospectiveAvailability,
   retrospectiveScopeLabels,
   type RetrospectiveYearData,
+  retrospectiveMemberName,
+  resolveRetrospectiveComparison,
+  type RetrospectiveView,
+  parseRetrospectiveView,
+  retrospectiveViewParams,
+  RETROSPECTIVE_VIEWS,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
 import { Button, IconButton } from '@/components/ui/button';
@@ -24,31 +30,17 @@ import { KpiStrip } from './retrospective-kpis';
 import { RetrospectiveMap } from './retrospective-map';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
-import { memberName, resolveComparison, type RetrospectiveView } from './retrospective-shared';
 import { revealElement } from '@/lib/scroll-restoration';
+import { queryKeys } from '@clube-do-jogo/data';
 
 const JOURNEY_STEP_MS = 4_500;
 const ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
-
-const viewParams: Record<RetrospectiveView, string> = {
-  club: 'clube',
-  personal: 'pessoal',
-  card: 'cartao',
-};
-
-const viewValues: RetrospectiveView[] = ['club', 'personal', 'card'];
 
 const viewTabs: Array<{ view: RetrospectiveView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { view: 'club', label: retrospectiveScopeLabels.club, icon: Globe },
   { view: 'personal', label: retrospectiveScopeLabels.personal, icon: UserRound },
   { view: 'card', label: 'Cartão', icon: IdCard },
 ];
-
-function viewFromParam(value: string | null): RetrospectiveView {
-  if (value === viewParams.personal) return 'personal';
-  if (value === viewParams.card || value === 'card') return 'card';
-  return 'club';
-}
 
 function JourneyControls({ index, total, playing, onPrevious, onToggle, onNext, onStop }: { index: number; total: number; playing: boolean; onPrevious: () => void; onToggle: () => void; onNext: () => void; onStop: () => void }) {
   return (
@@ -105,7 +97,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
   const query = useStaleQuery<RetrospectiveYearData>(
-    `retrospective:${year}:${userId}:${isDemo}`,
+    queryKeys.retrospective(year, userId, isDemo),
     () => dataClient.retrospective.readYear({ userId, year, isDemo }),
     availability.active && !authLoading && userId !== null,
     { staleTime: 120_000 },
@@ -118,7 +110,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   const panelRef = useRef<HTMLDivElement>(null);
 
   const selectedMonth = params.get('ciclo');
-  const view = viewFromParam(params.get('modo'));
+  const view = parseRetrospectiveView(params.get('modo'));
   const memberParam = params.get('membro');
   const compareParam = params.get('comparar');
   const personalId = data
@@ -127,7 +119,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
       : userId && data.personalByUserId[userId] ? userId : data.members[0]?.id ?? null
     : null;
   const personal = data && personalId ? data.personalByUserId[personalId] ?? null : null;
-  const comparison = useMemo(() => (data && view === 'personal' ? resolveComparison(data, personal, compareParam) : { kind: 'none' as const }), [compareParam, data, personal, view]);
+  const comparison = useMemo(() => (data && view === 'personal' ? resolveRetrospectiveComparison(data, personal, compareParam) : { kind: 'none' as const }), [compareParam, data, personal, view]);
   const stages = useMemo(() => data?.stages ?? [], [data]);
   const selectedIndex = stages.findIndex(stage => stage.month === selectedMonth);
   const selectedStage = selectedIndex >= 0 ? stages[selectedIndex] : null;
@@ -183,7 +175,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   function changeView(next: RetrospectiveView) {
     if (next === view) return;
     stopJourney();
-    setParams({ modo: next === 'club' ? null : viewParams[next] });
+    setParams({ modo: next === 'club' ? null : retrospectiveViewParams[next] });
   }
 
   function selectMember(id: string) {
@@ -192,7 +184,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
 
   function openMember(id: string) {
     stopJourney();
-    setParams({ modo: viewParams.personal, membro: id === userId ? null : id, comparar: compareParam === id ? null : compareParam });
+    setParams({ modo: retrospectiveViewParams.personal, membro: id === userId ? null : id, comparar: compareParam === id ? null : compareParam });
   }
 
   function selectCompare(param: string | null) {
@@ -227,7 +219,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   }
 
   const subtitle = view === 'personal' && personal
-    ? personal.isSelf ? 'Sua jornada pelos ciclos do clube' : `A jornada de ${memberName(personal.profile)} pelos ciclos do clube`
+    ? personal.isSelf ? 'Sua jornada pelos ciclos do clube' : `A jornada de ${retrospectiveMemberName(personal.profile)} pelos ciclos do clube`
     : view === 'card' ? 'Um cartão do ano para guardar ou compartilhar' : 'A jornada do clube, ciclo a ciclo';
 
   return (
@@ -255,7 +247,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
       {!stages.length ? (
         <EmptyState icon={<Compass />} title={`Nenhum ciclo em ${data.year}`} message="Quando o clube fechar o primeiro jogo do ano, a jornada aparece aqui." />
       ) : (
-        <TabPanel id="retrospective-modes" tabs={viewValues} value={view} className="space-y-5">
+        <TabPanel id="retrospective-modes" tabs={RETROSPECTIVE_VIEWS} value={view} className="space-y-5">
           <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
           {view === 'card' ? (
             <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />

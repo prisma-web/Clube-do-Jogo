@@ -3,12 +3,12 @@
 import { useMemo, useState } from 'react';
 import { Download, Share2, Users } from 'lucide-react';
 import {
-  formatAverageRating,
-  gameCoverUrl,
-  type AvatarCrop,
   type RatingScale,
   type RetrospectivePersonalSummary,
   type RetrospectiveYearData,
+  type RetrospectivePassportModel,
+  type RetrospectivePassportSubject,
+  buildRetrospectivePassportModel,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
 import { Avatar } from '@/components/ui/avatar';
@@ -16,32 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { initials } from '@/lib/utils';
-import { CoverImage, formatCount, memberName, MemberPicker } from './retrospective-shared';
-
-type PassportSubject = 'member' | 'club';
-
-interface PassportCover {
-  title: string;
-  url: string;
-  gameId: string;
-}
-
-interface PassportStat {
-  label: string;
-  value: string;
-}
-
-interface PassportModel {
-  title: string;
-  subtitle: string;
-  avatarUrl: string | null;
-  avatarCrop: AvatarCrop | null;
-  isClub: boolean;
-  covers: PassportCover[];
-  stats: PassportStat[];
-  shareText: string;
-  fileName: string;
-}
+import { CoverImage, MemberPicker } from './retrospective-shared';
 
 interface PassportPalette {
   background: string;
@@ -61,64 +36,6 @@ interface RetrospectivePassportProps {
 
 const CANVAS_WIDTH = 1080;
 const CANVAS_HEIGHT = 1350;
-const COVER_LIMIT = 6;
-
-function yearSpan(data: RetrospectiveYearData): string {
-  const first = data.stages[0];
-  const last = data.stages[data.stages.length - 1];
-  if (!first || !last) return String(data.year);
-  if (first === last) return `${first.shortMonth.toLowerCase()}/${data.year}`;
-  return `${first.shortMonth.toLowerCase()} – ${last.shortMonth.toLowerCase()}/${data.year}`;
-}
-
-function buildModel(data: RetrospectiveYearData, personal: RetrospectivePersonalSummary | null, subject: PassportSubject, showRating: boolean, scale: RatingScale): PassportModel {
-  const span = yearSpan(data);
-  if (subject === 'member' && personal) {
-    const played = personal.stages
-      .filter(stage => stage.status !== 'not_started')
-      .sort((left, right) => Number(right.status === 'finished') - Number(left.status === 'finished') || (right.rating ?? -1) - (left.rating ?? -1));
-    const stats: PassportStat[] = [
-      { label: 'Finalizados', value: `${personal.finishedCount}/${personal.totalCycles}` },
-      { label: 'Horas', value: `${formatCount(personal.estimatedHours)} h` },
-      { label: 'Sequência', value: String(personal.longestStreak) },
-      { label: 'Comentários', value: formatCount(personal.commentsCount) },
-    ];
-    if (showRating && personal.averageRating !== null) stats.push({ label: 'Nota média', value: formatAverageRating(personal.averageRating, scale) });
-    const name = memberName(personal.profile);
-    return {
-      title: name,
-      subtitle: `Retrospectiva ${data.year} do Clube do Jogo · ${span}`,
-      avatarUrl: personal.profile.avatar_url,
-      avatarCrop: personal.profile.avatar_crop ?? null,
-      isClub: false,
-      covers: played.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
-      stats,
-      shareText: `${name} na Retrospectiva ${data.year} do Clube do Jogo: ${personal.finishedCount} de ${personal.totalCycles} jogos finalizados, ${formatCount(personal.estimatedHours)} h de jornada${showRating && personal.averageRating !== null ? ` e nota média ${formatAverageRating(personal.averageRating, scale)}` : ''}.`,
-      fileName: `retrospectiva-${data.year}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'membro'}.png`,
-    };
-  }
-  const rated = data.stages.flatMap(stage => stage.averageRating === null ? [] : [stage.averageRating]);
-  const clubAverage = rated.length ? rated.reduce((sum, value) => sum + value, 0) / rated.length : null;
-  const ranked = [...data.stages].sort((left, right) => (right.averageRating ?? -1) - (left.averageRating ?? -1));
-  const stats: PassportStat[] = [
-    { label: 'Ciclos', value: String(data.stages.length) },
-    { label: 'Zeradas', value: formatCount(data.totalFinishes) },
-    { label: 'Horas', value: `${formatCount(data.totalEstimatedHours)} h` },
-    { label: 'Comentários', value: formatCount(data.totalComments) },
-  ];
-  if (showRating && clubAverage !== null) stats.push({ label: 'Nota média', value: formatAverageRating(clubAverage, scale) });
-  return {
-    title: 'Clube do Jogo',
-    subtitle: `Retrospectiva ${data.year} · ${data.members.length} membros`,
-    avatarUrl: null,
-    avatarCrop: null,
-    isClub: true,
-    covers: ranked.slice(0, COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
-    stats,
-    shareText: `Retrospectiva ${data.year} do Clube do Jogo: ${data.stages.length} ciclos, ${formatCount(data.totalFinishes)} zeradas e ${formatCount(data.totalEstimatedHours)} h de jornada juntos.`,
-    fileName: `retrospectiva-${data.year}-clube.png`,
-  };
-}
 
 function readPalette(): PassportPalette {
   const probe = document.createElement('span');
@@ -175,7 +92,7 @@ function wrapLines(context: CanvasRenderingContext2D, text: string, maxWidth: nu
   return kept;
 }
 
-function drawPassport(canvas: HTMLCanvasElement, model: PassportModel, palette: PassportPalette, avatar: HTMLImageElement | null, covers: Array<HTMLImageElement | null>) {
+function drawPassport(canvas: HTMLCanvasElement, model: RetrospectivePassportModel, palette: PassportPalette, avatar: HTMLImageElement | null, covers: Array<HTMLImageElement | null>) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas indisponível neste navegador.');
   const font = (weight: number, size: number) => `${weight} ${size}px ${palette.font}`;
@@ -276,7 +193,7 @@ function isSecurityError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'SecurityError';
 }
 
-async function renderPassportPng(model: PassportModel): Promise<Blob> {
+async function renderPassportPng(model: RetrospectivePassportModel): Promise<Blob> {
   const palette = readPalette();
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_WIDTH;
@@ -316,7 +233,7 @@ async function copySummary(text: string, notify: (message: string) => void) {
   }
 }
 
-function PassportPreview({ model }: { model: PassportModel }) {
+function PassportPreview({ model }: { model: RetrospectivePassportModel }) {
   return (
     <div className="mx-auto flex aspect-[4/5] w-full max-w-md flex-col rounded-card bg-bg p-5 shadow-[inset_0_0_0_1px_var(--separator)] sm:p-6">
       <div className="flex items-center gap-3.5">
@@ -345,11 +262,11 @@ function PassportPreview({ model }: { model: PassportModel }) {
 
 export function RetrospectivePassport({ data, personal, scale, onSelectMember }: RetrospectivePassportProps) {
   const { notify } = useApp();
-  const [subject, setSubject] = useState<PassportSubject>(personal ? 'member' : 'club');
+  const [subject, setSubject] = useState<RetrospectivePassportSubject>(personal ? 'member' : 'club');
   const [showRating, setShowRating] = useState(true);
   const [busy, setBusy] = useState<'download' | 'share' | null>(null);
   const activeSubject = personal ? subject : 'club';
-  const model = useMemo(() => buildModel(data, personal, activeSubject, showRating, scale), [activeSubject, data, personal, scale, showRating]);
+  const model = useMemo(() => buildRetrospectivePassportModel(data, personal, activeSubject, showRating, scale), [activeSubject, data, personal, scale, showRating]);
 
   async function download() {
     setBusy('download');

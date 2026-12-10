@@ -3,7 +3,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import type { FilterOption } from "./filters";
+import type { FilterOption } from "@clube-do-jogo/domain/catalog-taxonomy";
 
 export function FilterMenu<T extends string>({
   label,

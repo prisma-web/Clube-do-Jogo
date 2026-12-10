@@ -15,14 +15,14 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { fetchFollowedRegistros, type FollowedRegistro } from "@clube-do-jogo/data";
+import { fetchFollowedRegistros, type FollowedRegistro, queryKeys } from "@clube-do-jogo/data";
 import { GAME_STATUS_LABELS, gameDescriptionPreview, genreLabels, latestRegistro, platformLabel, registroLabels } from "@clube-do-jogo/domain";
 import { platformId } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
-import { diaryKeys, fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@/lib/diary";
+import { fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@clube-do-jogo/data";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
@@ -89,20 +89,20 @@ function GamePage() {
   const signedIn = Boolean(userId);
   const signIn = useSignInHref();
 
-  const gameQuery = useStaleQuery(`game:${params.id}`, () => fetchGame(supabase, params.id, isDemo, { signedIn }));
+  const gameQuery = useStaleQuery(queryKeys.game(params.id), () => fetchGame(supabase, params.id, isDemo, { signedIn }));
   const mineQuery = useGameRegistros(params.id);
   const relationsQuery = useStaleQuery<GameClubRelation[]>(
-    diaryKeys.gameClubs(params.id),
+    queryKeys.diary.gameClubs(params.id),
     () => (isDemo ? Promise.resolve([]) : fetchGameClubRelations(supabase, params.id)),
     signedIn && !isPreview,
   );
   const followedQuery = useStaleQuery<FollowedRegistro[]>(
-    diaryKeys.followedRegistros(params.id),
+    queryKeys.diary.followedRegistros(params.id),
     () => (isDemo ? Promise.resolve([]) : fetchFollowedRegistros(supabase, params.id)),
     signedIn && !isPreview,
   );
   const platformsQuery = useStaleQuery<UserPlatform[]>(
-    `user-platforms:${userId}`,
+    queryKeys.userPlatforms(userId),
     () => fetchUserPlatforms(supabase, userId!, isDemo),
     signedIn,
   );

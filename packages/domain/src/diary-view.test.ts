@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { GameLog } from './diary';
 import {
+  audienceCode,
   compareEntries,
+  dayParts,
+  formatRegistroDay,
+  formatShortDay,
+  listPath,
   countGames,
   formatAgo,
   groupEntriesByMonth,
@@ -66,4 +72,43 @@ test('feed times read naturally', () => {
   assert.equal(formatAgo(new Date(2026, 10, 23, 8, 0).toISOString(), now), 'ontem');
   assert.equal(formatAgo(new Date(2026, 10, 20, 8, 0).toISOString(), now), 'há 4 dias');
   assert.equal(formatAgo(new Date(2026, 10, 2, 8, 0).toISOString(), now), '2 de nov.');
+});
+
+const registro = (fields: Partial<GameLog>): GameLog => ({
+  id: 'r', user_id: 'u', game_id: 'g', played_on: '2026-12-05', status_after: 'finished', rating: null, liked: false,
+  review: null, spoiler: false, platform: null, replay: false, visibility: 'public', created_at: '', updated_at: '', ...fields,
+});
+
+test('short days are written in Portuguese', () => {
+  assert.equal(formatShortDay('2026-03-05'), '5 de mar.');
+});
+
+test('a registro day follows the precision and year of its date', () => {
+  const thisYear = String(new Date().getFullYear());
+  assert.equal(formatRegistroDay(registro({ played_on: '2019-07-04', ended_precision: 'year' })), '2019');
+  assert.equal(formatRegistroDay(registro({ played_on: `${thisYear}-03-15`, ended_precision: 'month' })), `mar. ${thisYear}`);
+  assert.equal(formatRegistroDay(registro({ played_on: `${thisYear}-03-15`, ended_precision: 'day' })), '15 de mar.');
+  assert.equal(formatRegistroDay(registro({ played_on: '2019-07-04', ended_precision: 'day' })), 'jul. 2019');
+  assert.equal(formatRegistroDay(registro({ played_on: '1900-01-01' })), 'Sem data');
+});
+
+test('the day column shows number and weekday only for exact days', () => {
+  assert.deepEqual(dayParts(registro({ played_on: '2026-12-05', ended_precision: 'day' })), { day: '5', weekday: 'sáb' });
+  assert.deepEqual(dayParts(registro({ played_on: '2026-12-05', ended_precision: 'month' })), { day: '–', weekday: '' });
+  assert.deepEqual(dayParts(registro({ played_on: '1900-01-01' })), { day: '–', weekday: '' });
+});
+
+test('counting, list paths and audience codes', () => {
+  assert.equal(countGames(0), '0 jogos');
+  assert.equal(countGames(2), '2 jogos');
+  assert.equal(listPath('abc'), '/listas/abc');
+  assert.equal(audienceCode({ follower: true }), 'seguidor');
+  assert.equal(audienceCode({ follower: false }), 'publico');
+});
+
+test('feed times cross the hour and day boundaries', () => {
+  const now = new Date(2026, 10, 24, 12, 0);
+  assert.equal(formatAgo(new Date(2026, 10, 24, 11, 0).toISOString(), now), 'há 1 h');
+  assert.equal(formatAgo(new Date(2026, 10, 24, 11, 1).toISOString(), now), 'há 59 min');
+  assert.equal(formatAgo(new Date(2026, 10, 17, 12, 0).toISOString(), now), '17 de nov.');
 });

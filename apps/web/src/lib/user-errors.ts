@@ -1,3 +1,5 @@
+import { errorLabels } from "@clube-do-jogo/domain/labels";
+
 export class UserFacingError extends Error {
   constructor(message: string) {
     super(message);
@@ -5,9 +7,8 @@ export class UserFacingError extends Error {
   }
 }
 
-export const DEFAULT_ERROR_MESSAGE = "Não foi possível concluir a ação.";
-export const OFFLINE_MESSAGE =
-  "Sem conexão com a internet. Verifique sua rede e tente novamente.";
+export const DEFAULT_ERROR_MESSAGE: string = errorLabels.action;
+export const OFFLINE_MESSAGE: string = errorLabels.offline;
 
 const NETWORK_PATTERN =
   /failed to fetch|networkerror|network request failed|load failed|fetch failed|internet connection appears to be offline|err_internet_disconnected|err_network/i;
@@ -50,18 +51,18 @@ const KNOWN_MESSAGES: Array<[RegExp, string]> = [
   [/note_image_invalid/i, "Use uma imagem PNG, JPEG, WebP ou GIF."],
   [
     /jwt expired|invalid jwt|auth session missing|not authenticated/i,
-    "Sua sessão expirou. Entre novamente para continuar.",
+    errorLabels.sessionExpired,
   ],
 ];
 
 const KNOWN_CODES: Record<string, string> = {
-  "42501": "Você não tem permissão para fazer isso.",
+  "42501": errorLabels.forbidden,
   "23505": "Isso já estava registrado.",
   "23503": "Este item não existe mais. Atualize a página.",
   "23514": "Algum dado está fora do limite permitido.",
   "22001": "O texto ficou longo demais.",
-  PGRST301: "Sua sessão expirou. Entre novamente para continuar.",
-  PGRST303: "Sua sessão expirou. Entre novamente para continuar.",
+  PGRST301: errorLabels.sessionExpired,
+  PGRST303: errorLabels.sessionExpired,
 };
 
 function field(error: unknown, name: "message" | "code" | "hint"): string {
@@ -136,7 +137,7 @@ export async function readJsonResponse<T>(
   }
   if (response.status === 401)
     throw new UserFacingError(
-      "Sua sessão expirou. Entre novamente para continuar.",
+      errorLabels.sessionExpired,
     );
   if (response.status === 429)
     throw new UserFacingError(

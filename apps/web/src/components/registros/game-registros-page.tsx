@@ -15,11 +15,12 @@ import { fetchGame } from "@/lib/data";
 import { RegistroRow } from "./registro-row";
 import { useGameActions } from "./use-game-actions";
 import { useGameRegistros } from "./use-registros";
+import { queryKeys } from "@clube-do-jogo/data";
 
 export const GameRegistrosPage = personal(function GameRegistrosPage({ gameId }: { gameId: string }) {
   const { supabase, isDemo } = useDiary();
   const { run, edit } = useGameActions();
-  const game = useStaleQuery(`game:${gameId}`, () => fetchGame(supabase, gameId, isDemo)).data;
+  const game = useStaleQuery(queryKeys.game(gameId), () => fetchGame(supabase, gameId, isDemo)).data;
   const registros = useGameRegistros(gameId);
   const diaryGame = useMemo(
     () =>

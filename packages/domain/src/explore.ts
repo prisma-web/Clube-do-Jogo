@@ -1,4 +1,5 @@
-import type { FriendActivityItem, PersonCard } from './diary';
+import { GAME_STATUS_LABELS, type FriendActivityItem, type PersonCard } from './diary';
+import { formatShortDay } from './diary-view';
 import type { FollowPersonState } from './follow';
 import type { Game } from './types';
 
@@ -115,4 +116,108 @@ export function trendingFromCatalog(popular: readonly Game[]): TrendingGame[] {
 export function withoutThinSections(home: ExploreHome): ExploreHome {
   const sections = Object.entries(home) as Array<[keyof ExploreHome, unknown[]]>;
   return Object.fromEntries(sections.map(([section, items]) => [section, isWorthShowing(section, items) ? items : []])) as unknown as ExploreHome;
+}
+
+export interface HomeGame {
+  id: string;
+  title: string;
+  image_url: string | null;
+  release_year?: number | null;
+}
+
+export interface HomeShelfEntry {
+  key: string;
+  game: HomeGame;
+  meta: string | null;
+}
+
+export type HomeSection =
+  | { kind: 'posts'; key: 'posts'; posts: StaffPostCard[] }
+  | { kind: 'games'; key: 'recent' | 'trending' | 'upcoming' | 'playing'; title: string; href: string | null; games: HomeShelfEntry[] }
+  | { kind: 'logs'; key: 'reviews' | 'activity'; title: string; items: CommunityLog[] }
+  | { kind: 'lists'; key: 'lists'; title: string; href: string; lists: CommunityList[] }
+  | { kind: 'people'; key: 'people'; title: string; href: string; people: CommunityPerson[] };
+
+export const HOME_REVIEWS = 4;
+export const HOME_PEOPLE = 5;
+
+export const homeSectionTitles = {
+  recent: 'Lançamentos',
+  trending: 'Em alta',
+  reviews: 'Resenhas',
+  lists: 'Listas',
+  upcoming: 'Vêm aí',
+  people: 'Pessoas para seguir',
+  activity: 'Notas e resenhas',
+  newLists: 'Listas novas',
+} as const;
+
+export const homeSectionLinks = {
+  recent: '/jogos',
+  lists: '/jogos?em=listas',
+  upcoming: '/jogos?ordem=anticipated',
+  people: '/jogos?em=pessoas',
+} as const;
+
+function homeGame(game: HomeGame): HomeGame {
+  return { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year };
+}
+
+function datedEntry(game: Game): HomeShelfEntry {
+  const date = game.release_date;
+  return { key: game.id, game: homeGame(game), meta: date?.length === 10 ? formatShortDay(date) : null };
+}
+
+export function peopleCount(people: number): string {
+  return `${people} ${people === 1 ? 'pessoa' : 'pessoas'}`;
+}
+
+export function playingEntries(playing: readonly PlayingNow[]): HomeShelfEntry[] {
+  const games = new Map<string, { game: PlayingNow['game']; names: string[] }>();
+  for (const { game, user } of playing) {
+    const group = games.get(game.id) ?? { game, names: [] };
+    group.names.push(user.name?.split(' ')[0] || 'Alguém');
+    games.set(game.id, group);
+  }
+  return [...games.values()].map(({ game, names }) => ({ key: game.id, game, meta: names.join(', ') }));
+}
+
+export function everyoneSections(home: ExploreHome, signedIn: boolean): HomeSection[] {
+  const sections: HomeSection[] = [];
+  if (home.posts.length) sections.push({ kind: 'posts', key: 'posts', posts: home.posts });
+  if (home.recent.length)
+    sections.push({ kind: 'games', key: 'recent', title: homeSectionTitles.recent, href: homeSectionLinks.recent, games: home.recent.map(datedEntry) });
+  if (home.trending.length)
+    sections.push({
+      kind: 'games',
+      key: 'trending',
+      title: homeSectionTitles.trending,
+      href: null,
+      games: home.trending.map(({ game, people }) => ({ key: game.id, game: homeGame(game), meta: people ? peopleCount(people) : null })),
+    });
+  if (home.reviews.length) sections.push({ kind: 'logs', key: 'reviews', title: homeSectionTitles.reviews, items: home.reviews.slice(0, HOME_REVIEWS) });
+  if (home.lists.length) sections.push({ kind: 'lists', key: 'lists', title: homeSectionTitles.lists, href: homeSectionLinks.lists, lists: home.lists });
+  if (home.upcoming.length)
+    sections.push({ kind: 'games', key: 'upcoming', title: homeSectionTitles.upcoming, href: homeSectionLinks.upcoming, games: home.upcoming.map(datedEntry) });
+  if (signedIn && home.people.length)
+    sections.push({ kind: 'people', key: 'people', title: homeSectionTitles.people, href: homeSectionLinks.people, people: home.people.slice(0, HOME_PEOPLE) });
+  return sections;
+}
+
+export function friendSections(friends: Pick<ExploreFriends, 'playing' | 'activity' | 'lists'>): HomeSection[] {
+  const sections: HomeSection[] = [];
+  if (friends.playing.length)
+    sections.push({ kind: 'games', key: 'playing', title: GAME_STATUS_LABELS.playing, href: null, games: playingEntries(friends.playing) });
+  if (friends.activity.length) sections.push({ kind: 'logs', key: 'activity', title: homeSectionTitles.activity, items: friends.activity });
+  if (friends.lists.length) sections.push({ kind: 'lists', key: 'lists', title: homeSectionTitles.newLists, href: homeSectionLinks.lists, lists: friends.lists });
+  return sections;
+}
+
+export function friendsEmptyState(followsSomeone: boolean): { title: string; message: string; action: string; href: string } {
+  return {
+    title: followsSomeone ? 'Nada novo por enquanto' : 'Siga pessoas para ver o que elas jogam',
+    message: 'Jogos, notas, resenhas e listas de quem você segue e dos seus clubes aparecem aqui.',
+    action: 'Encontrar pessoas',
+    href: homeSectionLinks.people,
+  };
 }

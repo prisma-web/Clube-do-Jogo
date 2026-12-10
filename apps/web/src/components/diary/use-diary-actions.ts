@@ -2,29 +2,10 @@
 
 import { useMemo } from "react";
 import { followResultLabel, followState, sortFavorites, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
-import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph } from "@clube-do-jogo/data";
+import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
-import {
-  createList,
-  deleteList,
-  deleteListItem,
-  diaryErrorMessage,
-  diaryKeys,
-  fetchFavorites,
-  fetchProfileStats,
-  fetchPublicProfile,
-  insertListItem,
-  reorderList,
-  saveListItemNote,
-  updateList,
-  type DiaryGame,
-  type FavoriteEntry,
-  type ListDetail,
-  type ListEntry,
-  type ListInput,
-  type ListSummary,
-  type PublicProfile,
-} from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { createList, deleteList, deleteListItem, fetchFavorites, fetchProfileStats, fetchPublicProfile, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type FavoriteEntry, type ListDetail, type ListEntry, type ListInput, type ListSummary, type PublicProfile } from "@clube-do-jogo/data";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
 import { keepDemoFavorite } from "./use-favorite";
@@ -48,13 +29,13 @@ export function useDiaryActions() {
     const me = userId || "";
     const report = (error: unknown) => show({ message: diaryErrorMessage(error), tone: "error" });
     const refreshStats = (id = me) => {
-      if (id === me) invalidateStaleQueries("club-badges:");
-      void refreshQuery(cacheKey(diaryKeys.stats(id)), () => fetchProfileStats(supabase, id));
+      if (id === me) queryInvalidations.afterStatsChanged().forEach(invalidateStaleQueries);
+      void refreshQuery(cacheKey(queryKeys.diary.stats(id)), () => fetchProfileStats(supabase, id));
     };
     const patchLists = (update: (lists: ListSummary[]) => ListSummary[]) =>
-      patchQuery<ListSummary[]>(cacheKey(diaryKeys.lists(me)), update);
+      patchQuery<ListSummary[]>(cacheKey(queryKeys.diary.lists(me)), update);
     const patchList = (listId: string, update: (detail: ListDetail) => ListDetail) =>
-      patchQuery<ListDetail | null>(cacheKey(diaryKeys.list(listId)), (detail) => (detail ? update(detail) : detail));
+      patchQuery<ListDetail | null>(cacheKey(queryKeys.diary.list(listId)), (detail) => (detail ? update(detail) : detail));
     const patchListItems = async (listId: string, update: (items: ListEntry[]) => ListEntry[]) => {
       let next: ListEntry[] | null = null;
       await patchList(listId, (detail) => {
@@ -71,7 +52,7 @@ export function useDiaryActions() {
     };
 
     async function arrangeFavorites(next: readonly FavoriteEntry[], previous: readonly FavoriteEntry[], { quiet }: Quiet = {}): Promise<boolean> {
-      const key = cacheKey(diaryKeys.favorites(me));
+      const key = cacheKey(queryKeys.diary.favorites(me));
       const idsOf = (entries: readonly FavoriteEntry[]) => entries.map((entry) => entry.game.id);
       const known = new Set(idsOf(previous));
       const listed = new Set(idsOf(next));
@@ -112,8 +93,8 @@ export function useDiaryActions() {
       favorite: boolean,
       { quiet, restored }: Quiet & { restored?: FavoritePlace | null } = {},
     ): Promise<{ removed: FavoritePlace | null } | false> {
-      const key = cacheKey(diaryKeys.favorites(me));
-      const mark = (value: boolean) => setQueryData<boolean>(cacheKey(diaryKeys.favorite(game.id)), value);
+      const key = cacheKey(queryKeys.diary.favorites(me));
+      const mark = (value: boolean) => setQueryData<boolean>(cacheKey(queryKeys.diary.favorite(game.id)), value);
       let removed: FavoriteEntry | undefined;
       let place: FavoritePlace | null = null;
       mark(favorite);
@@ -150,22 +131,22 @@ export function useDiaryActions() {
       const apply = async (next: FollowState): Promise<FollowState> => {
         const following = next === "following";
         let before: FollowState | null = null;
-        await patchQuery<FollowGraph>(cacheKey(diaryKeys.follows), (graph) => {
+        await patchQuery<FollowGraph>(cacheKey(queryKeys.diary.follows), (graph) => {
           before = followState({ following: graph.following.includes(id), requested: graph.requested.includes(id), locked });
           const place = (ids: string[], placed: boolean) => [...ids.filter((other) => other !== id), ...(placed ? [id] : [])];
           return { ...graph, following: place(graph.following, following), requested: place(graph.requested, next === "requested") };
         });
         const step = following ? 1 : -1;
-        await patchQuery<ProfileStats>(cacheKey(diaryKeys.stats(id)), (stats) =>
+        await patchQuery<ProfileStats>(cacheKey(queryKeys.diary.stats(id)), (stats) =>
           stats.visible && stats.is_following !== following
             ? { ...stats, is_following: following, followers: Math.max(0, stats.followers + step) }
             : stats,
         );
         if (before && (before === "following") !== following)
-          await patchQuery<ProfileStats>(cacheKey(diaryKeys.stats(me)), (stats) =>
+          await patchQuery<ProfileStats>(cacheKey(queryKeys.diary.stats(me)), (stats) =>
             stats.visible ? { ...stats, following: Math.max(0, stats.following + step) } : stats,
           );
-        await patchQuery<PublicProfile | null>(cacheKey(diaryKeys.publicProfile(id)), (card) =>
+        await patchQuery<PublicProfile | null>(cacheKey(queryKeys.diary.publicProfile(id)), (card) =>
           card?.profile_locked && !following ? { ...card, can_view: false } : card,
         );
         return before ?? next;
@@ -188,9 +169,9 @@ export function useDiaryActions() {
           undo: () => void setFollow(person, !follow, { quiet: true }),
         });
       if (!isDemo) {
-        invalidateStaleQueries("explore-friends");
+        queryInvalidations.afterFollowChanged().forEach(invalidateStaleQueries);
         refreshStats(id);
-        void refreshQuery(cacheKey(diaryKeys.publicProfile(id)), () => fetchPublicProfile(supabase, id));
+        void refreshQuery(cacheKey(queryKeys.diary.publicProfile(id)), () => fetchPublicProfile(supabase, id));
       }
       return true;
     }
@@ -201,7 +182,7 @@ export function useDiaryActions() {
         ? { id: crypto.randomUUID(), owner_id: me, ...input, created_at: now, updated_at: now }
         : await createList(supabase, input);
       await patchLists((lists) => [{ ...list, item_count: 0, covers: [] }, ...lists]);
-      setQueryData<ListDetail | null>(cacheKey(diaryKeys.list(list.id)), { list, owner: myCard, items: [] });
+      setQueryData<ListDetail | null>(cacheKey(queryKeys.diary.list(list.id)), { list, owner: myCard, items: [] });
       refreshStats();
       return list;
     }

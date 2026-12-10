@@ -1,13 +1,14 @@
 "use client";
 
-import { saveProfileTheme } from "@clube-do-jogo/data";
+import { saveProfileTheme, queryKeys } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { ThemeColors } from "@/components/theme-selector";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryErrorMessage, diaryKeys, fetchPublicProfile, type PublicProfile } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchPublicProfile, type PublicProfile } from "@clube-do-jogo/data";
 import { getSelectableThemes, type ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 import { useDiary } from "./scope";
@@ -15,7 +16,7 @@ import { useDiary } from "./scope";
 export function useOwnProfileTheme(enabled: boolean) {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(userId ?? ""),
+    queryKeys.diary.publicProfile(userId ?? ""),
     () => fetchPublicProfile(supabase, userId!),
     enabled && Boolean(userId) && !isDemo,
   );

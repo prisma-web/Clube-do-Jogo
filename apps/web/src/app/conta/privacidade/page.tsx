@@ -10,8 +10,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { RowSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
-import { diaryKeys } from "@/lib/diary";
 import { PreferencesFailed, useAccountPreferences } from "../preferences";
+import { queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 
 function optionsOf<T extends string>(labels: Readonly<Record<T, string>>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
@@ -29,10 +29,9 @@ export default function PrivacySettings() {
 
   async function change(next: AccountPreferencesChange) {
     if (!(await update(next))) return;
-    if (next.diary_visibility) setQueryData(cacheKey(diaryKeys.visibility), next.diary_visibility);
+    if (next.diary_visibility) setQueryData(cacheKey(queryKeys.diary.visibility), next.diary_visibility);
     if (next.profile_locked !== undefined) {
-      invalidateStaleQueries(diaryKeys.publicProfile(userId ?? ""));
-      invalidateStaleQueries(diaryKeys.follows);
+      queryInvalidations.afterPrivacyChanged(userId ?? "").forEach(invalidateStaleQueries);
       void requests.refresh();
     }
   }

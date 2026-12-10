@@ -1,6 +1,6 @@
 "use client";
 
-import { fetchFollowGraph, type FollowGraph } from "@clube-do-jogo/data";
+import { fetchFollowGraph, type FollowGraph, queryKeys } from "@clube-do-jogo/data";
 import { followActionLabel, followLabels, followState, isFollowActive, type FollowState } from "@clube-do-jogo/domain";
 import { Check, Clock, Lock, Plus } from "lucide-react";
 import Link from "@/components/app-link";
@@ -9,7 +9,6 @@ import { overMediaPill } from "@/components/game-hero";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useSignInHref } from "@/components/public-chrome";
 import { Skeleton } from "@/components/ui/skeleton";
-import { diaryKeys } from "@/lib/diary";
 import { cn } from "@/lib/utils";
 import { personal, useDiary } from "./scope";
 import { useDiaryActions } from "./use-diary-actions";
@@ -19,7 +18,7 @@ export const followPill = cn(overMediaPill, "hit h-9 w-[5.75rem] justify-center 
 export function useFollowGraph() {
   const { supabase, userId, isDemo } = useDiary();
   return useStaleQuery<FollowGraph>(
-    diaryKeys.follows,
+    queryKeys.diary.follows,
     () => (isDemo ? Promise.resolve({ following: [], followers: [], requested: [] }) : fetchFollowGraph(supabase, userId!)),
     Boolean(userId),
     { staleTime: 60_000 },
