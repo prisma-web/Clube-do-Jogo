@@ -30,7 +30,7 @@ import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSna
 import { clearPushSession, preparePushSignOut } from '@/state/push-session';
 import { publishIdentity } from '@/state/identity-scope';
 import { authMessage } from '@/state/auth-messages';
-import { activeClubStorageKey, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
+import { activeClubStorageKey, demoClubSelection, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
 
 export interface MfaChallenge {
   userId: string;
@@ -323,7 +323,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     generationRef.current += 1;
     void queryClient.cancelQueries();
     queryClient.clear();
-    dataClientFor(null).resetDemo();
+    dataClientFor(demoClubSelection().clubId).resetDemo();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
@@ -379,7 +379,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, [resetSessionBoundary, supabase]);
 
   const enterDemo = useCallback(async () => {
-    const dataClient = dataClientFor(null);
+    const demo = demoClubSelection();
+    const dataClient = dataClientFor(demo.clubId);
     const cycleState = await dataClient.readCycles(true);
     const profile = await dataClient.readProfile('demo-user', true);
     generationRef.current += 1;
@@ -400,15 +401,14 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       selectedMonth,
       activeMonth: cycleState.activeMonth || selectedMonth,
       months: cycleState.months.length ? cycleState.months : [selectedMonth],
-      clubs: [],
-      clubId: null,
+      ...demo,
       clubRole: 'admin',
     });
   }, [dataClientFor, queryClient]);
 
   const refresh = useCallback(async (options?: { selectedMonth?: string }) => {
     if (stateRef.current.isDemo) {
-      const dataClient = dataClientFor(null);
+      const dataClient = dataClientFor(demoClubSelection().clubId);
       const generation = generationRef.current;
       const [cycleState, account] = await Promise.all([
         dataClient.readCycles(true),

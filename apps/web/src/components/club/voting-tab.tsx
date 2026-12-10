@@ -44,7 +44,7 @@ import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
 import { fetchedForBallot, trackVote, useSettledVotes, voteBallot } from "@/lib/vote-ledger";
 import { sendVoteSideEffects } from "@/lib/vote-effects";
-import { DataClient, queryKeys, type VoteEffectsContext, type VoteWrite } from "@clube-do-jogo/data";
+import { DataClient, queryKeys, readCustomGameIds, type VoteEffectsContext, type VoteWrite } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -291,13 +291,12 @@ export function VotingTab() {
   useEffect(() => {
     if (!clubId || isDemo) return;
     let alive = true;
-    void supabase
-      .from("games")
-      .select("id")
-      .eq("custom_club_id", clubId)
-      .then(({ data }) => {
-        if (alive && data) setCustomIds(new Set(data.map((row: { id: string }) => row.id)));
-      });
+    void readCustomGameIds(supabase, clubId).then(
+      (ids) => {
+        if (alive) setCustomIds(new Set(ids));
+      },
+      () => undefined,
+    );
     return () => {
       alive = false;
     };

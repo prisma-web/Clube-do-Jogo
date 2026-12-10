@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { RefreshControl, View, useWindowDimensions } from 'react-native';
-import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useMyPlatforms,
@@ -42,12 +41,12 @@ import {
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
 import { imageUrl } from '@/platform/config';
-import { useBottomRoom } from '@/shell/insets';
 import { REM, useColor, usePaintTheme } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
+import { MediaScreen } from '@/ui/screen';
 import { PlatformsSheet } from '@/areas/account/consoles';
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from './FavoritesShowcase';
 import { FollowButton, FollowPill, overMediaPill } from '@/components/FollowButton';
@@ -63,8 +62,6 @@ import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
 import { PhotoViewer } from '../games/ImageViewer';
 
-
-const BAR_FADE = [9 * REM, 14 * REM];
 
 function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
   if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
@@ -153,50 +150,16 @@ function Frame({
 }) {
   const { top } = useSafeAreaInsets();
   const { band, height: backdropHeight } = useBackdropBand();
-  const room = useBottomRoom();
-  const tint = useColor('accent');
-  const bg = useColor('bg').slice(0, 7);
-  const [refreshing, setRefreshing] = useState(false);
-  const scrolled = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
-  const barFill = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.get(), BAR_FADE, [0, 1], Extrapolation.CLAMP) }));
   return (
-    <View className="flex-1">
-      <Animated.ScrollView
-        onScroll={onScroll}
-        contentContainerStyle={{ paddingBottom: room }}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={refreshing}
-              tintColor={tint}
-              colors={[tint]}
-              progressViewOffset={top}
-              onRefresh={() => {
-                setRefreshing(true);
-                void onRefresh().finally(() => setRefreshing(false));
-              }}
-            />
-          ) : undefined
-        }
-      >
-        {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
-        <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
-        <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
-          {identity}
-          {numbers}
-          {children}
-        </View>
-      </Animated.ScrollView>
-      <Animated.View
-        pointerEvents="none"
-        style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 4.5 * REM, experimental_backgroundImage: `linear-gradient(to bottom, ${bg} 70%, ${bg}00)` }, barFill]}
-      />
-      <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between p-3" style={{ top }}>
-        <OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />
-        <View className="flex-row gap-3">{actions}</View>
+    <MediaScreen onRefresh={onRefresh} leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />} trailing={<View className="flex-row gap-3">{actions}</View>}>
+      {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
+      <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
+      <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
+        {identity}
+        {numbers}
+        {children}
       </View>
-    </View>
+    </MediaScreen>
   );
 }
 

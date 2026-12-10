@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLocalSearchParams } from 'expo-router';
 import { useClientSession, useClubAppearance, useClubCards } from '@clube-do-jogo/client';
-import { createClub, DEMO_CLUB, errorText, previewInvite, redeemInvite, type ClubAppearance, type ClubMembership } from '@clube-do-jogo/data';
+import { createClub, errorText, previewInvite, redeemInvite, type ClubAppearance, type ClubMembership } from '@clube-do-jogo/data';
 import {
   CLUB_NAME_MAX,
   CLUB_OPEN_FAILED,
@@ -298,8 +298,7 @@ function CreateClubSheet({ open, onClose }: { open: boolean; onClose: () => void
 
 export function ClubsPage() {
   const app = useApp();
-  const { ready, error, refresh, selectClub, isDemo } = app;
-  const clubs = isDemo ? [DEMO_CLUB] : app.clubs;
+  const { ready, error, refresh, selectClub, isDemo, clubs } = app;
   const ids = clubs.map((club) => club.id);
   const cards = useClubCards();
   const looks = useClubAppearance(isDemo ? [] : ids);

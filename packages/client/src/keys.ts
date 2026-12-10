@@ -24,6 +24,7 @@ export const keys = {
   cycles: (s: ClubScope) => [...clubOf(s), 'cycles'] as const,
   rankings: (s: ClubScope) => [...clubOf(s), 'ranking'] as const,
   ranking: (s: ClubScope, month: string, historical: boolean) => [...clubOf(s), 'ranking', month, historical] as const,
+  customGameIds: (s: ClubScope) => [...clubOf(s), 'custom-game-ids'] as const,
   voteLimit: (s: ClubScope) => [...clubOf(s), 'vote-limit'] as const,
   votePrivacy: (s: ClubScope) => [...clubOf(s), 'vote-privacy'] as const,
   voteParticipation: (s: ClubScope) => [...clubOf(s), 'vote-participation'] as const,

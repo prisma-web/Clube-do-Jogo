@@ -72,7 +72,7 @@ function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
 function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   const session = useClientSession();
   const queryClient = useQueryClient();
-  const { clubRole, refresh } = useApp();
+  const { userId, clubRole, refresh } = useApp();
   const params = useLocalSearchParams<Params>();
   const [switcher, setSwitcher] = useState(false);
   const slug = club.slug;
@@ -94,6 +94,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
     <View className="flex-1 bg-bg">
       <TabScreen
         label="Seções do clube"
+        memory={`club:${userId}:${club.id}`}
         value={tab}
         onChange={choose}
         heading={

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { account, useClubAppearance, type ClientSession } from '@clube-do-jogo/client';
-import { DEMO_CLUB, type ClubAppearance, type ClubMembership, type ClubPhoto, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { type ClubAppearance, type ClubMembership, type ClubPhoto, type DataSupabaseClient } from '@clube-do-jogo/data';
 import {
   appSellsPremium,
   avatarCropPlacement,
@@ -40,9 +40,8 @@ export function siteOrigin(): string {
 }
 
 export function useClubBySlug(slug: string | undefined): { club: ClubMembership | null; ready: boolean } {
-  const { ready, isDemo, clubs, club } = useApp();
+  const { ready, clubs, club } = useApp();
   if (!ready) return { club: null, ready: false };
-  if (isDemo) return { club: !slug || slug === CURRENT_CLUB || slug === DEMO_CLUB.slug ? DEMO_CLUB : null, ready: true };
   if (!slug || slug === CURRENT_CLUB) return { club, ready: true };
   return { club: clubs.find((item) => item.slug === slug) ?? null, ready: true };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect, useIsFocused } from 'expo-router';
-import { useClientSession, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
+import { useClientSession, useCustomGameIds, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import {
   allVoted,
   justFinishedVoting,
@@ -47,6 +47,8 @@ import { AddGameSheet } from './AddGameSheet';
 import { Notice } from '@/ui/form';
 import { ParticipantsSheet, type ParticipantsTarget } from './ParticipantsSheet';
 import { PlacementMedal } from '@/ui/medal';
+import { useTabState } from '@/ui/screen';
+import { CustomGameBadge } from '@/areas/games/GameSections';
 import { PersonAvatarStack } from '@/ui/people';
 import { localQuickVotingStore } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
@@ -84,8 +86,9 @@ function GroupHeader({ group }: { group: RankingGroup }) {
   );
 }
 
-function RankingRow({ item, showPoints, historical, secret, locked, wouldPlayBlocked, onChoose, onSeeVotes, onAddToMyGames }: {
+function RankingRow({ item, custom, showPoints, historical, secret, locked, wouldPlayBlocked, onChoose, onSeeVotes, onAddToMyGames }: {
   item: RankingItem;
+  custom: boolean;
   showPoints: boolean;
   historical: boolean;
   secret: boolean;
@@ -107,6 +110,7 @@ function RankingRow({ item, showPoints, historical, secret, locked, wouldPlayBlo
                 {item.game.title}
               </Text>
             </Press>
+            {custom ? <CustomGameBadge clubName={null} /> : null}
             <View className="h-9 flex-row items-center gap-3">
               {secret ? (
                 <View className="flex-row items-center gap-1.5">
@@ -180,9 +184,10 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const usedVotes = wouldPlayUsed(ranking, ledger);
   const wouldPlayBlocked = !historical && voteLimit !== null && usedVotes >= voteLimit;
   const [view, setView] = usePref<RankingView>('ranking:view', 'ranking');
-  const [search, setSearch] = useState('');
-  const [onlyUnvoted, setOnlyUnvoted] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [search, setSearch] = useTabState('search', '');
+  const [onlyUnvoted, setOnlyUnvoted] = useTabState('only-unvoted', false);
+  const [limit, setLimit] = useTabState('limit', PAGE_SIZE);
+  const customIds = useCustomGameIds().data;
   const [adding, setAdding] = useState(false);
   const [participationOpen, setParticipationOpen] = useState(false);
   const [participants, setParticipants] = useState<ParticipantsTarget | null>(null);
@@ -341,6 +346,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View key={item.game.id} className={i ? 'border-t-hairline border-separator' : ''}>
                   <RankingRow
                     item={item}
+                    custom={!!customIds?.includes(item.game.id)}
                     showPoints={group.points === null}
                     historical={historical}
                     secret={secretHidden}

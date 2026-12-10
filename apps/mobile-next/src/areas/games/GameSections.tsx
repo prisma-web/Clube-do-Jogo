@@ -3,7 +3,7 @@ import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import type { GameClubRelation } from '@clube-do-jogo/data';
 import { useGameMugshots } from '@clube-do-jogo/client';
-import { gameClubRelationsTitle, gameClubRelationView, imageAvatarLabels, type CatalogCredit, type GamePlatformChip } from '@clube-do-jogo/domain';
+import { customGameLabels, gameClubRelationsTitle, gameClubRelationView, imageAvatarLabels, type CatalogCredit, type GamePlatformChip } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
@@ -20,7 +20,7 @@ export function CustomGameBadge({ clubName }: { clubName: string | null }) {
   return (
     <View accessibilityLabel={clubName ? `Jogo adicionado pelo ${clubName}. Só membros do clube veem.` : 'Jogo personalizado de um clube.'} className="mt-1.5 flex-row items-start gap-1 self-start rounded-[0.625rem] bg-fill-3 px-2 py-0.5">
       <Icon name="lock" size={12} color="label-2" />
-      <Text className="shrink text-caption font-medium text-label-2">{clubName ? `Personalizado · ${clubName}` : 'Personalizado'}</Text>
+      <Text className="shrink text-caption font-medium text-label-2">{customGameLabels.badge(clubName)}</Text>
     </View>
   );
 }
