@@ -9,20 +9,24 @@ type Quiet = { quiet?: boolean };
 
 export function useLists(ownerId: string | null) {
   const session = useClientSession();
+  const queryClient = useQueryClient();
+  const queryKey = keys.lists(session, ownerId ?? '');
   return useQuery<ListSummary[], Error>({
-    queryKey: keys.lists(session, ownerId ?? ''),
+    queryKey,
     enabled: session.ready && !!ownerId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchLists(account(session), ownerId!)),
+    queryFn: () => (session.isDemo ? Promise.resolve(queryClient.getQueryData<ListSummary[]>(queryKey) ?? []) : fetchLists(account(session), ownerId!)),
   });
 }
 
 export function useListDetail(listId: string) {
   const session = useClientSession();
+  const queryClient = useQueryClient();
+  const queryKey = keys.list(session, listId);
   return useQuery<ListDetail | null, Error>({
-    queryKey: keys.list(session, listId),
+    queryKey,
     enabled: session.ready && !!listId,
     queryFn: () => {
-      if (session.isDemo) return Promise.resolve(null);
+      if (session.isDemo) return Promise.resolve(queryClient.getQueryData<ListDetail | null>(queryKey) ?? null);
       const client = session.supabase();
       if (!client) throw new Error('Entre na sua conta para continuar.');
       return fetchListDetail(client, listId);

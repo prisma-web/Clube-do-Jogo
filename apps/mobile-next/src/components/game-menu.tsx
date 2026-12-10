@@ -21,6 +21,27 @@ function Hub({ game }: { game: RegistroGame }) {
   return game.image_url ? <Image source={game.image_url} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="gamepad-2" size={24} color="accent-fg" />;
 }
 
+export interface GameExtra {
+  key: string;
+  label: string;
+  short?: string;
+  icon: QuickItem['icon'];
+  onPick: () => void;
+}
+
+export function withExtras(menu: QuickMenu, extra?: readonly GameExtra[]): QuickMenu {
+  if (!extra?.length) return menu;
+  return {
+    ...menu,
+    items: [...menu.items, ...extra.map(({ key, label, short, icon }) => ({ key, label, short, icon }))],
+    onPick: (key, next) => {
+      const picked = extra.find((item) => item.key === key);
+      if (picked) picked.onPick();
+      else menu.onPick(key, next);
+    },
+  };
+}
+
 export const LISTS_LATER = 'Listas chegam ao app em breve.';
 export const registrosHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/registros`;
 export const notesHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/anotacoes`;

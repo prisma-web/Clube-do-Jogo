@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { followResultLabel, followState, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
+import { arrangeFavoriteEntries, followResultLabel, followState, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
 import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
@@ -11,11 +11,6 @@ import { patchQuery, refreshQuery, useDiary } from "./scope";
 import { keepDemoFavorite } from "./use-favorite";
 
 type Quiet = { quiet?: boolean };
-
-function arranged(entries: readonly FavoriteEntry[]): FavoriteEntry[] {
-  let place = 0;
-  return entries.map((entry) => ({ ...entry, position: entry.hidden ? null : ++place }));
-}
 
 export function useDiaryActions() {
   const { supabase, userId, isDemo, cacheKey, me: myCard } = useDiary();
@@ -55,7 +50,7 @@ export function useDiaryActions() {
       const added = next.filter((entry) => !known.has(entry.game.id));
       await patchQuery<FavoriteEntry[]>(key, (entries) =>
         sortFavorites([
-          ...arranged(next),
+          ...arrangeFavoriteEntries(next),
           ...entries.filter((entry) => !listed.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
         ]),
       );
