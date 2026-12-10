@@ -6,3 +6,4 @@ export * from './favorites';
 export * from './rewards';
 export * from './club';
 export * from './votes';
+export * from './threads';

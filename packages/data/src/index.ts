@@ -7,6 +7,7 @@ export * from './client';
 export * from './club-scope';
 export * from './clubs';
 export * from './club-members';
+export * from './threads';
 export * from './diary';
 export * from './demo';
 export * from './errors';

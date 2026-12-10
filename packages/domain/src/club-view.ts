@@ -1,3 +1,4 @@
+import { formatMonth, formatShortDate } from './dates';
 import type { GameStatus } from './diary';
 import type { ClubCycle, ProgressStatus } from './types';
 
@@ -120,4 +121,11 @@ export function canContinueUndoChain(undone: { previousUndoEventId?: string | nu
 export function isRedoExpired(redoExpiresAt: string | null | undefined, now = Date.now()): boolean {
   const deadline = redoExpiresAt ? Date.parse(redoExpiresAt) : Number.NaN;
   return !Number.isFinite(deadline) || now >= deadline;
+}
+
+export function formatCycle(cycles: readonly ClubCycle[], key: string): string {
+  const ordered = [...cycles].sort((a, b) => a.month.localeCompare(b.month));
+  const index = ordered.findIndex(cycle => cycle.month === key);
+  const cycle = ordered[index];
+  return cycle?.id ? `Ciclo ${index + 1}${cycle.started_at ? ` · ${formatShortDate(cycle.started_at)}` : ''}` : formatMonth(key);
 }

@@ -19,6 +19,11 @@ import {
   shiftMonth,
   transitionProgress,
   voteChoices,
+  type MessageSpoiler,
+  type ThreadKind,
+  type ThreadMessage,
+  type ThreadMessagesPage,
+  type ThreadNotificationLevel,
 } from '@clube-do-jogo/domain';
 import type {
   ClubBadgesByMember,
@@ -59,6 +64,7 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
+import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
@@ -871,6 +877,35 @@ export class DataClient {
   async manageClubMember(targetUserId: string, action: ClubMemberAction): Promise<void> {
     await withDataErrors('gerenciar membro', 'Não foi possível concluir esta ação.', () =>
       manageClubMember(this.client('gerenciar membro'), this.requireClub('gerenciar membro'), targetUserId, action));
+  }
+
+  readThreadPage(kind: ThreadKind, threadId: string, before: string | null = null): Promise<ThreadMessagesPage> {
+    return readThreadPage(this.client('ler conversa'), kind, threadId, before);
+  }
+
+  postThreadMessage(kind: ThreadKind, threadId: string, body: string, replyTo: string | null, mentions: readonly string[], spoiler: MessageSpoiler | null = null): Promise<ThreadMessage> {
+    return postThreadMessage(this.client('enviar mensagem'), kind, threadId, body, replyTo, mentions, spoiler);
+  }
+
+  editThreadMessage(kind: ThreadKind, messageId: string, body: string, mentions: readonly string[], spoiler?: MessageSpoiler | null): Promise<ThreadMessage> {
+    return editThreadMessage(this.client('editar mensagem'), kind, messageId, body, mentions, spoiler);
+  }
+
+  deleteThreadMessage(kind: ThreadKind, messageId: string): Promise<null> {
+    return deleteThreadMessage(this.client('apagar mensagem'), kind, messageId);
+  }
+
+  setThreadReaction(kind: ThreadKind, messageId: string, emoji: string, enabled: boolean): Promise<boolean> {
+    return setThreadReaction(this.client('reagir'), kind, messageId, emoji, enabled);
+  }
+
+  setThreadLevel(kind: ThreadKind, threadId: string, level: ThreadNotificationLevel | null): Promise<ThreadNotificationLevel> {
+    return setThreadLevel(this.client('mudar notificações da conversa'), kind, threadId, level);
+  }
+
+  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
+    if (!this.supabase || !this.clubId) return () => {};
+    return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
   }
 
   async setSecretVoting(enabled: boolean): Promise<void> {
