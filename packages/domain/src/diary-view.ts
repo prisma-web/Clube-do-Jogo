@@ -80,6 +80,25 @@ export function arrangeFavoriteEntries<T extends { position: number | null; hidd
   return entries.map((entry) => ({ ...entry, position: entry.hidden ? null : ++place }));
 }
 
+export interface FavoriteChanges {
+  added: string[];
+  removed: string[];
+  shown: string[];
+  hidden: string[];
+}
+
+export function favoriteChanges<T extends { game: { id: string }; hidden?: boolean }>(previous: readonly T[], next: readonly T[]): FavoriteChanges {
+  const ids = (entries: readonly T[]) => entries.map((entry) => entry.game.id);
+  const before = new Set(ids(previous));
+  const after = new Set(ids(next));
+  return {
+    added: ids(next).filter((id) => !before.has(id)),
+    removed: ids(previous).filter((id) => !after.has(id)),
+    shown: ids(next.filter((entry) => !entry.hidden)),
+    hidden: ids(next.filter((entry) => entry.hidden)),
+  };
+}
+
 export function sortFavorites<T extends { position: number | null; created_at: string; hidden?: boolean }>(entries: readonly T[]): T[] {
   return [...entries].sort((a, b) => {
     if (a.position && b.position) return a.position - b.position;

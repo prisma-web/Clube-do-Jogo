@@ -1,15 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { RSVP_LABELS, withSummaryRsvp } from "@clube-do-jogo/domain/meetings";
+import { rsvpAnsweredMessage, withSummaryRsvp } from "@clube-do-jogo/domain/meetings";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { readClubMeetings } from "@clube-do-jogo/data";
 import { errorText } from "@/lib/club-rpc";
 import {
   fetchMeeting,
-  fetchMeetings,
   setOptionVote,
   setRsvp,
   withDetailRsvp,
@@ -69,7 +69,7 @@ export function useMeetings() {
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const query = useStaleQuery<ClubMeetingSummary[]>(
     queryKeys.meetings,
-    () => (isDemo ? Promise.resolve([]) : fetchMeetings(supabase, clubId!)),
+    () => (isDemo ? Promise.resolve([]) : readClubMeetings(supabase, clubId!)),
     Boolean(clubId),
     { staleTime: 0, persist: true, isEmpty: (items) => items.length === 0 },
   );
@@ -96,7 +96,7 @@ export function useMeetings() {
       const previous = meeting.my_rsvp;
       if (await applyRsvp(meeting.id, status, previous))
         toast.show({
-          message: `Resposta registrada: ${RSVP_LABELS[status]}`,
+          message: rsvpAnsweredMessage(status),
           undo: () => void applyRsvp(meeting.id, previous, status),
         });
     },

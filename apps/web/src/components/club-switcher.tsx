@@ -4,7 +4,8 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { Check, KeyRound, Plus } from "lucide-react";
-import { useClub, type Club } from "./club-provider";
+import { clubRoleLabels } from "@clube-do-jogo/domain";
+import { useClub } from "./club-provider";
 import { Sheet } from "./ui/sheet";
 import { ListRow, ListSection } from "./ui/list";
 import { Badge } from "./ui/badge";
@@ -13,12 +14,6 @@ import { ClubMark } from "./club/club-mark";
 import { CreateClubSheet, JoinClubSheet } from "./club/club-sheets";
 
 export { ClubMark };
-
-const roleLabel: Record<Club["role"], string> = {
-  owner: "Dono",
-  admin: "Administrador",
-  member: "Membro",
-};
 
 export function clubHref(slug: string, pathname: string) {
   const sub = pathname.match(/^\/c\/[^/]+\/([^/]+)/)?.[1];
@@ -59,7 +54,7 @@ export function ClubSwitcherSheet({
                   key={item.id}
                   leading={<ClubMark club={item} />}
                   title={item.name}
-                  subtitle={roleLabel[item.role]}
+                  subtitle={clubRoleLabels[item.role]}
                   selected={item.id === club?.id}
                   trailing={
                     <>

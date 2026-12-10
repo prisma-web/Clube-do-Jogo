@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
-import { maskInviteCodeInput, parseInviteInput } from "@clube-do-jogo/domain/invites";
+import { INVITE_CODE_FORMAT_ERROR, inviteCodeFieldValue, inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
+import { CLUB_NAME_MAX, CLUB_NAME_MIN, clubCreatedMessage, clubNameError, clubSlug, normalizeClubName } from "@clube-do-jogo/domain/club-admin";
+import { createClub } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
@@ -11,13 +13,11 @@ import { DiscardGuard, Sheet } from "@/components/ui/sheet";
 import { TextField } from "@/components/ui/text-field";
 import { useToast } from "@/components/ui/toast";
 import { useOnOpen } from "@/hooks/use-on-open";
-import { clubErrorMessage } from "@/lib/club-errors";
 import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
 import { clubHomeHref } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 import { lastPointerWasTouch } from "@/lib/keyboard";
-import { cn } from "@/lib/utils";
 import { InvitePreview, inviteBlockText } from "./invite-preview";
 
 export function useOpenNewClub() {
@@ -44,18 +44,6 @@ export function useOpenNewClub() {
   };
 }
 
-function clubSlug(name: string) {
-  const base = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 45)
-    .replace(/-$/, "");
-  return `${base.length >= 3 ? base : "clube"}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
 export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { isDemo } = useApp();
   const toast = useToast();
@@ -74,7 +62,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     event.preventDefault();
     const input = parseInviteInput(code);
     if (!input) {
-      setError("Confira o código: são 8 letras e números, como K7QX-M2PA.");
+      setError(INVITE_CODE_FORMAT_ERROR);
       return;
     }
     setBusy(true);
@@ -106,9 +94,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     setError("");
     try {
       const joined = await redeemInvite(createClient(), preview.value);
-      toast.show({
-        message: joined.already_member ? `Você já participa de ${joined.name}` : `Você entrou em ${joined.name}`,
-      });
+      toast.show({ message: inviteJoinedMessage(joined) });
       onOpenChange(false);
       newClub.open(joined.slug);
     } catch (reason) {
@@ -153,11 +139,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             label="Código do convite"
             value={code}
             onChange={(event) =>
-              setCode(
-                /[/_]|.{12,}/.test(event.target.value)
-                  ? event.target.value.trim()
-                  : maskInviteCodeInput(event.target.value),
-              )
+              setCode(inviteCodeFieldValue(event.target.value))
             }
             placeholder="K7QX-M2PA"
             autoCapitalize="characters"
@@ -192,24 +174,19 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    const clubName = name.trim().replace(/\s+/g, " ");
-    if (clubName.length < 2) {
-      setError("O nome do clube precisa ter pelo menos 2 caracteres.");
+    const clubName = normalizeClubName(name);
+    const invalid = clubNameError(clubName);
+    if (invalid) {
+      setError(invalid);
       return;
     }
     setBusy(true);
     setError("");
     try {
       if (isDemo) throw new Error("Entre com uma conta para criar clubes.");
-      const supabase = createClient();
-      const { data, error: failure } = await supabase.rpc("create_club", {
-        club_name: clubName,
-        club_slug: clubSlug(clubName),
-      });
-      if (failure) throw new Error(clubErrorMessage(failure, "Não foi possível criar o clube. Tente novamente."));
-      const created = data as { id: string; slug: string };
+      const created = await createClub(createClient(), clubName, clubSlug(clubName, crypto.randomUUID()));
       setName("");
-      toast.show({ message: `${clubName} criado. Convide o pessoal!` });
+      toast.show({ message: clubCreatedMessage(clubName) });
       onOpenChange(false);
       newClub.open(created.slug);
     } catch (reason) {
@@ -230,8 +207,8 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
         <TextField
           label="Nome do clube"
           required
-          minLength={2}
-          maxLength={80}
+          minLength={CLUB_NAME_MIN}
+          maxLength={CLUB_NAME_MAX}
           value={name}
           autoFocus={!lastPointerWasTouch()}
           onChange={(event) => setName(event.target.value)}

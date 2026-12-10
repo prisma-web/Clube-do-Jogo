@@ -1,16 +1,18 @@
 "use client";
 
 import { useMemo } from "react";
-import { arrangeFavoriteEntries, followResultLabel, followState, listCoverSummary, profileLabels, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
-import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
+import { arrangeFavoriteEntries, favoriteChanges, followResultLabel, followState, listCoverSummary, profileLabels, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, sortFavorites, withListEntry, withoutListEntry, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
+import { addFavorite, createLatestSave, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph, type LatestSaveOutcome, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
-import { createList, deleteList, deleteListItem, fetchFavorites, fetchProfileStats, fetchPublicProfile, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type FavoriteEntry, type ListDetail, type ListEntry, type ListInput, type ListSummary, type PublicProfile } from "@clube-do-jogo/data";
+import { createList, deleteList, deleteListItem, fetchFavorites, fetchListDetail, fetchLists, fetchProfileStats, fetchPublicProfile, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type FavoriteEntry, type ListDetail, type ListEntry, type ListInput, type ListSummary, type PublicProfile } from "@clube-do-jogo/data";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
 import { keepDemoFavorite } from "./use-favorite";
 
 type Quiet = { quiet?: boolean };
+
+const orderSaves = createLatestSave();
 
 export function useDiaryActions() {
   const { supabase, userId, isDemo, cacheKey, me: myCard } = useDiary();
@@ -19,6 +21,10 @@ export function useDiaryActions() {
   return useMemo(() => {
     const me = userId || "";
     const report = (error: unknown) => show({ message: diaryErrorMessage(error), tone: "error" });
+    const refetchList = (listId: string) => {
+      void refreshQuery(cacheKey(queryKeys.diary.list(listId)), () => fetchListDetail(supabase, listId));
+      void refreshQuery(cacheKey(queryKeys.diary.lists(me)), () => fetchLists(supabase, me));
+    };
     const refreshStats = (id = me) => {
       if (id === me) queryInvalidations.afterStatsChanged().forEach(invalidateStaleQueries);
       void refreshQuery(cacheKey(queryKeys.diary.stats(id)), () => fetchProfileStats(supabase, id));
@@ -44,37 +50,36 @@ export function useDiaryActions() {
 
     async function arrangeFavorites(next: readonly FavoriteEntry[], previous: readonly FavoriteEntry[], { quiet }: Quiet = {}): Promise<boolean> {
       const key = cacheKey(queryKeys.diary.favorites(me));
-      const idsOf = (entries: readonly FavoriteEntry[]) => entries.map((entry) => entry.game.id);
-      const known = new Set(idsOf(previous));
-      const listed = new Set(idsOf(next));
-      const added = next.filter((entry) => !known.has(entry.game.id));
+      const changes = favoriteChanges(previous, next);
+      const listed = new Set(next.map((entry) => entry.game.id));
+      const gone = new Set(changes.removed);
+      const mark = (id: string, favorite: boolean) => {
+        setQueryData<boolean>(cacheKey(queryKeys.diary.favorite(id)), favorite);
+        if (isDemo) keepDemoFavorite(id, favorite);
+      };
       await patchQuery<FavoriteEntry[]>(key, (entries) =>
         sortFavorites([
           ...arrangeFavoriteEntries(next),
-          ...entries.filter((entry) => !listed.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
+          ...entries.filter((entry) => !listed.has(entry.game.id) && !gone.has(entry.game.id)).map((entry) => ({ ...entry, position: null })),
         ]),
       );
+      changes.added.forEach((id) => mark(id, true));
+      changes.removed.forEach((id) => mark(id, false));
       try {
-        if (!isDemo)
-          await saveFavoriteArrangement(supabase, me, {
-            added: idsOf(added),
-            shown: idsOf(next.filter((entry) => !entry.hidden)),
-            hidden: idsOf(next.filter((entry) => entry.hidden)),
-          });
+        if (!isDemo) await saveFavoriteArrangement(supabase, me, changes);
       } catch (error) {
         await patchQuery<FavoriteEntry[]>(key, () => [...previous]);
         void refreshQuery(key, () => fetchFavorites(supabase, me));
+        changes.added.forEach((id) => mark(id, false));
+        changes.removed.forEach((id) => mark(id, true));
+        [...changes.added, ...changes.removed].forEach((id) => invalidateStaleQueries(queryKeys.diary.favorite(id)));
         report(error);
         return false;
       }
       if (!quiet)
         show({
           message: profileLabels.favoritesSaved,
-          undo: () =>
-            void (async () => {
-              if (!(await arrangeFavorites(previous, next, { quiet: true }))) return;
-              for (const entry of added) await setFavorite(entry.game, false, { quiet: true });
-            })(),
+          undo: () => void arrangeFavorites(previous, next, { quiet: true }),
         });
       return true;
     }
@@ -233,7 +238,8 @@ export function useDiaryActions() {
         return false;
       }
       try {
-        if (!isDemo) await insertListItem(supabase, list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) });
+        const placed = isDemo || (await insertListItem(supabase, list.id, game.id, { ...(position ? { position } : {}), ...(note ? { note } : {}) }));
+        if (!placed) refetchList(list.id);
       } catch (error) {
         await patchListItems(list.id, (items) => withoutListEntry(items, game.id));
         report(error);
@@ -265,13 +271,14 @@ export function useDiaryActions() {
     async function setListOrder(list: GameList, next: readonly ListEntry[], previous: readonly ListEntry[], { quiet }: Quiet = {}): Promise<boolean> {
       if (sameListOrder(next, previous)) return false;
       await patchListItems(list.id, () => renumberListEntries(next));
-      try {
-        if (!isDemo) await reorderList(supabase, list.id, next.map((item) => item.game.id));
-      } catch (error) {
-        await patchListItems(list.id, () => [...previous]);
-        report(error);
+      const order = next.map((item) => item.game.id);
+      const outcome: LatestSaveOutcome = isDemo ? { status: "saved" } : await orderSaves(list.id, () => reorderList(supabase, list.id, order));
+      if (outcome.status === "failed") {
+        refetchList(list.id);
+        report(outcome.error);
         return false;
       }
+      if (outcome.status === "superseded") return true;
       if (!quiet)
         show({ message: listLabels.reordered, undo: () => void setListOrder(list, previous, renumberListEntries(next), { quiet: true }) });
       return true;

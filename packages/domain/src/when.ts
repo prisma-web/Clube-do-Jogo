@@ -1,3 +1,5 @@
+import { dateTimeFieldLabels } from './labels';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -10,8 +12,11 @@ const longDayYearFormat = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', mon
 const weekdayFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' });
 const weekdayLongFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
 const monthShortFormat = new Intl.DateTimeFormat('pt-BR', { month: 'short' });
+const numericDayFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const shortDateTimeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 
 const clean = (text: string) => text.replace(/\./g, '');
+const pad = (part: number) => String(part).padStart(2, '0');
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -93,7 +98,6 @@ export function toLocalInputValue(value: string | Date | null | undefined) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const pad = (part: number) => String(part).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
@@ -101,4 +105,49 @@ export function fromLocalInputValue(value: string) {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+
+export function parseClockTime(text: string): number | null {
+  const clean = text.trim().toLowerCase().replace(/\s+/g, '');
+  if (!clean) return null;
+  let hours: number;
+  let minutes: number;
+  const separated = /^(\d{1,2})(?:[:h.](\d{1,2})?)?(?:min)?$/.exec(clean);
+  const digits = /^\d{3,4}$/.test(clean);
+  if (digits) {
+    hours = Number(clean.slice(0, -2));
+    minutes = Number(clean.slice(-2));
+  } else if (separated) {
+    hours = Number(separated[1]);
+    minutes = Number(separated[2] || 0);
+  } else return null;
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
+export function formatClockMinutes(minutes: number): string {
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+export function composeDateTime(day: string, time: string): string {
+  const minutes = parseClockTime(time);
+  return day && minutes !== null ? `${day}T${formatClockMinutes(minutes)}` : '';
+}
+
+export function dateTimeFieldError(day: string, time: string, { required, min }: { required?: boolean; min?: string } = {}): string {
+  const composed = composeDateTime(day, time);
+  if (time && parseClockTime(time) === null) return dateTimeFieldLabels.timeFormat;
+  if (day && !time) return dateTimeFieldLabels.timeMissing;
+  if (!day && time) return dateTimeFieldLabels.dateMissing;
+  if (!day && !time && required) return dateTimeFieldLabels.bothMissing;
+  if (composed && min && composed < min) return dateTimeFieldLabels.future;
+  return '';
+}
+
+export function formatNumericDay(value: string | Date): string {
+  return numericDayFormat.format(new Date(value));
+}
+
+export function formatShortDateTime(value: string | Date): string {
+  return shortDateTimeFormat.format(new Date(value));
 }

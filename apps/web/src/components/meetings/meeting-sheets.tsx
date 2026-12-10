@@ -4,9 +4,16 @@ import { useMemo, useState } from "react";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
 import {
+  DECIDE_LATER,
+  DECIDE_OTHER,
   RSVP_LABELS,
   RSVP_REASON_MAX_LENGTH,
   leadingMeetingOption,
+  meetingDecision,
+  meetingDecisionVotesLabel,
+  meetingEditChanges,
+  meetingPlaceLabels,
+  rsvpReasonPrompt,
   sortMeetingOptions,
 } from "@clube-do-jogo/domain/meetings";
 import { Button } from "@/components/ui/button";
@@ -27,7 +34,6 @@ import {
   updateMeeting,
   type ClubMeeting,
   type ClubMeetingDetail,
-  type MeetingChanges,
   type MeetingMode,
   type RsvpStatus,
 } from "@/lib/meetings";
@@ -37,12 +43,6 @@ const MODE_OPTIONS = [
   { value: "in_person", label: MEETING_MODE_LABELS.in_person },
   { value: "online", label: MEETING_MODE_LABELS.online },
 ] as const;
-
-function placeLabels(mode: MeetingMode) {
-  return mode === "online"
-    ? { name: "Onde (opcional)", namePlaceholder: "Discord do clube", url: "Link da chamada (opcional)" }
-    : { name: "Lugar (opcional)", namePlaceholder: "Café, casa de alguém…", url: "Link do mapa (opcional)" };
-}
 
 function DateField(props: Omit<React.ComponentProps<typeof DateTimeField>, "min">) {
   return <DateTimeField {...props} min={toLocalInputValue(new Date())} />;
@@ -61,7 +61,7 @@ function PlaceFields({
   onName: (value: string) => void;
   onUrl: (value: string) => void;
 }) {
-  const labels = placeLabels(mode);
+  const labels = meetingPlaceLabels(mode);
   return (
     <>
       <TextField
@@ -232,17 +232,11 @@ export function MeetingEditSheet({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const changes: MeetingChanges = {};
-    if (title.trim() !== (meeting.title || "")) changes.title = title.trim() || null;
-    if (mode !== meeting.mode) changes.mode = mode;
-    if (notes.trim() !== (meeting.notes || "")) changes.notes = notes.trim() || null;
-    if (reschedule) {
-      const startsAt = fromLocalInputValue(date);
-      if (startsAt && startsAt !== (meeting.starts_at ? new Date(meeting.starts_at).toISOString() : null))
-        changes.starts_at = startsAt;
-      if (placeName.trim() !== (meeting.location_name || "")) changes.location_name = placeName.trim() || null;
-      if (placeUrl.trim() !== (meeting.location_url || "")) changes.location_url = placeUrl.trim() || null;
-    }
+    const changes = meetingEditChanges(
+      meeting,
+      { title, mode, notes, startsAt: fromLocalInputValue(date), placeName, placeUrl },
+      reschedule,
+    );
     if (!Object.keys(changes).length) return onOpenChange(false);
     setBusy(true);
     setError("");
@@ -360,7 +354,7 @@ export function SuggestOptionSheet({
     }
   }
 
-  const labels = placeLabels(meeting.mode);
+  const labels = meetingPlaceLabels(meeting.mode);
   return (
     <Sheet
       open={Boolean(kind)}
@@ -405,8 +399,8 @@ export function SuggestOptionSheet({
   );
 }
 
-const OTHER = "other";
-const LATER = "later";
+const OTHER = DECIDE_OTHER;
+const LATER = DECIDE_LATER;
 
 export function DecideSheet({
   open,
@@ -445,25 +439,21 @@ export function DecideSheet({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const startsAt = timeChoice === OTHER ? fromLocalInputValue(date) : null;
-    if (timeChoice === OTHER && !startsAt) {
-      setError("Escolha uma das datas sugeridas ou informe a data e a hora.");
-      return;
-    }
-    if (placeChoice === OTHER && !placeName.trim()) {
-      setError("Diga o nome do lugar, ou escolha “Definir depois”.");
+    const checked = meetingDecision(detail.options, {
+      time: timeChoice,
+      place: placeChoice,
+      startsAt: timeChoice === OTHER ? fromLocalInputValue(date) : null,
+      placeName,
+      placeUrl,
+    });
+    if (!checked.ok) {
+      setError(checked.error);
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const meeting = await decideMeeting(supabase, detail.meeting.id, {
-        timeOption: timeChoice === OTHER ? null : timeChoice,
-        placeOption: placeChoice === OTHER || placeChoice === LATER ? null : placeChoice,
-        startsAt,
-        placeName: placeChoice === OTHER ? placeName : "",
-        placeUrl: placeChoice === OTHER ? placeUrl : "",
-      });
+      const meeting = await decideMeeting(supabase, detail.meeting.id, checked.decision);
       onOpenChange(false);
       onDecided(meeting);
     } catch (reason) {
@@ -474,7 +464,7 @@ export function DecideSheet({
   }
 
   const check = <Check aria-hidden className="size-5 text-accent-text" strokeWidth={2.4} />;
-  const votes = (count: number) => (count === 1 ? "1 pessoa pode" : `${count} pessoas podem`);
+  const votes = meetingDecisionVotesLabel;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Decidir data e lugar" description={detail.meeting.label}>
       <form onSubmit={submit} className="space-y-6 pt-1">
@@ -636,8 +626,8 @@ export function RsvpReasonSheet({
       setReason(initial);
     }
   }
-  const title =
-    shown === "going" ? "Algum recado?" : shown === "maybe" ? "O que falta para confirmar?" : "Quer dizer o motivo?";
+  const prompt = rsvpReasonPrompt(shown);
+  const title = prompt.title;
   return (
     <Sheet
       open={Boolean(status)}
@@ -659,9 +649,7 @@ export function RsvpReasonSheet({
           label="Justificativa"
           value={reason}
           maxLength={RSVP_REASON_MAX_LENGTH}
-          placeholder={
-            shown === "going" ? "Levo o tabuleiro" : shown === "maybe" ? "Depende do trabalho" : "Estarei viajando"
-          }
+          placeholder={prompt.placeholder}
           onChange={(event) => setReason(event.target.value)}
           hint={`${reason.length} de ${RSVP_REASON_MAX_LENGTH} · aparece na lista de presença`}
           className="min-h-24"

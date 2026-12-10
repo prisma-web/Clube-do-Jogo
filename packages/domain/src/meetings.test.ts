@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  canMeetingAction, canTransitionMeeting, isMeetingChanged, isMeetingOpen, leadingMeetingOption, meetingActions, meetingLabel,
-  meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingReminder, rsvpReasonSuggested, sortMeetingOptions, withSummaryRsvp,
-  type ClubMeetingSummary, type MeetingStatus,
+  attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged,
+  isMeetingOpen, leadingMeetingOption, meetingActions, meetingCreatedMessage, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
+  meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
+  rsvpReasonSuggested, showsAttendance, sortMeetingOptions, splitMeetings, withDetailRsvp, withOptionVote, withSummaryRsvp,
+  type ClubMeetingDetail, type ClubMeetingSummary, type MeetingStatus,
 } from './meetings';
 
 const now = new Date('2026-11-24T12:00:00Z');
@@ -94,6 +96,109 @@ test('changing an answer moves one person between the counts of that meeting onl
   assert.equal(changed.my_rsvp, 'not_going');
   assert.deepEqual(changed.counts, { going: 1, maybe: 1, not_going: 1 });
   assert.deepEqual(other, summary('b'));
+});
+
+const row = (id: string, status: MeetingStatus, starts_at: string | null, updated_at = at(-30)) => ({ id, status, starts_at, updated_at });
+
+test('meetings list: upcoming by date, planning as given, past newest first; next meeting', () => {
+  const list = [
+    row('later', 'scheduled', at(9)),
+    row('soon', 'scheduled', at(2)),
+    row('poll', 'planning', null),
+    row('idea', 'proposed', null),
+    row('old', 'done', at(-20)),
+    row('dropped', 'cancelled', null, at(-2)),
+  ];
+  const split = splitMeetings(list);
+  assert.deepEqual(split.upcoming.map(m => m.id), ['soon', 'later']);
+  assert.deepEqual(split.planning.map(m => m.id), ['poll', 'idea']);
+  assert.deepEqual(split.past.map(m => m.id), ['dropped', 'old']);
+  assert.equal(nextMeeting(list, now.getTime())?.id, 'soon');
+  assert.equal(nextMeeting([row('past', 'scheduled', at(0, -7)), row('idea', 'proposed', null)], now.getTime())?.id, 'idea', 'six hours after the start a meeting stops being next');
+  assert.equal(nextMeeting([], now.getTime()), null);
+});
+
+test('planning cue and copy', () => {
+  assert.deepEqual(meetingPlanningCue({ status: 'proposed', option_count: 2, my_vote_count: 0 }), { kind: 'proposed' });
+  assert.deepEqual(meetingPlanningCue({ status: 'planning', option_count: 0, my_vote_count: 0 }), { kind: 'suggest' });
+  assert.deepEqual(meetingPlanningCue({ status: 'planning', option_count: 3, my_vote_count: 0 }), { kind: 'vote' });
+  assert.deepEqual(meetingPlanningCue({ status: 'planning', option_count: 3, my_vote_count: 1 }), { kind: 'options', count: 3 });
+  assert.deepEqual(['proposed', 'scheduled', 'planning'].map(s => meetingCreatedMessage(s as MeetingStatus)), ['Proposta enviada aos administradores', 'Encontro marcado', 'Encontro criado']);
+  assert.equal(rsvpAnsweredMessage('maybe'), 'Resposta registrada: Talvez');
+  assert.equal(rsvpAnsweredMessage(null), 'Resposta removida');
+  assert.equal(rsvpReasonPrompt('not_going').title, 'Quer dizer o motivo?');
+  assert.deepEqual([0, 1, 4].map(meetingOptionVotesLabel), ['Ninguém marcou ainda', '1 pode', '4 podem']);
+});
+
+const base = { title: 'Noite', mode: 'in_person' as const, notes: null, starts_at: '2026-12-20T22:00:00.000Z', location_name: 'Café', location_url: null };
+const values = { title: 'Noite', mode: 'in_person' as const, notes: '', startsAt: '2026-12-20T22:00:00.000Z', placeName: 'Café', placeUrl: '' };
+
+test('edit sends only what changed; date and place only when rescheduling is allowed', () => {
+  assert.deepEqual(meetingEditChanges(base, values, true), {});
+  assert.deepEqual(meetingEditChanges(base, { ...values, title: '  ', notes: ' levar ' }, true), { title: null, notes: 'levar' });
+  const moved = { ...values, startsAt: '2026-12-21T22:00:00.000Z', placeName: 'Bar', placeUrl: 'https://m' };
+  assert.deepEqual(meetingEditChanges(base, moved, true), { starts_at: '2026-12-21T22:00:00.000Z', location_name: 'Bar', location_url: 'https://m' });
+  assert.deepEqual(meetingEditChanges(base, moved, false), {}, 'without reschedule rights date and place are never sent');
+  assert.deepEqual(meetingEditChanges(base, { ...values, startsAt: null }, true), {}, 'a cleared date is not sent');
+});
+
+test('decision: suggested options, another date, later place, and the errors', () => {
+  const options = [{ id: 't1', kind: 'time' as const }, { id: 'p1', kind: 'place' as const }];
+  const ok = meetingDecision(options, { time: 't1', place: 'p1', startsAt: null, placeName: 'x', placeUrl: 'y' });
+  assert.deepEqual(ok, { ok: true, decision: { timeOption: 't1', placeOption: 'p1', startsAt: null, placeName: '', placeUrl: '' } });
+  const other = meetingDecision(options, { time: DECIDE_OTHER, place: DECIDE_OTHER, startsAt: 'iso', placeName: 'Bar', placeUrl: 'u' });
+  assert.deepEqual(other, { ok: true, decision: { timeOption: null, placeOption: null, startsAt: 'iso', placeName: 'Bar', placeUrl: 'u' } });
+  assert.deepEqual(meetingDecision(options, { time: DECIDE_OTHER, place: DECIDE_LATER, startsAt: null, placeName: '', placeUrl: '' }), {
+    ok: false,
+    error: 'Escolha uma das datas sugeridas ou informe a data e a hora.',
+  });
+  assert.equal(meetingDecision(options, { time: 't1', place: DECIDE_OTHER, startsAt: null, placeName: ' ', placeUrl: '' }).ok, false);
+  const removed = meetingDecision(options, { time: 'gone', place: 'gone', startsAt: 'iso', placeName: '', placeUrl: '' });
+  assert.deepEqual(removed, { ok: true, decision: { timeOption: null, placeOption: null, startsAt: 'iso', placeName: '', placeUrl: '' } }, 'a removed option falls back to another date and a later place');
+});
+
+const detail = (): ClubMeetingDetail => ({
+  meeting: { id: 'm', club_id: 'c', cycle_id: null, title: null, status: 'scheduled', mode: 'in_person', starts_at: at(3), location_name: null, location_url: null, notes: null, created_by: 'a', decided_by: null, decided_at: null, changed_at: null, cancelled_at: null, cancel_reason: null, completed_at: null, created_at: at(-3), updated_at: at(-3), label: 'Encontro' },
+  my_role: 'member',
+  options: [{ id: 'o', kind: 'time', starts_at: at(3), location_name: null, location_url: null, proposed_by: 'b', created_at: at(-1), votes: 1, voter_ids: ['b'], mine: false }],
+  rsvps: [{ user_id: 'b', status: 'maybe', reason: null, updated_at: at(-1) }],
+  my_rsvp: null,
+  counts: { going: 0, maybe: 1, not_going: 0, pending: 2, members: 3 },
+  members: [
+    { id: 'me', role: 'member', name: 'Zé', avatar_url: null },
+    { id: 'b', role: 'admin', name: 'Bia', avatar_url: null },
+    { id: 'c', role: 'member', name: 'Ana', avatar_url: null },
+  ],
+});
+
+test('rsvp and availability update counts optimistically and undo exactly', () => {
+  const going = withDetailRsvp(detail(), 'me', 'going', null, now);
+  assert.deepEqual(going.counts, { going: 1, maybe: 1, not_going: 0, pending: 1, members: 3 });
+  assert.deepEqual(going.my_rsvp, { status: 'going', reason: null, updated_at: now.toISOString() });
+  const back = withDetailRsvp(going, 'me', null, null, now);
+  assert.deepEqual(back.counts, detail().counts);
+  assert.equal(back.rsvps.some(r => r.user_id === 'me'), false);
+  const voted = withOptionVote(detail(), 'o', 'me', true);
+  assert.deepEqual(voted.options[0], { ...detail().options[0], mine: true, voter_ids: ['b', 'me'], votes: 2 });
+  assert.deepEqual(withOptionVote(voted, 'o', 'me', false).options[0], { ...detail().options[0], mine: false, voter_ids: ['b'], votes: 1 });
+});
+
+test('attendance lists answers first, then pending by name; closed meetings only answers', () => {
+  assert.deepEqual(attendanceRows(detail()).map(r => r.member.id), ['b', 'c', 'me']);
+  const done = { ...detail(), meeting: { ...detail().meeting, status: 'done' as const } };
+  assert.deepEqual(attendanceRows(done).map(r => r.member.id), ['b']);
+  assert.equal(showsAttendance({ meeting: { ...detail().meeting, status: 'planning' }, rsvps: [] }), false);
+  assert.equal(showsAttendance(done), true);
+});
+
+test('options: leader badge and who removes a suggestion', () => {
+  assert.equal(isLeadingOption({ id: 'o', votes: 2 }, 'o', 2), true);
+  assert.equal(isLeadingOption({ id: 'o', votes: 2 }, 'o', 1), false, 'a single option is never "the most voted"');
+  assert.equal(isLeadingOption({ id: 'o', votes: 0 }, 'o', 3), false);
+  assert.equal(canRemoveMeetingOption({ proposed_by: 'b' }, member), false);
+  assert.equal(canRemoveMeetingOption({ proposed_by: 'member' }, member), true);
+  assert.equal(canRemoveMeetingOption({ proposed_by: 'b' }, admin), true);
+  assert.equal(canRemoveMeetingOption({ proposed_by: 'b' }, owner), true);
 });
 
 test('next meeting prefers a scheduled one still on, then planning, then proposed', () => {

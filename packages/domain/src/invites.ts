@@ -1,3 +1,5 @@
+import { formatRemaining } from './when';
+
 export const INVITE_CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const INVITE_CODE_LENGTH = 8;
 
@@ -114,4 +116,50 @@ export interface ClubInviteListItem {
   revoked_at: string | null;
   status: InviteStatus;
   invited_by: InvitePerson & { id: string };
+}
+
+export function inviteExpiryText(expiresAt: string | null, now: Date = new Date()): string {
+  if (!expiresAt) return 'Não expira';
+  const left = formatRemaining(expiresAt, now);
+  return left ? `Expira em ${left}` : 'Expirado';
+}
+
+export function inviteUsesText(uses: number, maxUses: number | null): string {
+  if (maxUses !== null) return `${uses} de ${maxUses} ${maxUses === 1 ? 'uso' : 'usos'}`;
+  if (!uses) return 'Nenhum uso · ilimitado';
+  return `${uses} ${uses === 1 ? 'uso' : 'usos'} · ilimitado`;
+}
+
+export function expiryOptionLabel(seconds: number | null): string {
+  return INVITE_EXPIRY_OPTIONS.find(option => option.seconds === seconds)?.label || '';
+}
+
+export function inviteTitle(invite: Pick<ClubInviteListItem, 'email' | 'has_code'>): string {
+  if (invite.email) return `Para ${invite.email}`;
+  return invite.has_code ? 'Link e código' : 'Só link';
+}
+
+export function inviteBlockText(preview: Pick<ClubInvitePreview, 'membership' | 'requires_email'>): string | null {
+  if (preview.membership === 'banned') return 'Sua participação neste clube foi bloqueada por um administrador.';
+  if (preview.requires_email) return 'Este convite vale só para o e-mail convidado. Entre com essa conta.';
+  return null;
+}
+
+export function inviteShareMessage(invite: { clubName: string; code?: string | null }): { title: string; text: string } {
+  return {
+    title: `Convite para ${invite.clubName}`,
+    text: invite.code
+      ? `Entre no ${invite.clubName} no Clube do Jogo. Código: ${invite.code}`
+      : `Entre no ${invite.clubName} no Clube do Jogo.`,
+  };
+}
+
+export function inviteJoinedMessage(joined: Pick<RedeemedClubInvite, 'already_member' | 'name'>): string {
+  return joined.already_member ? `Você já participa de ${joined.name}` : `Você entrou em ${joined.name}`;
+}
+
+export const INVITE_CODE_FORMAT_ERROR = 'Confira o código: são 8 letras e números, como K7QX-M2PA.';
+
+export function inviteCodeFieldValue(raw: string): string {
+  return /[/_]|.{12,}/.test(raw) ? raw.trim() : maskInviteCodeInput(raw);
 }

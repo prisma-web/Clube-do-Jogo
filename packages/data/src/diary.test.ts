@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createList, DIARY_PAGE_SIZE, fetchCyclePeriods, fetchDiaryPage, fetchFavorites, fetchListDetail, fetchLists, fetchShelves, reorderList } from './diary';
+import { createList, DIARY_PAGE_SIZE, fetchCyclePeriods, fetchDiaryPage, fetchFavorites, fetchListDetail, fetchLists, fetchShelves, insertListItem, isListPositionTaken, reorderList } from './diary';
 import type { DataSupabaseClient } from './supabase';
 
 type Answer = { data?: unknown; error?: { code: string; message?: string } | null };
@@ -96,4 +96,26 @@ test('cycle periods read every club and skip a club that fails', async () => {
   );
   assert.deepEqual(periods, [{ clubId: 'c1', clubName: 'Um', month: '2026-11', startedAt: 's', endedAt: 'e' }]);
   assert.deepEqual(ok.calls.find((call) => call[1] === 'eq'), ['club_cycles', 'eq', 'game_id', 'g1']);
+});
+
+test('a list item put back at a place taken meanwhile goes to the end instead of failing as a duplicate', async () => {
+  const taken = { code: '23505', message: 'duplicate key value violates unique constraint "game_list_items_position_key"' };
+  const { supabase, calls } = fake({ game_list_items: [{ error: taken }, {}] });
+  assert.equal(await insertListItem(supabase, 'l', 'g', { position: 2, note: 'nota' }), false);
+  assert.deepEqual(
+    calls.filter((call) => call[1] === 'insert').map((call) => call[2]),
+    [
+      { list_id: 'l', game_id: 'g', position: 2, note: 'nota' },
+      { list_id: 'l', game_id: 'g', note: 'nota' },
+    ],
+  );
+});
+
+test('a list item that is already in the list still fails, and a plain insert reports its place as kept', async () => {
+  const duplicate = { code: '23505', message: 'duplicate key value violates unique constraint "game_list_items_pkey"' };
+  await assert.rejects(insertListItem(fake({ game_list_items: [{ error: duplicate }] }).supabase, 'l', 'g', { position: 2 }), (thrown) => thrown === duplicate);
+  assert.equal(await insertListItem(fake({ game_list_items: [{}] }).supabase, 'l', 'g'), true);
+  assert.equal(isListPositionTaken(duplicate), false);
+  assert.equal(isListPositionTaken({ code: '23505', message: '', details: 'game_list_items_position_key' }), true);
+  assert.equal(isListPositionTaken(null), false);
 });
