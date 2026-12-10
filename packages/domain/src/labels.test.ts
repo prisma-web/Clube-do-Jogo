@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  appUpdateLabels,
+  rewardCelebrationLabels,
+  rewardCelebrationReason,
   accountLabels,
   errorLabels,
   notificationCenterLabels,
@@ -397,4 +400,17 @@ test('pins the game and tab menu copy', () => {
   assert.equal(tabMenuUnreadLabel(5), '5 novas');
   assert.equal(tabMenuUnreadLabel(99), '99 novas');
   assert.equal(tabMenuUnreadLabel(150), '99+ novas');
+});
+
+test('pins the reward celebration copy', () => {
+  assert.deepEqual(rewardCelebrationReason('Hades', '2026-07'), { before: 'Sua recompensa por terminar ', game: 'Hades', after: ', o jogo de Julho.' });
+  assert.deepEqual(rewardCelebrationReason(null, '2026-07'), { before: 'Sua recompensa por terminar o jogo de Julho.', game: null, after: '' });
+  assert.deepEqual(rewardCelebrationLabels, { useTheme: 'Usar tema agora', notNow: 'Agora não', close: 'Fechar' });
+});
+
+test('pins the app update copy', () => {
+  assert.equal(appUpdateLabels.update, 'Atualizar');
+  assert.equal(appUpdateLabels.later, 'Depois');
+  assert.equal(appUpdateLabels.available('2.1.0'), 'Versão 2.1.0 disponível');
+  assert.equal(appUpdateLabels.downloading(40), 'Baixando… 40%');
 });

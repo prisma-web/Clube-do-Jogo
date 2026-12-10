@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSelectableThemes } from '@clube-do-jogo/client';
-import { accountLabels } from '@clube-do-jogo/domain';
+import { accountLabels, productUpdateTitle } from '@clube-do-jogo/domain';
+import { PRODUCT_UPDATES_PATH } from '@/areas/home/ProductUpdatesPage';
+import { useProductUpdateDigest } from '@/areas/home/product-updates';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { useThemePref } from '@/theme';
@@ -19,6 +21,7 @@ const lead = (name: IconName) => <Icon name={name} size={20} color="label-2" />;
 export function AccountScreen() {
   const { profile, signOut } = useApp();
   const [theme] = useThemePref();
+  const { digest } = useProductUpdateDigest();
   const themeName = useSelectableThemes(unlockAll).find((option) => option.id === theme)?.name;
   const [consolesOpen, setConsolesOpen] = useState(false);
   return (
@@ -43,6 +46,7 @@ export function AccountScreen() {
       </ListSection>
 
       <ListSection>
+        {digest ? <ListRow leading={lead('megaphone')} title={productUpdateTitle(digest.pages[0])} onPress={() => go(PRODUCT_UPDATES_PATH)} /> : null}
         <ListRow leading={lead('heart-handshake')} title={accountLabels.community} onPress={() => go('/legal/comunidade')} />
         <ListRow leading={lead('scroll-text')} title={accountLabels.terms} onPress={() => go('/legal/termos')} />
         <ListRow leading={lead('file-text')} title={accountLabels.privacyPolicy} onPress={() => go('/legal/privacidade')} />

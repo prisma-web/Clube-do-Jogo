@@ -24,6 +24,7 @@ export * from './goty';
 export * from './goty-data-2026';
 export * from './goty-view';
 export * from './labels';
+export * from './gates';
 export * from './spoilers';
 export * from './retrospective';
 export * from './retrospective-demo';
