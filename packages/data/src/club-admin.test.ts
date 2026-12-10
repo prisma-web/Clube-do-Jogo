@@ -11,6 +11,8 @@ import {
   fileClubReport,
   inviteUrl,
   readClubAppearance,
+  readBillingProducts,
+  startPremiumCheckout,
   readClubModeration,
   redeemInvite,
   saveClubSettings,
@@ -118,4 +120,23 @@ test('club appearance: art, picture version and the stored photo', async () => {
   assert.equal(looks.a.picture?.url, 'data:x');
   assert.deepEqual(looks.b, { art: null, pictureVersion: null, picture: null });
   assert.deepEqual(await readClubAppearance(client, []), {});
+});
+
+test('billing: products and checkout go through the API transport with the request id', async () => {
+  const calls: Array<{ path: string; init?: RequestInit }> = [];
+  const api = {
+    request: async (path: string, init?: RequestInit) => {
+      calls.push({ path, init });
+      if (path === '/api/billing/products') return new Response(JSON.stringify({ enabled: false, themes: { priceCents: 300, currency: 'BRL' }, premium: [] }));
+      return new Response(JSON.stringify({ error: 'Compras ainda não estão disponíveis.' }), { status: 503 });
+    },
+  };
+  const products = await readBillingProducts(api);
+  assert.equal(products.enabled, false);
+  await assert.rejects(
+    startPremiumCheckout(api, { clubId: 'club', product: 'premium', months: 3, requestId: 'req' }),
+    /Compras ainda não estão disponíveis/,
+  );
+  assert.equal(calls[1].init?.method, 'POST');
+  assert.deepEqual(JSON.parse(String(calls[1].init?.body)), { clubId: 'club', product: 'premium', months: 3, requestId: 'req' });
 });

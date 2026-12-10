@@ -5,6 +5,7 @@ import {
   fetchMeetings,
   listInvites,
   previewInvite,
+  readBillingProducts,
   readClubAppearance,
   readClubCards,
   readClubModeration,
@@ -14,6 +15,8 @@ import {
   readMemberInvitesSetting,
   setOptionVote,
   setRsvp,
+  type ApiTransport,
+  type BillingProductsResponse,
   type ClubAppearance,
 } from '@clube-do-jogo/data';
 import {
@@ -117,6 +120,17 @@ export function useClubPurchases(clubId: string | null) {
     queryKey: keys.purchases(session, clubId ?? ''),
     enabled: signedIn(session) && !!clubId,
     queryFn: () => readClubPurchases(account(session), clubId!, session.userId!),
+  });
+}
+
+export function useBillingProducts(api: ApiTransport | null) {
+  const session = useClientSession();
+  return useQuery<BillingProductsResponse, Error>({
+    queryKey: keys.billingProducts(session),
+    enabled: signedIn(session) && !!api,
+    queryFn: () => readBillingProducts(api!),
+    staleTime: 0,
+    retry: false,
   });
 }
 

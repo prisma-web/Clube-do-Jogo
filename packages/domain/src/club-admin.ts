@@ -193,6 +193,8 @@ export function canResumePurchase(order: Pick<ClubPurchase, 'status' | 'product'
   return order.status === 'pending' && order.product !== 'theme' && Boolean(order.months);
 }
 
+export const PREMIUM_ON_WEB_NOTE = 'Para presentear o clube, use o site do Clube do Jogo.';
+
 export function premiumOfferLabel(offer: PremiumOffer): string {
   return `${offer.months} meses · ${formatCents(offer.priceCents)}`;
 }

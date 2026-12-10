@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatClockMinutes, parseClockTime } from "@clube-do-jogo/domain/when";
+import { composeDateTime, dateTimeFieldError, formatClockMinutes, parseClockTime } from "@clube-do-jogo/domain/when";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export type ISODate = string;
@@ -304,7 +304,7 @@ export function DateTimeField({
   const [time, setTime] = useState(value.slice(11, 16));
   const timeRef = useRef<HTMLInputElement>(null);
   const minutes = parseClockTime(time);
-  const composed = day && minutes !== null ? `${day}T${formatClockMinutes(minutes)}` : "";
+  const composed = composeDateTime(day, time);
   const [outside, setOutside] = useState(value);
   if (value !== outside) {
     setOutside(value);
@@ -315,8 +315,7 @@ export function DateTimeField({
   }
 
   const emit = (nextDay: string, nextTime: string) => {
-    const parsed = parseClockTime(nextTime);
-    const next = nextDay && parsed !== null ? `${nextDay}T${formatClockMinutes(parsed)}` : "";
+    const next = composeDateTime(nextDay, nextTime);
     if (next !== value) {
       setOutside(next);
       onChange(next);
@@ -327,14 +326,9 @@ export function DateTimeField({
   useLayoutEffect(() => {
     const input = timeRef.current;
     if (!input) return;
-    let message = "";
-    if (time && minutes === null) message = "Use o formato 19:30.";
-    else if (day && !time) message = "Informe a hora.";
-    else if (!day && time) message = "Escolha a data.";
-    else if (!day && !time && required) message = "Escolha a data e a hora.";
-    else if (composed && min && composed < min) message = "Escolha um horário no futuro.";
+    const message = dateTimeFieldError(day, time, { required, min });
     input.setCustomValidity(message);
-  }, [composed, day, min, minutes, required, time]);
+  }, [day, min, required, time]);
 
   const hintId = hint ? `${baseId}-hint` : undefined;
   const control = "h-11 rounded-field bg-fill-3 text-body text-label outline-none transition-[background-color,box-shadow] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]";

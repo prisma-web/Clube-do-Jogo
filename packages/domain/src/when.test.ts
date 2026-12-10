@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatClockMinutes, formatEventDistance, formatRemaining, fromLocalInputValue, parseClockTime, toLocalInputValue } from './when';
+import { composeDateTime, dateTimeFieldError, formatClockMinutes, formatEventDistance, formatRemaining, fromLocalInputValue, parseClockTime, toLocalInputValue } from './when';
 
 test('typed clock times', () => {
   assert.equal(parseClockTime('19:30'), 19 * 60 + 30);
@@ -31,4 +31,17 @@ test('local date-time values round trip', () => {
   assert.equal(fromLocalInputValue(value), new Date(2026, 11, 24, 19, 30).toISOString());
   assert.equal(fromLocalInputValue(''), null);
   assert.equal(toLocalInputValue(null), '');
+});
+
+test('date and time field: composes the local value and names what is missing', () => {
+  assert.equal(composeDateTime('2026-12-20', '19h'), '2026-12-20T19:00');
+  assert.equal(composeDateTime('2026-12-20', '25:00'), '');
+  assert.equal(composeDateTime('', '19:30'), '');
+  assert.equal(dateTimeFieldError('2026-12-20', '19:30'), '');
+  assert.equal(dateTimeFieldError('2026-12-20', 'abc'), 'Use o formato 19:30.');
+  assert.equal(dateTimeFieldError('2026-12-20', ''), 'Informe a hora.');
+  assert.equal(dateTimeFieldError('', '19:30'), 'Escolha a data.');
+  assert.equal(dateTimeFieldError('', ''), '');
+  assert.equal(dateTimeFieldError('', '', { required: true }), 'Escolha a data e a hora.');
+  assert.equal(dateTimeFieldError('2026-12-20', '19:30', { min: '2026-12-21T00:00' }), 'Escolha um horário no futuro.');
 });

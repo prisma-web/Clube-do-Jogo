@@ -6,6 +6,7 @@ import type {
   Game,
   GameMugshot,
   GotySearchGameResult,
+  PremiumOffer,
   ProductUpdate,
   ProductUpdateHistory,
 } from '@clube-do-jogo/domain';
@@ -178,6 +179,23 @@ export interface ProductUpdateResponse {
   update: ProductUpdate | null;
 }
 
+export interface BillingProductsResponse {
+  enabled: boolean;
+  themes: { priceCents: number; currency: string };
+  premium: PremiumOffer[];
+}
+
+export interface BillingCheckoutRequest {
+  clubId: string;
+  product: 'premium';
+  months: number;
+  requestId: string;
+}
+
+export interface BillingCheckoutResponse {
+  url: string;
+}
+
 interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
   query: Query;
   body: Body;
@@ -204,6 +222,8 @@ export interface ApiContracts {
   pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
   pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
+  billingProducts: RouteTypes<never, never, BillingProductsResponse, never>;
+  billingCheckout: RouteTypes<never, BillingCheckoutRequest, BillingCheckoutResponse, 400 | 401 | 403 | 410 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -267,4 +287,6 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
+  billingProducts: { method: 'GET', path: '/api/billing/products' },
+  billingCheckout: { method: 'POST', path: '/api/billing/checkout' },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

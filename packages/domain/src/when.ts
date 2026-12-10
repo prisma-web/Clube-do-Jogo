@@ -127,6 +127,21 @@ export function formatClockMinutes(minutes: number): string {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
 
+export function composeDateTime(day: string, time: string): string {
+  const minutes = parseClockTime(time);
+  return day && minutes !== null ? `${day}T${formatClockMinutes(minutes)}` : '';
+}
+
+export function dateTimeFieldError(day: string, time: string, { required, min }: { required?: boolean; min?: string } = {}): string {
+  const composed = composeDateTime(day, time);
+  if (time && parseClockTime(time) === null) return 'Use o formato 19:30.';
+  if (day && !time) return 'Informe a hora.';
+  if (!day && time) return 'Escolha a data.';
+  if (!day && !time && required) return 'Escolha a data e a hora.';
+  if (composed && min && composed < min) return 'Escolha um horário no futuro.';
+  return '';
+}
+
 export function formatNumericDay(value: string | Date): string {
   return numericDayFormat.format(new Date(value));
 }

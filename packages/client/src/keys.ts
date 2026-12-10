@@ -24,5 +24,6 @@ export const keys = {
   meeting: (s: Scope, meetingId: string) => ['meeting', ...scopeOf(s), meetingId] as const,
   clubPlan: (s: Scope, clubId: string) => ['club-plan', ...scopeOf(s), clubId] as const,
   purchases: (s: Scope, clubId: string) => ['purchases', ...scopeOf(s), clubId] as const,
+  billingProducts: (s: Scope) => ['billing-products', ...scopeOf(s)] as const,
   clubModeration: (s: Scope, clubId: string, manager: boolean) => ['club-moderation', ...scopeOf(s), clubId, manager] as const,
 };

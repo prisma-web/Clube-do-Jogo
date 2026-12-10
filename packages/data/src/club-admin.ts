@@ -12,6 +12,8 @@ import {
   type ClubSettingsForm,
   type ClubSettingsRow,
 } from '@clube-do-jogo/domain';
+import { readApiJson, type ApiTransport } from './api';
+import { apiRoutes, type BillingCheckoutRequest, type BillingCheckoutResponse, type BillingProductsResponse } from './api-contracts';
 import { callRpc, ClubRpcError } from './club-rpc';
 import { rpcArgsWithNulls, type DataSupabaseClient } from './supabase';
 
@@ -159,4 +161,16 @@ export async function blockUser(supabase: DataSupabaseClient, userId: string, bl
 export async function setClubReportResolved(supabase: DataSupabaseClient, reportId: string, resolvedAt: string | null): Promise<void> {
   const { error } = await supabase.from('club_reports').update({ resolved_at: resolvedAt }).eq('id', reportId);
   if (error) throw new ClubRpcError('Não foi possível atualizar a denúncia.');
+}
+
+export function readBillingProducts(api: ApiTransport): Promise<BillingProductsResponse> {
+  return readApiJson<BillingProductsResponse>(api, apiRoutes.billingProducts.path);
+}
+
+export function startPremiumCheckout(api: ApiTransport, request: BillingCheckoutRequest): Promise<BillingCheckoutResponse> {
+  return readApiJson<BillingCheckoutResponse>(api, apiRoutes.billingCheckout.path, {
+    method: apiRoutes.billingCheckout.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
 }

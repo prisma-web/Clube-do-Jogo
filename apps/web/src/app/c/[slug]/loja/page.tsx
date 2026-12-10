@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 import { premiumOfferLabel, type PremiumOffer } from "@clube-do-jogo/domain/club-admin";
+import { readBillingProducts, startPremiumCheckout } from "@clube-do-jogo/data";
+
+const browserApi = { request: (path: string, init?: RequestInit) => fetch(path, init) };
+
 export default function Shop() {
   const { club } = useClub();
   const [busy, setBusy] = useState(false);
@@ -15,13 +19,10 @@ export default function Shop() {
   const requests = useRef<Record<number, string>>({});
   const [offers, setOffers] = useState<PremiumOffer[] | null>(null);
   useEffect(() => {
-    void fetch("/api/billing/products")
-      .then((r) => (r.ok ? r.json() : null))
+    void readBillingProducts(browserApi)
       .then((data) => {
-        if (data) {
-          setOffers(data.premium);
-          setEnabled(data.enabled);
-        }
+        setOffers(data.premium);
+        setEnabled(data.enabled);
       })
       .catch(() => {});
   }, []);
@@ -29,18 +30,12 @@ export default function Shop() {
     setBusy(true);
     setMessage("");
     try {
-      const r = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clubId: club?.id,
-          product: "premium",
-          months,
-          requestId: requestId || (requests.current[months] ||= crypto.randomUUID()),
-        }),
+      const data = await startPremiumCheckout(browserApi, {
+        clubId: club!.id,
+        product: "premium",
+        months,
+        requestId: requestId || (requests.current[months] ||= crypto.randomUUID()),
       });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error);
       window.location.assign(data.url);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Tente novamente.");
