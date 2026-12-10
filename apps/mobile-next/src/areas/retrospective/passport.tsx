@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { PixelRatio, Platform, Share, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
-import { captureRef } from 'react-native-view-shot';
+import { captureRef, releaseCapture } from 'react-native-view-shot';
 import {
   buildRetrospectivePassportModel,
   retrospectiveCopy,
@@ -99,7 +99,11 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
     if (!(await Sharing.isAvailableAsync())) return false;
     const uri = await captureCard(card, model.fileName).catch(() => null);
     if (!uri) return false;
-    await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: retrospectiveCopy.passportTitle(data.year) });
+    try {
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: retrospectiveCopy.passportTitle(data.year) });
+    } finally {
+      releaseCapture(uri);
+    }
     return true;
   }
 

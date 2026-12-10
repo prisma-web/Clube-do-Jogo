@@ -1,4 +1,4 @@
-import type { MediaImageRule } from './media-image';
+import { mediaImageType, type MediaImageRule, type MediaImageType } from './media-image';
 
 export type ImageEncodings = ReadonlyArray<readonly [side: number, quality: number]>;
 export type ImageSize = { width: number; height: number };
@@ -22,13 +22,19 @@ export const noteImageLabels = {
   unreadable: 'Não foi possível ler a imagem. Escolha outra.',
 } as const;
 
+export const REENCODED_SOURCE_TYPES = ['image/heic', 'image/heif'] as const;
+
 export function noteImageType(value: string | null | undefined): (typeof NOTE_IMAGE_TYPES)[number] | null {
-  const type = value?.trim().toLowerCase() === 'image/jpg' ? 'image/jpeg' : value?.trim().toLowerCase();
-  return NOTE_IMAGE_TYPES.find((accepted) => accepted === type) ?? null;
+  return value?.trim().toLowerCase() === 'image/gif' ? 'image/gif' : mediaImageType(value);
 }
 
-export function noteImageProblem(file: { type: string | null | undefined; size: number | null | undefined }): string | null {
-  const type = noteImageType(file.type);
+export function reencodedSourceType(value: string | null | undefined): MediaImageType | (typeof REENCODED_SOURCE_TYPES)[number] | null {
+  const type = value?.trim().toLowerCase();
+  return mediaImageType(type) ?? REENCODED_SOURCE_TYPES.find((accepted) => accepted === type) ?? null;
+}
+
+export function noteImageProblem(file: { type: string | null | undefined; size: number | null | undefined }, options: { reencoded?: boolean } = {}): string | null {
+  const type = noteImageType(file.type) ?? (options.reencoded ? reencodedSourceType(file.type) : null);
   if (!type) return noteImageLabels.wrongType;
   if (type === 'image/gif' && (file.size ?? 0) > NOTE_IMAGE_MAX_GIF_BYTES) return noteImageLabels.gifTooLarge;
   if ((file.size ?? 0) > NOTE_IMAGE_MAX_SOURCE_BYTES) return noteImageLabels.sourceTooLarge;
@@ -48,9 +54,8 @@ export async function smallestEncoding(
   encodings: ImageEncodings,
   maxLength: number,
   encode: (side: number, quality: number) => Promise<string | null>,
-  original: string | null = null,
 ): Promise<string | null> {
-  let smallest = original;
+  let smallest: string | null = null;
   for (const [side, quality] of encodings) {
     const encoded = await encode(side, quality);
     if (!encoded) break;

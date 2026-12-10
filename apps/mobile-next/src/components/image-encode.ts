@@ -1,10 +1,26 @@
+import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { imageHasMetadata, scaledImageSize, smallestEncoding, type ImageEncodings, type ImageSize } from '@clube-do-jogo/domain';
+import { imageHasMetadata, mediaImageLabels, scaledImageSize, smallestEncoding, UserFacingError, type ImageEncodings, type ImageSize } from '@clube-do-jogo/domain';
 
 export type ImageArea = { x: number; y: number; width: number; height: number };
 export type EncodedImage = { dataUrl: string; uri: string; bytes: Uint8Array<ArrayBuffer> } & ImageSize;
 
 const MAX_LOADED_SIDE = 4096;
+
+export function discardFile(uri: string | null | undefined) {
+  if (!uri?.startsWith(Paths.cache.uri)) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    return;
+  }
+}
+
+export function keepUserError(error: unknown): null {
+  if (error instanceof UserFacingError) throw error;
+  return null;
+}
 
 export function dataUrlBytes(dataUrl: string): Uint8Array<ArrayBuffer> | null {
   const match = /^data:[^,]*;base64,(.*)$/.exec(dataUrl);
@@ -76,10 +92,16 @@ export async function encodeImage(source: string, encodings: ImageEncodings, max
       }
     });
     const file = dataUrl ? files.get(dataUrl) : null;
+    if (dataUrl) files.delete(dataUrl);
     const bytes = dataUrl ? dataUrlBytes(dataUrl) : null;
-    if (!dataUrl || !file || !bytes || imageHasMetadata(bytes)) return null;
+    if (!dataUrl || !file || !bytes) return null;
+    if (imageHasMetadata(bytes)) {
+      discardFile(file.uri);
+      throw new UserFacingError(mediaImageLabels.keptMetadata);
+    }
     return { dataUrl, bytes, ...file };
   } finally {
     loaded.release();
+    for (const { uri } of files.values()) discardFile(uri);
   }
 }

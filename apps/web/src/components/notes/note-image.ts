@@ -1,5 +1,5 @@
 import { NOTE_IMAGE_TARGET_DATA_URL_LENGTH } from "@clube-do-jogo/data";
-import { croppedImageArea, NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_TYPES, noteImageProblem as fileProblem, scaledImageSize, smallestEncoding, type ImageEncodings } from "@clube-do-jogo/domain";
+import { croppedImageArea, mediaImageLabels, NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_TYPES, noteImageProblem as fileProblem, scaledImageSize, smallestEncoding, type ImageEncodings } from "@clube-do-jogo/domain";
 import type { AvatarCrop } from "@/lib/types";
 
 export const ACCEPTED_NOTE_IMAGE_TYPES: readonly string[] = NOTE_IMAGE_TYPES;
@@ -46,24 +46,19 @@ export async function encodeImage(
   maxLength: number,
   encodings: ImageEncodings,
 ): Promise<string> {
-  let bitmap: ImageBitmap;
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(mediaImageLabels.unreadable);
+  });
   try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return readAsDataUrl(file);
-  }
-  try {
-    const original =
-      file.size * 1.4 < maxLength && Math.max(bitmap.width, bitmap.height) <= encodings[0][0]
-        ? await readAsDataUrl(file)
-        : null;
-    return (await encodeBitmap(bitmap, original, maxLength, encodings)) || readAsDataUrl(file);
+    const encoded = await encodeBitmap(bitmap, maxLength, encodings);
+    if (!encoded) throw new Error(mediaImageLabels.unreadable);
+    return encoded;
   } finally {
     bitmap.close();
   }
 }
 
-function encodeBitmap(bitmap: ImageBitmap, original: string | null, maxLength: number, encodings: ImageEncodings) {
+function encodeBitmap(bitmap: ImageBitmap, maxLength: number, encodings: ImageEncodings) {
   return smallestEncoding(
     encodings,
     maxLength,
@@ -82,7 +77,6 @@ function encodeBitmap(bitmap: ImageBitmap, original: string | null, maxLength: n
       context.fillRect(0, 0, width, height);
       return canvas.toDataURL("image/jpeg", quality);
     },
-    original,
   );
 }
 
@@ -101,7 +95,7 @@ export async function prepareNoteImageFromUrl(url: string): Promise<string> {
   const image = await loadCrossOriginImage(url);
   const bitmap = await createImageBitmap(image);
   try {
-    const encoded = await encodeBitmap(bitmap, null, MAX_IMAGE_DATA_URL_LENGTH, NOTE_IMAGE_ENCODINGS);
+    const encoded = await encodeBitmap(bitmap, MAX_IMAGE_DATA_URL_LENGTH, NOTE_IMAGE_ENCODINGS);
     if (!encoded || encoded.length > MAX_IMAGE_DATA_URL_LENGTH) throw new Error("image too large");
     return encoded;
   } finally {

@@ -1,6 +1,6 @@
 import { NOTE_IMAGE_DATA_URL_PATTERN, NOTE_IMAGE_TARGET_DATA_URL_LENGTH } from '@clube-do-jogo/data';
 import { NOTE_IMAGE_ENCODINGS, noteImageLabels, noteImageProblem, noteImageType, UserFacingError } from '@clube-do-jogo/domain';
-import { encodeImage, readDataUrl } from '@/components/image-encode';
+import { discardFile, encodeImage, keepUserError, readDataUrl } from '@/components/image-encode';
 
 export type PickedNoteImage = { uri: string; mimeType?: string | null; fileSize?: number | null };
 
@@ -11,14 +11,16 @@ async function readGif(uri: string): Promise<string | null> {
 }
 
 async function encodeNoteImage(source: string): Promise<string | null> {
-  return (await encodeImage(source, NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_TARGET_DATA_URL_LENGTH))?.dataUrl ?? null;
+  const encoded = await encodeImage(source, NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_TARGET_DATA_URL_LENGTH);
+  discardFile(encoded?.uri);
+  return encoded?.dataUrl ?? null;
 }
 
 export async function prepareNoteImage(image: PickedNoteImage): Promise<string> {
-  const problem = noteImageProblem({ type: image.mimeType ?? 'image/jpeg', size: image.fileSize });
+  const problem = noteImageProblem({ type: image.mimeType ?? 'image/jpeg', size: image.fileSize }, { reencoded: true });
   if (problem) throw new UserFacingError(problem);
   const gif = noteImageType(image.mimeType) === 'image/gif';
-  const dataUrl = await (gif ? readGif(image.uri) : encodeNoteImage(image.uri)).catch(() => null);
+  const dataUrl = await (gif ? readGif(image.uri) : encodeNoteImage(image.uri)).catch(keepUserError).finally(() => discardFile(image.uri));
   if (!dataUrl || !NOTE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) throw new UserFacingError(noteImageLabels.unreadable);
   if (dataUrl.length > NOTE_IMAGE_TARGET_DATA_URL_LENGTH) throw new UserFacingError(noteImageLabels.tooLarge);
   return dataUrl;
