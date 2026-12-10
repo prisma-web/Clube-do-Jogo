@@ -5,6 +5,7 @@ import { motion, useTransform, type MotionValue } from "motion/react";
 import { Gamepad2 } from "lucide-react";
 import {
   gameCardFacts,
+  QUICK_CARD_BACK_DOTS,
   quickCardGenreHue,
   quickCardStyle,
   quickCardTitle,
@@ -231,10 +232,9 @@ export function QuickCardBack({ tilt }: { tilt?: CardTilt }) {
           <i />
         </div>
         <div className="qc-back-dots">
-          <b style={{ color: "#9b87ff" }} />
-          <b style={{ color: "#23aaa1" }} />
-          <b style={{ color: "#fa6b5d" }} />
-          <b style={{ color: "#fbb23f" }} />
+          {QUICK_CARD_BACK_DOTS.map((color) => (
+            <b key={color} style={{ color }} />
+          ))}
         </div>
         <Moving spec={BACK_SWEEP} tilt={tilt} className="qc-fx qc-sweep" />
         <Glare tilt={tilt} />
