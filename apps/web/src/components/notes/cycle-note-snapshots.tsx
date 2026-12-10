@@ -16,8 +16,7 @@ import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { NoteEntry } from "./note-entry";
-import { noteImages } from "./note-media";
-import { buildTimeline } from "./periods";
+import { buildTimeline, noteImages } from "@clube-do-jogo/domain";
 
 const NO_NOTES: LocalNote[] = [];
 

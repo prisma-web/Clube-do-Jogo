@@ -5,7 +5,7 @@ import { groupEntriesByMonth } from './diary-view';
 import { formatAverageRating, formatRating, spokenRating } from './ratings';
 import {
   actionForm, activityGroupLabel, applyChange, canWant, chooseDate, choosesResult, currentRating, dateChoice, editForm, formChange, formatPartialDate,
-  gameActions, instantChange, latestRegistro, notesOfRegistro, notesTimeline, registroDateLabel, registroEnd, registroStart, sortRegistros, startLostNotice, type PartialDate,
+  alreadyPlayedLabel, gameActions, instantChange, latestRegistro, notesOfRegistro, notesTimeline, registroDateLabel, registroEnd, registroStart, shelfMove, sortRegistros, startLostNotice, type PartialDate,
 } from './registros';
 
 const today = '2026-12-04';
@@ -133,4 +133,33 @@ test('ratings read in the scale the person prefers', () => {
   assert.deepEqual([formatAverageRating(8.8, 5), formatAverageRating(8.7, 10)], ['4,4', '8,7']);
   assert.deepEqual([spokenRating(9, 5), spokenRating(9, 10)], ['4,5 de 5 estrelas', '9 de 10']);
   assert.equal(activityGroupLabel({ count: 17 }), 'registrou 17 jogos');
+});
+
+test('shelfMove picks how a game lands on a shelf', () => {
+  const context = { newId: 'new', today, visibility: 'public' as const };
+  assert.deepEqual(shelfMove('want', { status: null, registros: [] }, context), { kind: 'want' });
+  assert.deepEqual(shelfMove('want', { status: 'finished', registros: [registro('a')] }, context), { kind: 'already-played' });
+  assert.deepEqual(shelfMove('playing', { status: null, registros: [] }, context), { kind: 'act', action: 'start' });
+  assert.deepEqual(shelfMove('playing', { status: 'paused', registros: [playing('p', '2026-11-12', { status_after: 'paused' })] }, context), { kind: 'act', action: 'resume' });
+  assert.deepEqual(shelfMove('paused', { status: 'playing', registros: [playing('p')] }, context), { kind: 'act', action: 'pause', status: 'paused' });
+  assert.deepEqual(shelfMove('paused', { status: 'finished', registros: [registro('a')] }, context), { kind: 'act', action: 'start', status: 'paused' });
+  assert.deepEqual(shelfMove('playing', { status: 'abandoned', registros: [registro('d', { status_after: 'abandoned' })] }, context), { kind: 'act', action: 'resume' });
+  const fresh = shelfMove('completed', { status: null, registros: [] }, context);
+  assert.equal(fresh.kind, 'form');
+  if (fresh.kind === 'form') {
+    assert.equal(fresh.form.id, 'new');
+    assert.equal(fresh.form.isNew, true);
+    assert.equal(fresh.form.status, 'completed');
+  }
+  const finishing = shelfMove('finished', { status: 'playing', registros: [playing('p')] }, context);
+  assert.equal(finishing.kind, 'form');
+  if (finishing.kind === 'form') {
+    assert.equal(finishing.form.id, 'p');
+    assert.equal(finishing.form.status, 'finished');
+    assert.deepEqual(finishing.form.end, day(today));
+  }
+});
+
+test('alreadyPlayedLabel names the game', () => {
+  assert.equal(alreadyPlayedLabel('Celeste'), 'Você já jogou Celeste');
 });

@@ -9,6 +9,11 @@ import {
   tabMenuLabels,
   tabMenuUnreadLabel,
   listSortLabels,
+  listLabels,
+  listItemRemovedLabel,
+  listItemAddedLabel,
+  listDeleteMessage,
+  listNoteCountLabel,
   appRoleLabels,
   clubBadgeDescription,
   clubBadgeKindLabels,
@@ -62,6 +67,10 @@ import {
   voteReasonLabels,
   voteReasonOrder,
   votingTabLabels,
+  searchKindLabels,
+  notesJournalLabels,
+  notesSyncLabels,
+  trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -351,6 +360,19 @@ test('pins the shared error and list sort copy', () => {
   assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
 });
 
+test('pins the list wording', () => {
+  assert.equal(listLabels.create, 'Criar lista');
+  assert.equal(listLabels.ranked, 'Lista ranqueada');
+  assert.equal(listLabels.rankedHint, 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.');
+  assert.equal(listLabels.titleRequired, 'Dê um título à lista.');
+  assert.equal(listLabels.notFoundMessage, 'Ela pode ser privada, só para seguidores, ou ter sido excluída.');
+  assert.equal(listLabels.noteField, 'Por que este jogo está na lista?');
+  assert.equal(listItemRemovedLabel('Hades'), 'Removido da lista: Hades');
+  assert.equal(listItemAddedLabel('Favoritos de 2026'), 'Adicionado a Favoritos de 2026');
+  assert.equal(listDeleteMessage('RPGs'), '“RPGs” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.');
+  assert.equal(listNoteCountLabel(12, 500), '12 de 500 caracteres');
+});
+
 test('pins the account settings wording', () => {
   assert.deepEqual(accountLabels, {
     title: 'Ajustes',
@@ -397,4 +419,49 @@ test('pins the game and tab menu copy', () => {
   assert.equal(tabMenuUnreadLabel(5), '5 novas');
   assert.equal(tabMenuUnreadLabel(99), '99 novas');
   assert.equal(tabMenuUnreadLabel(150), '99+ novas');
+});
+
+test('pins the trailer wording', () => {
+  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
+    'Trailer',
+    'Fechar trailer',
+    'Não foi possível abrir o trailer',
+    'Abrir no YouTube',
+    'Trailer de Hades',
+  ]);
+});
+
+test('pins the search kinds and their fields', () => {
+  assert.deepEqual(
+    Object.values(searchKindLabels).map(({ label, placeholder }) => [label, placeholder]),
+    [
+      ['Jogos', 'Jogo, gênero ou console'],
+      ['Tudo', 'Jogos, listas e pessoas'],
+      ['Listas', 'Nome da lista ou de quem criou'],
+      ['Pessoas', 'Nome da pessoa'],
+    ],
+  );
+});
+
+test('pins the notes journal and sync copy', () => {
+  assert.deepEqual(
+    [notesJournalLabels.subtitle(), notesJournalLabels.subtitle(1), notesJournalLabels.subtitle(3), notesJournalLabels.emptyTitle('Hades'), notesJournalLabels.emptyTitle(null)],
+    ['só você vê', '1 anotação · só você vê', '3 anotações · só você vê', 'Seu diário de Hades', 'Seu diário deste jogo'],
+  );
+  assert.equal(notesJournalLabels.counter(9500, 10000), '9.500 de 10.000');
+  assert.deepEqual([notesJournalLabels.copy, notesJournalLabels.copied], ['Copiar texto', 'Texto copiado.']);
+  assert.deepEqual(
+    [notesSyncLabels.failed(0), notesSyncLabels.failed(2), notesSyncLabels.onDevice(1), notesSyncLabels.onDevice(2), notesSyncLabels.review(1), notesSyncLabels.review(4)],
+    ['Falha ao sincronizar', 'Falha ao sincronizar · tentativa 2', '1 anotação neste aparelho', '2 anotações neste aparelho', '1 anotação precisa de revisão', '4 anotações precisam de revisão'],
+  );
+  assert.deepEqual(
+    [notesSyncLabels.rejected('Imagem grande demais.'), notesSyncLabels.discard, notesSyncLabels.sendWithoutImage, notesSyncLabels.keepAsNew, notesSyncLabels.editRemote, notesSyncLabels.savedCopy('ontem, 08:05')],
+    ['Anotação não enviada: Imagem grande demais.', 'Descartar', 'Enviar sem a imagem', 'Manter como nova anotação', 'Editar versão do servidor', 'Cópia salva ontem, 08:05'],
+  );
+  assert.deepEqual(notesSyncLabels.resolutions, {
+    'use-local': 'Manter minha versão',
+    'use-remote': 'Usar versão do servidor',
+    'restore-local': 'Restaurar minha versão',
+    'accept-remote-deletion': 'Aceitar exclusão',
+  });
 });

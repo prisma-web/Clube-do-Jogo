@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { Redirect } from 'expo-router';
 
 export default function BibliotecaAnotacoesRoute() {
-  return <Placeholder title="Anotações" />;
+  return <Redirect href="/biblioteca" />;
 }

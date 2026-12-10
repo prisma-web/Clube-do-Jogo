@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,10 +12,10 @@ import { useHoldWheel } from '@/ui/hold-wheel';
 import { useFrame } from '@/ui/measure';
 import { Poster } from '@/ui/media';
 import { statusIcons } from './game-icons';
-import { useGameMenu, type GameMenuSubject } from './game-menu';
+import { useGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
 import type { RegistroGame } from './registro-store';
 
-function useSubject(game: RegistroGame) {
+export function useGameSubject(game: RegistroGame) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   return (): GameMenuSubject => ({
@@ -24,18 +25,29 @@ function useSubject(game: RegistroGame) {
   });
 }
 
-export function GameCard({ game, signedIn, meta, more = true }: { game: RegistroGame; signedIn: boolean; meta?: string | null; more?: boolean }) {
-  const menu = useGameMenu();
-  const subject = useSubject(game);
+export interface GameCardExtras {
+  meta?: string | null;
+  aside?: ReactNode;
+  note?: string | null;
+  rank?: number;
+  showStatus?: boolean;
+  extra?: readonly GameExtra[];
+  href?: string;
+}
+
+export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus = true, extra, href, more = true }: { game: RegistroGame; signedIn: boolean; more?: boolean } & GameCardExtras) {
+  const baseMenu = useGameMenu();
+  const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
+  const subject = useGameSubject(game);
   const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
   const { ref: moreRef, onLayout: moreLayout, measure: moreMeasure, get: moreGet } = useFrame();
   const card = useRadius('card');
   const radius = Math.max(0, Math.min(12, card - 6));
-  const status = signedIn ? subject().status : null;
+  const status = signedIn && showStatus ? subject().status : null;
   return (
     <View className="min-w-0 flex-1">
       <GestureDetector gesture={wheel}>
-        <Press feedback="scale" label={openGameLabel(game.title)} onPress={() => go(gameHref(game.id))}>
+        <Press feedback="scale" label={openGameLabel(game.title)} onPress={() => go(href ?? gameHref(game.id))}>
           <View style={{ borderRadius: radius, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } }}>
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
@@ -51,10 +63,23 @@ export function GameCard({ game, signedIn, meta, more = true }: { game: Registro
               ) : meta === undefined && game.release_year ? (
                 <Text className="tabular text-caption text-label-2">{game.release_year}</Text>
               ) : null}
+              {aside}
             </View>
+            {note ? (
+              <Text numberOfLines={2} className="mt-1 text-caption text-label-2">
+                {note}
+              </Text>
+            ) : null}
           </View>
         </Press>
       </GestureDetector>
+      {rank ? (
+        <View accessibilityLabel={`Posição ${rank}`} className="absolute left-1.5 top-1.5 size-6 items-center justify-center rounded-full bg-black/65">
+          <Text className="tabular text-footnote font-semibold" color="#ffffff">
+            {rank}
+          </Text>
+        </View>
+      ) : null}
       {status ? (
         <View accessibilityRole="image" accessibilityLabel={`Status: ${GAME_STATUS_LABELS[status]}`} className="absolute right-1.5 top-1.5 size-6 items-center justify-center rounded-full bg-black/65">
           <Icon name={statusIcons[status]} size={14} strokeWidth={2.4} color="#ffffff" />

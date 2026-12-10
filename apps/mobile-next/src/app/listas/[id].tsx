@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { ListPage } from '@/areas/library/ListPage';
 
 export default function ListasIdRoute() {
-  return <Placeholder title="Lista" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ListPage key={id} listId={id} />;
 }

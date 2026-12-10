@@ -7,8 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { initialWindowMetrics, SafeAreaListener, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Uniwind } from 'uniwind';
-import { AddToVoteLayer } from '@/areas/voting/AddToVote';
 import { AppData } from '@/boot/AppData';
+import { AddToVoteSheet } from '@/components/add-to-vote';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { AuthGate } from '@/shell/AuthGate';
 import { NavFloor } from '@/shell/NavFloor';
@@ -47,7 +47,7 @@ export default function RootLayout() {
                   <RegistroSheet />
                 </ErrorBoundary>
                 <ErrorBoundary fallback={null}>
-                  <AddToVoteLayer />
+                  <AddToVoteSheet />
                 </ErrorBoundary>
                 <OverlayHost />
                 <AuthGate />

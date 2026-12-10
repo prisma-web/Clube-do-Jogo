@@ -53,7 +53,6 @@ export function tabMenus({ clubs, current, unread, onLog }: { clubs: ClubMembers
         { key: '/biblioteca/jogos', label: 'Jogos', icon: 'shapes' },
         { key: '/biblioteca/diario', label: 'Diário', icon: 'book-open' },
         { key: '/biblioteca/listas', label: 'Listas', icon: 'list-ordered' },
-        { key: '/biblioteca/anotacoes', label: 'Anotações', icon: 'sticky-note' },
       ],
       onPick: (key) => (key === 'log' ? onLog() : go(key)),
     }),

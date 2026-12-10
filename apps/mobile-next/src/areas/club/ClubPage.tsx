@@ -123,7 +123,7 @@ function ClubTabs({ slug, back }: { slug: string; back?: boolean }) {
     if (value === 'votacao')
       return <VotingTab active={tab === 'votacao'} slug={slug} quickRequested={quickRequested} onQuickHandled={() => router.setParams({ [QUICK_VOTING_PARAM]: undefined })} />;
     if (value === 'membros') return <MembersTab slug={slug} />;
-    return <ShelfTab slug={slug} month={params.mes ?? null} onMonth={(mes) => router.setParams({ mes })} />;
+    return <ShelfTab slug={slug} month={params.mes ?? null} />;
   };
 
   return (

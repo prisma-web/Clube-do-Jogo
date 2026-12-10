@@ -21,6 +21,12 @@ export const DIARY_VISIBILITY_LABELS: Record<DiaryVisibility, string> = {
   private: 'Só eu',
 };
 
+export const DIARY_VISIBILITY_HINTS: Record<DiaryVisibility, string> = {
+  public: 'Quem pode ver seu perfil vê.',
+  followers: 'Só quem segue você pode ver.',
+  private: 'Só você vê.',
+};
+
 export function isGameStatus(value: unknown): value is GameStatus {
   return typeof value === 'string' && (GAME_STATUSES as readonly string[]).includes(value);
 }
