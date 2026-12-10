@@ -9,7 +9,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
-import { listPath } from "@/lib/diary";
+import { listPath } from "@clube-do-jogo/domain";
 
 export const LibraryLists = personal(function LibraryLists() {
   const { userId } = useDiary();

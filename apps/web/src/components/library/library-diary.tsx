@@ -18,7 +18,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage, fetchDiaryPage } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryPage } from "@clube-do-jogo/data";
 
 function DiarySkeleton() {
   return (

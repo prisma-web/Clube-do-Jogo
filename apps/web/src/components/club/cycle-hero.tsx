@@ -14,7 +14,7 @@ import { RegistroActions } from "@/components/registros/registro-actions";
 import { useGameRegistros } from "@/components/registros/use-registros";
 import { Avatar } from "@/components/ui/avatar";
 import { Poster } from "@/components/ui/poster";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import type { ClubCycle, Game } from "@/lib/types";
 import { cn } from "@/lib/utils";

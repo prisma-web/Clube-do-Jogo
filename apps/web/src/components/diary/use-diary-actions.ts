@@ -4,27 +4,8 @@ import { useMemo } from "react";
 import { followResultLabel, followState, sortFavorites, type FollowState, type GameList, type ProfileStats } from "@clube-do-jogo/domain";
 import { addFavorite, removeFavorite, saveFavoriteArrangement, saveFollow, type FavoritePlace, type FollowGraph } from "@clube-do-jogo/data";
 import { useToast } from "@/components/ui/toast";
-import {
-  createList,
-  deleteList,
-  deleteListItem,
-  diaryErrorMessage,
-  diaryKeys,
-  fetchFavorites,
-  fetchProfileStats,
-  fetchPublicProfile,
-  insertListItem,
-  reorderList,
-  saveListItemNote,
-  updateList,
-  type DiaryGame,
-  type FavoriteEntry,
-  type ListDetail,
-  type ListEntry,
-  type ListInput,
-  type ListSummary,
-  type PublicProfile,
-} from "@/lib/diary";
+import { diaryErrorMessage, diaryKeys } from "@/lib/diary";
+import { createList, deleteList, deleteListItem, fetchFavorites, fetchProfileStats, fetchPublicProfile, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type FavoriteEntry, type ListDetail, type ListEntry, type ListInput, type ListSummary, type PublicProfile } from "@clube-do-jogo/data";
 import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { patchQuery, refreshQuery, useDiary } from "./scope";
 import { keepDemoFavorite } from "./use-favorite";

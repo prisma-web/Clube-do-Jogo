@@ -1,11 +1,8 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import {
-  audienceCode,
-  diaryKeys,
-  type ProfileAudience,
-} from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { audienceCode, type ProfileAudience } from "@clube-do-jogo/domain";
 import { useDiary } from "./scope";
 
 const AudienceContext = createContext<ProfileAudience | null>(null);

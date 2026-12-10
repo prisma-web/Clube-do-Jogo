@@ -2,7 +2,8 @@
 
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { demoShelves } from "@/lib/demo-registros";
-import { diaryKeys, fetchShelves, type ShelfEntry } from "@/lib/diary";
+import { diaryKeys } from "@/lib/diary";
+import { fetchShelves, type ShelfEntry } from "@clube-do-jogo/data";
 import { useDiary } from "./scope";
 
 export function useShelves(enabled = true) {

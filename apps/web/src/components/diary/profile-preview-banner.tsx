@@ -5,7 +5,7 @@ import { Check, ChevronDown, Eye } from "lucide-react";
 import Link from "@/components/app-link";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { audienceCode, type ProfileAudience } from "@/lib/diary";
+import { audienceCode, type ProfileAudience } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { AUDIENCES } from "./profile-audience";
 import { useDiary } from "./scope";

@@ -5,7 +5,7 @@ import { useApp } from "@/components/app-provider";
 import type { GameEntry } from "@/components/game/game-card";
 import { CommunityPeople } from "@/components/search/community-results";
 import { QueryState } from "@/components/ui/query-state";
-import { formatShortDay } from "@/lib/diary";
+import { formatShortDay } from "@clube-do-jogo/domain";
 import { ActivityCard } from "./activity-card";
 import { GotyCard } from "./goty-card";
 import { GameShelf, HomeSection, ListShelf, SectionsSkeleton, StaffPosts } from "./sections";

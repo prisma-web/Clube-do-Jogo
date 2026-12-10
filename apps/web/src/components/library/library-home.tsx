@@ -17,7 +17,8 @@ import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Page } from "@/components/ui/page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { listPath, type DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
+import { listPath } from "@clube-do-jogo/domain";
 import { useLibrary, useNotedGames } from "./use-library";
 
 const SHELF_PREVIEW = 12;
