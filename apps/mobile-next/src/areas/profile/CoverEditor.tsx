@@ -4,7 +4,7 @@ import { GestureDetector, useCompetingGestures, usePanGesture, usePinchGesture, 
 import Animated, { useAnimatedRef, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { ClipPath, Defs, Polygon } from 'react-native-svg';
-import { useOwnShowcaseActions, usePersonLibrary, useProfileDiary, useProfileFavorites, useProfileShowcase } from '@clube-do-jogo/client';
+import { useClientSession, useOwnShowcaseActions, usePersonLibrary, useProfileDiary, useProfileFavorites, useProfileShowcase } from '@clube-do-jogo/client';
 import type { ProfileShowcase, ShowcaseGame } from '@clube-do-jogo/data';
 import {
   BACKDROP_TONES,
@@ -174,12 +174,21 @@ function Stage({
   useEffect(() => {
     model.set({ band, ids: panels.map((panel) => panel.id), framings: panels.map((panel) => panel.framing), images });
   });
+  const panelsKey = panels.map((panel) => panel.id).join('\n');
   useEffect(() => {
-    liveFraming.set(null);
-  }, [framingKey, liveFraming]);
+    if (!drag.get()) liveFraming.set(null);
+  }, [framingKey, panelsKey, drag, liveFraming]);
   useEffect(() => {
-    liveLeans.set(null);
-  }, [cutsKey, liveLeans]);
+    if (!drag.get()) liveLeans.set(null);
+  }, [cutsKey, panelsKey, drag, liveLeans]);
+  const commitCuts = (next: number[]) => {
+    if (JSON.stringify(next) === cutsKey) liveLeans.set(null);
+    else onCuts(next);
+  };
+  const commitFraming = (id: string, framing: BackdropFraming) => {
+    if (sameFraming(framing, panels.find((panel) => panel.id === id)?.framing ?? DEFAULT_FRAMING)) liveFraming.set(null);
+    else onFraming(id, framing);
+  };
 
   const bandNow = () => {
     'worklet';
@@ -246,11 +255,12 @@ function Stage({
       if (!leans) return;
       const next: number[] = [];
       for (let index = 0; index < leans.length; index++) next.push(Math.round(leans[index] * 100));
-      scheduleOnRN(onCuts, next);
+      scheduleOnRN(commitCuts, next);
       return;
     }
     const moving = liveFraming.get();
-    if (current.moved && moving && moving.id === current.id) scheduleOnRN(onFraming, moving.id, moving.framing);
+    if (current.moved && moving && moving.id === current.id) scheduleOnRN(commitFraming, moving.id, moving.framing);
+    else liveFraming.set(null);
   };
 
   const enabled = panels.length > 0;
@@ -630,11 +640,13 @@ function FreshCover({ profileId, identity, onDone }: { profileId: string; identi
   const favorites = useProfileFavorites(profileId, null);
   const showcase = useProfileShowcase(profileId);
   const diary = useProfileDiary(profileId, null);
+  const { isDemo } = useClientSession();
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [fetched, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const { refetch: readFavorites } = favorites;
   const { refetch: readShowcase } = showcase;
   useEffect(() => {
+    if (isDemo) return;
     let alive = true;
     void Promise.all([readFavorites(), readShowcase()]).then((results) => {
       if (alive) setState(results.every((result) => !result.isError) ? 'ready' : 'failed');
@@ -642,7 +654,8 @@ function FreshCover({ profileId, identity, onDone }: { profileId: string; identi
     return () => {
       alive = false;
     };
-  }, [attempt, readFavorites, readShowcase]);
+  }, [attempt, isDemo, readFavorites, readShowcase]);
+  const state = isDemo ? 'ready' : fetched;
 
   const entries = favorites.data ?? [];
   const needsLibrary = state === 'ready' && !automaticCover(entries).length;

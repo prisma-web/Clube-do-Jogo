@@ -62,40 +62,43 @@ export interface CoverSample extends FrameSize {
   tone: CoverTone | null;
 }
 
-const samples = new Map<string, CoverSample | null>();
-const pending = new Map<string, Promise<void>>();
+const samples = new Map<string, CoverSample>();
+const pending = new Map<string, Promise<CoverSample | null>>();
 
-async function readSample(url: string): Promise<void> {
+async function readSample(url: string): Promise<CoverSample | null> {
   try {
     const ref = await Image.loadAsync(url);
     const size = { width: ref.width, height: ref.height };
     const hash = await Image.generateBlurhashAsync(ref, [4, 3]).catch(() => null);
     ref.release();
-    samples.set(url, { ...size, tone: blurhashTone(hash) });
+    const sample = { ...size, tone: blurhashTone(hash) };
+    samples.set(url, sample);
+    return sample;
   } catch {
-    samples.set(url, null);
+    return null;
   }
 }
 
 export function useCoverSamples(urls: readonly string[]): (CoverSample | null | undefined)[] {
   const key = urls.join('\n');
-  const [known, setKnown] = useState<Readonly<Record<string, CoverSample | null>>>(() => Object.fromEntries(urls.flatMap((url) => (samples.has(url) ? [[url, samples.get(url) ?? null]] : []))));
+  const [known, setKnown] = useState<Readonly<Record<string, CoverSample | null>>>(() => Object.fromEntries(urls.flatMap((url) => (samples.has(url) ? [[url, samples.get(url)!]] : []))));
   useEffect(() => {
     let alive = true;
-    const remember = (url: string) => {
-      if (alive) setKnown((current) => (url in current ? current : { ...current, [url]: samples.get(url) ?? null }));
+    const remember = (url: string, sample: CoverSample | null) => {
+      if (alive) setKnown((current) => (current[url] === sample ? current : { ...current, [url]: sample }));
     };
     for (const url of key ? key.split('\n') : []) {
-      if (samples.has(url)) {
-        remember(url);
+      const cached = samples.get(url);
+      if (cached) {
+        remember(url, cached);
         continue;
       }
       let request = pending.get(url);
       if (!request) {
-        request = readSample(url);
+        request = readSample(url).finally(() => pending.delete(url));
         pending.set(url, request);
       }
-      void request.then(() => remember(url));
+      void request.then((sample) => remember(url, sample));
     }
     return () => {
       alive = false;

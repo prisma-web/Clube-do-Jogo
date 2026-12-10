@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Image } from 'expo-image';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -39,6 +40,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
+import { imageUrl } from '@/platform/config';
 import { useBottomRoom } from '@/shell/insets';
 import { REM, useColor, usePaintTheme } from '@/theme';
 import { Press, Text } from '@/ui/base';
@@ -88,11 +90,29 @@ function Numbers({ profileId, stats, linked }: { profileId: string; stats: Profi
   );
 }
 
+function useLoadablePhoto(src: string | null): string | null {
+  const url = imageUrl(src);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    void Image.prefetch(url).then(
+      (ok) => alive && !ok && setFailed(url),
+      () => alive && setFailed(url),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return src && url !== failed ? src : null;
+}
+
 function Identity({ person, name }: { person: { avatar_url: string | null; avatar_crop: PublicProfile['avatar_crop']; bio: string | null }; name: string }) {
   const bg = useColor('bg');
+  const photo = useLoadablePhoto(person.avatar_url);
   return (
     <View className="items-center">
-      <ZoomablePhoto src={person.avatar_url} largeSrc={person.avatar_url && largestImageUrl(person.avatar_url)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>
+      <ZoomablePhoto src={photo} largeSrc={photo && largestImageUrl(photo)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>
         <View className="rounded-full" style={{ borderWidth: 4, borderColor: bg }}>
           <Avatar src={person.avatar_url} crop={person.avatar_crop} name={name} size={PORTRAIT} />
         </View>
