@@ -14,6 +14,7 @@ import {
   inviteShareMessage,
   inviteTitle,
   inviteUsesText,
+  UserFacingError,
   type ClubInviteListItem,
   type CreatedClubInvite,
 } from '@clube-do-jogo/domain';
@@ -115,7 +116,7 @@ function CreateInviteSheet({ open, onClose, club, onCreated }: { open: boolean; 
     setError('');
     try {
       const client = session.supabase();
-      if (!client || session.isDemo) throw new Error('Entre com uma conta para criar convites.');
+      if (!client || session.isDemo) throw new UserFacingError('Entre com uma conta para criar convites.');
       const invite = await createInvite(client, club.id, { expiresIn, maxUses, withCode });
       const secret = { url: inviteUrl(siteOrigin(), invite), code: invite.code_display };
       createdInvites.set(invite.id, secret);

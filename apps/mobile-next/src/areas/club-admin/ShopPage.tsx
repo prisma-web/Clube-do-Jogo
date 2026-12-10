@@ -135,7 +135,8 @@ export function ShopPage({ club }: { club: ClubMembership }) {
   }
 
   return (
-    <Screen title="Premium do clube" subtitle={`O que você compra fica em ${club.name}, mesmo se você sair.`} back={`/c/${club.slug}/configuracoes`} onRefresh={() => products.refetch()}>
+    <Screen title="Premium do clube" back={`/c/${club.slug}/configuracoes`} onRefresh={() => products.refetch()}>
+      <Text className="text-subhead text-label-2">{`O que você compra fica em ${club.name}, mesmo se você sair.`}</Text>
       <ClubPlanPanel clubId={club.id} />
       {enabled === false ? (
         <Notice tone="info" title="Compras ainda indisponíveis">

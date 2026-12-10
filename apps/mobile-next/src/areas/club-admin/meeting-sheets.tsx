@@ -28,7 +28,7 @@ import { TextArea, TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { ListRow, ListSection } from '@/ui/list';
 import { Sheet } from '@/ui/sheet';
-import { dateTimeError, DateTimeField, writer } from './pieces';
+import { DateTimeField, useDateTime, writer } from './pieces';
 
 const MODE_OPTIONS = MEETING_MODES.map((value) => ({ value, label: MEETING_MODE_LABELS[value] }));
 
@@ -40,8 +40,10 @@ function useReset(open: boolean, reset: () => void) {
   }
 }
 
-function FutureField({ label, value, onChange, hint, required, shown }: { label: string; value: string; onChange: (value: string) => void; hint?: string; required?: boolean; shown: boolean }) {
-  return <DateTimeField label={label} value={value} onChange={onChange} hint={hint} min={toLocalInputValue(new Date())} error={shown ? dateTimeError(value, { required, min: toLocalInputValue(new Date()) }) || undefined : undefined} />;
+const future = (required?: boolean) => ({ required, min: toLocalInputValue(new Date()) });
+
+function FutureField({ label, date, hint, required, shown }: { label: string; date: ReturnType<typeof useDateTime>; hint?: string; required?: boolean; shown: boolean }) {
+  return <DateTimeField label={label} {...date.field} hint={hint} min={toLocalInputValue(new Date())} error={shown ? date.error(future(required)) || undefined : undefined} />;
 }
 
 function ModeField({ value, onChange }: { value: MeetingMode; onChange: (mode: MeetingMode) => void }) {
@@ -67,7 +69,7 @@ export function MeetingCreateSheet({ open, onClose, clubId, manager, gameTitle, 
   const session = useClientSession();
   const [title, setTitle] = useState('');
   const [mode, setMode] = useState<MeetingMode>('in_person');
-  const [date, setDate] = useState('');
+  const date = useDateTime('');
   const [placeName, setPlaceName] = useState('');
   const [placeUrl, setPlaceUrl] = useState('');
   const [notes, setNotes] = useState('');
@@ -77,7 +79,7 @@ export function MeetingCreateSheet({ open, onClose, clubId, manager, gameTitle, 
   useReset(open, () => {
     setTitle('');
     setMode('in_person');
-    setDate('');
+    date.reset('');
     setPlaceName('');
     setPlaceUrl('');
     setNotes('');
@@ -87,11 +89,11 @@ export function MeetingCreateSheet({ open, onClose, clubId, manager, gameTitle, 
 
   async function submit() {
     setChecked(true);
-    if (dateTimeError(date, { min: toLocalInputValue(new Date()) })) return;
+    if (date.error(future())) return;
     setBusy(true);
     setError('');
     try {
-      const meeting = await createMeeting(writer(session), clubId, { title, mode, notes, startsAt: fromLocalInputValue(date), placeName, placeUrl });
+      const meeting = await createMeeting(writer(session), clubId, { title, mode, notes, startsAt: fromLocalInputValue(date.value), placeName, placeUrl });
       haptic.done();
       onClose();
       onCreated(meeting);
@@ -103,21 +105,20 @@ export function MeetingCreateSheet({ open, onClose, clubId, manager, gameTitle, 
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={manager ? 'Novo encontro' : 'Propor encontro'} description={manager ? undefined : 'Um administrador aprova a proposta.'} dirty={!!(title || date || placeName || placeUrl || notes || mode !== 'in_person')} size="full">
+    <Sheet open={open} onClose={onClose} title={manager ? 'Novo encontro' : 'Propor encontro'} description={manager ? undefined : 'Um administrador aprova a proposta.'} dirty={!!(title || date.touched || placeName || placeUrl || notes || mode !== 'in_person')} size="full">
       <View className="gap-4 pt-1">
         <TextField label="Título (opcional)" value={title} maxLength={120} placeholder={gameTitle ? `Encontro de ${gameTitle}` : 'Encontro do clube'} onChangeText={setTitle} />
         <ModeField value={mode} onChange={setMode} />
         <FutureField
           label={manager ? 'Data e hora (opcional)' : 'Sugestão de data (opcional)'}
-          value={date}
-          onChange={setDate}
+          date={date}
           shown={checked}
           hint={manager ? 'Com data, o encontro já fica marcado. Sem data, o clube sugere e vota.' : 'Vira a primeira sugestão da enquete.'}
         />
         <PlaceFields mode={mode} name={placeName} url={placeUrl} onName={setPlaceName} onUrl={setPlaceUrl} />
         <TextArea label="Observações (opcional)" value={notes} maxLength={2000} onChangeText={setNotes} />
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <Button block loading={busy} title={manager ? (date ? 'Marcar encontro' : 'Criar encontro') : 'Enviar proposta'} onPress={() => void submit()} />
+        <Button block loading={busy} title={manager ? (date.value ? 'Marcar encontro' : 'Criar encontro') : 'Enviar proposta'} onPress={() => void submit()} />
       </View>
     </Sheet>
   );
@@ -127,7 +128,7 @@ export function MeetingEditSheet({ open, onClose, meeting, reschedule, onSaved }
   const session = useClientSession();
   const [title, setTitle] = useState(meeting.title || '');
   const [mode, setMode] = useState<MeetingMode>(meeting.mode);
-  const [date, setDate] = useState(toLocalInputValue(meeting.starts_at));
+  const date = useDateTime(toLocalInputValue(meeting.starts_at));
   const [placeName, setPlaceName] = useState(meeting.location_name || '');
   const [placeUrl, setPlaceUrl] = useState(meeting.location_url || '');
   const [notes, setNotes] = useState(meeting.notes || '');
@@ -137,19 +138,19 @@ export function MeetingEditSheet({ open, onClose, meeting, reschedule, onSaved }
   useReset(open, () => {
     setTitle(meeting.title || '');
     setMode(meeting.mode);
-    setDate(toLocalInputValue(meeting.starts_at));
+    date.reset(toLocalInputValue(meeting.starts_at));
     setPlaceName(meeting.location_name || '');
     setPlaceUrl(meeting.location_url || '');
     setNotes(meeting.notes || '');
     setError('');
     setChecked(false);
   });
-  const dirty = title !== (meeting.title || '') || mode !== meeting.mode || date !== toLocalInputValue(meeting.starts_at) || placeName !== (meeting.location_name || '') || placeUrl !== (meeting.location_url || '') || notes !== (meeting.notes || '');
+  const dirty = title !== (meeting.title || '') || mode !== meeting.mode || date.value !== toLocalInputValue(meeting.starts_at) || placeName !== (meeting.location_name || '') || placeUrl !== (meeting.location_url || '') || notes !== (meeting.notes || '');
 
   async function submit() {
     setChecked(true);
-    if (reschedule && dateTimeError(date, { required: true, min: toLocalInputValue(new Date()) })) return;
-    const changes = meetingEditChanges(meeting, { title, mode, notes, startsAt: fromLocalInputValue(date), placeName, placeUrl }, reschedule);
+    if (reschedule && date.error(future(true))) return;
+    const changes = meetingEditChanges(meeting, { title, mode, notes, startsAt: fromLocalInputValue(date.value), placeName, placeUrl }, reschedule);
     if (!Object.keys(changes).length) return onClose();
     setBusy(true);
     setError('');
@@ -172,7 +173,7 @@ export function MeetingEditSheet({ open, onClose, meeting, reschedule, onSaved }
         <ModeField value={mode} onChange={setMode} />
         {reschedule ? (
           <>
-            <FutureField label="Data e hora" value={date} onChange={setDate} required shown={checked} hint="Mudar a data ou o lugar avisa o clube e recomeça os lembretes." />
+            <FutureField label="Data e hora" date={date} required shown={checked} hint="Mudar a data ou o lugar avisa o clube e recomeça os lembretes." />
             <PlaceFields mode={mode} name={placeName} url={placeUrl} onName={setPlaceName} onUrl={setPlaceUrl} />
           </>
         ) : null}
@@ -186,7 +187,7 @@ export function MeetingEditSheet({ open, onClose, meeting, reschedule, onSaved }
 
 export function SuggestOptionSheet({ kind, onClose, meeting, onAdded }: { kind: 'time' | 'place' | null; onClose: () => void; meeting: LabelledMeeting; onAdded: () => void }) {
   const session = useClientSession();
-  const [date, setDate] = useState('');
+  const date = useDateTime('');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -194,15 +195,15 @@ export function SuggestOptionSheet({ kind, onClose, meeting, onAdded }: { kind: 
   const [shown, setShown] = useState<'time' | 'place'>('time');
   if (kind && kind !== shown) setShown(kind);
   useReset(!!kind, () => {
-    setDate('');
+    date.reset('');
     setName('');
     setUrl('');
     setError('');
   });
 
   async function submit() {
-    const startsAt = fromLocalInputValue(date);
-    const invalid = shown === 'time' ? dateTimeError(date, { required: true, min: toLocalInputValue(new Date()) }) : '';
+    const startsAt = fromLocalInputValue(date.value);
+    const invalid = shown === 'time' ? date.error(future(true)) : '';
     if (shown === 'time' ? invalid || !startsAt : !name.trim()) {
       setError(shown === 'time' ? invalid || 'Escolha a data e a hora.' : 'Diga o nome do lugar.');
       return;
@@ -212,7 +213,7 @@ export function SuggestOptionSheet({ kind, onClose, meeting, onAdded }: { kind: 
     try {
       await addMeetingOption(writer(session), meeting.id, shown === 'time' ? { kind: 'time', startsAt: startsAt! } : { kind: 'place', name, url });
       haptic.done();
-      setDate('');
+      date.reset('');
       setName('');
       setUrl('');
       onClose();
@@ -226,10 +227,10 @@ export function SuggestOptionSheet({ kind, onClose, meeting, onAdded }: { kind: 
 
   const labels = meetingPlaceLabels(meeting.mode);
   return (
-    <Sheet open={!!kind} onClose={onClose} title={shown === 'time' ? 'Sugerir data e hora' : labels.suggest} description="Sua sugestão já conta como “posso”." dirty={!!(date || name || url)}>
+    <Sheet open={!!kind} onClose={onClose} title={shown === 'time' ? 'Sugerir data e hora' : labels.suggest} description="Sua sugestão já conta como “posso”." dirty={!!(date.touched || name || url)}>
       <View className="gap-4 pt-1">
         {shown === 'time' ? (
-          <DateTimeField label="Data e hora" value={date} onChange={setDate} min={toLocalInputValue(new Date())} />
+          <DateTimeField label="Data e hora" {...date.field} min={toLocalInputValue(new Date())} />
         ) : (
           <>
             <TextField label={meeting.mode === 'online' ? 'Onde' : 'Lugar'} value={name} maxLength={160} placeholder={labels.namePlaceholder} onChangeText={setName} />
@@ -250,7 +251,7 @@ export function DecideSheet({ open, onClose, detail, onDecided }: { open: boolea
   const places = options.filter((option) => option.kind === 'place');
   const [time, setTime] = useState<string>(() => leadingMeetingOption(detail.options, 'time')?.id || DECIDE_OTHER);
   const [place, setPlace] = useState<string>(() => leadingMeetingOption(detail.options, 'place')?.id || DECIDE_LATER);
-  const [date, setDate] = useState('');
+  const date = useDateTime('');
   const [placeName, setPlaceName] = useState('');
   const [placeUrl, setPlaceUrl] = useState('');
   const [busy, setBusy] = useState(false);
@@ -258,7 +259,7 @@ export function DecideSheet({ open, onClose, detail, onDecided }: { open: boolea
   useReset(open, () => {
     setTime(leadingMeetingOption(detail.options, 'time')?.id || DECIDE_OTHER);
     setPlace(leadingMeetingOption(detail.options, 'place')?.id || DECIDE_LATER);
-    setDate('');
+    date.reset('');
     setPlaceName('');
     setPlaceUrl('');
     setError('');
@@ -268,10 +269,10 @@ export function DecideSheet({ open, onClose, detail, onDecided }: { open: boolea
 
   async function submit() {
     if (timeChoice === DECIDE_OTHER) {
-      const invalid = dateTimeError(date, { min: toLocalInputValue(new Date()) });
+      const invalid = date.error(future());
       if (invalid) return setError(invalid);
     }
-    const checked = meetingDecision(detail.options, { time: timeChoice, place: placeChoice, startsAt: timeChoice === DECIDE_OTHER ? fromLocalInputValue(date) : null, placeName, placeUrl });
+    const checked = meetingDecision(detail.options, { time: timeChoice, place: placeChoice, startsAt: timeChoice === DECIDE_OTHER ? fromLocalInputValue(date.value) : null, placeName, placeUrl });
     if (!checked.ok) return setError(checked.error);
     setBusy(true);
     setError('');
@@ -308,7 +309,7 @@ export function DecideSheet({ open, onClose, detail, onDecided }: { open: boolea
           {times.map((option) => row(option.id, formatEventDate(option.starts_at!), meetingDecisionVotesLabel(option.votes), timeChoice === option.id, () => setTime(option.id)))}
           {row(DECIDE_OTHER, 'Outra data', undefined, timeChoice === DECIDE_OTHER, () => setTime(DECIDE_OTHER))}
         </ListSection>
-        {timeChoice === DECIDE_OTHER ? <DateTimeField label="Data e hora" value={date} onChange={setDate} min={toLocalInputValue(new Date())} /> : null}
+        {timeChoice === DECIDE_OTHER ? <DateTimeField label="Data e hora" {...date.field} min={toLocalInputValue(new Date())} /> : null}
         <ListSection title={detail.meeting.mode === 'online' ? 'Onde' : 'Lugar'}>
           {places.map((option) => row(option.id, option.location_name || '', meetingDecisionVotesLabel(option.votes), placeChoice === option.id, () => setPlace(option.id)))}
           {row(DECIDE_OTHER, 'Outro lugar', undefined, placeChoice === DECIDE_OTHER, () => setPlace(DECIDE_OTHER))}

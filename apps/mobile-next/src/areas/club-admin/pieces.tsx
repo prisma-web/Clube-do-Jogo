@@ -12,6 +12,7 @@ import {
   MEETING_STATUS_LABELS,
   RSVP_LABELS,
   RSVP_ORDER,
+  UserFacingError,
   type ClubMeeting,
   type MeetingStatus,
   type RsvpStatus,
@@ -214,7 +215,25 @@ export function RsvpButtons({ value, counts, onChange, disabled }: { value: Rsvp
   );
 }
 
-export function DateTimeField({ label, value, onChange, hint, error, min }: { label: string; value: string; onChange: (value: string) => void; hint?: string; error?: string; min?: string }) {
+export interface DateTimeRaw {
+  day: string;
+  time: string;
+}
+
+export function useDateTime(initial: string) {
+  const split = (value: string) => ({ value, day: value.slice(0, 10), time: value.slice(11, 16) });
+  const [state, setState] = useState(() => split(initial));
+  return {
+    value: state.value,
+    raw: { day: state.day, time: state.time } as DateTimeRaw,
+    touched: !!(state.day || state.time),
+    error: (options: { required?: boolean; min?: string }) => dateTimeFieldError(state.day, state.time, options),
+    reset: (value: string) => setState(split(value)),
+    field: { value: state.value, onChange: (value: string, raw: DateTimeRaw) => setState({ value, ...raw }) },
+  };
+}
+
+export function DateTimeField({ label, value, onChange, hint, error, min }: { label: string; value: string; onChange: (value: string, raw: DateTimeRaw) => void; hint?: string; error?: string; min?: string }) {
   const [day, setDay] = useState(value.slice(0, 10));
   const [time, setTime] = useState(value.slice(11, 16));
   const [outside, setOutside] = useState(value);
@@ -227,10 +246,8 @@ export function DateTimeField({ label, value, onChange, hint, error, min }: { la
   }
   const emit = (nextDay: string, nextTime: string) => {
     const next = composeDateTime(nextDay, nextTime);
-    if (next !== value) {
-      setOutside(next);
-      onChange(next);
-    }
+    setOutside(next);
+    onChange(next, { day: nextDay, time: nextTime });
   };
   const minutes = parseClockTime(time);
   return (
@@ -269,10 +286,6 @@ export function DateTimeField({ label, value, onChange, hint, error, min }: { la
   );
 }
 
-export function dateTimeError(value: string, options: { required?: boolean; min?: string }) {
-  return dateTimeFieldError(value.slice(0, 10), value.slice(11, 16), options);
-}
-
 export function useClubLook(club: ClubMembership): ClubAppearance & { ready: boolean } {
   const { isDemo } = useApp();
   const looks = useClubAppearance(isDemo ? [] : [club.id]);
@@ -305,6 +318,6 @@ export function ClubCover({ clubId, art, picture, className = '' }: { clubId: st
 }
 
 export function writer(session: ClientSession): DataSupabaseClient {
-  if (session.isDemo) throw new Error('Entre com uma conta para continuar.');
+  if (session.isDemo) throw new UserFacingError('Entre com uma conta para continuar.');
   return account(session);
 }
