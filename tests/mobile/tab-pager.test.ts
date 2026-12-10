@@ -16,10 +16,11 @@ test('the pager slides only between main tabs, never under a page that is closin
   assert.equal(slidesBetween('/clube', '/jogos/123'), false);
 });
 
-test('tabs are prepared nearest first, after the one on screen', () => {
+test('only the tabs next to the one on screen are prepared, right first', () => {
   assert.equal(nextTabToWarm('inicio', new Set(['inicio'])), 'clube');
-  assert.equal(nextTabToWarm('inicio', new Set(['inicio', 'clube'])), 'jogos');
-  assert.equal(nextTabToWarm('jogos', new Set(['jogos'])), 'clube');
-  assert.equal(nextTabToWarm('jogos', new Set(['jogos', 'clube'])), 'biblioteca');
-  assert.equal(nextTabToWarm('biblioteca', new Set(TAB_ROUTES)), null);
+  assert.equal(nextTabToWarm('inicio', new Set(['inicio', 'clube'])), null);
+  assert.equal(nextTabToWarm('clube', new Set(['clube'])), 'jogos');
+  assert.equal(nextTabToWarm('clube', new Set(['clube', 'jogos'])), 'inicio');
+  assert.equal(nextTabToWarm('biblioteca', new Set(['biblioteca'])), 'jogos');
+  assert.equal(nextTabToWarm('jogos', new Set(TAB_ROUTES)), null);
 });

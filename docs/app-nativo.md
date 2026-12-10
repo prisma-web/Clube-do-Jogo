@@ -134,9 +134,9 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   the drag to the outer one at the edge; check it on an iPhone before an iOS release. No pager swipes while a hold
   menu, popover, alert or sheet is open (`useAnyLayerOpen`): the finger belongs to that layer.
 - **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
-  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches the nearest tab
-  not yet mounted (`router.prefetch`), one at a time, so the neighbour is already drawn when the finger pulls it in
-  and, after a few seconds, every tab is. Visited tabs stay mounted for the session, and so do visited pages of a
+  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches its neighbours
+  not yet mounted (`router.prefetch`), one at a time, so the page the finger pulls in is already drawn. Only
+  neighbours: mounting every tab at once blocked the JS thread for up to 0.4 s per tab right after sign-in. Visited tabs stay mounted for the session, and so do visited pages of a
   `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
 - **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
   1 minute (`QUERY_TIMES.staleTime`) and kept for 30 minutes after its last screen closes (`gcTime`). A screen
