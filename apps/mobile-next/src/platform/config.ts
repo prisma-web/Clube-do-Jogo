@@ -1,3 +1,5 @@
+import { absoluteImageUrl } from '@clube-do-jogo/domain';
+
 export const AUTH_CALLBACK_URL = 'clubedojogo://auth/callback';
 
 const expoApiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
@@ -67,9 +69,14 @@ export function getMobileSiteUrl(): string | null {
   if (!value) return null;
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && plainHttpAllowed(parsed.hostname, __DEV__))) return null;
     return parsed.origin;
   } catch {
     return null;
   }
+}
+
+export function imageUrl(src: string | null | undefined): string | null {
+  return absoluteImageUrl(src, getMobileSiteUrl());
 }

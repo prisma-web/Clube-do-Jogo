@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { avatarNativeTransform, initials, openGameLabel, usableImageUrl, type AvatarCrop } from '@clube-do-jogo/domain';
+import { avatarNativeTransform, initials, openGameLabel, type AvatarCrop } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { useRadius } from '@/theme';
 import { Press, Text } from './base';
 
@@ -11,7 +12,7 @@ export function hueOf(title: string) {
 
 export function Poster({ src, title, thumb, width, ratio = 3 / 4, radius: forced, className = '', onPress, priority }: { src?: string | null; title: string; thumb?: boolean; width?: number; ratio?: number; radius?: number; className?: string; onPress?: () => void; priority?: boolean }) {
   const card = useRadius('card');
-  const cover = usableImageUrl(src);
+  const cover = imageUrl(src);
   const [failed, setFailed] = useState<string | null>(null);
   const show = cover && cover !== failed;
   const radius = forced ?? (thumb ? 8 : Math.max(0, card - 4));
@@ -43,11 +44,12 @@ export function Poster({ src, title, thumb, width, ratio = 3 / 4, radius: forced
 
 export function Avatar({ src, name, crop, size = 40 }: { src?: string | null; name?: string | null; crop?: AvatarCrop | null; size?: number }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const show = !!src && src !== failed;
+  const url = imageUrl(src);
+  const show = !!url && url !== failed;
   return (
     <View className="shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill-2" style={{ width: size, height: size }}>
       {show ? (
-        <Image source={src} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => setFailed(src)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
+        <Image source={url} accessibilityLabel={name || 'Avatar'} contentFit="cover" onError={() => setFailed(url)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
       ) : (
         <Text className="font-semibold text-label-2" style={{ fontSize: Math.max(10, size * 0.32) }}>
           {initials(name)}

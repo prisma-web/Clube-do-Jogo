@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MINOR_CHANGES_TITLE, moreProductUpdatesLabel, productUpdateSlides, productUpdateTitle, shouldShowProductUpdate, type ProductUpdateDigest, type ProductUpdateSlide } from '@clube-do-jogo/domain';
 import { go, goBack } from '@/lib/nav';
-import { isProductUpdateAutoOpenEnabled } from '@/platform/config';
+import { imageUrl, isProductUpdateAutoOpenEnabled } from '@/platform/config';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
@@ -17,13 +17,14 @@ export const PRODUCT_UPDATES_PATH = '/novidades';
 function Slide({ slide }: { slide: ProductUpdateSlide }) {
   const { step, minor } = slide;
   useEffect(() => {
-    if (step?.image) void Image.prefetch(step.image.src);
+    const src = imageUrl(step?.image?.src);
+    if (src) void Image.prefetch(src);
   }, [step]);
   return (
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 }}>
       {step?.image ? (
         <View className="min-h-[240px] overflow-hidden rounded-card border-hairline border-separator bg-fill-3">
-          <Image source={step.image.src} accessibilityLabel={step.image.alt} contentFit="cover" contentPosition={step.image.position ?? 'center'} style={{ width: '100%', aspectRatio: 4 / 3 }} />
+          <Image source={imageUrl(step.image.src) ?? undefined} accessibilityLabel={step.image.alt} contentFit="cover" contentPosition={step.image.position ?? 'center'} style={{ width: '100%', aspectRatio: 4 / 3 }} />
         </View>
       ) : null}
       {minor ? (
