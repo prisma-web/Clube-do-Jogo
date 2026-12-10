@@ -41,8 +41,20 @@ function GameSkeleton() {
         <Skeleton className="h-11 rounded-button" />
         <Skeleton className="h-[3.75rem] rounded-card" />
       </View>
-      <View className="mt-6 px-4">
+      <View className="mt-6 gap-8 px-4">
         <Skeleton className="h-[5.5rem] w-full" />
+        <View>
+          <View className="h-8 justify-center">
+            <Skeleton className="h-5 w-24" />
+          </View>
+          <Skeleton className="mt-2 rounded-card" style={{ width: Math.round(width * 0.84), height: Math.round((Math.round(width * 0.84) * 10) / 16), marginBottom: 4 }} />
+        </View>
+        <View>
+          <View className="h-8 justify-center">
+            <Skeleton className="h-5 w-32" />
+          </View>
+          <Skeleton className="mt-2 h-[10.5rem] w-full rounded-card" />
+        </View>
       </View>
     </View>
   );
@@ -79,11 +91,12 @@ export function GamePage({ id }: { id: string }) {
   const ownedIds = useMemo(() => new Set((platformsQuery.data ?? []).map((p) => p.igdb_platform_id)), [platformsQuery.data]);
 
   const share = async () => {
-    if (!game) return;
     const site = getMobileSiteUrl() ?? 'https://clubedojogo.prismasoft.net';
-    const url = `${site}/jogos/${encodeURIComponent(game.id)}`;
-    await Share.share({ title: game.title, message: `Veja ${game.title} no Clube do Jogo ${url}`, url }).catch(() => toast({ message: 'Não foi possível compartilhar.' }));
+    const url = `${site}/jogos/${encodeURIComponent(game?.id ?? id)}`;
+    await Share.share({ title: game?.title, message: game ? `Veja ${game.title} no Clube do Jogo ${url}` : url, url }).catch(() => toast({ message: 'Não foi possível compartilhar.' }));
   };
+  const back = <OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />;
+  const shareButton = <OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />;
 
   const refresh = () => Promise.allSettled([gameQuery.refetch(), mineQuery.refetch(), followedQuery.refetch(), relationsQuery.refetch()]);
 
@@ -105,7 +118,7 @@ export function GamePage({ id }: { id: string }) {
     );
   if (loading || holding)
     return (
-      <MediaScreen leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}>
+      <MediaScreen leading={back} trailing={<View className="flex-row gap-2">{shareButton}</View>}>
         <SkeletonHold shown={holding}>
           <GameSkeleton />
         </SkeletonHold>
@@ -129,10 +142,10 @@ export function GamePage({ id }: { id: string }) {
   return (
     <MediaScreen
       onRefresh={refresh}
-      leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}
+      leading={back}
       trailing={
         <View className="flex-row gap-2">
-          <OverMedia icon="share-2" label="Compartilhar jogo" onPress={() => void share()} />
+          {shareButton}
           <GameAdminActions game={game} />
         </View>
       }

@@ -20,6 +20,7 @@ import { Icon, Text } from '@/ui/base';
 import { Chip } from '@/ui/controls';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
+import { Skeleton } from '@/ui/feedback';
 import { ConsoleTiles } from '@/areas/account/consoles';
 
 const FINISHED_COVERS = 4;
@@ -57,6 +58,14 @@ export function ProfileFinished({ stats, entries }: { stats: ProfileStats | unde
           ))}
         </View>
       </Card>
+    </View>
+  );
+}
+
+export function FinishedSkeleton() {
+  return (
+    <View className="h-16 w-full self-center" style={{ maxWidth: 28 * REM }}>
+      <Skeleton className="size-full rounded-card" />
     </View>
   );
 }

@@ -18,7 +18,7 @@ import { formatShortDateTime } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { haptic, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { Skeleton } from '@/ui/feedback';
+import { DelayedSkeleton, Skeleton } from '@/ui/feedback';
 import { TextArea } from '@/ui/fields';
 import { Card, SectionHeader } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
@@ -28,6 +28,20 @@ import { writer } from './pieces';
 
 function showError(error: unknown, fallback: string) {
   toast({ message: errorText(error, fallback), tone: 'error' });
+}
+
+function ReportSkeleton() {
+  return (
+    <Card className="mt-2 px-4 py-3">
+      <View className="h-[1.375rem] justify-center">
+        <Skeleton className="h-4 w-4/5" />
+      </View>
+      <View className="mt-2 h-8 flex-row items-center justify-between">
+        <Skeleton className="h-6 w-20 rounded-button" />
+        <Skeleton className="h-8 w-32 rounded-button" />
+      </View>
+    </Card>
+  );
 }
 
 export function ModerationPage({ club }: { club: ClubMembership }) {
@@ -108,27 +122,27 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
       </Card>
       <View className="min-h-40">
         <SectionHeader title={admin ? 'Denúncias do clube' : 'Minhas denúncias'} />
-        {query.isLoading ? (
-          <Skeleton className="mt-2 h-28 w-full rounded-card" />
-        ) : data?.reports.length ? (
-          <Card className="mt-2 overflow-hidden">
-            {data.reports.map((report, index) => (
-              <View key={report.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
-                <Text selectable className="text-body text-label">
-                  {report.reason}
-                </Text>
-                <View className="mt-2 min-h-8 flex-row flex-wrap items-center justify-between gap-2">
-                  <View className={`rounded-button px-2.5 py-0.5 ${report.resolved_at ? 'bg-sys-green/15' : 'bg-sys-orange/15'}`}>
-                    <Text className={`text-footnote font-medium ${report.resolved_at ? 'text-sys-green' : 'text-sys-orange'}`}>{report.resolved_at ? clubReportStatusLabels.resolved : clubReportStatusLabels.open}</Text>
+        <DelayedSkeleton loading={query.isLoading} fallback={<ReportSkeleton />}>
+          {data?.reports.length ? (
+            <Card className="mt-2 overflow-hidden">
+              {data.reports.map((report, index) => (
+                <View key={report.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
+                  <Text selectable className="text-body text-label">
+                    {report.reason}
+                  </Text>
+                  <View className="mt-2 min-h-8 flex-row flex-wrap items-center justify-between gap-2">
+                    <View className={`rounded-button px-2.5 py-0.5 ${report.resolved_at ? 'bg-sys-green/15' : 'bg-sys-orange/15'}`}>
+                      <Text className={`text-footnote font-medium ${report.resolved_at ? 'text-sys-green' : 'text-sys-orange'}`}>{report.resolved_at ? clubReportStatusLabels.resolved : clubReportStatusLabels.open}</Text>
+                    </View>
+                    {admin && !report.resolved_at ? <Button variant="tinted" size="sm" title="Marcar resolvida" onPress={() => void setResolved(report, true)} /> : null}
                   </View>
-                  {admin && !report.resolved_at ? <Button variant="tinted" size="sm" title="Marcar resolvida" onPress={() => void setResolved(report, true)} /> : null}
                 </View>
-              </View>
-            ))}
-          </Card>
-        ) : (
-          <Text className="mt-2 text-subhead text-label-2">{query.error ? 'Não foi possível carregar as denúncias.' : 'Nenhuma denúncia registrada.'}</Text>
-        )}
+              ))}
+            </Card>
+          ) : (
+            <Text className="mt-2 text-subhead text-label-2">{query.error ? 'Não foi possível carregar as denúncias.' : 'Nenhuma denúncia registrada.'}</Text>
+          )}
+        </DelayedSkeleton>
       </View>
       {admin && data?.events.length ? (
         <View>

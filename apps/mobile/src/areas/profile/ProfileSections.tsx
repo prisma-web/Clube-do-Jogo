@@ -3,13 +3,14 @@ import type { DiaryEntry, DiaryPage, ListSummary } from '@clube-do-jogo/data';
 import { formatRegistroDay, profileLabels, profileSections, profileSubPath, type ProfileSubPage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
-import { REM } from '@/theme';
+import { REM, useRadius } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { DelayedSkeleton, EmptyState, Skeleton } from '@/ui/feedback';
 import { GameCard } from '@/components/GameCard';
 import { toRegistroGame } from '@/components/registro-store';
 import { ListGrid } from '@/components/ListCard';
+import { Card } from '@/ui/list';
 import { LogMarks, ReviewCards } from './parts';
 
 const TILE = 7 * REM;
@@ -56,6 +57,58 @@ function GameStrip({ entries }: { entries: readonly DiaryEntry[] }) {
   );
 }
 
+function TitleSkeleton() {
+  return (
+    <View className="mb-2 min-h-11 justify-center">
+      <Skeleton className="h-5 w-36" />
+    </View>
+  );
+}
+
+export function ProfileSectionsSkeleton() {
+  const card = useRadius('card');
+  const radius = Math.max(0, Math.min(12, card - 6));
+  return (
+    <View className="gap-8">
+      <View>
+        <TitleSkeleton />
+        <View className="flex-row overflow-hidden pb-1" style={{ marginHorizontal: -16, paddingHorizontal: 16, gap: 12 }}>
+          {[0, 1, 2, 3].map((index) => (
+            <View key={index} style={{ width: TILE }}>
+              <Skeleton className="aspect-[264/374] w-full" style={{ borderRadius: radius }} />
+              <View className="gap-1 pt-2">
+                <Skeleton className="h-3.5 w-4/5" />
+                <Skeleton className="h-3.5 w-1/2" />
+                <Skeleton className="h-3 w-2/5" />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+      <View>
+        <TitleSkeleton />
+        <Card>
+          {[0, 1].map((index) => (
+            <View key={index} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
+              <View className="flex-row items-center gap-3">
+                <Skeleton className="aspect-[3/4] w-10 rounded-[8px]" />
+                <View className="flex-1 gap-2">
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-3.5 w-2/5" />
+                </View>
+              </View>
+              <View className="mt-2.5 gap-1.5">
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-3/4" />
+              </View>
+            </View>
+          ))}
+        </Card>
+      </View>
+    </View>
+  );
+}
+
 export function ProfileSections({
   profileId,
   diary,
@@ -74,29 +127,31 @@ export function ProfileSections({
   onRetry: () => void;
 }) {
   const settled = (query: { data: unknown; error: Error | null }) => query.data !== undefined || !!query.error;
-  if (!settled(diary) || !settled(lists)) return <Skeleton className="h-64 w-full rounded-card" />;
+  const loading = !settled(diary) || !settled(lists);
   const { games, reviews, lists: shared } = profileSections(diary.data?.entries || [], !!diary.data?.hasMore, lists.data || []);
   const href = (page: ProfileSubPage, more: boolean) => linked && more && profileSubPath(profileId, page);
   return (
-    <View className="gap-8">
-      {games.items.length > 0 ? (
-        <Section title={games.title} href={href('diario', games.more)}>
-          <GameStrip entries={games.items} />
-        </Section>
-      ) : null}
-      {reviews.items.length > 0 ? (
-        <Section title={reviews.title} href={href('resenhas', reviews.more)}>
-          <ReviewCards entries={reviews.items} onOpen={onOpen} masked={masked} />
-        </Section>
-      ) : null}
-      {shared.items.length > 0 ? (
-        <Section title={shared.title} href={href('listas', shared.more)}>
-          <ListGrid lists={shared.items} />
-        </Section>
-      ) : null}
-      {!diary.data || !lists.data ? (
-        <EmptyState icon="cloud-off" title={profileLabels.partialFailed} action={<Button variant="tinted" title={profileLabels.retry} onPress={onRetry} />} />
-      ) : null}
-    </View>
+    <DelayedSkeleton loading={loading} fallback={<ProfileSectionsSkeleton />}>
+      <View className="gap-8">
+        {games.items.length > 0 ? (
+          <Section title={games.title} href={href('diario', games.more)}>
+            <GameStrip entries={games.items} />
+          </Section>
+        ) : null}
+        {reviews.items.length > 0 ? (
+          <Section title={reviews.title} href={href('resenhas', reviews.more)}>
+            <ReviewCards entries={reviews.items} onOpen={onOpen} masked={masked} />
+          </Section>
+        ) : null}
+        {shared.items.length > 0 ? (
+          <Section title={shared.title} href={href('listas', shared.more)}>
+            <ListGrid lists={shared.items} />
+          </Section>
+        ) : null}
+        {!diary.data || !lists.data ? (
+          <EmptyState icon="cloud-off" title={profileLabels.partialFailed} action={<Button variant="tinted" title={profileLabels.retry} onPress={onRetry} />} />
+        ) : null}
+      </View>
+    </DelayedSkeleton>
   );
 }

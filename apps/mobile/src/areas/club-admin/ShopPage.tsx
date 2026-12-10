@@ -21,7 +21,7 @@ import { getMobileApiTransport } from '@/platform';
 import { Counts } from '@/ui/badges';
 import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
-import { Skeleton } from '@/ui/feedback';
+import { DelayedSkeleton, Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { Card, SectionHeader } from '@/ui/list';
 import { Screen } from '@/ui/screen';
@@ -29,11 +29,38 @@ import { SELLS_PREMIUM } from './pieces';
 
 const TONE_TEXT = { warning: 'text-sys-orange', positive: 'text-sys-green', negative: 'text-sys-red' } as const;
 
+function PlanSkeleton() {
+  return (
+    <Card className="p-4">
+      <View className="h-[1.375rem] justify-center">
+        <Skeleton className="h-4 w-2/5" />
+      </View>
+      <View className="mt-2 flex-row gap-5">
+        {['w-16', 'w-40'].map((width) => (
+          <View key={width} className={`h-[2.375rem] justify-between py-0.5 ${width}`}>
+            <Skeleton className="h-4 w-10" />
+            <Skeleton className="h-3 w-full" />
+          </View>
+        ))}
+      </View>
+      <Skeleton className="mt-3 h-1.5 w-full rounded-full" />
+    </Card>
+  );
+}
+
 function ClubPlanPanel({ clubId }: { clubId: string }) {
   const { isDemo } = useApp();
   const query = useClubPlan(clubId);
   const plan = query.data;
-  if (!plan) return query.error || isDemo ? null : <Skeleton className="h-[5.75rem] w-full rounded-card" />;
+  const loading = !plan && !query.error && !isDemo;
+  return (
+    <DelayedSkeleton loading={loading} fallback={<PlanSkeleton />}>
+      {plan ? <PlanDetails plan={plan} /> : null}
+    </DelayedSkeleton>
+  );
+}
+
+function PlanDetails({ plan }: { plan: NonNullable<ReturnType<typeof useClubPlan>['data']> }) {
   const usage = clubPlanUsage(plan);
   const endLabel = clubPlanEndLabel(plan);
   return (
@@ -108,6 +135,8 @@ function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume?: (ord
               );
             })}
           </Card>
+        ) : query.isLoading ? (
+          <Skeleton className="h-11 w-full rounded-card" />
         ) : null}
       </View>
     </View>
@@ -163,7 +192,9 @@ function PremiumShop({ club }: { club: ClubMembership }) {
         <SectionHeader title="Presentear o clube" />
         <Text className="text-subhead text-label-2">Até 50 membros e até 10 jogos por pessoa na votação. O período comprado soma ao premium existente.</Text>
         {offers === null ? (
-          <View className="mt-3 min-h-10" />
+          <View className="mt-3 min-h-11 flex-row gap-2">
+            {products.isLoading ? [0, 1, 2].map((index) => <Skeleton key={index} className="h-11 w-24 rounded-button" />) : null}
+          </View>
         ) : offers.length ? (
           <View className="mt-3 flex-row flex-wrap gap-2">
             {offers.map((offer) => (

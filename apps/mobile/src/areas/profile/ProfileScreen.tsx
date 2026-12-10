@@ -53,11 +53,11 @@ import { FollowButton, FollowPill, overMediaPill } from '@/components/FollowButt
 import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
 import { OverMedia } from './OverMedia';
 import { PreviewBanner } from './PreviewBanner';
-import { ProfileFinished, ProfileTastes } from './ProfileAbout';
+import { FinishedSkeleton, ProfileFinished, ProfileTastes } from './ProfileAbout';
 import { CoverEditorSheet } from './CoverEditor';
 import { PORTRAIT, ProfileBackdrop, useBackdropBand } from './ProfileBackdrop';
 import { ProfileMenu } from './ProfileMenu';
-import { ProfileSections } from './ProfileSections';
+import { ProfileSections, ProfileSectionsSkeleton } from './ProfileSections';
 import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
 import { PhotoViewer } from '../games/ImageViewer';
@@ -163,27 +163,39 @@ function Frame({
   );
 }
 
-function ProfileSkeleton({ shown }: { shown: boolean }) {
+function ProfileSkeleton({ shown, backHref }: { shown: boolean; backHref: string }) {
   const { band } = useBackdropBand();
   return (
-    <SkeletonHold shown={shown}>
-      <View accessibilityLabel={profileLabels.loadingProfile} className="flex-1">
-        <View style={{ height: band }} className="bg-fill-3 opacity-60" />
-        <View className="items-center px-4" style={{ marginTop: -2.75 * REM }}>
-          <View className="overflow-hidden rounded-full" style={{ width: PORTRAIT, height: PORTRAIT }}>
-            <Skeleton className="size-full rounded-full" />
+    <MediaScreen leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />}>
+      <SkeletonHold shown={shown}>
+        <View accessibilityLabel={profileLabels.loadingProfile}>
+          <View style={{ height: band }} className="bg-fill-3 opacity-60" />
+          <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
+            <View className="items-center">
+              <View style={{ width: PORTRAIT + 8, height: PORTRAIT + 8 }}>
+                <Skeleton className="size-full rounded-full" />
+              </View>
+              <View className="mt-2 h-[1.625rem] justify-center">
+                <Skeleton className="h-6 w-44" />
+              </View>
+              <View className="mt-0.5 h-5 justify-center">
+                <Skeleton className="h-3.5 w-56" />
+              </View>
+            </View>
+            <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }}>
+              <Skeleton className="size-full" />
+            </View>
+            <View className="mt-3 gap-4">
+              <FavoritesShowcaseSkeleton />
+              <FinishedSkeleton />
+            </View>
+            <View className="mt-8">
+              <ProfileSectionsSkeleton />
+            </View>
           </View>
-          <Skeleton className="mt-3 h-7 w-44" />
-          <Skeleton className="mt-2 h-4 w-56" />
         </View>
-        <View className="mt-2 px-4">
-          <Skeleton className="h-[52px] w-full" />
-        </View>
-        <View className="mt-6 px-4">
-          <FavoritesShowcaseSkeleton />
-        </View>
-      </View>
-    </SkeletonHold>
+      </SkeletonHold>
+    </MediaScreen>
   );
 }
 
@@ -225,7 +237,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const loadingProfile = person === undefined && !loadError;
   const holding = useDelayedFlag(loadingProfile);
 
-  if (loadingProfile || holding) return <ProfileSkeleton shown={holding} />;
+  if (loadingProfile || holding) return <ProfileSkeleton shown={holding} backHref={own ? '/conta' : '/inicio'} />;
   if (person === undefined)
     return loadError ? (
       <Centered>
@@ -334,7 +346,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
       >
         <View className="mt-3 gap-4">
           {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
-          <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />
+          {stats.data === undefined && !stats.error ? <FinishedSkeleton /> : <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />}
         </View>
         <View className="mt-8">
           <ProfileTastes genres={showcase.data?.genres ?? []} platforms={platforms} />

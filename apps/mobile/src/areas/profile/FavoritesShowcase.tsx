@@ -77,11 +77,12 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
 
 export function FavoritesShowcaseSkeleton() {
   const width = useCardWidth(3);
+  const radius = usePosterRadius();
   return (
     <View accessibilityLabel={profileLabels.loadingFavorites} className="flex-row justify-center pb-2 pt-1">
       {[0, 1, 2].map((index) => (
         <View key={index} style={{ width, marginLeft: index ? GAP : 0, transform: fan(index, 3), transformOrigin: 'bottom' }}>
-          <Skeleton className="aspect-[3/4] w-full rounded-card" />
+          <Skeleton className="aspect-[3/4] w-full" style={{ borderRadius: radius }} />
         </View>
       ))}
     </View>
