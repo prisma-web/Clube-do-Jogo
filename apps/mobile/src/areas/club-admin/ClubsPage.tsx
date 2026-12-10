@@ -18,6 +18,7 @@ import {
   INVITE_CODE_FORMAT_ERROR,
   inviteBlockText,
   inviteCodeFieldValue,
+  initials,
   inviteJoinedMessage,
   normalizeClubName,
   parseInviteInput,
@@ -35,9 +36,9 @@ import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedbac
 import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { Card, ListRow, ListSection } from '@/ui/list';
-import { Poster } from '@/ui/media';
+import { Avatar, Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
-import { PersonAvatarStack } from '@/ui/people';
+import type { PersonRef } from '@/ui/people';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { InvitePreview } from './invite-bits';
@@ -99,10 +100,48 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   );
 }
 
+const STACK_RING = 'rgb(24 24 28)';
+const STACK_FILL = 'rgb(52 52 60)';
+const STACK_SIZE = 24;
+const STACK_OVERLAP = 6;
+
+function ShowcaseStack({ people }: { people: ReadonlyArray<PersonRef> }) {
+  const shown = people.slice(0, 4);
+  const rest = people.length - shown.length;
+  const circle = { width: STACK_SIZE, height: STACK_SIZE, borderRadius: STACK_SIZE / 2 };
+  const ring = <View pointerEvents="none" style={{ position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: STACK_SIZE, borderWidth: 2, borderColor: STACK_RING }} />;
+  return (
+    <View accessible={false} importantForAccessibility="no-hide-descendants" className="flex-row items-center">
+      {shown.map((person, index) => (
+        <View key={person.id} collapsable={false} className="items-center justify-center overflow-visible" style={{ ...circle, marginLeft: index ? -STACK_OVERLAP : 0 }}>
+          {person.avatar_url ? (
+            <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={STACK_SIZE} />
+          ) : (
+            <View className="items-center justify-center" style={{ ...circle, backgroundColor: STACK_FILL }}>
+              <Text className="font-semibold" style={{ fontSize: 9, color: 'rgba(255,255,255,0.9)' }}>
+                {initials(person.name)}
+              </Text>
+            </View>
+          )}
+          {ring}
+        </View>
+      ))}
+      {rest > 0 ? (
+        <View collapsable={false} className="items-center justify-center" style={{ ...circle, backgroundColor: STACK_FILL, marginLeft: -STACK_OVERLAP }}>
+          <Text className="tabular font-semibold" style={{ fontSize: 10, color: 'rgba(255,255,255,0.9)' }}>
+            +{rest}
+          </Text>
+          {ring}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembership; summary: ClubCardSummary | null | undefined; look: ClubAppearance | undefined; onOpen: () => void }) {
   const members = summary?.members;
   return (
-    <Card panel>
+    <Card>
       <Press feedback="scale" label={`Abrir ${club.name}`} onPress={onOpen}>
         <View className="h-40">
           <ClubCover clubId={club.id} art={look?.art ?? null} picture={look?.picture ?? null} className="absolute inset-0" />
@@ -112,7 +151,7 @@ function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembershi
               {club.name}
             </Text>
             <View className="mt-1 min-h-6 flex-row items-center gap-2">
-              {summary && summary.people.length > 0 ? <PersonAvatarStack people={summary.people} max={4} size={24} ring="transparent" /> : null}
+              {summary && summary.people.length > 0 ? <ShowcaseStack people={summary.people} /> : null}
               <Text className="text-subhead" style={{ color: 'rgba(255,255,255,0.85)' }}>
                 {members === undefined ? ' ' : [clubMembersCount(members), club.role !== 'member' && clubRoleLabels[club.role]].filter(Boolean).join(' · ')}
               </Text>
@@ -137,7 +176,7 @@ function ClubShowcaseCard({ club, summary, look, onOpen }: { club: ClubMembershi
 
 function ClubShowcaseSkeleton() {
   return (
-    <Card panel>
+    <Card>
       <Skeleton className="h-40 rounded-none" />
       <CycleLine summary={undefined} />
     </Card>
@@ -316,7 +355,7 @@ export function ClubsPage() {
   const loading = !ready;
   const holding = useDelayedFlag(loading);
   return (
-    <Screen title="Clubes" back onRefresh={() => Promise.all([refresh(), cards.refetch(), looks.refetch()])}>
+    <Screen title="Clubes" onRefresh={() => Promise.all([refresh(), cards.refetch(), looks.refetch()])}>
       <View accessibilityLabel="Seus clubes" className="min-h-[7.5rem]">
         {error && !clubs.length ? (
           <EmptyState icon="cloud-off" title="Não foi possível carregar seus clubes" action={<Button variant="tinted" size="sm" title="Tentar novamente" onPress={() => void refresh()} />} />
@@ -334,10 +373,10 @@ export function ClubsPage() {
             ))}
           </View>
         ) : (
-          <View className="rounded-card bg-surface-card px-4 py-5">
+          <Card className="px-4 py-5">
             <Text className="text-headline text-label">Você ainda não está em um clube</Text>
             <Text className="mt-1 text-subhead text-label-2">Crie o seu, entre com o código de um amigo ou abra um link de convite. A biblioteca pessoal funciona mesmo sem clube.</Text>
-          </View>
+          </Card>
         )}
       </View>
       <ListSection>

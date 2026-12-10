@@ -10,6 +10,7 @@ import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { toast } from '@/ui/overlayStore';
+import { Card } from '@/ui/list';
 import { Screen } from '@/ui/screen';
 import { InvitePreview } from './invite-bits';
 import { useOpenNewClub } from './pieces';
@@ -77,12 +78,12 @@ export function InvitePage({ token }: { token: string }) {
       <View className="flex-1 justify-center py-6">
         {loading || holding ? (
           <SkeletonHold shown={holding}>
-            <View className="min-h-[26rem] justify-center rounded-card bg-surface-card px-5 py-7">
+            <Card className="min-h-[26rem] justify-center px-5 py-7">
               <PreviewSkeleton />
-            </View>
+            </Card>
           </SkeletonHold>
         ) : (
-        <View className="min-h-[26rem] justify-center rounded-card bg-surface-card px-5 py-7">
+        <Card className="min-h-[26rem] justify-center px-5 py-7">
           {preview ? (
             <View className="gap-6">
               <InvitePreview preview={preview} />
@@ -113,7 +114,7 @@ export function InvitePage({ token }: { token: string }) {
               action={<Button variant="tinted" title={signedIn ? 'Ver meus clubes' : 'Conhecer o Clube do Jogo'} onPress={() => go(signedIn ? '/clubes' : '/')} />}
             />
           )}
-        </View>
+        </Card>
         )}
         <Text className="mt-5 text-center text-footnote text-label-2">Clube do Jogo</Text>
       </View>

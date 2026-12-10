@@ -5,7 +5,7 @@ import { ACCOUNT_MESSAGES, accountLabels, consoleLabels, moveLabel, type UserPla
 import { platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { Icon, Press, Text } from '@/ui/base';
 import { SearchField } from '@/ui/fields';
-import { SectionHeader } from '@/ui/list';
+import { Card, SectionHeader } from '@/ui/list';
 import { Sheet } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ConsoleIcon } from './ConsoleIcon';
@@ -29,7 +29,7 @@ export function PlatformsSheet({ open, onClose }: { open: boolean; onClose: () =
         <SearchField value={filter} onChangeText={setFilter} placeholder="Filtrar" accessibilityLabel="Filtrar consoles" />
         {ordering ? <PlatformOrder platforms={mine} /> : null}
         {ordering ? <SectionHeader title={consoleLabels.allTitle} /> : null}
-        <View className="min-h-[352px] overflow-hidden rounded-card bg-surface-card">
+        <Card className="min-h-[352px] overflow-hidden">
           {visible.map((item, index) => {
             const has = owned.has(item.id);
             return (
@@ -56,7 +56,7 @@ export function PlatformsSheet({ open, onClose }: { open: boolean; onClose: () =
             );
           })}
           {visible.length === 0 ? <Text className="px-4 py-6 text-center text-subhead text-label-2">{ACCOUNT_MESSAGES.consolesEmpty}</Text> : null}
-        </View>
+        </Card>
       </View>
     </Sheet>
   );

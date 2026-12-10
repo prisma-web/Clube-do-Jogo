@@ -28,7 +28,7 @@ import { Bubble } from '@/ui/badges';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
-import { ListSection } from '@/ui/list';
+import { Card, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, dismissToast, toast } from '@/ui/overlayStore';
 import { PersonAvatarStack } from '@/ui/people';
@@ -353,7 +353,8 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
       </ListSection>
 
       {can('rsvp') ? (
-        <View accessibilityLabel="Sua presença" className="gap-3 rounded-card bg-surface-card p-4">
+        <View accessibilityLabel="Sua presença">
+        <Card className="gap-3 p-4">
           <View className="flex-row items-baseline justify-between gap-3">
             <Text accessibilityRole="header" className="text-headline text-label">
               Você vai?
@@ -389,6 +390,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
               </>
             ) : null}
           </View>
+        </Card>
         </View>
       ) : null}
 
