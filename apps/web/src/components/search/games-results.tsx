@@ -14,7 +14,8 @@ import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { CommunityMatches, useSearchAll } from "./all-results";
 import { CatalogGames, readGamesPage, type GameSearch } from "./catalog-games";
 import { FilterMenu } from "./filter-menu";
-import { CONSOLES, GAME_ORDERS, GENRES, YEARS, knownValue, type SearchKind } from "./filters";
+import { knownFilterValue, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_YEARS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { CONSOLES } from "./filters";
 import { PagedResults } from "./paged-results";
 import { usePagedQuery } from "./use-paged-query";
 
@@ -48,21 +49,21 @@ export function GamesResults({ search, onKind }: { search: string; onKind: (kind
   const filters: GameSearch = {
     search,
     source: hasRatedGames === false && chosen === "rated" ? "recent" : chosen,
-    platform: knownValue(CONSOLES, params.get("console")),
-    genre: knownValue(GENRES, params.get("genero")),
-    year: knownValue(YEARS, params.get("ano")),
+    platform: knownFilterValue(CONSOLES, params.get("console")),
+    genre: knownFilterValue(SEARCH_GENRES, params.get("genero")),
+    year: knownFilterValue(SEARCH_YEARS, params.get("ano")),
   };
   const query = usePagedQuery(`discover:${Object.values(filters).join(":")}`, (offset) => readGamesPage(filters, { isDemo, offset }));
   return (
     <>
       <ChipRow label="Filtros de jogos">
         <FilterMenu label="Console" anyLabel="Todos os consoles" value={filters.platform} options={CONSOLES} onChange={(console) => replaceUrlParams({ console })} />
-        <FilterMenu label="Gênero" anyLabel="Todos os gêneros" value={filters.genre} options={GENRES} onChange={(genero) => replaceUrlParams({ genero })} />
-        <FilterMenu label="Ano" anyLabel="Todos os anos" value={filters.year} options={YEARS} onChange={(ano) => replaceUrlParams({ ano })} />
+        <FilterMenu label="Gênero" anyLabel="Todos os gêneros" value={filters.genre} options={SEARCH_GENRES} onChange={(genero) => replaceUrlParams({ genero })} />
+        <FilterMenu label="Ano" anyLabel="Todos os anos" value={filters.year} options={SEARCH_YEARS} onChange={(ano) => replaceUrlParams({ ano })} />
         <FilterMenu
           label="Ordem"
           value={filters.source}
-          options={GAME_ORDERS.filter(({ value }) => hasRatedGames || value !== "rated")}
+          options={SEARCH_GAME_ORDERS.filter(({ value }) => hasRatedGames || value !== "rated")}
           onChange={(ordem) => replaceUrlParams({ ordem: ordem === "recent" ? null : ordem })}
         />
       </ChipRow>
