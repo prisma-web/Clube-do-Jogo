@@ -41,7 +41,7 @@ export function GameDisplayMenu<S extends string>({ sort }: { sort?: { value: S;
   return <IconButton icon="sliders-horizontal" label={sort ? 'Ordem e exibição' : 'Exibição'} menu={items} menuOnTap />;
 }
 
-export function GameRowBody({ game, rank, note, meta, hideYear }: Pick<GameEntry, 'game' | 'rank' | 'note' | 'meta' | 'hideYear'>) {
+export function GameRowBody({ game, rank, note, meta, aside }: Pick<GameEntry, 'game' | 'rank' | 'note' | 'meta' | 'aside'>) {
   return (
     <>
       {rank ? (
@@ -55,8 +55,14 @@ export function GameRowBody({ game, rank, note, meta, hideYear }: Pick<GameEntry
           {game.title}
         </Text>
         <View className="mt-0.5 h-[1.125rem] min-w-0 flex-row items-center gap-2">
-          {!hideYear && game.release_year ? <Text className="tabular text-footnote text-label-2">{game.release_year}</Text> : null}
-          {meta}
+          {meta ? (
+            <Text numberOfLines={1} className="text-footnote text-label-2">
+              {meta}
+            </Text>
+          ) : meta === undefined && game.release_year ? (
+            <Text className="tabular text-footnote text-label-2">{game.release_year}</Text>
+          ) : null}
+          {aside}
         </View>
         {note ? (
           <Text numberOfLines={2} className="mt-0.5 text-footnote text-label-2">
@@ -82,9 +88,9 @@ function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
         <Press feedback="row" label={openGameLabel(game.title)} onPress={() => go(href ?? gameHref(game.id))} className="min-h-[67px] min-w-0 flex-1 flex-row items-center gap-3 py-1.5 pl-4 pr-12">
           <GameRowBody
             {...entry}
-            meta={
+            aside={
               <>
-                {entry.meta}
+                {entry.aside}
                 {status ? (
                   <View accessibilityRole="image" accessibilityLabel={`Status: ${GAME_STATUS_LABELS[status]}`}>
                     <Icon name={statusIcons[status]} size={14} strokeWidth={2.4} color="label-2" />

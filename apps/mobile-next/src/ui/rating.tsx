@@ -8,6 +8,7 @@ import { useRatingScale } from '@/lib/rating-scale';
 import { useRatingStarColor } from '@/theme';
 import { haptic, Icon, Press, Text } from './base';
 import { useButtonFill } from './button';
+import { Paint } from './paint';
 
 function StarGlyph({ fill, size, outlined }: { fill: 'full' | 'half' | 'empty'; size: number; outlined?: boolean }) {
   const star = useRatingStarColor();
@@ -145,7 +146,8 @@ export function RatingInput({ value, onChange, label, compact }: { value: number
                 const on = option === value;
                 return (
                   <View key={option} className="h-full flex-1 items-center justify-center">
-                    <View className={`items-center justify-center rounded-full ${compact ? 'h-7 w-full' : 'size-8'} ${on ? 'bg-accent' : ''}`} style={on ? fill.style : undefined}>
+                    <View className={`items-center justify-center rounded-full ${compact ? 'h-7 w-full' : 'size-8'} ${on ? 'bg-accent' : ''}`}>
+                      {on && fill.fill ? <Paint fill={fill.fill} radius={999} /> : null}
                       <Text className={`tabular ${compact ? 'text-footnote' : 'text-body'} ${on || (value && option < value) ? 'font-semibold' : ''} ${on ? '' : value && option < value ? 'text-accent-text' : 'text-label-2'}`} style={on ? { color: fill.ink } : undefined}>
                         {option}
                       </Text>

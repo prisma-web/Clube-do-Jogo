@@ -1,6 +1,6 @@
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
-import { useColor } from '@/theme';
+import { useColor, useRadius } from '@/theme';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
 
 type InputProps = Omit<ComponentProps<typeof TextInput>, 'style' | 'className'>;
@@ -9,43 +9,56 @@ export interface TextFieldProps extends InputProps {
   label?: string;
   hint?: string;
   error?: string | null;
+  trailing?: ReactNode;
+  action?: ReactNode;
   className?: string;
   multiline?: boolean;
 }
 
-export function TextField({ label, hint, error, className = '', multiline, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, trailing, action, className = '', multiline, ...props }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const placeholder = useColor('label-3');
   const accent = useColor('accent');
+  const red = useColor('sys-red');
+  const field = useRadius('field');
+  const ring = error ? { borderColor: red, borderWidth: 1.5 } : focused ? { borderColor: accent, borderWidth: 2 } : { borderColor: 'transparent', borderWidth: 2 };
   return (
     <View className={`min-w-0 ${className}`}>
-      {label ? <Text className="mb-1.5 px-4 text-footnote font-medium text-label-2">{label}</Text> : null}
-      <TextInput
-        maxFontSizeMultiplier={MAX_FONT_SCALE}
-        placeholderTextColor={placeholder}
-        cursorColor={accent}
-        selectionColor={accent}
-        multiline={multiline}
-        textAlignVertical={multiline ? 'top' : 'center'}
-        accessibilityLabel={label ?? props.placeholder}
-        {...props}
-        onFocus={(e) => {
-          setFocused(true);
-          props.onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setFocused(false);
-          props.onBlur?.(e);
-        }}
-        className={`ui-text rounded-field bg-fill-4 px-4 text-body text-label ${multiline ? 'min-h-28 py-3' : 'h-11'} ${error ? 'border border-sys-red' : focused ? 'border border-accent' : 'border border-transparent'}`}
-        style={{ includeFontPadding: false }}
-      />
+      {label || action ? (
+        <View className={`mb-1.5 min-h-5 flex-row items-center justify-between gap-3 pl-4 ${action ? '' : 'pr-4'}`}>
+          {label ? <Text className="text-footnote font-medium text-label-2">{label}</Text> : null}
+          {action}
+        </View>
+      ) : null}
+      <View className="justify-center">
+        <TextInput
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          placeholderTextColor={placeholder}
+          cursorColor={accent}
+          selectionColor={accent}
+          multiline={multiline}
+          textAlignVertical={multiline ? 'top' : 'center'}
+          accessibilityLabel={label ?? props.placeholder}
+          {...props}
+          onFocus={(e) => {
+            setFocused(true);
+            props.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            props.onBlur?.(e);
+          }}
+          className={`ui-text bg-fill-3 text-body text-label ${multiline ? 'min-h-28 px-4 py-2.5' : `h-11 rounded-field pl-4 ${trailing ? 'pr-11' : 'pr-4'}`}`}
+          style={[{ includeFontPadding: false }, ring, multiline ? { borderRadius: Math.min(field, 20) } : null]}
+        />
+        {trailing ? <View className="absolute bottom-0 right-1 top-0 flex-row items-center">{trailing}</View> : null}
+      </View>
       {error ? <Text className="mt-1.5 px-4 text-footnote text-sys-red">{error}</Text> : hint ? <Text className="mt-1.5 px-4 text-footnote text-label-3">{hint}</Text> : null}
     </View>
   );
 }
 
-export function TextArea(props: Omit<TextFieldProps, 'multiline'>) {
+export function TextArea(props: Omit<TextFieldProps, 'multiline' | 'trailing'>) {
   return <TextField multiline {...props} />;
 }
 
@@ -68,7 +81,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Buscar', loadi
         returnKeyType="search"
         accessibilityRole="search"
         {...props}
-        className="ui-text h-10 rounded-field bg-fill-3 pl-10 pr-10 text-body text-label"
+        className="ui-text h-11 rounded-field bg-fill-3 pl-10 pr-10 text-body text-label"
         style={{ includeFontPadding: false }}
       />
       {value ? (

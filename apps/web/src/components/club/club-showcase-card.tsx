@@ -1,6 +1,7 @@
 "use client";
 
 import { Settings2 } from "lucide-react";
+import type { ClubCardSummary } from "@clube-do-jogo/data";
 import { cycleGameName } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
@@ -9,24 +10,11 @@ import { ProgressCounts } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clubHomeHref } from "@/lib/sections";
-import type { AvatarCrop } from "@/lib/types";
 import { dayDistance } from "@/lib/when";
 import { cn } from "@/lib/utils";
 import { ClubCover } from "./club-art";
 
-export interface ClubCardSummary {
-  club_id: string;
-  members: number;
-  people: Array<{ id: string; name: string | null; avatar_url: string | null; avatar_crop?: AvatarCrop | null }>;
-  cycle: {
-    month: string;
-    started_at?: string | null;
-    ends_at: string | null;
-    game: { id: string; title: string; image_url: string | null } | null;
-  } | null;
-  playing: number;
-  finished: number;
-}
+export type { ClubCardSummary };
 
 export const roleLabel: Record<Club["role"], string> = {
   owner: "Dono",

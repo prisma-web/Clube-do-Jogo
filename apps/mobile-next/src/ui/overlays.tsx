@@ -7,18 +7,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { BAR, BAR_GAP } from '@/shell/insets';
-import { useOnTabs } from '@/shell/route';
+import { useBarVisible } from '@/shell/route';
 import { spring, timing } from '@/theme/motion';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
 import { HoldListLayer } from './hold-list';
 import { HoldWheelLayer } from './hold-wheel';
-import { alertBox, closeMenu, dismissToast, menuBox, toastBox, type MenuEntry, type MenuItem } from './overlayStore';
+import { useRadius } from '@/theme';
+import { alertBox, closeMenu, dismissToast, menuBox, popoverBox, toastBox, type MenuEntry, type MenuItem } from './overlayStore';
 
 export function OverlayHost() {
   return (
     <TrueSheetOverlay>
       <ToastHost />
       <MenuHost />
+      <PopoverHost />
       <HoldListLayer />
       <HoldWheelLayer />
       <AlertHost />
@@ -89,13 +91,14 @@ function MenuSurface({ id, anchor, items, open }: NonNullable<ReturnType<typeof 
   const center = anchor.x + anchor.width / 2;
   const x = Math.max(EDGE, Math.min(center > screen.width / 2 ? anchor.x + anchor.width - width : anchor.x, screen.width - EDGE - width));
   const pop = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get() * 1.6), transform: [{ scale: interpolate(p.get(), [0, 1], [open ? 0.9 : 0.96, 1]) }] }));
+  const radius = useRadius('control') + 4;
   return (
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <Pressable accessibilityLabel="Fechar" style={StyleSheet.absoluteFill} onPressIn={closeMenu} />
       <Animated.View
         accessibilityViewIsModal
-        style={[{ position: 'absolute', left: x, top: y, width, height: h, transformOrigin: [center - x, under ? 0 : h, 0] }, pop]}
-        className="overflow-hidden rounded-control border-hairline border-glass-edge bg-raised p-1 shadow-xl"
+        style={[{ position: 'absolute', left: x, top: y, width, height: h, borderRadius: radius, transformOrigin: [center - x, under ? 0 : h, 0] }, pop]}
+        className="overflow-hidden border-hairline border-glass-edge bg-raised p-1 shadow-xl"
       >
         <ScrollView scrollEnabled={h < height} showsVerticalScrollIndicator={false}>
           {list.map((e, i) =>
@@ -133,6 +136,63 @@ function MenuSurface({ id, anchor, items, open }: NonNullable<ReturnType<typeof 
             ),
           )}
         </ScrollView>
+      </Animated.View>
+    </GestureHandlerRootView>
+  );
+}
+
+function PopoverHost() {
+  const popover = popoverBox.useValue();
+  return popover && <PopoverSurface key={popover.id} {...popover} />;
+}
+
+function PopoverSurface({ id, anchor, content, align, label, minWidth = 0, open, onClose }: NonNullable<ReturnType<typeof popoverBox.get>>) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const p = usePresence(open && !!size, () => popoverBox.get()?.id === id && !popoverBox.get()?.open && popoverBox.set(null));
+  useBackClose(open, onClose);
+  const screen = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardState((s) => (s.isVisible ? s.height : 0));
+  const radius = useRadius('control') + 4;
+  const top = insets.top + EDGE;
+  const bottom = screen.height - Math.max(insets.bottom, keyboard) - EDGE;
+  const below = anchor.y + anchor.height + 6;
+  const above = anchor.y - 6;
+  const width = size?.width ?? 0;
+  const height = size?.height ?? 0;
+  const under = below + height <= bottom || bottom - below >= above - top;
+  const room = under ? bottom - below : above - top;
+  const h = Math.min(height, room);
+  const y = under ? below : above - h;
+  const start = align === 'end' ? anchor.x + anchor.width - width : align === 'center' ? anchor.x + anchor.width / 2 - width / 2 : anchor.x;
+  const x = Math.max(EDGE, Math.min(start, screen.width - EDGE - width));
+  const originX = Math.max(0, Math.min(width, anchor.x + anchor.width / 2 - x));
+  const pop = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get() * 1.6), transform: [{ scale: interpolate(p.get(), [0, 1], [0.92, 1]) }] }));
+  return (
+    <GestureHandlerRootView style={StyleSheet.absoluteFill}>
+      <Pressable accessibilityLabel="Fechar" style={StyleSheet.absoluteFill} onPressIn={onClose} />
+      <Animated.View
+        accessibilityViewIsModal
+        accessibilityLabel={label}
+        onLayout={(e) => {
+          const { width: w, height: hh } = e.nativeEvent.layout;
+          if (!size) setSize({ width: w, height: hh });
+        }}
+        style={[
+          size
+            ? { position: 'absolute', left: x, top: y, maxHeight: room, maxWidth: screen.width - 2 * EDGE, borderRadius: radius, minWidth, transformOrigin: [originX, under ? 0 : h, 0] }
+            : { position: 'absolute', left: 0, top: 0, opacity: 0, maxWidth: screen.width - 2 * EDGE, minWidth, borderRadius: radius },
+          size ? pop : null,
+        ]}
+        className="overflow-hidden border-hairline border-glass-edge bg-raised shadow-xl"
+      >
+        {size && height > room ? (
+          <ScrollView bounces={false} style={{ maxHeight: room }}>
+            {content}
+          </ScrollView>
+        ) : (
+          content
+        )}
       </Animated.View>
     </GestureHandlerRootView>
   );
@@ -196,7 +256,7 @@ function ToastHost() {
   if (item && item !== last && item.open) setLast(item);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardState((s) => (s.isVisible ? s.height : 0));
-  const tabs = useOnTabs();
+  const tabs = useBarVisible();
   const open = !!item?.open;
   useEffect(() => {
     if (item?.open) AccessibilityInfo.announceForAccessibility(item.message);

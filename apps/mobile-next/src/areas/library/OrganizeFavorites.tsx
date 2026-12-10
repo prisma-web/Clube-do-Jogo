@@ -40,7 +40,7 @@ function Editor({ entries, picking, setPicking, draft, setDraft }: { entries: Fa
               {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
               <View className="min-h-[67px] flex-row items-center gap-3 py-1.5 pl-4 pr-1">
                 <View className="min-w-0 flex-1 flex-row items-center gap-3" style={{ opacity: entry.hidden ? 0.45 : 1 }}>
-                  <GameRowBody game={toRegistroGame(entry.game)} meta={entry.hidden ? <Text className="text-footnote text-label-2">Escondido</Text> : null} />
+                  <GameRowBody game={toRegistroGame(entry.game)} aside={entry.hidden ? <Text className="text-footnote text-label-2">Escondido</Text> : null} />
                 </View>
                 <IconButton
                   icon={entry.hidden ? 'eye-off' : 'eye'}

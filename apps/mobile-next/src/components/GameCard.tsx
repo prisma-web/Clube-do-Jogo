@@ -26,16 +26,16 @@ export function useGameSubject(game: RegistroGame) {
 }
 
 export interface GameCardExtras {
-  meta?: ReactNode;
+  meta?: string | null;
+  aside?: ReactNode;
   note?: string | null;
   rank?: number;
-  hideYear?: boolean;
   showStatus?: boolean;
   extra?: readonly GameExtra[];
   href?: string;
 }
 
-export function GameCard({ game, signedIn, meta, note, rank, hideYear, showStatus = true, extra, href }: { game: RegistroGame; signedIn: boolean } & GameCardExtras) {
+export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus = true, extra, href, more = true }: { game: RegistroGame; signedIn: boolean; more?: boolean } & GameCardExtras) {
   const baseMenu = useGameMenu();
   const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
   const subject = useGameSubject(game);
@@ -51,13 +51,19 @@ export function GameCard({ game, signedIn, meta, note, rank, hideYear, showStatu
           <View style={{ borderRadius: radius, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } }}>
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
-          <View className="pr-8 pt-2">
+          <View className={more ? 'pr-8 pt-2' : 'pt-2'}>
             <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
             <View className="mt-0.5 min-h-4 flex-row items-center gap-2">
-              {!hideYear && game.release_year ? <Text className="tabular text-caption text-label-2">{game.release_year}</Text> : null}
-              {meta}
+              {meta ? (
+                <Text numberOfLines={1} className="text-caption text-label-2">
+                  {meta}
+                </Text>
+              ) : meta === undefined && game.release_year ? (
+                <Text className="tabular text-caption text-label-2">{game.release_year}</Text>
+              ) : null}
+              {aside}
             </View>
             {note ? (
               <Text numberOfLines={2} className="mt-1 text-caption text-label-2">
@@ -79,7 +85,7 @@ export function GameCard({ game, signedIn, meta, note, rank, hideYear, showStatu
           <Icon name={statusIcons[status]} size={14} strokeWidth={2.4} color="#ffffff" />
         </View>
       ) : null}
-      {signedIn ? (
+      {signedIn && more ? (
         <View ref={moreRef} onLayout={moreLayout} collapsable={false} className="absolute -right-0.5" style={{ bottom: 18 }}>
           <Press
             feedback="none"

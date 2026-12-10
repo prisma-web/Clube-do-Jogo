@@ -29,6 +29,7 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
           variant={action.primary ? 'filled' : 'gray'}
           grow={action.primary ? 1.6 : 1}
           className="min-w-0 px-2"
+          textClassName="text-subhead font-semibold"
           onPress={() => {
             const now = Date.now();
             if (now - lastTap.current < SECOND_TAP_MS) return;

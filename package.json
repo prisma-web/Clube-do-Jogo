@@ -51,6 +51,7 @@
     "test:data": "tsx --test packages/data/src/*.test.ts tests/data/*.test.ts",
     "test:api": "tsx --tsconfig apps/web/tsconfig.json --experimental-test-module-mocks --test tests/api/*.test.ts",
     "test:mobile": "tsx --tsconfig tsconfig.mobile-tests.json --experimental-test-module-mocks --test tests/mobile/*.test.ts",
+    "test:mobile-next": "tsx --test tests/mobile-next/*.test.ts",
     "mobile:start": "npm run start --workspace @clube-do-jogo/mobile",
     "mobile:doctor": "npm run doctor --workspace @clube-do-jogo/mobile",
     "mobile:export": "npm run export --workspace @clube-do-jogo/mobile",

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry, type UserPlatform } from '@clube-do-jogo/data';
+import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
 import { genreLabels, libraryEntries, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { keys } from './keys';
@@ -73,14 +73,4 @@ export function useDiaryLogs(userId: string | null) {
     },
   });
   return query;
-}
-
-export function useMyPlatforms() {
-  const session = useClientSession();
-  return useQuery<UserPlatform[], Error>({
-    queryKey: keys.platforms(session),
-    enabled: session.ready && (!!session.userId || session.isDemo),
-    queryFn: () => session.dataClient.readUserPlatforms(session.userId ?? '', session.isDemo),
-    staleTime: 300_000,
-  });
 }

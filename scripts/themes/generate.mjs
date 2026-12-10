@@ -26,10 +26,19 @@ export const outputs = {
   uniwind: "apps/mobile-next/src/theme/themes.generated.css",
   shapes: "apps/mobile-next/src/theme/theme-shapes.generated.ts",
   ids: "apps/mobile-next/src/theme/theme-ids.generated.json",
+  fonts: "apps/mobile-next/src/theme/theme-fonts.generated.json",
+  patterns: "apps/mobile-next/src/theme/theme-patterns.generated.ts",
 };
+
+const patternSource = (image) => `apps/web/public/patterns/${image}.svg`;
 
 const DEFAULT_THEME = "original";
 const nonColorDerived = new Set(["surface-card", "r-field", "background"]);
+const SOFT_BUTTONS = { gray: "soft", tinted: "tinted", destructive: "destructive" };
+const stripeFill = (stripe, light) => `repeating-linear-gradient(135deg, ${stripe} 0 10px, ${light} 10px 20px)`;
+const stepShadow = (depth, step) => `0 ${depth} 0 ${step}`;
+const STEP_REST = "3px";
+const STEP_PRESSED = "1px";
 
 const hooks = [
   { selector: String.raw`:where(.rounded-\[30px\], .rounded-\[32px\], .rounded-\[28px\])`, decls: [["border-radius", "r-large", true]] },
@@ -89,8 +98,8 @@ const hooks = [
       ["--stripe", "var(--button-soft-stripe)"],
       ["--stripe-light", "var(--button-soft-stripe-light)"],
       ["--button-step", "var(--button-soft-step)"],
-      ["--button-soft-shadow", "0 3px 0 var(--button-step)"],
-      ["background", "repeating-linear-gradient(135deg, var(--stripe) 0 10px, var(--stripe-light) 10px 20px)"],
+      ["--button-soft-shadow", stepShadow(STEP_REST, "var(--button-step)")],
+      ["background", stripeFill("var(--stripe)", "var(--stripe-light)")],
       ["color", "var(--button-soft-ink)"],
     ],
   },
@@ -116,12 +125,12 @@ const hooks = [
   {
     selector: ".ui-button-soft:enabled:active",
     when: "button-press-depth",
-    fixed: [["box-shadow", "0 1px 0 var(--button-step)"], ["transform", "translateY(var(--button-press-depth))"]],
+    fixed: [["box-shadow", stepShadow(STEP_PRESSED, "var(--button-step)")], ["transform", "translateY(var(--button-press-depth))"]],
   },
   {
     selector: ".ui-button-filled:active",
     when: "button-press-depth",
-    fixed: [["box-shadow", "0 1px 0 var(--button-fill-step)"], ["transform", "translateY(var(--button-press-depth))"]],
+    fixed: [["box-shadow", stepShadow(STEP_PRESSED, "var(--button-fill-step)")], ["transform", "translateY(var(--button-press-depth))"]],
   },
   { selector: ".ui-button-soft", decls: [["background", "button-soft-fill"]] },
   { selector: ":is(.rating-star, .rating-star svg)", when: "rating-star-fill", fixed: [["color", "var(--rating-star)"]], decls: [["fill", "rating-star-fill"], ["stroke", "rating-star-stroke"]] },
@@ -233,6 +242,59 @@ function pixels(value) {
   return match ? Number(match[1]) : value.trim() === "0" ? 0 : value;
 }
 
+function buttonLooks(set, surfaces, resolve, id) {
+  const defined = (name) => set.components?.[name] !== undefined;
+  const color = (name) => (defined(name) ? hex(resolve(name), `${id} --${name}`) : null);
+  const pressed = defined("button-press-depth");
+  const striped = defined("button-soft-stripe");
+  const soft = (key) => {
+    const stripe = color(`button-${key}-stripe`);
+    const step = color(`button-${key}-step`);
+    const paint = stripe ? { ...parsePaint(stripeFill(stripe, color(`button-${key}-stripe-light`))), color: stripe } : null;
+    return {
+      paint,
+      fill: paint ? null : color("button-soft-fill"),
+      ink: striped ? (color(`button-${key}-ink`) ?? color("button-soft-ink")) : null,
+      shadow: stripe && step ? stepShadow(STEP_REST, step) : surfaces["button-soft-shadow"],
+      pressShadow: pressed && step ? stepShadow(STEP_PRESSED, step) : null,
+    };
+  };
+  return {
+    pressDepth: pressed ? pixels(resolve("button-press-depth")) : null,
+    filled: { shadow: surfaces["button-shadow"], pressShadow: pressed ? stepShadow(STEP_PRESSED, color("button-fill-step")) : null },
+    ...Object.fromEntries(Object.entries(SOFT_BUTTONS).map(([variant, key]) => [variant, soft(key)])),
+  };
+}
+
+function patternFile(image) {
+  const svg = readFileSync(resolve(root, patternSource(image)), "utf8");
+  const open = /<svg\b([^>]*)>/.exec(svg);
+  if (!open) throw new Error(`${patternSource(image)} has no <svg> element`);
+  const attribute = (name) => new RegExp(`\\b${name}="([^"]*)"`).exec(open[1])?.[1];
+  const inner = svg
+    .slice(open.index + open[0].length, svg.lastIndexOf("</svg>"))
+    .replace(/<title>[\s\S]*?<\/title>/g, "")
+    .replace(/>\s+</g, "><")
+    .trim();
+  const defs = /<defs>([\s\S]*?)<\/defs>/.exec(inner);
+  return {
+    viewBox: attribute("viewBox") ?? `0 0 ${attribute("width")} ${attribute("height")}`,
+    defs: defs ? defs[1] : "",
+    body: defs ? inner.replace(defs[0], "") : inner,
+  };
+}
+
+export function renderPatterns() {
+  const images = [...new Set(themes.map(({ id }) => themeTokens[id].pattern?.image).filter(Boolean))];
+  const patterns = Object.fromEntries(images.map((image) => [image, patternFile(image)]));
+  return [
+    `export const themePatterns = ${JSON.stringify(patterns, null, 2)} as const;`,
+    "",
+    "export type ThemePatternImage = keyof typeof themePatterns;",
+    "",
+  ].join("\n");
+}
+
 function appTheme(id) {
   const { theme, set, map, resolve } = resolvedFor(id);
   const colorNames = [
@@ -278,6 +340,7 @@ function appTheme(id) {
     surfaces,
     components,
     paints,
+    buttons: buttonLooks(set, surfaces, resolve, id),
     pattern: set.pattern ?? themeTokenDefaults.pattern,
     sections,
     scene: set.scene ?? null,
@@ -350,12 +413,18 @@ export function renderIds() {
   return `${JSON.stringify(themes.map(({ id }) => id), null, 2)}\n`;
 }
 
+export function renderFonts() {
+  return `${JSON.stringify(fontFiles(), null, 2)}\n`;
+}
+
 export function renderAll() {
   return {
     [outputs.web]: renderWebCss(),
     [outputs.uniwind]: renderUniwindCss(),
     [outputs.shapes]: renderShapes(),
     [outputs.ids]: renderIds(),
+    [outputs.fonts]: renderFonts(),
+    [outputs.patterns]: renderPatterns(),
   };
 }
 

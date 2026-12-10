@@ -63,7 +63,7 @@ function initialFilters(params: Record<string, string | undefined>): ShelfFilter
 }
 
 function shelfEntry({ game, rating }: LibraryEntry<DiaryGame>): GameEntry {
-  return { game: toRegistroGame(game), meta: <Stars rating={rating} size="sm" /> };
+  return { game: toRegistroGame(game), aside: <Stars rating={rating} size="sm" /> };
 }
 
 function ChoiceRow<T extends string | number>({ label, value, options, onChange }: { label: string; value: T | null; options: readonly { value: T; label: string }[]; onChange: (value: T | null) => void }) {

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  accountLabels,
   errorLabels,
+  notificationCenterLabels,
+  unreadNotificationsLabel,
   gameMenuLabels,
   tabMenuLabels,
   tabMenuUnreadLabel,
@@ -364,6 +367,32 @@ test('pins the list wording', () => {
   assert.equal(listItemAddedLabel('Favoritos de 2026'), 'Adicionado a Favoritos de 2026');
   assert.equal(listDeleteMessage('RPGs'), '“RPGs” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.');
   assert.equal(listNoteCountLabel(12, 500), '12 de 500 caracteres');
+});
+
+test('pins the account settings wording', () => {
+  assert.deepEqual(accountLabels, {
+    title: 'Ajustes',
+    viewProfile: 'Ver meu perfil',
+    profileFallback: 'Meu perfil',
+    appearance: 'Aparência',
+    notifications: 'Notificações',
+    preferences: 'Preferências',
+    consoles: 'Meus consoles',
+    privacy: 'Privacidade',
+    security: 'Conta e segurança',
+    community: 'Regras da comunidade',
+    terms: 'Termos de uso',
+    privacyPolicy: 'Política de privacidade',
+    signOut: 'Sair da conta',
+  });
+});
+
+test('notification center counts unread in words', () => {
+  assert.equal(unreadNotificationsLabel(0), 'Tudo lido');
+  assert.equal(unreadNotificationsLabel(1), '1 não lida');
+  assert.equal(unreadNotificationsLabel(12), '12 não lidas');
+  assert.equal(notificationCenterLabels.markAll, 'Marcar todas como lidas');
+  assert.equal(notificationCenterLabels.markedAll, 'Tudo marcado como lido');
 });
 
 test('pins the game and tab menu copy', () => {

@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { PreferencesScreen } from '@/areas/account/PreferencesScreen';
 
 export default function ContaPreferenciasRoute() {
-  return <Placeholder title="Preferências" />;
+  return <PreferencesScreen />;
 }

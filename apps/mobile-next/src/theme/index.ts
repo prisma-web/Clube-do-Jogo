@@ -6,6 +6,7 @@ import { getPref, setPref, usePref } from '@/lib/prefs';
 
 export type { ThemeId };
 export const THEMES = themes;
+export const REM = 17;
 
 const stored = resolveTheme(getPref<string | null>(THEME_STORAGE_KEY, null)) ?? DEFAULT_THEME;
 Uniwind.setTheme(stored);
@@ -75,13 +76,7 @@ export function useRadius(name: 'control' | 'card' | 'sheet' | 'button' | 'field
   return typeof raw === 'number' ? raw : parseFloat(String(raw ?? 0)) || 0;
 }
 
-export function useGradient(name: string): string | undefined {
-  const raw = useCSSVariable(`--${name}`);
-  if (typeof raw !== 'string' || !raw || raw === 'none') return undefined;
-  return /^[a-z-]+-gradient\(/.test(raw) ? raw : `linear-gradient(${raw})`;
-}
-
-function hexMix(a: string, b: string, t: number): string {
+export function hexMix(a: string, b: string, t: number): string {
   const parse = (h: string) => {
     const s = h.replace('#', '');
     return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));
@@ -92,9 +87,7 @@ function hexMix(a: string, b: string, t: number): string {
 }
 
 export function useRatingStarColor(): string {
-  const dark = useDark();
-  const [yellow, orange, label] = useColors(['sys-yellow', 'sys-orange', 'label'] as const);
-  return dark ? yellow : hexMix(orange, label, 0.78);
+  return useColor('rating-star');
 }
 
 export function useHeartColor(): string {

@@ -8,3 +8,6 @@ export * from './library';
 export * from './lists';
 export * from './follows';
 export * from './club-shelf';
+export * from './account';
+export * from './home';
+export * from './notifications';

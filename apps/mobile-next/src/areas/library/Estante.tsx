@@ -69,13 +69,8 @@ export function ClubShelfGames() {
         .map<GameEntry>((box) => ({
           game: toRegistroGame({ ...box.game!, image_url: box.game!.image_url ?? null }),
           href: club ? `/c/${club.slug}?aba=estante&mes=${box.month}` : undefined,
-          hideYear: true,
           showStatus: false,
-          meta: (
-            <Text numberOfLines={1} className="text-caption text-label-2">
-              {box.label}
-            </Text>
-          ),
+          meta: box.label,
         })),
     [club, cycles.data],
   );

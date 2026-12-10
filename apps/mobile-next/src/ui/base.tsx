@@ -51,11 +51,12 @@ export interface PressProps extends Omit<TouchableProps, 'onPress' | 'onLongPres
   menu?: MenuItems;
   menuOnTap?: boolean;
   menuAlign?: 'end';
+  onMenuOpen?: (id: number | null) => void;
   feedback?: 'scale' | 'row' | 'none';
   label?: string;
 }
 
-export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, menuOnTap, menuAlign, onLayout, ...props }: PressProps) {
+export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, menuOnTap, menuAlign, onMenuOpen, onLayout, ...props }: PressProps) {
   const ink = useColor('label');
   const size = useRef({ width: 0, height: 0 });
   const tap = !!menu && !!menuOnTap;
@@ -78,7 +79,7 @@ export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, m
           ? (e) => {
               const { width, height } = size.current;
               const at = { x: e.absoluteX - e.x, y: e.absoluteY - e.y };
-              openMenu(menuAlign ? { x: at.x + width - 60, y: at.y, width: 44, height } : { ...at, width, height }, menu);
+              onMenuOpen?.(openMenu(menuAlign ? { x: at.x + width - 60, y: at.y, width: 44, height } : { ...at, width, height }, menu));
             }
           : onPress && (() => onPress())
       }
@@ -86,7 +87,7 @@ export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, m
         menu && !tap
           ? (e) => {
               haptic.lift();
-              openMenu({ x: e.absoluteX - 20, y: e.absoluteY - 10, width: 40, height: 20 }, menu);
+              onMenuOpen?.(openMenu({ x: e.absoluteX - 20, y: e.absoluteY - 10, width: 40, height: 20 }, menu));
             }
           : onLongPress && (() => (haptic.lift(), onLongPress()))
       }

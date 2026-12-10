@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { productUpdateTitle } from "@clube-do-jogo/domain";
+import { accountLabels, productUpdateTitle } from "@clube-do-jogo/domain";
 import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
@@ -19,23 +19,23 @@ export default function AccountSettings() {
   const themeName = getSelectableThemes(unlockedThemeIds).find((option) => option.id === theme)?.name;
   return (
     <Page width="sm">
-      <PageHeader back="/inicio" title="Ajustes" />
+      <PageHeader back="/inicio" title={accountLabels.title} />
 
       <Link href="/perfil" className="card flex min-h-20 items-center gap-4 p-4 transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3">
         <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="size-16 shrink-0 text-title3" />
         <span className="min-w-0">
-          <span className="block truncate text-title3 text-label">{profile?.name || "Meu perfil"}</span>
-          <span className="mt-0.5 block text-subhead text-accent-text">Ver meu perfil</span>
+          <span className="block truncate text-title3 text-label">{profile?.name || accountLabels.profileFallback}</span>
+          <span className="mt-0.5 block text-subhead text-accent-text">{accountLabels.viewProfile}</span>
         </span>
       </Link>
 
       <ListSection>
-        <ListRow leading={<Palette className="size-5" />} title="Aparência" trailing={themeName} href="/conta/aparencia" />
-        <ListRow leading={<Bell className="size-5" />} title="Notificações" href="/conta/notificacoes" />
-        <ListRow leading={<SlidersHorizontal className="size-5" />} title="Preferências" href="/conta/preferencias" />
-        <ListRow leading={<Gamepad2 className="size-5" />} title="Meus consoles" chevron onClick={() => setConsolesOpen(true)} />
-        <ListRow leading={<Lock className="size-5" />} title="Privacidade" href="/conta/privacidade" />
-        <ListRow leading={<ShieldCheck className="size-5" />} title="Conta e segurança" href="/conta/seguranca" />
+        <ListRow leading={<Palette className="size-5" />} title={accountLabels.appearance} trailing={themeName} href="/conta/aparencia" />
+        <ListRow leading={<Bell className="size-5" />} title={accountLabels.notifications} href="/conta/notificacoes" />
+        <ListRow leading={<SlidersHorizontal className="size-5" />} title={accountLabels.preferences} href="/conta/preferencias" />
+        <ListRow leading={<Gamepad2 className="size-5" />} title={accountLabels.consoles} chevron onClick={() => setConsolesOpen(true)} />
+        <ListRow leading={<Lock className="size-5" />} title={accountLabels.privacy} href="/conta/privacidade" />
+        <ListRow leading={<ShieldCheck className="size-5" />} title={accountLabels.security} href="/conta/seguranca" />
       </ListSection>
 
       <ListSection>
@@ -47,15 +47,15 @@ export default function AccountSettings() {
             onClick={openProductUpdate}
           />
         ) : null}
-        <ListRow leading={<HeartHandshake className="size-5" />} title="Regras da comunidade" href="/legal/comunidade" />
-        <ListRow leading={<ScrollText className="size-5" />} title="Termos de uso" href="/legal/termos" />
-        <ListRow leading={<FileText className="size-5" />} title="Política de privacidade" href="/legal/privacidade" />
+        <ListRow leading={<HeartHandshake className="size-5" />} title={accountLabels.community} href="/legal/comunidade" />
+        <ListRow leading={<ScrollText className="size-5" />} title={accountLabels.terms} href="/legal/termos" />
+        <ListRow leading={<FileText className="size-5" />} title={accountLabels.privacyPolicy} href="/legal/privacidade" />
       </ListSection>
 
       <ListSection>
         <ListRow
           leading={<LogOut className="size-5" />}
-          title="Sair da conta"
+          title={accountLabels.signOut}
           onClick={() => void releaseBrowserPush().then(signOut)}
         />
       </ListSection>
