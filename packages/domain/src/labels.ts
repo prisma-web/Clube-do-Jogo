@@ -566,3 +566,10 @@ export const trailerLabels = {
   openYoutube: 'Abrir no YouTube',
   title: (gameTitle: string) => `Trailer de ${gameTitle}`,
 } as const;
+
+export const searchKindLabels = {
+  jogos: { label: 'Jogos', field: 'Buscar jogos', placeholder: 'Jogo, gênero ou console' },
+  tudo: { label: 'Tudo', field: 'Buscar em tudo', placeholder: 'Jogos, listas e pessoas' },
+  listas: { label: 'Listas', field: 'Buscar listas', placeholder: 'Nome da lista ou de quem criou' },
+  pessoas: { label: 'Pessoas', field: 'Buscar pessoas', placeholder: 'Nome da pessoa' },
+} as const satisfies Record<'jogos' | 'tudo' | 'listas' | 'pessoas', { label: string; field: string; placeholder: string }>;

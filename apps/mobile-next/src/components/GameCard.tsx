@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,7 @@ function useSubject(game: RegistroGame) {
   });
 }
 
-export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boolean }) {
+export function GameCard({ game, signedIn, meta }: { game: RegistroGame; signedIn: boolean; meta?: ReactNode }) {
   const menu = useGameMenu();
   const subject = useSubject(game);
   const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
@@ -43,7 +44,10 @@ export function GameCard({ game, signedIn }: { game: RegistroGame; signedIn: boo
             <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
-            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">{game.release_year ? <Text className="tabular text-caption text-label-2">{game.release_year}</Text> : null}</View>
+            <View className="mt-0.5 min-h-4 flex-row items-center gap-2">
+              {game.release_year ? <Text className="tabular text-caption text-label-2">{game.release_year}</Text> : null}
+              {meta}
+            </View>
           </View>
         </Press>
       </GestureDetector>

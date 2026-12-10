@@ -59,6 +59,7 @@ import {
   voteReasonLabels,
   voteReasonOrder,
   votingTabLabels,
+  searchKindLabels,
   trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
@@ -379,4 +380,16 @@ test('pins the trailer wording', () => {
     'Abrir no YouTube',
     'Trailer de Hades',
   ]);
+});
+
+test('pins the search kinds and their fields', () => {
+  assert.deepEqual(
+    Object.values(searchKindLabels).map(({ label, placeholder }) => [label, placeholder]),
+    [
+      ['Jogos', 'Jogo, gênero ou console'],
+      ['Tudo', 'Jogos, listas e pessoas'],
+      ['Listas', 'Nome da lista ou de quem criou'],
+      ['Pessoas', 'Nome da pessoa'],
+    ],
+  );
 });
