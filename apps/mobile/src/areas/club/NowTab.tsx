@@ -7,7 +7,7 @@ import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
 import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { Button } from '@/ui/button';
-import { Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { CycleActions, CycleHero } from './CycleHero';
 import { NextMeetingCard } from './NextMeetingCard';
@@ -43,7 +43,8 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
   const { userId, isAdmin, club } = useApp();
   const clubId = club?.id ?? null;
   const { activeCycle, loaded } = useClubCycle();
-  const cyclesFailed = useCycles().isError;
+  const cycles = useCycles();
+  const cyclesFailed = cycles.isError;
   const pending = !loaded && !cyclesFailed;
   const holding = useDelayedFlag(pending);
   const game = activeCycle?.game ?? null;
@@ -79,8 +80,10 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
             </View>
           ) : null}
         </Card>
+      ) : cyclesFailed ? (
+        <EmptyState icon="alert-circle" title="Não foi possível carregar" action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void cycles.refetch()} />} />
       ) : (
-        <HeroSkeleton shown={holding || cyclesFailed} />
+        <HeroSkeleton shown={holding} />
       )}
       <RetrospectiveBanner />
       <NextMeetingCard clubId={clubId} base={base} />
