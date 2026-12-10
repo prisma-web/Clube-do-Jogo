@@ -1,18 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { keys, scopeOf, useClientSession, useExploreFriends, useExploreHome, usePendingVotes } from '@clube-do-jogo/client';
 import { everyoneSections, friendSections, friendsEmptyState } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
-import { RetrospectiveBanner } from '@/areas/retrospective/banner';
-import { useBottomRoom } from '@/shell/insets';
-import { useColor } from '@/theme';
 import { Button } from '@/ui/button';
 import { EmptyState, QueryState, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
-import { TabScreen } from '@/ui/screen';
+import { Screen, TabScreen } from '@/ui/screen';
 import { ClubStrip, GotyAnonCard, GotyCard, PendingVotesCard, useGotyLast } from './cards';
 import { FeedSections } from './feed';
 import { SectionsSkeleton } from './parts';
@@ -31,13 +26,9 @@ function EveryoneFeed({ waiting = false }: { waiting?: boolean }) {
   const goty = userId ? <GotyCard /> : <GotyAnonCard />;
   if (waiting || holding)
     return (
-      <View className="gap-5">
-        {gotyLast ? null : goty}
-        <SkeletonHold shown={holding}>
-          <SectionsSkeleton />
-        </SkeletonHold>
-        {gotyLast ? goty : null}
-      </View>
+      <SkeletonHold shown={holding}>
+        <SectionsSkeleton />
+      </SkeletonHold>
     );
   return (
     <View className="gap-5">
@@ -75,61 +66,47 @@ function useHomeRefresh() {
   };
 }
 
-function Page({ children }: { children: ReactNode }) {
-  const room = useBottomRoom();
-  const refresh = useHomeRefresh();
-  const [refreshing, setRefreshing] = useState(false);
-  const tint = useColor('accent');
-  return (
-    <ScrollView
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={tint} colors={[tint]} onRefresh={() => (setRefreshing(true), void refresh(null).finally(() => setRefreshing(false)))} />}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap: 16 }}
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
 export function HomePage() {
-  const { userId, club } = useApp();
-  const { top } = useSafeAreaInsets();
+  const { userId, ready } = useApp();
   const params = useLocalSearchParams<{ ver?: string }>();
   const refresh = useHomeRefresh();
   const pendingVotes = usePendingVotes();
   const waitingPending = pendingVotes.isLoading;
   const tab: Tab = params.ver === 'amigos' ? 'amigos' : 'todos';
+  if (!ready)
+    return (
+      <Screen title="Início">
+        <SectionsSkeleton />
+      </Screen>
+    );
   if (!userId)
     return (
-      <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
-        <Page>
-          <EveryoneFeed />
-        </Page>
-      </View>
+      <Screen title="Início" onRefresh={() => refresh(null)}>
+        <EveryoneFeed />
+      </Screen>
     );
   return (
-    <View className="flex-1 bg-bg">
-      <TabScreen
-        switcher="segmented"
-        label="De quem"
-        gap={16}
-        value={tab}
-        onChange={(next) => router.setParams({ ver: next === 'todos' ? undefined : next })}
-        tabs={[
-          {
-            ...TABS[0],
-            onRefresh: () => refresh('todos'),
-            content: (
-              <>
-                <ClubStrip />
-                {club ? <RetrospectiveBanner /> : null}
-                <PendingVotesCard />
-                <EveryoneFeed waiting={waitingPending} />
-              </>
-            ),
-          },
-          { ...TABS[1], onRefresh: () => refresh('amigos'), content: <FriendsFeed /> },
-        ]}
-      />
-    </View>
+    <TabScreen
+      title="Início"
+      switcher="segmented"
+      label="De quem"
+      gap={16}
+      value={tab}
+      onChange={(next) => router.setParams({ ver: next === 'todos' ? undefined : next })}
+      tabs={[
+        {
+          ...TABS[0],
+          onRefresh: () => refresh('todos'),
+          content: (
+            <>
+              <ClubStrip />
+              <PendingVotesCard />
+              <EveryoneFeed waiting={waitingPending} />
+            </>
+          ),
+        },
+        { ...TABS[1], onRefresh: () => refresh('amigos'), content: <FriendsFeed /> },
+      ]}
+    />
   );
 }

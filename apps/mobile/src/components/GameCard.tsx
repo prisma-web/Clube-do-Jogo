@@ -58,7 +58,7 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
           <View className={more ? 'pr-8 pt-2' : 'pt-2'}>
-            <Text numberOfLines={2} className="text-footnote font-semibold leading-tight">
+            <Text numberOfLines={2} android_hyphenationFrequency="none" textBreakStrategy="simple" className="text-footnote font-semibold leading-tight">
               {game.title}
             </Text>
             <View className="mt-0.5 min-h-4 flex-row items-center gap-2">
