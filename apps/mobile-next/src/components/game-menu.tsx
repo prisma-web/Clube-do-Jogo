@@ -2,12 +2,13 @@ import { useEffect, useRef } from 'react';
 import { Image } from 'expo-image';
 import { imageUrl } from '@/platform/config';
 import { useFavoriteActions, useRegistroActions } from '@clube-do-jogo/client';
-import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameActionShortLabels, latestRegistro, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameMenuItems, gameActionShortLabels, latestRegistro, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon } from '@/ui/base';
 import type { QuickItem, QuickMenu } from '@/ui/hold-press';
 import { toast } from '@/ui/overlayStore';
+import { useAddToVote } from './add-to-vote';
 import { actionIcons } from './game-icons';
 import type { RegistroGame } from './registro-store';
 import { useGameActions } from './use-game-actions';
@@ -44,6 +45,8 @@ export function withExtras(menu: QuickMenu, extra?: readonly GameExtra[]): Quick
   };
 }
 
+const MENU_ICONS = { log: 'notebook-pen', favorite: 'heart', list: 'list-plus', vote: 'circle-check' } as const;
+
 export const LISTS_LATER = 'Listas chegam ao app em breve.';
 export const registrosHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/registros`;
 export const notesHref = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}/anotacoes`;
@@ -52,11 +55,12 @@ function useMenuTools() {
   const registros = useRegistroActions();
   const favorites = useFavoriteActions();
   const { run, want } = useGameActions();
-  const { clubs, isDemo, club } = useApp();
-  return { registros, favorites, run, want, clubs, isDemo, club };
+  const { clubs, isDemo } = useApp();
+  const addToVote = useAddToVote();
+  return { registros, favorites, run, want, inClubs: clubs.length > 0 || isDemo, addToVote };
 }
 
-function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, clubs, isDemo, club }: ReturnType<typeof useMenuTools>): QuickMenu {
+function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, inClubs, addToVote }: ReturnType<typeof useMenuTools>): QuickMenu {
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const choices = gameActions(state.status, latestRegistro(state.registros));
     const wanted = state.status === 'want';
@@ -77,23 +81,13 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
       },
     };
   };
-  const suggest = () => {
-    if (isDemo) return void toast({ message: 'A votação fica nos clubes de verdade.' });
-    const target = club ?? clubs[0];
-    if (target) go(`/c/${target.slug}?aba=votacao`);
-  };
   const loading = registros.load(game.id);
   loading.catch(() => undefined);
   return {
     shape: 'full',
     title: game.title,
     hub: <Hub game={game} />,
-    items: [
-      { key: 'log', label: 'Registrar', hint: status ? GAME_STATUS_LABELS[status] : undefined, icon: 'notebook-pen' },
-      { key: 'favorite', label: favorite ? 'Remover dos favoritos' : 'Favoritar', short: 'Favorito', icon: 'heart', fill: favorite, active: favorite },
-      { key: 'list', label: 'Adicionar a uma lista', short: 'Lista', icon: 'list-plus' },
-      ...(clubs.length || isDemo ? [{ key: 'vote', label: 'Jogaria na votação', short: 'Votação', icon: 'circle-check' as const }] : []),
-    ],
+    items: gameMenuItems({ status, favorite, inClubs }).map((item) => ({ ...item, icon: MENU_ICONS[item.key], fill: item.key === 'favorite' ? favorite : undefined })),
     onPick: (key, next) => {
       if (key === 'log') {
         const known = registros.cached(game.id);
@@ -101,7 +95,7 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
         else loading.then((state) => next(registroMenu(state)), (error) => toast({ message: diaryErrorMessage(error), tone: 'error' }));
       } else if (key === 'list') toast({ message: LISTS_LATER });
       else if (key === 'favorite') void favorites.setFavorite(game, !favorite);
-      else if (key === 'vote') suggest();
+      else if (key === 'vote') void addToVote(game);
     },
   };
 }

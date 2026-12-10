@@ -7,7 +7,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { LocalNote } from "@/lib/types";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
-import { NOTE_THUMB_FALLBACK_RATIO, noteThumbRatio } from "./note-media";
+import { NOTE_THUMB_FALLBACK_RATIO, noteThumbRatio } from "@clube-do-jogo/domain";
 
 const thumbLooks = new Map<string, { ratio: number; color?: string }>();
 

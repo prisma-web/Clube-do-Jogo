@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createList, DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchListDetail, fetchLists, fetchShelves, reorderList } from './diary';
+import { createList, DIARY_PAGE_SIZE, fetchCyclePeriods, fetchDiaryPage, fetchFavorites, fetchListDetail, fetchLists, fetchShelves, reorderList } from './diary';
 import type { DataSupabaseClient } from './supabase';
 
 type Answer = { data?: unknown; error?: { code: string; message?: string } | null };
@@ -84,4 +84,16 @@ test('a malformed list id is a missing list, other errors are thrown', async () 
   assert.equal(await fetchListDetail(fake({ game_lists: [{ data: null }] }).supabase, 'x'), null);
   const error = { code: '500' };
   await assert.rejects(fetchListDetail(fake({ game_lists: [{ error }] }).supabase, 'x'), (thrown) => thrown === error);
+});
+
+test('cycle periods read every club and skip a club that fails', async () => {
+  const ok = fake({ club_cycles: [{ data: [{ month: '2026-11', status: 'closed', started_at: 's', ends_at: 'e', closed_at: null }] }] });
+  const broken = fake({ club_cycles: [{ error: { code: '42501' } }] });
+  const periods = await fetchCyclePeriods(
+    [{ id: 'c1', name: 'Um' }, { id: 'c2', name: 'Dois' }],
+    (clubId) => (clubId === 'c1' ? ok.supabase : broken.supabase),
+    'g1',
+  );
+  assert.deepEqual(periods, [{ clubId: 'c1', clubName: 'Um', month: '2026-11', startedAt: 's', endedAt: 'e' }]);
+  assert.deepEqual(ok.calls.find((call) => call[1] === 'eq'), ['club_cycles', 'eq', 'game_id', 'g1']);
 });

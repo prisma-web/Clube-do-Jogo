@@ -8,6 +8,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { initialWindowMetrics, SafeAreaListener, SafeAreaProvider } from 'react-native-safe-area-context';
 import { Uniwind } from 'uniwind';
 import { AppData } from '@/boot/AppData';
+import { AddToVoteSheet } from '@/components/add-to-vote';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { AuthGate } from '@/shell/AuthGate';
 import { NavFloor } from '@/shell/NavFloor';
@@ -44,6 +45,9 @@ export default function RootLayout() {
                 <NavFloor />
                 <ErrorBoundary fallback={null}>
                   <RegistroSheet />
+                </ErrorBoundary>
+                <ErrorBoundary fallback={null}>
+                  <AddToVoteSheet />
                 </ErrorBoundary>
                 <OverlayHost />
                 <AuthGate />

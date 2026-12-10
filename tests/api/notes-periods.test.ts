@@ -5,23 +5,23 @@ import {
   buildTimeline,
   periodLabel,
   shortCycleMonth,
-  type CyclePeriod,
+  type NoteCyclePeriod,
   type TimelineSegment,
-} from '../../apps/web/src/components/notes/periods';
+} from '@clube-do-jogo/domain';
 
 const note = (id: string, createdAt: string) => ({ id, createdAt });
 
 const noteIds = (segment: TimelineSegment<{ id: string; createdAt: string }>) =>
   segment.entries.map((entry) => (entry.kind === 'day' ? entry.notes.map((item) => item.id) : entry.label));
 
-const november: CyclePeriod = {
+const november: NoteCyclePeriod = {
   clubId: 'club-a',
   clubName: 'Catálogo Local',
   month: '2026-11',
   startedAt: '2026-11-01T03:00:00.000Z',
   endedAt: null,
 };
-const august: CyclePeriod = {
+const august: NoteCyclePeriod = {
   clubId: 'club-b',
   clubName: 'Amigos',
   month: '2026-08',
