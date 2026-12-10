@@ -1,4 +1,4 @@
-import { normalizeAvatarCrop, type AvatarCrop, type ClubMeetingSummary } from '@clube-do-jogo/domain';
+import { normalizeAvatarCrop, type AvatarCrop, type ClubCardSummary, type ClubMeetingSummary } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient } from './supabase';
 import { DataError, withDataErrors } from './errors';
 
@@ -49,6 +49,8 @@ function membershipFromRow(value: unknown): ClubMembership | null {
 }
 
 export const LEGACY_CLUB_ID = '00000000-0000-4000-8000-000000000001';
+
+export const DEMO_CLUB: ClubMembership = { id: LEGACY_CLUB_ID, name: 'Clube do Jogo', slug: 'clube-do-jogo', role: 'owner', joinedAt: '' };
 
 export async function readActiveMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
   const { data, error } = await client.from('club_memberships')
@@ -112,19 +114,7 @@ export function findClubBySlug(memberships: readonly ClubMembership[], slug: str
   return memberships.find(club => club.slug === slug) || null;
 }
 
-export interface ClubCardSummary {
-  club_id: string;
-  members: number;
-  people: Array<{ id: string; name: string | null; avatar_url: string | null; avatar_crop?: AvatarCrop | null }>;
-  cycle: {
-    month: string;
-    started_at?: string | null;
-    ends_at: string | null;
-    game: { id: string; title: string; image_url: string | null } | null;
-  } | null;
-  playing: number;
-  finished: number;
-}
+export type { ClubCardSummary };
 
 export function readMyClubCards(supabase: DataSupabaseClient): Promise<ClubCardSummary[]> {
   return withDataErrors('ler cartões dos clubes', 'Não foi possível carregar seus clubes.', async () => {

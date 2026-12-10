@@ -31,6 +31,8 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/when";
 import { queryKeys } from "@clube-do-jogo/data";
+import { canCreateInvite } from "@clube-do-jogo/domain/club-admin";
+import { inviteTitle } from "@clube-do-jogo/domain/invites";
 
 function InvitesSkeleton() {
   return (
@@ -46,11 +48,6 @@ function InvitesSkeleton() {
       ))}
     </div>
   );
-}
-
-function inviteTitle(invite: ClubInviteListItem) {
-  if (invite.email) return `Para ${invite.email}`;
-  return invite.has_code ? "Link e código" : "Só link";
 }
 
 export default function InvitesPage() {
@@ -82,7 +79,7 @@ export default function InvitesPage() {
     Boolean(clubId) && !isAdmin && !isDemo,
   );
   const settled = !settings.isInitialLoading;
-  const canInvite = isAdmin || (settled && settings.data?.member_invites !== false);
+  const canInvite = isAdmin || (settled && canCreateInvite(isAdmin, settings.data?.member_invites));
 
   const copy = async (text: string, done: string) => {
     const copied = await copyText(text);

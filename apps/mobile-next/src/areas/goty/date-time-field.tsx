@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { dateTimeFieldLabels, formatClockMinutes, parseClockText } from '@clube-do-jogo/domain';
+import { dateTimeFieldLabels } from '@clube-do-jogo/domain';
+import { composeDateTime as compose, dateTimeFieldError, formatClockMinutes, parseClockTime } from '@clube-do-jogo/domain/when';
 import { Text } from '@/ui/base';
 import { DatePicker } from '@/ui/date-picker';
 import { TextField } from '@/ui/fields';
 import { REM } from '@/theme';
-
-const compose = (day: string, time: string) => {
-  const minutes = parseClockText(time);
-  return day && minutes !== null ? `${day}T${formatClockMinutes(minutes)}` : '';
-};
 
 export function DateTimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const [day, setDay] = useState(value.slice(0, 10));
@@ -29,8 +25,8 @@ export function DateTimeField({ label, value, onChange }: { label: string; value
       onChange(next);
     }
   };
-  const minutes = parseClockText(time);
-  const error = time && minutes === null ? dateTimeFieldLabels.timeFormat : day && !time ? dateTimeFieldLabels.timeMissing : !day && time ? dateTimeFieldLabels.dateMissing : null;
+  const minutes = parseClockTime(time);
+  const error = dateTimeFieldError(day, time) || null;
   return (
     <View className="min-w-0">
       <Text className="mb-1.5 px-4 text-footnote font-medium text-label-2">{label}</Text>

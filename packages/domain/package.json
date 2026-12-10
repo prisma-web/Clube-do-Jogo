@@ -31,6 +31,8 @@
     "./when": "./src/when.ts",
     "./catalog-cover": "./src/catalog-cover.ts",
     "./club-art": "./src/club-art.ts",
+    "./club-admin": "./src/club-admin.ts",
+    "./club-errors": "./src/club-errors.ts",
     "./auth": "./src/auth.ts",
     "./legal": "./src/legal.ts",
     "./account": "./src/account.ts"

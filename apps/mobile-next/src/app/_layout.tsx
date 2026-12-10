@@ -9,6 +9,7 @@ import { initialWindowMetrics, SafeAreaListener, SafeAreaProvider } from 'react-
 import { Uniwind } from 'uniwind';
 import { AppData } from '@/boot/AppData';
 import { AddToVoteSheet } from '@/components/add-to-vote';
+import { GatesHost } from '@/areas/gates/GatesHost';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { AuthGate } from '@/shell/AuthGate';
 import { NavFloor } from '@/shell/NavFloor';
@@ -48,6 +49,9 @@ export default function RootLayout() {
                 </ErrorBoundary>
                 <ErrorBoundary fallback={null}>
                   <AddToVoteSheet />
+                </ErrorBoundary>
+                <ErrorBoundary fallback={null}>
+                  <GatesHost />
                 </ErrorBoundary>
                 <OverlayHost />
                 <AuthGate />

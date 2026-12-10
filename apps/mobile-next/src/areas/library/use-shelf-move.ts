@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import * as Crypto from 'expo-crypto';
-import { useRegistroActions } from '@clube-do-jogo/client';
+import { useRegistroActions, type SaveOptions } from '@clube-do-jogo/client';
 import type { DiaryGame } from '@clube-do-jogo/data';
 import { alreadyPlayedLabel, diaryErrorMessage, latestRegistro, shelfMove, todayISO, type GameStatus } from '@clube-do-jogo/domain';
 import { toRegistroGame } from '@/components/registro-store';
@@ -22,28 +22,41 @@ export function useShelfMove() {
         toast({ message: alreadyPlayedLabel(game.title) });
         return null;
       }
-      if (plan.kind === 'want') {
-        await registros.setWant(game.id, true, { quiet: true });
-        return () => registros.setWant(game.id, false, { quiet: true });
-      }
-      if (plan.kind === 'act') return registros.act(game.id, plan.action, { quiet: true, ...(plan.status && { status: plan.status }) });
-      return registros.saveForm(game.id, plan.form, before, { quiet: true });
+      if (plan.kind === 'want') return (await registros.setWant(game.id, true, { quiet: true })) ? () => registros.setWant(game.id, false, { quiet: true }) : null;
+      let options: SaveOptions = { quiet: true };
+      const saved = new Promise<boolean>((resolve) => {
+        options = {
+          quiet: true,
+          onSaved: () => resolve(true),
+          onFail: (message) => {
+            toast({ message, tone: 'error' });
+            resolve(false);
+          },
+        };
+      });
+      const undo = plan.kind === 'act' ? await registros.act(game.id, plan.action, { ...options, ...(plan.status && { status: plan.status }) }) : registros.saveForm(game.id, plan.form, before, options);
+      return (await saved) ? undo : null;
     }
     const report = (error: unknown) => void toast({ message: diaryErrorMessage(error), tone: 'error' });
     return {
       start: () => moved.current.clear(),
-      add: async (game: DiaryGame, target: GameStatus) => {
-        const undo = await move(game, target).catch(report);
+      add: async (game: DiaryGame, target: GameStatus): Promise<boolean> => {
+        const undo = await move(game, target).catch((error: unknown) => (report(error), null));
         if (undo) moved.current.set(game.id, undo);
+        return !!undo;
       },
-      takeBack: async (game: DiaryGame) => {
+      takeBack: async (game: DiaryGame): Promise<boolean> => {
         const undo = moved.current.get(game.id);
         moved.current.delete(game.id);
-        if (undo) return undo();
+        if (undo) {
+          await undo();
+          return true;
+        }
         const { status, registros: all } = await registros.load(game.id);
         const latest = latestRegistro(all);
-        if (status === 'want' || !latest) await registros.setWant(game.id, false);
-        else await edit(toRegistroGame(game), latest);
+        if (status === 'want' || !latest) return registros.setWant(game.id, false);
+        await edit(toRegistroGame(game), latest);
+        return false;
       },
     };
   }, [edit, registros]);

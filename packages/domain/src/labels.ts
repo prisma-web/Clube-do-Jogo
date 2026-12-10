@@ -5,6 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
+import type { ClubMemberRole } from './meetings';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
@@ -705,6 +706,34 @@ export function listDeleteMessage(title: string): string {
 export function listNoteCountLabel(length: number, max: number): string {
   return `${length} de ${max} caracteres`;
 }
+export const rewardCelebrationLabels = {
+  useTheme: 'Usar tema agora',
+  notNow: 'Agora não',
+  close: 'Fechar',
+} as const;
+
+export function rewardCelebrationReason(gameTitle: string | null | undefined, month: string): { before: string; game: string | null; after: string } {
+  const name = formatMonth(month, { includeYear: false });
+  return gameTitle
+    ? { before: 'Sua recompensa por terminar ', game: gameTitle, after: `, o jogo de ${name}.` }
+    : { before: `Sua recompensa por terminar o jogo de ${name}.`, game: null, after: '' };
+}
+
+export const appUpdateLabels = {
+  title: 'Atualização do app',
+  available: (version: string) => `Versão ${version} disponível`,
+  description: (installed: string) => `Você está na ${installed}. A atualização baixa a nova versão e abre o instalador do Android.`,
+  notes: 'Novidades',
+  permissionHint: 'Na primeira vez, o Android pede para permitir que o Clube do Jogo instale apps.',
+  progress: 'Baixando atualização',
+  downloading: (percent: number) => `Baixando… ${percent}%`,
+  installing: 'Abrindo o instalador do Android…',
+  failed: 'Não foi possível baixar a atualização. Confira a conexão e tente de novo.',
+  update: 'Atualizar',
+  later: 'Depois',
+  cancel: 'Cancelar',
+  retry: 'Tentar de novo',
+} as const;
 
 export const accountLabels = {
   title: 'Ajustes',
@@ -771,6 +800,56 @@ export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
 
+
+export const clubRoleLabels: Readonly<Record<ClubMemberRole, string>> = {
+  owner: 'Dono',
+  admin: 'Administrador',
+  member: 'Membro',
+};
+
+export const clubAuditActionLabels: Readonly<Record<string, string>> = {
+  'member.admin': 'Membro promovido a administrador',
+  'member.member': 'Administrador voltou a ser membro',
+  'member.transfer': 'Propriedade do clube transferida',
+  'member.removed': 'Membro removido',
+  'member.banned': 'Membro banido',
+  'member.unban': 'Banimento removido',
+  'member.leave': 'Membro saiu do clube',
+  'invite.create': 'Convite criado',
+  'invite.accept': 'Convite aceito',
+  'invite.revoke': 'Convite revogado',
+  'cycle.create': 'Novo ciclo iniciado',
+  'cycle.select': 'Jogo do ciclo definido',
+  'cycle.game_changed': 'Jogo do ciclo trocado',
+  'cycle.undo': 'Decisão de ciclo desfeita',
+  'cycle.redo': 'Decisão de ciclo refeita',
+  'settings.update': 'Configurações alteradas',
+  'club.archive': 'Clube arquivado',
+};
+
+export function clubAuditActionLabel(action: string): string {
+  return clubAuditActionLabels[action] || action;
+}
+
+export const purchaseStatusLabels: Readonly<Record<string, string>> = {
+  pending: 'Aguardando confirmação',
+  paid: 'Confirmado',
+  failed: 'Falhou',
+  expired: 'Expirou',
+  refunded: 'Reembolsado',
+  disputed: 'Em disputa',
+};
+
+export type PurchaseTone = 'warning' | 'positive' | 'negative';
+
+export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
+  pending: 'warning',
+  paid: 'positive',
+  failed: 'negative',
+  disputed: 'negative',
+};
+
+export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',

@@ -1,1 +1,1 @@
-export { clubErrorMessage, isVoteLimitError } from "@clube-do-jogo/domain";
+export * from "@clube-do-jogo/domain/club-errors";

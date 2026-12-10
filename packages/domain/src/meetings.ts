@@ -289,27 +289,202 @@ export function withSummaryRsvp(
   );
 }
 
-type MeetingTiming = Pick<ClubMeetingSummary, 'status' | 'starts_at' | 'updated_at'>;
+export const MEETING_MODE_LABELS: Record<MeetingMode, string> = {
+  in_person: 'Presencial',
+  online: 'Online',
+};
 
-export function splitMeetings<T extends MeetingTiming>(meetings: readonly T[]) {
+export const MEETING_MODES: readonly MeetingMode[] = ['in_person', 'online'];
+
+export const RSVP_ORDER: readonly RsvpStatus[] = ['not_going', 'maybe', 'going'];
+
+export function splitMeetings<T extends Pick<ClubMeeting, 'status' | 'starts_at' | 'updated_at'>>(meetings: readonly T[]): { upcoming: T[]; planning: T[]; past: T[] } {
   const upcoming = meetings
-    .filter((meeting) => meeting.status === 'scheduled')
+    .filter(meeting => meeting.status === 'scheduled')
     .sort((left, right) => Date.parse(left.starts_at || '') - Date.parse(right.starts_at || ''));
-  const planning = meetings.filter((meeting) => meeting.status === 'planning' || meeting.status === 'proposed');
+  const planning = meetings.filter(meeting => meeting.status === 'planning' || meeting.status === 'proposed');
   const past = meetings
-    .filter((meeting) => meeting.status === 'done' || meeting.status === 'cancelled')
-    .sort(
-      (left, right) => Date.parse(right.starts_at || right.updated_at) - Date.parse(left.starts_at || left.updated_at),
-    );
+    .filter(meeting => meeting.status === 'done' || meeting.status === 'cancelled')
+    .sort((left, right) => Date.parse(right.starts_at || right.updated_at) - Date.parse(left.starts_at || left.updated_at));
   return { upcoming, planning, past };
 }
 
-export function nextMeeting<T extends MeetingTiming>(meetings: readonly T[], now = Date.now()): T | null {
+export function nextMeeting<T extends Pick<ClubMeeting, 'status' | 'starts_at' | 'updated_at'>>(meetings: readonly T[], now: number = Date.now()): T | null {
   const { upcoming, planning } = splitMeetings(meetings);
   return (
-    upcoming.find((meeting) => Date.parse(meeting.starts_at || '') > now - 6 * 3600_000) ||
-    planning.find((meeting) => meeting.status === 'planning') ||
+    upcoming.find(meeting => Date.parse(meeting.starts_at || '') > now - 6 * HOUR) ||
+    planning.find(meeting => meeting.status === 'planning') ||
     planning[0] ||
     null
   );
+}
+
+export type MeetingPlanningCue = { kind: 'proposed' } | { kind: 'suggest' } | { kind: 'vote' } | { kind: 'options'; count: number };
+
+export function meetingPlanningCue(meeting: Pick<ClubMeetingSummary, 'status' | 'option_count' | 'my_vote_count'>): MeetingPlanningCue {
+  if (meeting.status === 'proposed') return { kind: 'proposed' };
+  if (!meeting.option_count) return { kind: 'suggest' };
+  if (!meeting.my_vote_count) return { kind: 'vote' };
+  return { kind: 'options', count: meeting.option_count };
+}
+
+export function meetingSuggestionCount(count: number): string {
+  return `${count} ${count === 1 ? 'sugestão' : 'sugestões'}`;
+}
+
+export function meetingOptionVotesLabel(votes: number): string {
+  if (votes === 0) return 'Ninguém marcou ainda';
+  return votes === 1 ? '1 pode' : `${votes} podem`;
+}
+
+export function meetingDecisionVotesLabel(votes: number): string {
+  return votes === 1 ? '1 pessoa pode' : `${votes} pessoas podem`;
+}
+
+export function meetingCreatedMessage(status: MeetingStatus): string {
+  if (status === 'proposed') return 'Proposta enviada aos administradores';
+  return status === 'scheduled' ? 'Encontro marcado' : 'Encontro criado';
+}
+
+export function rsvpAnsweredMessage(status: RsvpStatus | null): string {
+  return status ? `Resposta registrada: ${RSVP_LABELS[status]}` : 'Resposta removida';
+}
+
+export function rsvpReasonPrompt(status: RsvpStatus): { title: string; placeholder: string } {
+  if (status === 'going') return { title: 'Algum recado?', placeholder: 'Levo o tabuleiro' };
+  if (status === 'maybe') return { title: 'O que falta para confirmar?', placeholder: 'Depende do trabalho' };
+  return { title: 'Quer dizer o motivo?', placeholder: 'Estarei viajando' };
+}
+
+export function meetingPlaceLabels(mode: MeetingMode): { name: string; namePlaceholder: string; url: string; section: string; suggest: string } {
+  return mode === 'online'
+    ? { name: 'Onde (opcional)', namePlaceholder: 'Discord do clube', url: 'Link da chamada (opcional)', section: 'Onde', suggest: 'Sugerir onde' }
+    : { name: 'Lugar (opcional)', namePlaceholder: 'Café, casa de alguém…', url: 'Link do mapa (opcional)', section: 'Lugares', suggest: 'Sugerir lugar' };
+}
+
+export interface MeetingFormValues {
+  title: string;
+  mode: MeetingMode;
+  notes: string;
+  startsAt: string | null;
+  placeName: string;
+  placeUrl: string;
+}
+
+export type MeetingChanges = Partial<{
+  title: string | null;
+  mode: MeetingMode;
+  notes: string | null;
+  starts_at: string | null;
+  location_name: string | null;
+  location_url: string | null;
+}>;
+
+export function meetingEditChanges(
+  meeting: Pick<ClubMeeting, 'title' | 'mode' | 'notes' | 'starts_at' | 'location_name' | 'location_url'>,
+  values: MeetingFormValues,
+  reschedule: boolean,
+): MeetingChanges {
+  const changes: MeetingChanges = {};
+  if (values.title.trim() !== (meeting.title || '')) changes.title = values.title.trim() || null;
+  if (values.mode !== meeting.mode) changes.mode = values.mode;
+  if (values.notes.trim() !== (meeting.notes || '')) changes.notes = values.notes.trim() || null;
+  if (reschedule) {
+    if (values.startsAt && values.startsAt !== (meeting.starts_at ? new Date(meeting.starts_at).toISOString() : null)) changes.starts_at = values.startsAt;
+    if (values.placeName.trim() !== (meeting.location_name || '')) changes.location_name = values.placeName.trim() || null;
+    if (values.placeUrl.trim() !== (meeting.location_url || '')) changes.location_url = values.placeUrl.trim() || null;
+  }
+  return changes;
+}
+
+export interface MeetingDecision {
+  timeOption: string | null;
+  placeOption: string | null;
+  startsAt: string | null;
+  placeName: string;
+  placeUrl: string;
+}
+
+export const DECIDE_OTHER = 'other';
+export const DECIDE_LATER = 'later';
+
+export type DecisionCheck = { ok: true; decision: MeetingDecision } | { ok: false; error: string };
+
+export function meetingDecision(
+  options: readonly Pick<MeetingOption, 'id' | 'kind'>[],
+  choice: { time: string; place: string; startsAt: string | null; placeName: string; placeUrl: string },
+): DecisionCheck {
+  const time = choice.time === DECIDE_OTHER || options.some(option => option.kind === 'time' && option.id === choice.time) ? choice.time : DECIDE_OTHER;
+  const place = choice.place === DECIDE_OTHER || choice.place === DECIDE_LATER || options.some(option => option.kind === 'place' && option.id === choice.place) ? choice.place : DECIDE_LATER;
+  if (time === DECIDE_OTHER && !choice.startsAt) return { ok: false, error: 'Escolha uma das datas sugeridas ou informe a data e a hora.' };
+  if (place === DECIDE_OTHER && !choice.placeName.trim()) return { ok: false, error: 'Diga o nome do lugar, ou escolha “Definir depois”.' };
+  return {
+    ok: true,
+    decision: {
+      timeOption: time === DECIDE_OTHER ? null : time,
+      placeOption: place === DECIDE_OTHER || place === DECIDE_LATER ? null : place,
+      startsAt: time === DECIDE_OTHER ? choice.startsAt : null,
+      placeName: place === DECIDE_OTHER ? choice.placeName : '',
+      placeUrl: place === DECIDE_OTHER ? choice.placeUrl : '',
+    },
+  };
+}
+
+export function withDetailRsvp(
+  detail: ClubMeetingDetail,
+  userId: string,
+  status: RsvpStatus | null,
+  reason: string | null,
+  now: Date = new Date(),
+): ClubMeetingDetail {
+  const previous = detail.my_rsvp?.status ?? null;
+  const updatedAt = now.toISOString();
+  const others = detail.rsvps.filter(rsvp => rsvp.user_id !== userId);
+  const counts = moveRsvpCount(detail.counts, previous, status);
+  counts.pending = Math.max(0, detail.counts.pending + (previous ? 1 : 0) - (status ? 1 : 0));
+  return {
+    ...detail,
+    my_rsvp: status ? { status, reason, updated_at: updatedAt } : null,
+    rsvps: status ? [...others, { user_id: userId, status, reason, updated_at: updatedAt }] : others,
+    counts,
+  };
+}
+
+export function withOptionVote(detail: ClubMeetingDetail, optionId: string, userId: string, available: boolean): ClubMeetingDetail {
+  return {
+    ...detail,
+    options: detail.options.map(option => {
+      if (option.id !== optionId || option.mine === available) return option;
+      const voters = option.voter_ids.filter(id => id !== userId);
+      const voter_ids = available ? [...voters, userId] : voters;
+      return { ...option, mine: available, voter_ids, votes: voter_ids.length };
+    }),
+  };
+}
+
+export function isLeadingOption(option: Pick<MeetingOption, 'id' | 'votes'>, leaderId: string | undefined, optionCount: number): boolean {
+  return option.id === leaderId && option.votes > 0 && optionCount > 1;
+}
+
+export function canRemoveMeetingOption(option: Pick<MeetingOption, 'proposed_by'>, actor: MeetingActor): boolean {
+  return actor.role === 'owner' || actor.role === 'admin' || option.proposed_by === actor.userId;
+}
+
+const ATTENDANCE_ORDER: ReadonlyArray<RsvpStatus | 'pending'> = ['going', 'maybe', 'not_going', 'pending'];
+
+export function attendanceRows(detail: Pick<ClubMeetingDetail, 'meeting' | 'rsvps' | 'members'>): Array<{ member: MeetingMember; rsvp: MeetingRsvp | undefined }> {
+  const answers = new Map(detail.rsvps.map(rsvp => [rsvp.user_id, rsvp]));
+  const closed = detail.meeting.status !== 'scheduled';
+  return detail.members
+    .map(member => ({ member, rsvp: answers.get(member.id) }))
+    .filter(row => !closed || row.rsvp)
+    .sort(
+      (left, right) =>
+        ATTENDANCE_ORDER.indexOf(left.rsvp?.status ?? 'pending') - ATTENDANCE_ORDER.indexOf(right.rsvp?.status ?? 'pending') ||
+        left.member.name.localeCompare(right.member.name, 'pt-BR'),
+    );
+}
+
+export function showsAttendance(detail: Pick<ClubMeetingDetail, 'meeting' | 'rsvps'>): boolean {
+  return detail.meeting.status === 'scheduled' || detail.meeting.status === 'done' || detail.rsvps.length > 0;
 }

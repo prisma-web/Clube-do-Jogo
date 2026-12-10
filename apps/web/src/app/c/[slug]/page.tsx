@@ -13,9 +13,8 @@ import { VotingTab } from "@/components/club/voting-tab";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { ZoomableImage } from "@/components/zoomable-image";
-import { CLUB_TABS, clubTabLabels } from "@clube-do-jogo/domain";
+import { CLUB_TABS, clubRoleLabels, clubTabLabels } from "@clube-do-jogo/domain";
 
-const roleLabel = { owner: "Dono", admin: "Administrador", member: "Membro" } as const;
 const options = CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value] }));
 
 export default function ClubPage() {
@@ -39,7 +38,7 @@ export default function ClubPage() {
         </ZoomableImage>
         <div className="min-w-0 flex-1">
           <h1 className="font-display truncate text-large-title text-label">{club!.name}</h1>
-          <p className="mt-1 text-subhead text-label-2">{roleLabel[club!.role]}</p>
+          <p className="mt-1 text-subhead text-label-2">{clubRoleLabels[club!.role]}</p>
         </div>
         <ClubSettingsLink slug={club!.slug} />
       </header>

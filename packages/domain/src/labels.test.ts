@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  appUpdateLabels,
+  rewardCelebrationLabels,
+  rewardCelebrationReason,
   accountLabels,
   errorLabels,
   notificationCenterLabels,
@@ -68,6 +71,11 @@ import {
   voteReasonLabels,
   voteReasonOrder,
   votingTabLabels,
+  clubAuditActionLabel,
+  clubReportStatusLabels,
+  clubRoleLabels,
+  purchaseStatusLabels,
+  purchaseStatusTones,
   searchKindLabels,
   notesJournalLabels,
   notesSyncLabels,
@@ -455,6 +463,17 @@ test('pins the game and tab menu copy', () => {
   assert.equal(tabMenuUnreadLabel(150), '99+ novas');
 });
 
+test('pins the club administration wording', () => {
+  assert.deepEqual(clubRoleLabels, { owner: 'Dono', admin: 'Administrador', member: 'Membro' });
+  assert.equal(clubAuditActionLabel('member.banned'), 'Membro banido');
+  assert.equal(clubAuditActionLabel('invite.revoke'), 'Convite revogado');
+  assert.equal(clubAuditActionLabel('future.action'), 'future.action', 'unknown actions show their key');
+  assert.equal(purchaseStatusLabels.pending, 'Aguardando confirmação');
+  assert.equal(purchaseStatusTones.failed, 'negative');
+  assert.equal(purchaseStatusTones.expired, undefined, 'expired purchases are neutral');
+  assert.deepEqual(clubReportStatusLabels, { open: 'Aberta', resolved: 'Resolvida' });
+});
+
 test('pins the trailer wording', () => {
   assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
     'Trailer',
@@ -498,4 +517,17 @@ test('pins the notes journal and sync copy', () => {
     'restore-local': 'Restaurar minha versão',
     'accept-remote-deletion': 'Aceitar exclusão',
   });
+});
+
+test('pins the reward celebration copy', () => {
+  assert.deepEqual(rewardCelebrationReason('Hades', '2026-07'), { before: 'Sua recompensa por terminar ', game: 'Hades', after: ', o jogo de Julho.' });
+  assert.deepEqual(rewardCelebrationReason(null, '2026-07'), { before: 'Sua recompensa por terminar o jogo de Julho.', game: null, after: '' });
+  assert.deepEqual(rewardCelebrationLabels, { useTheme: 'Usar tema agora', notNow: 'Agora não', close: 'Fechar' });
+});
+
+test('pins the app update copy', () => {
+  assert.equal(appUpdateLabels.update, 'Atualizar');
+  assert.equal(appUpdateLabels.later, 'Depois');
+  assert.equal(appUpdateLabels.available('2.1.0'), 'Versão 2.1.0 disponível');
+  assert.equal(appUpdateLabels.downloading(40), 'Baixando… 40%');
 });

@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { X } from 'lucide-react';
 import type { RewardGrant } from '@/lib/types';
-import { formatMonth } from '@/lib/utils';
+import { rewardCelebrationLabels, rewardCelebrationReason } from '@clube-do-jogo/domain';
 import { isThemeId } from '@/lib/themes';
 import { easeOutExpo } from '@/lib/motion';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
@@ -33,8 +33,7 @@ export function RewardCelebration({
   onAcknowledge: () => Promise<void>;
   onUseTheme: (themeId: string) => Promise<void>;
 }) {
-  const month = formatMonth(grant.reward.cycle?.month || grant.reward.club_month, { includeYear: false });
-  const gameTitle = grant.reward.cycle?.game?.title;
+  const reason = rewardCelebrationReason(grant.reward.cycle?.game?.title, grant.reward.cycle?.month || grant.reward.club_month);
   const canUseTheme = grant.reward.kind === 'theme' && isThemeId(grant.reward.theme_id);
   const imageUrl = grant.reward.image_url || '/reward-unlock.svg';
   const [open, setOpen] = useState(true);
@@ -67,7 +66,7 @@ export function RewardCelebration({
 
           <SheetHandle />
           <DialogPrimitive.Close asChild>
-            <IconButton label="Fechar" size="sm" className="absolute right-3 top-3 z-20">
+            <IconButton label={rewardCelebrationLabels.close} size="sm" className="absolute right-3 top-3 z-20">
               <X />
             </IconButton>
           </DialogPrimitive.Close>
@@ -77,7 +76,9 @@ export function RewardCelebration({
               {grant.reward.name}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mx-auto mt-2 max-w-sm text-subhead text-label-2">
-              Sua recompensa por terminar {gameTitle ? <><strong className="font-semibold text-label">{gameTitle}</strong>, o jogo de {month}</> : `o jogo de ${month}`}.
+              {reason.before}
+              {reason.game ? <strong className="font-semibold text-label">{reason.game}</strong> : null}
+              {reason.after}
             </DialogPrimitive.Description>
 
             <motion.div
@@ -94,11 +95,11 @@ export function RewardCelebration({
             <div className="mt-5 grid gap-2">
               {canUseTheme && (
                 <Button block size="lg" onClick={() => void onUseTheme(grant.reward.theme_id!)}>
-                  Usar tema agora
+                  {rewardCelebrationLabels.useTheme}
                 </Button>
               )}
               <Button block variant={canUseTheme ? 'plain' : 'filled'} size={canUseTheme ? 'md' : 'lg'} onClick={close}>
-                {canUseTheme ? 'Agora não' : 'Fechar'}
+                {canUseTheme ? rewardCelebrationLabels.notNow : rewardCelebrationLabels.close}
               </Button>
             </div>
           </div>

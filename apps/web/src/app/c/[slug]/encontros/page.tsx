@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { splitMeetings, type ClubMeetingSummary } from "@/lib/meetings";
 import { createClient } from "@/lib/supabase/client";
+import { meetingCreatedMessage, meetingPlanningCue, meetingSuggestionCount } from "@clube-do-jogo/domain/meetings";
 
 function MeetingsSkeleton() {
   return (
@@ -50,14 +51,11 @@ function MeetingsSkeleton() {
 }
 
 function planningTrailing(meeting: ClubMeetingSummary) {
-  if (meeting.status === "proposed") return <MeetingStatusPill status="proposed" />;
-  if (!meeting.option_count) return <Pill tone="accent">Sugerir</Pill>;
-  if (!meeting.my_vote_count) return <Pill tone="accent">Votar</Pill>;
-  return (
-    <span className="text-subhead text-label-2">
-      {meeting.option_count} {meeting.option_count === 1 ? "sugestão" : "sugestões"}
-    </span>
-  );
+  const cue = meetingPlanningCue(meeting);
+  if (cue.kind === "proposed") return <MeetingStatusPill status="proposed" />;
+  if (cue.kind === "suggest") return <Pill tone="accent">Sugerir</Pill>;
+  if (cue.kind === "vote") return <Pill tone="accent">Votar</Pill>;
+  return <span className="text-subhead text-label-2">{meetingSuggestionCount(cue.count)}</span>;
 }
 
 export default function MeetingsPage() {
@@ -165,14 +163,7 @@ export default function MeetingsPage() {
         gameTitle={activeCycle?.game?.title}
         onCreated={(meeting) => {
           void meetings.refresh();
-          toast.show({
-            message:
-              meeting.status === "proposed"
-                ? "Proposta enviada aos administradores"
-                : meeting.status === "scheduled"
-                  ? "Encontro marcado"
-                  : "Encontro criado",
-          });
+          toast.show({ message: meetingCreatedMessage(meeting.status) });
           router.push(`${base}/encontros/${meeting.id}`);
         }}
       />

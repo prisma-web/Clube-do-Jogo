@@ -15,6 +15,7 @@ export * from './account';
 export * from './home';
 export * from './notifications';
 export * from './profile';
+export * from './club-admin';
 export * from './vote-targets';
 export * from './explore';
 export * from './goty';
