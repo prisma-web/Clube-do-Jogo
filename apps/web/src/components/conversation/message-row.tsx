@@ -1,7 +1,7 @@
 import { Clock3 } from "lucide-react";
 import { PersonAvatar, PersonLink, type PersonRef } from "@/components/person-link";
 import { Bubble } from "@/components/ui/bubble";
-import type { ThreadMessage } from "@/lib/conversation";
+import type { ThreadMessage } from "@clube-do-jogo/domain";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
 

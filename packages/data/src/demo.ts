@@ -8,12 +8,14 @@ import {
   demoProgress,
   demoRanking,
 } from '@clube-do-jogo/domain/demo';
-import { applyMyVote, byChoice, compareRankingItems } from '@clube-do-jogo/domain';
+import { applyMyVote, byChoice, compareRankingItems, trendingFromCatalog, withoutThinSections } from '@clube-do-jogo/domain';
 import type {
   AppRole,
   ClubCycle,
   DiscoverItem,
   DiscoverSource,
+  ExploreFriends,
+  ExploreHome,
   Game,
   GameMugshot,
   GameProgress,
@@ -236,6 +238,23 @@ export class DemoStore {
     return demoGames
       .filter(game => game.title.toLocaleLowerCase('pt-BR').includes(normalized))
       .map(game => ({ ...game }));
+  }
+
+  readExploreHome(): ExploreHome {
+    const shelf = (source: DiscoverSource) => this.readDiscoveryPage('', source, {}, 0, 12).items.map(item => item.game);
+    return withoutThinSections({
+      posts: [],
+      recent: shelf('recent'),
+      trending: trendingFromCatalog(shelf('popular')),
+      reviews: [],
+      lists: [],
+      upcoming: [],
+      people: [],
+    });
+  }
+
+  readExploreFriends(): ExploreFriends {
+    return { friends: 0, playing: [], activity: [], lists: [] };
   }
 
   readDiscoveryPage(_userId: string, source: DiscoverSource, filters: DiscoveryFilters, offset: number, limit: number): { items: DiscoverItem[]; hasMore: boolean } {

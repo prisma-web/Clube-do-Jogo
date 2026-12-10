@@ -1,7 +1,8 @@
 "use client";
 
 import { Settings2 } from "lucide-react";
-import { cycleGameName } from "@clube-do-jogo/domain";
+import { clubRoleLabels, cycleGameName } from "@clube-do-jogo/domain";
+import { clubCycleTimeLeft, clubMembersCount, type ClubCardSummary } from "@clube-do-jogo/domain/club-admin";
 import Link from "@/components/app-link";
 import type { Club } from "@/components/club-context";
 import { Poster } from "@/components/ui/poster";
@@ -9,39 +10,10 @@ import { ProgressCounts } from "@/components/progress-list";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { clubHomeHref } from "@/lib/sections";
-import type { AvatarCrop } from "@/lib/types";
-import { dayDistance } from "@/lib/when";
 import { cn } from "@/lib/utils";
 import { ClubCover } from "./club-art";
 
-export interface ClubCardSummary {
-  club_id: string;
-  members: number;
-  people: Array<{ id: string; name: string | null; avatar_url: string | null; avatar_crop?: AvatarCrop | null }>;
-  cycle: {
-    month: string;
-    started_at?: string | null;
-    ends_at: string | null;
-    game: { id: string; title: string; image_url: string | null } | null;
-  } | null;
-  playing: number;
-  finished: number;
-}
-
-export const roleLabel: Record<Club["role"], string> = {
-  owner: "Dono",
-  admin: "Administrador",
-  member: "Membro",
-};
-
-function timeLeft(endsAt: string | null) {
-  if (!endsAt) return null;
-  const days = dayDistance(new Date(endsAt));
-  if (days > 1) return `faltam ${days} dias`;
-  if (days === 1) return "termina amanhã";
-  if (days === 0) return "termina hoje";
-  return null;
-}
+export type { ClubCardSummary };
 
 function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
   if (summary === undefined)
@@ -55,7 +27,7 @@ function CycleLine({ summary }: { summary: ClubCardSummary | undefined }) {
       </div>
     );
   const game = summary.cycle?.game;
-  const left = timeLeft(summary.cycle?.ends_at || null);
+  const left = clubCycleTimeLeft(summary.cycle?.ends_at || null);
   return (
     <div className="flex min-h-[6.75rem] items-center gap-3 px-4 py-3">
       {game ? (
@@ -126,7 +98,7 @@ export function ClubShowcaseCard({
             )}
             {members === undefined
               ? "\u00a0"
-              : [`${members} ${members === 1 ? "membro" : "membros"}`, club.role !== "member" && roleLabel[club.role]].filter(Boolean).join(" · ")}
+              : [clubMembersCount(members), club.role !== "member" && clubRoleLabels[club.role]].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>

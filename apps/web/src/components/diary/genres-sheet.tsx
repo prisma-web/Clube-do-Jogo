@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { saveFavoriteGenres } from "@clube-do-jogo/data";
-import { FAVORITE_GENRES_MAX, PROFILE_GENRES, toggleGenre, type ProfileGenre } from "@clube-do-jogo/domain";
+import { genresHint, profileLabels, FAVORITE_GENRES_MAX, PROFILE_GENRES, toggleGenre, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Sheet } from "@/components/ui/sheet";
@@ -22,7 +22,7 @@ function Picker({ initial, onSaved }: { initial: readonly ProfileGenre[]; onSave
       await saveFavoriteGenres(supabase, userId!, genres);
       onSaved(genres);
     } catch (error) {
-      show({ message: diaryErrorMessage(error, "Não foi possível salvar os gêneros."), tone: "error" });
+      show({ message: diaryErrorMessage(error, profileLabels.genresFailed), tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -30,10 +30,8 @@ function Picker({ initial, onSaved }: { initial: readonly ProfileGenre[]; onSave
 
   return (
     <div className="space-y-5 pt-1">
-      <p className="text-subhead text-label-2">
-        Escolha até {FAVORITE_GENRES_MAX}. Eles aparecem no seu perfil.
-      </p>
-      <div role="group" aria-label="Gêneros" className="flex flex-wrap gap-2">
+      <p className="text-subhead text-label-2">{genresHint(FAVORITE_GENRES_MAX)}</p>
+      <div role="group" aria-label={profileLabels.genresGroup} className="flex flex-wrap gap-2">
         {PROFILE_GENRES.map(({ key, label }) => {
           const selected = genres.includes(key);
           return (
@@ -49,7 +47,7 @@ function Picker({ initial, onSaved }: { initial: readonly ProfileGenre[]; onSave
         })}
       </div>
       <Button block size="lg" loading={saving} onClick={() => void save()}>
-        Salvar gêneros
+        {profileLabels.saveGenres}
       </Button>
     </div>
   );
@@ -67,7 +65,7 @@ export function GenresSheet({
   onSaved: (genres: ProfileGenre[]) => void;
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Gêneros preferidos">
+    <Sheet open={open} onOpenChange={onOpenChange} title={profileLabels.genres}>
       {open && <Picker initial={genres} onSaved={onSaved} />}
     </Sheet>
   );

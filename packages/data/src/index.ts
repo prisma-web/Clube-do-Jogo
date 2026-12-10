@@ -6,6 +6,14 @@ export * from './admin';
 export * from './client';
 export * from './club-scope';
 export * from './clubs';
+export * from './club-members';
+export * from './threads';
+export * from './club-rpc';
+export * from './club-admin';
+export * from './invites';
+export * from './meetings';
+export * from './diary';
+export * from './latest-save';
 export * from './demo';
 export * from './errors';
 export * from './explore';
@@ -18,12 +26,15 @@ export * from './public-profile';
 export * from './registros';
 export * from './profiles';
 export * from './notification-images';
+export * from './notifications';
 export * from './profile-showcase';
 export * from './rewards';
 export * from './goty';
 export * from './retrospective';
 export * from './badges';
+export * from './query-keys';
 export * from './vote-targets';
+export * from './vote-limit';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';
@@ -76,3 +87,6 @@ export function fetchDiscovery(
 ) {
   return client.readDiscovery({ userId, isDemo, source, search, month });
 }
+export * from './account';
+export * from './custom-games';
+export * from './catalog-requests';

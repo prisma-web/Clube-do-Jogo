@@ -1,6 +1,15 @@
 "use client";
 
-import { createDataClient, uniqueTopic, type DataClient, type TablesUpdate } from "@clube-do-jogo/data";
+import {
+  acknowledgeRewardGrant,
+  createDataClient,
+  DEMO_VOTE_LIMIT,
+  fetchRewardGrants,
+  readClubVoteLimit,
+  uniqueTopic,
+  type DataClient,
+  type TablesUpdate,
+} from "@clube-do-jogo/data";
 import {
   createContext,
   useCallback,
@@ -16,7 +25,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { clearQueryCache, useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchPublicProfile, type PublicProfile } from "@/lib/diary";
+import { fetchPublicProfile, queryKeys, type PublicProfile } from "@clube-do-jogo/data";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
@@ -43,7 +52,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import type { ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
@@ -397,15 +406,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const fetchRewards = useCallback(
     async (id: string) => {
       if (isDemo) return;
-      const { data, error } = await createClient()
-        .from("user_reward_grants")
-        .select(
-          "id, reward_id, granted_at, seen_at, reward:club_rewards(id, club_month, code, kind, name, description, theme_id, image_url, cycle:club_cycles(month, game:games(title, image_url)))",
-        )
-        .eq("user_id", id)
-        .order("granted_at", { ascending: false });
-      if (error) throw error;
-      setRewardGrants((data || []) as unknown as RewardGrant[]);
+      setRewardGrants(await fetchRewardGrants(createClient(), id));
     },
     [isDemo],
   );
@@ -517,7 +518,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const profileOnScreen = profileInPath(pathname);
   const profileId = profileOnScreen === OWN_PROFILE ? userId : profileOnScreen;
   const profileCard = useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(profileId ?? ""),
+    queryKeys.diary.publicProfile(profileId ?? ""),
     () => fetchPublicProfile(supabase, profileId!),
     Boolean(profileId) && sessionKnown && !isDemo,
   );
@@ -555,28 +556,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isDemo) {
         window.sessionStorage.setItem(DEMO_REWARD_STORAGE_KEY, "true");
         setRewardGrants((current) =>
-          current.map((grant) =>
-            grant.id === grantId
-              ? { ...grant, seen_at: new Date().toISOString() }
-              : grant,
-          ),
+          markRewardGrantSeen(current, grantId, new Date().toISOString()),
         );
         return;
       }
-      const result = await createClient().rpc("acknowledge_reward_grant", {
-        target_grant_id: grantId,
-      });
-      const error = getOperationError(result);
-      if (error) {
+      try {
+        await acknowledgeRewardGrant(createClient(), grantId);
+      } catch (error) {
         showError(error);
         return;
       }
       setRewardGrants((current) =>
-        current.map((grant) =>
-          grant.id === grantId
-            ? { ...grant, seen_at: new Date().toISOString() }
-            : grant,
-        ),
+        markRewardGrantSeen(current, grantId, new Date().toISOString()),
       );
     },
     [isDemo, showError],
@@ -621,7 +612,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (unlockAll) ids.push(...REWARD_THEME_IDS);
     return Array.from(new Set(ids));
   }, [isDemo, rewardGrants]);
-  const pendingReward = rewardGrants.find((grant) => !grant.seen_at) || null;
+  const pendingReward = nextUnseenRewardGrant(rewardGrants);
 
   const account = useMemo<AccountContextValue>(
     () => ({
@@ -766,26 +757,21 @@ function ClubStateProvider({
           game: demoGames[0],
         })),
       );
-      setVoteLimit(3);
+      setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [cyclesResponse, capabilitiesResponse] = await Promise.all([
+    const [cyclesResponse, nextLimit] = await Promise.all([
       supabase
         .from("club_cycles")
         .select(
           "id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (*)",
         )
         .order("month", { ascending: false }),
-      supabase.rpc("club_capabilities", { target_club: clubId }),
+      readClubVoteLimit(supabase, clubId).catch(() => null),
     ]);
     if (cyclesResponse.error) throw cyclesResponse.error;
     const nextCycles = (cyclesResponse.data || []) as unknown as ClubCycle[];
     applyCycles(nextCycles);
-    const limit = Number(
-      (capabilitiesResponse.data as { max_votes_per_member?: unknown } | null)
-        ?.max_votes_per_member,
-    );
-    const nextLimit = Number.isFinite(limit) && limit > 0 ? limit : null;
     setVoteLimit(nextLimit);
     if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
   }, [applyCycles, clubId, isDemo, supabase, userId]);

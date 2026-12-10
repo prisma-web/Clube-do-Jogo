@@ -18,10 +18,19 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  RSVP_LABELS,
+  attendanceRows,
+  canRemoveMeetingOption,
+  isLeadingOption,
   leadingMeetingOption,
+  MEETING_DATE_UNKNOWN_LABEL,
+  MEETING_TAB_VALUES,
+  MEETING_TABS,
   meetingActions,
+  meetingConversationLabels,
+  meetingOptionVotesLabel,
+  rsvpAnsweredMessage,
   rsvpReasonSuggested,
+  showsAttendance,
   sortMeetingOptions,
 } from "@clube-do-jogo/domain/meetings";
 import { useClub } from "@/components/club-provider";
@@ -65,11 +74,6 @@ import { formatDayHeading, formatEventDate, formatEventDateLong, formatEventDist
 import { cn } from "@/lib/utils";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TAB_VALUES = ["detalhes", "conversa"] as const;
-const TABS = [
-  { value: "detalhes", label: "Encontro" },
-  { value: "conversa", label: "Conversa" },
-] as const;
 
 type Member = ClubMeetingDetail["members"][number];
 type Saved = ClubMeeting & { label: string };
@@ -137,7 +141,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
   const toast = useToast();
-  const [tab, setTab] = useTabParam("aba", TAB_VALUES, "detalhes");
+  const [tab, setTab] = useTabParam("aba", MEETING_TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
@@ -164,7 +168,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
 
   const announce = (status: RsvpStatus | null, previous: ClubMeetingDetail["my_rsvp"]) =>
     toast.show({
-      message: status ? `Resposta registrada: ${RSVP_LABELS[status]}` : "Resposta removida",
+      message: rsvpAnsweredMessage(status),
       undo: () =>
         void query.saveRsvp(
           previous?.status ?? null,
@@ -260,16 +264,16 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         </div>
       </header>
 
-      <TabBar id="meeting-sections" label="Seções do encontro" value={tab} onChange={setTab} options={TABS} className="flex w-full" />
+      <TabBar id="meeting-sections" label={meetingConversationLabels.sections} value={tab} onChange={setTab} options={MEETING_TABS} className="flex w-full" />
 
-      <TabPanel id="meeting-sections" tabs={TAB_VALUES} value={tab}>
+      <TabPanel id="meeting-sections" tabs={MEETING_TAB_VALUES} value={tab}>
       {tab === "conversa" ? (
         <Conversation
           kind="meeting"
           threadId={meeting.id}
           members={detail.members}
-          emptyMessage="Combine os detalhes do encontro por aqui."
-          placeholder="Mensagem sobre o encontro"
+          emptyMessage={meetingConversationLabels.empty}
+          placeholder={meetingConversationLabels.placeholder}
         />
       ) : (
         <div className="min-h-[50svh] space-y-6">
@@ -316,7 +320,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
             <InfoRow
               icon={<CalendarDays />}
               label="Quando"
-              title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : "Data a definir"}
+              title={meeting.starts_at ? formatEventDateLong(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL}
               detail={
                 meeting.starts_at
                   ? meeting.status === "scheduled"
@@ -435,7 +439,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
             </>
           )}
 
-          {(meeting.status === "scheduled" || meeting.status === "done" || detail.rsvps.length > 0) && (
+          {showsAttendance(detail) && (
             <Attendance detail={detail} myId={myId} />
           )}
         </div>
@@ -618,8 +622,8 @@ function OptionList({
         const voters = option.voter_ids
           .map((id) => members.get(id))
           .filter((member): member is Member => Boolean(member));
-        const leading = option.id === leaderId && option.votes > 0 && options.length > 1;
-        const removable = manager || option.proposed_by === myId;
+        const leading = isLeadingOption(option, leaderId, options.length);
+        const removable = canRemoveMeetingOption(option, { userId: myId, role: manager ? "admin" : "member" });
         return (
           <li key={option.id} className="flex min-h-16 items-center gap-2 py-2 pl-4 pr-2">
             <div className="min-w-0 flex-1">
@@ -629,11 +633,7 @@ function OptionList({
               <div className="mt-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-subhead text-label-2">
                 {voters.length > 0 && <PersonAvatarStack people={voters} max={5} size="size-7" />}
                 <span className="tabular whitespace-nowrap">
-                  {option.votes === 0
-                    ? "Ninguém marcou ainda"
-                    : option.votes === 1
-                      ? "1 pode"
-                      : `${option.votes} podem`}
+                  {meetingOptionVotesLabel(option.votes)}
                 </span>
                 {leading && <span className="whitespace-nowrap font-medium text-accent-text">· Mais votada</span>}
                 {option.location_url && (
@@ -678,20 +678,8 @@ function OptionList({
   );
 }
 
-const ATTENDANCE_ORDER: Array<RsvpStatus | "pending"> = ["going", "maybe", "not_going", "pending"];
-
 function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string }) {
-  const answers = new Map(detail.rsvps.map((rsvp) => [rsvp.user_id, rsvp]));
-  const closed = detail.meeting.status !== "scheduled";
-  const rows = detail.members
-    .map((member) => ({ member, rsvp: answers.get(member.id) }))
-    .filter((row) => !closed || row.rsvp)
-    .sort(
-      (left, right) =>
-        ATTENDANCE_ORDER.indexOf(left.rsvp?.status ?? "pending") -
-          ATTENDANCE_ORDER.indexOf(right.rsvp?.status ?? "pending") ||
-        left.member.name.localeCompare(right.member.name, "pt-BR"),
-    );
+  const rows = attendanceRows(detail);
   if (!rows.length) return null;
   return (
     <ListSection title="Presença">

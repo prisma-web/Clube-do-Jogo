@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef } from "react";
-import { actionForm, canWant, isOpenRegistro, latestRegistro, todayISO, type GameStatus } from "@clube-do-jogo/domain";
+import { alreadyPlayedLabel, latestRegistro, shelfMove, todayISO, type GameStatus } from "@clube-do-jogo/domain";
 import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage, type DiaryGame } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { useGameActions } from "./use-game-actions";
 import { useRegistroActions } from "./use-registros";
 
@@ -18,24 +19,17 @@ export function useShelfMove() {
   return useMemo(() => {
     async function move(game: DiaryGame, target: GameStatus): Promise<Undo | null> {
       const [before, visibility] = await Promise.all([load(game.id), defaultVisibility()]);
-      const latest = latestRegistro(before.registros);
-      if (target === "want") {
-        if (!canWant(before.status)) {
-          show({ message: `Você já jogou ${game.title}` });
-          return null;
-        }
+      const plan = shelfMove(target, before, { newId: crypto.randomUUID(), today: todayISO(), visibility });
+      if (plan.kind === "already-played") {
+        show({ message: alreadyPlayedLabel(game.title) });
+        return null;
+      }
+      if (plan.kind === "want") {
         await setWant(game, true, { quiet: true });
         return () => setWant(game, false, { quiet: true });
       }
-      if (target === "playing" || target === "paused") {
-        const continues = latest && (isOpenRegistro(latest) || latest.status_after === "abandoned");
-        return act(game, continues ? (target === "playing" ? "resume" : "pause") : "start", {
-          quiet: true,
-          ...(target === "paused" && { status: "paused" }),
-        });
-      }
-      const form = actionForm(latest ? "finish" : "add", { latest, newId: crypto.randomUUID(), today: todayISO(), visibility });
-      return saveForm(game, { ...form, status: target }, before, { quiet: true });
+      if (plan.kind === "act") return act(game, plan.action, { quiet: true, ...(plan.status && { status: plan.status }) });
+      return saveForm(game, plan.form, before, { quiet: true });
     }
 
     const report = (error: unknown) => void show({ message: diaryErrorMessage(error), tone: "error" });

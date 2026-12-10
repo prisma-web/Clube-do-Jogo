@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import {
-  GOTY_2026_CURATED_CATALOG,
+  gotyCopy,
   gotyGamePageId,
   type GotyPersonalCategory,
   type GotyPersonalPick,
@@ -23,14 +23,6 @@ import { Switch } from "@/components/ui/switch";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useUrlText } from "@/hooks/use-url-state";
-import { apiFetch } from "@/lib/api-client";
-
-const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
-
-function demoSearch(query: string) {
-  const needle = fold(query);
-  return GOTY_2026_CURATED_CATALOG.filter((game) => !needle || fold(game.title).includes(needle)).slice(0, 18);
-}
 
 const ALL_YEARS = "todos-os-anos";
 
@@ -51,7 +43,8 @@ export function GotyPickerSheet({
   onPick: (game: GotySearchGameResult) => Promise<boolean>;
   onClear: () => Promise<void>;
 }) {
-  const { isDemo } = useApp();
+  const { isDemo, dataClient } = useApp();
+  const goty = dataClient.goty;
   const [query, setQuery] = useUrlText("modalQuery");
   const [yearsParam, setYearsParam] = useUrlText("modalTab");
   const allYears = yearsParam === ALL_YEARS;
@@ -64,26 +57,20 @@ export function GotyPickerSheet({
 
   useEffect(() => {
     if (!open) return;
-    if (isDemo) {
-      queueMicrotask(() => setResults({ key, items: demoSearch(debounced), error: null }));
-      return;
-    }
     let cancelled = false;
-    const params = new URLSearchParams({ q: debounced, includeAllYears: String(allYears), limit: "18" });
-    void apiFetch(`/api/goty/search-games?${params}`)
-      .then(async (response) => {
-        const payload = (await response.json().catch(() => null)) as { items?: GotySearchGameResult[]; error?: string } | null;
-        if (!response.ok) throw new Error(payload?.error || "Não foi possível buscar jogos.");
-        if (!cancelled) setResults({ key, items: payload?.items || [], error: null });
+    void goty
+      .searchGames({ query: debounced, includeAllYears: allYears, isDemo })
+      .then((items) => {
+        if (!cancelled) setResults({ key, items, error: null });
       })
       .catch((error: unknown) => {
         if (!cancelled)
-          setResults({ key, items: [], error: error instanceof Error ? error.message : "Não foi possível buscar jogos." });
+          setResults({ key, items: [], error: error instanceof Error ? error.message : gotyCopy.searchError });
       });
     return () => {
       cancelled = true;
     };
-  }, [allYears, debounced, isDemo, key, open]);
+  }, [allYears, debounced, goty, isDemo, key, open]);
 
   const loading = !results || results.key !== key;
   const searching = useDelayedFlag(open && loading);
@@ -103,19 +90,19 @@ export function GotyPickerSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => !next && close()}
-      title={category ? category.name : "Escolher jogo"}
+      title={category ? category.name : gotyCopy.pickerTitle}
     >
       <div className="space-y-4 pb-2 pt-1">
         <SearchField
           value={query}
           onValueChange={setQuery}
           busy={searching}
-          label={allYears ? "Buscar jogo" : "Buscar jogo de 2026"}
-          placeholder={allYears ? "Buscar jogo" : "Jogos de 2026"}
+          label={allYears ? gotyCopy.searchGame : gotyCopy.searchGame2026}
+          placeholder={allYears ? gotyCopy.searchGame : gotyCopy.games2026}
         />
         {!query && category?.description && <p className="text-subhead text-label-2">{category.description}</p>}
         {!query && current && (
-          <ListSection title="Sua escolha">
+          <ListSection title={gotyCopy.yourPick}>
             <ListRow
               leading={
                 <Poster
@@ -129,7 +116,7 @@ export function GotyPickerSheet({
               title={current.game_title}
               trailing={
                 <Button size="sm" variant="destructive" onClick={() => void onClear()}>
-                  Remover
+                  {gotyCopy.removePick}
                 </Button>
               }
             />
@@ -141,8 +128,8 @@ export function GotyPickerSheet({
         ) : results.items.length === 0 ? (
           <EmptyState
             compact
-            title={allYears ? "Nenhum jogo encontrado" : "Nenhum lançamento de 2026 encontrado"}
-            message={allYears ? undefined : "Tente outro nome ou ligue Outros anos."}
+            title={allYears ? gotyCopy.noGameFound : gotyCopy.no2026GameFound}
+            message={allYears ? undefined : gotyCopy.no2026GameHint}
           />
         ) : (
           <ListSection>
@@ -159,9 +146,9 @@ export function GotyPickerSheet({
                   subtitle={[game.eligibility_label, ...(game.genres || []).slice(0, 2)].filter(Boolean).join(" · ")}
                   trailing={
                     saving === game.id ? (
-                      <span className="text-footnote text-label-3">Salvando…</span>
+                      <span className="text-footnote text-label-3">{gotyCopy.saving}</span>
                     ) : chosen ? (
-                      <Check aria-label="Sua escolha" className="size-5 text-accent-text" />
+                      <Check aria-label={gotyCopy.yourPick} className="size-5 text-accent-text" />
                     ) : undefined
                   }
                 />
@@ -171,9 +158,9 @@ export function GotyPickerSheet({
         )}
         <ListSection>
           <ListRow
-            title="Outros anos"
-            subtitle="Para um jogo de 2026 que o catálogo registra em outro ano"
-            trailing={<Switch label="Outros anos" checked={allYears} onCheckedChange={setAllYears} />}
+            title={gotyCopy.otherYears}
+            subtitle={gotyCopy.otherYearsHint}
+            trailing={<Switch label={gotyCopy.otherYears} checked={allYears} onCheckedChange={setAllYears} />}
           />
         </ListSection>
       </div>

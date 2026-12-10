@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
-import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase } from "@clube-do-jogo/data";
-import { automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase, queryKeys } from "@clube-do-jogo/data";
+import { coverEditorLabels, profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
@@ -74,9 +74,9 @@ function useShareProfile(profileId: string, name: string) {
   const toast = useToast();
   return async () => {
     const url = `${window.location.origin}/perfil/${encodeURIComponent(profileId)}`;
-    const result = await shareLink({ title: `${name} no Clube do Jogo`, url });
-    if (result === "copied") toast.show({ message: "Link do perfil copiado" });
-    if (result === "failed") toast.show({ message: "Não foi possível compartilhar agora.", tone: "error" });
+    const result = await shareLink({ title: profileShareTitle(name), url });
+    if (result === "copied") toast.show({ message: profileLabels.linkCopied });
+    if (result === "failed") toast.show({ message: profileLabels.shareFailed, tone: "error" });
   };
 }
 
@@ -141,7 +141,7 @@ export const ProfileHero = personal(function ProfileHero({
   const stats = useProfileStats(profileId);
   const favorites = useFavorites(profileId);
   const showcase = useStaleQuery<ProfileShowcase>(
-    `profile:showcase:${profileId}`,
+    queryKeys.profileShowcase(profileId),
     () => (isDemo ? Promise.resolve(DEFAULT_SHOWCASE) : fetchProfileShowcase(supabase, profileId)),
   );
   const [editingFavorites, setEditingFavorites] = useState(false);
@@ -185,7 +185,7 @@ export const ProfileHero = personal(function ProfileHero({
       undo: () =>
         void saveProfileShowcase(supabase, userId!, previous).then(
           () => showcase.setData(previous),
-          () => toast.show({ message: "Não foi possível desfazer.", tone: "error" }),
+          () => toast.show({ message: coverEditorLabels.undoFailed, tone: "error" }),
         ),
     });
   }
@@ -214,34 +214,34 @@ export const ProfileHero = personal(function ProfileHero({
           <>
             <Menu>
               <MenuTrigger asChild>
-                <button type="button" aria-label="Editar vitrine" title="Editar vitrine" className={cn("hit", overMediaButton)}>
+                <button type="button" aria-label={profileLabels.editShowcase} title={profileLabels.editShowcase} className={cn("hit", overMediaButton)}>
                   <Pencil aria-hidden />
                 </button>
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuItem icon={<UserRound />} onSelect={() => onEditProfile?.()}>
-                  Foto, nome e frase
+                  {profileLabels.editIdentity}
                 </MenuItem>
                 <MenuItem icon={<Heart />} onSelect={() => setEditingFavorites(true)}>
-                  Editar favoritos
+                  {profileLabels.editFavorites}
                 </MenuItem>
                 <MenuItem icon={<Palette />} onSelect={() => setEditingShowcase(true)}>
-                  Editar capa
+                  {profileLabels.editCover}
                 </MenuItem>
                 <MenuItem icon={<Tags />} onSelect={() => setEditingGenres(true)}>
-                  Gêneros preferidos
+                  {profileLabels.genres}
                 </MenuItem>
                 <MenuItem icon={<Gamepad2 />} onSelect={() => setEditingPlatforms(true)}>
-                  Meus consoles
+                  {profileLabels.myConsoles}
                 </MenuItem>
                 {themesOn && (
                   <MenuItem icon={<SwatchBook />} onSelect={() => setEditingTheme(true)}>
-                    Tema do perfil
+                    {profileLabels.profileTheme}
                   </MenuItem>
                 )}
               </MenuContent>
             </Menu>
-            <button type="button" aria-label="Compartilhar perfil" title="Compartilhar perfil" onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
+            <button type="button" aria-label={profileLabels.shareProfile} title={profileLabels.shareProfile} onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
               <Share2 aria-hidden />
             </button>
           </>
@@ -278,7 +278,7 @@ export const ProfileHero = personal(function ProfileHero({
             onSaved={(next) => {
               showcase.setData({ ...(showcase.data ?? DEFAULT_SHOWCASE), genres: next });
               setEditingGenres(false);
-              toast.show({ message: "Gêneros salvos" });
+              toast.show({ message: profileLabels.genresSaved });
             }}
           />
           <ShowcaseEditor
@@ -292,8 +292,8 @@ export const ProfileHero = personal(function ProfileHero({
             options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}
             read={async () => (await Promise.all([favorites.refresh(), showcase.refresh()])).every(Boolean)}
-            onSave={(next) => saveShowcase(next, "Capa salva")}
-            onRestore={() => saveShowcase(NO_COVER, "Capa padrão de volta")}
+            onSave={(next) => saveShowcase(next, coverEditorLabels.saved)}
+            onRestore={() => saveShowcase(NO_COVER, coverEditorLabels.restored)}
           />
         </>
       )}

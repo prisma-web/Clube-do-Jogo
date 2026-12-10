@@ -11,7 +11,8 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { countGames, diaryKeys, fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary } from "@/lib/diary";
+import { fetchListMemberships, type DiaryGame, type ListMembership, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import { addToListLabels, countGames, gameMenuLabels, listLabels } from "@clube-do-jogo/domain";
 
 export const AddToListSheet = personal(function AddToListSheet({
   open,
@@ -26,7 +27,7 @@ export const AddToListSheet = personal(function AddToListSheet({
   const actions = useDiaryActions();
   const lists = useLists(open ? userId : null);
   const memberships = useStaleQuery<ListMembership[]>(
-    diaryKeys.gameLists(game.id),
+    queryKeys.diary.gameLists(game.id),
     () => (isDemo ? Promise.resolve([]) : fetchListMemberships(supabase, userId!, game.id)),
     Boolean(userId) && open,
   );
@@ -55,13 +56,13 @@ export const AddToListSheet = personal(function AddToListSheet({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange} title="Adicionar a uma lista" description={game.title}>
+      <Sheet open={open} onOpenChange={onOpenChange} title={gameMenuLabels.list} description={game.title}>
         <div className="space-y-4">
           <ListSection>
             <ListRow
               onClick={() => setCreating(true)}
               leading={<Plus aria-hidden className="size-5 text-accent-text" />}
-              title={<span className="text-accent-text">Nova lista</span>}
+              title={<span className="text-accent-text">{listLabels.newTitle}</span>}
             />
           </ListSection>
           <DelayedSkeleton
@@ -78,10 +79,10 @@ export const AddToListSheet = personal(function AddToListSheet({
               <EmptyState
                 compact
                 icon={<ListPlus />}
-                title="Você ainda não tem listas"
+                title={addToListLabels.empty}
               />
             ) : (
-              <ListSection title="Suas listas">
+              <ListSection title={addToListLabels.yourLists}>
                 {(lists.data || []).map((list) => {
                   const has = member.has(list.id);
                   return (

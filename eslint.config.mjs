@@ -61,6 +61,8 @@ const TABLE_ACCESS_SELECTOR = [
   ":matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'], [callee.object.name=/supabase|client/i], [callee.object.property.name=/supabase|client/i], [callee.object.callee.property.name='schema'])",
 ].join("");
 
+const SKIPPED_CALL_SELECTOR = "ChainExpression > CallExpression[optional=true] > CallExpression.arguments";
+
 const TABLE_ACCESS_PREDATING_RULE = [
   "apps/web/src/app/c/\\[slug\\]/configuracoes/page.tsx",
   "apps/web/src/app/c/\\[slug\\]/convites/page.tsx",
@@ -88,7 +90,6 @@ const TABLE_ACCESS_PREDATING_RULE = [
   "apps/web/src/components/progress-list.tsx",
   "apps/web/src/components/purchase-history.tsx",
   "apps/web/src/components/quick-voting-deck.tsx",
-  "apps/mobile/src/state/diary-data.ts",
 ];
 
 const webImportsApps = "The web must not import apps/. Move shared code to packages/domain or packages/data.";
@@ -99,23 +100,43 @@ const boundaryConfigs = [
   ...perDepth("packages/data", (depth) => dataImports(depth)),
   ...perDepth("packages/data", (depth) => dataImports(depth, { tests: true }), "*.test.ts"),
 
-  ...perDepth("apps/mobile", (depth) => [
+  ...["apps/mobile"].flatMap((app) => [
+    ...perDepth(app, (depth) => [
+      {
+        regex: escapesRoot(depth, "web/"),
+        message: `${app} must not import apps/web. Move shared code to packages/domain, packages/data or packages/client and import it by name.`,
+      },
+      {
+        regex: escapesRoot(depth + 1, "packages/"),
+        message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data, @clube-do-jogo/client), not by path.",
+      },
+    ]),
     {
-      regex: escapesRoot(depth, "web/"),
-      message: "apps/mobile must not import apps/web. Move shared code to packages/domain or packages/data and import it by name.",
+      files: [`${app}/**/*.${SOURCE_EXT}`],
+      ignores: TABLE_ACCESS_PREDATING_RULE,
+      rules: {
+        "no-restricted-syntax": ["error", {
+          selector: TABLE_ACCESS_SELECTOR,
+          message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
+        }, {
+          selector: SKIPPED_CALL_SELECTOR,
+          message: "An optional call skips its arguments when the callee is missing (`onOpen?.(open())` never calls open()). Call it first, then pass the result.",
+        }],
+      },
     },
+  ]),
+  ...perDepth("packages/client", (depth) => [
     {
-      regex: escapesRoot(depth + 1, "packages/"),
-      message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data), not by path.",
+      regex: escapesRoot(depth),
+      message: "packages/client must not import outside itself by path. Import @clube-do-jogo/domain and @clube-do-jogo/data by name.",
     },
   ]),
   {
-    files: [`apps/mobile/**/*.${SOURCE_EXT}`],
-    ignores: TABLE_ACCESS_PREDATING_RULE,
+    files: [`packages/client/**/*.${SOURCE_EXT}`],
     rules: {
       "no-restricted-syntax": ["error", {
         selector: TABLE_ACCESS_SELECTOR,
-        message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
+        message: "No table access in packages/client. Add or use a DataClient method in packages/data/src/client.ts.",
       }],
     },
   },
@@ -227,7 +248,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["apps/mobile/metro.config.js"],
+    files: ["apps/mobile/metro.config.js", "apps/mobile/src/ui/icons.gen.ts"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },
@@ -255,6 +276,7 @@ const eslintConfig = defineConfig([
     "apps/mobile/dist/**",
     "apps/mobile/android/**",
     "apps/mobile/ios/**",
+    "apps/mobile/src/uniwind-types.d.ts",
   ]),
 ]);
 

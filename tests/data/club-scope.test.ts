@@ -7,6 +7,7 @@ import {
   createDataClient,
   findClubBySlug,
   readClubMemberships,
+  readClubPicture,
   scopedFetch,
   type ClubMembership,
 } from '../../packages/data/src/index';
@@ -93,18 +94,36 @@ test('active club: remembered choice while still a member, otherwise the most re
 
 test('memberships are read for the account, active only, newest first', async () => {
   const { sent, fetchImpl } = recorder([
-    { role: 'member', joined_at: '2026-01-01T00:00:00.000Z', clubs: { id: 'a', name: 'Clube A', slug: 'clube-a', archived_at: null } },
-    { role: 'owner', joined_at: '2026-03-01T00:00:00.000Z', clubs: { id: 'b', name: 'Clube B', slug: 'clube-b', archived_at: null } },
+    { role: 'member', joined_at: '2026-01-01T00:00:00.000Z', clubs: { id: 'a', name: 'Clube A', slug: 'clube-a', archived_at: null, club_settings: { art: 4, picture_updated_at: null } } },
+    { role: 'owner', joined_at: '2026-03-01T00:00:00.000Z', clubs: { id: 'b', name: 'Clube B', slug: 'clube-b', archived_at: null, club_settings: [{ art: null, picture_updated_at: '2026-11-30T10:00:00.000Z' }] } },
     { role: 'member', joined_at: '2026-02-01T00:00:00.000Z', clubs: null },
   ]);
   const supabase = createClient(API, 'anon-key', { global: { fetch: fetchImpl }, auth: { persistSession: false } });
   const clubs = await readClubMemberships(supabase, 'user-1');
   assert.deepEqual(clubs, [
-    { id: 'b', name: 'Clube B', slug: 'clube-b', role: 'owner', joinedAt: '2026-03-01T00:00:00.000Z' },
-    { id: 'a', name: 'Clube A', slug: 'clube-a', role: 'member', joinedAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'b', name: 'Clube B', slug: 'clube-b', role: 'owner', joinedAt: '2026-03-01T00:00:00.000Z', art: null, pictureVersion: '2026-11-30T10:00:00.000Z' },
+    { id: 'a', name: 'Clube A', slug: 'clube-a', role: 'member', joinedAt: '2026-01-01T00:00:00.000Z', art: 4, pictureVersion: null },
   ]);
+  assert.match(sent[0].url.searchParams.get('select') ?? '', /club_settings\(art, ?picture_updated_at\)/);
   const query = sent[0].url.searchParams;
   assert.equal(sent[0].url.pathname, '/rest/v1/club_memberships');
   assert.equal(query.get('user_id'), 'eq.user-1');
   assert.equal(query.get('status'), 'eq.active');
+});
+
+test('club picture: stored url first, the inline image otherwise, with a normalised crop', async () => {
+  const stored = recorder({ image_url: 'https://cdn.test/club.webp', image_data_url: 'data:image/png;base64,AA', crop: { x: 20, y: 140, zoom: 2 } });
+  const withUrl = createClient(API, 'anon-key', { global: { fetch: stored.fetchImpl }, auth: { persistSession: false } });
+  const picture = await readClubPicture(withUrl, CLUB);
+  assert.deepEqual(picture, { url: 'https://cdn.test/club.webp', crop: { x: 20, y: 100, zoom: 2 } });
+  assert.equal(stored.sent[0].url.pathname, '/rest/v1/club_pictures');
+  assert.equal(stored.sent[0].url.searchParams.get('club_id'), `eq.${CLUB}`);
+
+  const inline = recorder({ image_url: null, image_data_url: 'data:image/png;base64,AA', crop: null });
+  const withInline = createClient(API, 'anon-key', { global: { fetch: inline.fetchImpl }, auth: { persistSession: false } });
+  assert.deepEqual(await readClubPicture(withInline, CLUB), { url: 'data:image/png;base64,AA', crop: null });
+
+  const none = recorder(null);
+  const withNone = createClient(API, 'anon-key', { global: { fetch: none.fetchImpl }, auth: { persistSession: false } });
+  assert.equal(await readClubPicture(withNone, CLUB), null);
 });

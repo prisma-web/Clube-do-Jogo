@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import { CloudOff, TicketX } from "lucide-react";
-import { parseInviteInput } from "@clube-do-jogo/domain/invites";
+import { inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { useApp } from "@/components/app-provider";
 import { useOpenNewClub } from "@/components/club/club-sheets";
 import { InvitePreview, inviteBlockText } from "@/components/club/invite-preview";
@@ -17,6 +17,7 @@ import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
+import { queryKeys } from "@clube-do-jogo/data";
 
 function safeDecode(value: string) {
   try {
@@ -51,7 +52,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
   const canLookUp = Boolean(input) && sessionKnown && (input!.kind === "token" || signedIn);
   const query = useStaleQuery<ClubInvitePreview | null>(
-    `invite-preview:${input?.value}:${signedIn ? user!.id : "anon"}`,
+    queryKeys.invitePreview(input?.value, signedIn ? user!.id : null),
     () => previewInvite(createClient(), input!.value),
     canLookUp,
     { staleTime: 0, isEmpty: (preview) => preview === null },
@@ -68,9 +69,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     setError("");
     try {
       const joined = await redeemInvite(createClient(), input.value);
-      toast.show({
-        message: joined.already_member ? `Você já participa de ${joined.name}` : `Você entrou em ${joined.name}`,
-      });
+      toast.show({ message: inviteJoinedMessage(joined) });
       newClub.open(joined.slug);
     } catch (reason) {
       setError(errorText(reason, "Não foi possível entrar no clube. Tente novamente."));

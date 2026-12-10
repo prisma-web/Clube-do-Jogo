@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
-import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote } from './vote-targets';
+import { addGameToClubVote, addToVoteRefusal, readAddToVoteTarget, removeGameFromClubVote, sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -59,14 +59,20 @@ test('adding inserts a Jogaria vote and never overwrites an existing one', async
   const inserted: unknown[] = [];
   const { supabase } = fakeSupabase({}, {}, inserted);
   const result = await addGameToClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' });
-  assert.deepEqual(result, { outcome: 'added', error: null });
+  assert.deepEqual(result, {
+    outcome: 'added',
+    error: null,
+    effects: [{ kind: 'voting-threshold', clubId, voteMonth: '2026-12', gameId: 'tunic' }],
+  });
   assert.deepEqual(inserted, [{ club_id: clubId, user_id: userId, game_id: 'tunic', vote_month: '2026-12', choice: 'would_play', reason: null, reason_text: null }]);
 });
 
 test('server refusals become per-club outcomes', async () => {
   const duplicate = { code: '23505', message: 'duplicate key value violates unique constraint' };
   const { supabase } = fakeSupabase({}, {}, [], duplicate);
-  assert.equal((await addGameToClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' })).outcome, 'already');
+  const refused = await addGameToClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' });
+  assert.equal(refused.outcome, 'already');
+  assert.deepEqual(refused.effects, []);
   assert.equal(addToVoteRefusal({ code: 'P0001', message: 'vote_limit_reached', details: '3' }), 'limit');
   assert.equal(addToVoteRefusal({ code: 'P0001', message: 'votes_revealed' }), 'blocked');
   assert.equal(addToVoteRefusal({ code: '42501', message: 'new row violates row-level security policy for table "votes"' }), 'blocked');
@@ -77,4 +83,31 @@ test('undo deletes only my would_play vote on that game in that club and month',
   const { supabase, filters } = fakeSupabase({}, {});
   assert.deepEqual(await removeGameFromClubVote(supabase, { clubId, userId, gameId: 'tunic', voteMonth: '2026-12' }), { error: null });
   assert.deepEqual(filters.votes, [['club_id', clubId], ['user_id', userId], ['game_id', 'tunic'], ['vote_month', '2026-12'], ['choice', 'would_play']]);
+});
+
+test('vote side effects post each push intent to its route and swallow transport failures', async () => {
+  const sent: Array<{ path: string; method?: string; body: unknown }> = [];
+  const transport = {
+    request: async (path: string, init?: RequestInit) => {
+      sent.push({ path, method: init?.method, body: JSON.parse(String(init?.body)) });
+      if (path.endsWith('voting-threshold')) throw new Error('offline');
+      return new Response('{}');
+    },
+  };
+  sendVoteSideEffects(transport, [
+    { kind: 'ranking-leader', clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' },
+    { kind: 'voting-threshold', clubId, voteMonth: '2027-02', gameId: 'g1' },
+  ]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [
+    { path: '/api/push/ranking-leader', method: 'POST', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' } },
+    { path: '/api/push/voting-threshold', method: 'POST', body: { clubId, action: 'vote-saved', voteMonth: '2027-02', gameId: 'g1' } },
+  ]);
+});
+
+test('quick voting presence posts the opened and closed intents to the threshold route', async () => {
+  const sent: unknown[] = [];
+  sendQuickVotingPresence({ request: async (path: string, init?: RequestInit) => (sent.push([path, JSON.parse(String(init?.body))]), new Response('{}')) }, { clubId, voteMonth: '2027-02', action: 'opened' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(sent, [['/api/push/voting-threshold', { clubId, voteMonth: '2027-02', action: 'opened' }]]);
 });

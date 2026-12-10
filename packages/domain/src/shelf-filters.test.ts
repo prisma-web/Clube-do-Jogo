@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, libraryEntries, shelfFacets } from './shelf-filters';
+import { EMPTY_SHELF_FILTERS, activeShelfFilters, filterShelf, libraryEntries, shelfFacets, SHELF_MIN_RATINGS } from './shelf-filters';
 
 const shelf = [
   { status: 'playing' as const, rating: 8, updated_at: '2026-12-01', game: { id: 'a', title: 'Pokémon Pokopia', release_year: 2026, genres: ['Simulação'], platform_ids: [508] } },
@@ -31,4 +31,8 @@ test('a favourite without a status belongs to the library but to no status', () 
   const entries = libraryEntries([playing], [{ game: playing.game, created_at: '2026-01-01' }, { game: { id: 'b', title: 'B' }, created_at: '2026-01-02' }]);
   assert.deepEqual(entries.map(({ game, status }) => [game.id, status]), [['a', 'playing'], ['b', null]]);
   assert.deepEqual(filterShelf(entries, { ...EMPTY_SHELF_FILTERS, status: 'want' }, new Set()), []);
+});
+
+test('SHELF_MIN_RATINGS offers the web steps from best to lowest', () => {
+  assert.deepEqual(SHELF_MIN_RATINGS, [10, 9, 8, 7, 6, 4, 2]);
 });

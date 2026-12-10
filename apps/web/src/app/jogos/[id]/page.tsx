@@ -15,14 +15,13 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { fetchFollowedRegistros, type FollowedRegistro } from "@clube-do-jogo/data";
-import { GAME_STATUS_LABELS, gameDescriptionPreview, genreLabels, latestRegistro, platformLabel, registroLabels } from "@clube-do-jogo/domain";
-import { platformId } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { fetchFollowedRegistros, type FollowedRegistro, queryKeys } from "@clube-do-jogo/data";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameNeedsMedia, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
-import { diaryKeys, fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@/lib/diary";
+import { fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@clube-do-jogo/data";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
@@ -35,7 +34,7 @@ import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-ad
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Confirm } from "@/components/ui/confirm";
-import { deleteCustomGame } from "@/lib/custom-games";
+import { deleteCustomGame } from "@clube-do-jogo/data";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useSignInHref } from "@/components/public-chrome";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -89,20 +88,20 @@ function GamePage() {
   const signedIn = Boolean(userId);
   const signIn = useSignInHref();
 
-  const gameQuery = useStaleQuery(`game:${params.id}`, () => fetchGame(supabase, params.id, isDemo, { signedIn }));
+  const gameQuery = useStaleQuery(queryKeys.game(params.id), () => fetchGame(supabase, params.id, isDemo, { signedIn }));
   const mineQuery = useGameRegistros(params.id);
   const relationsQuery = useStaleQuery<GameClubRelation[]>(
-    diaryKeys.gameClubs(params.id),
+    queryKeys.diary.gameClubs(params.id),
     () => (isDemo ? Promise.resolve([]) : fetchGameClubRelations(supabase, params.id)),
     signedIn && !isPreview,
   );
   const followedQuery = useStaleQuery<FollowedRegistro[]>(
-    diaryKeys.followedRegistros(params.id),
+    queryKeys.diary.followedRegistros(params.id),
     () => (isDemo ? Promise.resolve([]) : fetchFollowedRegistros(supabase, params.id)),
     signedIn && !isPreview,
   );
   const platformsQuery = useStaleQuery<UserPlatform[]>(
-    `user-platforms:${userId}`,
+    queryKeys.userPlatforms(userId),
     () => fetchUserPlatforms(supabase, userId!, isDemo),
     signedIn,
   );
@@ -128,12 +127,7 @@ function GamePage() {
       (!game?.custom_club_id || club.id === game.custom_club_id),
   );
   const customClub = game?.custom_club_id ? clubs.find((club) => club.id === game.custom_club_id) : undefined;
-  const canEditCustom = Boolean(
-    game?.custom_club_id &&
-      !game.merged_into &&
-      customClub &&
-      (game.created_by === userId || customClub.role === "owner" || customClub.role === "admin"),
-  );
+  const canEditCustom = canEditCustomGame(game, customClub, userId);
   const [customEditOpen, setCustomEditOpen] = useState(false);
   const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
 
@@ -149,11 +143,7 @@ function GamePage() {
       !signedIn ||
       (clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
-      game.custom_club_id ||
-      ((game.screenshot_urls?.length || 0) >= 3 &&
-        game.genres?.length &&
-        game.platforms?.length &&
-        game.platform_ids?.length) ||
+      !gameNeedsMedia(game) ||
       mediaRequested.current.has(game.id)
     )
       return;
@@ -198,28 +188,12 @@ function GamePage() {
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const description = gameDescriptionPreview(game.description, 220);
-  const galleryImages = Array.from(
-    new Set((game.screenshot_urls || []).filter((url): url is string => Boolean(url) && url !== game.image_url)),
-  );
+  const galleryImages = gameGalleryImages(game);
   const ratingValue =
     game.average_rating === null || game.average_rating === undefined
       ? null
       : Math.max(0, Math.min(10, game.average_rating / 10));
-  const orderedPlatforms = Array.from(
-    (game.platforms || [])
-      .map((name, index) => ({
-        label: platformLabel(name),
-        owned: ownedPlatformIds.has(platformId(name) ?? game.platform_ids?.[index] ?? -1),
-        index,
-      }))
-      .reduce((byLabel, platform) => {
-        const seen = byLabel.get(platform.label);
-        if (!seen) byLabel.set(platform.label, platform);
-        else if (platform.owned) seen.owned = true;
-        return byLabel;
-      }, new Map<string, { label: string; owned: boolean; index: number }>())
-      .values(),
-  ).sort((first, second) => Number(second.owned) - Number(first.owned) || first.index - second.index);
+  const orderedPlatforms = orderedGamePlatforms(game, ownedPlatformIds);
   const genres = genreLabels(game.genres);
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
   const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || orderedPlatforms.length);
@@ -246,7 +220,7 @@ function GamePage() {
             {personalUi && (adminClubs.length > 0 || canEditCustom) && (
               <Menu>
                 <MenuTrigger asChild>
-                  <button type="button" aria-label="Mais ações" className={overMediaButton}>
+                  <button type="button" aria-label={clubGameAdminLabels.moreActions} className={overMediaButton}>
                     <Ellipsis aria-hidden />
                   </button>
                 </MenuTrigger>
@@ -254,14 +228,14 @@ function GamePage() {
                   {canEditCustom && (
                     <>
                       <MenuItem icon={<Pencil />} onSelect={() => setCustomEditOpen(true)}>
-                        Editar jogo personalizado
+                        {customGameLabels.editTitle}
                       </MenuItem>
                       <MenuItem icon={<Trash2 />} destructive onSelect={() => setCustomDeleteOpen(true)}>
-                        Excluir jogo personalizado
+                        {customGameLabels.deleteAction}
                       </MenuItem>
                     </>
                   )}
-                  {adminClubs.length > 0 && <MenuLabel>Definir como jogo do clube</MenuLabel>}
+                  {adminClubs.length > 0 && <MenuLabel>{clubGameAdminLabels.section}</MenuLabel>}
                   {adminClubs.map((club) => (
                     <AdminClubItem key={club.id} club={club} gameId={game.id} />
                   ))}
@@ -466,17 +440,17 @@ function GamePage() {
           <Confirm
             open={customDeleteOpen}
             onOpenChange={setCustomDeleteOpen}
-            title="Excluir jogo personalizado?"
-            message="Só dá para excluir um jogo que ainda não foi usado no clube (votos, ciclo ou diário)."
-            confirmLabel="Excluir"
+            title={customGameLabels.deleteTitle}
+            message={customGameLabels.deleteMessage}
+            confirmLabel={customGameLabels.deleteConfirm}
             destructive
             onConfirm={async () => {
               try {
                 await deleteCustomGame(supabase, game.id);
-                toast.show({ message: `${game.title} foi excluído` });
+                toast.show({ message: customGameLabels.deleted(game.title) });
                 goBack();
               } catch (error) {
-                toast.show({ message: userErrorMessage(error, "Não foi possível excluir o jogo.") });
+                toast.show({ message: userErrorMessage(error, customGameLabels.deleteFailed) });
               }
             }}
           />

@@ -8,11 +8,12 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { largestImageUrl } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { fetchProfileWithGames } from "@/lib/data";
-import { audienceCode, diaryKeys, fetchPublicProfile, type ProfileAudience, type PublicProfile } from "@/lib/diary";
+import { fetchPublicProfile, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
+import { audienceCode, AVATAR_IMAGE, avatarUrlProblem, bioTooLong, DEFAULT_AVATAR_SELECTION_CROP, MEDIA_IMAGE_TYPES, mediaImageLabels, mediaImageType, photoTitle, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, zoomPhotoLabel, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
 import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
-import { AvatarCropEditor, DEFAULT_AVATAR_SELECTION_CROP } from "./avatar-crop-editor";
+import { AvatarCropEditor } from "./avatar-crop-editor";
 import { ZoomableImage } from "./zoomable-image";
 import { Avatar } from "./ui/avatar";
 import { Button } from "./ui/button";
@@ -27,23 +28,12 @@ import { ClosedProfileHero, ProfileHero } from "./diary/profile-hero";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
-import { AVATAR_IMAGE, MEDIA_IMAGE_TYPES } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const SAME_READ_MS = 3_000;
-const NAME_MAX = 80;
-const BIO_MAX = 50;
-const AVATAR_URL_MAX = 2048;
-
-function avatarUrlProblem(value: string) {
-  if (!value) return "";
-  if (value.length > AVATAR_URL_MAX) return "Esse link de imagem é longo demais.";
-  try {
-    if (!/\s/.test(value) && new URL(value).protocol === "https:") return "";
-  } catch {
-  }
-  return "Use um link de imagem que comece com https://.";
-}
+const NAME_MAX = PROFILE_NAME_MAX;
+const BIO_MAX = PROFILE_BIO_MAX;
+const AVATAR_URL_MAX = PROFILE_AVATAR_URL_MAX;
 
 export function ProfileView({ profileId, own = false }: { profileId: string; own?: boolean }) {
   const searchParams = useSearchParams();
@@ -62,19 +52,19 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const { isDemo, user, refreshProfile, updateProfile } = useApp();
   const signedIn = Boolean(user);
   const card = useStaleQuery<PublicProfile | null>(
-    diaryKeys.publicProfile(profileId),
+    queryKeys.diary.publicProfile(profileId),
     () => fetchPublicProfile(supabase, profileId),
     !isDemo,
     { staleTime: SAME_READ_MS },
   );
   const locked = card.data?.profile_locked === true;
-  const closed = audience ? locked && !audience.follower : card.data?.can_view === false;
+  const closed = profileClosed(card.data, audience);
   const query = useStaleQuery(
-    audience ? `profile-games:${profileId}:como:${audienceCode(audience)}` : `profile-games:${profileId}:${signedIn ? "in" : "out"}`,
+    queryKeys.profileGames(profileId, audience, signedIn),
     async (): Promise<ProfileWithGames> => {
       if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
       const [profile, library] = await Promise.all([
-        prefetchStaleQuery(queryKey(accountId, clubId, diaryKeys.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
+        prefetchStaleQuery(queryKey(accountId, clubId, queryKeys.diary.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
         signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
       ]);
       return {
@@ -138,7 +128,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     if (!data?.profile) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setFormError("Informe um nome.");
+      setFormError(profileLabels.nameMissing);
       return;
     }
     if (avatarProblem || (avatarChanged && avatarBroken)) return;
@@ -170,8 +160,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   function pickPhoto(file: File | undefined) {
     if (!file) return;
     setFormError("");
-    if (!(MEDIA_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-      setFormError("Use uma imagem PNG, JPEG ou WebP.");
+    if (!mediaImageType(file.type)) {
+      setFormError(mediaImageLabels.wrongType);
       return;
     }
     frame({ url: URL.createObjectURL(file), file });
@@ -192,7 +182,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       setBrokenAvatar(null);
       setFramingOpen(false);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Não foi possível enviar a foto agora.");
+      setFormError(error instanceof Error ? error.message : mediaImageLabels.uploadFailed);
       setFramingOpen(false);
     } finally {
       setUploading(false);
@@ -203,11 +193,11 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     return query.status === "error" ? (
       <EmptyState
         icon={<CloudOff />}
-        title="Não foi possível carregar o perfil"
-        message="Confira sua conexão e tente de novo."
+        title={profileLabels.loadFailedTitle}
+        message={profileLabels.loadFailedMessage}
         action={
           <Button variant="tinted" onClick={() => void query.refresh()}>
-            Tentar de novo
+            {profileLabels.retry}
           </Button>
         }
       />
@@ -216,20 +206,20 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     );
   if (!data.profile)
     return (
-      <EmptyState icon={<UserRound />} title="Perfil não encontrado" message="Este perfil não existe ou foi removido." />
+      <EmptyState icon={<UserRound />} title={profileLabels.notFoundTitle} message={profileLabels.notFoundMessage} />
     );
 
   const person = data.profile;
   const photo = person.avatar_url === brokenPhoto ? null : person.avatar_url;
-  const displayName = person.name?.trim() || "Membro do clube";
+  const displayName = profileDisplayName(person.name);
   const identity = (
     <header className="flex flex-col items-center text-center">
       <ZoomableImage
         source="profile-photo"
         src={photo}
         largeSrc={photo && largestImageUrl(photo)}
-        label={`Ampliar foto de ${displayName}`}
-        title={`foto de ${displayName}`}
+        label={zoomPhotoLabel(displayName)}
+        title={photoTitle(displayName)}
         className="flex rounded-full"
       >
         <Avatar
@@ -280,7 +270,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         <Sheet
           open={editDialog.open}
           onOpenChange={(open) => (open ? editDialog.show() : editDialog.close())}
-          title="Foto, nome e frase"
+          title={profileLabels.editIdentity}
           dirty={
             Boolean(data?.profile) &&
             (name !== (data?.profile?.name || "") ||
@@ -301,12 +291,12 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               {typedAvatar && !avatarProblem && !avatarBroken && (
                 <Button variant="plain" size="sm" onClick={() => frame({ url: typedAvatar, file: null })}>
                   <Crop aria-hidden />
-                  Ajustar foto
+                  {profileLabels.adjustPhoto}
                 </Button>
               )}
             </div>
             <TextField
-              label="Nome"
+              label={profileLabels.name}
               value={name}
               maxLength={NAME_MAX}
               autoComplete="nickname"
@@ -316,15 +306,15 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               }}
             />
             <TextField
-              label="Frase"
+              label={profileLabels.bio}
               value={bio}
               maxLength={Math.max(BIO_MAX, savedBio.length)}
               onChange={(event) => setBio(event.target.value.slice(0, Math.max(BIO_MAX, savedBio.length)))}
               hint={`${bio.length}/${BIO_MAX}`}
-              error={bio !== savedBio && bio.trim().length > BIO_MAX ? `Encurte para até ${BIO_MAX} caracteres.` : undefined}
+              error={bio !== savedBio && bio.trim().length > BIO_MAX ? bioTooLong(BIO_MAX) : undefined}
             />
             <TextField
-              label="Link do avatar"
+              label={profileLabels.avatarLink}
               type="url"
               inputMode="url"
               autoCapitalize="none"
@@ -338,13 +328,13 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               }}
               hint={
                 mediaUploadsEnabled()
-                  ? "Envie uma foto, cole um link ou escolha uma imagem na galeria de um jogo."
-                  : "Ou escolha uma imagem na galeria de um jogo."
+                  ? profileLabels.avatarHintUploads
+                  : profileLabels.avatarHint
               }
               error={
                 avatarProblem ||
                 (avatarChanged && avatarBroken
-                  ? "Não foi possível exibir essa imagem. Use outro link ou escolha uma imagem na página de um jogo."
+                  ? profileLabels.avatarBroken
                   : undefined)
               }
             />
@@ -352,7 +342,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
               <>
                 <Button variant="tinted" block loading={uploading} onClick={() => avatarFile.current?.click()}>
                   <ImagePlus aria-hidden className="size-5" />
-                  Enviar foto
+                  {profileLabels.uploadPhoto}
                 </Button>
                 <input
                   ref={avatarFile}
@@ -370,7 +360,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
             )}
             {formError && <Notice tone="error">{formError}</Notice>}
             <Button type="submit" block size="lg" loading={saving} disabled={uploading}>
-              Salvar alterações
+              {profileLabels.saveChanges}
             </Button>
           </form>
         </Sheet>
@@ -378,7 +368,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       {own && (
         <AvatarCropEditor
           imageUrl={framing?.url ?? null}
-          name="Sua foto"
+          name={profileLabels.avatarCropCaption}
           crop={(!framing?.file && avatarCrop) || DEFAULT_AVATAR_SELECTION_CROP}
           open={framingOpen}
           saving={uploading}
@@ -394,7 +384,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
 
 export function ProfileSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6" aria-label="Carregando perfil">
+    <div className="mx-auto w-full max-w-3xl space-y-6" aria-label={profileLabels.loadingProfile}>
       <div className="flex flex-col items-center">
         <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
         <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />

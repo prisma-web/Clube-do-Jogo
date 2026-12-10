@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
-import { avatarCropAfterPan, avatarCropAfterZoom, type AvatarImageSize } from "@clube-do-jogo/domain";
+import {
+  AVATAR_ZOOM_MAX,
+  AVATAR_ZOOM_MIN,
+  AVATAR_ZOOM_STEP,
+  avatarCropAfterPan,
+  avatarCropAfterZoom,
+  imageAvatarLabels,
+  zoomValueLabel,
+  type AvatarImageSize,
+} from "@clube-do-jogo/domain";
 import { usePanZoom, type PanZoomPoint } from "@/hooks/use-pan-zoom";
 import type { AvatarCrop } from "@/lib/types";
 import { Button } from "./ui/button";
@@ -121,7 +130,7 @@ export function ImageCropEditor({
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      description="Arraste para enquadrar."
+      description={imageAvatarLabels.hint}
     >
       {imageUrl && (
         <div className="space-y-5 pt-1">
@@ -129,7 +138,7 @@ export function ImageCropEditor({
             ref={previewNode}
             tabIndex={0}
             role="group"
-            aria-label={`Enquadramento de ${name}. Setas movem, mais e menos mudam o zoom.`}
+            aria-label={imageAvatarLabels.frameOf(name)}
             onKeyDown={onKeyDown}
             className={cn(
               "relative mx-auto w-full cursor-grab touch-none select-none overflow-hidden bg-fill-3 focus-visible:outline-offset-[-3px] active:cursor-grabbing",
@@ -152,15 +161,15 @@ export function ImageCropEditor({
           {caption && <p className="text-center text-subhead text-label-2">{caption}</p>}
           <label className="block">
             <span className="mb-1 flex items-center justify-between px-1 text-footnote font-medium text-label-2">
-              Zoom
-              <span className="tabular text-label">{crop.zoom.toFixed(2)}x</span>
+              {imageAvatarLabels.zoom}
+              <span className="tabular text-label">{zoomValueLabel(crop.zoom)}</span>
             </span>
             <input
-              aria-label={`Zoom de ${name}`}
+              aria-label={imageAvatarLabels.zoomOf(name)}
               type="range"
-              min="1"
-              max="2.5"
-              step="0.05"
+              min={AVATAR_ZOOM_MIN}
+              max={AVATAR_ZOOM_MAX}
+              step={AVATAR_ZOOM_STEP}
               value={crop.zoom}
               onChange={(event) => setCrop((current) => zoomTo(current, Number(event.target.value)))}
               className="h-11 w-full accent-[var(--accent)]"
@@ -169,7 +178,7 @@ export function ImageCropEditor({
           <div className="grid grid-cols-2 gap-3">
             <Button variant="gray" onClick={() => setCrop(centered)}>
               <RotateCcw aria-hidden />
-              Centralizar
+              {imageAvatarLabels.center}
             </Button>
             <Button loading={saving} onClick={() => onSave(crop)}>
               {saveLabel}

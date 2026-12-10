@@ -28,12 +28,13 @@ import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
 import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { cn } from '@/lib/utils';
+import { queryKeys } from '@clube-do-jogo/data';
 
 export function useMonthClosing(month: string | null) {
   const { dataClient, user, isDemo, clubRevision } = useApp();
   const { clubId } = useClub();
   return useStaleQuery<MonthClosing | null>(
-    `month-closing:${isDemo}:${user?.id ?? ''}:${month}:${clubRevision}`,
+    queryKeys.monthClosing(isDemo, user?.id, month, clubRevision),
     () => dataClient.readMonthClosing({ userId: user?.id ?? '', isDemo, month: month! }),
     Boolean(month && (isDemo || (user && clubId))),
   );

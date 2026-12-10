@@ -4,7 +4,7 @@ O mobile é compilado localmente com Expo CLI, Android SDK e Xcode. O Next mant�
 
 ## Configuração
 
-`APP_VARIANT` aceita `development`, `preview` ou `production`. O padrão local é `development`, com identificador `com.clubedojogo.mobile.dev`. Preview e produção exigem `EXPO_APPLICATION_ID` explícito, mas não exigem conta ou projeto EAS. A variante seleciona a configuração do app; `Release` seleciona a compilação otimizada. Use `development` com `Release` para medir o app local.
+`APP_VARIANT` aceita `development`, `preview` ou `production`. O padrão local é `development`, com identificador `com.clubedojogo.mobile.next`, nome "Clube do Jogo Next" e esquema `clubedojogo-next`, para o build local ficar instalado ao lado do app de produção. Preview e produção exigem `EXPO_APPLICATION_ID` explícito, usam o nome "Clube do Jogo" e o esquema `clubedojogo`, e não exigem conta ou projeto EAS. A variante seleciona a configuração do app; `Release` seleciona a compilação otimizada. Use `development` com `Release` para medir o app local.
 
 Todas as variantes usam apenas o bundle embarcado. Updates remotos ficam desabilitados e não há URL de update nem metadados de projeto EAS. `runtimeVersion` mantém a política `fingerprint` para identificar o runtime nativo e registrar a proveniência dos builds.
 
@@ -53,8 +53,6 @@ No checkout do Mac, instale as dependências próprias e gere o projeto iOS a pa
 APP_VARIANT=development EXPO_NO_DOTENV=1 npx expo prebuild --platform ios --no-install
 ```
 
-O `package.json` do mobile exclui `@expo/ui` e `@expo/dom-webview` do [autolinking iOS](https://docs.expo.dev/modules/autolinking/#exclude). O Router usa Expo UI nas toolbars Android; o bundle iOS atual não consome esses módulos. A exclusão evita construir suas definições nativas durante a abertura do app. Ao adicionar uma tela iOS que use um deles, remova a exclusão correspondente e gere outro binário.
-
 Execute `pod install` dentro de `apps/mobile/ios`. Depois, em `apps/mobile`, compile com assinatura ad hoc local e instale no simulador dedicado.
 
 ```sh
@@ -95,6 +93,8 @@ No app, a última cópia válida fica no AsyncStorage e a folha abre uma vez por
 Rode `scripts/android-release-keystore.sh` uma vez, a partir do checkout. O wizard gera a keystore de release fora do repositório e grava no repositório os secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Ao rodar de novo, ele reaproveita a keystore que já existe. Guarde o arquivo, o alias e a senha num cofre. Sem eles, nenhum APK novo instala por cima do atual, e cada membro precisa desinstalar e instalar de novo. APKs antigos assinados com a keystore de debug também exigem essa reinstalação uma única vez.
 
 O workflow também lê as variables do repositório `EXPO_APPLICATION_ID`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_SITE_URL`. As quatro `EXPO_PUBLIC_*` também podem ficar em secrets. Sem qualquer uma delas, o workflow falha no primeiro passo e lista as que faltam.
+
+Duas variables são opcionais e entram no bundle quando existem: `EXPO_PUBLIC_MEDIA_UPLOADS=1` liga o envio de avatar e foto de clube para o R2, como `NEXT_PUBLIC_MEDIA_UPLOADS` no site (sem ela, a foto do clube fica no banco como data URL e o avatar não é enviado); `EXPO_PUBLIC_TURNSTILE_SITE_KEY` mostra o captcha no login e no cadastro e precisa existir quando o captcha estiver ligado no Supabase (veja `docs/deploy-runbook.md`, passo 7).
 
 ### Cortar uma versão
 

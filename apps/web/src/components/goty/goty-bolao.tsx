@@ -3,13 +3,37 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, CheckCircle2, ChevronLeft, ChevronRight, Crown, ExternalLink, Plus, RefreshCw, XCircle } from "lucide-react";
 import {
-  computeBolaoLeaderboard,
+  categoryMatchesSearch,
   computeBolaoProgress,
+  GOTY_EVENT_STATUS_OPTIONS,
+  GOTY_SECTIONS,
+  gotyCopy,
+  canSaveGotyDeadline,
+  gotyDeadlineFromInputValue,
+  gotyDeadlineToInputValue,
+  gotyGamePageId,
+  gotyGuessAdvanceMs,
+  gotyGuessAdvanceTarget,
+  gotyLeaderboard,
+  gotyNomineeOf,
+  gotyPersonName,
+  gotyPhase,
+  gotyProgressLine,
+  gotyVerdict,
+  gotyVerdictLabel,
+  gotyWinnerOf,
+  myBolaoPicks,
+  nextPendingCategory,
+  orderedCategories,
+  sectionLabel,
+  startsPlacement,
   type GotyCategory,
+  type GotyEventPatch,
   type GotyFullState,
   type GotyLeaderboardEntry,
+  type GotyPhase,
+  type GotyVerdict,
 } from "@clube-do-jogo/domain";
-import { gotyGamePageId, startsPlacement } from "@clube-do-jogo/domain";
 import { GameInfoLink } from "@/components/game/game-info-link";
 import { PlacementMedal } from "@/components/placement-medal";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
@@ -30,40 +54,15 @@ import { useUrlDialog } from "@/hooks/use-url-state";
 import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
-import type { GotyEventPatch } from "./goty-screen";
-import {
-  formatGotyDeadline,
-  GOTY_SECTIONS,
-  gotyPhase,
-  orderedCategories,
-  sectionLabel,
-  type GotyPhase,
-} from "./use-goty";
 
-const fold = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
-
-function localInput(iso: string | null) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-type Verdict = "hit" | "miss" | null;
-
-function verdict(category: GotyCategory, chosenId: string | null | undefined): Verdict {
-  if (!category.winner_nominee_id || !chosenId) return null;
-  return category.winner_nominee_id === chosenId ? "hit" : "miss";
-}
-
-function VerdictMark({ value }: { value: Verdict }) {
+function VerdictMark({ value }: { value: GotyVerdict }) {
   if (!value) return null;
   const hit = value === "hit";
   const Icon = hit ? CheckCircle2 : XCircle;
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-footnote font-semibold tone-text", hit ? "tone-positive" : "tone-negative")}>
       <Icon aria-hidden className="size-4" />
-      {hit ? "Acertou" : "Errou"}
+      {gotyVerdictLabel(value)}
     </span>
   );
 }
@@ -84,22 +83,10 @@ function EmptySlot({ className }: { className?: string }) {
 
 export function useBolao(state: GotyFullState, userId: string) {
   const myVotes = useMemo(() => state.bolaoVotes.filter((vote) => vote.user_id === userId), [state.bolaoVotes, userId]);
-  const mine = useMemo(() => new Map(myVotes.map((vote) => [vote.category_id, vote.nominee_id])), [myVotes]);
+  const mine = useMemo(() => myBolaoPicks(state.bolaoVotes, userId), [state.bolaoVotes, userId]);
   const progress = useMemo(() => computeBolaoProgress(state.categories, myVotes), [state.categories, myVotes]);
   const ordered = useMemo(() => orderedCategories(state.categories), [state.categories]);
   return { mine, progress, ordered };
-}
-
-function nextPending(ordered: readonly GotyCategory[], mine: Map<string, string>, from: number) {
-  for (let step = 1; step <= ordered.length; step += 1) {
-    const category = ordered[(from + step) % ordered.length];
-    if (!mine.has(category.id)) return category;
-  }
-  return null;
-}
-
-function leaderboardOf(state: GotyFullState) {
-  return computeBolaoLeaderboard(state.categories, state.bolaoVotes, state.bolaoSubmissions, state.profiles);
 }
 
 export function GotyBolao({
@@ -127,12 +114,12 @@ export function GotyBolao({
   const phase = gotyPhase(state.event);
   const announced = state.categories.filter((category) => category.winner_nominee_id).length;
   const confirmedAt = state.bolaoSubmissions.find((item) => item.user_id === userId)?.confirmed_at ?? null;
-  const leaderboard = useMemo(() => leaderboardOf(state), [state]);
+  const leaderboard = useMemo(() => gotyLeaderboard(state), [state]);
   const me = leaderboard.find((entry) => entry.user_id === userId) ?? null;
   const inspect = useUrlDialog("palpites");
   const inspectedId = inspect.open ? inspect.getParam("item") : null;
   const inspected = useMemo(
-    () => (inspectedId ? leaderboardOf(everyone).find((entry) => entry.user_id === inspectedId) ?? null : null),
+    () => (inspectedId ? gotyLeaderboard(everyone).find((entry) => entry.user_id === inspectedId) ?? null : null),
     [everyone, inspectedId],
   );
 
@@ -158,7 +145,7 @@ export function GotyBolao({
         me={me}
         announced={announced}
         onContinue={() => {
-          const target = nextPending(ordered, mine, -1) ?? ordered[0];
+          const target = nextPendingCategory(ordered, mine, -1) ?? ordered[0];
           if (target) onOpenCategory(target.slug);
         }}
         onSetConfirmation={onSetConfirmation}
@@ -197,14 +184,14 @@ export function GotyBolao({
 
       {state.event.source_url && (
         <p className="px-4 text-footnote text-label-3">
-          Indicados e categorias oficiais do{" "}
+          {gotyCopy.sourcePrefix}{" "}
           <a
             href={state.event.source_url}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-0.5 font-medium text-accent-text hover:underline"
           >
-            The Game Awards
+            {gotyCopy.ceremonyHost}
             <ExternalLink aria-hidden className="size-3" />
           </a>
           .
@@ -248,52 +235,32 @@ function Progress({
   const open = phase === "open";
   const missing = progress.missingCategoryIds.length;
   const scored = announced > 0 && me;
-  const line = scored
-    ? me.hitGoty && "Você acertou o Jogo do Ano"
-    : confirmedAt
-      ? `Confirmado em ${formatGotyDeadline(confirmedAt)}`
-      : open
-        ? progress.answered === 0
-          ? "Um palpite por categoria. Cada um fica salvo na hora."
-          : missing
-            ? `${missing === 1 ? "Falta 1 categoria" : `Faltam ${missing} categorias`}`
-            : "Todas as categorias têm palpite"
-        : phase === "upcoming"
-          ? "Os palpites ainda não abriram"
-          : announced
-            ? "Você não deu palpites"
-            : "Aguardando os vencedores";
+  const line = gotyProgressLine({ phase, progress, confirmedAt, me, announced });
   return (
-    <section aria-label="Seu progresso no Bolão" className="card p-4">
+    <section aria-label={gotyCopy.progressLabel} className="card p-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-headline text-label">
           {scored ? (
             <>
-              <span className="tabular">{me.correctCount}</span> {me.correctCount === 1 ? "acerto" : "acertos"}
-              <span className="font-normal text-label-2">
-                {" "}
-                em {announced} {announced === 1 ? "apurada" : "apuradas"}
-              </span>
+              <span className="tabular">{me.correctCount}</span> {gotyCopy.correctCount(me.correctCount)}
+              <span className="font-normal text-label-2"> {gotyCopy.announcedIn(announced)}</span>
             </>
           ) : (
             <>
-              <span className="tabular">
-                {progress.answered} de {progress.total}
-              </span>{" "}
-              palpites
+              <span className="tabular">{gotyCopy.guessesOf(progress.answered, progress.total)}</span>
             </>
           )}
         </p>
         {confirmedAt && !scored && (
           <span className="tone-positive tone-text inline-flex items-center gap-1 text-footnote font-semibold">
             <Check aria-hidden className="size-4" />
-            Confirmado
+            {gotyCopy.confirmed}
           </span>
         )}
       </div>
       <div
         role="progressbar"
-        aria-label={scored ? "Acertos" : "Palpites dados"}
+        aria-label={scored ? gotyCopy.correctBarLabel : gotyCopy.guessesBarLabel}
         aria-valuemin={0}
         aria-valuemax={scored ? announced : progress.total}
         aria-valuenow={scored ? me.correctCount : progress.answered}
@@ -308,8 +275,8 @@ function Progress({
         <Counts
           className="mt-3"
           items={[
-            { value: `${me.rank}º`, label: "lugar" },
-            { value: `${me.accuracyPercent}%`, label: "de acerto" },
+            { value: `${me.rank}º`, label: gotyCopy.placeUnit },
+            { value: `${me.accuracyPercent}%`, label: gotyCopy.accuracyUnit },
           ]}
         />
       )}
@@ -325,7 +292,7 @@ function Progress({
                 await onSetConfirmation(false).finally(() => setBusy(false));
               }}
             >
-              Reabrir para ajustes
+              {gotyCopy.reopen}
             </Button>
           ) : (
             progress.answered > 0 && (
@@ -334,13 +301,13 @@ function Progress({
                 onClick={() => (missing ? setConfirming(true) : void onSetConfirmation(true))}
                 className={missing ? undefined : "flex-1"}
               >
-                {missing ? "Confirmar" : "Confirmar palpites"}
+                {missing ? gotyCopy.confirm : gotyCopy.confirmGuesses}
               </Button>
             )
           )}
           {missing > 0 && !confirmedAt && (
             <Button onClick={onContinue} className="flex-1">
-              {progress.answered === 0 ? "Começar" : "Continuar"}
+              {progress.answered === 0 ? gotyCopy.start : gotyCopy.cardContinue}
               <ChevronRight aria-hidden />
             </Button>
           )}
@@ -349,9 +316,9 @@ function Progress({
       <Confirm
         open={confirming}
         onOpenChange={setConfirming}
-        title="Confirmar com categorias em branco?"
-        message={`${missing === 1 ? "Falta 1 categoria" : `Faltam ${missing} categorias`}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`}
-        confirmLabel="Confirmar"
+        title={gotyCopy.confirmWithBlanksTitle}
+        message={gotyCopy.confirmWithBlanksMessage(missing)}
+        confirmLabel={gotyCopy.confirm}
         onConfirm={() => onSetConfirmation(true)}
       />
     </section>
@@ -367,8 +334,8 @@ function CategoryRow({
   chosenId: string | null;
   onOpen: () => void;
 }) {
-  const chosen = category.nominees.find((nominee) => nominee.id === chosenId) ?? null;
-  const winner = category.nominees.find((nominee) => nominee.id === category.winner_nominee_id) ?? null;
+  const chosen = gotyNomineeOf(category, chosenId);
+  const winner = gotyWinnerOf(category);
   return (
     <ListRow
       onClick={onOpen}
@@ -385,11 +352,11 @@ function CategoryRow({
       title={category.name_pt}
       subtitle={
         <>
-          <span className={chosen ? "text-label-2" : "text-label-3"}>{chosen ? chosen.title : "Sem palpite"}</span>
-          {winner && winner.id !== chosen?.id && <span className="text-label-3"> · Vencedor: {winner.title}</span>}
+          <span className={chosen ? "text-label-2" : "text-label-3"}>{chosen ? chosen.title : gotyCopy.noGuess}</span>
+          {winner && winner.id !== chosen?.id && <span className="text-label-3"> · {gotyCopy.winnerLine(winner.title)}</span>}
         </>
       }
-      trailing={<VerdictMark value={verdict(category, chosenId)} />}
+      trailing={<VerdictMark value={gotyVerdict(category, chosenId)} />}
     />
   );
 }
@@ -431,19 +398,16 @@ export function GotyGuessSheet({
     if (target) dialog.setParam("item", target.slug);
   };
   const chosenId = mine.get(current.id) ?? null;
-  const result = verdict(current, chosenId);
-  const winner = current.nominees.find((nominee) => nominee.id === current.winner_nominee_id) ?? null;
+  const result = gotyVerdict(current, chosenId);
+  const winner = gotyWinnerOf(current);
   const last = index === ordered.length - 1;
 
   function choose(nomineeId: string) {
-    const first = !mine.has(current!.id);
+    const target = gotyGuessAdvanceTarget(ordered, mine, index, current!.id, nomineeId);
     onSelectVote(current!.id, nomineeId);
-    if (!first) return;
-    const after = new Map(mine).set(current!.id, nomineeId);
-    const target = nextPending(ordered, after, index);
     if (!target) return;
     cancelAdvance();
-    advance.current = window.setTimeout(() => go(target), prefersReducedMotion() ? 250 : 450);
+    advance.current = window.setTimeout(() => go(target), gotyGuessAdvanceMs(prefersReducedMotion()));
   }
 
   return (
@@ -456,7 +420,7 @@ export function GotyGuessSheet({
         }
       }}
       title={current.name_pt}
-      description={`${index + 1} de ${ordered.length} · ${sectionLabel(current.section)}`}
+      description={gotyCopy.guessPosition(index + 1, ordered.length, sectionLabel(current.section))}
     >
       <div className="pt-1">
         {current.description && <p className="text-subhead text-label-2">{current.description}</p>}
@@ -468,11 +432,11 @@ export function GotyGuessSheet({
             {winner ? (
               <>
                 <Crown aria-hidden className="rating-star size-4 fill-current" />
-                <span className="min-w-0">Vencedor: {winner.title}</span>
+                <span className="min-w-0">{gotyCopy.winnerLine(winner.title)}</span>
                 <VerdictMark value={result} />
               </>
             ) : (
-              <span className="text-label-2">Palpites encerrados. O vencedor aparece aqui depois da cerimônia.</span>
+              <span className="text-label-2">{gotyCopy.closedAwaitingWinner}</span>
             )}
           </p>
         )}
@@ -519,7 +483,7 @@ export function GotyGuessSheet({
                     {isWinner && (
                       <span className="absolute inset-x-1.5 bottom-1.5 inline-flex items-center justify-center gap-1 rounded-button bg-black/65 px-2 py-0.5 text-caption font-semibold text-white">
                         <Crown aria-hidden className="size-3.5" />
-                        Vencedor
+                        {gotyCopy.winnerBadge}
                       </span>
                     )}
                   </span>
@@ -537,7 +501,7 @@ export function GotyGuessSheet({
         <div className="sticky bottom-0 -mx-4 mt-5 flex items-center gap-2 bg-bg px-4 pb-1 pt-3 hairline-t">
           <Button
             variant="gray"
-            aria-label="Categoria anterior"
+            aria-label={gotyCopy.previousCategory}
             disabled={index === 0}
             onClick={() => go(ordered[index - 1])}
             className="w-11 px-0"
@@ -545,11 +509,11 @@ export function GotyGuessSheet({
             <ChevronLeft aria-hidden />
           </Button>
           <span className="tabular min-w-0 flex-1 text-center text-footnote text-label-2">
-            {progress.answered} de {progress.total} palpites
+            {gotyCopy.guessesOf(progress.answered, progress.total)}
           </span>
           {last ? (
             <Button onClick={() => dialog.close()} className="px-5">
-              Concluir
+              {gotyCopy.finish}
             </Button>
           ) : (
             <Button
@@ -557,7 +521,7 @@ export function GotyGuessSheet({
               onClick={() => go(ordered[index + 1])}
               className="px-4"
             >
-              {chosenId || !open ? "Próxima" : "Pular"}
+              {chosenId || !open ? gotyCopy.nextCategory : gotyCopy.skipCategory}
               <ChevronRight aria-hidden />
             </Button>
           )}
@@ -595,16 +559,16 @@ function Ranking({
       }
       title={
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{entry.profile.name || "Membro"}</span>
-          {entry.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
+          <span className="truncate">{gotyPersonName(entry.profile)}</span>
+          {entry.user_id === userId && <span className="shrink-0 text-footnote text-label-3">{gotyCopy.you}</span>}
         </span>
       }
-      subtitle={scored ? entry.hitGoty && "Acertou o Jogo do Ano" : entry.confirmedAt && "Confirmado"}
+      subtitle={scored ? entry.hitGoty && gotyCopy.rankingHitMainCategory : entry.confirmedAt && gotyCopy.confirmed}
       trailing={
         <span className="tabular text-right">
           <span className="block text-headline text-label">{scored ? entry.correctCount : `${entry.votedCount}/${total}`}</span>
           <span className="block text-caption text-label-2">
-            {scored ? (entry.correctCount === 1 ? "acerto" : "acertos") : "palpites"}
+            {scored ? gotyCopy.correctCount(entry.correctCount) : gotyCopy.guessesUnit}
           </span>
         </span>
       }
@@ -612,28 +576,28 @@ function Ranking({
   );
   if (!leaderboard.length)
     return (
-      <ListSection title={scored ? "Ranking" : "Quem está palpitando"}>
-        <li className="px-4 py-3 text-subhead text-label-2">Ninguém deu palpites ainda.</li>
+      <ListSection title={scored ? gotyCopy.rankingTitle : gotyCopy.guessingTitle}>
+        <li className="px-4 py-3 text-subhead text-label-2">{gotyCopy.rankingEmpty}</li>
       </ListSection>
     );
   return (
     <div>
       <ListSection
-        title={scored ? "Ranking" : "Quem está palpitando"}
-        action={scored ? <span className="tabular text-footnote text-label-3">{announced}/{total} apuradas</span> : undefined}
+        title={scored ? gotyCopy.rankingTitle : gotyCopy.guessingTitle}
+        action={scored ? <span className="tabular text-footnote text-label-3">{gotyCopy.announcedFraction(announced, total)}</span> : undefined}
         footer={
           rest.length
             ? undefined
             : scored
-              ? "Toque em alguém para ver os palpites."
-              : "A pontuação começa quando os vencedores forem registrados. Toque em alguém para ver os palpites."
+              ? gotyCopy.rankingFooterScored
+              : gotyCopy.rankingFooterUnscored
         }
       >
         {head.map(row)}
       </ListSection>
       {rest.length > 0 && (
         <Disclosure
-          summary={<span className="text-subhead font-medium text-accent-text">Ver mais {rest.length}</span>}
+          summary={<span className="text-subhead font-medium text-accent-text">{gotyCopy.seeMore(rest.length)}</span>}
           triggerClassName="min-h-11 px-4"
           chevronClassName="text-accent-text"
           contentClassName="pt-1"
@@ -665,12 +629,12 @@ function InspectSheet({
     [person, state.bolaoVotes],
   );
   const ordered = useMemo(() => orderedCategories(state.categories), [state.categories]);
-  const name = person?.profile.name || "Membro";
+  const name = gotyPersonName(person?.profile);
   return (
     <Sheet
       open={Boolean(entry)}
       onOpenChange={(next) => !next && onClose()}
-      title={`Palpites de ${name}`}
+      title={gotyCopy.guessesOfPerson(name)}
     >
       {person && (
         <div className="space-y-4 pb-2 pt-1">
@@ -681,17 +645,17 @@ function InspectSheet({
               align="center"
               className="shrink-0 flex-nowrap"
               items={[
-                { value: `${person.votedCount}/${state.categories.length}`, label: "palpites" },
+                { value: `${person.votedCount}/${state.categories.length}`, label: gotyCopy.guessesUnit },
                 ...(person.announcedCount
-                  ? [{ value: String(person.correctCount), label: person.correctCount === 1 ? "acerto" : "acertos" }]
+                  ? [{ value: String(person.correctCount), label: gotyCopy.correctCount(person.correctCount) }]
                   : []),
               ]}
             />
           </div>
           <ListSection className="goty-categories">
             {ordered.map((category) => {
-              const pick = category.nominees.find((n) => n.id === picks.get(category.id)) ?? null;
-              const winner = category.nominees.find((n) => n.id === category.winner_nominee_id) ?? null;
+              const pick = gotyNomineeOf(category, picks.get(category.id));
+              const winner = gotyWinnerOf(category);
               return (
                 <ListRow
                   key={category.id}
@@ -705,11 +669,11 @@ function InspectSheet({
                   title={<span className="text-subhead text-label-2">{category.name_pt}</span>}
                   subtitle={
                     <>
-                      <span className={pick ? "text-label" : "text-label-3"}>{pick ? pick.title : "Sem palpite"}</span>
-                      {winner && winner.id !== pick?.id && <span className="text-label-3"> · Vencedor: {winner.title}</span>}
+                      <span className={pick ? "text-label" : "text-label-3"}>{pick ? pick.title : gotyCopy.noGuess}</span>
+                      {winner && winner.id !== pick?.id && <span className="text-label-3"> · {gotyCopy.winnerLine(winner.title)}</span>}
                     </>
                   }
-                  trailing={<VerdictMark value={verdict(category, pick?.id)} />}
+                  trailing={<VerdictMark value={gotyVerdict(category, pick?.id)} />}
                 />
               );
             })}
@@ -733,21 +697,18 @@ function Apuracao({
   onSetWinner: (categoryId: string, nomineeId: string | null) => void;
   onSyncCovers?: () => Promise<void>;
 }) {
-  const [deadline, setDeadline] = useState(() => localInput(state.event.voting_closes_at));
+  const [deadline, setDeadline] = useState(() => gotyDeadlineToInputValue(state.event.voting_closes_at));
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
-  const saved = localInput(state.event.voting_closes_at);
-  const needle = fold(search.trim());
-  const categories = orderedCategories(state.categories).filter(
-    (c) => !needle || [c.name, c.name_pt, ...c.nominees.map((n) => n.title)].some((text) => fold(text).includes(needle)),
-  );
+  const saved = gotyDeadlineToInputValue(state.event.voting_closes_at);
+  const categories = orderedCategories(state.categories).filter((category) => categoryMatchesSearch(category, search));
   return (
     <Disclosure
       className="card"
       summary={
         <span className="min-w-0">
-          <span className="block text-body text-label">Apuração</span>
-          <span className="block text-subhead text-label-2">Administradores</span>
+          <span className="block text-body text-label">{gotyCopy.adminTitle}</span>
+          <span className="block text-subhead text-label-2">{gotyCopy.adminSubtitle}</span>
         </span>
       }
       meta={<span className="tabular text-subhead text-label-2">{announced}/{state.categories.length}</span>}
@@ -755,25 +716,19 @@ function Apuracao({
       contentClassName="space-y-6 px-4 pb-4 pt-2"
     >
       <section className="space-y-2">
-        <h3 className="list-title">Bolão</h3>
+        <h3 className="list-title">{gotyCopy.adminBolao}</h3>
         <Segmented
-          label="Estado do Bolão"
+          label={gotyCopy.adminStatusLabel}
           value={state.event.status}
           onChange={(status) => onUpdateEvent({ status })}
           className="flex w-full"
-          options={[
-            { value: "open", label: "Aberto" },
-            { value: "locked", label: "Encerrado" },
-            { value: "results_published", label: "Apurado" },
-          ]}
+          options={GOTY_EVENT_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }))}
         />
-        <p className="text-footnote text-label-3">
-          Aberto aceita palpites até o prazo. Encerrado trava os palpites. Apurado mostra os resultados como finais.
-        </p>
+        <p className="text-footnote text-label-3">{gotyCopy.statusHelp}</p>
       </section>
 
       <section className="space-y-3">
-        <DateTimeField label="Prazo dos palpites" value={deadline} onChange={setDeadline} />
+        <DateTimeField label={gotyCopy.deadlineLabel} value={deadline} onChange={setDeadline} />
         <div className="flex flex-wrap gap-2">
           {state.event.voting_closes_at && (
             <Button
@@ -784,25 +739,28 @@ function Apuracao({
                 onUpdateEvent({ votingClosesAt: null });
               }}
             >
-              Sem prazo
+              {gotyCopy.noDeadline}
             </Button>
           )}
           <Button
             size="sm"
-            disabled={!deadline || deadline === saved}
-            onClick={() => onUpdateEvent({ votingClosesAt: new Date(deadline).toISOString() })}
+            disabled={!canSaveGotyDeadline(deadline, saved)}
+            onClick={() => {
+              const votingClosesAt = gotyDeadlineFromInputValue(deadline);
+              if (votingClosesAt) onUpdateEvent({ votingClosesAt });
+            }}
           >
-            Salvar prazo
+            {gotyCopy.saveDeadline}
           </Button>
         </div>
       </section>
 
-      <ListSection footer="Independente do Bolão: as escolhas pessoais podem continuar abertas depois da cerimônia.">
+      <ListSection footer={gotyCopy.personalOpenFooter}>
         <ListRow
-          title="Seu GOTY aceita escolhas"
+          title={gotyCopy.personalOpenLabel}
           trailing={
             <Switch
-              label="Seu GOTY aceita escolhas"
+              label={gotyCopy.personalOpenLabel}
               checked={state.event.personal_voting_open}
               onCheckedChange={(personalVotingOpen) => onUpdateEvent({ personalVotingOpen })}
             />
@@ -821,16 +779,16 @@ function Apuracao({
           }}
         >
           <RefreshCw aria-hidden />
-          Buscar capas no catálogo
+          {gotyCopy.syncCovers}
         </Button>
       )}
 
       <section className="space-y-2">
-        <h3 className="list-title">Vencedores oficiais</h3>
-        <SearchField value={search} onValueChange={setSearch} label="Buscar categoria" placeholder="Categoria" />
+        <h3 className="list-title">{gotyCopy.officialWinners}</h3>
+        <SearchField value={search} onValueChange={setSearch} label={gotyCopy.searchCategoryLabel} placeholder={gotyCopy.searchCategoryPlaceholder} />
         <ListSection>
           {categories.map((category) => {
-            const winner = category.nominees.find((n) => n.id === category.winner_nominee_id) ?? null;
+            const winner = gotyWinnerOf(category);
             return (
               <ListRow
                 key={category.id}
@@ -844,12 +802,12 @@ function Apuracao({
                 title={category.name_pt}
                 trailing={
                   <RowSelect
-                    label={`Vencedor de ${category.name_pt}`}
-                    placeholder="Definir"
+                    label={gotyCopy.winnerOf(category.name_pt)}
+                    placeholder={gotyCopy.setWinner}
                     value={category.winner_nominee_id || ""}
                     onValueChange={(value) => onSetWinner(category.id, value || null)}
                     options={[
-                      { value: "", label: "Não definido" },
+                      { value: "", label: gotyCopy.noWinner },
                       ...category.nominees.map((nominee) => ({ value: nominee.id, label: nominee.title })),
                     ]}
                   />

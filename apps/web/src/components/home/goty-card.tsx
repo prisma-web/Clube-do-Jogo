@@ -1,10 +1,10 @@
 "use client";
 
-import { GOTY_2026_DEFAULT_EVENT } from "@clube-do-jogo/domain";
+import { GOTY_2026_DEFAULT_EVENT, GOTY_PATH, gotyCopy } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { GotyClubCard } from "@/components/goty/goty-club-card";
-import { GOTY_PATH, useGotyEdition } from "@/components/goty/use-goty";
+import { useGotyEdition } from "@/components/goty/use-goty";
 import { buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -33,9 +33,9 @@ export function GotyCard() {
     <Link href={GOTY_PATH} className="card flex max-w-xl items-center gap-4 p-4 transition-colors hover:bg-fill-4">
       <span className="min-w-0 flex-1">
         <span className="block text-headline text-label">{GOTY_2026_DEFAULT_EVENT.title}</span>
-        <span className="block text-subhead text-label-2">Dê seus palpites para o The Game Awards</span>
+        <span className="block text-subhead text-label-2">{gotyCopy.cardInvite}</span>
       </span>
-      <span className={buttonClass({ size: "sm", className: "shrink-0 px-5" })}>Palpitar</span>
+      <span className={buttonClass({ size: "sm", className: "shrink-0 px-5" })}>{gotyCopy.cardGuess}</span>
     </Link>
   );
 }

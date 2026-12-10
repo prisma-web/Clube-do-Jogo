@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  BACKDROP_BASE_SCALE,
   COVER_CURVE,
+  backdropBackRect,
+  backdropCoverRect,
+  backdropLevel,
+  backdropWholeRect,
   backdropLeans,
   backdropPanelAt,
   backdropPanelFrame,
@@ -126,4 +131,42 @@ test('grips: each sits on its cut, the nearest one answers and follows the finge
   assert.equal(cutGripAt(band, { x: grip.x, y: band.height }, 24), null);
   const leans = [leanAfterDrag(band, band.leans[0], 20), band.leans[1]];
   assert.ok(Math.abs(cutGrip({ ...band, leans }, 0).x - grip.x - 20) < 1e-9);
+});
+
+test('the backdrop brightens dark covers and dims bright ones within limits, and waits at a middle level', () => {
+  assert.equal(backdropLevel(null), 0.9);
+  assert.equal(backdropLevel(undefined), 0.9);
+  near(backdropLevel({ luminance: 0.3 }), 1, 'balanced');
+  near(backdropLevel({ luminance: 0.01 }), 1.7, 'black');
+  near(backdropLevel({ luminance: 0.9 }), 0.6, 'white');
+});
+
+test('a cover fills its panel box and zooms around its focus', () => {
+  const box = { width: 200, height: 100 };
+  const image = { width: 300, height: 400 };
+  const plain = backdropCoverRect(box, image, { x: 0.5, y: 0, zoom: 1 / BACKDROP_BASE_SCALE });
+  near(plain.x, 0, 'x');
+  near(plain.y, 0, 'y');
+  near(plain.width, 200, 'width');
+  near(plain.height, 800 / 3, 'height');
+  const zoomed = backdropCoverRect(box, image, { x: 0, y: 1, zoom: 2 });
+  near(zoomed.x, 0, 'left edge stays at the focus');
+  near(zoomed.y + zoomed.height, 100, 'bottom edge stays at the focus');
+  near(zoomed.width, 200 * BACKDROP_BASE_SCALE * 2, 'width');
+});
+
+test('zoomed out, the blurred backing fills the box and the whole cover sits inside it at the focus', () => {
+  const box = { width: 200, height: 100 };
+  const image = { width: 300, height: 400 };
+  const back = backdropBackRect(box, image);
+  near(back.x + back.width / 2, 100, 'centred');
+  near(back.width, 200 * BACKDROP_BASE_SCALE, 'scaled');
+  const cut = 20;
+  const whole = backdropWholeRect(box, image, { x: 1, y: 0.5, zoom: 0.1 }, cut);
+  near(whole.height, 100, 'never smaller than the band height when that fits the slot');
+  near(whole.width, 75, 'keeps the ratio');
+  near(whole.x, 125, 'at the right edge');
+  near(whole.y, 0, 'centred vertically');
+  const wide = backdropWholeRect(box, { width: 400, height: 100 }, { x: 0.5, y: 0.5, zoom: 0.1 }, cut);
+  near(wide.width, 120, 'never wider than the slot');
 });

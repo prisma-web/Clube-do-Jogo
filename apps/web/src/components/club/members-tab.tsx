@@ -3,14 +3,14 @@ import { useMemo, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
-import { useClub, type Club } from "@/components/club-provider";
+import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import type { AvatarCrop } from "@/lib/types";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
+import { clubMemberRoleTags, progressRank } from "@clube-do-jogo/domain";
 import { progressMeta, ProgressSummary, useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -20,19 +20,11 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { demoClubMembers, manageClubMember, queryKeys, readClubMembers, type ClubMember, type ClubMemberAction } from "@clube-do-jogo/data";
 
-type Member = {
-  user_id: string;
-  role: Club["role"];
-  status: "active" | "banned";
-  name: string;
-  avatar_url: string | null;
-  avatar_crop: AvatarCrop | null;
-};
-type Action = "admin" | "member" | "transfer" | "removed" | "banned" | "unban" | "leave";
+type Member = ClubMember;
+type Action = ClubMemberAction;
 
-const roleLabel: Record<Club["role"], string | null> = { owner: "Dono", admin: "Admin", member: null };
-const progressOrder = { finished: 0, started: 1, not_started: 2 } as const;
 
 function ProgressLine({ row }: { row: ClassProgressRow }) {
   const meta = progressMeta[row.status];
@@ -102,47 +94,10 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   const manager = club?.role === "owner" || club?.role === "admin";
   const [pending, setPending] = useState<{ member: Member; action: Action } | null>(null);
   const query = useStaleQuery<Member[]>(
-    `club-members:${manager}`,
+    queryKeys.clubMembersByRole(manager),
     async () => {
-      if (isDemo) {
-        const { demoProfiles } = await import("@/lib/demo-data");
-        return demoProfiles.map((profile) => ({
-          user_id: profile.id,
-          role: profile.id === user?.id ? ("owner" as const) : ("member" as const),
-          status: "active" as const,
-          name: profile.name || "Membro",
-          avatar_url: profile.avatar_url,
-          avatar_crop: profile.avatar_crop ?? null,
-        }));
-      }
-      const db = createClient();
-      const { data, error } = await db
-        .from("club_memberships")
-        .select("user_id,role,status")
-        .eq("club_id", clubId!)
-        .in("status", manager ? ["active", "banned"] : ["active"]);
-      if (error) throw error;
-      const { data: profiles } = await db
-        .from("profiles")
-        .select("id,name,avatar_url,avatar_crop")
-        .in(
-          "id",
-          (data || []).map((m) => m.user_id),
-        );
-      const order: Record<string, number> = { owner: 0, admin: 1, member: 2 };
-      return (data || [])
-        .map((m) => {
-          const profile = profiles?.find((p) => p.id === m.user_id);
-          return {
-            user_id: m.user_id as string,
-            role: m.role as Club["role"],
-            status: m.status as Member["status"],
-            name: profile?.name || "Membro",
-            avatar_url: profile?.avatar_url ?? null,
-            avatar_crop: (profile?.avatar_crop ?? null) as AvatarCrop | null,
-          };
-        })
-        .sort((a, b) => order[a.role] - order[b.role] || a.name.localeCompare(b.name, "pt-BR"));
+      if (isDemo) return demoClubMembers(user?.id);
+      return readClubMembers(createClient(), clubId!, manager);
     },
     Boolean(clubId),
   );
@@ -153,18 +108,17 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   );
   if (!club) return null;
   const people = query.data || [];
-  const standing = (member: Member) => progressOrder[progressByMember.get(member.user_id)?.status ?? "not_started"];
+  const standing = (member: Member) => progressRank(progressByMember.get(member.user_id)?.status ?? "not_started");
   const members = people
     .filter((person) => person.status === "active")
     .sort((left, right) => standing(left) - standing(right));
   const banned = people.filter((person) => person.status === "banned");
 
   async function act(member: Member, action: Action, announce = true) {
-    const { error } = await createClient().rpc("manage_club_member", {
-      target_club: clubId!,
-      target_user: member.user_id,
-      action,
-    });
+    const error = await manageClubMember(createClient(), clubId!, member.user_id, action).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
     if (error) {
       showError(new Error("Não foi possível concluir esta ação."));
       return;
@@ -266,8 +220,8 @@ export function MembersTab({ gameId }: { gameId?: string }) {
                           </span>
                           {row && <ProgressLine row={row} />}
                         </span>
-                        {roleLabel[member.role] && (
-                          <span className="shrink-0 text-subhead text-label-2">{roleLabel[member.role]}</span>
+                        {clubMemberRoleTags[member.role] && (
+                          <span className="shrink-0 text-subhead text-label-2">{clubMemberRoleTags[member.role]}</span>
                         )}
                       </Link>
                       {(canPromote || canRemove) && (

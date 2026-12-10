@@ -4,7 +4,8 @@ import Link from "@/components/app-link";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
+import { profileLabels } from "@clube-do-jogo/domain";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +60,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   if (!count) return null;
   if (count > FAN_MAX)
     return (
-      <section aria-label="Jogos favoritos">
+      <section aria-label={profileLabels.favorites}>
         <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1", handWidth)} fade={28}>
           <ul className="mx-auto flex w-max px-4">
             {games.map((game) => (
@@ -77,7 +78,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
       </section>
     );
   return (
-    <section aria-label="Jogos favoritos">
+    <section aria-label={profileLabels.favorites}>
       <ul className={cn(row, cardWidth[count])}>
         {games.map((game, index) => (
           <li key={game.id} className={card} style={fan(index, count)}>
@@ -91,7 +92,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
 
 export function FavoritesShowcaseSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Carregando favoritos" className={cn(row, cardWidth[3])}>
+    <div aria-busy="true" aria-label={profileLabels.loadingFavorites} className={cn(row, cardWidth[3])}>
       {Array.from({ length: 3 }).map((_, index) => (
         <div key={index} className={card} style={fan(index, 3)}>
           <Skeleton className={cn("aspect-[3/4] w-full", coverRadius)} />

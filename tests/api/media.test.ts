@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { catalogMediaPublicUrl, mediaConfig, mediaOrigins, mediaUrl } from '../../apps/web/src/lib/media-config';
-import { AVATAR_IMAGE, CLUB_PICTURE_IMAGE, checkMediaImage, probeImage } from '../../apps/web/src/lib/media-image';
+import { AVATAR_IMAGE, CLUB_PICTURE_IMAGE, checkMediaImage, probeImage } from '../../packages/domain/src/media-image';
 import { createMediaS3Client, validMediaKey } from '../../apps/web/src/lib/media-s3';
 
 const env = {

@@ -15,10 +15,30 @@ produto em [product-direction.md](product-direction.md) §1, §2 e §7. Código:
 - **Cor nunca é o único sinal**: estados e permissões têm texto. Nada de cores literais em código novo; use
   tokens.
 
-## Tokens (`styles/tokens.css`)
+## Tokens (fonte: `packages/domain/src/theme-tokens.ts`)
 
-Cada tema define só as sementes; o resto deriva por `color-mix`. Cores de sistema usam `light-dark()` e
-seguem o `color-scheme` do tema.
+Os seis temas são dados, numa fonte só para a web e o app: `packages/domain/src/theme-tokens.ts`. Cada tema
+define as sementes e o que muda; o resto deriva pelas regras de `scripts/themes/tokens.mjs` (rótulos e fills por
+`color-mix` da tinta, `accent-soft`, `bubble-mine`, vidro, estrela). Cores de sistema usam `light-dark()` e seguem
+o `color-scheme` do tema. `npm run themes:generate` escreve:
+
+- `apps/web/src/styles/themes.generated.css`: o `@theme inline` das cores e raios, o `:root` padrão, um bloco
+  `:root[data-theme='<id>']` por tema e as regras de componente só dos temas que mudam aquele componente;
+- `apps/mobile/src/theme/themes.generated.css`: um `@variant <id>` do Uniwind por tema, mais `light` (o
+  primeiro tema claro, Retro Tech) e `dark` (Clube Neon), que o Uniwind sempre registra e exige com as mesmas
+  variáveis. Toda cor vem resolvida, com os mesmos nomes `--color-*` da web; `--color-surface-card` e
+  `--color-button-fill` são a cor de base dessas superfícies, e `--button-fill` é o degradê linear do corpo do
+  botão (`none` quando não há), que `useGradient` reembrulha;
+- `apps/mobile/src/theme/theme-shapes.generated.ts`: o que não é cor (raios, fontes, sombras, padrão de
+  fundo, cena, cores por seção), a lista de arquivos de fonte e `paints`: cada valor com degradê (superfícies,
+  botões, medalhas, indicador de aba) como dados — cor de base e camadas `linear`/`radial` com ângulo ou forma,
+  tamanho e centro, paradas de cor e posição — para o app desenhar com `react-native-svg` o que o Uniwind
+  descarta (radial, repetido, várias camadas);
+- `apps/mobile/src/theme/theme-ids.generated.json`: os ids, para o `extraThemes` do Metro.
+
+Nunca edite um `*.generated.*`: mude a fonte e rode o gerador. `npm run test:domain` (e o CI) falha se a saída
+estiver velha (`npm run themes:check`). `styles/tokens.css` guarda só o que não é de tema: tipo, curvas e
+medidas do shell.
 
 | Grupo | Tokens CSS | Utilitários Tailwind |
 |---|---|---|
@@ -30,7 +50,7 @@ seguem o `color-scheme` do tema.
 | Acento | `--accent`, `--accent-fg` (texto sobre acento), `--accent-text` (acento legível sobre cartão), `--accent-soft` (18%), `--accent-solid` (fundo de controle preenchido, AA com `--accent-fg`), `--accent-hover` | `bg-accent`, `bg-accent-solid`, `text-accent-text`, `bg-accent-soft`, … |
 | Vidro | `--glass-bg`, `--glass-bg-strong`, `--glass-edge`, `--glass-highlight`, `--glass-shadow(-lg)`, `--glass-blur`, `--scrim` | `.glass`, `.glass-strong` |
 | Tipo | `large-title` 32 · `title1` 26 · `title2` 21 · `title3` 18 · `headline` 16 semibold · `body` 16 · `callout` 15 · `subhead` 14 · `footnote` 13 · `caption` 12 · `caption2` 11 | `text-title1`, `text-subhead`, …; `font-display` |
-| Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` | `font-sans`, `font-display` |
+| Fontes | `--font-body`, `--theme-font-display`, `--display-tracking` (chaves de família em `themeFontFamilies`: Geist, Geist Mono, Nunito, Fredoka, Gelasio, Domitian) | `font-sans`, `font-display` |
 | Raios | `--r-control`, `--r-card`, `--r-sheet` (por tema; os nomes padrão do Tailwind ficam intactos) | `rounded-control`, `rounded-card`, `rounded-sheet` |
 | Forma dos controles | `--r-button` (botões, chips, segmented, switch, tab bar) e `--r-field` (campos; igual a `--r-button`). Cápsula por padrão; Deluxe 8 px, Retro Tech 2 px. Peça interna = raio externo − espaçamento; texto de várias linhas usa `min(var(--r-field), 1.25rem)` | `rounded-button`, `rounded-field` |
 | Curvas | `--ease-out-expo` (abrir, indicador), `--ease-out-soft` (fechar), `--ease-sheet` (folhas, push) | `ease-smooth` |
@@ -52,32 +72,47 @@ imagem, texto sobre foto):
 | Texto branco sobre foto ou arte | 4,5:1 | véu preto de 55% ou mais atrás do texto |
 | Botão desativado | 3:1 | a variante cinza, nunca o acento apagado |
 
-Conferir: `tests/api/theme-contrast.test.ts` mede os tokens de cada tema (`npm run test:api`), e
+Conferir: `tests/api/theme-contrast.test.ts` mede os tokens de cada tema lidos da fonte, valendo para a web e o
+app (`npm run test:api`), e
 `scripts/themes/contrast-audit.mts` mede as telas abertas ([themes-performance.md](themes-performance.md)).
 
-Temas de papel claro sobem `--label-2`/`--label-3` no próprio bloco de sementes; um tema
+Temas de papel claro sobem `--label-2`/`--label-3` nas cores do próprio tema (um número é a porcentagem da
+regra; uma cor substitui a regra); um tema
 cujo acento não segura 4,5:1 com `--accent-fg` aprofunda só `--accent-solid` (Ilha Pacífica). Um
 tema escuro de fundo muito saturado também pode subir rótulos, fills e separador (Bosque Luminoso: campos,
 chips e trilhos sumiam no azul-marinho). Vermelho em texto
 usa `tone-negative tone-text`, nunca `text-sys-red` sobre papel claro; branco sobre vermelho usa
 `bg-sys-red-solid`.
 
-## Temas (`styles/themes/<id>.css`)
+## Temas (`packages/domain/src/theme-tokens.ts`)
 
 Ids e o modelo de disponibilidade (`public` / `reward`) não mudam: estão no banco
 (`packages/domain/src/themes.ts`, onde `background` = `--bg`, usado no boot e no `theme-color`).
-Cada arquivo tem: (1) bloco de sementes (inclui os ajustes de contraste), (2) variáveis de material, (3) efeitos próprios.
+Cada tema em `themeTokens` tem: `fonts` (chaves de família), `colors` (sementes, ajustes de contraste e cores
+derivadas que ele sobrescreve), `radii`, `surfaces` (botão, medalhas, cartão, vidro, sombra e ambiente),
+`components` (tokens que componentes leem: título de lista, painel, logo, topo, tab bar, indicador da aba, caixa
+dos controles, foco, botões listrados, estrela, folha), `palette` (cores próprias que os outros tokens citam),
+`pattern`, `sections` (Ilha Pacífica: cor de cada seção) e `scene`. Um componente que muda por tema lê um token
+(`--list-title-color`, `--panel-fill`, `--tab-indicator`…); a regra do gerador (`hooks` em
+`scripts/themes/generate.mjs`) diz qual propriedade de qual seletor lê cada token, e só sai para o tema que o
+define. O que é só da web (cenas animadas, imagens de fundo, quadros-chave, o recorte do topo da Ilha) fica em
+`styles/themes/<id>.css` e lê tokens.
+
+Fontes iguais nos dois apps: Georgia virou Gelasio (métricas da Georgia) no Deluxe, e Palatino virou Domitian
+(Palatino aberto, derivado do URW Palladio) no Bosque Luminoso, na web também, porque Android não tem nenhuma das
+duas. Os TTF de todas as famílias, com licença, ficam em `apps/mobile/assets/fonts/` (todas SIL OFL 1.1;
+Domitian é OFL/AGPL/LPPL à escolha, usado como OFL); a web carrega Domitian de `apps/web/src/fonts/`.
 
 | Tema | Esquema | Identidade |
 |---|---|---|
 | Clube Neon (`original`, padrão) | escuro | preto profundo, verde-limão de sinal chapado (a cor da marca), grade neutra sutil, vidro limpo. Sementes em `:root`. |
-| Deluxe | escuro | preto de colecionador, ouro, serifa Georgia nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
+| Deluxe | escuro | preto de colecionador, ouro, serifa Gelasio (desenho da Georgia) nos títulos, raios contidos, treliça art déco contínua (losangos com estrela) no fundo. |
 | Retro Tech | claro | papel técnico, Geist Mono, raios de 2 px, sombras duras, caixa alta no conteúdo. |
 | Ilha Pacífica | claro | vida tranquila numa ilha: fundo verde claro com ondas abstratas, gavetas creme, cadernetas creme com "degrau" chapado embaixo (sem vidro nem brilho), tinta marrom, verde-água e sol, Fredoka nos títulos, títulos e aba ativa na cor de cada seção, tab bar e sidebar como placas creme com bolha de sol na aba ativa. Original: nenhum nome, logo, personagem ou asset de franquia. |
-| Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Palatino. |
+| Bosque Luminoso | escuro | noite azul, floresta pintada, vaga-lumes, luz ciano, títulos em Domitian (Palatino). |
 | Fogueira Cósmica | escuro | observatório de campo: fogueira laranja contra o cosmos, ciano de sinal, Nunito nos títulos, cenas animadas (`cosmic-*`). Ver [theme-cosmic-campfire.md](theme-cosmic-campfire.md). |
 
-Tema novo = um bloco de sementes; efeitos são opcionais.
+Tema novo = uma entrada em `themeTokens` (e o id em `themes.ts`) e `npm run themes:generate`; efeitos são opcionais.
 
 **Efeitos que não pesam** (temas animados, sobretudo no PWA): animar só `transform` e `opacity` de poucas camadas
 pequenas, com quadros-chave de valores fixos (`var()` nos quadros tira a animação do compositor); nada de
@@ -139,9 +174,8 @@ Android), é um **ciano elétrico**, `#18e0ff`, usado chapado: HUD de jogo, flip
 - Tokens: `--accent` `#18e0ff`; `--accent-fg` `#0a0a0e` (12,4:1); `--accent-text` `#18e0ff` no escuro
   (10–11:1 nos fundos) e `#006b85` em fundo claro (6,1:1 sobre branco), via `light-dark()`; `--accent-solid` =
   o próprio acento; `--accent-soft` 18%. Não existe `--accent-2`: a marca tem uma cor só.
-- App Expo: os slots `violet300…600` do `original` em `apps/mobile/src/theme/palette.ts` guardam a escala do
-  ciano (os nomes ficaram por histórico) e `primaryOn` é escuro; conteúdo sobre o acento usa `primaryOn`,
-  nunca `white`. "Comecei" (`sky400`) é azul, pelo mesmo motivo da web.
+- App Expo: lê os mesmos tokens, gerados em `apps/mobile/src/theme/themes.generated.css`; conteúdo sobre o
+  acento usa `accent-fg`, nunca branco.
 
 ### Degradês
 
@@ -553,7 +587,7 @@ padrão, preferência de movimento reduzido).
 ## Movimento
 
 Tudo que responde a um toque usa curva de saída rápida, sem passar do ponto: tokens em `styles/tokens.css`,
-`motionTokens` em `lib/motion.ts` e, no app, `apps/mobile/src/lib/motion.ts`. Mola só para continuar o movimento
+`motionTokens` em `lib/motion.ts` e, no app, as curvas de `apps/mobile/src/theme/motion.ts`. Mola só para continuar o movimento
 de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem quique.
 
 | Cenário | Comportamento |

@@ -5,13 +5,14 @@ export interface VoteLedgerEntry {
   readonly inFlight: number;
   readonly pending: VoteChoice | null;
   readonly saved: VoteChoice | null;
+  readonly savedAt: number;
 }
 
 export type VoteLedger = ReadonlyMap<string, VoteLedgerEntry>;
 
 export const emptyVoteLedger: VoteLedger = new Map();
 
-const idle: VoteLedgerEntry = { inFlight: 0, pending: null, saved: null };
+const idle: VoteLedgerEntry = { inFlight: 0, pending: null, saved: null, savedAt: 0 };
 
 function withEntry(ledger: VoteLedger, gameId: string, entry: VoteLedgerEntry): VoteLedger {
   const next = new Map(ledger);
@@ -30,15 +31,25 @@ export function voteStarted(ledger: VoteLedger, gameId: string, choice: VoteChoi
   return withEntry(ledger, gameId, { ...entry, inFlight: entry.inFlight + 1, pending: choice });
 }
 
-export function voteSaved(ledger: VoteLedger, gameId: string, choice: VoteChoice | null): VoteLedger {
+export function voteSaved(ledger: VoteLedger, gameId: string, choice: VoteChoice | null, savedAt = 0): VoteLedger {
   const entry = ledger.get(gameId) ?? idle;
-  return withEntry(ledger, gameId, { ...settled(entry), saved: choice });
+  return withEntry(ledger, gameId, { ...settled(entry), saved: choice, savedAt });
 }
 
 export function voteFailed(ledger: VoteLedger, gameId: string): VoteLedger {
   const entry = ledger.get(gameId);
   if (!entry) return ledger;
   return withEntry(ledger, gameId, { ...entry, ...settled(entry) });
+}
+
+export function voteLedgerCovered(ledger: VoteLedger, fetchedAt: number): VoteLedger {
+  let next: Map<string, VoteLedgerEntry> | null = null;
+  for (const [gameId, entry] of ledger) {
+    if (entry.inFlight > 0 || entry.savedAt > fetchedAt) continue;
+    next ??= new Map(ledger);
+    next.delete(gameId);
+  }
+  return next ?? ledger;
 }
 
 export function voteLedgerExcludes(ledger: VoteLedger, gameId: string): boolean {
@@ -81,17 +92,34 @@ export function wouldPlayUsed(
 
 export function createVoteLedgerStore() {
   const ledgers = new Map<string, VoteLedger>();
+  const covered = new Map<string, number>();
   const listeners = new Set<() => void>();
+  let clock = 0;
+  const update = (ballot: string, change: (ledger: VoteLedger) => VoteLedger) => {
+    const current = ledgers.get(ballot) ?? emptyVoteLedger;
+    const next = change(current);
+    if (next === current) return;
+    ledgers.set(ballot, next);
+    listeners.forEach(listener => listener());
+  };
   return {
     get(ballot: string): VoteLedger {
       return ledgers.get(ballot) ?? emptyVoteLedger;
     },
-    update(ballot: string, change: (ledger: VoteLedger) => VoteLedger) {
-      const current = ledgers.get(ballot) ?? emptyVoteLedger;
-      const next = change(current);
-      if (next === current) return;
-      ledgers.set(ballot, next);
-      listeners.forEach(listener => listener());
+    update,
+    stamp(): number {
+      clock += 1;
+      return clock;
+    },
+    async fetched<T>(ballot: string, load: () => PromiseLike<T>): Promise<T> {
+      const startedAt = clock;
+      const data = await load();
+      covered.set(ballot, Math.max(covered.get(ballot) ?? 0, startedAt));
+      return data;
+    },
+    settle(ballot: string) {
+      const fetchedAt = covered.get(ballot);
+      if (fetchedAt !== undefined) update(ballot, ledger => voteLedgerCovered(ledger, fetchedAt));
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -100,4 +128,28 @@ export function createVoteLedgerStore() {
       };
     },
   };
+}
+
+export type VoteLedgerStore = ReturnType<typeof createVoteLedgerStore>;
+
+export function voteBallot(clubId: string | null | undefined, userId: string | null | undefined, voteMonth: string): string {
+  return `${clubId ?? 'none'}:${userId ?? 'anonymous'}:${voteMonth}`;
+}
+
+export async function trackVote<T extends { error: unknown }>(
+  store: VoteLedgerStore,
+  ballot: string,
+  gameId: string,
+  choice: VoteChoice | null,
+  save: () => PromiseLike<T>,
+): Promise<T> {
+  store.update(ballot, ledger => voteStarted(ledger, gameId, choice));
+  try {
+    const result = await save();
+    store.update(ballot, ledger => (result.error ? voteFailed(ledger, gameId) : voteSaved(ledger, gameId, choice, store.stamp())));
+    return result;
+  } catch (error) {
+    store.update(ballot, ledger => voteFailed(ledger, gameId));
+    throw error;
+  }
 }

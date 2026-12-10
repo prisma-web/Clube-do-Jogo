@@ -1,6 +1,7 @@
 "use client";
 
 import { Lock } from "lucide-react";
+import { customGameLabels } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-provider";
 import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ export function CustomGameBadge({
   const { clubs } = useClub();
   if (!game?.custom_club_id) return null;
   const club = clubs.find((item) => item.id === game.custom_club_id);
-  const label = club && !compact ? `Personalizado · ${club.name}` : "Personalizado";
+  const label = customGameLabels.badge(compact ? null : club?.name);
   return (
     <span
       title={club ? `Jogo adicionado pelo ${club.name}. Só membros do clube veem.` : "Jogo personalizado de um clube."}

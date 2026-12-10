@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cycleNextStep, cycleTiming, dayDistance, groupProgress, progressGroupLabel, progressSummary, projectedProgress } from './club-view';
+import { formatMonth, formatShortDate } from './dates';
+import {
+  formatCycle,
+  canContinueUndoChain,
+  CLUB_PROGRESS_EMPTY,
+  clubProgressAccessibleLabel,
+  cycleNextStep,
+  cycleTiming,
+  dayDistance,
+  groupProgress,
+  isRedoExpired,
+  progressCountItems,
+  progressCounts,
+  progressGroupLabel,
+  progressRank,
+  progressSummary,
+  projectedProgress,
+  withProjectedProgress,
+} from './club-view';
 
 const now = new Date(2026, 10, 24, 15);
 const at = (day: number, month = 10) => new Date(2026, month, day, 3).toISOString();
@@ -44,4 +62,55 @@ test('members group by state with natural counts', () => {
   assert.equal(progressGroupLabel('not_started', 1), '1 não começou');
   assert.equal(progressSummary(rows), '1 finalizou · 2 jogando');
   assert.equal(progressSummary([]), '');
+});
+
+const classRows = [
+  { user_id: 'ana', status: 'finished' as const, profile: { name: 'Ana' } },
+  { user_id: 'bia', status: 'started' as const, profile: { name: null } },
+  { user_id: 'caio', status: 'not_started' as const, profile: { name: 'Caio' } },
+  { user_id: 'duda', status: 'started' as const, profile: { name: 'Duda' } },
+];
+
+test('club progress counts, its empty line and the screen-reader summary', () => {
+  assert.deepEqual(progressCounts(classRows), { finished: 1, playing: 2 });
+  assert.deepEqual(progressCounts([]), { finished: 0, playing: 0 });
+  assert.equal(progressCountItems(0, 0), null);
+  assert.equal(CLUB_PROGRESS_EMPTY, 'Ninguém começou ainda');
+  assert.deepEqual(progressCountItems(1, 0), [{ value: 1, label: 'finalizou' }, { value: 0, label: 'jogando' }]);
+  assert.deepEqual(progressCountItems(2, 3), [{ value: 2, label: 'finalizaram' }, { value: 3, label: 'jogando' }]);
+  assert.equal(clubProgressAccessibleLabel(classRows.slice(0, 3)), 'Progresso do clube: Ana, finalizou; Membro, jogando; Caio, não começou');
+});
+
+test('members sort finished, then playing, then not started', () => {
+  assert.deepEqual(['not_started', 'finished', 'started'].map(status => progressRank(status as 'not_started' | 'finished' | 'started')), [2, 0, 1]);
+  assert.deepEqual([...classRows].sort((a, b) => progressRank(a.status) - progressRank(b.status)).map(row => row.user_id), ['ana', 'bia', 'duda', 'caio']);
+});
+
+test('the member sees their own diary status in the club progress before the server catches up', () => {
+  assert.deepEqual(withProjectedProgress(classRows, 'caio', 'started').map(row => row.status), ['finished', 'started', 'started', 'started']);
+  assert.deepEqual(withProjectedProgress(classRows, 'caio', null), classRows);
+  assert.deepEqual(withProjectedProgress(classRows, null, 'finished'), classRows);
+  assert.equal(classRows[2].status, 'not_started', 'the rows given are not changed');
+});
+
+test('an undone decision can keep going back while an older undo exists, and redo has a deadline', () => {
+  assert.equal(canContinueUndoChain({ previousUndoEventId: 'event-1' }), true);
+  assert.equal(canContinueUndoChain({ previousUndoEventId: '' }), false);
+  assert.equal(canContinueUndoChain({}), false);
+  assert.equal(canContinueUndoChain(null), false);
+  const deadline = '2026-12-10T12:05:00.000Z';
+  assert.equal(isRedoExpired(deadline, Date.parse('2026-12-10T12:04:59.999Z')), false);
+  assert.equal(isRedoExpired(deadline, Date.parse(deadline)), true);
+  assert.equal(isRedoExpired(undefined, 0), true);
+  assert.equal(isRedoExpired('not a date', 0), true);
+});
+
+test('rótulo do ciclo: número na ordem dos meses e dia de início; sem id, o mês', () => {
+  const cycles = [
+    { id: 'c2', month: '2026-11', game_id: 'g2', status: 'closed' as const, started_at: '2026-11-03T12:00:00Z' },
+    { id: 'c1', month: '2026-10', game_id: 'g1', status: 'closed' as const, started_at: null },
+  ];
+  assert.equal(formatCycle(cycles, '2026-10'), 'Ciclo 1');
+  assert.equal(formatCycle(cycles, '2026-11'), `Ciclo 2 · ${formatShortDate('2026-11-03T12:00:00Z')}`);
+  assert.equal(formatCycle(cycles, '2026-12'), formatMonth('2026-12'));
 });

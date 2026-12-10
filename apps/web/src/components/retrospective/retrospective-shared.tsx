@@ -1,79 +1,17 @@
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import {
-  computeRetrospectiveClubComparison,
-  computeRetrospectiveMemberComparison,
-  formatMonth,
   gameCoverUrl,
-  parseRetrospectiveCompareParam,
-  formatAverageRating,
+  retrospectiveMemberName,
+  retrospectiveShortMonth,
   type Profile,
-  type ProgressStatus,
-  type RatingScale,
-  type RetrospectiveClubComparison,
-  type RetrospectiveMemberComparison,
-  type RetrospectivePersonalSummary,
-  type RetrospectiveStage,
-  type RetrospectiveYearData,
+  type RetrospectiveStageTone,
 } from '@clube-do-jogo/domain';
 import { GameInfoLink } from '@/components/game/game-info-link';
 import { Avatar } from '@/components/ui/avatar';
 import { CoverLink } from '@/components/ui/poster';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
-
-export type RetrospectiveView = 'club' | 'personal' | 'card';
-
-export type StageTone = 'finished' | 'started' | 'skipped';
-
-export function formatSignedRating(delta: number, scale: RatingScale): string {
-  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
-  return `${sign}${formatAverageRating(Math.abs(delta), scale)}`;
-}
-
-export function formatCount(value: number): string {
-  return value.toLocaleString('pt-BR');
-}
-
-export function formatDecimal(value: number): string {
-  return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-}
-
-export function shortMonthLabel(month: string): string {
-  return formatMonth(month, { includeYear: false });
-}
-
-export const CLUB_COMPARE_PARAM = 'clube';
-
-export type ResolvedComparison =
-  | { kind: 'none' }
-  | { kind: 'club'; club: RetrospectiveClubComparison }
-  | { kind: 'member'; member: RetrospectivePersonalSummary; result: RetrospectiveMemberComparison };
-
-const NO_COMPARISON: ResolvedComparison = { kind: 'none' };
-
-export function resolveComparison(data: RetrospectiveYearData, personal: RetrospectivePersonalSummary | null, param: string | null): ResolvedComparison {
-  if (!personal) return NO_COMPARISON;
-  const target = parseRetrospectiveCompareParam(param, personal.profile.id);
-  if (target.kind === 'club') return { kind: 'club', club: computeRetrospectiveClubComparison(data, personal) };
-  const member = target.kind === 'member' ? data.personalByUserId[target.memberId] : undefined;
-  if (member) return { kind: 'member', member, result: computeRetrospectiveMemberComparison(personal, member) };
-  return NO_COMPARISON;
-}
-
-export function comparisonMember(comparison: ResolvedComparison): RetrospectivePersonalSummary | null {
-  return comparison.kind === 'member' ? comparison.member : null;
-}
-
-export function originLabel(stage: RetrospectiveStage): string {
-  return `Início · ${stage.shortMonth.toLowerCase()}/${stage.month.slice(0, 4)}`;
-}
-
-export function stageTone(status: ProgressStatus): StageTone {
-  if (status === 'finished') return 'finished';
-  if (status === 'started') return 'started';
-  return 'skipped';
-}
 
 export function CoverImage({ src, alt, gameId, hiddenLink, className }: { src: string; alt: string; gameId?: string; hiddenLink?: boolean; className?: string }) {
   const image = <img src={src} alt={gameId ? '' : alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
@@ -85,13 +23,13 @@ export function CoverImage({ src, alt, gameId, hiddenLink, className }: { src: s
   );
 }
 
-const toneRingClass: Record<StageTone, string> = {
+const toneRingClass: Record<RetrospectiveStageTone, string> = {
   finished: 'text-sys-green',
   started: 'text-sys-orange',
   skipped: 'text-label-3',
 };
 
-export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: number; tone: StageTone; size: number; strokeWidth?: number }) {
+export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: number; tone: RetrospectiveStageTone; size: number; strokeWidth?: number }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(1, ratio));
@@ -119,19 +57,15 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-3 text-headline text-label">{children}</h3>;
 }
 
-export function memberName(profile: Profile): string {
-  return profile.name || 'Membro';
-}
-
 export function MemberPicker({ members, selectedId, onSelect, label }: { members: Profile[]; selectedId: string | null; onSelect: (id: string) => void; label: string }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {members.map(member => {
         const selected = member.id === selectedId;
         return (
-          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={memberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-button py-1 pl-1.5 pr-3.5 text-subhead transition-colors', selected ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label')}>
+          <button key={member.id} type="button" role="radio" aria-checked={selected} onClick={() => onSelect(member.id)} title={retrospectiveMemberName(member)} className={cn('inline-flex min-h-11 items-center gap-2 rounded-button py-1 pl-1.5 pr-3.5 text-subhead transition-colors', selected ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-fill-3 text-label-2 hover:bg-fill-2 hover:text-label')}>
             <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} className="size-8 text-[10px]" />
-            <span className="max-w-24 truncate">{memberName(member)}</span>
+            <span className="max-w-24 truncate">{retrospectiveMemberName(member)}</span>
           </button>
         );
       })}
@@ -155,7 +89,7 @@ export function GameRowButton({ month, gameId, title, coverUrl, onClick, childre
       <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-fill-4">
         <span className="block h-12 w-9 shrink-0 overflow-hidden rounded-md bg-fill-3"><CoverImage src={gameCoverUrl(coverUrl)} alt="" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-footnote text-label-2">{shortMonthLabel(month)}</span>
+          <span className="block truncate text-footnote text-label-2">{retrospectiveShortMonth(month)}</span>
           <span className="block truncate text-body text-label">{title}</span>
         </span>
         {children}

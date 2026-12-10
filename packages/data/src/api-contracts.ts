@@ -6,6 +6,7 @@ import type {
   Game,
   GameMugshot,
   GotySearchGameResult,
+  PremiumOffer,
   ProductUpdate,
   ProductUpdateHistory,
 } from '@clube-do-jogo/domain';
@@ -54,10 +55,14 @@ export interface GameMugshotsResponse {
 
 export interface GotyResolveCoversRequest {
   limit?: number;
+  offset?: number;
+  editionYear?: number;
 }
 
 export interface GotyResolveCoversResponse {
   updated: number;
+  unmatched: number;
+  next: number;
   remaining: number;
 }
 
@@ -69,7 +74,7 @@ export interface GotySearchGamesRequestQuery {
 
 export interface GotySearchGamesResponse {
   items: GotySearchGameResult[];
-  source: 'igdb' | 'cache' | 'curated';
+  source: 'catalog' | 'curated';
   only2026: boolean;
 }
 
@@ -178,6 +183,31 @@ export interface ProductUpdateResponse {
   update: ProductUpdate | null;
 }
 
+export interface BillingProductsResponse {
+  enabled: boolean;
+  themes: { priceCents: number; currency: string };
+  premium: PremiumOffer[];
+}
+
+export interface BillingCheckoutRequest {
+  clubId: string;
+  product: 'premium';
+  months: number;
+  requestId: string;
+}
+
+export interface BillingCheckoutResponse {
+  url: string;
+}
+
+export interface MediaPictureResponse {
+  url: string;
+}
+
+export interface ClubPictureResponse extends MediaPictureResponse {
+  updatedAt: string;
+}
+
 interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
   query: Query;
   body: Body;
@@ -185,7 +215,30 @@ interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
   errorStatus: ErrorStatus;
 }
 
+export type AccountExportResponse = Record<string, unknown>;
+
+export type CatalogRequestState = 'queued' | 'researching' | 'reviewing' | 'manual_review' | 'published' | (string & {});
+
+export interface CatalogPendingGame {
+  id: string;
+  title: string;
+  state: CatalogRequestState;
+}
+
+export interface CatalogPendingQuery {
+  q: string;
+}
+
+export interface CatalogRequestBody {
+  id: string;
+}
+
+export interface CatalogRequestResponse {
+  state: CatalogRequestState;
+}
+
 export interface ApiContracts {
+  accountExport: RouteTypes<never, never, AccountExportResponse, 401 | 413 | 503>;
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
   searchGames: RouteTypes<SearchGamesRequestQuery, never, Game[], 400 | 401 | 500>;
   searchAll: RouteTypes<SearchGamesRequestQuery, never, ExploreSearch, 400 | 503>;
@@ -193,8 +246,10 @@ export interface ApiContracts {
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
-  gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500>;
-  gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500>;
+  mediaAvatar: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, MediaPictureResponse, 400 | 401 | 404 | 413 | 502>;
+  clubPicture: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, ClubPictureResponse, 400 | 401 | 403 | 404 | 413 | 429 | 502>;
+  gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500 | 503>;
+  gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500 | 503>;
   pushSubscribe: RouteTypes<never, PushSubscribeRequest, PushSubscribeResponse, 400 | 401 | 500>;
   pushVotingThreshold: RouteTypes<never, PushVotingThresholdRequest, PushVotingThresholdResponse, 400 | 401 | 500>;
   pushClubGame: RouteTypes<never, PushClubGameRequest, PushClubGameResponse, 400 | 401 | 403 | 500>;
@@ -204,6 +259,11 @@ export interface ApiContracts {
   pushNativeRegister: RouteTypes<never, NativePushRegisterRequest, NativePushRegisterResponse, 400 | 401 | 403 | 500 | 503>;
   pushNativeUnlink: RouteTypes<never, NativePushUnlinkRequest, NativePushUnlinkResponse, 400 | 401 | 403 | 500>;
   productUpdate: RouteTypes<never, never, ProductUpdateResponse, never>;
+  billingProducts: RouteTypes<never, never, BillingProductsResponse, never>;
+  billingCheckout: RouteTypes<never, BillingCheckoutRequest, BillingCheckoutResponse, 400 | 401 | 403 | 409 | 410 | 500 | 502 | 503>;
+  catalogPending: RouteTypes<CatalogPendingQuery, never, CatalogPendingGame[], 503>;
+  catalogRequestStatus: RouteTypes<never, never, CatalogPendingGame, 400 | 404 | 503>;
+  catalogRequest: RouteTypes<never, CatalogRequestBody, CatalogRequestResponse, 400 | 401 | 404 | 429 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -249,6 +309,7 @@ function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
 }
 
 export const apiRoutes = {
+  accountExport: { method: 'GET', path: '/api/account/export' },
   discover: { method: 'GET', path: (query: DiscoverRequestQuery) => withQuery('/api/discover', query) },
   searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', { q: normalizeSearchQuery(query.q) }) },
   searchAll: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search/all', { q: normalizeSearchQuery(query.q) }) },
@@ -256,6 +317,8 @@ export const apiRoutes = {
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
+  mediaAvatar: { method: 'POST', path: '/api/media/avatar' },
+  clubPicture: { method: 'POST', path: (clubId: string) => `/api/clubs/${encodeURIComponent(clubId)}/picture` },
   gotyResolveCovers: { method: 'POST', path: '/api/goty/resolve-covers' },
   gotySearchGames: { method: 'GET', path: (query: GotySearchGamesRequestQuery) => withQuery('/api/goty/search-games', query) },
   pushSubscribe: { method: 'POST', path: '/api/push/subscribe' },
@@ -267,4 +330,9 @@ export const apiRoutes = {
   pushNativeRegister: { method: 'POST', path: '/api/push/native-installations' },
   pushNativeUnlink: { method: 'DELETE', path: '/api/push/native-installations' },
   productUpdate: { method: 'GET', path: '/api/product-update' },
+  billingProducts: { method: 'GET', path: '/api/billing/products' },
+  billingCheckout: { method: 'POST', path: '/api/billing/checkout' },
+  catalogPending: { method: 'GET', path: (query: CatalogPendingQuery) => withQuery('/api/catalog/requests', { q: query.q.trim() }) },
+  catalogRequestStatus: { method: 'GET', path: (id: string) => withQuery('/api/catalog/requests', { id }) },
+  catalogRequest: { method: 'POST', path: '/api/catalog/requests' },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

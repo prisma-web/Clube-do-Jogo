@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { formatAverageRating, isFinishedStatus, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { averageRatingNote, profileLabels, showMoreLabel, formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConsoleIcon } from "@/components/ui/console-icon";
 import { Poster } from "@/components/ui/poster";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { UserPlatform } from "@/lib/types";
-import { latestPerGame, useDiaryLogs, useProfileStats } from "./profile-diary-sections";
+import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
 
 const FINISHED_COVERS = 4;
@@ -27,14 +27,14 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
     .filter((entry) => entry.game.image_url)
     .slice(0, FINISHED_COVERS);
   return (
-    <section aria-label="Jogos finalizados" className="card mx-auto flex min-h-16 w-full max-w-md items-center gap-3 px-4 py-2">
+    <section aria-label={profileLabels.finished} className="card mx-auto flex min-h-16 w-full max-w-md items-center gap-3 px-4 py-2">
       <span className="font-display tabular text-large-title leading-none text-label">{finished.value}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-subhead font-medium text-label">{finished.label}</span>
         {average !== null && (
           <span className="tabular flex items-center gap-1 text-footnote text-label-2">
             <Star aria-hidden className="size-3 fill-current text-accent-text" strokeWidth={0} />
-            {formatAverageRating(average, scale)} de média
+            {averageRatingNote(formatAverageRating(average, scale))}
           </span>
         )}
       </span>
@@ -63,7 +63,7 @@ function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: st
         ))}
         {shown.length < items.length && (
           <li>
-            <Chip aria-label={`Mostrar mais ${rest}`} onClick={() => setOpen(true)}>
+            <Chip aria-label={showMoreLabel(rest)} onClick={() => setOpen(true)}>
               +{rest}
             </Chip>
           </li>
@@ -79,8 +79,8 @@ function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
   const rest = platforms.length - CONSOLES_SHOWN;
   const shown = open || rest <= 1 ? platforms : platforms.slice(0, CONSOLES_SHOWN);
   return (
-    <section aria-label="Consoles" className="min-w-0 flex-1 basis-72">
-      <h2 className="text-title3 text-label">Consoles</h2>
+    <section aria-label={profileLabels.consoles} className="min-w-0 flex-1 basis-72">
+      <h2 className="text-title3 text-label">{profileLabels.consoles}</h2>
       <ul className="mt-2.5 grid grid-cols-2 gap-2 min-[480px]:grid-cols-3" data-console-tiles>
         {shown.map((item) => (
           <li key={item.igdb_platform_id} className="flex min-h-14 min-w-0 items-center gap-2 rounded-card bg-fill-4 px-2.5 py-2 text-label">
@@ -92,7 +92,7 @@ function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
           <li className="flex">
             <button
               type="button"
-              aria-label={`Mostrar mais ${rest}`}
+              aria-label={showMoreLabel(rest)}
               onClick={() => setOpen(true)}
               className="flex min-h-14 flex-1 items-center justify-center rounded-card border border-dashed border-separator px-3 text-subhead font-semibold text-label-2 transition-colors hover:bg-fill-4"
             >
@@ -109,7 +109,7 @@ export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileG
   if (!genres.length && !platforms.length) return null;
   return (
     <div className="flex flex-wrap gap-x-8 gap-y-6">
-      <Chips title="Gêneros preferidos" items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
+      <Chips title={profileLabels.genres} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
       <Consoles platforms={platforms} />
     </div>
   );

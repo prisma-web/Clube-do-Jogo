@@ -1,3 +1,5 @@
+import { discoverSourceLabels, listSortLabels, type CatalogDiscoverSource, type ListSortOrder } from "./labels";
+
 export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
   {
@@ -271,4 +273,50 @@ export function genrePatterns(value: string) {
       value,
     ]
   );
+}
+
+export interface FilterOption<T extends string = string> {
+  value: T;
+  label: string;
+}
+
+export const SEARCH_KINDS = ["jogos", "tudo", "listas", "pessoas"] as const;
+export type SearchKind = (typeof SEARCH_KINDS)[number];
+
+export type ListOrder = ListSortOrder;
+
+export const SEARCH_GENRES: readonly FilterOption[] = [
+  { value: "12", label: "RPG" },
+  { value: "31", label: "Aventura" },
+  { value: "32", label: "Indie" },
+  { value: "8", label: "Plataforma" },
+  { value: "9", label: "Puzzle" },
+  { value: "15", label: "Estratégia" },
+  { value: "5", label: "Tiro" },
+];
+
+export const SEARCH_FIRST_YEAR = 1980;
+
+export function searchYearOptions(now: Date = new Date()): readonly FilterOption[] {
+  const lastYear = now.getFullYear() + 2;
+  return Array.from({ length: lastYear - SEARCH_FIRST_YEAR + 1 }, (_, index) => {
+    const year = String(lastYear - index);
+    return { value: year, label: year };
+  });
+}
+
+export const SEARCH_YEARS: readonly FilterOption[] = searchYearOptions();
+
+export const SEARCH_GAME_ORDERS: readonly FilterOption<CatalogDiscoverSource>[] = (Object.keys(discoverSourceLabels) as CatalogDiscoverSource[]).map((value) => ({
+  value,
+  label: discoverSourceLabels[value],
+}));
+
+export const SEARCH_LIST_ORDERS: readonly FilterOption<ListOrder>[] = [
+  { value: "recent", label: listSortLabels.recent },
+  { value: "size", label: listSortLabels.size },
+];
+
+export function knownFilterValue(options: readonly FilterOption[], value: string | null): string {
+  return options.some((option) => option.value === value) ? value! : "";
 }

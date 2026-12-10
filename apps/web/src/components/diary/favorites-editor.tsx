@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { ChevronLeft, Eye, EyeOff, Plus } from "lucide-react";
-import { isFavoriteHidden } from "@clube-do-jogo/domain";
+import { isFavoriteHidden, moveLabel, profileLabels } from "@clube-do-jogo/domain";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button, IconButton } from "@/components/ui/button";
 import { GameRowBody } from "@/components/game/game-card";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, useSortable } from "@/components/ui/sortable";
-import { diaryKeys, fetchFavorites, type FavoriteEntry } from "@/lib/diary";
+import { fetchFavorites, type FavoriteEntry, queryKeys } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { AfterFreshRead } from "./after-fresh-read";
 import { useAudienceKey, useProfileAudience } from "./profile-audience";
@@ -21,7 +21,7 @@ export function useFavorites(userId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<FavoriteEntry[]>(
-    key(diaryKeys.favorites(userId || "")),
+    key(queryKeys.diary.favorites(userId || "")),
     () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!, audience)),
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },
@@ -59,7 +59,7 @@ function Editor({
       <div className="space-y-3">
         <Button variant="plain" size="sm" className="-ml-2" onClick={() => setPicking(false)}>
           <ChevronLeft aria-hidden />
-          Favoritos
+          {profileLabels.favoritesBack}
         </Button>
         <GamePicker
           taken={new Set(byId.keys())}
@@ -72,11 +72,11 @@ function Editor({
   return (
     <div>
       <p className="px-1 text-subhead text-label-2">
-        {draft.length ? "Todos aparecem no seu perfil. Toque no olho para esconder um jogo." : "Os jogos que você favoritar aparecem no seu perfil."}
+        {draft.length ? profileLabels.favoritesHint : profileLabels.favoritesEmptyHint}
       </p>
       <Button variant="tinted" block className="mt-4" onClick={() => setPicking(true)}>
         <Plus aria-hidden />
-        Adicionar favorito
+        {profileLabels.addFavorite}
       </Button>
       {draft.length > 0 && (
         <ol className={cn("card relative mt-4 divide-y divide-separator", sort.draggingId ? "overflow-visible" : "overflow-hidden")}>
@@ -87,18 +87,18 @@ function Editor({
             return (
               <li key={id} ref={sort.itemRef(id)} className="flex min-h-[67px] items-center gap-3 py-[6px] pl-4 pr-1">
                 <span className={cn("flex min-w-0 flex-1 items-center gap-3 transition-opacity duration-150", hidden && "opacity-45")}>
-                  <GameRowBody game={game} meta={hidden && "Escondido"} />
+                  <GameRowBody game={game} meta={hidden && profileLabels.hidden} />
                 </span>
                 <IconButton
                   label={`Mostrar ${game.title} no perfil`}
-                  title={hidden ? "Mostrar no perfil" : "Esconder do perfil"}
+                  title={hidden ? profileLabels.showOnProfile : profileLabels.hideFromProfile}
                   variant="plain"
                   aria-pressed={!hidden}
                   onClick={() => setDraft((list) => list.map((item) => (item.game.id === id ? { ...item, hidden: !item.hidden } : item)))}
                 >
                   {hidden ? <EyeOff /> : <Eye />}
                 </IconButton>
-                <Grip label={`Mover ${game.title}`} handle={sort.handle(id)} className="-ml-3" />
+                <Grip label={moveLabel(game.title)} handle={sort.handle(id)} className="-ml-3" />
               </li>
             );
           }, "li")}
@@ -106,7 +106,7 @@ function Editor({
       )}
       <div className="sticky -bottom-5 z-30 -mx-4 -mb-5 mt-4 bg-bg px-4 pb-5 pt-3 shadow-[0_-0.5px_0_var(--separator)]">
         <Button block disabled={!changed} onClick={() => onSave(draft, initial)}>
-          Salvar favoritos
+          {profileLabels.saveFavorites}
         </Button>
       </div>
     </div>
@@ -123,7 +123,7 @@ export const FavoritesEditor = personal(function FavoritesEditor({ open, onOpenC
     onOpenChange(false);
   };
   return (
-    <Sheet open={open} dirty={dirty} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title="Favoritos do perfil">
+    <Sheet open={open} dirty={dirty} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title={profileLabels.favoritesTitle}>
       <AfterFreshRead read={favorites.refresh}>
         {favorites.data && (
           <Editor

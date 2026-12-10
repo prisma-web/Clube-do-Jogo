@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
-import { groupThreadMessages, spoilerTagLabel } from "@clube-do-jogo/domain";
+import { conversationPreview, groupThreadMessages, messagePreviewText, nextMeetingCardLabels, nextMeetingPrompt } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { MessageFrame, MessageQuote, MessageRow } from "@/components/conversation/message-row";
@@ -20,7 +20,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
-import { previewText } from "@/lib/conversation";
 import { nextMeeting } from "@/lib/meetings";
 import { formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
@@ -91,7 +90,7 @@ export function NextMeetingCard({
   const { isAdmin } = useApp();
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   return (
-    <ClubCard label="Próximo encontro" href={`${base}/encontros`} hrefLabel="Todos" className={cn("min-h-[10.5rem]", className)}>
+    <ClubCard label={nextMeetingCardLabels.title} href={`${base}/encontros`} hrefLabel={nextMeetingCardLabels.all} className={cn("min-h-[10.5rem]", className)}>
       <Lines loading={meetings.data === undefined && meetings.status === "loading"} rows={2}>
         {meeting ? (
           <div className="flex flex-1 flex-col">
@@ -120,15 +119,9 @@ export function NextMeetingCard({
                 )
               ) : (
                 <div className="flex min-h-11 items-center justify-between gap-3">
-                  <p className="min-w-0 text-subhead text-label-2">
-                    {meeting.option_count
-                      ? meeting.my_vote_count
-                        ? "Você já marcou o que pode."
-                        : "Marque o que você pode."
-                      : "Ainda sem sugestões de data."}
-                  </p>
+                  <p className="min-w-0 text-subhead text-label-2">{nextMeetingPrompt(meeting).message}</p>
                   <ButtonLink href={`${base}/encontros/${meeting.id}`} variant="tinted" size="sm">
-                    {meeting.option_count ? "Votar" : "Sugerir"}
+                    {nextMeetingPrompt(meeting).action}
                   </ButtonLink>
                 </div>
               )}
@@ -137,14 +130,14 @@ export function NextMeetingCard({
         ) : (
           <div className="flex flex-1 flex-col justify-center px-4 pb-4">
             <p className="text-headline text-label">
-              {meetings.status === "error" && !meetings.data ? "Não foi possível carregar" : "Nenhum encontro marcado"}
+              {meetings.status === "error" && !meetings.data ? nextMeetingCardLabels.loadFailed : nextMeetingCardLabels.none}
             </p>
             <p className="mt-1 text-subhead text-label-2">
-              {isAdmin ? "Crie um e deixe o clube votar nas datas." : "Proponha um: os admins aprovam e o clube vota."}
+              {isAdmin ? nextMeetingCardLabels.noneAdmin : nextMeetingCardLabels.noneMember}
             </p>
             <Button variant="tinted" size="sm" className="mt-3 self-start" onClick={onCreate}>
               <CalendarDays aria-hidden />
-              {isAdmin ? "Novo encontro" : "Propor encontro"}
+              {isAdmin ? nextMeetingCardLabels.create : nextMeetingCardLabels.propose}
             </Button>
           </div>
         )}
@@ -165,7 +158,7 @@ export function ConversationCard({
   className?: string;
 }) {
   const { profile } = useApp();
-  const messages = (thread.state?.messages || []).filter((message) => !message.deleted_at).slice(-3);
+  const messages = conversationPreview(thread.state?.messages || []);
   return (
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>
       <Lines loading={open && !thread.state && thread.status === "loading"} rows={3}>
@@ -190,7 +183,7 @@ export function ConversationCard({
                         href={`${base}/conversa`}
                         className="[overflow-wrap:anywhere] after:absolute after:inset-0 after:content-['']"
                       >
-                        {message.spoiler ? spoilerTagLabel(message.spoiler_hint ?? null) : previewText(message.body, 110)}
+                        {messagePreviewText(message, 110)}
                       </Link>
                     </MessageFrame>
                   </MessageRow>

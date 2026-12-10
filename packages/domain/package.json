@@ -10,6 +10,7 @@
     "./ranking": "./src/ranking.ts",
     "./progress": "./src/progress.ts",
     "./dates": "./src/dates.ts",
+    "./calendar": "./src/calendar.ts",
     "./ratings": "./src/ratings.ts",
     "./demo": "./src/demo.ts",
     "./themes": "./src/themes.ts",
@@ -20,10 +21,20 @@
     "./mentions": "./src/mentions.ts",
     "./notifications": "./src/notifications.ts",
     "./diary": "./src/diary.ts",
+    "./notes-sync": "./src/notes-sync.ts",
     "./search": "./src/search.ts",
     "./catalog-taxonomy": "./src/catalog-taxonomy.ts",
     "./release-date": "./src/release-date.ts",
     "./stable-errors": "./src/stable-errors.ts",
-    "./labels": "./src/labels.ts"
+    "./labels": "./src/labels.ts",
+    "./theme-tokens": "./src/theme-tokens.ts",
+    "./when": "./src/when.ts",
+    "./catalog-cover": "./src/catalog-cover.ts",
+    "./club-art": "./src/club-art.ts",
+    "./club-admin": "./src/club-admin.ts",
+    "./club-errors": "./src/club-errors.ts",
+    "./auth": "./src/auth.ts",
+    "./legal": "./src/legal.ts",
+    "./account": "./src/account.ts"
   }
 }

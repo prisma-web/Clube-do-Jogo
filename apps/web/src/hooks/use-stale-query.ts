@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { matchesKeyPrefix } from "@clube-do-jogo/data";
 import { useClub } from "@/components/club-provider";
 
 type CacheEntry = { data: unknown; updatedAt: number };
@@ -66,8 +67,7 @@ export function queryKey(
 
 export function invalidateStaleQueries(rawKeyPrefix: string) {
   for (const [key, entry] of cache) {
-    const rawKey = key.split(":").slice(2).join(":");
-    if (rawKey.startsWith(rawKeyPrefix)) cache.set(key, { ...entry, updatedAt: 0 });
+    if (matchesKeyPrefix(key, rawKeyPrefix)) cache.set(key, { ...entry, updatedAt: 0 });
   }
 }
 
@@ -240,6 +240,7 @@ export function useStaleQuery<T>(
     (next: T | ((current: T | undefined) => T)) => setQueryData(key, next),
     [key],
   );
+  const getData = useCallback(() => getQueryData<T>(key), [key]);
 
   useEffect(() => {
     void Promise.resolve().then(() => load(false));
@@ -283,5 +284,6 @@ export function useStaleQuery<T>(
     error,
     refresh,
     setData,
+    getData,
   };
 }

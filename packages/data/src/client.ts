@@ -14,10 +14,16 @@ import {
   parsePendingVotes,
   parseVoteParticipation,
   parseVotePrivacy,
+  voteSideEffects,
   rankingScore,
   shiftMonth,
   transitionProgress,
   voteChoices,
+  type MessageSpoiler,
+  type ThreadKind,
+  type ThreadMessage,
+  type ThreadMessagesPage,
+  type ThreadNotificationLevel,
 } from '@clube-do-jogo/domain';
 import type {
   ClubBadgesByMember,
@@ -44,17 +50,25 @@ import type {
   VoteParticipation,
   VotePrivacy,
   VoteReason,
+  VoteEffectsInput,
+  VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
-import { isClubManager, readActiveMemberIds, type ClubRole } from './clubs';
+import { isClubManager, readActiveMemberIds, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
 import { readComments } from './comments';
+import { CatalogRequestsClient } from './catalog-requests';
 import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
 import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
+import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
+import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
+import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
+import { voteRow } from './vote-row';
+import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
 import {
@@ -154,27 +168,36 @@ export interface VoteInput extends DataScope {
   reasonText?: string;
 }
 
-export interface VoteRowInput {
-  clubId: string;
+export interface VoteWrite {
   userId: string;
   gameId: string;
   voteMonth: string;
-  choice: VoteChoice;
+  choice: VoteChoice | null;
   reason?: VoteReason | null;
   reasonText?: string | null;
 }
 
-export function voteRow(input: VoteRowInput) {
-  const negative = input.choice === 'would_not_play';
-  return {
-    club_id: input.clubId,
-    user_id: input.userId,
-    game_id: input.gameId,
-    vote_month: input.voteMonth,
-    choice: input.choice,
-    reason: negative ? input.reason || null : null,
-    reason_text: negative ? input.reasonText?.trim() || null : null,
-  };
+export type VoteEffectsContext = VoteEffectsInput;
+
+export interface VoteWriteResult {
+  error: unknown;
+  effects: VoteSideEffect[];
+}
+
+async function writeVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown }> {
+  if (!write.choice) {
+    const { error } = await client.from('votes').delete()
+      .eq('club_id', clubId)
+      .eq('user_id', write.userId)
+      .eq('game_id', write.gameId)
+      .eq('vote_month', write.voteMonth);
+    return { error: error ?? null };
+  }
+  const { error } = await client.from('votes').upsert(
+    voteRow({ clubId, userId: write.userId, gameId: write.gameId, voteMonth: write.voteMonth, choice: write.choice, reason: write.reason, reasonText: write.reasonText }),
+    { onConflict: VOTE_CONFLICT_KEY },
+  );
+  return { error: error ?? null };
 }
 
 export interface ProgressInput extends DataScope {
@@ -710,6 +733,7 @@ function libraryFromRows(
 export class DataClient {
   readonly demo: DemoStore;
   readonly explore: ExploreDataClient;
+  readonly catalogRequests: CatalogRequestsClient;
   readonly goty: GotyDataClient;
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
@@ -724,7 +748,8 @@ export class DataClient {
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.explore = new ExploreDataClient(this.supabase, this.api);
-    this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.catalogRequests = new CatalogRequestsClient(this.api);
+    this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
     this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
   }
 
@@ -776,6 +801,12 @@ export class DataClient {
     });
   }
 
+  async readVoteLimit(isDemo: boolean): Promise<number | null> {
+    if (isDemo) return DEMO_VOTE_LIMIT;
+    return withDataErrors('ler limite de votos', 'Não foi possível carregar o limite de votos.', () =>
+      readClubVoteLimit(this.client('ler limite de votos'), this.requireClub('ler limite de votos')));
+  }
+
   async readVotePrivacy(isDemo: boolean): Promise<VotePrivacy> {
     if (isDemo) return OPEN_VOTE_PRIVACY;
     return withDataErrors('ler voto secreto', 'Não foi possível carregar a privacidade da votação.', async () => {
@@ -813,6 +844,56 @@ export class DataClient {
       if (error) throw error;
       return parsePendingVotes(data);
     });
+  }
+
+  async readClubPicture(clubId: string, isDemo: boolean): Promise<ClubPicture | null> {
+    if (isDemo) return null;
+    return withDataErrors('ler foto do clube', 'Não foi possível carregar a foto do clube.', () => readClubPicture(this.client('ler foto do clube'), clubId));
+  }
+
+  async readClubMembers(input: { userId: string | null; isDemo: boolean; manager: boolean }): Promise<ClubMember[]> {
+    if (input.isDemo) return demoClubMembers(input.userId);
+    return withDataErrors('ler membros', 'Não foi possível carregar os membros.', () =>
+      readClubMembers(this.client('ler membros'), this.requireClub('ler membros'), input.manager));
+  }
+
+  async manageClubMember(targetUserId: string, action: ClubMemberAction): Promise<void> {
+    await withDataErrors('gerenciar membro', 'Não foi possível concluir esta ação.', () =>
+      manageClubMember(this.client('gerenciar membro'), this.requireClub('gerenciar membro'), targetUserId, action));
+  }
+
+  readThreadPage(kind: ThreadKind, threadId: string, before: string | null = null): Promise<ThreadMessagesPage> {
+    return readThreadPage(this.client('ler conversa'), kind, threadId, before);
+  }
+
+  postThreadMessage(kind: ThreadKind, threadId: string, body: string, replyTo: string | null, mentions: readonly string[], spoiler: MessageSpoiler | null = null): Promise<ThreadMessage> {
+    return postThreadMessage(this.client('enviar mensagem'), kind, threadId, body, replyTo, mentions, spoiler);
+  }
+
+  editThreadMessage(kind: ThreadKind, messageId: string, body: string, mentions: readonly string[], spoiler?: MessageSpoiler | null): Promise<ThreadMessage> {
+    return editThreadMessage(this.client('editar mensagem'), kind, messageId, body, mentions, spoiler);
+  }
+
+  deleteThreadMessage(kind: ThreadKind, messageId: string): Promise<null> {
+    return deleteThreadMessage(this.client('apagar mensagem'), kind, messageId);
+  }
+
+  setThreadReaction(kind: ThreadKind, messageId: string, emoji: string, enabled: boolean): Promise<boolean> {
+    return setThreadReaction(this.client('reagir'), kind, messageId, emoji, enabled);
+  }
+
+  setThreadLevel(kind: ThreadKind, threadId: string, level: ThreadNotificationLevel | null): Promise<ThreadNotificationLevel> {
+    return setThreadLevel(this.client('mudar notificações da conversa'), kind, threadId, level);
+  }
+
+  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
+    if (!this.supabase || !this.clubId) return () => {};
+    return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
+  }
+
+  async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
+    if (isDemo) return [];
+    return readMyClubCards(this.client('ler cartões dos clubes'));
   }
 
   async setSecretVoting(enabled: boolean): Promise<void> {
@@ -1248,21 +1329,34 @@ export class DataClient {
     await withDataErrors('salvar voto', 'Não foi possível salvar seu voto.', async () => {
       const clubId = this.requireClub('salvar voto');
       const client = await this.authenticatedClient('salvar voto', input.userId);
-      if (!input.choice) {
-        const { error } = await client.from('votes').delete()
-          .eq('club_id', clubId)
-          .eq('user_id', input.userId)
-          .eq('game_id', input.gameId)
-          .eq('vote_month', voteMonth);
-        if (error) throw error;
-        return;
-      }
-      const { error } = await client.from('votes').upsert(
-        voteRow({ clubId, userId: input.userId, gameId: input.gameId, voteMonth, choice: input.choice, reason, reasonText }),
-        { onConflict: VOTE_CONFLICT_KEY },
-      );
+      const { error } = await writeVoteRow(client, clubId, { userId: input.userId, gameId: input.gameId, voteMonth, choice: input.choice, reason, reasonText });
       if (error) throw error;
     });
+  }
+
+  async castVote(write: VoteWrite, context?: VoteEffectsContext): Promise<VoteWriteResult> {
+    const clubId = this.requireClub('salvar voto');
+    const { error } = await writeVoteRow(this.client('salvar voto'), clubId, write);
+    const effects = error || !context
+      ? []
+      : voteSideEffects({ clubId, voteMonth: write.voteMonth, gameId: write.gameId, choice: write.choice, ...context });
+    return { error, effects };
+  }
+
+  removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {
+    return this.castVote({ ...write, choice: null }, context);
+  }
+
+  undoVote(write: VoteWrite): Promise<VoteWriteResult> {
+    return this.castVote(write);
+  }
+
+  sendVoteSideEffects(effects: readonly VoteSideEffect[]): void {
+    if (this.api && effects.length) sendVoteSideEffects(this.api, effects);
+  }
+
+  sendQuickVotingPresence(action: 'opened' | 'closed', voteMonth: string): void {
+    if (this.api && this.clubId) sendQuickVotingPresence(this.api, { clubId: this.clubId, voteMonth, action });
   }
 
   async setProgress(input: ProgressInput): Promise<void> {

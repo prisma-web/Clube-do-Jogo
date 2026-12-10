@@ -19,6 +19,7 @@ import {
   productUpdateStorageKey,
   productUpdateTitle,
   releaseAssetUrl,
+  shouldShowProductUpdate,
   type ProductUpdate,
   type ProductUpdateHistory,
 } from './product-updates';
@@ -369,4 +370,36 @@ test('minor notes become one plain list after the featured steps', () => {
   assert.deepEqual(slides.map(slide => slide.label), ['A', 'Outras mudanças']);
   assert.deepEqual(slides[1].minor, [{ version: 'v9.1.0', changes: ['Um.', 'Dois.'] }, { version: 'v9.0.0', changes: ['Um.', 'Dois.'] }]);
   assert.equal(moreProductUpdatesLabel([[featured]]), 'Mais 3 novidades da v9.1.0');
+});
+
+const atStart = { loading: false, reopenSignal: 0, closedSignal: -1 };
+
+test('a pending update opens by itself once loaded, and stays hidden while loading', () => {
+  assert.equal(shouldShowProductUpdate({ ...atStart, seen: false }), true);
+  assert.equal(shouldShowProductUpdate({ ...atStart, loading: true, seen: false }), false);
+});
+
+test('only a version newer than the last seen one opens by itself', () => {
+  const pending = productUpdateDigest(realHistory, { seen: ['v1.3.5'] });
+  const caughtUp = productUpdateDigest(realHistory, { seen: ['v1.3.6'] });
+  assert.equal(shouldShowProductUpdate({ ...atStart, seen: !pending.pending }), true);
+  assert.equal(shouldShowProductUpdate({ ...atStart, seen: !caughtUp.pending }), false);
+});
+
+test('closing the update keeps it closed, even before the seen flag is saved', () => {
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: false, reopenSignal: 0, closedSignal: 0 }), false);
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 0, closedSignal: 0 }), false);
+});
+
+test('asking for the update again opens it once per request, whether it was seen or not', () => {
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 1, closedSignal: 0 }), true);
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 1, closedSignal: 1 }), false);
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 2, closedSignal: 1 }), true);
+  assert.equal(shouldShowProductUpdate({ loading: true, seen: true, reopenSignal: 1, closedSignal: -1 }), true);
+});
+
+test('turning auto-open off stops only the automatic opening', () => {
+  assert.equal(shouldShowProductUpdate({ ...atStart, seen: false }), shouldShowProductUpdate({ ...atStart, seen: false, autoOpenEnabled: true }));
+  assert.equal(shouldShowProductUpdate({ ...atStart, seen: false, autoOpenEnabled: false }), false);
+  assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 1, closedSignal: 0, autoOpenEnabled: false }), true);
 });

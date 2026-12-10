@@ -47,3 +47,18 @@ export function unlockedThemeIds(grants: readonly RewardGrant[]): ThemeId[] {
   }
   return [...unlocked];
 }
+
+export function nextUnseenRewardGrant(
+  grants: readonly RewardGrant[],
+  dismissedGrantIds: readonly string[] = [],
+): RewardGrant | null {
+  return grants.find(grant => !grant.seen_at && !dismissedGrantIds.includes(grant.id)) || null;
+}
+
+export function markRewardGrantSeen(
+  grants: readonly RewardGrant[],
+  grantId: string,
+  seenAt: string,
+): RewardGrant[] {
+  return grants.map(grant => (grant.id === grantId && !grant.seen_at ? { ...grant, seen_at: seenAt } : grant));
+}

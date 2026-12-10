@@ -45,6 +45,12 @@ Every PR either adds a release note in `updates/notes/<slug>.json` for each chan
 or carries the label `sem-novidade`. The `release-note` check enforces it. Write notes with the
 `release-note` skill (`.agents/skills/release-note/SKILL.md`).
 
+## Web and app parity
+
+The web and the app are one product: the same rules, flows, copy and look in every theme, with each built the way
+its platform does best. The app never ports a web imitation of something the phone does natively. Read
+`docs/app-nativo.md` before changing anything a member sees, and change both apps in the same PR or record what waits.
+
 ## Repository map
 
 One npm workspace. Write shared logic once in a package; do not copy it into the other app.
@@ -56,8 +62,11 @@ rule that only tool directives may be comments.
   infrastructure in `src/lib` (Supabase clients in `src/lib/supabase/`, club scope, push, catalog,
   notes sync). `src/proxy.ts` authenticates every gated `/api` route once (`getClaims` +
   `api_gate`).
-- `apps/mobile` (`@clube-do-jogo/mobile`): the Expo app. Screens in `app/`, everything else in
-  `src/` (imported as `@/…`). It must not import `apps/web`.
+- `apps/mobile` (`@clube-do-jogo/mobile`): the Expo app. Routes in `src/app` (Expo Router, at the
+  web's paths), screens in `src/areas/<area>`, the UI kit in `src/ui`, everything imported as `@/…`;
+  layout and local builds in `apps/mobile/README.md`. It must not import `apps/web`.
+- `packages/client` (`@clube-do-jogo/client`): session context, query keys and data hooks shared by
+  both apps, without React Native.
 - `packages/domain` (`@clube-do-jogo/domain`): types, rules and pure functions with no
   dependencies (ranking, progress, ratings, dates, GOTY, rewards, themes, labels, diary, club
   views). No Supabase, React, Next, Expo or Node built-ins outside `*.test.ts`.
@@ -74,10 +83,18 @@ rule that only tool directives may be comments.
   `packages/domain/src/labels.ts`; `labels.test.ts` pins the wording.
 - API route payload: its entry in `packages/data/src/api-contracts.ts` first, then the handler and
   every caller.
-- Theme ids, names, scheme and availability: `packages/domain/src/themes.ts`. Web colours live in
-  `apps/web/src/styles/themes/`, app colours in `apps/mobile/src/theme/palette.ts`.
+- Theme ids, names, scheme and availability: `packages/domain/src/themes.ts`. Every theme value (colours,
+  radii, fonts, surfaces, component tokens) lives in `packages/domain/src/theme-tokens.ts`; derivation rules in
+  `scripts/themes/tokens.mjs`. Run `npm run themes:generate` to rewrite the web's
+  `apps/web/src/styles/themes.generated.css` and the app's `apps/mobile/src/theme/*.generated.*`; never edit
+  those by hand (`npm run test:domain` fails when they are stale). Web-only theme art (scenes, keyframes) stays in
+  `apps/web/src/styles/themes/<id>.css` and reads tokens.
 
 ### Generated files
+
+- `apps/web/src/styles/themes.generated.css` and `apps/mobile/src/theme/*.generated.*`:
+  `npm run themes:generate` (`npm run themes:check` compares without writing).
+- `apps/mobile/src/ui/icons.gen.ts`: `npm run icons --workspace @clube-do-jogo/mobile`.
 
 - `packages/data/src/database.types.ts`: `scripts/generate-database-types.sh` (`--check` compares
   without writing). It reads the schema of the local Supabase stack (`npm run db:local` first) and

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { apiRoutes, fetchBlockedPeople, requestAccountDeletion, saveBlock, type BlockedPerson } from "@clube-do-jogo/data";
+import { ACCOUNT_MESSAGES, unblockedMessage } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "./app-provider";
 import { exportLocalNotes } from "@/lib/local-notes";
@@ -25,21 +27,19 @@ function useAccountExport(onMessage: (message: string, tone?: "error") => void) 
     if (busy) return;
     setBusy(true);
     try {
-      const response = await apiFetch("/api/account/export", { cache: "no-store" });
+      const response = await apiFetch(apiRoutes.accountExport.path, { method: apiRoutes.accountExport.method, cache: "no-store" });
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
         onMessage(
-          typeof body?.error === "string"
-            ? body.error
-            : "Não foi possível exportar seus dados. Tente novamente.",
+          typeof body?.error === "string" ? body.error : ACCOUNT_MESSAGES.exportFailed,
           "error",
         );
         return;
       }
       downloadBlob(await response.blob(), "meus-dados.json");
-      onMessage("Exportação baixada");
+      onMessage(ACCOUNT_MESSAGES.exportDone);
     } catch {
-      onMessage("Não foi possível conectar. Confira sua internet e tente novamente.", "error");
+      onMessage(ACCOUNT_MESSAGES.exportOffline, "error");
     } finally {
       setBusy(false);
     }
@@ -50,51 +50,38 @@ function useAccountExport(onMessage: (message: string, tone?: "error") => void) 
 export function BlockedPeople() {
   const { user, isDemo } = useApp();
   const toast = useToast();
-  const [blocked, setBlocked] = useState<{ id: string; name: string | null }[]>([]);
+  const [blocked, setBlocked] = useState<BlockedPerson[]>([]);
   useEffect(() => {
     if (!user || isDemo) return;
     let alive = true;
-    const db = createClient();
-    void (async () => {
-      const { data } = await db.from("user_blocks").select("blocked_user_id").eq("user_id", user.id);
-      const ids = (data || []).map((x) => x.blocked_user_id);
-      const { data: people } = ids.length
-        ? await db.from("profiles").select("id,name").in("id", ids).order("name")
-        : { data: [] };
-      if (alive)
-        setBlocked([
-          ...(people || []),
-          ...ids.filter((id) => !people?.some((person) => person.id === id)).map((id) => ({ id, name: null })),
-        ]);
-    })().catch(() => undefined);
+    fetchBlockedPeople(createClient(), user.id).then(
+      (people) => {
+        if (alive) setBlocked(people);
+      },
+      () => undefined,
+    );
     return () => {
       alive = false;
     };
   }, [user, isDemo]);
 
-  async function unblock(person: { id: string; name: string | null }) {
+  async function unblock(person: BlockedPerson) {
     const previous = blocked;
     setBlocked((current) => current.filter((item) => item.id !== person.id));
-    const { error } = await createClient()
-      .from("user_blocks")
-      .delete()
-      .eq("user_id", user!.id)
-      .eq("blocked_user_id", person.id);
-    if (error) {
+    try {
+      await saveBlock(createClient(), user!.id, person.id, false);
+    } catch {
       setBlocked(previous);
-      toast.show({ message: "Não foi possível desbloquear.", tone: "error" });
+      toast.show({ message: ACCOUNT_MESSAGES.unblockFailed, tone: "error" });
       return;
     }
     toast.show({
-      message: `${person.name || "Membro"} desbloqueado`,
+      message: unblockedMessage(person.name),
       undo: () => {
         setBlocked(previous);
-        void createClient()
-          .from("user_blocks")
-          .upsert({ user_id: user!.id, blocked_user_id: person.id })
-          .then(({ error: undoError }) => {
-            if (undoError) setBlocked((current) => current.filter((item) => item.id !== person.id));
-          });
+        saveBlock(createClient(), user!.id, person.id, true).catch(() =>
+          setBlocked((current) => current.filter((item) => item.id !== person.id)),
+        );
       },
     });
   }
@@ -105,7 +92,7 @@ export function BlockedPeople() {
       {blocked.map((person) => (
         <ListRow
           key={person.id}
-          title={person.name || "Membro"}
+          title={person.name || ACCOUNT_MESSAGES.memberFallback}
           trailing={
             <Button variant="gray" size="sm" onClick={() => void unblock(person)}>
               Desbloquear
@@ -161,7 +148,7 @@ export function AccountDataControls() {
         />
       </ListSection>
 
-      <ListSection footer="A solicitação é registrada para processamento. Antes da exclusão, a propriedade dos seus clubes e os registros de compras precisam ser tratados. Nada é apagado imediatamente.">
+      <ListSection footer={ACCOUNT_MESSAGES.deletionFooter}>
         <ListRow
           title={<span className="tone-negative tone-text">Solicitar exclusão da conta</span>}
           onClick={isDemo ? undefined : () => setDeleting(true)}
@@ -170,20 +157,17 @@ export function AccountDataControls() {
       <Confirm
         open={deleting}
         onOpenChange={setDeleting}
-        title="Solicitar a exclusão da sua conta?"
-        message="O pedido será revisado antes de qualquer dado ser apagado."
+        title={ACCOUNT_MESSAGES.deletionTitle}
+        message={ACCOUNT_MESSAGES.deletionMessage}
         confirmLabel="Solicitar"
         destructive
         onConfirm={async () => {
-          const { error } = await createClient().from("account_deletion_requests").insert({ user_id: user!.id });
-          say(
-            error?.code === "23505"
-              ? "Sua solicitação já está registrada"
-              : error
-                ? "Não foi possível registrar a solicitação."
-                : "Solicitação registrada. O processamento requer a revisão das obrigações de retenção.",
-            error && error.code !== "23505" ? "error" : undefined,
-          );
+          try {
+            const result = await requestAccountDeletion(createClient(), user!.id);
+            say(result === "already-requested" ? ACCOUNT_MESSAGES.deletionAlready : ACCOUNT_MESSAGES.deletionDone);
+          } catch {
+            say(ACCOUNT_MESSAGES.deletionFailed, "error");
+          }
         }}
       />
     </>

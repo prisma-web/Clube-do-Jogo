@@ -5,6 +5,7 @@ import { ListOrdered } from "lucide-react";
 import {
   LIST_DESCRIPTION_MAX_LENGTH,
   LIST_TITLE_MAX_LENGTH,
+  listLabels,
   type DiaryVisibility,
   type GameList,
 } from "@clube-do-jogo/domain";
@@ -18,7 +19,9 @@ import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
-import { countGames, diaryErrorMessage, diaryKeys, fetchDiaryVisibility, fetchLists, listPath, type DiaryGame, type ListSummary } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import { countGames, listPath } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
@@ -32,7 +35,7 @@ export function useLists(ownerId: string | null) {
   const audience = useProfileAudience();
   const key = useAudienceKey();
   return useStaleQuery<ListSummary[]>(
-    key(diaryKeys.lists(ownerId || "")),
+    key(queryKeys.diary.lists(ownerId || "")),
     () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!, audience)),
     Boolean(ownerId),
     { isEmpty: (lists) => lists.length === 0 },
@@ -75,7 +78,7 @@ export function ListCard({ list, owner }: { list: ListSummary; owner?: string | 
             {list.ranked && (
               <span className="inline-flex items-center gap-1">
                 <ListOrdered aria-hidden className="size-3.5" />
-                Ranqueada
+                {listLabels.rankedTag}
               </span>
             )}
             <VisibilityTag visibility={list.visibility} />
@@ -118,7 +121,7 @@ function ListForm({
   const { supabase, userId, isDemo } = useDiary();
   const actions = useDiaryActions();
   const preferred = useStaleQuery<DiaryVisibility>(
-    diaryKeys.visibility,
+    queryKeys.diary.visibility,
     () => (isDemo ? Promise.resolve("public") : fetchDiaryVisibility(supabase, userId!)),
     Boolean(userId) && !list,
     { staleTime: 300_000, persist: true },
@@ -134,7 +137,7 @@ function ListForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const input = { title: title.trim(), description: description.trim() || null, ranked, visibility };
-    if (!input.title) return setError("Dê um título à lista.");
+    if (!input.title) return setError(listLabels.titleRequired);
     setError("");
     onBusy(true);
     try {
@@ -143,7 +146,7 @@ function ListForm({
         onDone({ ...list, ...input });
       } else onDone(await actions.addList(input));
     } catch (failure) {
-      setError(diaryErrorMessage(failure, "Não foi possível salvar a lista. Tente de novo."));
+      setError(diaryErrorMessage(failure, listLabels.saveFailed));
     } finally {
       onBusy(false);
     }
@@ -157,24 +160,24 @@ function ListForm({
         </div>
       )}
       <TextField
-        label="Título"
+        label={listLabels.titleField}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         maxLength={LIST_TITLE_MAX_LENGTH}
-        placeholder="Ex.: Metroidvanias essenciais"
+        placeholder={listLabels.titlePlaceholder}
         autoFocus={!list && !lastPointerWasTouch()}
         required
       />
       <TextArea
-        label="Descrição"
+        label={listLabels.descriptionField}
         value={description}
         onChange={(event) => setDescription(event.target.value)}
         maxLength={LIST_DESCRIPTION_MAX_LENGTH}
-        placeholder="Do que é esta lista? (opcional)"
+        placeholder={listLabels.descriptionPlaceholder}
         className="min-h-20"
       />
-      <ListSection footer="Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.">
-        <ListRow title="Lista ranqueada" trailing={<Switch checked={ranked} onCheckedChange={setRanked} label="Lista ranqueada" />} />
+      <ListSection footer={listLabels.rankedHint}>
+        <ListRow title={listLabels.ranked} trailing={<Switch checked={ranked} onCheckedChange={setRanked} label={listLabels.ranked} />} />
       </ListSection>
       <VisibilityField value={visibility} onChange={setVisibilityChoice} />
     </form>
@@ -198,10 +201,10 @@ export const ListEditorSheet = personal(function ListEditorSheet({
     <Sheet
       open={open}
       onOpenChange={(next) => !busy && onOpenChange(next)}
-      title={list ? "Editar lista" : "Nova lista"}
+      title={list ? listLabels.editTitle : listLabels.newTitle}
       trailing={
         <Button type="submit" form={formId} size="sm" loading={busy}>
-          {list ? "Salvar" : "Criar"}
+          {list ? listLabels.saveAction : listLabels.createAction}
         </Button>
       }
     >

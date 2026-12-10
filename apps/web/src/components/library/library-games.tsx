@@ -6,6 +6,7 @@ import {
   EMPTY_SHELF_FILTERS,
   GAME_STATUSES,
   GAME_STATUS_LABELS,
+  SHELF_MIN_RATINGS,
   SHELF_ORDER_LABELS,
   activeShelfFilters,
   filterShelf,
@@ -38,11 +39,11 @@ import { Sheet } from "@/components/ui/sheet";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
-import { countGames, type DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
+import { countGames } from "@clube-do-jogo/domain";
 import { useLibrary } from "./use-library";
 
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
-const MIN_RATINGS = [10, 9, 8, 7, 6, 4, 2];
 const NO_FILTERS = { console: null, genero: null, ano: null, nota: null };
 const platformNames = new Map<number, string>(platformCatalog.map((item) => [item.id, item.name]));
 
@@ -149,7 +150,7 @@ function FilterSheet({
             label="Nota mínima"
             param="nota"
             value={filters.minRating}
-            options={MIN_RATINGS.map((rating) => ({ value: String(rating), label: scale === 5 ? `${formatRating(rating, scale)} ★` : formatRating(rating, scale) }))}
+            options={SHELF_MIN_RATINGS.map((rating) => ({ value: String(rating), label: scale === 5 ? `${formatRating(rating, scale)} ★` : formatRating(rating, scale) }))}
           />
         </ListSection>
       </div>

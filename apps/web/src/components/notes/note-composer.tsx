@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImagePlus, Pencil, X } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { NOTE_BODY_MAX_LENGTH } from "@/lib/notes-sync";
+import { NOTE_BODY_COUNTER_FROM, NOTE_BODY_MAX_LENGTH, noteImageLabels, noteSceneReference } from "@clube-do-jogo/domain";
 import type { LocalNote } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { readDraftImage, writeDraftImage } from "./draft-image";
@@ -18,7 +18,7 @@ import {
 } from "./note-image";
 import { clearNoteStart, peekNoteStart, type NoteStart } from "./note-start";
 
-const COUNTER_FROM = NOTE_BODY_MAX_LENGTH - 1000;
+const COUNTER_FROM = NOTE_BODY_COUNTER_FROM;
 const FOLD_DELAY_MS = 350;
 
 export interface NoteDraft {
@@ -47,7 +47,7 @@ function keepFocus(event: { preventDefault: () => void }) {
 }
 
 function sceneReference(start: NoteStart) {
-  return `Sobre a cena ${start.scene} da galeria: `;
+  return noteSceneReference(start.scene);
 }
 
 export function NoteComposer({
@@ -178,12 +178,12 @@ export function NoteComposer({
       const dataUrl = await prepareNoteImage(file);
       if (pick !== imagePick.current) return;
       if (dataUrl.length > MAX_IMAGE_DATA_URL_LENGTH) {
-        setImageError("Esta imagem ficou grande demais. Escolha outra.");
+        setImageError(noteImageLabels.tooLarge);
         return;
       }
       apply(dataUrl);
     } catch {
-      if (pick === imagePick.current) setImageError("Não foi possível ler a imagem. Escolha outra.");
+      if (pick === imagePick.current) setImageError(noteImageLabels.unreadable);
     } finally {
       if (pick === imagePick.current) setPreparingImage(false);
     }

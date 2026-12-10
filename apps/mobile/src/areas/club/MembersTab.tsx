@@ -1,0 +1,153 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { View } from 'react-native';
+import { keys, useClassProgress, useClientSession, useClubMembers } from '@clube-do-jogo/client';
+import { isClubManager, type ClubMember } from '@clube-do-jogo/data';
+import { clubErrorMessage, clubMemberRoleTags, progressRank, type GameProgress } from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
+import { go } from '@/lib/nav';
+import { Text } from '@/ui/base';
+import { Button } from '@/ui/button';
+import { EmptyState, Skeleton } from '@/ui/feedback';
+import { ListRow, ListSection } from '@/ui/list';
+import { Avatar } from '@/ui/media';
+import { confirm, toast } from '@/ui/overlayStore';
+import { Stars } from '@/ui/rating';
+import { ProgressCounts, ProgressLabel } from './ProgressBits';
+import { useClubCycle } from './use-club-cycle';
+
+
+function MembersSkeleton() {
+  return (
+    <View accessibilityLabel="Carregando membros" className="overflow-hidden rounded-card bg-surface-card">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <View key={i} className="h-[60px] flex-row items-center gap-3 px-4">
+          <Skeleton className="size-10 rounded-full" />
+          <View className="flex-1 gap-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-1/4" />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function MemberRow({ member, self, row, onManage }: { member: ClubMember; self: boolean; row: GameProgress | undefined; onManage?: () => void }) {
+  const role = clubMemberRoleTags[member.role];
+  return (
+    <ListRow
+      leading={<Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={40} />}
+      title={self ? `${member.name} (você)` : member.name}
+      subtitle={row ? <ProgressLabel status={row.status} /> : undefined}
+      trailing={
+        <>
+          {row?.rating ? <Stars rating={row.rating} size="sm" /> : null}
+          {role ? <Text className="text-subhead text-label-2">{role}</Text> : null}
+        </>
+      }
+      chevron={false}
+      onPress={() => go(`/perfil/${member.user_id}`)}
+      menu={onManage ? [{ title: 'Gerenciar membro', icon: 'settings-2', onPress: onManage }] : undefined}
+    />
+  );
+}
+
+export function MembersTab({ slug }: { slug: string }) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const { userId, clubRole, isDemo, refresh } = useApp();
+  const { activeCycle } = useClubCycle();
+  const gameId = activeCycle?.game?.id;
+  const manager = isClubManager(clubRole);
+  const query = useClubMembers(manager);
+  const progress = useClassProgress(gameId, activeCycle?.month ?? '', false);
+  const byMember = new Map(progress.data?.map((row) => [row.user_id, row]));
+  const people = query.data ?? [];
+  const standing = (member: ClubMember) => progressRank(byMember.get(member.user_id)?.status ?? 'not_started');
+  const members = people.filter((person) => person.status === 'active').sort((left, right) => standing(left) - standing(right));
+  const banned = people.filter((person) => person.status === 'banned');
+  const me = members.find((member) => member.user_id === userId);
+  const loading = query.isPending || (!!gameId && progress.isPending);
+
+  const leave = async () => {
+    const yes = await confirm({
+      title: 'Sair deste clube?',
+      message: 'Sua biblioteca pessoal é preservada. Para voltar, você precisa de um novo convite.',
+      confirm: 'Sair',
+      destructive: true,
+    });
+    if (!yes) return;
+    if (isDemo) {
+      toast({ message: 'Indisponível no modo demonstração.' });
+      return;
+    }
+    try {
+      await session.dataClient.manageClubMember(userId ?? '', 'leave');
+    } catch (error) {
+      toast({ message: clubErrorMessage(error), tone: 'error' });
+      return;
+    }
+    await refresh();
+    void queryClient.invalidateQueries({ queryKey: keys.club(session) });
+    go('/clubes', { replace: true });
+  };
+
+  return (
+    <View className="gap-4">
+      <View className="min-h-11 flex-row items-center justify-between gap-3">
+        <View className="min-w-0 flex-1">
+          <Text accessibilityRole="header" className="text-headline tabular">
+            {query.data ? `${members.length} ${members.length === 1 ? 'membro' : 'membros'}` : 'Membros'}
+          </Text>
+          {gameId ? (
+            <View className="mt-1">
+              <ProgressCounts rows={progress.data} />
+            </View>
+          ) : null}
+        </View>
+        <Button icon="user-plus" title="Convidar" size="sm" onPress={() => go(`/c/${slug}/convites`)} />
+      </View>
+      {query.isError ? (
+        <EmptyState
+          icon="cloud-off"
+          title="Não foi possível carregar os membros"
+          action={<Button variant="tinted" title="Tentar novamente" onPress={() => void query.refetch()} />}
+        />
+      ) : loading ? (
+        <MembersSkeleton />
+      ) : (
+        <View className="gap-6">
+          <ListSection>
+            {members.map((member) => (
+              <MemberRow
+                key={member.user_id}
+                member={member}
+                self={member.user_id === userId}
+                row={byMember.get(member.user_id)}
+                onManage={manager && member.user_id !== userId && member.role !== 'owner' ? () => go(`/c/${slug}/moderacao`) : undefined}
+              />
+            ))}
+          </ListSection>
+          {manager && banned.length > 0 ? (
+            <ListSection title="Banidos" footer="Remover o banimento não devolve a pessoa ao clube: ela poderá entrar de novo com um convite.">
+              {banned.map((member) => (
+                <ListRow
+                  key={member.user_id}
+                  leading={<Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={40} />}
+                  title={member.name}
+                  subtitle="Banido"
+                  onPress={() => go(`/c/${slug}/moderacao`)}
+                />
+              ))}
+            </ListSection>
+          ) : null}
+          {clubRole !== 'owner' && me ? (
+            <ListSection>
+              <ListRow title="Sair do clube" destructive chevron={false} onPress={() => void leave()} />
+            </ListSection>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}

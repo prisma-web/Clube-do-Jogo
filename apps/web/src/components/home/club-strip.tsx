@@ -12,10 +12,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchMeetings, nextMeeting, type ClubMeetingSummary } from "@/lib/meetings";
+import { nextMeeting, type ClubMeetingSummary } from "@/lib/meetings";
 import { clubHomeHref } from "@/lib/sections";
 import { createClient } from "@/lib/supabase/client";
 import { formatEventDate } from "@/lib/when";
+import { queryKeys, readClubMeetings, readMyClubCards } from "@clube-do-jogo/data";
 
 export function ClubStrip() {
   const { club: current, clubs, loading } = useClub();
@@ -23,19 +24,14 @@ export function ClubStrip() {
   const club = useLastClub(current, clubs);
   const badges = useNotificationBadgeValues();
   const cards = useStaleQuery<ClubCardSummary[]>(
-    `club-cards:${clubs.map(({ id }) => id).join(",")}`,
-    async () => {
-      if (isDemo) return [];
-      const { data, error } = await createClient().rpc("my_club_cards");
-      if (error) throw error;
-      return (data || []) as unknown as ClubCardSummary[];
-    },
+    queryKeys.clubCards(clubs.map(({ id }) => id)),
+    () => (isDemo ? Promise.resolve([]) : readMyClubCards(createClient())),
     Boolean(club),
     { persist: true, keepPrevious: true },
   );
   const meetings = useStaleQuery<ClubMeetingSummary[]>(
-    `home-meetings:${club?.id}`,
-    () => (isDemo ? Promise.resolve([]) : fetchMeetings(createClient(club!.id), club!.id)),
+    queryKeys.homeMeetings(club?.id),
+    () => (isDemo ? Promise.resolve([]) : readClubMeetings(createClient(club!.id), club!.id)),
     Boolean(club),
     { persist: true, staleTime: 120_000 },
   );

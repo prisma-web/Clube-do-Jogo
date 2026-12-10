@@ -1,5 +1,6 @@
 "use client";
 
+import { profileLabels } from "@clube-do-jogo/domain";
 import { useMemo, useRef, useState } from "react";
 import { Check, SearchX } from "lucide-react";
 import { useGameSearch } from "@/hooks/use-game-search";
@@ -10,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SearchField } from "@/components/ui/search-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUrlText } from "@/hooks/use-url-state";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { cn } from "@/lib/utils";
 import { useDiary } from "./scope";
 import { useShelves } from "./use-shelves";
@@ -106,8 +107,8 @@ export function GamePicker({
         value={text}
         onValueChange={setText}
         busy={busy}
-        label="Buscar jogo"
-        placeholder="Buscar jogo"
+        label={profileLabels.searchGame}
+        placeholder={profileLabels.searchGame}
         autoFocus
         autoComplete="off"
         maxLength={120}

@@ -1,0 +1,142 @@
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
+import type { DataClient } from '@clube-do-jogo/data';
+import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
+import { keys } from './keys';
+import { useClientSession, type ClientSession } from './session';
+
+export const CATALOG_PAGE_SIZE = 24;
+export const SEARCH_ALL_GAMES = 4;
+export const SEARCH_ALL_OTHERS = 4;
+
+export interface CatalogFilters {
+  search: string;
+  source: CatalogDiscoverSource;
+  genre: string;
+  platform: string;
+  year: string;
+}
+
+const numberOrUndefined = (value: string) => (value ? Number(value) : undefined);
+
+export async function readCatalogPage(dataClient: DataClient, session: Pick<ClientSession, 'userId' | 'isDemo'>, filters: CatalogFilters, offset = 0, limit = CATALOG_PAGE_SIZE): Promise<ExplorePage<Game>> {
+  const page = await dataClient.readDiscoveryPage({
+    userId: session.userId ?? '',
+    isDemo: session.isDemo,
+    source: filters.source,
+    filters: { search: filters.search || undefined, genre: numberOrUndefined(filters.genre), platform: numberOrUndefined(filters.platform), year: numberOrUndefined(filters.year) },
+    offset,
+    limit,
+  });
+  return { items: page.items.map(({ game }) => game), hasMore: page.hasMore };
+}
+
+export function pagedItems<T extends { id: string }>(data: InfiniteData<ExplorePage<T>> | undefined): T[] | undefined {
+  if (!data) return undefined;
+  const seen = new Set<string>();
+  const items: T[] = [];
+  for (const page of data.pages)
+    for (const item of page.items)
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        items.push(item);
+      }
+  return items;
+}
+
+function usePaged<T extends { id: string }>(queryKey: readonly unknown[], enabled: boolean, read: (offset: number) => Promise<ExplorePage<T>>) {
+  const query = useInfiniteQuery<ExplorePage<T>, Error, InfiniteData<ExplorePage<T>>, readonly unknown[], number>({
+    queryKey,
+    enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => read(pageParam),
+    getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((sum, page) => sum + page.items.length, 0) : undefined),
+    placeholderData: (previous) => previous,
+    staleTime: 60_000,
+  });
+  return { ...query, items: pagedItems(query.data) };
+}
+
+export function useCatalogGames(filters: CatalogFilters) {
+  const session = useClientSession();
+  return usePaged<Game>([...keys.catalog(session), filters], session.ready, (offset) => readCatalogPage(session.dataClient, session, filters, offset));
+}
+
+export function useHasRatedGames() {
+  const session = useClientSession();
+  return useQuery<boolean, Error>({
+    queryKey: [...keys.catalog(session), 'has-rated'],
+    enabled: session.ready,
+    staleTime: 3_600_000,
+    queryFn: async () => {
+      if (session.isDemo) return true;
+      const page = await readCatalogPage(session.dataClient, session, { search: '', source: 'rated', genre: '', platform: '', year: '' }, 0, 3);
+      return page.items.some((game) => game.average_rating != null);
+    },
+  }).data;
+}
+
+const nothing = <T>(): ExplorePage<T> => ({ items: [], hasMore: false });
+
+export async function readSearchAll(dataClient: DataClient, session: Pick<ClientSession, 'userId' | 'isDemo'>, search: string): Promise<ExploreSearch> {
+  const withPeople = !session.isDemo && Boolean(search || session.userId);
+  if (!session.isDemo && search.trim().length > 1) return dataClient.explore.searchAll(search);
+  const [games, lists, people] = await Promise.all([
+    readCatalogPage(dataClient, session, { search, source: 'recent', genre: '', platform: '', year: '' }, 0, SEARCH_ALL_GAMES),
+    session.isDemo ? nothing<CommunityList>() : dataClient.explore.searchLists({ search, limit: SEARCH_ALL_OTHERS }).catch(() => nothing<CommunityList>()),
+    withPeople ? dataClient.explore.searchPeople({ search, sort: search ? undefined : 'suggested', limit: SEARCH_ALL_OTHERS }).catch(() => nothing<CommunityPerson>()) : nothing<CommunityPerson>(),
+  ]);
+  return { games, lists, people };
+}
+
+export function useSearchAll(search: string, enabled = true) {
+  const session = useClientSession();
+  return useQuery<ExploreSearch, Error>({
+    queryKey: [...keys.catalog(session), 'all', search],
+    enabled: enabled && session.ready,
+    queryFn: () => readSearchAll(session.dataClient, session, search),
+    placeholderData: (previous) => previous,
+    staleTime: 60_000,
+  });
+}
+
+export interface ListFilters {
+  search: string;
+  genre: string;
+  year: string;
+  sort: 'recent' | 'size';
+}
+
+export function useCommunityLists(filters: ListFilters) {
+  const session = useClientSession();
+  return usePaged<CommunityList>([...keys.catalog(session), 'lists', filters], session.ready, (offset) =>
+    session.isDemo
+      ? Promise.resolve(nothing<CommunityList>())
+      : session.dataClient.explore.searchLists({
+          search: filters.search,
+          genre: numberOrUndefined(filters.genre),
+          yearFrom: numberOrUndefined(filters.year),
+          yearTo: numberOrUndefined(filters.year),
+          sort: filters.sort,
+          offset,
+        }),
+  );
+}
+
+export function usePeopleSearch(search: string) {
+  const session = useClientSession();
+  return usePaged<CommunityPerson>([...keys.catalog(session), 'people', search], session.ready && !!search, (offset) =>
+    session.isDemo ? Promise.resolve(nothing<CommunityPerson>()) : session.dataClient.explore.searchPeople({ search, offset }),
+  );
+}
+
+export function useSuggestedPeople() {
+  const session = useClientSession();
+  const { limit, title } = session.userId ? PEOPLE_SUGGESTIONS : ACTIVE_PEOPLE;
+  const query = useQuery<CommunityPerson[], Error>({
+    queryKey: [...keys.catalog(session), 'suggested-people'],
+    enabled: session.ready,
+    queryFn: async () => (session.isDemo ? [] : (await session.dataClient.explore.searchPeople({ sort: session.userId ? 'suggested' : 'active', limit })).items),
+    staleTime: 5 * 60_000,
+  });
+  return { ...query, title };
+}

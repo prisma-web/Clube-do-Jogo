@@ -1,8 +1,19 @@
 "use client";
 
+import { queryKeys } from "@clube-do-jogo/data";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
-import { formatPartialDate, todayISO, type NoteSeparator } from "@clube-do-jogo/domain";
+import {
+  buildTimeline,
+  formatPartialDate,
+  NOTE_DELETE_UNDO_MS,
+  noteImageCaption,
+  noteImages,
+  notesJournalLabels,
+  todayISO,
+  type NoteSeparator,
+  type TimelineSegment,
+} from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { personal } from "@/components/diary/scope";
@@ -26,14 +37,12 @@ import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
 import { NoteComposer, type NoteDraft } from "./note-composer";
 import { NoteEntry } from "./note-entry";
-import { noteImageCaption, noteImages } from "./note-media";
 import { NotesSyncPanel } from "./notes-sync-panel";
-import { buildTimeline, type TimelineSegment } from "./periods";
 import { useCyclePeriods } from "./use-cycle-periods";
 import { useGameNotes } from "./use-game-notes";
 
 const NEAR_END = 140;
-const UNDO_MS = 6000;
+const UNDO_MS = NOTE_DELETE_UNDO_MS;
 const HIGHLIGHT_MS = 1600;
 
 export function NotesJournalHeader({ gameId, game, count }: { gameId: string; game?: Game | null; count?: number }) {
@@ -57,7 +66,7 @@ export function NotesJournalHeader({ gameId, game, count }: { gameId: string; ga
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-title1 text-label sm:text-large-title">Anotações</h1>
           <p className="mt-0.5 truncate text-subhead text-label-2">
-            {count ? `${count === 1 ? "1 anotação" : `${count} anotações`} · ` : ""}só você vê
+            {notesJournalLabels.subtitle(count)}
           </p>
         </div>
       </div>
@@ -153,7 +162,7 @@ function Journal({ gameId }: { gameId: string }) {
   const { notes, sync } = state;
   const periods = useCyclePeriods(gameId);
   const registros = useGameRegistros(gameId).data?.registros;
-  const gameQuery = useStaleQuery(`game:${gameId}`, () => fetchGame(createClient(), gameId, isDemo));
+  const gameQuery = useStaleQuery(queryKeys.game(gameId), () => fetchGame(createClient(), gameId, isDemo));
   const game = gameQuery.data;
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const [dockHeight, setDockHeight] = useState(0);
@@ -366,8 +375,8 @@ function Journal({ gameId }: { gameId: string }) {
           ) : (
             <EmptyState
               icon={<NotebookPen />}
-              title={game ? `Seu diário de ${game.title}` : "Seu diário deste jogo"}
-              message="Só você vê estas anotações; elas não vão para nenhum clube."
+              title={notesJournalLabels.emptyTitle(game?.title)}
+              message={notesJournalLabels.emptyMessage}
             />
           )}
         </DelayedSkeleton>

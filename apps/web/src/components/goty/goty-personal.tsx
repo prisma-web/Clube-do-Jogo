@@ -4,7 +4,14 @@ import { useMemo, useState } from "react";
 import { BookOpen, Crown, Flame, Gamepad2, Heart, Music, Palette, ThumbsDown, Users, Zap } from "lucide-react";
 import {
   computePersonalCommunityWall,
+  coverIndex,
+  GOTY_WALL_TOP_GAMES,
+  gotyCopy,
   gotyGamePageId,
+  gotyPersonName,
+  gotySharedPickCount,
+  pickMetaLine,
+  titleKey,
   type GotyCommunityGameSummary,
   type GotyFullState,
   type GotyPersonalCategory,
@@ -26,7 +33,6 @@ import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { GotyPickerSheet } from "./goty-picker";
-import { coverIndex } from "./use-goty";
 
 const glyphs: Record<string, typeof Crown> = {
   "meu-goty": Crown,
@@ -45,12 +51,6 @@ function Glyph({ slug, className }: { slug: string; className?: string }) {
   return <Icon aria-hidden className={className} />;
 }
 
-const titleKey = (title: string) => title.trim().toLocaleLowerCase("pt-BR");
-const facts = (year: number | null, genres: string[], platforms: string[]) =>
-  [year ? String(year) : null, ...genres.slice(0, 2), ...platforms.slice(0, 1)].filter(Boolean).join(" · ");
-const people = (count: number) => `${count} ${count === 1 ? "pessoa" : "pessoas"}`;
-
-const TOP_GAMES = 6;
 
 export function GotyPersonal({
   state,
@@ -85,13 +85,13 @@ export function GotyPersonal({
       <section aria-labelledby="goty-shelf" className="space-y-3">
         <div className="flex items-baseline justify-between gap-3 px-1">
           <h2 id="goty-shelf" className="font-display text-title3 text-label">
-            Suas escolhas
+            {gotyCopy.yourPicks}
           </h2>
           <span className="tabular text-footnote text-label-2">
-            {myPicks.length} de {state.personalCategories.length}
+            {gotyCopy.picksOf(myPicks.length, state.personalCategories.length)}
           </span>
         </div>
-        {!open && <p className="px-1 text-subhead text-label-2">As escolhas do Seu GOTY estão fechadas.</p>}
+        {!open && <p className="px-1 text-subhead text-label-2">{gotyCopy.personalClosed}</p>}
 
         {main && (
           <div className="card flex items-center gap-4 p-4">
@@ -99,7 +99,7 @@ export function GotyPersonal({
               type="button"
               disabled={!open}
               onClick={() => choose?.(main)}
-              aria-label={mainPick ? `Trocar ${main.name}: ${mainPick.game_title}` : `Escolher ${main.name}`}
+              aria-label={mainPick ? gotyCopy.changePickLabel(main.name, mainPick.game_title) : gotyCopy.choosePickLabel(main.name)}
               className="w-28 shrink-0 rounded-[calc(var(--r-card)-4px)] outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:cursor-default sm:w-32"
             >
               {mainPick ? (
@@ -114,15 +114,15 @@ export function GotyPersonal({
                 {main.name}
               </p>
               <h3 className="font-display mt-1 text-title3 text-label [overflow-wrap:anywhere]">
-                {mainPick ? mainPick.game_title : "Qual foi o seu jogo do ano?"}
+                {mainPick ? mainPick.game_title : gotyCopy.mainPickPrompt}
               </h3>
               <p className="mt-1 line-clamp-3 text-subhead text-label-2">
-                {mainPick ? facts(mainPick.game_release_year, mainPick.game_genres, mainPick.game_platforms) : main.description}
+                {mainPick ? pickMetaLine(mainPick, { platforms: 1 }) : main.description}
               </p>
               <div className="mt-3 flex items-center gap-1 empty:hidden">
                 {open && (
                   <Button size="sm" variant={mainPick ? "gray" : "filled"} onClick={() => setPicking(main)}>
-                    {mainPick ? "Trocar" : "Escolher"}
+                    {mainPick ? gotyCopy.change : gotyCopy.choose}
                   </Button>
                 )}
                 {mainPick && mainGameId && <GameInfoLink gameId={mainGameId} title={mainPick.game_title} />}
@@ -156,7 +156,7 @@ export function GotyPersonal({
                       pick ? "font-medium text-label" : open ? "text-accent-text" : "text-label-3",
                     )}
                   >
-                    {pick ? pick.game_title : open ? "Escolher" : "Sem escolha"}
+                    {pick ? pick.game_title : open ? gotyCopy.choose : gotyCopy.noPick}
                   </span>
                 </button>
                 {pick && pickGameId && (
@@ -251,8 +251,8 @@ function Wall({
         : null,
     [everyone, memberId],
   );
-  const head = wall.topGames.slice(0, TOP_GAMES);
-  const rest = wall.topGames.slice(TOP_GAMES);
+  const head = wall.topGames.slice(0, GOTY_WALL_TOP_GAMES);
+  const rest = wall.topGames.slice(GOTY_WALL_TOP_GAMES);
 
   const gameCard = (summary: GotyCommunityGameSummary, index: number) => {
     const pageId = gotyGamePageId(summary.game_id);
@@ -268,11 +268,11 @@ function Wall({
           </span>
           <span className="mt-2 line-clamp-2 text-footnote font-medium text-label [overflow-wrap:anywhere] group-hover:underline">
             {summary.title}
-            <span className="sr-only">, {people(summary.uniqueMembersCount)}</span>
+            <span className="sr-only">, {gotyCopy.people(summary.uniqueMembersCount)}</span>
           </span>
           <span className="mt-1 flex min-h-5 items-center gap-1.5">
             <AvatarStack people={summary.members} max={3} size="size-5" ring="var(--bg)" />
-            {myTitles.has(titleKey(summary.title)) && <span className="truncate text-caption text-accent-text">você também</span>}
+            {myTitles.has(titleKey(summary.title)) && <span className="truncate text-caption text-accent-text">{gotyCopy.youToo}</span>}
           </span>
         </button>
         {pageId && <GameInfoLink gameId={pageId} title={summary.title} variant="glass" size="sm" className="absolute right-1.5 top-1.5" />}
@@ -284,27 +284,27 @@ function Wall({
     <section aria-labelledby="goty-wall" className="space-y-4">
       <div className="px-1">
         <h2 id="goty-wall" className="font-display text-title3 text-label">
-          Mural
+          {gotyCopy.wallTitle}
         </h2>
         {fullWall.totalParticipants ? (
           <Counts
             className="mt-2"
             items={[
-              { value: fullWall.totalParticipants, label: fullWall.totalParticipants === 1 ? "pessoa" : "pessoas" },
-              { value: fullWall.totalPicks, label: fullWall.totalPicks === 1 ? "escolha" : "escolhas" },
+              { value: fullWall.totalParticipants, label: gotyCopy.peopleUnit(fullWall.totalParticipants) },
+              { value: fullWall.totalPicks, label: gotyCopy.picksUnit(fullWall.totalPicks) },
             ]}
           />
         ) : (
-          <p className="mt-0.5 text-subhead text-label-2">As escolhas dos seus clubes e de quem você segue aparecem aqui.</p>
+          <p className="mt-0.5 text-subhead text-label-2">{gotyCopy.wallEmptyIntro}</p>
         )}
       </div>
 
       {audienceFilter}
 
       {fullWall.totalPicks > 0 && (
-        <ChipRow label="Categoria do mural" exclusive>
+        <ChipRow label={gotyCopy.wallCategoryLabel} exclusive>
           <Chip role="radio" selected={category === "all"} onClick={() => setCategory("all")}>
-            Todas
+            {gotyCopy.wallAll}
           </Chip>
           {state.personalCategories.map((item) => (
             <Chip key={item.id} role="radio" selected={category === item.id} onClick={() => setCategory(item.id)}>
@@ -318,27 +318,27 @@ function Wall({
       {wall.topGames.length === 0 ? (
         <div className="card flex flex-col items-start gap-3 p-4">
           <p className="text-subhead text-label-2">
-            {fullWall.totalPicks ? "Ninguém escolheu nesta categoria ainda." : "Ninguém fez escolhas ainda."}
+            {fullWall.totalPicks ? gotyCopy.wallEmptyCategory : gotyCopy.wallEmpty}
           </p>
           {onChoose && (
             <Button size="sm" variant="tinted" onClick={onChoose}>
-              Fazer a sua
+              {gotyCopy.wallMakeYours}
             </Button>
           )}
         </div>
       ) : (
         <div>
-          <h3 className="list-title mb-2 px-1">Mais escolhidos</h3>
+          <h3 className="list-title mb-2 px-1">{gotyCopy.wallTopTitle}</h3>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">{head.map(gameCard)}</ul>
           {rest.length > 0 && (
             <Disclosure
-              summary={<span className="text-subhead font-medium text-accent-text">Ver mais {rest.length}</span>}
+              summary={<span className="text-subhead font-medium text-accent-text">{gotyCopy.seeMore(rest.length)}</span>}
               triggerClassName="mt-2 min-h-11 px-1"
               chevronClassName="text-accent-text"
               contentClassName="pt-3"
             >
               <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
-                {rest.map((summary, index) => gameCard(summary, index + TOP_GAMES))}
+                {rest.map((summary, index) => gameCard(summary, index + GOTY_WALL_TOP_GAMES))}
               </ul>
             </Disclosure>
           )}
@@ -346,12 +346,9 @@ function Wall({
       )}
 
       {fullWall.memberShowcases.length > 0 && (
-        <ListSection title="Escolhas de cada pessoa">
+        <ListSection title={gotyCopy.showcasesTitle}>
           {fullWall.memberShowcases.map((showcase) => {
-            const shared =
-              showcase.user_id === userId
-                ? 0
-                : new Set(showcase.picks.map(({ pick }) => titleKey(pick.game_title)).filter((t) => myTitles.has(t))).size;
+            const shared = gotySharedPickCount(showcase, userId, myTitles);
             const featured = showcase.mainGotyPick ?? showcase.picks[0]?.pick ?? null;
             return (
               <ListRow
@@ -360,14 +357,14 @@ function Wall({
                 leading={<Avatar src={showcase.profile.avatar_url} crop={showcase.profile.avatar_crop} name={showcase.profile.name} className="size-9" />}
                 title={
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{showcase.profile.name || "Membro"}</span>
-                    {showcase.user_id === userId && <span className="shrink-0 text-footnote text-label-3">você</span>}
+                    <span className="truncate">{gotyPersonName(showcase.profile)}</span>
+                    {showcase.user_id === userId && <span className="shrink-0 text-footnote text-label-3">{gotyCopy.you}</span>}
                   </span>
                 }
-                subtitle={showcase.mainGotyPick ? showcase.mainGotyPick.game_title : `${showcase.picksCount} de ${total} categorias`}
+                subtitle={showcase.mainGotyPick ? showcase.mainGotyPick.game_title : gotyCopy.categoriesOf(showcase.picksCount, total)}
                 trailing={
                   <>
-                    <Counts align="center" items={[{ value: shared, label: "em comum" }]} />
+                    <Counts align="center" items={[{ value: shared, label: gotyCopy.inCommon }]} />
                     {featured && <Poster thumb src={cover(featured)} title={featured.game_title} className="my-1.5 w-8" />}
                   </>
                 }
@@ -407,8 +404,8 @@ function GameSheet({
     <Sheet
       open={Boolean(game)}
       onOpenChange={(next) => !next && onClose()}
-      title={current?.title || "Jogo"}
-      description={current ? people(current.uniqueMembersCount) : undefined}
+      title={current?.title || gotyCopy.gameFallback}
+      description={current ? gotyCopy.people(current.uniqueMembersCount) : undefined}
     >
       {current && (
         <div className="space-y-4 pb-2 pt-1">
@@ -417,7 +414,7 @@ function GameSheet({
               <Poster thumb src={cover(current)} title={current.title} className="w-12" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-headline text-label">{current.title}</span>
-                <span className="block text-subhead font-medium text-accent-text">Abrir a página do jogo</span>
+                <span className="block text-subhead font-medium text-accent-text">{gotyCopy.openGamePage}</span>
               </span>
             </Link>
           )}
@@ -464,8 +461,8 @@ function MemberSheet({
     <Sheet
       open={Boolean(member)}
       onOpenChange={(next) => !next && onClose()}
-      title={current ? `Seu GOTY de ${current.profile.name || "Membro"}` : "Seu GOTY"}
-      description={current ? `${current.picksCount} de ${total} categorias` : undefined}
+      title={current ? gotyCopy.personalOf(gotyPersonName(current.profile)) : gotyCopy.tabPersonal}
+      description={current ? gotyCopy.categoriesOf(current.picksCount, total) : undefined}
     >
       {current && (
         <div className="space-y-4 pb-2 pt-1">
@@ -487,7 +484,7 @@ function MemberSheet({
                       {category.name}
                     </span>
                   }
-                  trailing={shared ? <span className="text-footnote text-accent-text">em comum</span> : undefined}
+                  trailing={shared ? <span className="text-footnote text-accent-text">{gotyCopy.inCommon}</span> : undefined}
                 />
               );
             })}

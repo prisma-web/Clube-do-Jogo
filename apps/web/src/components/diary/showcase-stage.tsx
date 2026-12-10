@@ -7,7 +7,15 @@ import {
   backdropPanelAt,
   backdropPanelFrame,
   backdropPanelOutline,
+  COVER_ZOOM_STEP,
   CUT_LIMIT,
+  coverCutLabel,
+  coverEditorLabels,
+  coverFrameLabel,
+  coverRemoveLabel,
+  coverResetFramingLabel,
+  coverStageHint,
+  coverZoomPercent,
   cutGrip,
   cutGripAt,
   DEFAULT_FRAMING,
@@ -17,6 +25,7 @@ import {
   framingZoomMin,
   leanAfterDrag,
   leanCut,
+  sameFraming,
   type BackdropBand,
   type BackdropFraming,
   type BackdropTone,
@@ -36,12 +45,9 @@ export interface StagePanel {
 }
 
 const KEY_STEP = 8;
-const ZOOM_STEP = 1.15;
 const CUT_STEP = 0.1;
 const GRIP_REACH = 24;
 const FALLBACK_HEIGHT = 224;
-
-const sameFraming = (a: BackdropFraming, b: BackdropFraming) => a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
 function useImageSizes(urls: readonly string[]) {
   const [sizes, setSizes] = useState<Record<string, FrameSize>>({});
@@ -244,8 +250,8 @@ export function ShowcaseStage({
     };
     const arrow = arrows[event.key];
     if (arrow) onFraming(panel.id, framingAfterPan(panel.framing, arrow, frameOf(index), imageOf(panel)));
-    else if (event.key === "+" || event.key === "=") zoomBy(panel, index, ZOOM_STEP);
-    else if (event.key === "-" || event.key === "_") zoomBy(panel, index, 1 / ZOOM_STEP);
+    else if (event.key === "+" || event.key === "=") zoomBy(panel, index, COVER_ZOOM_STEP);
+    else if (event.key === "-" || event.key === "_") zoomBy(panel, index, 1 / COVER_ZOOM_STEP);
     else if (event.key === "0") onFraming(panel.id, DEFAULT_FRAMING);
     else return;
     event.preventDefault();
@@ -308,7 +314,7 @@ export function ShowcaseStage({
                     }}
                     type="button"
                     aria-pressed={panel.id === selected}
-                    aria-label={`Enquadrar ${panel.title}`}
+                    aria-label={coverFrameLabel(panel.title)}
                     aria-describedby={hintId}
                     onFocus={() => onSelect(panel.id)}
                     onKeyDown={(event) => onPanelKey(event, panel, index)}
@@ -323,7 +329,7 @@ export function ShowcaseStage({
                       key={index}
                       role="slider"
                       tabIndex={0}
-                      aria-label={`Inclinação do corte ${index + 1}`}
+                      aria-label={coverCutLabel(index)}
                       aria-valuemin={-CUT_LIMIT}
                       aria-valuemax={CUT_LIMIT}
                       aria-valuenow={Math.round(lean * 100)}
@@ -337,7 +343,7 @@ export function ShowcaseStage({
                 })}
               </div>
               <p id={hintId} className="sr-only">
-                Arraste para mover a imagem. Setas movem, mais e menos mudam o zoom, zero redefine.
+                {coverEditorLabels.stageKeys}
               </p>
             </>
           ) : (
@@ -358,43 +364,43 @@ export function ShowcaseStage({
           <>
             <span className="min-w-0 flex-1 truncate text-subhead font-medium text-label">{current.title}</span>
             <IconButton
-              label="Diminuir zoom"
+              label={coverEditorLabels.zoomOut}
               variant="plain"
               disabled={current.framing.zoom <= framingZoomMin(backdropPanelFrame(band, selectedIndex), images[current.url])}
-              onClick={() => zoomBy(current, selectedIndex, 1 / ZOOM_STEP)}
+              onClick={() => zoomBy(current, selectedIndex, 1 / COVER_ZOOM_STEP)}
             >
               <Minus />
             </IconButton>
             <span className="tabular w-11 text-center text-footnote text-label-2">
-              {Math.round(current.framing.zoom * 100)}%
+              {coverZoomPercent(current.framing.zoom)}
             </span>
             <IconButton
-              label="Aumentar zoom"
+              label={coverEditorLabels.zoomIn}
               variant="plain"
               disabled={current.framing.zoom >= FRAMING_ZOOM_MAX}
-              onClick={() => zoomBy(current, selectedIndex, ZOOM_STEP)}
+              onClick={() => zoomBy(current, selectedIndex, COVER_ZOOM_STEP)}
             >
               <Plus />
             </IconButton>
             <IconButton
-              label={`Redefinir enquadramento de ${current.title}`}
+              label={coverResetFramingLabel(current.title)}
               variant="plain"
               disabled={sameFraming(current.framing, DEFAULT_FRAMING)}
               onClick={() => onFraming(current.id, DEFAULT_FRAMING)}
             >
               <RotateCcw />
             </IconButton>
-            <IconButton label={`Tirar ${current.title} do fundo`} variant="plain" onClick={() => onRemove(current.id)}>
+            <IconButton label={coverRemoveLabel(current.title)} variant="plain" onClick={() => onRemove(current.id)}>
               <X />
             </IconButton>
           </>
         ) : (
           <>
             <span className="flex-1 text-footnote text-label-2">
-              {panels.length > 1 ? "Arraste um jogo para enquadrar e um ponto para inclinar o corte." : panels.length ? "Arraste o jogo para enquadrar." : null}
+              {coverStageHint(panels.length)}
             </span>
             {cuts && panels.length > 1 && (
-              <IconButton label="Voltar aos cortes automáticos" variant="plain" onClick={() => onCuts(null)}>
+              <IconButton label={coverEditorLabels.autoCuts} variant="plain" onClick={() => onCuts(null)}>
                 <RotateCcw />
               </IconButton>
             )}

@@ -4,19 +4,26 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 import { Check, Heart, Plus, RotateCcw, X } from "lucide-react";
 import {
   BACKDROP_TONES,
+  COVER_GAMES_MAX,
+  COVER_INTENSITY_STEP,
   backdropFraming,
   backdropIntensity,
+  backdropSwatchColor,
   backdropTone,
-  backdropToneColor,
   backdropToneTints,
+  coverAdd,
+  coverColorTitle,
+  coverEditorLabels,
+  coverGamesCount,
+  coverRemoveLabel,
+  coverToSave,
+  moveLabel,
   profileCoverFollowsFavorites,
   profileCoverTone,
-  DEFAULT_BACKDROP_INTENSITY,
+  profileLabels,
   DEFAULT_FRAMING,
-  framingToStore,
   hasProfileCover,
   type BackdropFraming,
-  type BackdropTone,
 } from "@clube-do-jogo/domain";
 import { Button, IconButton } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
@@ -28,28 +35,6 @@ import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/user-errors";
 import { AfterFreshRead } from "./after-fresh-read";
 import { ShowcaseStage, type StagePanel } from "./showcase-stage";
-
-const BACKDROP_MAX = 5;
-
-const swatchColor = (tone: BackdropTone) => backdropToneColor(tone, "var(--accent)", 0.92 * tone.depth);
-
-function showcaseOf(
-  games: readonly ShowcaseGame[],
-  tone: string,
-  intensity: number,
-  framing: Readonly<Record<string, BackdropFraming>>,
-  cuts: number[] | null,
-): ProfileCover {
-  const ids = games.map((game) => game.id);
-  return {
-    gameIds: ids,
-    games: [...games],
-    tone,
-    intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
-    framing: framingToStore(framing, ids),
-    cuts: ids.length ? cuts : null,
-  };
-}
 
 function ToneSwatches({ value, onChange }: { value: string; onChange: (key: string) => void }) {
   const refs = useRef(new Map<string, HTMLButtonElement>());
@@ -64,12 +49,12 @@ function ToneSwatches({ value, onChange }: { value: string; onChange: (key: stri
   return (
     <div
       role="radiogroup"
-      aria-label="Cor do fundo"
+      aria-label={coverEditorLabels.colorGroup}
       className="-mx-4 flex overflow-x-auto px-2.5 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden"
     >
       {BACKDROP_TONES.map((option, index) => {
         const selected = option.key === value;
-        const color = swatchColor(option);
+        const color = backdropSwatchColor(option, "var(--accent)");
         return (
           <button
             key={option.key}
@@ -138,8 +123,8 @@ function Editor({
   const [selected, setSelected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [opening] = useState(() => JSON.stringify(showcaseOf(games, tone, intensity, framing, cuts)));
-  const next = showcaseOf(games, tone, intensity, framing, cuts);
+  const [opening] = useState(() => JSON.stringify(coverToSave({ games, tone, intensity, framing, cuts })));
+  const next: ProfileCover = coverToSave({ games, tone, intensity, framing, cuts });
   const dirty = JSON.stringify(next) !== opening;
 
   useEffect(() => {
@@ -150,7 +135,7 @@ function Editor({
   const byId = new Map([...startingGames, ...options].map((game) => [game.id, game]));
   const chosen = new Set(games.map((game) => game.id));
   const rest = [...byId.values()].filter((game) => !chosen.has(game.id));
-  const full = games.length >= BACKDROP_MAX;
+  const full = games.length >= COVER_GAMES_MAX;
   const currentTone = backdropTone(tone);
   const sort = useSortable({
     items: games.map((game) => game.id),
@@ -167,7 +152,7 @@ function Editor({
   };
   const add = (game: ShowcaseGame) => {
     if (full) return;
-    setGames((list) => [...list, game].slice(0, BACKDROP_MAX));
+    setGames((list) => coverAdd(list, game));
     if (game.image_url?.trim()) setSelected(game.id);
   };
 
@@ -178,7 +163,7 @@ function Editor({
     try {
       await action();
     } catch (cause) {
-      setError(userErrorMessage(cause, "Não foi possível salvar. Tente de novo."));
+      setError(userErrorMessage(cause, coverEditorLabels.saveFailed));
       setSaving(false);
     }
   }
@@ -218,25 +203,23 @@ function Editor({
 
       <section className="mt-5">
         <h3 className="list-title mb-1.5 px-4">
-          Jogos no fundo{" "}
-          <span className="tabular">
-            {games.length}/{BACKDROP_MAX}
-          </span>
+          {coverEditorLabels.games}{" "}
+          <span className="tabular">{coverGamesCount(games.length)}</span>
         </h3>
         {profileCoverFollowsFavorites(initial) && (
-          <p className="list-note mb-2 px-4 text-footnote text-label-2">Acompanha seus favoritos até você mudar algo aqui.</p>
+          <p className="list-note mb-2 px-4 text-footnote text-label-2">{coverEditorLabels.followsFavorites}</p>
         )}
         <div className="mb-3 flex flex-wrap gap-2 empty:hidden sm:ml-4">
           {!games.length && suggested.length > 0 && (
             <Button variant="tinted" size="sm" disabled={saving} onClick={() => setGames(suggested)}>
               <Heart aria-hidden />
-              Usar meus favoritos
+              {coverEditorLabels.useFavorites}
             </Button>
           )}
           {hasProfileCover(initial) && (
             <Button variant="tinted" size="sm" disabled={saving} onClick={() => void restore()}>
               <RotateCcw aria-hidden />
-              Voltar à capa padrão
+              {coverEditorLabels.restore}
             </Button>
           )}
         </div>
@@ -261,10 +244,10 @@ function Editor({
                       {game.title}
                     </span>
                   </button>
-                  <IconButton label={`Tirar ${game.title} do fundo`} variant="plain" onClick={() => remove(id)}>
+                  <IconButton label={coverRemoveLabel(game.title)} variant="plain" onClick={() => remove(id)}>
                     <X />
                   </IconButton>
-                  <Grip label={`Mover ${game.title}`} handle={sort.handle(id)} />
+                  <Grip label={moveLabel(game.title)} handle={sort.handle(id)} />
                 </li>
               );
             }, "li")}
@@ -273,7 +256,7 @@ function Editor({
         {rest.length > 0 && (
           <>
             <p className="list-note mb-1.5 mt-4 px-4 text-footnote text-label-2">
-              {full ? "O fundo tem até 5 jogos. Tire um para pôr outro." : "Toque num jogo para pôr no fundo."}
+              {full ? coverEditorLabels.full : coverEditorLabels.pick}
             </p>
             <ul className="card divide-y divide-separator overflow-hidden">
               {rest.map((game) => (
@@ -287,29 +270,29 @@ function Editor({
                     <Poster src={game.image_url} title={game.title} thumb className="w-8" />
                     <span className="min-w-0 flex-1 truncate text-body text-label-2">{game.title}</span>
                     <Plus aria-hidden className="size-5 shrink-0 text-accent-text" />
-                    <span className="sr-only">Pôr no fundo</span>
+                    <span className="sr-only">{coverEditorLabels.addToCover}</span>
                   </button>
                 </li>
               ))}
             </ul>
           </>
         )}
-        {!byId.size && <p className="list-note px-4 text-subhead text-label-2">Marque jogos com ♥ para usá-los no fundo.</p>}
+        {!byId.size && <p className="list-note px-4 text-subhead text-label-2">{coverEditorLabels.noGames}</p>}
       </section>
 
       <section className="mt-6">
         <h3 className="list-title mb-1 px-4">
-          Cor · {currentTone.label}
+          {coverColorTitle(currentTone)}
         </h3>
         <ToneSwatches value={tone} onChange={setTone} />
         {backdropToneTints(currentTone) && (
           <label className="mt-1 flex min-h-11 items-center gap-3 px-1">
-            <span className="shrink-0 text-footnote text-label-2">Intensidade</span>
+            <span className="shrink-0 text-footnote text-label-2">{coverEditorLabels.intensity}</span>
             <input
               type="range"
               min={0}
               max={100}
-              step={5}
+              step={COVER_INTENSITY_STEP}
               value={intensity}
               onChange={(event) => setIntensity(Number(event.target.value))}
               className="min-w-0 flex-1 accent-[var(--accent)]"
@@ -326,7 +309,7 @@ function Editor({
           </Notice>
         )}
         <Button type="submit" block loading={saving} disabled={!dirty}>
-          Salvar capa
+          {coverEditorLabels.save}
         </Button>
       </div>
     </form>
@@ -370,7 +353,7 @@ export function ShowcaseEditor({
           if (!next) setDirty(false);
           onOpenChange(next);
         }}
-        title="Editar capa"
+        title={profileLabels.editCover}
         className="sm:w-[min(720px,calc(100vw-2rem))]"
       >
         <AfterFreshRead read={read}>

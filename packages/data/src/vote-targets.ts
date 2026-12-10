@@ -5,8 +5,13 @@ import {
   type AddToVoteOutcome,
   type AddToVoteTarget,
   type VoteChoice,
+  type VoteSideEffect,
+  voteSideEffects,
 } from '@clube-do-jogo/domain';
-import { voteRow } from './client';
+import { apiRoutes, type ApiRequestBody } from './api-contracts';
+import type { ApiTransport } from './api';
+import { voteRow } from './vote-row';
+import { readClubVoteLimit } from './vote-limit';
 import { describeServerError } from './errors';
 import type { DataSupabaseClient } from './supabase';
 
@@ -16,8 +21,40 @@ export interface AddToVoteScope {
   gameId: string;
 }
 
+export type VoteSideEffectRequest =
+  | { route: 'pushRankingLeader'; body: ApiRequestBody<'pushRankingLeader'> }
+  | { route: 'pushVotingThreshold'; body: ApiRequestBody<'pushVotingThreshold'> };
+
+export function voteSideEffectRequest(effect: VoteSideEffect): VoteSideEffectRequest {
+  if (effect.kind === 'ranking-leader') {
+    const { clubId, voteMonth, previousLeaderId, leaderId } = effect;
+    return { route: 'pushRankingLeader', body: { clubId, voteMonth, previousLeaderId, leaderId } };
+  }
+  const { clubId, voteMonth, gameId } = effect;
+  return { route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId } };
+}
+
+export function sendVoteSideEffects(transport: ApiTransport, effects: readonly VoteSideEffect[]): void {
+  for (const effect of effects) {
+    const { route, body } = voteSideEffectRequest(effect);
+    void transport.request(apiRoutes[route].path, {
+      method: apiRoutes[route].method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+  }
+}
+
+export function sendQuickVotingPresence(transport: ApiTransport, body: { clubId: string; voteMonth: string; action: 'opened' | 'closed' }): void {
+  void transport.request(apiRoutes.pushVotingThreshold.path, {
+    method: apiRoutes.pushVotingThreshold.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body satisfies ApiRequestBody<'pushVotingThreshold'>),
+  }).catch(() => undefined);
+}
+
 export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: AddToVoteScope): Promise<AddToVoteTarget> {
-  const [cycle, privacy, capabilities] = await Promise.all([
+  const [cycle, privacy, voteLimit] = await Promise.all([
     supabase
       .from('club_cycles')
       .select('month')
@@ -27,18 +64,17 @@ export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: A
       .limit(1)
       .maybeSingle(),
     supabase.rpc('club_vote_privacy', { target_club: scope.clubId }),
-    supabase.rpc('club_capabilities', { target_club: scope.clubId }),
+    readClubVoteLimit(supabase, scope.clubId),
   ]);
   if (cycle.error) throw cycle.error;
   if (privacy.error) throw privacy.error;
-  if (capabilities.error) throw capabilities.error;
   const activeCycleMonth = (cycle.data?.month as string | undefined) ?? null;
   const base = {
     clubId: scope.clubId,
     gameId: scope.gameId,
     activeCycleMonth,
     privacy: parseVotePrivacy(privacy.data),
-    maxVotesPerMember: (capabilities.data as { max_votes_per_member?: unknown } | null)?.max_votes_per_member,
+    maxVotesPerMember: voteLimit,
   };
   const empty = addToVoteTarget({ ...base, myVotes: [] });
   if (!empty.voteMonth) return empty;
@@ -62,11 +98,13 @@ export function addToVoteRefusal(error: unknown): AddToVoteOutcome {
 export async function addGameToClubVote(
   supabase: DataSupabaseClient,
   scope: AddToVoteScope & { voteMonth: string },
-): Promise<{ outcome: AddToVoteOutcome; error: unknown }> {
+): Promise<{ outcome: AddToVoteOutcome; error: unknown; effects: VoteSideEffect[] }> {
   const { error } = await supabase
     .from('votes')
     .insert(voteRow({ clubId: scope.clubId, userId: scope.userId, gameId: scope.gameId, voteMonth: scope.voteMonth, choice: 'would_play' }));
-  return error ? { outcome: addToVoteRefusal(error), error } : { outcome: 'added', error: null };
+  if (error) return { outcome: addToVoteRefusal(error), error, effects: [] };
+  const effects = voteSideEffects({ clubId: scope.clubId, voteMonth: scope.voteMonth, gameId: scope.gameId, choice: 'would_play', previousChoice: null });
+  return { outcome: 'added', error: null, effects };
 }
 
 export async function removeGameFromClubVote(

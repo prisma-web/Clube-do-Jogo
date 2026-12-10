@@ -2,7 +2,7 @@ import * as React from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { LocalNote } from '@clube-do-jogo/domain';
 import { nativeStorage } from '@/platform';
-import { useAppInternal } from './app-provider';
+import { useAppInternal } from '@/boot/app-provider';
 import { notesCacheKey, parseNotesCache, serializeNotesCache, type NotesOfflineCache } from './notes-offline-cache';
 
 const cacheWrites = new Map<string, Promise<void>>();

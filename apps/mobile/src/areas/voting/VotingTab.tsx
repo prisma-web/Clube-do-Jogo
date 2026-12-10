@@ -1,0 +1,440 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useClientSession, useCustomGameIds, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
+import {
+  allVoted,
+  justFinishedVoting,
+  pendingVotesMessage,
+  quickDeckCards,
+  quickVotingOpensOnArrival,
+  rankingGroups,
+  rankingPointsUnit,
+  rankingViewsFor,
+  readQuickVotingClosedAt,
+  shownRankingView,
+  takeRankingGroups,
+  unvotedGroups,
+  voteChoices,
+  votesHidden,
+  votesLocked,
+  votingProgress,
+  votingProgressLabels,
+  votingTabLabels,
+  wouldPlayUsed,
+  type BallotProgress,
+  type Game,
+  type RankingGroup,
+  type RankingItem,
+  type RankingView,
+  type VoteChoice,
+  type VoteReason,
+} from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
+import { useGateTurn } from '@/areas/gates/turn';
+import { go } from '@/lib/nav';
+import { usePref } from '@/lib/prefs';
+import { Icon, Press, Text } from '@/ui/base';
+import { Button, IconButton } from '@/ui/button';
+import { Chip, Segmented } from '@/ui/controls';
+import { EmptyState, Skeleton } from '@/ui/feedback';
+import { SearchField } from '@/ui/fields';
+import { Card } from '@/ui/list';
+import { Poster } from '@/ui/media';
+import { box, toast } from '@/ui/overlayStore';
+import { useClubCycle } from '../club/use-club-cycle';
+import { AddGameSheet } from './AddGameSheet';
+import { Notice } from '@/ui/form';
+import { ParticipantsSheet, type ParticipantsTarget } from './ParticipantsSheet';
+import { PlacementMedal } from '@/ui/medal';
+import { useTabState } from '@/ui/screen';
+import { CustomGameBadge } from '@/areas/games/GameSections';
+import { PersonAvatarStack } from '@/ui/people';
+import { localQuickVotingStore } from './quick-voting';
+import { SecretVotingBanner } from './SecretVotingBanner';
+import { useTones } from './tone';
+import { useQuickVotingLauncher } from './use-quick-voting';
+import { VoteButtons } from '@/ui/vote';
+import { RevealedVote } from './RevealedVote';
+import { VoteParticipationSheet } from './VoteParticipationSheet';
+import { VoteReasonSheet } from './VoteReasonSheet';
+
+const PAGE_SIZE = 20;
+
+function Points({ value, className = '' }: { value: number; className?: string }) {
+  const { dataClient } = useClientSession();
+  return (
+    <Text className={`tabular ${className}`}>
+      {value.toFixed(dataClient.rankingFormula === 'legacy' ? 1 : 0)} {rankingPointsUnit(value)}
+    </Text>
+  );
+}
+
+function GroupHeader({ group }: { group: RankingGroup }) {
+  if (group.placement === null || group.points === null)
+    return (
+      <Text accessibilityRole="header" className="mb-1.5 px-4 text-subhead font-semibold text-list-title">
+        {group.label}
+      </Text>
+    );
+  return (
+    <View className="mb-2 flex-row items-center gap-3 px-1">
+      <PlacementMedal value={group.placement} />
+      <Points value={group.points} className="text-title3 font-semibold" />
+      {group.items.length > 1 ? <Text className="ml-auto text-footnote text-label-2">{group.items.length} jogos</Text> : null}
+    </View>
+  );
+}
+
+function RankingRow({ item, custom, showPoints, historical, secret, locked, wouldPlayBlocked, onChoose, onSeeVotes, onAddToMyGames }: {
+  item: RankingItem;
+  custom: boolean;
+  showPoints: boolean;
+  historical: boolean;
+  secret: boolean;
+  locked: boolean;
+  wouldPlayBlocked: boolean;
+  onChoose: (choice: VoteChoice) => void;
+  onSeeVotes: (choice: VoteChoice) => void;
+  onAddToMyGames: () => void;
+}) {
+  const busiest = () => voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? 'would_play';
+  return (
+    <View className="flex-row gap-3 p-3">
+      <Poster thumb src={item.game.image_url} title={item.game.title} width={72} onPress={() => go(`/jogos/${item.game.id}`)} />
+      <View className="min-w-0 flex-1 justify-between gap-2">
+        <View className="min-w-0 flex-row items-start gap-1">
+          <View className="min-w-0 flex-1">
+            <Press feedback="none" label={item.game.title} onPress={() => go(`/jogos/${item.game.id}`)}>
+              <Text numberOfLines={2} className="text-headline">
+                {item.game.title}
+              </Text>
+            </Press>
+            {custom ? <CustomGameBadge clubName={null} /> : null}
+            <View className="h-9 flex-row items-center gap-3">
+              {secret ? (
+                <View className="flex-row items-center gap-1.5">
+                  <Icon name="lock" size={14} color="label-2" />
+                  <Text className="text-footnote text-label-2">Votos secretos</Text>
+                </View>
+              ) : (
+                <>
+                  {showPoints ? <Points value={item.totalPoints} className="text-subhead font-semibold" /> : null}
+                  <Press feedback="none" label={`${item.votesCount} ${item.votesCount === 1 ? 'voto' : 'votos'}. Ver quem votou`} onPress={() => onSeeVotes(busiest())} className="h-7 min-w-7 justify-center">
+                    <PersonAvatarStack people={item.voters} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
+                  </Press>
+                </>
+              )}
+            </View>
+          </View>
+          {!historical ? (
+            <IconButton
+              icon="ellipsis"
+              label={`Opções de ${item.game.title}`}
+              variant="plain"
+              size="sm"
+              menuOnTap
+              menu={[{ title: item.inBacklog ? votingTabLabels.alreadyInMyGames : votingTabLabels.addToMyGames, icon: item.inBacklog ? 'check' : 'library', disabled: item.inBacklog, onPress: onAddToMyGames }]}
+            />
+          ) : null}
+        </View>
+        {locked && !historical ? (
+          <RevealedVote value={item.myChoice} onSeeVotes={() => onSeeVotes(item.myChoice ?? busiest())} />
+        ) : (
+          <VoteButtons value={item.myChoice} counts={item.choiceCounts} hideCounts={secret} closed={historical} wouldPlayBlocked={wouldPlayBlocked} onChange={historical ? onSeeVotes : onChoose} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function RankingSkeleton() {
+  return (
+    <View accessibilityLabel="Carregando ranking" className="gap-6">
+      {[0, 1, 2].map((i) => (
+        <View key={i}>
+          <Skeleton className="mb-2 size-11 rounded-full" />
+          <View className="flex-row gap-3 rounded-card bg-surface-card p-3">
+            <Skeleton className="aspect-[3/4] w-[72px]" />
+            <View className="flex-1 justify-between">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-9 w-full" />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { active: boolean; slug: string | null; quickRequested: boolean; onQuickHandled: () => void }) {
+  const { profile, userId, isAdmin, isDemo, clubId } = useApp();
+  const tones = useTones();
+  const { month, historical, noCycleYet, cycles } = useClubCycle();
+  const voteLimit = useVoteLimit().data ?? null;
+  const privacyQuery = useVotePrivacy(!noCycleYet && !historical);
+  const privacy = privacyQuery.data ?? { state: 'open' as const };
+  const secretHidden = votesHidden(privacy);
+  const locked = !historical && votesLocked(privacy);
+  const rankingQuery = useRanking(month, historical, !noCycleYet);
+  const ranking = rankingQuery.data ?? [];
+  const me = { ...(profile ?? { id: userId ?? '', name: 'Você', avatar_url: null }), reason: null, reasonText: null };
+  const actions = useVoteActions({ month, hidden: secretHidden, me });
+  const ledger = useVoteLedger(actions.ballot);
+  const usedVotes = wouldPlayUsed(ranking, ledger);
+  const wouldPlayBlocked = !historical && voteLimit !== null && usedVotes >= voteLimit;
+  const [view, setView] = usePref<RankingView>('ranking:view', 'ranking');
+  const [search, setSearch] = useTabState('search', '');
+  const [onlyUnvoted, setOnlyUnvoted] = useTabState('only-unvoted', false);
+  const [limit, setLimit] = useTabState('limit', PAGE_SIZE);
+  const customIds = useCustomGameIds().data;
+  const [adding, setAdding] = useState(false);
+  const [participationOpen, setParticipationOpen] = useState(false);
+  const [participants, setParticipants] = useState<ParticipantsTarget | null>(null);
+  const [reasonTarget, setReasonTarget] = useState<{ item?: RankingItem; game?: Game } | null>(null);
+  const quick = useQuickVotingLauncher(slug, month);
+
+  const progress = votingProgress(ranking);
+  const views = rankingViewsFor({ hidden: secretHidden, locked });
+  const shownView = shownRankingView(view, views);
+  const allGroups = rankingGroups(ranking, shownView, search);
+  const filterUnvoted = onlyUnvoted && !historical;
+  const groups = filterUnvoted ? unvotedGroups(allGroups) : allGroups;
+  const visibleGroups = takeRankingGroups(groups, limit);
+  const hiddenGames = groups.slice(visibleGroups.length).reduce((total, group) => total + group.items.length, 0);
+  const stale = rankingQuery.isPlaceholderData;
+  const loaded = rankingQuery.data !== undefined && !stale && !historical;
+  const onBallot = !noCycleYet && loaded && ranking.length > 0;
+
+  const lastProgress = useRef<BallotProgress | null>(null);
+  const progressKey = `${clubId}:${month}:${userId}`;
+  useEffect(() => {
+    if (!loaded) return;
+    const previous = lastProgress.current;
+    const current = { ballot: progressKey, total: progress.total, voted: progress.voted, pending: progress.pending };
+    lastProgress.current = current;
+    if (active && justFinishedVoting(previous, current)) toast({ message: votingProgressLabels.allVotedTitle });
+  }, [active, loaded, progress.pending, progress.total, progress.voted, progressKey]);
+
+  const arrived = useRef<string | null>(null);
+  const deckReady = active && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
+  const pendingCards = deckReady ? quickDeckCards(ranking, ledger).length : 0;
+  const openQuick = quick.open;
+  const [deckWant] = useState(() => box(false));
+  const deckWanted = deckWant.useValue();
+  const deckTurn = useGateTurn('voting-deck', deckWanted && active);
+  const deckOpened = useRef(false);
+  const releaseDeck = useRef(() => {});
+  const focused = useIsFocused();
+  const present = useRef(false);
+  useEffect(() => {
+    present.current = active && focused;
+    releaseDeck.current = () => {
+      if (!deckOpened.current) return;
+      deckOpened.current = false;
+      deckWant.set(false);
+    };
+  });
+  useEffect(() => {
+    if (!active) {
+      arrived.current = null;
+      deckWant.set(false);
+    }
+    if (!deckReady) return;
+    if (quickRequested) {
+      arrived.current = progressKey;
+      onQuickHandled();
+      if (pendingCards > 0) deckWant.set(true);
+      return;
+    }
+    if (arrived.current === progressKey) return;
+    arrived.current = progressKey;
+    const closedAt = userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null;
+    if (quickVotingOpensOnArrival(pendingCards, closedAt, Date.now())) deckWant.set(true);
+  }, [active, clubId, deckReady, deckWant, onQuickHandled, pendingCards, progressKey, quickRequested, userId]);
+  useEffect(() => {
+    if (!deckTurn || deckOpened.current) return;
+    deckOpened.current = true;
+    void openQuick(() => present.current).then((navigated) => {
+      if (navigated) return;
+      deckOpened.current = false;
+      deckWant.set(false);
+    });
+  }, [deckTurn, deckWant, openQuick]);
+  useFocusEffect(
+    useCallback(() => {
+      releaseDeck.current();
+    }, []),
+  );
+
+  function choose(item: RankingItem, choice: VoteChoice) {
+    if (historical || locked) return;
+    if (choice === 'would_not_play') {
+      if (item.myChoice === choice) void actions.setPreference(item, null);
+      else setReasonTarget({ item });
+      return;
+    }
+    void actions.setPreference(item, item.myChoice === choice ? null : choice);
+  }
+
+  function chooseSearch(game: Game, choice: VoteChoice) {
+    const existing = ranking.find((row) => row.game.id === game.id);
+    if (choice === 'would_not_play') {
+      if (existing?.myChoice === choice) void actions.setPreference(existing, null);
+      else setReasonTarget({ game, item: existing });
+      return;
+    }
+    if (existing) void actions.setPreference(existing, existing.myChoice === choice ? null : choice);
+    else void actions.addGame(game, choice);
+  }
+
+  function confirmReason(reason: VoteReason, reasonText: string | null) {
+    const target = reasonTarget;
+    setReasonTarget(null);
+    if (target?.item) void actions.setPreference(target.item, 'would_not_play', reason, reasonText);
+    else if (target?.game) void actions.addGame(target.game, 'would_not_play', reason, reasonText);
+  }
+
+  const cycleLabel = cycles.find((cycle) => cycle.month === month)?.game?.title;
+  const header = noCycleYet ? (
+    <Text className="text-subhead text-label-2">Abre com o primeiro ciclo do clube</Text>
+  ) : historical ? (
+    <Text className="text-subhead text-label-2">Resultado de {cycleLabel ?? month}. Os votos não mudam mais.</Text>
+  ) : voteLimit === null ? (
+    <Text className="text-subhead text-label-2">{votingTabLabels.nextGame}</Text>
+  ) : (
+    <Text className="text-headline tabular" style={{ opacity: !rankingQuery.data || stale ? 0 : 1 }}>
+      {votingTabLabels.votesUsed(usedVotes, voteLimit)}
+    </Text>
+  );
+
+  let body;
+  if (noCycleYet) {
+    body = (
+      <EmptyState
+        icon="trophy"
+        title={isAdmin ? 'Escolha o primeiro jogo do clube' : 'O clube ainda não começou'}
+        message={isAdmin ? 'Abra um jogo no catálogo e toque em “Gerenciar jogo do clube” para iniciar o primeiro ciclo. A votação abre logo depois.' : 'Quando um administrador escolher o primeiro jogo, a votação abre aqui.'}
+        action={isAdmin ? <Button title="Abrir catálogo" onPress={() => go('/jogos')} /> : undefined}
+      />
+    );
+  } else if (rankingQuery.error && !rankingQuery.data) {
+    body = <EmptyState icon="trophy" title="Não foi possível carregar o ranking" action={<Button variant="tinted" title="Tentar novamente" onPress={() => void rankingQuery.refetch()} />} />;
+  } else if (rankingQuery.data === undefined || privacyQuery.isLoading) {
+    body = <RankingSkeleton />;
+  } else if (!ranking.length) {
+    body = (
+      <EmptyState
+        icon="trophy"
+        title="A votação está vazia"
+        message={historical || locked ? 'Ninguém votou neste ciclo.' : 'Adicione o primeiro jogo para o clube votar.'}
+        action={!historical && !locked ? <Button icon="plus" title="Adicionar jogo" onPress={() => setAdding(true)} /> : undefined}
+      />
+    );
+  } else if (filterUnvoted && progress.pending === 0) {
+    body = <EmptyState icon="check" title={votingProgressLabels.noneUnvoted} />;
+  } else if (!groups.length) {
+    body = <EmptyState icon="search" title="Nenhum jogo encontrado" message="Confira o nome ou limpe a busca." />;
+  } else {
+    body = (
+      <View className="gap-6" style={{ opacity: stale ? 0.5 : 1 }} pointerEvents={stale ? 'none' : 'auto'}>
+        {visibleGroups.map((group) => (
+          <View key={`${shownView}-${group.key}`} className="min-w-0">
+            <GroupHeader group={group} />
+            <Card>
+              {group.items.map((item, i) => (
+                <View key={item.game.id} className={i ? 'border-t-hairline border-separator' : ''}>
+                  <RankingRow
+                    item={item}
+                    custom={!!customIds?.includes(item.game.id)}
+                    showPoints={group.points === null}
+                    historical={historical}
+                    secret={secretHidden}
+                    locked={locked}
+                    wouldPlayBlocked={wouldPlayBlocked}
+                    onChoose={(choice) => choose(item, choice)}
+                    onSeeVotes={(choice) => !secretHidden && setParticipants({ game: item.game, profiles: item.choiceProfiles, choice })}
+                    onAddToMyGames={() => void actions.addToMyGames(item)}
+                  />
+                </View>
+              ))}
+            </Card>
+          </View>
+        ))}
+        {hiddenGames > 0 ? <Button variant="gray" block title={`Mostrar mais (${hiddenGames})`} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
+      </View>
+    );
+  }
+
+  return (
+    <View className="gap-4">
+      <View className="gap-1">
+        <View className="min-h-11 flex-row items-center justify-between gap-3">
+          <View className="min-w-0 flex-1">{header}</View>
+          {!historical && !noCycleYet && !locked ? <Button icon="plus" title="Adicionar" label="Adicionar jogo à votação" onPress={() => setAdding(true)} /> : null}
+        </View>
+        {!historical && !noCycleYet && !locked && voteLimit !== null ? (
+          <Text accessibilityLiveRegion="polite" className={`text-footnote ${wouldPlayBlocked ? '' : 'text-label-2'}`} color={wouldPlayBlocked ? tones.warning.text : undefined} style={{ opacity: !rankingQuery.data || stale ? 0 : 1 }}>
+            {wouldPlayBlocked ? votingTabLabels.removeWouldPlayToSwap : votingTabLabels.wouldPlaySpendsVotes}
+          </Text>
+        ) : null}
+      </View>
+
+      {!noCycleYet && !historical ? <SecretVotingBanner state={privacy.state} /> : null}
+
+      {onBallot && !locked && !privacyQuery.isLoading ? (
+        allVoted(progress) ? (
+          <Notice tone="success" title={votingProgressLabels.allVotedTitle}>
+            {votingProgressLabels.allVotedMessage}
+          </Notice>
+        ) : progress.pending > 0 ? (
+          <View accessibilityRole="summary" className="flex-row items-center gap-3 rounded-card bg-surface-card py-3 pl-4 pr-3">
+            <View className="min-w-0 flex-1">
+              <Text className="text-subhead font-semibold">{pendingVotesMessage(progress.pending)}</Text>
+              <View className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3">
+                <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
+              </View>
+            </View>
+            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
+          </View>
+        ) : null
+      ) : null}
+
+      {!noCycleYet && !(rankingQuery.data && !ranking.length) ? (
+        <View className="gap-3">
+          <SearchField value={search} onChangeText={(value) => (setSearch(value), setLimit(PAGE_SIZE))} placeholder="Buscar na votação" accessibilityLabel="Buscar na votação" />
+          {views.length > 1 ? (
+            <Segmented
+              label="Ordem da lista"
+              value={shownView}
+              onChange={(value) => (setView(value), setLimit(PAGE_SIZE))}
+              options={[
+                { value: 'ranking', label: 'Ranking' },
+                { value: 'recent', label: 'Recém-adicionados' },
+              ]}
+            />
+          ) : null}
+          {onBallot ? (
+            <View className="flex-row items-center justify-between gap-2">
+              <Chip selected={onlyUnvoted} label={`${votingProgressLabels.unvotedFilter} · ${progress.pending}`} onPress={() => (setOnlyUnvoted(!onlyUnvoted), setLimit(PAGE_SIZE))} />
+              {isAdmin && !isDemo ? <Button size="sm" variant="plain" icon="users" title={votingProgressLabels.participation} onPress={() => setParticipationOpen(true)} /> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={{ minHeight: 320 }}>{body}</View>
+
+      <AddGameSheet open={adding && !locked} onClose={() => setAdding(false)} ranking={ranking} wouldPlayBlocked={wouldPlayBlocked} onChoose={chooseSearch} />
+      <ParticipantsSheet target={participants} onClose={() => setParticipants(null)} />
+      {isAdmin && !isDemo && !historical && !noCycleYet ? <VoteParticipationSheet open={participationOpen} onClose={() => setParticipationOpen(false)} /> : null}
+      <VoteReasonSheet
+        open={!!reasonTarget}
+        initialReason={reasonTarget?.item?.myReason}
+        initialText={reasonTarget?.item?.myReasonText}
+        onClose={() => setReasonTarget(null)}
+        onConfirm={confirmReason}
+      />
+    </View>
+  );
+}

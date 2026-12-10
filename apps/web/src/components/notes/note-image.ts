@@ -1,23 +1,12 @@
-import { croppedImageArea } from "@clube-do-jogo/domain";
+import { NOTE_IMAGE_TARGET_DATA_URL_LENGTH } from "@clube-do-jogo/data";
+import { croppedImageArea, mediaImageLabels, NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_TYPES, noteImageProblem as fileProblem, scaledImageSize, smallestEncoding, type ImageEncodings } from "@clube-do-jogo/domain";
 import type { AvatarCrop } from "@/lib/types";
 
-export const ACCEPTED_NOTE_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const MAX_SOURCE_IMAGE_BYTES = 25_000_000;
-export const MAX_IMAGE_DATA_URL_LENGTH = 1_400_000;
-const MAX_GIF_BYTES = 1_000_000;
-const IMAGE_ENCODINGS: Array<[side: number, quality: number]> = [
-  [1600, 0.82],
-  [1600, 0.7],
-  [1280, 0.7],
-  [1024, 0.65],
-  [800, 0.6],
-];
+export const ACCEPTED_NOTE_IMAGE_TYPES: readonly string[] = NOTE_IMAGE_TYPES;
+export const MAX_IMAGE_DATA_URL_LENGTH = NOTE_IMAGE_TARGET_DATA_URL_LENGTH;
 
 export function noteImageProblem(file: File): string | null {
-  if (!ACCEPTED_NOTE_IMAGE_TYPES.includes(file.type)) return "Use uma imagem PNG, JPEG, WebP ou GIF.";
-  if (file.type === "image/gif" && file.size > MAX_GIF_BYTES) return "Escolha um GIF de até 1 MB.";
-  if (file.size > MAX_SOURCE_IMAGE_BYTES) return "Escolha uma imagem de até 25 MB.";
-  return null;
+  return fileProblem({ type: file.type, size: file.size });
 }
 
 function readAsDataUrl(file: Blob) {
@@ -31,7 +20,7 @@ function readAsDataUrl(file: Blob) {
 
 export async function prepareNoteImage(file: File): Promise<string> {
   if (file.type === "image/gif") return readAsDataUrl(file);
-  return encodeImage(file, MAX_IMAGE_DATA_URL_LENGTH, IMAGE_ENCODINGS);
+  return encodeImage(file, MAX_IMAGE_DATA_URL_LENGTH, NOTE_IMAGE_ENCODINGS);
 }
 
 export async function cropImageFile(file: File, crop: AvatarCrop, frame: { width: number; height: number }): Promise<File> {
@@ -55,53 +44,40 @@ export async function cropImageFile(file: File, crop: AvatarCrop, frame: { width
 export async function encodeImage(
   file: File,
   maxLength: number,
-  encodings: ReadonlyArray<[side: number, quality: number]>,
+  encodings: ImageEncodings,
 ): Promise<string> {
-  let bitmap: ImageBitmap;
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(mediaImageLabels.unreadable);
+  });
   try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return readAsDataUrl(file);
-  }
-  try {
-    const original =
-      file.size * 1.4 < maxLength && Math.max(bitmap.width, bitmap.height) <= encodings[0][0]
-        ? await readAsDataUrl(file)
-        : null;
-    return encodeBitmap(bitmap, original, maxLength, encodings) || readAsDataUrl(file);
+    const encoded = await encodeBitmap(bitmap, maxLength, encodings);
+    if (!encoded) throw new Error(mediaImageLabels.unreadable);
+    return encoded;
   } finally {
     bitmap.close();
   }
 }
 
-function encodeBitmap(
-  bitmap: ImageBitmap,
-  original: string | null,
-  maxLength: number,
-  encodings: ReadonlyArray<[side: number, quality: number]>,
-) {
-  let smallest = original;
-  for (const [side, quality] of encodings) {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!context) break;
-    context.drawImage(bitmap, 0, 0, width, height);
-    let encoded = canvas.toDataURL("image/webp", quality);
-    if (!encoded.startsWith("data:image/webp")) {
+function encodeBitmap(bitmap: ImageBitmap, maxLength: number, encodings: ImageEncodings) {
+  return smallestEncoding(
+    encodings,
+    maxLength,
+    async (side, quality) => {
+      const { width, height } = scaledImageSize(bitmap, side);
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.drawImage(bitmap, 0, 0, width, height);
+      const encoded = canvas.toDataURL("image/webp", quality);
+      if (encoded.startsWith("data:image/webp")) return encoded;
       context.globalCompositeOperation = "destination-over";
       context.fillStyle = "#fff";
       context.fillRect(0, 0, width, height);
-      encoded = canvas.toDataURL("image/jpeg", quality);
-    }
-    if (!smallest || encoded.length < smallest.length) smallest = encoded;
-    if (smallest.length <= maxLength) break;
-  }
-  return smallest;
+      return canvas.toDataURL("image/jpeg", quality);
+    },
+  );
 }
 
 function loadCrossOriginImage(url: string) {
@@ -119,7 +95,7 @@ export async function prepareNoteImageFromUrl(url: string): Promise<string> {
   const image = await loadCrossOriginImage(url);
   const bitmap = await createImageBitmap(image);
   try {
-    const encoded = encodeBitmap(bitmap, null, MAX_IMAGE_DATA_URL_LENGTH, IMAGE_ENCODINGS);
+    const encoded = await encodeBitmap(bitmap, MAX_IMAGE_DATA_URL_LENGTH, NOTE_IMAGE_ENCODINGS);
     if (!encoded || encoded.length > MAX_IMAGE_DATA_URL_LENGTH) throw new Error("image too large");
     return encoded;
   } finally {

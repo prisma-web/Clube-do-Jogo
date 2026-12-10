@@ -1,8 +1,10 @@
 import { formatMonth } from './dates';
 import { isVoteChoice } from './ranking';
-import { formatScore } from './ratings';
+import { gameCoverUrl } from './game-cover';
+import { progressStatusLabels } from './labels';
+import { formatAverageRating, formatRating, formatScore, type RatingScale } from './ratings';
 import type { ClubReward } from './rewards';
-import type { Game, Profile, ProgressStatus, RatingCriterion, RatingDetails, VoteChoice, VoteReason } from './types';
+import type { AvatarCrop, Game, Profile, ProgressStatus, RatingCriterion, RatingDetails, VoteChoice, VoteReason } from './types';
 
 export type RetrospectiveScope = 'club' | 'personal';
 export type RetrospectiveVoteEra = 'legacy' | 'binary' | 'ternary';
@@ -1021,5 +1023,356 @@ export function computeRetrospectiveMemberComparison(
     leftOnlyFinishedCount: count(stage => stage.leftStatus === 'finished' && stage.rightStatus !== 'finished'),
     rightOnlyFinishedCount: count(stage => stage.leftStatus !== 'finished' && stage.rightStatus === 'finished'),
     stageComparisons,
+  };
+}
+
+export type RetrospectiveView = 'club' | 'personal' | 'card';
+
+export const RETROSPECTIVE_VIEWS: readonly RetrospectiveView[] = ['club', 'personal', 'card'];
+
+export const retrospectiveViewParams: Readonly<Record<RetrospectiveView, string>> = {
+  club: 'clube',
+  personal: 'pessoal',
+  card: 'cartao',
+};
+
+export function parseRetrospectiveView(value: string | null | undefined): RetrospectiveView {
+  if (value === retrospectiveViewParams.personal) return 'personal';
+  if (value === retrospectiveViewParams.card || value === 'card') return 'card';
+  return 'club';
+}
+
+export const RETROSPECTIVE_CLUB_COMPARE_PARAM = 'clube';
+
+export type RetrospectiveStageTone = 'finished' | 'started' | 'skipped';
+
+export function retrospectiveStageTone(status: ProgressStatus): RetrospectiveStageTone {
+  if (status === 'finished') return 'finished';
+  if (status === 'started') return 'started';
+  return 'skipped';
+}
+
+export function formatRetrospectiveCount(value: number): string {
+  return value.toLocaleString('pt-BR');
+}
+
+export function formatRetrospectiveDecimal(value: number): string {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+}
+
+export function formatRetrospectiveHours(hours: number): string {
+  return `${formatRetrospectiveCount(hours)} h`;
+}
+
+export function formatRetrospectiveSignedRating(delta: number, scale: RatingScale): string {
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+  return `${sign}${formatAverageRating(Math.abs(delta), scale)}`;
+}
+
+export function retrospectiveShortMonth(month: string): string {
+  return formatMonth(month, { includeYear: false });
+}
+
+export function retrospectiveOriginLabel(stage: Pick<RetrospectiveStage, 'shortMonth' | 'month'>): string {
+  return `Início · ${stage.shortMonth.toLowerCase()}/${stage.month.slice(0, 4)}`;
+}
+
+export function retrospectiveMemberName(profile: Pick<Profile, 'name'>): string {
+  return profile.name || 'Membro';
+}
+
+export function retrospectiveSelfLabel(personal: Pick<RetrospectivePersonalSummary, 'isSelf' | 'profile'>): string {
+  return personal.isSelf ? 'Você' : retrospectiveMemberName(personal.profile);
+}
+
+export function retrospectiveRatingOrDash(value: number | null, scale: RatingScale): string {
+  return value === null ? '–' : formatRating(value, scale);
+}
+
+export type ResolvedRetrospectiveComparison =
+  | { kind: 'none' }
+  | { kind: 'club'; club: RetrospectiveClubComparison }
+  | { kind: 'member'; member: RetrospectivePersonalSummary; result: RetrospectiveMemberComparison };
+
+export const NO_RETROSPECTIVE_COMPARISON: ResolvedRetrospectiveComparison = { kind: 'none' };
+
+export function resolveRetrospectiveComparison(
+  data: RetrospectiveYearData,
+  personal: RetrospectivePersonalSummary | null,
+  param: string | null,
+): ResolvedRetrospectiveComparison {
+  if (!personal) return NO_RETROSPECTIVE_COMPARISON;
+  const target = parseRetrospectiveCompareParam(param, personal.profile.id);
+  if (target.kind === 'club') return { kind: 'club', club: computeRetrospectiveClubComparison(data, personal) };
+  const member = target.kind === 'member' && Object.hasOwn(data.personalByUserId, target.memberId) ? data.personalByUserId[target.memberId] : undefined;
+  if (member) return { kind: 'member', member, result: computeRetrospectiveMemberComparison(personal, member) };
+  return NO_RETROSPECTIVE_COMPARISON;
+}
+
+export function retrospectiveComparisonMember(comparison: ResolvedRetrospectiveComparison): RetrospectivePersonalSummary | null {
+  return comparison.kind === 'member' ? comparison.member : null;
+}
+
+export interface RetrospectiveKpiRow {
+  month: string;
+  gameId: string;
+  title: string;
+  coverUrl: string | null;
+  value: string;
+  caption?: string;
+}
+
+export interface RetrospectiveKpiDefinition {
+  id: string;
+  label: string;
+  value: string;
+  explanation: string;
+  rows: RetrospectiveKpiRow[];
+  emptyText: string;
+}
+
+function countText(count: number, singular: string, pluralForm: string): string {
+  return `${formatRetrospectiveCount(count)} ${count === 1 ? singular : pluralForm}`;
+}
+
+function clubKpis(data: RetrospectiveYearData): RetrospectiveKpiDefinition[] {
+  const row = (stage: RetrospectiveStage, value: string): RetrospectiveKpiRow => ({ month: stage.month, gameId: stage.game.id, title: stage.game.title, coverUrl: stage.game.image_url, value });
+  return [
+    {
+      id: 'cycles',
+      label: 'Ciclos',
+      value: formatRetrospectiveCount(data.stages.length),
+      explanation: 'Cada ciclo é um mês com um jogo escolhido pelo clube. Estes são todos os ciclos do ano, em ordem.',
+      rows: data.stages.map(stage => row(stage, stage.status === 'active' ? 'Em andamento' : 'Encerrado')),
+      emptyText: 'Nenhum ciclo neste ano.',
+    },
+    {
+      id: 'finishes',
+      label: 'Zeradas',
+      value: formatRetrospectiveCount(data.totalFinishes),
+      explanation: 'Quantas vezes alguém do clube terminou o jogo do ciclo. Cada membro que zerou conta uma vez por ciclo.',
+      rows: data.stages.map(stage => row(stage, `${stage.finishersCount} de ${stage.memberCount}`)),
+      emptyText: 'Ninguém zerou um jogo do clube ainda.',
+    },
+    {
+      id: 'comments',
+      label: 'Comentários',
+      value: formatRetrospectiveCount(data.totalComments),
+      explanation: 'Comentários publicados na linha do tempo de cada ciclo.',
+      rows: data.stages.filter(stage => stage.commentsCount > 0).map(stage => row(stage, countText(stage.commentsCount, 'comentário', 'comentários'))),
+      emptyText: 'Ninguém comentou nos ciclos deste ano.',
+    },
+    {
+      id: 'votes',
+      label: 'Votos',
+      value: formatRetrospectiveCount(data.totalVotes),
+      explanation: 'Votos registrados nas votações do ano, somando todos os jogos candidatos. Abaixo, quantos votos o jogo escolhido de cada ciclo recebeu.',
+      rows: data.stages.map(stage => row(stage, countText(stage.voteTotal, 'voto', 'votos'))),
+      emptyText: 'Nenhuma votação registrada.',
+    },
+  ];
+}
+
+function personalKpis(personal: RetrospectivePersonalSummary, scale: RatingScale): RetrospectiveKpiDefinition[] {
+  const who = personal.isSelf ? 'você' : retrospectiveMemberName(personal.profile);
+  const row = (stage: RetrospectivePersonalStage, value: string, caption?: string): RetrospectiveKpiRow => ({ month: stage.month, gameId: stage.game.id, title: stage.game.title, coverUrl: stage.game.image_url, value, caption });
+  return [
+    {
+      id: 'finished',
+      label: 'Finalizados',
+      value: `${personal.finishedCount}/${personal.totalCycles}`,
+      explanation: `Ciclos em que ${who} terminou o jogo, de ${countText(personal.totalCycles, 'ciclo', 'ciclos')} no ano.`,
+      rows: personal.stages.map(stage => row(stage, progressStatusLabels[stage.status])),
+      emptyText: 'Nenhum ciclo neste ano.',
+    },
+    {
+      id: 'started',
+      label: 'Começados',
+      value: formatRetrospectiveCount(personal.startedCount),
+      explanation: `Ciclos em que ${who} começou o jogo, mas não chegou ao fim.`,
+      rows: personal.stages.filter(stage => stage.status === 'started').map(stage => row(stage, progressStatusLabels.started)),
+      emptyText: 'Nenhum jogo ficou pela metade.',
+    },
+    {
+      id: 'hours',
+      label: 'Horas estimadas',
+      value: formatRetrospectiveHours(personal.estimatedHours),
+      explanation: 'Soma da duração estimada de cada jogo finalizado. Jogos começados e não terminados não contam.',
+      rows: personal.stages.filter(stage => stage.status === 'finished').map(stage => row(stage, formatRetrospectiveHours(stage.game.duration_hours ?? 0))),
+      emptyText: 'Nenhum jogo finalizado ainda.',
+    },
+    {
+      id: 'rating',
+      label: 'Nota média',
+      value: personal.averageRating === null ? '–' : formatAverageRating(personal.averageRating, scale),
+      explanation: `Média das notas que ${who} deu aos jogos do ano. Ao lado, a média do clube no mesmo jogo.`,
+      rows: personal.stages.flatMap(stage => stage.rating === null ? [] : [row(
+        stage,
+        formatRating(stage.rating, scale),
+        stage.clubAverageRating === null ? undefined : `clube ${formatAverageRating(stage.clubAverageRating, scale)}`,
+      )]),
+      emptyText: 'Nenhuma nota registrada neste ano.',
+    },
+  ];
+}
+
+export function buildRetrospectiveKpis(
+  data: RetrospectiveYearData,
+  personal: RetrospectivePersonalSummary | null,
+  view: RetrospectiveView,
+  scale: RatingScale,
+): RetrospectiveKpiDefinition[] {
+  return view === 'personal' && personal ? personalKpis(personal, scale) : clubKpis(data);
+}
+
+export interface RetrospectiveMapNode {
+  stage: RetrospectiveStage;
+  ratio: number;
+  tone: RetrospectiveStageTone;
+  meta: string;
+  against: string | null;
+}
+
+export function buildRetrospectiveMapNodes(
+  stages: readonly RetrospectiveStage[],
+  scope: RetrospectiveScope,
+  personal: RetrospectivePersonalSummary | null,
+  comparison: ResolvedRetrospectiveComparison,
+  scale: RatingScale,
+): RetrospectiveMapNode[] {
+  const compare = retrospectiveComparisonMember(comparison);
+  return stages.map(stage => {
+    const ratingText = (value: number | null | undefined) => (value == null ? 'sem nota' : formatRating(value, scale));
+    if (scope === 'personal' && personal) {
+      const mine = personal.stages.find(item => item.month === stage.month);
+      const status = mine?.status ?? 'not_started';
+      const tone = retrospectiveStageTone(status);
+      return {
+        stage,
+        ratio: tone === 'finished' ? 1 : tone === 'started' ? 0.5 : 0,
+        tone,
+        meta: status === 'not_started' ? 'Pulou este ciclo' : [progressStatusLabels[status], ...(mine?.rating == null ? [] : [formatRating(mine.rating, scale)])].join(' · '),
+        against: compare
+          ? `${retrospectiveMemberName(compare.profile)}: ${ratingText(compare.stages.find(item => item.month === stage.month)?.rating)}`
+          : comparison.kind === 'club' ? `Clube: ${ratingText(stage.averageRating)}` : null,
+      };
+    }
+    const percent = Math.round(stage.completionRatio * 100);
+    return {
+      stage,
+      ratio: stage.completionRatio,
+      tone: stage.finishersCount > 0 ? 'finished' : 'skipped',
+      against: stage.averageRating === null ? null : `Média ${formatAverageRating(stage.averageRating, scale)}`,
+      meta: `${percent}% zeraram`,
+    };
+  });
+}
+
+export function retrospectiveHighlightText(
+  highlight: Pick<RetrospectiveHighlight, 'kind' | 'valueLabel' | 'detail'>,
+  stage: RetrospectiveStage | undefined,
+  scale: RatingScale,
+): { value: string; detail: string } {
+  if (!stage) return { value: highlight.valueLabel, detail: highlight.detail };
+  if (highlight.kind === 'top_rated' && stage.averageRating !== null) {
+    return { value: formatAverageRating(stage.averageRating, scale), detail: highlight.detail };
+  }
+  if (highlight.kind === 'most_divisive' && stage.ratingStdDev !== null) {
+    const ratings = stage.members.flatMap(member => member.rating === null ? [] : [member.rating]);
+    return {
+      value: `±${formatAverageRating(stage.ratingStdDev, scale)}`,
+      detail: ratings.length ? `Notas de ${formatRating(Math.min(...ratings), scale)} a ${formatRating(Math.max(...ratings), scale)}` : highlight.detail,
+    };
+  }
+  return { value: highlight.valueLabel, detail: highlight.detail };
+}
+
+export type RetrospectivePassportSubject = 'member' | 'club';
+
+export interface RetrospectivePassportCover {
+  title: string;
+  url: string;
+  gameId: string;
+}
+
+export interface RetrospectivePassportStat {
+  label: string;
+  value: string;
+}
+
+export interface RetrospectivePassportModel {
+  title: string;
+  subtitle: string;
+  avatarUrl: string | null;
+  avatarCrop: AvatarCrop | null;
+  isClub: boolean;
+  covers: RetrospectivePassportCover[];
+  stats: RetrospectivePassportStat[];
+  shareText: string;
+  fileName: string;
+}
+
+export const RETROSPECTIVE_PASSPORT_COVER_LIMIT = 6;
+
+export function retrospectiveYearSpan(data: Pick<RetrospectiveYearData, 'stages' | 'year'>): string {
+  const first = data.stages[0];
+  const last = data.stages[data.stages.length - 1];
+  if (!first || !last) return String(data.year);
+  if (first === last) return `${first.shortMonth.toLowerCase()}/${data.year}`;
+  return `${first.shortMonth.toLowerCase()} – ${last.shortMonth.toLowerCase()}/${data.year}`;
+}
+
+export function buildRetrospectivePassportModel(
+  data: RetrospectiveYearData,
+  personal: RetrospectivePersonalSummary | null,
+  subject: RetrospectivePassportSubject,
+  showRating: boolean,
+  scale: RatingScale,
+): RetrospectivePassportModel {
+  const span = retrospectiveYearSpan(data);
+  if (subject === 'member' && personal) {
+    const played = personal.stages
+      .filter(stage => stage.status !== 'not_started')
+      .sort((left, right) => Number(right.status === 'finished') - Number(left.status === 'finished') || (right.rating ?? -1) - (left.rating ?? -1));
+    const stats: RetrospectivePassportStat[] = [
+      { label: 'Finalizados', value: `${personal.finishedCount}/${personal.totalCycles}` },
+      { label: 'Horas', value: formatRetrospectiveHours(personal.estimatedHours) },
+      { label: 'Sequência', value: String(personal.longestStreak) },
+      { label: 'Comentários', value: formatRetrospectiveCount(personal.commentsCount) },
+    ];
+    if (showRating && personal.averageRating !== null) stats.push({ label: 'Nota média', value: formatAverageRating(personal.averageRating, scale) });
+    const name = retrospectiveMemberName(personal.profile);
+    return {
+      title: name,
+      subtitle: `Retrospectiva ${data.year} do Clube do Jogo · ${span}`,
+      avatarUrl: personal.profile.avatar_url,
+      avatarCrop: personal.profile.avatar_crop ?? null,
+      isClub: false,
+      covers: played.slice(0, RETROSPECTIVE_PASSPORT_COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
+      stats,
+      shareText: `${name} na Retrospectiva ${data.year} do Clube do Jogo: ${personal.finishedCount} de ${personal.totalCycles} jogos finalizados, ${formatRetrospectiveHours(personal.estimatedHours)} de jornada${showRating && personal.averageRating !== null ? ` e nota média ${formatAverageRating(personal.averageRating, scale)}` : ''}.`,
+      fileName: `retrospectiva-${data.year}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'membro'}.png`,
+    };
+  }
+  const rated = data.stages.flatMap(stage => stage.averageRating === null ? [] : [stage.averageRating]);
+  const clubAverage = rated.length ? rated.reduce((sum, value) => sum + value, 0) / rated.length : null;
+  const ranked = [...data.stages].sort((left, right) => (right.averageRating ?? -1) - (left.averageRating ?? -1));
+  const stats: RetrospectivePassportStat[] = [
+    { label: 'Ciclos', value: String(data.stages.length) },
+    { label: 'Zeradas', value: formatRetrospectiveCount(data.totalFinishes) },
+    { label: 'Horas', value: formatRetrospectiveHours(data.totalEstimatedHours) },
+    { label: 'Comentários', value: formatRetrospectiveCount(data.totalComments) },
+  ];
+  if (showRating && clubAverage !== null) stats.push({ label: 'Nota média', value: formatAverageRating(clubAverage, scale) });
+  return {
+    title: 'Clube do Jogo',
+    subtitle: `Retrospectiva ${data.year} · ${data.members.length} membros`,
+    avatarUrl: null,
+    avatarCrop: null,
+    isClub: true,
+    covers: ranked.slice(0, RETROSPECTIVE_PASSPORT_COVER_LIMIT).map(stage => ({ title: stage.game.title, url: gameCoverUrl(stage.game.image_url), gameId: stage.game.id })),
+    stats,
+    shareText: `Retrospectiva ${data.year} do Clube do Jogo: ${data.stages.length} ciclos, ${formatRetrospectiveCount(data.totalFinishes)} zeradas e ${formatRetrospectiveHours(data.totalEstimatedHours)} de jornada juntos.`,
+    fileName: `retrospectiva-${data.year}-clube.png`,
   };
 }

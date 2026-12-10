@@ -1,8 +1,8 @@
 "use client";
 
-import { rpcArgsWithNulls } from "@clube-do-jogo/data";
+import { apiRoutes, setClubArt, setClubPicture, setClubPictureCrop, type ClubPictureResponse } from "@clube-do-jogo/data";
 import { useEffect, useRef, useState } from "react";
-import type { AvatarCrop } from "@clube-do-jogo/domain";
+import { CLUB_PICTURE_IMAGE, clubPictureLabels, mediaImageDataUrlLength, mediaImageLabels, sameAvatarCrop, type AvatarCrop } from "@clube-do-jogo/domain";
 import { Check, Crop, ImagePlus, Images, Trash2 } from "lucide-react";
 import { useClub, type Club } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
@@ -15,30 +15,13 @@ import { useToast } from "@/components/ui/toast";
 import { automaticClubArt, CLUB_ART_COUNT, isClubArt } from "@/lib/club-art";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { CLUB_PICTURE_IMAGE } from "@/lib/media-image";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture, type ClubPhoto } from "./club-art";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
-const MAX_PICTURE_LENGTH = 580_000;
-const ENCODINGS: Array<[number, number]> = [
-  [1280, 0.8],
-  [1280, 0.7],
-  [1024, 0.7],
-  [800, 0.65],
-  [640, 0.6],
-];
-
-function pictureError(error: { message?: string; hint?: string } | null) {
-  const text = `${error?.message || ""}`;
-  if (/club_pictures_image_valid/.test(text)) return "A imagem ficou grande demais. Escolha outra imagem.";
-  if (/rate_limited/.test(text)) return error?.hint || "Muitas alterações em pouco tempo. Aguarde um minuto.";
-  if (/club_admin_required/.test(text)) return "Só administradores trocam a imagem do clube.";
-  return "Não foi possível salvar a imagem do clube.";
-}
+const MAX_PICTURE_LENGTH = mediaImageDataUrlLength(CLUB_PICTURE_IMAGE);
 
 const CENTERED = DEFAULT_AVATAR_CROP;
-const isCentered = (crop: AvatarCrop) => crop.x === CENTERED.x && crop.y === CENTERED.y && crop.zoom === CENTERED.zoom;
 
 type Framing = { url: string; crop: AvatarCrop; file: File | null };
 
@@ -81,31 +64,27 @@ export function ClubPictureSettings({ club }: { club: Club }) {
   }
 
   async function storePicture(next: string | null) {
-    if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-    const { data, error } = await createClient().rpc("set_club_picture", rpcArgsWithNulls<"set_club_picture">({ target_club: club.id, picture: next }));
-    if (error) throw new Error(pictureError(error));
-    keepPicture(next ? { url: next, crop: null } : null, data);
+    if (isDemo) throw new Error(clubPictureLabels.demo);
+    const version = await setClubPicture(createClient(), club.id, next);
+    keepPicture(next ? { url: next, crop: null } : null, version);
     return next;
   }
 
   async function uploadFile(file: File) {
     if (mediaUploadsEnabled() && !isDemo) {
-      const stored = await uploadPicture<{ url: string; updatedAt: string }>(`/api/clubs/${club.id}/picture`, file, CLUB_PICTURE_IMAGE);
+      const stored = await uploadPicture<ClubPictureResponse>(apiRoutes.clubPicture.path(club.id), file, CLUB_PICTURE_IMAGE);
       keepPicture({ url: stored.url, crop: null }, stored.updatedAt);
       return stored.url;
     }
-    const encoded = await encodeImage(file, MAX_PICTURE_LENGTH, ENCODINGS);
-    if (encoded.length > MAX_PICTURE_LENGTH) throw new Error("A imagem ficou grande demais. Escolha outra imagem.");
+    const encoded = await encodeImage(file, MAX_PICTURE_LENGTH, CLUB_PICTURE_IMAGE.encodings);
+    if (encoded.length > MAX_PICTURE_LENGTH) throw new Error(mediaImageLabels.tooBigAfterEncoding);
     await storePicture(encoded);
     return encoded;
   }
 
   async function storeCrop(url: string, crop: AvatarCrop) {
-    if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-    const { x, y, zoom } = crop;
-    const { data, error } = await createClient().rpc("set_club_picture_crop", { target_club: club.id, picture_crop: { x, y, zoom } });
-    if (error) throw new Error(pictureError(error));
-    keepPicture({ url, crop }, data);
+    if (isDemo) throw new Error(clubPictureLabels.demo);
+    keepPicture({ url, crop }, await setClubPictureCrop(createClient(), club.id, crop));
   }
 
   function frame(next: Framing) {
@@ -117,7 +96,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
   function pick(file: File | undefined) {
     if (!file) return;
     if (!ACCEPTED.includes(file.type)) {
-      showError(new Error("Use uma imagem PNG, JPEG ou WebP."));
+      showError(new Error(mediaImageLabels.wrongType));
       return;
     }
     frame({ url: URL.createObjectURL(file), crop: CENTERED, file });
@@ -132,12 +111,12 @@ export function ClubPictureSettings({ club }: { club: Club }) {
         url = await uploadFile(file);
         file = null;
         setFraming({ url, crop, file });
-        if (!isCentered(crop)) await storeCrop(url, crop);
+        if (!sameAvatarCrop(crop, CENTERED)) await storeCrop(url, crop);
       } else {
         await storeCrop(url, crop);
       }
       setFramingOpen(false);
-      toast.show({ message: "Foto do clube atualizada" });
+      toast.show({ message: clubPictureLabels.updated });
     } catch (error) {
       showError(error);
     } finally {
@@ -150,7 +129,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     try {
       await storePicture(null);
       setChoosing(false);
-      toast.show({ message: "Foto removida. O clube volta a usar a arte." });
+      toast.show({ message: clubPictureLabels.removed });
     } catch (error) {
       showError(error);
     } finally {
@@ -162,10 +141,11 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     if (next === chosenArt || isDemo) return;
     const previous = chosenArt;
     setArt(next);
-    const { error } = await createClient().from("club_settings").update({ art: next }).eq("club_id", club.id);
-    if (error) {
+    try {
+      await setClubArt(createClient(), club.id, next);
+    } catch (error) {
       setArt(previous);
-      showError(new Error("Não foi possível trocar a arte do clube."));
+      showError(error);
       return;
     }
     refresh();
@@ -173,7 +153,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   return (
     <>
-      <ListSection title="Imagem do clube" footer="Aparece na lista de clubes e no seletor de clubes.">
+      <ListSection title={clubPictureLabels.section} footer={clubPictureLabels.sectionFooter}>
         <li className="p-3">
           <span className="relative block overflow-hidden rounded-[calc(var(--r-card)-0.75rem)]">
             <ClubCover club={club} art={chosenArt ?? automatic} picture={shownPicture} className="aspect-[9/4] w-full" />
@@ -183,13 +163,13 @@ export function ClubPictureSettings({ club }: { club: Club }) {
         {shownPicture && (
           <ListRow
             leading={<Crop className="size-5 text-accent-text" />}
-            title={<span className="text-accent-text">Ajustar foto</span>}
+            title={<span className="text-accent-text">{clubPictureLabels.adjust}</span>}
             onClick={busy ? undefined : () => frame({ url: shownPicture.url, crop: shownPicture.crop ?? CENTERED, file: null })}
           />
         )}
         <ListRow
           leading={<Images className="size-5 text-accent-text" />}
-          title={<span className="text-accent-text">Trocar imagem</span>}
+          title={<span className="text-accent-text">{clubPictureLabels.replace}</span>}
           onClick={busy ? undefined : () => setChoosing(true)}
         />
       </ListSection>
@@ -206,37 +186,37 @@ export function ClubPictureSettings({ club }: { club: Club }) {
         }}
       />
 
-      <Sheet open={choosing} onOpenChange={setChoosing} title="Imagem do clube">
+      <Sheet open={choosing} onOpenChange={setChoosing} title={clubPictureLabels.section}>
         <div className="space-y-6 pt-1">
           <ListSection>
             <ListRow
               leading={<ImagePlus className="size-5 text-accent-text" />}
-              title={<span className="text-accent-text">{hasPicture ? "Enviar outra foto" : "Enviar foto"}</span>}
-              subtitle="PNG, JPEG ou WebP"
+              title={<span className="text-accent-text">{hasPicture ? clubPictureLabels.uploadAnother : clubPictureLabels.upload}</span>}
+              subtitle={clubPictureLabels.types}
               onClick={busy ? undefined : () => input.current?.click()}
             />
             {hasPicture && (
               <ListRow
                 leading={<Trash2 className="size-5" />}
-                title="Remover foto"
+                title={clubPictureLabels.remove}
                 destructive
                 onClick={busy ? undefined : () => void remove()}
               />
             )}
           </ListSection>
           <ListSection
-            title="Artes"
+            title={clubPictureLabels.arts}
             footer={
               hasPicture
-                ? "A foto tem prioridade: a arte aparece se ela for removida."
-                : `Automática usa a arte sorteada para este clube (${CLUB_ARTS[automatic].name}), a mesma para todos.`
+                ? clubPictureLabels.photoFirst
+                : clubPictureLabels.automaticArt(CLUB_ARTS[automatic].name)
             }
           >
             <li className="p-3">
-              <div role="radiogroup" aria-label="Arte do clube" className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 min-[600px]:grid-cols-4">
+              <div role="radiogroup" aria-label={clubPictureLabels.artGroup} className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 min-[600px]:grid-cols-4">
                 {[null, ...Array.from({ length: CLUB_ART_COUNT }, (_, index) => index)].map((option) => {
                   const selected = option === chosenArt;
-                  const name = option === null ? "Automática" : CLUB_ARTS[option].name;
+                  const name = option === null ? clubPictureLabels.automatic : CLUB_ARTS[option].name;
                   return (
                     <button
                       key={option ?? "auto"}
@@ -268,13 +248,13 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
       <ImageCropEditor
         imageUrl={framing?.url ?? null}
-        name={`Foto de ${club.name}`}
+        name={clubPictureLabels.photoOf(club.name)}
         crop={framing?.crop ?? CENTERED}
         centered={CENTERED}
         open={framingOpen}
         saving={busy}
-        title="Ajustar foto"
-        saveLabel="Usar foto"
+        title={clubPictureLabels.adjust}
+        saveLabel={clubPictureLabels.save}
         frameClassName="aspect-[9/4] rounded-card"
         overlay={<ClubNameOverlay name={club.name} />}
         onOpenChange={(open) => {

@@ -11,6 +11,7 @@ import { SectionHeader } from "@/components/ui/page";
 import { CommunityPeople, CommunityPeopleSkeleton } from "./community-results";
 import { PagedResults } from "./paged-results";
 import { usePagedQuery } from "./use-paged-query";
+import { queryKeys } from "@clube-do-jogo/data";
 
 const ERROR_TITLE = "Não foi possível carregar as pessoas";
 
@@ -20,7 +21,7 @@ const SuggestedPeople = personal(function SuggestedPeople() {
   const graph = useFollowGraph();
   const [followedBefore] = useState(() => new Set(graph.data && [...graph.data.following, ...graph.data.requested]));
   const { title, limit } = userId ? PEOPLE_SUGGESTIONS : ACTIVE_PEOPLE;
-  const query = usePagedQuery<CommunityPerson>("suggested-people", async () => {
+  const query = usePagedQuery<CommunityPerson>(queryKeys.suggestedPeople, async () => {
     if (isDemo) return { items: [], hasMore: false };
     const { items } = await dataClient.explore.searchPeople({ sort: userId ? "suggested" : "active", limit });
     return { items, hasMore: false };
@@ -45,7 +46,7 @@ const SuggestedPeople = personal(function SuggestedPeople() {
 
 function PeopleFound({ search }: { search: string }) {
   const { dataClient, isDemo } = useApp();
-  const query = usePagedQuery<CommunityPerson>(`search-people:${search}`, async (offset) =>
+  const query = usePagedQuery<CommunityPerson>(queryKeys.searchPeople(search), async (offset) =>
     isDemo ? { items: [], hasMore: false } : dataClient.explore.searchPeople({ search, offset }),
   );
   return (

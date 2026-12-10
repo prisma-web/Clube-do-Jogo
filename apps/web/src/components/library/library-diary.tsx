@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { NotebookPen, Plus, Sparkles } from "lucide-react";
-import { getRetrospectiveAvailability, profileDiaryNumbers } from "@clube-do-jogo/domain";
+import { getRetrospectiveAvailability, profileDiaryNumbers, retrospectiveHref } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-provider";
 import { DiaryMonths } from "@/components/diary/parts";
 import { useDiaryLogs, useProfileStats } from "@/components/diary/profile-diary-sections";
 import { personal, useDiary } from "@/components/diary/scope";
-import { retrospectiveHref } from "@/components/retrospective/retrospective-banner";
 import { openRegistroSheet } from "@/components/registros/registro-store";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { Button, IconButton } from "@/components/ui/button";
@@ -18,7 +17,8 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage, fetchDiaryPage } from "@/lib/diary";
+import { diaryErrorMessage } from "@/lib/diary";
+import { fetchDiaryPage } from "@clube-do-jogo/data";
 
 function DiarySkeleton() {
   return (

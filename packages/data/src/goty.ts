@@ -1,11 +1,18 @@
+import { ApiError, readApiJson, type ApiTransport } from './api';
+import { apiRoutes, type GotyResolveCoversResponse, type GotySearchGamesResponse } from './api-contracts';
 import { rpcArgsAcceptingNull, uniqueTopic, type DataSupabaseClient } from './supabase';
 import {
+  gotyCopy,
+  UserFacingError,
   createDemoGotyState,
   GOTY_2026_DEFAULT_EVENT,
   GOTY_2026_EDITION_YEAR,
   GOTY_2026_OFFICIAL_CATEGORIES,
   GOTY_2026_PERSONAL_CATEGORIES,
+  GOTY_MAIN_CATEGORY,
   isBolaoVotingOpen,
+  resolveCoversInBatches,
+  searchGotyCuratedCatalog,
   type GotyBolaoSubmission,
   type GotyBolaoVote,
   type GotyCategory,
@@ -20,9 +27,14 @@ import {
   type Profile,
 } from '@clube-do-jogo/domain';
 import type { DemoStore } from './demo';
-import { DataError, withDataErrors } from './errors';
+import { DataError, toDataError, withDataErrors } from './errors';
 
 const DEMO_STORAGE_KEY = 'clube-do-jogo:goty-2026:demo-state:v2';
+
+export interface GotyCardData {
+  answered: number;
+  nominees: Pick<GotyNominee, 'id' | 'title' | 'image_url' | 'nominee_kind' | 'game_id'>[];
+}
 
 export interface GotyScope {
   userId: string;
@@ -153,6 +165,17 @@ async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
+const API_FALLBACK = 'A API não conseguiu concluir a solicitação.';
+
+async function withApiErrors<T>(operation: string, message: string, task: () => Promise<T>): Promise<T> {
+  try {
+    return await task();
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.message !== API_FALLBACK) throw new DataError(operation, cause.message, cause, cause.code);
+    throw toDataError(operation, message, cause);
+  }
+}
+
 function responseError(response: { error: unknown }): void {
   if (response.error) throw response.error;
 }
@@ -160,10 +183,40 @@ function responseError(response: { error: unknown }): void {
 export class GotyDataClient {
   private readonly supabase: DataSupabaseClient | null;
   private readonly demo: DemoStore | null;
+  private readonly api: ApiTransport | null;
 
-  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null) {
+  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, api?: ApiTransport | null) {
     this.supabase = supabase ?? null;
     this.demo = demo ?? null;
+    this.api = api ?? null;
+  }
+
+  private transport(operation: string): ApiTransport {
+    if (!this.api) throw new DataError(operation, 'Configure a URL da API para buscar jogos.');
+    return this.api;
+  }
+
+  async searchGames(input: { query: string; includeAllYears: boolean; isDemo: boolean; limit?: number }): Promise<GotySearchGameResult[]> {
+    const limit = input.limit ?? 18;
+    if (input.isDemo) return searchGotyCuratedCatalog(input.query, limit);
+    return withApiErrors('buscar jogos do GOTY', 'Não foi possível buscar jogos.', async () => {
+      const path = apiRoutes.gotySearchGames.path({ q: input.query, includeAllYears: input.includeAllYears ? 'true' : 'false', limit: String(limit) });
+      const payload = await readApiJson<GotySearchGamesResponse>(this.transport('buscar jogos do GOTY'), path, { method: apiRoutes.gotySearchGames.method });
+      return payload?.items || [];
+    });
+  }
+
+  async resolveCovers(editionYear: number): Promise<number> {
+    return withApiErrors('buscar capas do GOTY', 'Não foi possível buscar as capas.', () =>
+      resolveCoversInBatches({
+        requestBatch: offset =>
+          readApiJson<GotyResolveCoversResponse>(this.transport('buscar capas do GOTY'), apiRoutes.gotyResolveCovers.path, {
+            method: apiRoutes.gotyResolveCovers.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ limit: 20, offset, editionYear }),
+          }),
+      }),
+    );
   }
 
   private client(operation: string): DataSupabaseClient {
@@ -275,6 +328,27 @@ export class GotyDataClient {
         .maybeSingle();
       if (error) throw error;
       return (data as GotyEventConfig | null) ?? { ...GOTY_2026_DEFAULT_EVENT };
+    });
+  }
+
+  async readCard(scope: GotyScope & { editionYear: number }): Promise<GotyCardData> {
+    if (scope.isDemo) {
+      const state = await this.readFullState(scope);
+      const main = state.categories.find(category => category.slug === GOTY_MAIN_CATEGORY);
+      return { answered: state.bolaoVotes.filter(vote => vote.user_id === scope.userId).length, nominees: main?.nominees ?? [] };
+    }
+    return withDataErrors('carregar o cartão do GOTY', 'Não foi possível carregar o GOTY.', async () => {
+      const client = this.client('carregar o cartão do GOTY');
+      const [votes, nominees] = await Promise.all([
+        client.from('goty_bolao_votes').select('category_id', { count: 'exact', head: true }).eq('edition_year', scope.editionYear).eq('user_id', scope.userId),
+        client
+          .from('goty_nominees')
+          .select('id, title, image_url, nominee_kind, game_id, display_order')
+          .eq('category_id', `tga${scope.editionYear}:${GOTY_MAIN_CATEGORY}`)
+          .order('display_order'),
+      ]);
+      if (votes.error) throw votes.error;
+      return { answered: votes.count ?? 0, nominees: (nominees.data as GotyCardData['nominees'] | null) ?? [] };
     });
   }
 
@@ -466,16 +540,19 @@ export class GotyDataClient {
       return;
     }
 
-    return withDataErrors('remover escolha do Seu GOTY', 'Não foi possível remover sua escolha.', async () => {
+    const removed = await withDataErrors('remover escolha do Seu GOTY', 'Não foi possível remover sua escolha.', async () => {
       const client = this.client('remover escolha do Seu GOTY');
-      const { error } = await client
+      const { data, error } = await client
         .from('goty_personal_picks')
         .delete()
         .eq('edition_year', editionYear)
         .eq('user_id', input.userId)
-        .eq('category_id', input.categoryId);
+        .eq('category_id', input.categoryId)
+        .select('category_id');
       if (error) throw error;
+      return data?.length ?? 0;
     });
+    if (!removed) throw new UserFacingError(gotyCopy.personalClosed);
   }
 
   async updateEventSettings(input: AdminUpdateEventInput): Promise<GotyEventConfig> {

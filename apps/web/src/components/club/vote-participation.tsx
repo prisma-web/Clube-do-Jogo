@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlIdSet } from "@/hooks/use-url-state";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@clube-do-jogo/data";
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
   return (
@@ -76,7 +77,7 @@ function PendingMember({
 function Participation({ voteMonth }: { voteMonth: string }) {
   const { dataClient, user, isDemo } = useApp();
   const query = useStaleQuery(
-    `vote-participation:${voteMonth}:${user?.id}`,
+    queryKeys.voteParticipation(voteMonth, user?.id),
     () => dataClient.readVoteParticipation(isDemo),
     Boolean(user),
     { staleTime: 0 },

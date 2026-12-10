@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  appUpdateLabels,
+  rewardCelebrationLabels,
+  rewardCelebrationReason,
+  accountLabels,
+  errorLabels,
+  notificationCenterLabels,
+  unreadNotificationsLabel,
+  gameMenuLabels,
+  addToListLabels,
+  customGameLabels,
+  clubGameAdminLabels,
+  clubGameConfirmParts,
+  clubGameDescription,
+  catalogPendingLabels,
+  imageAvatarLabels,
+  clubPictureLabels,
+  catalogRequestMessage,
+  catalogStateMessage,
+  tabMenuLabels,
+  tabMenuUnreadLabel,
+  listSortLabels,
+  listLabels,
+  listItemRemovedLabel,
+  listItemAddedLabel,
+  listDeleteMessage,
+  listNoteCountLabel,
   appRoleLabels,
   clubBadgeDescription,
   clubBadgeKindLabels,
@@ -16,7 +42,11 @@ import {
   gameActionLabels,
   gameDescriptionFallback,
   gotyAudienceLabels,
+  gotyBallotFilterLabels,
   gotyCategorySectionLabels,
+  gotyCategorySectionOrder,
+  dateTimeFieldLabels,
+  gotyCopy,
   gotyEventStatusLabels,
   libraryQuickFilterLabels,
   librarySortModeLabels,
@@ -49,6 +79,18 @@ import {
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
+  voteReasonOrder,
+  votingTabLabels,
+  clubAuditActionLabel,
+  clubReportStatusLabels,
+  clubMemberRoleTags,
+  clubRoleLabels,
+  purchaseStatusLabels,
+  purchaseStatusTones,
+  searchKindLabels,
+  notesJournalLabels,
+  notesSyncLabels,
+  trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -90,10 +132,103 @@ test('pins the visible names of domain concepts', () => {
   assert.deepEqual(gotyAudienceLabels, { clubs: 'Meus clubes', following: 'Quem eu sigo' });
   assert.deepEqual(gotyCategorySectionLabels, {
     main: 'Principais',
-    craft: 'Arte & Técnica',
+    craft: 'Arte e técnica',
     genre: 'Gêneros',
-    community_esports: 'Comunidade & Esports',
+    community_esports: 'Comunidade e esports',
   });
+  assert.deepEqual(gotyCategorySectionOrder, ['main', 'craft', 'genre', 'community_esports']);
+  assert.deepEqual(gotyBallotFilterLabels, {
+    all: 'Todas',
+    pending: 'Pendentes',
+    answered: 'Respondidas',
+    main: 'Principais',
+    craft: 'Arte e técnica',
+    genre: 'Gêneros',
+    community_esports: 'Comunidade e esports',
+  });
+  assert.equal(gotyCopy.resultsPublished, 'Resultados publicados');
+  assert.equal(gotyCopy.votingClosed, 'Palpites encerrados');
+  assert.equal(gotyCopy.votingOpen, 'Palpites abertos');
+  assert.equal(gotyCopy.votingOpensAt('1 dez., 09:00'), 'Palpites abrem em 1 dez., 09:00');
+  assert.equal(gotyCopy.votingClosesInDays(3), 'Palpites fecham em 3 dias');
+  assert.equal(gotyCopy.votingClosesTomorrow('20:30'), 'Palpites fecham amanhã, 20:30');
+  assert.equal(gotyCopy.votingClosesToday('20:30'), 'Palpites fecham hoje, 20:30');
+  assert.equal(gotyCopy.noGuess, 'Sem palpite');
+  assert.equal(gotyCopy.winnerLine('Hades'), 'Vencedor: Hades');
+  assert.equal(gotyCopy.winnerBadge, 'Vencedor');
+  assert.equal(gotyCopy.missingCategories(1), 'Falta 1 categoria');
+  assert.equal(gotyCopy.missingCategories(4), 'Faltam 4 categorias');
+  assert.equal(gotyCopy.allGuessed, 'Todas as categorias têm palpite');
+  assert.equal(gotyCopy.guessIntro, 'Um palpite por categoria. Cada um fica salvo na hora.');
+  assert.equal(gotyCopy.votingNotOpenYet, 'Os palpites ainda não abriram');
+  assert.equal(gotyCopy.noGuessesGiven, 'Você não deu palpites');
+  assert.equal(gotyCopy.awaitingWinners, 'Aguardando os vencedores');
+  assert.equal(gotyCopy.hitMainCategory, 'Você acertou o Jogo do Ano');
+  assert.equal(gotyCopy.confirmedAt('3 dez.'), 'Confirmado em 3 dez.');
+  assert.equal(gotyCopy.confirmed, 'Confirmado');
+  assert.equal(gotyCopy.announcedCount(1), 'apurada');
+  assert.equal(gotyCopy.announcedCount(2), 'apuradas');
+  assert.equal(gotyCopy.confirmWithBlanksTitle, 'Confirmar com categorias em branco?');
+  assert.equal(
+    gotyCopy.confirmWithBlanksMessage(2),
+    'Faltam 2 categorias. Confirmar mostra que você terminou; dá para reabrir até o prazo.',
+  );
+  assert.equal(gotyCopy.heroCaptionWinner('Hades'), 'Jogo do Ano: Hades');
+  assert.equal(gotyCopy.heroCaptionChosen('Hades'), 'Seu Jogo do Ano: Hades');
+  assert.equal(gotyCopy.heroCaptionEmpty, 'Jogo do Ano: sem palpite');
+  assert.deepEqual(dateTimeFieldLabels, {
+    date: 'Data',
+    time: 'Hora',
+    timeFormat: 'Use o formato 19:30.',
+    timeMissing: 'Informe a hora.',
+    dateMissing: 'Escolha a data.',
+    bothMissing: 'Escolha a data e a hora.',
+    future: 'Escolha um horário no futuro.',
+  });
+  assert.equal(gotyCopy.guessesOf(3, 31), '3 de 31 palpites');
+  assert.equal(gotyCopy.announcedIn(1), 'em 1 apurada');
+  assert.equal(gotyCopy.announcedIn(5), 'em 5 apuradas');
+  assert.equal(gotyCopy.guessPosition(2, 31, 'Principais'), '2 de 31 · Principais');
+  assert.equal(gotyCopy.seeMore(4), 'Ver mais 4');
+  assert.equal(gotyCopy.guessesOfPerson('Ana'), 'Palpites de Ana');
+  assert.equal(gotyCopy.coversFound(1), '1 capa encontrada');
+  assert.equal(gotyCopy.coversFound(3), '3 capas encontradas');
+  assert.equal(gotyCopy.winnerOf('Melhor RPG'), 'Vencedor de Melhor RPG');
+  assert.equal(gotyCopy.picksOf(2, 9), '2 de 9');
+  assert.equal(gotyCopy.changePickLabel('Meu GOTY', 'Hades'), 'Trocar Meu GOTY: Hades');
+  assert.equal(gotyCopy.choosePickLabel('Meu GOTY'), 'Escolher Meu GOTY');
+  assert.equal(gotyCopy.pickRemoved('Hades'), 'Hades saiu do Seu GOTY');
+  assert.equal(gotyCopy.people(1), '1 pessoa');
+  assert.equal(gotyCopy.people(2), '2 pessoas');
+  assert.equal(gotyCopy.peopleUnit(2), 'pessoas');
+  assert.equal(gotyCopy.picksUnit(1), 'escolha');
+  assert.equal(gotyCopy.picksUnit(2), 'escolhas');
+  assert.equal(gotyCopy.categoriesOf(3, 9), '3 de 9 categorias');
+  assert.equal(gotyCopy.personalOf('Ana'), 'Seu GOTY de Ana');
+  assert.equal(gotyCopy.openMainLabel('Jogo do Ano: Hades'), 'Jogo do Ano: Hades. Abrir Jogo do Ano');
+  assert.equal(gotyCopy.closedAwaitingWinner, 'Palpites encerrados. O vencedor aparece aqui depois da cerimônia.');
+  assert.equal(gotyCopy.personalOpenFooter, 'Independente do Bolão: as escolhas pessoais podem continuar abertas depois da cerimônia.');
+  assert.equal(gotyCopy.otherYearsHint, 'Para um jogo de 2026 que o catálogo registra em outro ano');
+  assert.equal(gotyCopy.ceremonyHost, 'The Game Awards');
+  assert.equal(gotyCopy.rankingTitle, 'Ranking');
+  assert.equal(gotyCopy.guessingTitle, 'Quem está palpitando');
+  assert.equal(gotyCopy.rankingEmpty, 'Ninguém deu palpites ainda.');
+  assert.equal(gotyCopy.rankingFooterScored, 'Toque em alguém para ver os palpites.');
+  assert.equal(
+    gotyCopy.rankingFooterUnscored,
+    'A pontuação começa quando os vencedores forem registrados. Toque em alguém para ver os palpites.',
+  );
+  assert.equal(gotyCopy.rankingHitMainCategory, 'Acertou o Jogo do Ano');
+  assert.equal(gotyCopy.guessesUnit, 'palpites');
+  assert.equal(
+    gotyCopy.statusHelp,
+    'Aberto aceita palpites até o prazo. Encerrado trava os palpites. Apurado mostra os resultados como finais.',
+  );
+  assert.equal(gotyCopy.deadlineFormatError, 'Use o formato DD/MM/AAAA HH:mm.');
+  assert.equal(gotyCopy.deadlineInvalidError, 'Data ou horário inválido.');
+  assert.equal(gotyCopy.deadlineMissingDayError, 'Data inexistente no calendário.');
+  assert.equal(gotyCopy.hit, 'Acertou');
+  assert.equal(gotyCopy.miss, 'Errou');
   assert.deepEqual(gotyEventStatusLabels, {
     open: { label: 'Aberto', description: 'Aceita votos' },
     locked: { label: 'Encerrado', description: 'Bloqueia edição' },
@@ -138,6 +273,23 @@ test('falls back when a negative vote has no known reason', () => {
   assert.equal(voteReasonLabel(undefined), 'Sem motivo informado');
   assert.equal(voteReasonLabel('toString' as VoteReason), 'Sem motivo informado');
   assert.equal(voteReasonLabel('legacy_reason' as VoteReason), 'Sem motivo informado');
+});
+
+test('pins the order of the vote reasons and the voting tab copy', () => {
+  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other']);
+  assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
+  assert.equal(votingTabLabels.nextGame, 'Para o próximo jogo do clube');
+  assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
+  assert.equal(votingTabLabels.searchNotFoundMessage, 'O catálogo ainda não tem este jogo. Adicione-o só para o clube.');
+  assert.equal(votingTabLabels.addCustomGame('Clube das Quintas'), 'Adicionar jogo personalizado ao Clube das Quintas');
+  assert.equal(votingTabLabels.removeWouldPlayToSwap, 'Remova um “Jogaria” para trocar.');
+  assert.equal(votingTabLabels.addToMyGames, 'Adicionar a Meus Jogos');
+  assert.equal(votingTabLabels.alreadyInMyGames, 'Já está em Meus Jogos');
+  assert.equal(votingTabLabels.addedToMyGames, 'Adicionado a Meus Jogos');
+  assert.equal(votingTabLabels.voteRemoved('Hades'), 'Voto removido de Hades');
+  assert.equal(votingTabLabels.gameAdded('Hades'), 'Hades entrou na votação');
+  assert.equal(votingTabLabels.votesUsed(2, 3), '2 de 3 votos');
+  assert.equal(votingTabLabels.votesUsed(4, 3), '3 de 3 votos');
 });
 
 test('pins the text shown for a game without description', () => {
@@ -250,4 +402,216 @@ test('voting progress wording', () => {
 test('cover link wording', () => {
   assert.equal(openGameShortLabel, 'Ver jogo');
   assert.equal(openGameLabel('Hades'), 'Ver o jogo Hades');
+});
+
+test('pins the shared error and list sort copy', () => {
+  assert.deepEqual(errorLabels, {
+    generic: 'Não foi possível concluir. Tente de novo.',
+    action: 'Não foi possível concluir a ação.',
+    forbidden: 'Você não tem permissão para fazer isso.',
+    offline: 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
+    sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
+  });
+  assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
+});
+
+test('pins the list wording', () => {
+  assert.equal(listLabels.create, 'Criar lista');
+  assert.equal(listLabels.ranked, 'Lista ranqueada');
+  assert.equal(listLabels.rankedHint, 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.');
+  assert.equal(listLabels.titleRequired, 'Dê um título à lista.');
+  assert.equal(listLabels.notFoundMessage, 'Ela pode ser privada, só para seguidores, ou ter sido excluída.');
+  assert.equal(listLabels.noteField, 'Por que este jogo está na lista?');
+  assert.equal(listItemRemovedLabel('Hades'), 'Removido da lista: Hades');
+  assert.equal(listItemAddedLabel('Favoritos de 2026'), 'Adicionado a Favoritos de 2026');
+  assert.equal(listDeleteMessage('RPGs'), '“RPGs” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.');
+  assert.equal(listNoteCountLabel(12, 500), '12 de 500 caracteres');
+});
+
+test('pins the account settings wording', () => {
+  assert.deepEqual(accountLabels, {
+    title: 'Ajustes',
+    viewProfile: 'Ver meu perfil',
+    profileFallback: 'Meu perfil',
+    appearance: 'Aparência',
+    notifications: 'Notificações',
+    preferences: 'Preferências',
+    consoles: 'Meus consoles',
+    privacy: 'Privacidade',
+    security: 'Conta e segurança',
+    community: 'Regras da comunidade',
+    terms: 'Termos de uso',
+    privacyPolicy: 'Política de privacidade',
+    signOut: 'Sair da conta',
+  });
+});
+
+test('notification center counts unread in words', () => {
+  assert.equal(unreadNotificationsLabel(0), 'Tudo lido');
+  assert.equal(unreadNotificationsLabel(1), '1 não lida');
+  assert.equal(unreadNotificationsLabel(12), '12 não lidas');
+  assert.equal(notificationCenterLabels.markAll, 'Marcar todas como lidas');
+  assert.equal(notificationCenterLabels.markedAll, 'Tudo marcado como lido');
+});
+
+test('pins the game and tab menu copy', () => {
+  assert.deepEqual(gameMenuLabels, {
+    log: 'Registrar',
+    favorite: 'Favoritar',
+    unfavorite: 'Remover dos favoritos',
+    favoriteShort: 'Favorito',
+    list: 'Adicionar a uma lista',
+    listShort: 'Lista',
+    registrosShort: 'Registros',
+  });
+  assert.equal(customGameLabels.editTitle, 'Editar jogo personalizado');
+  assert.equal(customGameLabels.backToForm, 'Voltar');
+  assert.equal(customGameLabels.deleted('Celeste'), 'Celeste foi excluído');
+  assert.equal(customGameLabels.added('Celeste'), 'Celeste adicionado ao clube');
+  assert.equal(customGameLabels.yearRange, 'Use um ano entre 1950 e 2100.');
+  assert.deepEqual(addToListLabels, {
+    yourLists: 'Suas listas',
+    empty: 'Você ainda não tem listas',
+    loadFailed: 'Não foi possível carregar suas listas.',
+  });
+  assert.deepEqual(tabMenuLabels, {
+    inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
+    clube: { clubShort: 'Clube', voting: 'Votação', members: 'Membros', shelf: 'Estante', meetings: 'Encontros', conversation: 'Conversa', yourClubs: 'Seus clubes' },
+    buscar: { title: 'Buscar', search: 'Buscar', lists: 'Listas', people: 'Pessoas' },
+    biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
+  });
+  assert.equal(tabMenuUnreadLabel(1), '1 nova');
+  assert.equal(tabMenuUnreadLabel(5), '5 novas');
+  assert.equal(tabMenuUnreadLabel(99), '99 novas');
+  assert.equal(tabMenuUnreadLabel(150), '99+ novas');
+});
+
+test('pins the club administration wording', () => {
+  assert.deepEqual(clubRoleLabels, { owner: 'Dono', admin: 'Administrador', member: 'Membro' });
+  assert.deepEqual(clubMemberRoleTags, { owner: 'Dono', admin: 'Admin', member: null });
+  assert.equal(clubAuditActionLabel('member.banned'), 'Membro banido');
+  assert.equal(clubAuditActionLabel('invite.revoke'), 'Convite revogado');
+  assert.equal(clubAuditActionLabel('future.action'), 'future.action', 'unknown actions show their key');
+  assert.equal(purchaseStatusLabels.pending, 'Aguardando confirmação');
+  assert.equal(purchaseStatusTones.failed, 'negative');
+  assert.equal(purchaseStatusTones.expired, undefined, 'expired purchases are neutral');
+  assert.deepEqual(clubReportStatusLabels, { open: 'Aberta', resolved: 'Resolvida' });
+});
+
+test('pins the trailer wording', () => {
+  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
+    'Trailer',
+    'Fechar trailer',
+    'Não foi possível abrir o trailer',
+    'Abrir no YouTube',
+    'Trailer de Hades',
+  ]);
+});
+
+test('pins the search kinds and their fields', () => {
+  assert.deepEqual(
+    Object.values(searchKindLabels).map(({ label, placeholder }) => [label, placeholder]),
+    [
+      ['Jogos', 'Jogo, gênero ou console'],
+      ['Tudo', 'Jogos, listas e pessoas'],
+      ['Listas', 'Nome da lista ou de quem criou'],
+      ['Pessoas', 'Nome da pessoa'],
+    ],
+  );
+});
+
+test('pins the notes journal and sync copy', () => {
+  assert.deepEqual(
+    [notesJournalLabels.subtitle(), notesJournalLabels.subtitle(1), notesJournalLabels.subtitle(3), notesJournalLabels.emptyTitle('Hades'), notesJournalLabels.emptyTitle(null)],
+    ['só você vê', '1 anotação · só você vê', '3 anotações · só você vê', 'Seu diário de Hades', 'Seu diário deste jogo'],
+  );
+  assert.equal(notesJournalLabels.counter(9500, 10000), '9.500 de 10.000');
+  assert.deepEqual([notesJournalLabels.copy, notesJournalLabels.copied], ['Copiar texto', 'Texto copiado.']);
+  assert.deepEqual(
+    [notesSyncLabels.failed(0), notesSyncLabels.failed(2), notesSyncLabels.onDevice(1), notesSyncLabels.onDevice(2), notesSyncLabels.review(1), notesSyncLabels.review(4)],
+    ['Falha ao sincronizar', 'Falha ao sincronizar · tentativa 2', '1 anotação neste aparelho', '2 anotações neste aparelho', '1 anotação precisa de revisão', '4 anotações precisam de revisão'],
+  );
+  assert.deepEqual(
+    [notesSyncLabels.rejected('Imagem grande demais.'), notesSyncLabels.discard, notesSyncLabels.sendWithoutImage, notesSyncLabels.keepAsNew, notesSyncLabels.editRemote, notesSyncLabels.savedCopy('ontem, 08:05')],
+    ['Anotação não enviada: Imagem grande demais.', 'Descartar', 'Enviar sem a imagem', 'Manter como nova anotação', 'Editar versão do servidor', 'Cópia salva ontem, 08:05'],
+  );
+  assert.deepEqual(notesSyncLabels.resolutions, {
+    'use-local': 'Manter minha versão',
+    'use-remote': 'Usar versão do servidor',
+    'restore-local': 'Restaurar minha versão',
+    'accept-remote-deletion': 'Aceitar exclusão',
+  });
+});
+
+test('pins the reward celebration copy', () => {
+  assert.deepEqual(rewardCelebrationReason('Hades', '2026-07'), { before: 'Sua recompensa por terminar ', game: 'Hades', after: ', o jogo de Julho.' });
+  assert.deepEqual(rewardCelebrationReason(null, '2026-07'), { before: 'Sua recompensa por terminar o jogo de Julho.', game: null, after: '' });
+  assert.deepEqual(rewardCelebrationLabels, { useTheme: 'Usar tema agora', notNow: 'Agora não', close: 'Fechar' });
+});
+
+test('pins the app update copy', () => {
+  assert.equal(appUpdateLabels.update, 'Atualizar');
+  assert.equal(appUpdateLabels.later, 'Depois');
+  assert.equal(appUpdateLabels.available('2.1.0'), 'Versão 2.1.0 disponível');
+  assert.equal(appUpdateLabels.downloading(40), 'Baixando… 40%');
+});
+
+test('pins the club game decision copy', () => {
+  assert.equal(clubGameAdminLabels.titles.choose, 'Definir jogo do clube');
+  assert.equal(clubGameDescription('choose', 'Clube A'), 'Clube A · Escolha o que deve acontecer com o ciclo.');
+  assert.equal(clubGameDescription('done'), 'A alteração fica no histórico administrativo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', false, 'Celeste', true), 'Hades substituirá Celeste. Se já houver comentários, inicie um novo ciclo.');
+  assert.equal(clubGameAdminLabels.currentChoiceDescription('Hades', true, 'Hades', true), 'Este já é o jogo do ciclo ativo.');
+  assert.equal(clubGameAdminLabels.nextChoiceTitle('Hades', true), 'Encerrar ciclo e iniciar Hades');
+  const text = (parts: { text: string }[]) => parts.map((part) => part.text).join('');
+  assert.equal(text(clubGameConfirmParts('next', 'Hades', 'Celeste', true)), 'O ciclo atual será encerrado. O próximo ciclo começa agora com Hades.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', 'Celeste', true)), 'O jogo do ciclo será Hades. Celeste será substituído. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(text(clubGameConfirmParts('current', 'Hades', null, false)), 'O jogo do ciclo será Hades. Uma troca só é permitida enquanto o ciclo não tem comentários.');
+  assert.equal(clubGameAdminLabels.blockedMessage({ comments: 2, reactions: 1, votes: 3 }), 'Já existem contribuições neste ciclo (2 comentários, 1 reações, 3 votos). Elas não serão apagadas por esta ação.');
+});
+
+test('pins the catalogue request copy', () => {
+  assert.equal(catalogPendingLabels.title, 'Ainda em catalogação');
+  assert.equal(catalogRequestMessage({ ok: true }), 'Solicitação registrada na fila. Você pode continuar usando o app.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 429 }), 'Muitas solicitações em pouco tempo. Tente novamente em um minuto.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 401 }), 'Sua sessão expirou. Entre novamente para solicitar.');
+  assert.equal(catalogRequestMessage({ ok: false, status: 500 }), 'Não foi possível solicitar agora.');
+  assert.equal(catalogStateMessage('published'), 'Ficha publicada. A busca foi atualizada.');
+  assert.equal(catalogStateMessage('manual_review'), 'A ficha está em revisão antes de ser publicada.');
+  assert.equal(catalogStateMessage('reviewing'), 'Pesquisa e revisão em andamento. Você pode continuar usando o app.');
+  assert.equal(catalogStateMessage('queued'), null);
+});
+
+test('pins the use-as-avatar copy', () => {
+  assert.equal(imageAvatarLabels.unavailable, 'Não é possível usar esta imagem como avatar aqui.');
+  assert.equal(imageAvatarLabels.galleryDone, 'Imagem da galeria definida como avatar.');
+  assert.equal(imageAvatarLabels.portraitDone('Zagreus'), 'Zagreus agora representa seu perfil.');
+  assert.equal(imageAvatarLabels.portraitUse('Zagreus'), 'Usar Zagreus como avatar');
+  assert.equal(imageAvatarLabels.editorTitle, 'Ajustar avatar');
+});
+
+test('pins the club picture copy', () => {
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(clubPictureLabels).filter(([, value]) => typeof value === 'string')),
+    {
+      section: 'Imagem do clube',
+      sectionFooter: 'Aparece na lista de clubes e no seletor de clubes.',
+      adjust: 'Ajustar foto',
+      replace: 'Trocar imagem',
+      upload: 'Enviar foto',
+      uploadAnother: 'Enviar outra foto',
+      types: 'PNG, JPEG ou WebP',
+      remove: 'Remover foto',
+      arts: 'Artes',
+      artGroup: 'Arte do clube',
+      automatic: 'Automática',
+      photoFirst: 'A foto tem prioridade: a arte aparece se ela for removida.',
+      save: 'Usar foto',
+      updated: 'Foto do clube atualizada',
+      removed: 'Foto removida. O clube volta a usar a arte.',
+      demo: 'Disponível após configurar autenticação local.',
+    },
+  );
+  assert.equal(clubPictureLabels.photoOf('Clube Neon'), 'Foto de Clube Neon');
+  assert.equal(clubPictureLabels.automaticArt('Aurora'), 'Automática usa a arte sorteada para este clube (Aurora), a mesma para todos.');
 });

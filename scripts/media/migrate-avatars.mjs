@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { mediaConfig } from "../../apps/web/src/lib/media-config.ts";
-import { AVATAR_IMAGE } from "../../apps/web/src/lib/media-image.ts";
+import { AVATAR_IMAGE } from "../../packages/domain/src/media-image.ts";
 import { createMediaS3Client } from "../../apps/web/src/lib/media-s3.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");

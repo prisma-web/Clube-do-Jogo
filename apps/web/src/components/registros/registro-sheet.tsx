@@ -9,7 +9,7 @@ import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { Button } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { RegistroActions } from "./registro-actions";
 import { RegistroFormFields } from "./registro-form";
 import { RegistroRow } from "./registro-row";

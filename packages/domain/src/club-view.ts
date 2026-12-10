@@ -1,3 +1,4 @@
+import { formatMonth, formatShortDate } from './dates';
 import type { GameStatus } from './diary';
 import type { ClubCycle, ProgressStatus } from './types';
 
@@ -74,4 +75,57 @@ export function progressSummary(rows: ReadonlyArray<{ status: ProgressStatus }>)
     .filter(group => group.status !== 'not_started')
     .map(group => progressGroupLabel(group.status, group.rows.length))
     .join(' · ');
+}
+
+export const CLUB_PROGRESS_EMPTY = 'Ninguém começou ainda';
+
+export function progressRank(status: ProgressStatus): number {
+  return GROUP_ORDER.indexOf(status);
+}
+
+export function progressCounts(rows: ReadonlyArray<{ status: ProgressStatus }>): { finished: number; playing: number } {
+  return {
+    finished: rows.filter(row => row.status === 'finished').length,
+    playing: rows.filter(row => row.status === 'started').length,
+  };
+}
+
+export function progressCountItems(finished: number, playing: number): Array<{ value: number; label: string }> | null {
+  if (!finished && !playing) return null;
+  return [
+    { value: finished, label: finished === 1 ? 'finalizou' : 'finalizaram' },
+    { value: playing, label: 'jogando' },
+  ];
+}
+
+export function clubProgressAccessibleLabel(rows: ReadonlyArray<{ status: ProgressStatus; profile: { name: string | null } }>): string {
+  return `Progresso do clube: ${rows
+    .map(row => `${row.profile.name || 'Membro'}, ${CLUB_PROGRESS_LABELS[row.status].toLowerCase()}`)
+    .join('; ')}`;
+}
+
+export function withProjectedProgress<T extends { user_id: string; status: ProgressStatus }>(
+  rows: readonly T[],
+  userId: string | null | undefined,
+  mine: ProgressStatus | null,
+): T[] {
+  return mine ? rows.map(row => (row.user_id === userId ? { ...row, status: mine } : row)) : [...rows];
+}
+
+export const CLUB_REDO_WINDOW_MINUTES = 5;
+
+export function canContinueUndoChain(undone: { previousUndoEventId?: string | null } | null | undefined): boolean {
+  return Boolean(undone?.previousUndoEventId);
+}
+
+export function isRedoExpired(redoExpiresAt: string | null | undefined, now = Date.now()): boolean {
+  const deadline = redoExpiresAt ? Date.parse(redoExpiresAt) : Number.NaN;
+  return !Number.isFinite(deadline) || now >= deadline;
+}
+
+export function formatCycle(cycles: readonly ClubCycle[], key: string): string {
+  const ordered = [...cycles].sort((a, b) => a.month.localeCompare(b.month));
+  const index = ordered.findIndex(cycle => cycle.month === key);
+  const cycle = ordered[index];
+  return cycle?.id ? `Ciclo ${index + 1}${cycle.started_at ? ` · ${formatShortDate(cycle.started_at)}` : ''}` : formatMonth(key);
 }

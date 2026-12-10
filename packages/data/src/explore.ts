@@ -6,6 +6,7 @@ import type {
   ExploreHome,
   ExplorePage,
   ExploreSearch,
+  ListSortOrder,
   StaffPost,
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
@@ -14,7 +15,7 @@ import { apiRoutes } from './api-contracts';
 import { DataError, withDataErrors } from './errors';
 import type { DataSupabaseClient, Json } from './supabase';
 
-export type ListSort = 'recent' | 'size';
+export type ListSort = ListSortOrder;
 export type PeopleSort = 'active' | 'name' | 'suggested';
 
 export interface ListSearch {

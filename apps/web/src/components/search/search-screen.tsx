@@ -11,19 +11,15 @@ import { useTabParam } from "@/components/ui/use-tab-param";
 import { useGameView } from "@/hooks/use-game-view";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { AllResults } from "./all-results";
-import { SEARCH_KINDS, type SearchKind } from "./filters";
+import { SEARCH_KINDS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { searchKindLabels } from "@clube-do-jogo/domain";
 import { GamesResults } from "./games-results";
 import { ListsResults } from "./lists-results";
 import { PeopleResults } from "./people-results";
 import { useSearchText } from "./use-search-text";
 import { scrollToPageTop } from "@/lib/scroll-restoration";
 
-const KINDS: Record<SearchKind, { label: string; field: string; placeholder: string }> = {
-  jogos: { label: "Jogos", field: "Buscar jogos", placeholder: "Jogo, gênero ou console" },
-  tudo: { label: "Tudo", field: "Buscar em tudo", placeholder: "Jogos, listas e pessoas" },
-  listas: { label: "Listas", field: "Buscar listas", placeholder: "Nome da lista ou de quem criou" },
-  pessoas: { label: "Pessoas", field: "Buscar pessoas", placeholder: "Nome da pessoa" },
-};
+const KINDS = searchKindLabels;
 const KIND_OPTIONS = SEARCH_KINDS.map((value) => ({ value, label: KINDS[value].label }));
 
 function ViewToggle() {

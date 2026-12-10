@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  knownFilterValue,
+  SEARCH_GAME_ORDERS,
+  SEARCH_GENRES,
+  SEARCH_KINDS,
+  SEARCH_LIST_ORDERS,
+  SEARCH_YEARS,
+  searchYearOptions,
+  type FilterOption,
+} from './catalog-taxonomy';
+
+function assertWellFormed(options: readonly FilterOption[]) {
+  assert.ok(options.length > 0);
+  assert.equal(new Set(options.map(option => option.value)).size, options.length);
+  assert.ok(options.every(option => option.value !== '' && option.label.trim() !== ''));
+}
+
+test('filter tables have unique values and non-empty labels', () => {
+  assertWellFormed(SEARCH_GENRES);
+  assertWellFormed(SEARCH_YEARS);
+  assertWellFormed(SEARCH_GAME_ORDERS);
+  assertWellFormed(SEARCH_LIST_ORDERS);
+  assert.equal(new Set(SEARCH_KINDS).size, SEARCH_KINDS.length);
+});
+
+test('genres keep their order and IGDB ids', () => {
+  assert.deepEqual(SEARCH_GENRES.map(genre => [genre.value, genre.label]), [
+    ['12', 'RPG'], ['31', 'Aventura'], ['32', 'Indie'], ['8', 'Plataforma'], ['9', 'Puzzle'], ['15', 'Estratégia'], ['5', 'Tiro'],
+  ]);
+});
+
+test('years run from two years ahead down to 1980', () => {
+  const years = searchYearOptions(new Date('2026-12-10T12:00:00Z'));
+  assert.equal(years[0].value, '2028');
+  assert.equal(years[years.length - 1].value, '1980');
+  assert.equal(years.length, 2028 - 1980 + 1);
+  assert.ok(years.every(year => year.label === year.value));
+  assert.equal(searchYearOptions(new Date('2027-01-01T12:00:00Z'))[0].value, '2029');
+});
+
+test('game and list orders', () => {
+  assert.deepEqual(SEARCH_GAME_ORDERS.map(order => order.value), ['recent', 'rated', 'anticipated']);
+  assert.deepEqual(SEARCH_LIST_ORDERS.map(order => [order.value, order.label]), [['recent', 'Mais recentes'], ['size', 'Mais jogos']]);
+  assert.deepEqual([...SEARCH_KINDS], ['jogos', 'tudo', 'listas', 'pessoas']);
+});
+
+test('knownFilterValue keeps listed values and blanks everything else', () => {
+  assert.equal(knownFilterValue(SEARCH_GENRES, '12'), '12');
+  assert.equal(knownFilterValue(SEARCH_GENRES, '999'), '');
+  assert.equal(knownFilterValue(SEARCH_GENRES, ''), '');
+  assert.equal(knownFilterValue(SEARCH_GENRES, null), '');
+  assert.equal(knownFilterValue(SEARCH_YEARS, '1980'), '1980');
+  assert.equal(knownFilterValue(SEARCH_YEARS, '1979'), '');
+});

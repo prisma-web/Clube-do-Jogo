@@ -10,32 +10,23 @@ import { Select } from "@/components/ui/select";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { blockUser, fileClubReport, queryKeys, readClubModeration, setClubReportResolved } from "@clube-do-jogo/data";
+import { clubAuditActionLabel, clubReportStatusLabels } from "@clube-do-jogo/domain";
+import {
+  CLUB_REPORT_MAX,
+  CLUB_REPORT_MIN,
+  canManageClub,
+  clubReportReady,
+  reportTargetOptions,
+  withReportResolved,
+  type ClubModerationData,
+  type ClubReport,
+} from "@clube-do-jogo/domain/club-admin";
+import { formatShortDateTime } from "@clube-do-jogo/domain/when";
 
-type Report = { id: string; reason: string; resolved_at: string | null; created_at?: string };
-type AuditEvent = { id: string; action: string; created_at: string };
-type Data = { reports: Report[]; events: AuditEvent[]; members: { id: string; name: string | null }[] };
+type Report = ClubReport;
+type Data = ClubModerationData;
 
-const actionLabels: Record<string, string> = {
-  "member.admin": "Membro promovido a administrador",
-  "member.member": "Administrador voltou a ser membro",
-  "member.transfer": "Propriedade do clube transferida",
-  "member.removed": "Membro removido",
-  "member.banned": "Membro banido",
-  "member.unban": "Banimento removido",
-  "member.leave": "Membro saiu do clube",
-  "invite.create": "Convite criado",
-  "invite.accept": "Convite aceito",
-  "invite.revoke": "Convite revogado",
-  "cycle.create": "Novo ciclo iniciado",
-  "cycle.select": "Jogo do ciclo definido",
-  "cycle.game_changed": "Jogo do ciclo trocado",
-  "cycle.undo": "Decisão de ciclo desfeita",
-  "cycle.redo": "Decisão de ciclo refeita",
-  "settings.update": "Configurações alteradas",
-  "club.archive": "Clube arquivado",
-};
-
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 export default function Moderation() {
   const { club } = useClub();
@@ -45,42 +36,10 @@ export default function Moderation() {
   const [target, setTarget] = useState("");
   const [busy, setBusy] = useState(false);
   const clubId = club?.id;
-  const admin = !!club && club.role !== "member";
+  const admin = !!club && canManageClub(club.role);
   const query = useStaleQuery<Data>(
-    `club-moderation:${admin}`,
-    async () => {
-      const db = createClient();
-      const [reports, events, memberships] = await Promise.all([
-        db
-          .from("club_reports")
-          .select("id,reason,resolved_at,created_at")
-          .eq("club_id", clubId!)
-          .order("created_at", { ascending: false })
-          .limit(100),
-        admin
-          ? db
-              .from("club_audit_events")
-              .select("id,action,created_at")
-              .eq("club_id", clubId!)
-              .order("created_at", { ascending: false })
-              .limit(50)
-          : Promise.resolve({ data: [] as AuditEvent[], error: null }),
-        db.from("club_memberships").select("user_id").eq("club_id", clubId!).eq("status", "active"),
-      ]);
-      if (reports.error) throw reports.error;
-      const profiles = await db
-        .from("profiles")
-        .select("id,name")
-        .in(
-          "id",
-          (memberships.data || []).map((x) => x.user_id),
-        );
-      return {
-        reports: (reports.data || []) as Report[],
-        events: (events.data || []) as AuditEvent[],
-        members: profiles.data || [],
-      };
-    },
+    queryKeys.clubModeration(admin),
+    () => readClubModeration(createClient(), clubId!, admin),
     Boolean(clubId),
   );
   if (!club) return null;
@@ -90,14 +49,14 @@ export default function Moderation() {
     event.preventDefault();
     if (!user || !clubId) return;
     setBusy(true);
-    const { error } = await createClient()
-      .from("club_reports")
-      .insert({ club_id: clubId, reporter_id: user.id, target_user_id: target || null, reason });
-    setBusy(false);
-    if (error) {
-      showError(new Error("Não foi possível enviar a denúncia."));
+    try {
+      await fileClubReport(createClient(), { clubId, reporterId: user.id, targetUserId: target || null, reason });
+    } catch (error) {
+      setBusy(false);
+      showError(error);
       return;
     }
+    setBusy(false);
     setReason("");
     toast.show({ message: "Denúncia enviada aos administradores" });
     void query.refresh();
@@ -105,27 +64,26 @@ export default function Moderation() {
 
   async function block() {
     setBusy(true);
-    const { error } = await createClient()
-      .from("user_blocks")
-      .upsert({ user_id: user!.id, blocked_user_id: target });
-    setBusy(false);
-    if (error) showError(new Error("Não foi possível bloquear."));
-    else toast.show({ message: "Membro bloqueado para você" });
+    try {
+      await blockUser(createClient(), user!.id, target);
+      toast.show({ message: "Membro bloqueado para você" });
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function setResolved(report: Report, resolved: boolean, announce = true) {
     const resolved_at = resolved ? new Date().toISOString() : null;
     const apply = (value: string | null) =>
-      query.setData((current) =>
-        current
-          ? { ...current, reports: current.reports.map((r) => (r.id === report.id ? { ...r, resolved_at: value } : r)) }
-          : current!,
-      );
+      query.setData((current) => (current ? withReportResolved(current, report.id, value) : current!));
     apply(resolved_at);
-    const { error } = await createClient().from("club_reports").update({ resolved_at }).eq("id", report.id);
-    if (error) {
+    try {
+      await setClubReportResolved(createClient(), report.id, resolved_at);
+    } catch (error) {
       apply(report.resolved_at);
-      showError(new Error("Não foi possível atualizar a denúncia."));
+      showError(error);
       return;
     }
     if (announce)
@@ -148,18 +106,13 @@ export default function Moderation() {
           label="Membro relacionado (opcional)"
           value={target}
           onValueChange={setTarget}
-          options={[
-            { value: "", label: "Sem membro específico" },
-            ...(data?.members || [])
-              .filter((m) => m.id !== user?.id)
-              .map((m) => ({ value: m.id, label: m.name || "Membro" })),
-          ]}
+          options={reportTargetOptions(data?.members || [], user?.id ?? null)}
         />
         <TextArea
           label="O que aconteceu?"
           required
-          minLength={5}
-          maxLength={2000}
+          minLength={CLUB_REPORT_MIN}
+          maxLength={CLUB_REPORT_MAX}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
@@ -169,7 +122,7 @@ export default function Moderation() {
               Bloquear para mim
             </Button>
           )}
-          <Button type="submit" loading={busy} disabled={reason.trim().length < 5}>
+          <Button type="submit" loading={busy} disabled={!clubReportReady(reason)}>
             Enviar denúncia
           </Button>
         </div>
@@ -195,7 +148,7 @@ export default function Moderation() {
                             : "tone-warning tone-soft tone-text rounded-button px-2.5 py-0.5 text-footnote font-medium"
                         }
                       >
-                        {report.resolved_at ? "Resolvida" : "Aberta"}
+                        {report.resolved_at ? clubReportStatusLabels.resolved : clubReportStatusLabels.open}
                       </span>
                       {admin && !report.resolved_at && (
                         <Button variant="tinted" size="sm" onClick={() => void setResolved(report, true)}>
@@ -223,10 +176,10 @@ export default function Moderation() {
               {data.events.map((event) => (
                 <li key={event.id} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2">
                   <span className="min-w-0 text-subhead text-label [overflow-wrap:anywhere]">
-                    {actionLabels[event.action] || event.action}
+                    {clubAuditActionLabel(event.action)}
                   </span>
                   <time dateTime={event.created_at} className="tabular shrink-0 text-footnote text-label-2">
-                    {dateTime.format(new Date(event.created_at))}
+                    {formatShortDateTime(event.created_at)}
                   </time>
                 </li>
               ))}

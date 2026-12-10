@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatInviteCode, INVITE_CODE_ALPHABET, inviteStatus, isInviteToken, maskInviteCodeInput, normalizeInviteCode, parseInviteInput } from './invites';
+import {
+  expiryOptionLabel,
+  formatInviteCode,
+  INVITE_CODE_ALPHABET,
+  inviteBlockText,
+  inviteCodeFieldValue,
+  inviteExpiryText,
+  inviteJoinedMessage,
+  inviteShareMessage,
+  inviteStatus,
+  inviteTitle,
+  inviteUsesText,
+  isInviteToken,
+  maskInviteCodeInput,
+  normalizeInviteCode,
+  parseInviteInput,
+} from './invites';
 
 test('normalizes typed invite codes the way the database does', () => {
   assert.equal(normalizeInviteCode('k7qx-m2pa'), 'K7QXM2PA');
@@ -32,6 +48,10 @@ test('reads a pasted link, token or code', () => {
   assert.deepEqual(parseInviteInput('k7qx-m2pa'), { kind: 'code', value: 'K7QXM2PA' });
   assert.equal(parseInviteInput('https://clube.example/convite/curto'), null);
   assert.equal(parseInviteInput('qualquer coisa'), null);
+  assert.equal(parseInviteInput(`https://clube.example/convite/${token}x`), null, 'a 44-character token inside a link is not cut down to 43');
+  assert.deepEqual(parseInviteInput(`https://clube.example/convite/${token}/extra`), { kind: 'token', value: token });
+  assert.equal(parseInviteInput('https://outro.example/convite/K7QX-M2PA'), null, 'a code is read only when typed alone, never out of a link');
+  assert.equal(parseInviteInput('https://outro.example/K7QXM2PA'), null);
 });
 
 test('invite status: revoked, expired, exhausted, active', () => {
@@ -42,4 +62,34 @@ test('invite status: revoked, expired, exhausted, active', () => {
   assert.equal(inviteStatus({ ...base, expires_at: '2026-11-24T11:59:59Z' }, now), 'expired');
   assert.equal(inviteStatus({ ...base, expires_at: '2026-11-24T12:00:01Z' }, now), 'active');
   assert.equal(inviteStatus({ ...base, expires_at: '2026-11-01T00:00:00Z', revoked_at: '2026-11-02T00:00:00Z' }, now), 'revoked');
+});
+
+test('invite texts: expiry, uses, title, block and share', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  assert.equal(inviteExpiryText(null, now), 'Não expira');
+  assert.equal(inviteExpiryText('2026-12-10T12:20:00Z', now), 'Expira em 20 min');
+  assert.equal(inviteExpiryText('2026-12-11T12:00:00Z', now), 'Expira em 24 h');
+  assert.equal(inviteExpiryText('2026-12-17T12:00:00Z', now), 'Expira em 7 dias');
+  assert.equal(inviteExpiryText('2026-12-10T11:00:00Z', now), 'Expirado');
+  assert.equal(inviteUsesText(1, 1), '1 de 1 uso');
+  assert.equal(inviteUsesText(2, 10), '2 de 10 usos');
+  assert.equal(inviteUsesText(0, null), 'Nenhum uso · ilimitado');
+  assert.equal(inviteUsesText(1, null), '1 uso · ilimitado');
+  assert.equal(inviteTitle({ email: 'a@b.c', has_code: true }), 'Para a@b.c');
+  assert.equal(inviteTitle({ email: null, has_code: true }), 'Link e código');
+  assert.equal(inviteTitle({ email: null, has_code: false }), 'Só link');
+  assert.equal(inviteBlockText({ membership: 'banned', requires_email: false }), 'Sua participação neste clube foi bloqueada por um administrador.');
+  assert.equal(inviteBlockText({ membership: null, requires_email: true }), 'Este convite vale só para o e-mail convidado. Entre com essa conta.');
+  assert.equal(inviteBlockText({ membership: 'left', requires_email: false }), null);
+  assert.deepEqual(inviteShareMessage({ clubName: 'Clube X', code: 'K7QX-M2PA' }), {
+    title: 'Convite para Clube X',
+    text: 'Entre no Clube X no Clube do Jogo. Código: K7QX-M2PA',
+  });
+  assert.equal(inviteShareMessage({ clubName: 'Clube X' }).text, 'Entre no Clube X no Clube do Jogo.');
+  assert.equal(inviteJoinedMessage({ already_member: true, name: 'X' }), 'Você já participa de X');
+  assert.equal(inviteJoinedMessage({ already_member: false, name: 'X' }), 'Você entrou em X');
+  assert.equal(inviteCodeFieldValue('k7qxm2'), 'K7QX-M2');
+  assert.equal(inviteCodeFieldValue(' https://x/convite/abc '), 'https://x/convite/abc', 'pasted links pass through');
+  assert.equal(expiryOptionLabel(null), 'Nunca');
+  assert.equal(expiryOptionLabel(604800), '7 dias');
 });

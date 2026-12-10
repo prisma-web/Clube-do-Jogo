@@ -11,7 +11,7 @@ import { useFavorite } from "@/components/diary/use-favorite";
 import { useDiaryActions } from "@/components/diary/use-diary-actions";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { LikeButton } from "@/components/ui/like";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { easeOutExpo } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 

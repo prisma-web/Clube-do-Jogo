@@ -19,7 +19,6 @@ import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import {
-  INVITES_KEY,
   canShare,
   copyText,
   inviteExpiryText,
@@ -31,6 +30,9 @@ import {
 } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/when";
+import { queryKeys } from "@clube-do-jogo/data";
+import { canCreateInvite } from "@clube-do-jogo/domain/club-admin";
+import { inviteTitle } from "@clube-do-jogo/domain/invites";
 
 function InvitesSkeleton() {
   return (
@@ -48,11 +50,6 @@ function InvitesSkeleton() {
   );
 }
 
-function inviteTitle(invite: ClubInviteListItem) {
-  if (invite.email) return `Para ${invite.email}`;
-  return invite.has_code ? "Link e código" : "Só link";
-}
-
 export default function InvitesPage() {
   const { club, clubId } = useClub();
   const { isAdmin, isDemo, user } = useApp();
@@ -63,13 +60,13 @@ export default function InvitesPage() {
   const [revokeTarget, setRevokeTarget] = useState<ClubInviteListItem | null>(null);
 
   const invites = useStaleQuery<ClubInviteListItem[]>(
-    INVITES_KEY,
+    queryKeys.invites,
     () => (isDemo ? Promise.resolve([]) : listInvites(supabase, clubId!)),
     Boolean(clubId),
     { staleTime: 0, isEmpty: (items) => items.length === 0 },
   );
   const settings = useStaleQuery<{ member_invites: boolean } | null>(
-    "club-invite-setting",
+    queryKeys.inviteSetting,
     async () => {
       const { data, error } = await supabase
         .from("club_settings")
@@ -82,7 +79,7 @@ export default function InvitesPage() {
     Boolean(clubId) && !isAdmin && !isDemo,
   );
   const settled = !settings.isInitialLoading;
-  const canInvite = isAdmin || (settled && settings.data?.member_invites !== false);
+  const canInvite = isAdmin || (settled && canCreateInvite(isAdmin, settings.data?.member_invites));
 
   const copy = async (text: string, done: string) => {
     const copied = await copyText(text);

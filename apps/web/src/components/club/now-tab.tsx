@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useAppRouter } from "@/hooks/use-app-router";
-import { projectedProgress, type GameStatus } from "@clube-do-jogo/domain";
+import { projectedProgress, withProjectedProgress, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
@@ -32,10 +32,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const thread = useThread("cycle", activeCycle?.id || (isDemo && month ? `demo-${month}` : null));
   const progress = useClassProgress(game?.id);
   const mine = diaryStatus && diaryStatus.gameId === game?.id ? projectedProgress(diaryStatus.status) : null;
-  const rows: ClassProgressRow[] | undefined =
-    progress.data && mine
-      ? progress.data.map((row) => (row.user_id === user?.id ? { ...row, status: mine } : row))
-      : progress.data;
+  const rows: ClassProgressRow[] | undefined = progress.data && withProjectedProgress(progress.data, user?.id, mine);
 
   return (
     <div className="space-y-4 min-[900px]:space-y-5">

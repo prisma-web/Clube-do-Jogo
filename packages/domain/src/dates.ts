@@ -106,3 +106,9 @@ export function shiftMonth(month: string, amount: number): string {
 export function isPastMonth(month: string): boolean {
   return month < monthKey();
 }
+
+const localClockFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+export function formatLocalClock(value: string | Date): string {
+  return localClockFormatter.format(new Date(value));
+}

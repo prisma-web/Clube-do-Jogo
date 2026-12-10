@@ -6,7 +6,7 @@ import { gamePlatformIds } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { useFavorites } from "@/components/diary/favorites-editor";
 import { useDiary } from "@/components/diary/scope";
 import { useShelves } from "@/components/diary/use-shelves";
-import type { DiaryGame } from "@/lib/diary";
+import type { DiaryGame } from "@clube-do-jogo/data";
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };

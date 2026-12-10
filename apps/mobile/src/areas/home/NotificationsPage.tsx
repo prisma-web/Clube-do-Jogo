@@ -1,0 +1,235 @@
+import { Fragment } from 'react';
+import { View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys, useAnswerFollowRequest, useClientSession, useFollowRequests, useNotificationActions, useNotifications, useNotificationsLive } from '@clube-do-jogo/client';
+import type { FollowRequest, NotificationEntry } from '@clube-do-jogo/data';
+import { followRequestLabels, gameHref, groupNotificationsByDay, notificationCard, notificationCenterLabels, notificationDestination, notificationTime, unreadNotificationsLabel, type NotificationKind } from '@clube-do-jogo/domain';
+import { formatWeekdayTime } from '@clube-do-jogo/domain/when';
+import { useApp } from '@/boot/app-provider';
+import { go } from '@/lib/nav';
+import { Icon, Press, Text, type IconName } from '@/ui/base';
+import { Button } from '@/ui/button';
+import { EmptyState, QueryState, Skeleton } from '@/ui/feedback';
+import { Bubble } from '@/ui/badges';
+import { Card, ListTitle } from '@/ui/list';
+import { Avatar, Poster } from '@/ui/media';
+import { Screen } from '@/ui/screen';
+import { DateTile } from './parts';
+
+const ICONS: Partial<Record<NotificationKind, IconName>> = {
+  meeting_proposed: 'calendar-days',
+  meeting_created: 'calendar-days',
+  meeting_scheduled: 'calendar-days',
+  meeting_changed: 'calendar-clock',
+  meeting_cancelled: 'calendar-days',
+  meeting_rsvp_reminder: 'bell-ring',
+  meeting_reminder: 'bell-ring',
+  message_reply: 'corner-up-left',
+  message_mention: 'at-sign',
+  message_new: 'message-circle',
+  cycle_started: 'gamepad-2',
+  invite_accepted: 'user-plus',
+  follow_accepted: 'user-plus',
+  votes_revealed: 'eye',
+  ranking_leader: 'trophy',
+  vote_threshold: 'trophy',
+};
+
+function Leading({ notification, startsAt, onOpen }: { notification: NotificationEntry; startsAt: string | null; onOpen: () => void }) {
+  const { kind, actor, payload, cover } = notification;
+  if (startsAt) return <DateTile date={startsAt} />;
+  if (cover) {
+    const gameId = payload.game_id;
+    return (
+      <Poster
+        src={cover}
+        title={payload.game_title || ''}
+        thumb
+        width={44}
+        onPress={
+          gameId
+            ? () => {
+                onOpen();
+                go(gameHref(gameId));
+              }
+            : undefined
+        }
+      />
+    );
+  }
+  if (actor && (kind.startsWith('message_') || kind === 'invite_accepted' || kind === 'follow_accepted')) return <Avatar src={actor.avatar_url} crop={actor.avatar_crop} name={payload.actor_name} size={44} />;
+  return (
+    <View className="size-11 shrink-0 items-center justify-center rounded-full bg-accent-soft">
+      <Icon name={ICONS[kind] ?? 'bell'} size={22} color="accent-text" />
+    </View>
+  );
+}
+
+function Fact({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <View className="min-w-0 flex-row items-start gap-1.5">
+      <View className="mt-[3px]">
+        <Icon name={icon} size={14} color="label-2" />
+      </View>
+      <Text className="min-w-0 shrink text-subhead text-label-2">{children}</Text>
+    </View>
+  );
+}
+
+function NotificationRow({ notification, today, club, onOpen }: { notification: NotificationEntry; today: boolean; club: boolean; onOpen: () => void }) {
+  const card = notificationCard(notification);
+  const unread = !notification.read_at;
+  const clubName = club && notification.payload.club_name;
+  const open = () => {
+    onOpen();
+    go(notificationDestination(notification));
+  };
+  return (
+    <Press feedback="row" label={`${unread ? 'Não lida: ' : ''}${card.title}`} onPress={open} className="min-h-[4.25rem] flex-row items-center gap-3 px-3 py-2.5">
+      <Leading notification={notification} startsAt={card.startsAt} onOpen={onOpen} />
+      <View className="min-w-0 flex-1">
+        <View className="flex-row items-baseline gap-2">
+          <Text className={`min-w-0 flex-1 text-callout text-label ${unread ? 'font-semibold' : 'font-medium'}`}>{card.title}</Text>
+          <Text className="tabular shrink-0 text-caption text-label-2">{notificationTime(notification.created_at, today)}</Text>
+          {unread ? <View className="size-2 shrink-0 self-center rounded-full bg-accent" /> : null}
+        </View>
+        {card.subject ? <Text className="text-subhead text-label-2">{card.subject}</Text> : null}
+        {card.startsAt || card.place ? (
+          <View className="mt-0.5 flex-row flex-wrap gap-x-3 gap-y-0.5">
+            {card.startsAt ? <Fact icon="clock">{formatWeekdayTime(card.startsAt)}</Fact> : null}
+            {card.place ? <Fact icon={notification.payload.location_name ? 'map-pin' : 'video'}>{card.place}</Fact> : null}
+          </View>
+        ) : null}
+        {card.quote ? (
+          <Bubble className="mt-1.5 self-start">
+            <Text numberOfLines={3} className="text-subhead text-label">
+              {card.quote}
+            </Text>
+          </Bubble>
+        ) : null}
+        {clubName ? (
+          <Text numberOfLines={1} className="mt-1 text-caption text-label-2">
+            {clubName}
+          </Text>
+        ) : null}
+      </View>
+    </Press>
+  );
+}
+
+function Rows({ children }: { children: React.ReactNode[] }) {
+  return (
+    <Card>
+      {children.map((child, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <View className="h-hairline bg-separator" /> : null}
+          {child}
+        </Fragment>
+      ))}
+    </Card>
+  );
+}
+
+function FollowRequests({ requests }: { requests: readonly FollowRequest[] }) {
+  const answer = useAnswerFollowRequest();
+  if (!requests.length) return null;
+  return (
+    <View accessibilityLabel={followRequestLabels.title}>
+      <ListTitle>{followRequestLabels.title}</ListTitle>
+      <Rows>
+        {requests.map((person) => (
+          <View key={person.id} className="min-h-[4.25rem] flex-row gap-3 px-3 py-2.5">
+            <Press feedback="scale" label={person.name} onPress={() => go(`/perfil/${person.id}`)} className="self-start">
+              <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={44} />
+            </Press>
+            <View className="min-w-0 flex-1 gap-2">
+              <View>
+                <Text numberOfLines={1} className="text-callout font-medium text-label" onPress={() => go(`/perfil/${person.id}`)}>
+                  {person.name}
+                </Text>
+                {person.bio ? (
+                  <Text numberOfLines={1} className="text-footnote text-label-2">
+                    {person.bio}
+                  </Text>
+                ) : null}
+              </View>
+              <View className="flex-row gap-2">
+                <Button grow={1} size="sm" variant="gray" label={`${followRequestLabels.refuse} pedido de ${person.name}`} title={followRequestLabels.refuse} onPress={() => void answer(person, false)} />
+                <Button grow={1} size="sm" label={`${followRequestLabels.accept} pedido de ${person.name}`} title={followRequestLabels.accept} onPress={() => void answer(person, true)} />
+              </View>
+            </View>
+          </View>
+        ))}
+      </Rows>
+    </View>
+  );
+}
+
+function NotificationsSkeleton() {
+  return (
+    <View accessibilityLabel="Carregando notificações" className="gap-6">
+      {[3, 2].map((rows, section) => (
+        <View key={section}>
+          <Skeleton className="mb-2 ml-4 h-4 w-20" />
+          <Card>
+            {Array.from({ length: rows }, (_, index) => (
+              <View key={index} className="h-[4.5rem] flex-row items-center gap-3 px-3">
+                <Skeleton className="size-11 rounded-full" />
+                <View className="flex-1 gap-2">
+                  <Skeleton className="h-4 w-3/5" />
+                  <Skeleton className="h-3 w-4/5" />
+                </View>
+              </View>
+            ))}
+          </Card>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function NotificationsPage() {
+  const { clubs } = useApp();
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  useNotificationsLive();
+  const query = useNotifications();
+  const requests = useFollowRequests().data ?? [];
+  const { markOpened, markAll } = useNotificationActions();
+  const items = query.data ?? [];
+  const unread = items.filter((item) => !item.read_at).length;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.notifications(session) });
+  return (
+    <Screen title={notificationCenterLabels.title} back="/inicio" onRefresh={refresh}>
+      <View className="-mt-3 min-h-11 flex-row items-center justify-between gap-x-3 px-1">
+        <Text accessibilityLiveRegion="polite" className="tabular text-subhead text-label-2">
+          {query.data === undefined ? ' ' : unreadNotificationsLabel(unread)}
+        </Text>
+        {unread ? <Button variant="plain" size="sm" title={notificationCenterLabels.markAll} onPress={() => void markAll()} /> : null}
+      </View>
+      <FollowRequests requests={requests} />
+      <QueryState
+        query={query}
+        skeleton={<NotificationsSkeleton />}
+        errorTitle={notificationCenterLabels.errorTitle}
+        isEmpty={(data) => data.every((item) => item.kind === 'follow_request')}
+        empty={requests.length ? null : <EmptyState icon="bell" title={notificationCenterLabels.emptyTitle} message={notificationCenterLabels.emptyMessage} />}
+      >
+        {(data) => (
+          <View className="gap-6">
+            {groupNotificationsByDay(data.filter((item) => item.kind !== 'follow_request')).map((group) => (
+              <View key={group.key} accessibilityLabel={group.heading}>
+                <ListTitle>{group.heading}</ListTitle>
+                <Rows>
+                  {group.items.map((notification) => (
+                    <NotificationRow key={notification.id} notification={notification} today={group.today} club={clubs.length > 1} onOpen={() => markOpened(notification)} />
+                  ))}
+                </Rows>
+              </View>
+            ))}
+          </View>
+        )}
+      </QueryState>
+    </Screen>
+  );
+}

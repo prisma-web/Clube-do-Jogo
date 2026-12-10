@@ -6,27 +6,21 @@ import { useApp } from "@/components/app-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { createClient } from "@/lib/supabase/client";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { demoThread, threadChangeMatters, threadTables, uniqueTopic, queryKeys } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 import { errorText } from "@/lib/club-rpc";
 import {
   appendMessage,
   composeBody,
-  deleteThreadMessage,
-  editThreadMessage,
   emptyThread,
-  fetchThreadPage,
   mergeLatestPage,
   optimisticMessage,
   patchMessage,
-  postThreadMessage,
   prependOlderPage,
   removeMessage,
   replaceMessage,
   sameSpoiler,
-  setThreadLevel,
-  setThreadReaction,
-  threadKey,
+  threadNotificationLevelLabels,
   withReaction,
   type MentionPerson,
   type MessageSpoiler,
@@ -34,58 +28,19 @@ import {
   type ThreadMessage,
   type ThreadNotificationLevel,
   type ThreadState,
+} from "@clube-do-jogo/domain";
+import {
+  deleteThreadMessage,
+  editThreadMessage,
+  fetchThreadPage,
+  postThreadMessage,
+  setThreadLevel,
+  setThreadReaction,
 } from "@/lib/conversation";
 
-const LEVEL_LABELS: Record<ThreadNotificationLevel, string> = {
-  all: "Todas as mensagens",
-  replies: "Respostas e menções",
-  mentions: "Só menções",
-  muted: "Silenciada",
-};
-
-async function demoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
+async function webDemoThread(kind: ThreadKind, threadId: string): Promise<ThreadState> {
   const { demoComments } = await import("@/lib/demo-data");
-  const messages = demoComments
-    .flatMap((comment) => [comment, ...comment.replies])
-    .sort((left, right) => left.created_at.localeCompare(right.created_at))
-    .map((comment): ThreadMessage => {
-      const parent = comment.parent_id ? demoComments.find((item) => item.id === comment.parent_id) : null;
-      return {
-        id: comment.id,
-        thread_kind: kind,
-        thread_id: threadId,
-        club_id: "demo",
-        user_id: comment.user_id,
-        parent_id: comment.parent_id,
-        body: comment.body,
-        mentioned_user_ids: [],
-        created_at: comment.created_at,
-        edited_at: null,
-        deleted_at: null,
-        author: {
-          id: comment.user_id,
-          name: comment.profile?.name || "Membro",
-          avatar_url: comment.profile?.avatar_url || null,
-          avatar_crop: comment.profile?.avatar_crop || null,
-        },
-        parent: parent
-          ? {
-              id: parent.id,
-              user_id: parent.user_id,
-              name: parent.profile?.name || "Membro",
-              preview: parent.body.slice(0, 140),
-              deleted: false,
-            }
-          : null,
-        reactions: comment.reactions.map((reaction) => ({
-          emoji: reaction.emoji,
-          count: reaction.users.length,
-          mine: reaction.reactedByMe,
-          user_ids: reaction.users.map((person) => person.id),
-        })),
-      };
-    });
-  return { ...emptyThread(), messages };
+  return demoThread(kind, threadId, demoComments);
 }
 
 export function useThread(kind: ThreadKind, threadId: string | null) {
@@ -94,7 +49,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   const { user, profile, isDemo } = useApp();
   const toast = useToast();
   const myId = user?.id || "";
-  const key = threadKey(kind, threadId || "none");
+  const key = queryKeys.thread(kind, threadId || "none");
   const known = useRef<{ key: string; data: ThreadState | undefined }>({ key, data: undefined });
   const localVersion = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -102,7 +57,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   const query = useStaleQuery<ThreadState>(
     key,
     async () => {
-      if (isDemo) return demoThread(kind, threadId!);
+      if (isDemo) return webDemoThread(kind, threadId!);
       const page = await fetchThreadPage(supabase, kind, threadId!);
       return mergeLatestPage(known.current.key === key ? known.current.data : undefined, page);
     },
@@ -149,22 +104,17 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   useEffect(() => {
     if (isDemo || !threadId || !clubId) return;
     const schedule = () => scheduleReload.current(120);
-    const messages = kind === "cycle" ? "club_comments" : "club_messages";
-    const reactions = kind === "cycle" ? "comment_reactions" : "club_message_reactions";
-    const messageFilter = kind === "cycle" ? `club_id=eq.${clubId}` : `thread_id=eq.${threadId}`;
+    const tables = threadTables(kind, clubId, threadId);
     const onChange = (payload: { eventType: string; old: Record<string, unknown> }) => {
-      if (payload.eventType !== "DELETE") return schedule();
-      const id = payload.old.id ?? payload.old.message_id ?? payload.old.comment_id;
-      const loaded = known.current.data?.messages;
-      if (typeof id !== "string" || !loaded || loaded.some((message) => message.id === id)) schedule();
+      if (threadChangeMatters(payload, known.current.data?.messages)) schedule();
     };
     const unsubscribe = subscribeChannel(supabase, () =>
       supabase
         .channel(uniqueTopic(`thread:${kind}:${threadId}`))
-        .on("postgres_changes", { event: "*", schema: "public", table: messages, filter: messageFilter }, onChange)
+        .on("postgres_changes", { event: "*", schema: "public", table: tables.messages, filter: tables.messageFilter }, onChange)
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: reactions, filter: `club_id=eq.${clubId}` },
+          { event: "*", schema: "public", table: tables.reactions, filter: tables.reactionFilter },
           onChange,
         ),
     );
@@ -197,6 +147,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       const { body, mentionIds } = composeBody(text, picked);
       if (!body) return false;
       const pending = optimisticMessage({
+        uuid: crypto.randomUUID(),
         kind,
         threadId,
         clubId: clubId || "demo",
@@ -309,7 +260,7 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
       if (!previous || previous.level === level) return;
       if (await applyLevel(level))
         toast.show({
-          message: `Notificações: ${LEVEL_LABELS[level]}`,
+          message: `Notificações: ${threadNotificationLevelLabels[level]}`,
           undo: () => void applyLevel(previous.level, previous.levelCustom),
         });
     },
@@ -346,4 +297,3 @@ export function useThread(kind: ThreadKind, threadId: string | null) {
   };
 }
 
-export { LEVEL_LABELS };
