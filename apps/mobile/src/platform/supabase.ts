@@ -1,10 +1,8 @@
 import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
-import { setupNativeUrlPolyfill } from './url-polyfill';
 import { installWebCrypto } from './web-crypto';
 
 const DIGESTS = { 'SHA-1': CryptoDigestAlgorithm.SHA1, 'SHA-256': CryptoDigestAlgorithm.SHA256, 'SHA-384': CryptoDigestAlgorithm.SHA384, 'SHA-512': CryptoDigestAlgorithm.SHA512 } as const;
 
-setupNativeUrlPolyfill();
 installWebCrypto({ digest: (algorithm, data) => digest(DIGESTS[algorithm], data), getRandomValues });
 
 import { AppState } from 'react-native';

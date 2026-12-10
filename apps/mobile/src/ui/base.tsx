@@ -1,13 +1,14 @@
 import { createElement, useRef } from 'react';
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
-import * as Haptics from 'expo-haptics';
 import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
 import { withUniwind } from 'uniwind';
 import { useColor, useTint } from '@/theme';
 import { fontFamily, useThemeTokens } from '@/theme/surfaces';
+import { haptic } from './haptics';
 import { iconNamed, type IconName } from './icons.gen';
 import { openMenu, type MenuItems } from './overlayStore';
 
+export { haptic };
 export type { IconName };
 
 export const MAX_FONT_SCALE = 1.3;
@@ -45,14 +46,6 @@ export function Icon({ name, size = 20, color = 'label', strokeWidth = 2, fill }
   const tint = useTint(color);
   return createElement(iconNamed(name), { size, color: tint, strokeWidth, fill: fill ? tint : 'none' });
 }
-
-export const haptic = {
-  tick: () => void Haptics.selectionAsync(),
-  light: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-  lift: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
-  done: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-  warn: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-};
 
 const StyledTouchable = withUniwind(Touchable);
 
