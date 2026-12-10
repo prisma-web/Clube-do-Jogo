@@ -4,7 +4,7 @@
   height: 8px;
   background:
     radial-gradient(circle at 50% -2px, var(--topbar-fill) 7.5px, transparent 8px) 50% 0 / 15px 8px repeat-x,
-    radial-gradient(circle at 50% 0, rgb(142 112 66 / 16%) 7.5px, transparent 8px) 50% 0 / 15px 8px repeat-x;
+    radial-gradient(circle at 50% 0, var(--topbar-scallop) 7.5px, transparent 8px) 50% 0 / 15px 8px repeat-x;
   content: '';
   pointer-events: none;
 }

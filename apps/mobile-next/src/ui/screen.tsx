@@ -1,10 +1,11 @@
-import { createContext, use, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createContext, use, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedRef, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
@@ -35,9 +36,37 @@ function useTopBarStyle() {
   return [fill ? { backgroundColor: fill } : null, shadow.inner || shadow.outer ? { boxShadow: [shadow.inner, shadow.outer].filter(Boolean).join(', ') } : null];
 }
 
+const SCALLOP = { width: 15, height: 8, radius: 7.5, lift: 2 };
+
+function Scallop() {
+  const token = useThemeTokens();
+  const id = useId();
+  const [width, setWidth] = useState(0);
+  const shade = token('topbar-scallop');
+  const fill = token('topbar-fill');
+  if (!shade || !fill) return null;
+  const { width: tile, height, radius, lift } = SCALLOP;
+  const offset = (((width - tile) / 2) % tile + tile) % tile;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: '100%', left: 0, right: 0, height }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width ? (
+        <Svg width={width} height={height}>
+          <Defs>
+            <Pattern id={id} patternUnits="userSpaceOnUse" x={offset} y={0} width={tile} height={height}>
+              <Circle cx={tile / 2} cy={0} r={radius} fill={shade} />
+              <Circle cx={tile / 2} cy={-lift} r={radius} fill={fill} />
+            </Pattern>
+          </Defs>
+          <Rect width={width} height={height} fill={`url(#${id})`} />
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
 export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps) {
   const { top } = useSafeAreaInsets();
-  const themed = useTopBarStyle();
+  const themed = [...useTopBarStyle(), { zIndex: 1 }];
   if (!back && (title || heading))
     return (
       <View className="flex-row items-center gap-1 bg-bg pl-4 pr-3" style={[{ paddingTop: top, height: top + MAIN_BAR }, ...themed]}>
@@ -50,6 +79,7 @@ export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps
         </View>
         {trailing}
         <MainActions />
+        <Scallop />
       </View>
     );
   if (!back) return <View style={{ height: top }} />;
@@ -70,6 +100,7 @@ export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps
         ) : null}
       </View>
       {trailing ? <View className="shrink-0 flex-row items-center gap-2 pr-3">{trailing}</View> : null}
+      <Scallop />
     </View>
   );
 }

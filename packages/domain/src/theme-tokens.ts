@@ -173,6 +173,7 @@ export type ThemeComponentToken =
   | 'topbar-fill'
   | 'topbar-blur'
   | 'topbar-shadow'
+  | 'topbar-scallop'
   | 'tabbar-border'
   | 'tabbar-fill'
   | 'tabbar-shadow'
@@ -558,6 +559,7 @@ export const themeTokens: Readonly<Record<ThemeId, ThemeTokenSet>> = {
       'topbar-fill': 'var(--island-paper)',
       'topbar-blur': 'none',
       'topbar-shadow': 'none',
+      'topbar-scallop': 'rgb(142 112 66 / 16%)',
       'tabbar-border': '3px solid var(--island-rim)',
       'tabbar-fill': 'var(--island-paper)',
       'sidebar-border': '3px solid var(--island-rim)',

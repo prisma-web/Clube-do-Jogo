@@ -7,18 +7,25 @@ import type { MenuItems } from './overlayStore';
 import { Surface } from './paint';
 import { useInSheet } from './sheet';
 
-export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = '', panel }: { children: ReactNode; className?: string; panel?: boolean }) {
   const token = useThemeTokens();
-  const fill = useFill('surface-card');
-  const radius = useRadius('card');
+  const card = useFill('surface-card');
+  const panelFill = useFill('panel-fill');
+  const paper = useFill('panel-paper');
+  const themeRadius = useRadius('card');
+  const fill = panel ? (panelFill ?? paper ?? card) : card;
   const painted = fill && typeof fill !== 'string';
+  const edge = token('panel-edge');
+  const border = panel ? (token('panel-border') ?? (edge ? `1px solid ${edge}` : token('main-card-border'))) : token('main-card-border');
+  const radius = panel ? (cssPixels(token('panel-radius')) ?? themeRadius) : themeRadius;
   return (
     <Surface
       fill={painted ? fill : undefined}
-      shadow={token('main-card-shadow') ?? token('card-shadow')}
-      border={token('main-card-border')}
+      shadow={(panel ? token('panel-shadow') : undefined) ?? token('main-card-shadow') ?? token('card-shadow')}
+      border={border}
       radius={radius}
-      className={`overflow-hidden rounded-card ${painted ? '' : 'bg-surface-card'} ${className}`}
+      className={`overflow-hidden ${painted ? '' : 'bg-surface-card'} ${className}`}
+      style={!painted && typeof fill === 'string' ? { backgroundColor: fill } : undefined}
     >
       {children}
     </Surface>
