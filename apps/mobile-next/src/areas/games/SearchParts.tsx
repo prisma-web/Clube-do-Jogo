@@ -43,7 +43,7 @@ export function GameListRow({ game, scale }: { game: Game; scale: RatingScale })
 
 export function GameCell({ game, scale, signedIn, view }: { game: Game; scale: RatingScale; signedIn: boolean; view: 'grid' | 'list' }) {
   if (view === 'list') return <GameListRow game={game} scale={scale} />;
-  return <GameCard game={registroGameOf(game)} signedIn={signedIn} meta={<RatingMeta game={game} scale={scale} />} />;
+  return <GameCard game={registroGameOf(game)} signedIn={signedIn} extra={<RatingMeta game={game} scale={scale} />} />;
 }
 
 export function GameGridSkeleton({ count }: { count: number }) {

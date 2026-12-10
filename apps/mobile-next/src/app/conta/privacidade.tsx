@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { PrivacyScreen } from '@/areas/account/PrivacyScreen';
 
 export default function ContaPrivacidadeRoute() {
-  return <Placeholder title="Privacidade" />;
+  return <PrivacyScreen />;
 }

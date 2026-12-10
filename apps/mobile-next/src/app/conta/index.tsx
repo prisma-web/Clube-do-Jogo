@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { AccountScreen } from '@/areas/account/AccountScreen';
 
 export default function ContaIndexRoute() {
-  return <Placeholder title="Conta" />;
+  return <AccountScreen />;
 }

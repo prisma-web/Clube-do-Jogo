@@ -27,8 +27,12 @@
     "./release-date": "./src/release-date.ts",
     "./stable-errors": "./src/stable-errors.ts",
     "./labels": "./src/labels.ts",
+    "./theme-tokens": "./src/theme-tokens.ts",
+    "./when": "./src/when.ts",
     "./catalog-cover": "./src/catalog-cover.ts",
     "./club-art": "./src/club-art.ts",
-    "./theme-tokens": "./src/theme-tokens.ts"
+    "./auth": "./src/auth.ts",
+    "./legal": "./src/legal.ts",
+    "./account": "./src/account.ts"
   }
 }

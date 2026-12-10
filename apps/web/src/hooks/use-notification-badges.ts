@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { parseUnreadSummary, uniqueTopic } from "@clube-do-jogo/data";
 import { subscribeChannel } from "@/lib/realtime";
 
 export interface NotificationBadges {
@@ -93,11 +93,8 @@ export function useNotificationBadges(accountId: string | null) {
           return;
         }
         if (!active || request !== seq) return;
-        const summary = (data || {}) as { total?: number; clubs?: Record<string, number> };
-        const byClub: Record<string, number> = {};
-        for (const [clubId, count] of Object.entries(summary.clubs || {}))
-          if (Number(count) > 0) byClub[clubId] = Number(count);
-        setBadges({ total: Number(summary.total) || 0, byClub });
+        const summary = parseUnreadSummary(data);
+        setBadges({ total: summary.total, byClub: summary.clubs });
       } catch {
       }
     };

@@ -5,7 +5,7 @@ import { useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrich
 import { GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
-import { getMobileSiteUrl } from '@/platform';
+import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { useBottomRoom } from '@/shell/insets';
 import { useColor } from '@/theme';
 import { Press, Text } from '@/ui/base';
@@ -117,7 +117,7 @@ export function GamePage({ id }: { id: string }) {
   const genres = genreLabels(game.genres);
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
   const latest = mine && (latestRegistro(mine.registros) ?? mine.registros[0]);
-  const cover = game.image_url && game.image_url !== '/game-placeholder.svg' ? game.image_url : null;
+  const cover = imageUrl(game.image_url);
   const customClub = game.custom_club_id ? (clubs.find((c) => c.id === game.custom_club_id) ?? null) : undefined;
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: room }} refreshControl={<RefreshControl refreshing={refreshing} tintColor={tint} colors={[tint]} onRefresh={() => void refresh()} />}>
@@ -195,7 +195,7 @@ export function GamePage({ id }: { id: string }) {
               ) : null}
             </View>
           ) : null}
-          <GameGallery gameId={game.id} title={game.title} images={gameGalleryImages(game)} />
+          <GameGallery gameId={game.id} title={game.title} sources={gameGalleryImages(game)} />
           <GameInformation releaseYear={game.release_year} duration={game.duration_hours} genres={genres} platforms={platforms} credits={game.catalog_credits} />
           <GameMugshots gameId={game.id} title={game.title} enabled={!isDemo && !game.custom_club_id} />
           {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}

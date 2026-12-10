@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GameLog } from './diary';
-import { formatDayHeading, localDayKey } from './dates';
+import { dayKey, formatDayHeading } from './when';
 import {
   buildTimeline,
   cyclePeriodOf,
@@ -56,7 +56,7 @@ test('timeline groups notes by cycle and by local day, with registros as separat
     during.entries.map(entry => (entry.kind === 'day' ? entry.notes.map(item => item.id) : entry.kind)),
     [['b', 'c'], ['d']],
   );
-  assert.equal((during.entries[0] as { key: string }).key, localDayKey('2026-11-05T10:00:00'));
+  assert.equal((during.entries[0] as { key: string }).key, dayKey('2026-11-05T10:00:00'));
 });
 
 test('a cycle with no notes does not open a segment for a lone registro', () => {

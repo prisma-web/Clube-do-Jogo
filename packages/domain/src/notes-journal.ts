@@ -1,4 +1,5 @@
-import { formatDayHeading, formatLocalClock, localDayKey } from './dates';
+import { formatLocalClock } from './dates';
+import { dayKey, formatDayHeading } from './when';
 import { notesTimeline, type NoteSeparator } from './registros';
 import type { GameLog } from './diary';
 
@@ -105,7 +106,7 @@ export function buildTimeline<T extends TimelineNote>(
       segment.entries.push(item);
       continue;
     }
-    const day = localDayKey(item.note.createdAt);
+    const day = dayKey(item.note.createdAt);
     const last = segment.entries.at(-1);
     if (last?.kind === 'day' && last.key === day) last.notes.push(item.note);
     else segment.entries.push({ kind: 'day', key: day, date: item.note.createdAt, notes: [item.note] });

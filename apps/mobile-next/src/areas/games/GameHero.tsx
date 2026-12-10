@@ -3,6 +3,7 @@ import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 
@@ -27,7 +28,8 @@ export function GameHero({ title, cover, trailer, leading, trailing }: { title: 
   const id = youtubeVideoId(trailer);
   const thumbnail = id ? youtubeThumbnailUrl(id) : null;
   const shot = thumbnail && !failed.includes(thumbnail) ? thumbnail : null;
-  const art = cover && cover !== '/game-placeholder.svg' && !failed.includes(cover) ? cover : null;
+  const coverUrl = imageUrl(cover);
+  const art = coverUrl && !failed.includes(coverUrl) ? coverUrl : null;
   const source = shot ?? art;
   const fail = (uri: string) => setFailed((list) => (list.includes(uri) ? list : [...list, uri]));
   const h = heroHeight(width, height, top);

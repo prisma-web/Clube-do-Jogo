@@ -10,7 +10,10 @@ import type {
   MeetingStatus,
   RsvpStatus,
 } from "@clube-do-jogo/domain/meetings";
-import { moveRsvpCount } from "@clube-do-jogo/domain/meetings";
+import { readClubMeetings } from "@clube-do-jogo/data";
+import { moveRsvpCount, nextMeeting, splitMeetings } from "@clube-do-jogo/domain/meetings";
+
+export { nextMeeting, splitMeetings };
 import { callRpc } from "./club-rpc";
 
 export type {
@@ -33,14 +36,7 @@ export const MEETING_MODE_LABELS: Record<MeetingMode, string> = {
   online: "Online",
 };
 
-export function fetchMeetings(supabase: DataSupabaseClient, clubId: string) {
-  return callRpc<ClubMeetingSummary[] | null>(
-    supabase,
-    "club_meetings_overview",
-    { target_club: clubId, include_history: true },
-    "Não foi possível carregar os encontros.",
-  ).then((items) => items || []);
-}
+export const fetchMeetings = readClubMeetings;
 
 export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string) {
   return callRpc<ClubMeetingDetail | null>(
@@ -51,28 +47,6 @@ export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string) {
   );
 }
 
-export function splitMeetings(meetings: readonly ClubMeetingSummary[]) {
-  const upcoming = meetings
-    .filter((meeting) => meeting.status === "scheduled")
-    .sort((left, right) => Date.parse(left.starts_at || "") - Date.parse(right.starts_at || ""));
-  const planning = meetings.filter((meeting) => meeting.status === "planning" || meeting.status === "proposed");
-  const past = meetings
-    .filter((meeting) => meeting.status === "done" || meeting.status === "cancelled")
-    .sort(
-      (left, right) => Date.parse(right.starts_at || right.updated_at) - Date.parse(left.starts_at || left.updated_at),
-    );
-  return { upcoming, planning, past };
-}
-
-export function nextMeeting(meetings: readonly ClubMeetingSummary[], now = Date.now()) {
-  const { upcoming, planning } = splitMeetings(meetings);
-  return (
-    upcoming.find((meeting) => Date.parse(meeting.starts_at || "") > now - 6 * 3600_000) ||
-    planning.find((meeting) => meeting.status === "planning") ||
-    planning[0] ||
-    null
-  );
-}
 
 export interface MeetingFormValues {
   title: string;

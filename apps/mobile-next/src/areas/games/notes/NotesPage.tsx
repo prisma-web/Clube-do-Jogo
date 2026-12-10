@@ -9,7 +9,6 @@ import { useFocusEffect } from 'expo-router';
 import { useGame, useGameRegistros } from '@clube-do-jogo/client';
 import {
   buildTimeline,
-  formatDayHeading,
   formatLocalClock,
   formatPartialDate,
   gameHref,
@@ -26,6 +25,7 @@ import {
   type NoteSeparator,
   type TimelineSegment,
 } from '@clube-do-jogo/domain';
+import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useAppInternal } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { summarizeNotesSync } from '@/state/notes-offline-cache';

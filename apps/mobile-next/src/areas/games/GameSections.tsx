@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import type { GameClubRelation } from '@clube-do-jogo/data';
@@ -9,6 +9,7 @@ import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Card, ListRow, ListSection, SectionHeader } from '@/ui/list';
 import { HorizontalScroller } from '@/ui/scroller';
+import { resolvedImages, resolvedMugshots } from './images';
 import { imagesPath } from './paths';
 
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
@@ -23,8 +24,10 @@ export function CustomGameBadge({ clubName }: { clubName: string | null }) {
   );
 }
 
-export function GameGallery({ gameId, title, images }: { gameId: string; title: string; images: readonly string[] }) {
+export function GameGallery({ gameId, title, sources }: { gameId: string; title: string; sources: readonly string[] }) {
   const { width } = useWindowDimensions();
+  const key = sources.join('\n');
+  const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
   useEffect(() => {
     if (images.length) void Image.prefetch([...images], 'memory-disk');
   }, [images]);
@@ -120,11 +123,10 @@ export function GameInformation({ releaseYear, duration, genres, platforms, cred
 export function GameMugshots({ gameId, title, enabled }: { gameId: string; title: string; enabled: boolean }) {
   const { width } = useWindowDimensions();
   const query = useGameMugshots(gameId, enabled);
-  const data = query.data;
+  const mugshots = useMemo(() => resolvedMugshots(query.data), [query.data]);
   useEffect(() => {
-    if (data?.length) void Image.prefetch(data.map((m) => m.image_url), 'memory-disk');
-  }, [data]);
-  const mugshots = data ?? [];
+    if (mugshots.length) void Image.prefetch(mugshots.map((m) => m.image_url), 'memory-disk');
+  }, [mugshots]);
   if (!enabled || (!query.isPending && !mugshots.length)) return null;
   const size = (width - 32 - 2 * 12) / 3;
   return (

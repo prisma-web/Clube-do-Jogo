@@ -1,0 +1,226 @@
+export const AUTH_MESSAGES = {
+  invalidCredentials: 'E-mail ou senha incorretos.',
+  emailNotConfirmed: 'Confirme seu e-mail pelo link que enviamos antes de entrar.',
+  emailTaken: 'Este e-mail já está cadastrado.',
+  weakPassword: 'A senha precisa ser mais forte.',
+  captcha: 'Confirme a verificação de segurança e tente novamente.',
+  rateLimited: 'Muitas tentativas seguidas. Espere um minuto e tente de novo.',
+  network: 'Não foi possível conectar. Tente novamente.',
+  signInFailed: 'Não foi possível autenticar. Confira seus dados e tente novamente.',
+  resendFailed: 'Não foi possível reenviar agora. Tente novamente em alguns minutos.',
+  resent: 'Enviamos um novo link de confirmação para o seu e-mail.',
+  existingAccount: 'Este e-mail já tem uma conta. Entre com sua senha ou use “Esqueci minha senha”.',
+  oauthUnavailable: 'Este login está indisponível. Use e-mail e senha.',
+  recoverySent: 'Se a conta existir, enviaremos um link de recuperação.',
+  recoveryFailed: 'Não foi possível enviar agora. Tente novamente em alguns minutos.',
+} as const;
+
+export function confirmationSentMessage(email: string): string {
+  return `Enviamos um link de confirmação para ${email}. Abra-o neste ou em outro aparelho para ativar sua conta.`;
+}
+
+const BY_CODE = new Map<string, string>([
+  ['invalid_credentials', AUTH_MESSAGES.invalidCredentials],
+  ['email_not_confirmed', AUTH_MESSAGES.emailNotConfirmed],
+  ['user_already_exists', AUTH_MESSAGES.emailTaken],
+  ['email_exists', AUTH_MESSAGES.emailTaken],
+  ['weak_password', AUTH_MESSAGES.weakPassword],
+  ['captcha_failed', AUTH_MESSAGES.captcha],
+  ['over_request_rate_limit', AUTH_MESSAGES.rateLimited],
+  ['over_email_send_rate_limit', AUTH_MESSAGES.rateLimited],
+]);
+
+const BY_PROSE: ReadonlyArray<readonly [RegExp, string]> = [
+  [/invalid login|invalid credentials/i, AUTH_MESSAGES.invalidCredentials],
+  [/email not confirmed|not confirmed/i, AUTH_MESSAGES.emailNotConfirmed],
+  [/already registered|user already/i, AUTH_MESSAGES.emailTaken],
+  [/captcha/i, AUTH_MESSAGES.captcha],
+  [/rate limit|too many requests/i, AUTH_MESSAGES.rateLimited],
+  [/network|failed to fetch|connect/i, AUTH_MESSAGES.network],
+];
+
+function errorField(error: unknown, name: string): string {
+  if (!error || typeof error !== 'object' || !(name in error)) return '';
+  const value = (error as Record<string, unknown>)[name];
+  return typeof value === 'string' ? value : '';
+}
+
+export function authErrorCode(error: unknown): string {
+  return errorField(error, 'code') || errorField(error, 'error_code');
+}
+
+export function authMessage(error: unknown, fallback: string): string {
+  const mapped = BY_CODE.get(authErrorCode(error));
+  if (mapped) return mapped;
+  const message = errorField(error, 'message');
+  if (/password/i.test(message) && /short|weak|length/i.test(message)) return AUTH_MESSAGES.weakPassword;
+  for (const [pattern, sentence] of BY_PROSE) if (pattern.test(message)) return sentence;
+  return fallback;
+}
+
+export function isUnconfirmedEmailError(error: unknown): boolean {
+  return authErrorCode(error) === 'email_not_confirmed' || /not confirmed/i.test(errorField(error, 'message'));
+}
+
+export const OAUTH_PROVIDERS = [
+  { id: 'google', label: 'Entrar com Google' },
+  { id: 'discord', label: 'Entrar com Discord' },
+] as const;
+
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number]['id'];
+
+export function enabledOAuthProviders(settings: { external?: Record<string, boolean> } | null | undefined): OAuthProvider[] {
+  return OAUTH_PROVIDERS.map(({ id }) => id).filter((id) => settings?.external?.[id] === true);
+}
+
+
+export function signupName(email: string): string {
+  return email.split('@')[0] ?? '';
+}
+
+export function mfaVerifyMessage(error: unknown): string {
+  const status = error && typeof error === 'object' && 'status' in error ? (error as { status?: unknown }).status : undefined;
+  const code = authErrorCode(error);
+  if (status === 429 || code === 'over_request_rate_limit') return 'Muitas tentativas. Aguarde um minuto e tente de novo.';
+  if (code === 'mfa_verification_failed' || code === 'mfa_challenge_expired') return 'Código inválido ou expirado. Confira o aplicativo e tente novamente.';
+  return 'Não foi possível verificar agora. Tente novamente.';
+}
+
+export const EMAIL_LINK_TYPES = ['signup', 'email', 'invite', 'magiclink', 'recovery', 'email_change'] as const;
+export type EmailLinkType = (typeof EMAIL_LINK_TYPES)[number];
+
+export function isEmailLinkType(value: string | null | undefined): value is EmailLinkType {
+  return (EMAIL_LINK_TYPES as readonly string[]).includes(value ?? '');
+}
+
+export function authLinkDefaultTarget(type: string | null | undefined): string {
+  return type === 'recovery' || type === 'email_change' ? '/conta/seguranca' : '/inicio';
+}
+
+export function authLinkFailureReason(code: string | null | undefined): string {
+  return code === 'pkce_code_verifier_not_found' ? 'other_device' : code || 'invalid_link';
+}
+
+export interface AuthLinkAction {
+  href: string;
+  label: string;
+}
+
+export interface AuthLinkProblem {
+  title: string;
+  detail: string;
+  actions: AuthLinkAction[];
+}
+
+export function authLinkProblem(params: { reason?: string | null; type?: string | null }): AuthLinkProblem {
+  const reason = params.reason || '';
+  const login = { href: '/entrar', label: 'Ir para o login' };
+  const recovery = { href: '/recuperar-senha', label: 'Pedir um novo link' };
+  if (params.type === 'recovery')
+    return {
+      title: 'Este link de recuperação não vale mais',
+      detail: 'Links de recuperação valem uma única vez e por tempo limitado. Peça um novo link para criar sua senha.',
+      actions: [recovery],
+    };
+  if (reason === 'other_device')
+    return {
+      title: 'Link aberto em outro navegador',
+      detail: 'Se era a confirmação do cadastro, seu e-mail já está confirmado: é só entrar. Se era a recuperação de senha, peça um novo link.',
+      actions: [login, recovery],
+    };
+  if (params.type === 'email_change')
+    return {
+      title: 'Não foi possível confirmar o novo e-mail',
+      detail: 'O link expirou ou já foi usado. Entre na sua conta e peça a alteração de e-mail novamente.',
+      actions: [login],
+    };
+  if (/expired|otp|invalid|not_found|already/i.test(reason))
+    return {
+      title: 'Este link não vale mais',
+      detail: 'Ele já foi usado ou expirou. Se você já confirmou seu e-mail, é só entrar com seu e-mail e senha.',
+      actions: [login, recovery],
+    };
+  return {
+    title: 'Não foi possível confirmar o acesso',
+    detail: 'O link pode ter expirado ou já ter sido usado. Entre com seu e-mail e senha ou solicite um novo link.',
+    actions: [login, recovery],
+  };
+}
+
+export function securityArrivalMessage(params: { senha?: string | null; email?: string | null }): string {
+  if (params.senha === 'nova') return 'Link confirmado. Crie sua nova senha abaixo.';
+  if (params.email === 'confirmado') return 'E-mail alterado.';
+  if (params.email === 'pendente') return 'Confirmação recebida. Para concluir a troca, abra também o link enviado ao outro endereço.';
+  return '';
+}
+
+export function sessionDeviceLabel(userAgent: string | null | undefined): string {
+  if (!userAgent) return 'Dispositivo não informado';
+  const browser = /Edg\//.test(userAgent)
+    ? 'Edge'
+    : /OPR\//.test(userAgent)
+      ? 'Opera'
+      : /Firefox\//.test(userAgent)
+        ? 'Firefox'
+        : /Chrome\//.test(userAgent)
+          ? 'Chrome'
+          : /Safari\//.test(userAgent)
+            ? 'Safari'
+            : null;
+  const system = /iPhone|iPad|iPod/.test(userAgent)
+    ? 'iOS'
+    : /Android/.test(userAgent)
+      ? 'Android'
+      : /Windows/.test(userAgent)
+        ? 'Windows'
+        : /Mac OS X/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : null;
+  if (browser && system) return `${browser} no ${system}`;
+  return browser || system || userAgent.slice(0, 60);
+}
+
+export const SESSIONS_SHOWN = 4;
+
+const PROBE_ORIGIN = 'https://clube.invalid';
+
+export function safeNext(value: string | null | undefined, fallback = '/inicio'): string {
+  if (
+    !value ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    /[\\\u0000-\u001f\u007f]/.test(value)
+  )
+    return fallback;
+  try {
+    const url = new URL(value, PROBE_ORIGIN);
+    if (url.origin !== PROBE_ORIGIN) return fallback;
+    const path = url.pathname + url.search + url.hash;
+    return path.startsWith('/') && !/^\/[/\\]/.test(path) ? path : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const AUTH_RETURN_ROUTES = new Set(['/auth/callback', '/auth/confirm']);
+
+export function authRedirectTarget(value: string | null | undefined, siteUrl: string, fallback: string): string {
+  if (!value) return fallback;
+  let candidate = value;
+  if (!value.startsWith('/')) {
+    try {
+      const url = new URL(value);
+      if (url.origin !== new URL(siteUrl).origin) return fallback;
+      candidate = url.pathname + url.search + url.hash;
+    } catch {
+      return fallback;
+    }
+  }
+  const path = safeNext(candidate, fallback);
+  const url = new URL(path, PROBE_ORIGIN);
+  if (AUTH_RETURN_ROUTES.has(url.pathname))
+    return safeNext(url.searchParams.get('next'), fallback);
+  return url.pathname === '/' ? fallback : path;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchGameClubRelations, type GameClubRelation } from '@clube-do-jogo/data';
-import { gameNeedsMedia, type DiscoverItem, type DiscoverSource, type Game, type GameMugshot, type UserPlatform } from '@clube-do-jogo/domain';
+import { gameNeedsMedia, type DiscoverItem, type DiscoverSource, type Game, type GameMugshot } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
 
@@ -45,16 +45,6 @@ export function useGameClubRelations(gameId: string, enabled = true) {
     queryKey: keys.gameClubs(session, gameId),
     enabled: enabled && session.ready && !!session.userId && !!gameId,
     queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchGameClubRelations(account(session), gameId)),
-  });
-}
-
-export function useMyPlatforms() {
-  const session = useClientSession();
-  return useQuery<UserPlatform[], Error>({
-    queryKey: keys.userPlatforms(session),
-    enabled: session.ready && (!!session.userId || session.isDemo),
-    queryFn: () => session.dataClient.readUserPlatforms(session.userId ?? '', session.isDemo),
-    staleTime: 60_000,
   });
 }
 

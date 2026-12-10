@@ -112,29 +112,3 @@ const localClockFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', 
 export function formatLocalClock(value: string | Date): string {
   return localClockFormatter.format(new Date(value));
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const localLongDayFormatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
-const localLongDayYearFormatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-
-function localStartOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-export function localDayDistance(date: Date, now = new Date()): number {
-  return Math.round((localStartOfDay(date) - localStartOfDay(now)) / DAY_MS);
-}
-
-export function localDayKey(value: string | Date): string {
-  const date = new Date(value);
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
-export function formatDayHeading(value: string | Date, now = new Date()): string {
-  const date = new Date(value);
-  const days = localDayDistance(date, now);
-  if (days === 0) return 'Hoje';
-  if (days === -1) return 'Ontem';
-  if (days === 1) return 'Amanhã';
-  return (date.getFullYear() === now.getFullYear() ? localLongDayFormatter : localLongDayYearFormatter).format(date);
-}

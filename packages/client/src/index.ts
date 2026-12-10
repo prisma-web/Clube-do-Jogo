@@ -4,6 +4,8 @@ export * from './games';
 export * from './registros';
 export * from './favorites';
 export * from './rewards';
+export * from './account';
+export * from './home';
 export * from './notifications';
 export * from './vote-targets';
 export * from './explore';

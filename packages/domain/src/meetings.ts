@@ -264,3 +264,28 @@ export function withSummaryRsvp(
       : meeting,
   );
 }
+
+type MeetingTiming = Pick<ClubMeetingSummary, 'status' | 'starts_at' | 'updated_at'>;
+
+export function splitMeetings<T extends MeetingTiming>(meetings: readonly T[]) {
+  const upcoming = meetings
+    .filter((meeting) => meeting.status === 'scheduled')
+    .sort((left, right) => Date.parse(left.starts_at || '') - Date.parse(right.starts_at || ''));
+  const planning = meetings.filter((meeting) => meeting.status === 'planning' || meeting.status === 'proposed');
+  const past = meetings
+    .filter((meeting) => meeting.status === 'done' || meeting.status === 'cancelled')
+    .sort(
+      (left, right) => Date.parse(right.starts_at || right.updated_at) - Date.parse(left.starts_at || left.updated_at),
+    );
+  return { upcoming, planning, past };
+}
+
+export function nextMeeting<T extends MeetingTiming>(meetings: readonly T[], now = Date.now()): T | null {
+  const { upcoming, planning } = splitMeetings(meetings);
+  return (
+    upcoming.find((meeting) => Date.parse(meeting.starts_at || '') > now - 6 * 3600_000) ||
+    planning.find((meeting) => meeting.status === 'planning') ||
+    planning[0] ||
+    null
+  );
+}

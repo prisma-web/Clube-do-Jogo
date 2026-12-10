@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { formatDayHeading, formatLocalClock, notesSyncLabels, type LocalNote } from '@clube-do-jogo/domain';
+import { formatLocalClock, notesSyncLabels, type LocalNote } from '@clube-do-jogo/domain';
+import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import type { NotesSyncSummary } from '@/state/notes-offline-cache';
 import { Icon, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
