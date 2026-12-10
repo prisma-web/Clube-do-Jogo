@@ -87,6 +87,7 @@ function rowAt(y: number): number | null {
 
 export const holdList = {
   isOpen: () => list.get().open,
+  subscribe: list.subscribe,
   open(menu: QuickMenu, anchor: Anchor, mode: 'drag' | 'tap') {
     if (!menu.items.length) return;
     finger = null;

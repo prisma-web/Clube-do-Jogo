@@ -132,7 +132,7 @@ function NoteEntry({
       : undefined;
   return (
     <View ref={(view) => register(note.id, view)} collapsable={false} accessibilityLabel={notesJournalLabels.entryTime(formatLocalClock(note.createdAt))}>
-        <Card className="px-4 pb-4 pt-2.5">
+        <Card panel className="px-4 pb-4 pt-2.5">
           <Animated.View pointerEvents="none" className="absolute inset-0 bg-accent-soft" style={[{ borderRadius: radius }, glow]} />
           <View className="min-h-8 flex-row items-center gap-1.5">
             <Text className="text-footnote text-label-3" style={{ fontVariant: ['tabular-nums'] }}>

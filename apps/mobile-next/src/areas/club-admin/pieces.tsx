@@ -20,7 +20,7 @@ import {
   type MeetingStatus,
   type RsvpStatus,
 } from '@clube-do-jogo/domain';
-import { calendarTile, composeDateTime, dateTimeFieldError, formatClockMinutes, formatWeekdayTime, parseClockTime } from '@clube-do-jogo/domain/when';
+import { calendarTile, formatWeekdayTime } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { CURRENT_CLUB } from '@/lib/nav-intent';
@@ -28,9 +28,7 @@ import { getApiBaseUrl, getMobileSiteUrl, imageUrl } from '@/platform/config';
 import { hexMix, useColor, useDark } from '@/theme';
 import { haptic, Icon, Press, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { DatePicker } from '@/ui/date-picker';
 import { EmptyState, Skeleton } from '@/ui/feedback';
-import { TextField } from '@/ui/fields';
 import { Screen } from '@/ui/screen';
 import { ClubArtwork } from './club-art';
 
@@ -216,77 +214,6 @@ export function RsvpButtons({ value, counts, onChange, disabled }: { value: Rsvp
       {RSVP_ORDER.map((status) => (
         <RsvpChoice key={status} status={status} selected={value === status} count={counts?.[status]} disabled={disabled} onPress={() => onChange(status)} />
       ))}
-    </View>
-  );
-}
-
-export interface DateTimeRaw {
-  day: string;
-  time: string;
-}
-
-export function useDateTime(initial: string) {
-  const split = (value: string) => ({ value, day: value.slice(0, 10), time: value.slice(11, 16) });
-  const [state, setState] = useState(() => split(initial));
-  return {
-    value: state.value,
-    raw: { day: state.day, time: state.time } as DateTimeRaw,
-    touched: !!(state.day || state.time),
-    error: (options: { required?: boolean; min?: string }) => dateTimeFieldError(state.day, state.time, options),
-    reset: (value: string) => setState(split(value)),
-    field: { value: state.value, onChange: (value: string, raw: DateTimeRaw) => setState({ value, ...raw }) },
-  };
-}
-
-export function DateTimeField({ label, value, onChange, hint, error, min }: { label: string; value: string; onChange: (value: string, raw: DateTimeRaw) => void; hint?: string; error?: string; min?: string }) {
-  const [day, setDay] = useState(value.slice(0, 10));
-  const [time, setTime] = useState(value.slice(11, 16));
-  const [outside, setOutside] = useState(value);
-  if (value !== outside) {
-    setOutside(value);
-    if (value !== composeDateTime(day, time)) {
-      setDay(value.slice(0, 10));
-      setTime(value.slice(11, 16));
-    }
-  }
-  const emit = (nextDay: string, nextTime: string) => {
-    const next = composeDateTime(nextDay, nextTime);
-    setOutside(next);
-    onChange(next, { day: nextDay, time: nextTime });
-  };
-  const minutes = parseClockTime(time);
-  return (
-    <View className="min-w-0">
-      <Text className="mb-1.5 px-4 text-footnote font-medium text-label-2">{label}</Text>
-      <View className="flex-row gap-2">
-        <View className="min-w-0 flex-1">
-          <DatePicker
-            variant="field"
-            label="Data"
-            value={day}
-            min={min?.slice(0, 10)}
-            onChange={(next) => {
-              setDay(next);
-              emit(next, time);
-            }}
-          />
-        </View>
-        <TextField
-          accessibilityLabel="Hora"
-          placeholder="--:--"
-          keyboardType="numbers-and-punctuation"
-          maxLength={6}
-          value={time}
-          selectTextOnFocus
-          onChangeText={(next) => {
-            setTime(next);
-            emit(day, next);
-          }}
-          onBlur={() => minutes !== null && setTime(formatClockMinutes(minutes))}
-          className="w-[5.5rem]"
-        />
-      </View>
-      {error ? <Text className="mt-1.5 px-4 text-footnote text-sys-red">{error}</Text> : hint ? <Text className="mt-1.5 px-4 text-footnote text-label-3">{hint}</Text> : null}
     </View>
   );
 }

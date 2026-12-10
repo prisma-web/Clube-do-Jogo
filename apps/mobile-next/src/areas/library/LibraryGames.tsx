@@ -1,6 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import PagerView from 'react-native-pager-view';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useFavoriteActions, useLibrary, useMyPlatforms } from '@clube-do-jogo/client';
 import type { DiaryGame } from '@clube-do-jogo/data';
@@ -26,16 +25,14 @@ import { useApp } from '@/boot/app-provider';
 import { GameCollection, GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
 import { useRatingScale } from '@/lib/rating-scale';
-import { useBottomRoom } from '@/shell/insets';
 import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
-import { Chip, ChipRow } from '@/ui/controls';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { SearchField } from '@/ui/fields';
 import { Stars } from '@/ui/rating';
 import { RowSelect } from '@/ui/select';
-import { TopBar } from '@/ui/screen';
+import { TabScreen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { GamePicker } from './GamePicker';
 import { OrganizeFavorites } from './OrganizeFavorites';
@@ -139,15 +136,12 @@ export function LibraryGames() {
   const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
   const shelf = useShelfMove();
   const favoriteActions = useFavoriteActions();
-  const room = useBottomRoom();
-  const pager = useRef<PagerView>(null);
   const [filters, setFilters] = useState<ShelfFilters>(() => initialFilters(params));
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const section = sectionOf(filters);
-  const index = SECTIONS.indexOf(section);
   const patch = (next: Partial<ShelfFilters>) => setFilters((current) => ({ ...current, ...next }));
   const openAdding = () => {
     shelf.start();
@@ -168,13 +162,11 @@ export function LibraryGames() {
   const addTitle = filters.favorites ? 'Adicionar favorito' : `Adicionar a ${GAME_STATUS_LABELS[target]}`;
   const clear = () => setFilters((current) => ({ ...EMPTY_SHELF_FILTERS, status: current.status, favorites: current.favorites, order: current.order }));
 
-  const page = (value: Section, position: number) => {
-    if (Math.abs(position - index) > 1)
-      return <View key={value} />;
+  const page = (value: Section) => {
     const shown = value === section ? filters : { ...filters, status: value === 'all' || value === 'favorites' ? null : value, favorites: value === 'favorites' };
     const games = filterShelf(everything, shown, favoriteIds).map(shelfEntry);
     return (
-      <ScrollView key={value} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap: 16 }}>
+      <>
         {shelves.data && (narrowed || shown.favorites) ? (
           <View className="min-h-9 flex-row items-center justify-between gap-3">
             <Text accessibilityLiveRegion="polite" className="tabular text-subhead text-label-2">
@@ -200,37 +192,33 @@ export function LibraryGames() {
             action={<Button variant="tinted" icon="plus" title="Adicionar jogo" onPress={openAdding} />}
           />
         )}
-      </ScrollView>
+      </>
     );
   };
 
   return (
     <View className="flex-1 bg-bg">
-      <TopBar title="Jogos" back="/biblioteca" trailing={<IconButton icon="plus" label="Adicionar jogo" variant="tinted" onPress={openAdding} />} />
-      <View className="gap-3 px-4 pt-2">
-        <ChipRow label="Situação">
-          {SECTIONS.map((value, position) => (
-            <Chip
-              key={value}
-              role="tab"
-              label={`${value === 'all' ? 'Todos' : value === 'favorites' ? 'Favoritos' : GAME_STATUS_LABELS[value]}${shelves.data ? `  ${sectionCount(value)}` : ''}`}
-              selected={value === section}
-              onPress={() => {
-                pager.current?.setPage(position);
-                pick(value);
-              }}
-            />
-          ))}
-        </ChipRow>
-        <View className="flex-row items-center gap-2">
-          <SearchField value={filters.text} onChangeText={(text) => patch({ text })} placeholder="Buscar" accessibilityLabel="Buscar nos meus jogos" className="flex-1" />
-          <IconButton icon="list-filter" label={active ? `Filtros (${active})` : 'Filtros'} variant={active ? 'tinted' : 'gray'} onPress={() => setFiltering(true)} />
-          <GameDisplayMenu sort={{ value: filters.order, options: ORDERS, onChange: (order) => patch({ order }) }} />
-        </View>
-      </View>
-      <PagerView ref={pager} style={{ flex: 1 }} initialPage={index} onPageSelected={(event) => SECTIONS[event.nativeEvent.position] && pick(SECTIONS[event.nativeEvent.position])}>
-        {SECTIONS.map(page)}
-      </PagerView>
+      <TabScreen
+        title="Jogos"
+        back="/biblioteca"
+        trailing={<IconButton icon="plus" label="Adicionar jogo" variant="tinted" onPress={openAdding} />}
+        label="Situação"
+        gap={16}
+        value={section}
+        onChange={pick}
+        tabs={SECTIONS.map((value) => ({
+          value,
+          label: `${value === 'all' ? 'Todos' : value === 'favorites' ? 'Favoritos' : GAME_STATUS_LABELS[value]}${shelves.data ? `  ${sectionCount(value)}` : ''}`,
+          content: page(value),
+        }))}
+        accessory={
+          <View className="flex-row items-center gap-2">
+            <SearchField value={filters.text} onChangeText={(text) => patch({ text })} placeholder="Buscar" accessibilityLabel="Buscar nos meus jogos" className="flex-1" />
+            <IconButton icon="list-filter" label={active ? `Filtros (${active})` : 'Filtros'} variant={active ? 'tinted' : 'gray'} onPress={() => setFiltering(true)} />
+            <GameDisplayMenu sort={{ value: filters.order, options: ORDERS, onChange: (order) => patch({ order }) }} />
+          </View>
+        }
+      />
 
       <FilterSheet
         open={filtering}

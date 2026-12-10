@@ -29,7 +29,13 @@ export function ChipRow({ children, label }: { children: ReactNode; label?: stri
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, size = 'md', block, className = '' }: { value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void; label?: string; size?: 'sm' | 'md'; block?: boolean; className?: string }) {
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: IconName;
+}
+
+export function Segmented<T extends string>({ value, options, onChange, label, size = 'md', block, className = '' }: { value: T; options: readonly SegmentOption<T>[]; onChange: (value: T) => void; label?: string; size?: 'sm' | 'md'; block?: boolean; className?: string }) {
   const [natural, setNatural] = useState<Record<string, number>>({});
   const [box, setBox] = useState(0);
   const measured = options.every((o) => natural[o.value] !== undefined);
@@ -87,12 +93,17 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             className={`items-center justify-center px-3.5 ${block ? 'flex-1' : ''} ${size === 'sm' ? 'h-7' : 'h-10'}`}
             style={!block && measured ? { width: seg } : undefined}
           >
-            <Text numberOfLines={1} className={`${size === 'sm' ? 'text-footnote' : 'text-subhead'} ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
-              {o.label}
-            </Text>
-            <Text accessible={false} numberOfLines={1} className={`h-0 font-semibold opacity-0 ${size === 'sm' ? 'text-footnote' : 'text-subhead'}`}>
-              {o.label}
-            </Text>
+            <View className="min-w-0 max-w-full flex-row items-center gap-1.5">
+              {o.icon ? <Icon name={o.icon} size={size === 'sm' ? 14 : 16} strokeWidth={on ? 2.4 : 2} color={on ? 'label' : 'label-2'} /> : null}
+              <View className="min-w-0 shrink">
+                <Text numberOfLines={1} className={`${size === 'sm' ? 'text-footnote' : 'text-subhead'} ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
+                  {o.label}
+                </Text>
+                <Text accessible={false} numberOfLines={1} className={`h-0 font-semibold opacity-0 ${size === 'sm' ? 'text-footnote' : 'text-subhead'}`}>
+                  {o.label}
+                </Text>
+              </View>
+            </View>
           </Press>
         );
       })}

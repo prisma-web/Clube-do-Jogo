@@ -1003,6 +1003,7 @@ export const themeShapes = {
       "topbar-fill": "#fff8e7",
       "topbar-blur": "none",
       "topbar-shadow": "none",
+      "topbar-scallop": "#8e704229",
       "tabbar-border": "3px solid #fffdf7",
       "tabbar-fill": "#fff8e7",
       "sidebar-border": "3px solid #fffdf7",

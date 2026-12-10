@@ -31,6 +31,7 @@ import type { GotyActions } from '@clube-do-jogo/client';
 import { useReduceMotion } from '@/lib/motion';
 import { Icon, Text } from '@/ui/base';
 import { Counts } from '@/ui/badges';
+import { DateTimeField } from '@/ui/date-time-field';
 import { Button } from '@/ui/button';
 import { Segmented, Switch } from '@/ui/controls';
 import { Disclosure } from '@/ui/disclosure';
@@ -42,7 +43,6 @@ import { confirm } from '@/ui/overlayStore';
 import { RowSelect } from '@/ui/select';
 import { timing } from '@/theme/motion';
 import { EmptySlot, NomineeArt, useToneText, VerdictMark } from './art';
-import { DateTimeField } from './date-time-field';
 
 export function useBolao(state: GotyFullState, userId: string) {
   const mine = useMemo(() => myBolaoPicks(state.bolaoVotes, userId), [state.bolaoVotes, userId]);
@@ -267,7 +267,7 @@ function Admin({ state, announced, actions, isDemo }: { state: GotyFullState; an
           <Text className="text-footnote text-label-3">{gotyCopy.statusHelp}</Text>
         </View>
         <View className="gap-3">
-          <DateTimeField label={gotyCopy.deadlineLabel} value={deadline} onChange={setDeadline} />
+          <DateTimeField live label={gotyCopy.deadlineLabel} value={deadline} onChange={setDeadline} />
           <View className="flex-row flex-wrap gap-2">
             {state.event.voting_closes_at ? (
               <Button

@@ -1,11 +1,13 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { REM, useColor, useDark, useRadius } from '@/theme';
 import { MAX_FONT_SCALE, Press, Text } from './base';
 import { IconButton } from './button';
-import { confirm } from './overlayStore';
+import { confirm, sheetsShown } from './overlayStore';
+import { ScreenScroll } from './screen';
 
 export const InSheet = createContext(false);
 export const useInSheet = () => use(InSheet);
@@ -44,14 +46,15 @@ export interface SheetProps {
   scroll?: boolean;
   children: ReactNode;
   onClosed?: () => void;
+  scrollKey?: unknown;
 }
 
 const DETENTS = { auto: ['auto'], half: [0.55, 1], full: [1] } as const;
 
-export function Sheet({ open, onClose, title, description, hideTitle, trailing, footer, dirty = false, cancel, size = 'auto', scroll = true, children, onClosed }: SheetProps) {
+export function Sheet({ open, onClose, title, description, hideTitle, trailing, footer, dirty = false, cancel, size = 'auto', scroll = true, children, onClosed, scrollKey }: SheetProps) {
   const sheet = useRef<TrueSheet>(null);
   const up = useRef(false);
-  const own = useRef<ComponentRef<typeof ScrollView>>(null);
+  const own = useAnimatedRef<Animated.ScrollView>();
   const bg = useColor('sheet');
   const grabber = useColor('fill');
   const dark = useDark();
@@ -65,12 +68,29 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
   }, []);
   const guarded = dirty || dirtyParts > 0;
 
+  const lastKey = useRef(scrollKey);
+  useEffect(() => {
+    if (Object.is(lastKey.current, scrollKey)) return;
+    lastKey.current = scrollKey;
+    own.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollKey, own]);
+
+  const shown = useRef(false);
+  const showing = useCallback((now: boolean) => {
+    if (shown.current === now) return;
+    shown.current = now;
+    sheetsShown.set(sheetsShown.get() + (now ? 1 : -1));
+  }, []);
+  useEffect(() => () => showing(false), [showing]);
+
   useEffect(() => {
     if (open === up.current) return;
     up.current = open;
-    if (open) void sheet.current?.present();
-    else void sheet.current?.dismiss();
-  }, [open]);
+    if (open) {
+      showing(true);
+      void sheet.current?.present();
+    } else void sheet.current?.dismiss();
+  }, [open, showing]);
 
   const leave = async () => {
     if (!guarded || (await confirm({ title: 'Descartar alterações?', message: 'O que você mudou não será salvo.', confirm: 'Descartar', cancel: 'Continuar', destructive: true }))) onClose();
@@ -102,9 +122,11 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
 
   const inside = (node: ReactNode, style = plain) => (
     <InSheet value={true}>
-      <DirtyReport value={report}>
-        <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
-      </DirtyReport>
+      <ScreenScroll value={scroll ? own : null}>
+        <DirtyReport value={report}>
+          <GestureHandlerRootView style={style}>{node}</GestureHandlerRootView>
+        </DirtyReport>
+      </ScreenScroll>
     </InSheet>
   );
 
@@ -121,6 +143,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
       dismissible={!guarded}
       onDismissAttempt={() => void leave()}
       onDidDismiss={() => {
+        showing(false);
         if (up.current) {
           up.current = false;
           onClose();
@@ -136,9 +159,9 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
     >
       {inside(
         scroll ? (
-          <ScrollView ref={own} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} contentContainerStyle={footer ? styles.body : styles.bodyEnd}>
+          <Animated.ScrollView ref={own} nestedScrollEnabled keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} contentContainerStyle={footer ? styles.body : styles.bodyEnd}>
             {children}
-          </ScrollView>
+          </Animated.ScrollView>
         ) : (
           children
         ),
