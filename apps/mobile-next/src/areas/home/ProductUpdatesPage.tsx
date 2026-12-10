@@ -95,7 +95,7 @@ function Steps({ digest, onFinish }: { digest: ProductUpdateDigest; onFinish: ()
           </View>
         ))}
       </PagerView>
-      <View className="border-t-hairline border-separator px-4 pt-3" style={{ paddingBottom: Math.max(16, bottom) }}>
+      <View className="border-t-hairline border-separator px-4 pt-3" style={{ paddingBottom: bottom + 16 }}>
         <View accessibilityLabel={`Passo ${stepIndex + 1} de ${slides.length}`} className="mb-3 flex-row justify-center gap-1.5">
           {slides.map((slide, index) => (
             <Press
