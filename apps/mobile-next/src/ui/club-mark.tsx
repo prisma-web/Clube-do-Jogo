@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
+import { imageUrl } from '@/platform/config';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { avatarNativeTransform, clubArt, initials, type AvatarCrop, type ClubArtSource } from '@clube-do-jogo/domain';
 import { Text } from './base';
@@ -52,7 +53,8 @@ export function ClubMark({ club, picture, size = 36, className = '' }: { club: {
         </Text>
       </View>
     );
-  const photo = picture && picture.url !== failed ? picture : null;
+  const photoUrl = imageUrl(picture?.url);
+  const photo = picture && photoUrl && photoUrl !== failed ? { ...picture, url: photoUrl } : null;
   return (
     <View
       accessibilityElementsHidden

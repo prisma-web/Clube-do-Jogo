@@ -2,7 +2,8 @@ import { useEffect, useId, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, shouldContain, usableImageUrl } from '@clube-do-jogo/domain';
+import { editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, shouldContain } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
 import { hueOf } from './media';
@@ -199,7 +200,7 @@ export function GameCover({
   priority?: boolean;
 }) {
   const card = useRadius('card');
-  const cover = usableImageUrl(src);
+  const cover = imageUrl(src);
   const [failed, setFailed] = useState<string | null>(null);
   const [failedPack, setFailedPack] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ uri: string; ratio: number } | null>(null);
@@ -208,8 +209,10 @@ export function GameCover({
   const listed = (editions ?? [])
     .filter((edition) => edition?.cover && edition?.title)
     .slice(0, MAX_EDITIONS)
-    .map((edition) => edition.cover);
-  const pack = listed.length >= MIN_EDITIONS ? listed : hints?.editions ? editionCoverUrls(hints) : [];
+    .map((edition) => imageUrl(edition.cover))
+    .filter((url): url is string => !!url);
+  const hinted = hints?.editions ? editionCoverUrls(hints).map((url) => imageUrl(url)).filter((url): url is string => !!url) : [];
+  const pack = listed.length >= MIN_EDITIONS ? listed : hinted;
   const packKey = pack.join('|');
   const radius = forced ?? Math.max(0, card - 4);
   const onLayout = (e: LayoutChangeEvent) => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Image } from 'expo-image';
+import { imageUrl } from '@/platform/config';
 import { useFavoriteActions, useRegistroActions } from '@clube-do-jogo/client';
 import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameActionShortLabels, latestRegistro, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
@@ -18,7 +19,8 @@ export interface GameMenuSubject {
 }
 
 function Hub({ game }: { game: RegistroGame }) {
-  return game.image_url ? <Image source={game.image_url} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="gamepad-2" size={24} color="accent-fg" />;
+  const cover = imageUrl(game.image_url);
+  return cover ? <Image source={cover} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="gamepad-2" size={24} color="accent-fg" />;
 }
 
 export const LISTS_LATER = 'Listas chegam ao app em breve.';
