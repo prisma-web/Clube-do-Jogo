@@ -1,5 +1,6 @@
 import { dayDistance } from './club-view';
 import { formatLocalClock } from './dates';
+import { fromLocalInputValue } from './when';
 import {
   computeBolaoLeaderboard,
   isBolaoVotingOpen,
@@ -274,7 +275,11 @@ export function gotyDeadlineToInputValue(iso: string | null | undefined): string
 }
 
 export function gotyDeadlineFromInputValue(value: string): string | null {
-  return parseDate(value)?.toISOString() ?? null;
+  return fromLocalInputValue(value);
+}
+
+export function canSaveGotyDeadline(value: string, saved: string): boolean {
+  return value !== saved && gotyDeadlineFromInputValue(value) !== null;
 }
 
 export function formatDeadlineText(iso?: string | null): string {

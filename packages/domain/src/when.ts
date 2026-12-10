@@ -101,26 +101,34 @@ export function toLocalInputValue(value: string | Date | null | undefined) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function fromLocalInputValue(value: string) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+export function localInputToDate(value: string | null | undefined): Date | null {
+  const parts = value ? LOCAL_INPUT.exec(value) : null;
+  if (!parts) return null;
+  const [year, month, day, hours, minutes] = parts.slice(1).map(Number);
+  if (month < 1 || month > 12 || hours > 23 || minutes > 59) return null;
+  const date = new Date(year, month - 1, day, hours, minutes);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 
+export function fromLocalInputValue(value: string) {
+  return localInputToDate(value)?.toISOString() ?? null;
+}
 
 export function parseClockTime(text: string): number | null {
   const clean = text.trim().toLowerCase().replace(/\s+/g, '');
   if (!clean) return null;
   let hours: number;
   let minutes: number;
-  const separated = /^(\d{1,2})(?:[:h.](\d{1,2})?)?(?:min)?$/.exec(clean);
+  const separated = /^(\d{1,2})(?:h(\d{2})?|[:.](\d{2}))?(?:min)?$/.exec(clean);
   const digits = /^\d{3,4}$/.test(clean);
   if (digits) {
     hours = Number(clean.slice(0, -2));
     minutes = Number(clean.slice(-2));
   } else if (separated) {
     hours = Number(separated[1]);
-    minutes = Number(separated[2] || 0);
+    minutes = Number(separated[2] ?? separated[3] ?? 0);
   } else return null;
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
 }
