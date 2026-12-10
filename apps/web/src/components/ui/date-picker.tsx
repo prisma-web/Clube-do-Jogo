@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatClockMinutes, parseClockTime } from "@clube-do-jogo/domain/when";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export type ISODate = string;
@@ -281,23 +282,6 @@ export function DatePicker({
   );
 }
 
-export function parseTime(text: string) {
-  const clean = text.trim().toLowerCase().replace(/\s+/g, "");
-  if (!clean) return null;
-  let hours: number;
-  let minutes: number;
-  const separated = /^(\d{1,2})(?:[:h.](\d{1,2})?)?(?:min)?$/.exec(clean);
-  const digits = /^\d{3,4}$/.test(clean);
-  if (digits) {
-    hours = Number(clean.slice(0, -2));
-    minutes = Number(clean.slice(-2));
-  } else if (separated) {
-    hours = Number(separated[1]);
-    minutes = Number(separated[2] || 0);
-  } else return null;
-  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
-}
-const formatTime = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 
 export function DateTimeField({
   label,
@@ -319,8 +303,8 @@ export function DateTimeField({
   const [day, setDay] = useState(value.slice(0, 10));
   const [time, setTime] = useState(value.slice(11, 16));
   const timeRef = useRef<HTMLInputElement>(null);
-  const minutes = parseTime(time);
-  const composed = day && minutes !== null ? `${day}T${formatTime(minutes)}` : "";
+  const minutes = parseClockTime(time);
+  const composed = day && minutes !== null ? `${day}T${formatClockMinutes(minutes)}` : "";
   const [outside, setOutside] = useState(value);
   if (value !== outside) {
     setOutside(value);
@@ -331,8 +315,8 @@ export function DateTimeField({
   }
 
   const emit = (nextDay: string, nextTime: string) => {
-    const parsed = parseTime(nextTime);
-    const next = nextDay && parsed !== null ? `${nextDay}T${formatTime(parsed)}` : "";
+    const parsed = parseClockTime(nextTime);
+    const next = nextDay && parsed !== null ? `${nextDay}T${formatClockMinutes(parsed)}` : "";
     if (next !== value) {
       setOutside(next);
       onChange(next);
@@ -395,7 +379,7 @@ export function DateTimeField({
             emit(day, event.target.value);
           }}
           onFocus={(event) => event.currentTarget.select()}
-          onBlur={() => minutes !== null && setTime(formatTime(minutes))}
+          onBlur={() => minutes !== null && setTime(formatClockMinutes(minutes))}
           className={cn(control, "tabular w-[5.5rem] shrink-0 px-3 text-center placeholder:text-label-3 invalid:[&:not(:focus):not(:placeholder-shown)]:shadow-[0_0_0_1.5px_var(--red)]")}
         />
       </div>

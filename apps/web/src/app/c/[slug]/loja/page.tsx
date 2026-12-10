@@ -6,15 +6,14 @@ import { PurchaseHistory } from "@/components/purchase-history";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
+import { premiumOfferLabel, type PremiumOffer } from "@clube-do-jogo/domain/club-admin";
 export default function Shop() {
   const { club } = useClub();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const requests = useRef<Record<number, string>>({});
-  const [offers, setOffers] = useState<
-    { months: number; priceCents: number }[] | null
-  >(null);
+  const [offers, setOffers] = useState<PremiumOffer[] | null>(null);
   useEffect(() => {
     void fetch("/api/billing/products")
       .then((r) => (r.ok ? r.json() : null))
@@ -50,7 +49,6 @@ export default function Shop() {
     }
   }
   if (!club) return null;
-  const currency = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   return (
     <Page width="md">
       <PageHeader
@@ -82,7 +80,7 @@ export default function Shop() {
                 disabled={busy || !enabled}
                 onClick={() => void checkout(o.months)}
               >
-                {o.months} meses · {currency(o.priceCents)}
+                {premiumOfferLabel(o)}
               </Button>
             ))}
           </div>

@@ -32,6 +32,8 @@ function membershipFromRow(value: unknown): ClubMembership | null {
 
 export const LEGACY_CLUB_ID = '00000000-0000-4000-8000-000000000001';
 
+export const DEMO_CLUB: ClubMembership = { id: LEGACY_CLUB_ID, name: 'Clube do Jogo', slug: 'clube-do-jogo', role: 'owner', joinedAt: '' };
+
 export async function readActiveMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
   const { data, error } = await client.from('club_memberships')
     .select('user_id')

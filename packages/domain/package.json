@@ -29,6 +29,9 @@
     "./labels": "./src/labels.ts",
     "./catalog-cover": "./src/catalog-cover.ts",
     "./club-art": "./src/club-art.ts",
-    "./theme-tokens": "./src/theme-tokens.ts"
+    "./theme-tokens": "./src/theme-tokens.ts",
+    "./when": "./src/when.ts",
+    "./club-admin": "./src/club-admin.ts",
+    "./club-errors": "./src/club-errors.ts"
   }
 }

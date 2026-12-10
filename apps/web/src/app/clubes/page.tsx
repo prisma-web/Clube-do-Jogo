@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
-import { queryKeys } from "@clube-do-jogo/data";
+import { queryKeys, readClubCards } from "@clube-do-jogo/data";
 
 
 function ClubListSkeleton() {
@@ -45,9 +45,7 @@ function ClubsPage() {
     queryKeys.clubCards(clubs.map((club) => club.id)),
     async () => {
       if (isDemo) return [];
-      const { data, error } = await createClient().rpc("my_club_cards");
-      if (error) throw error;
-      return (data || []) as unknown as ClubCardSummary[];
+      return readClubCards(createClient());
     },
     clubs.length > 0,
     { persist: true, keepPrevious: true },

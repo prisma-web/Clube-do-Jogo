@@ -5,6 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
+import type { ClubMemberRole } from './meetings';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
@@ -559,3 +560,53 @@ export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
 
+
+export const clubRoleLabels: Readonly<Record<ClubMemberRole, string>> = {
+  owner: 'Dono',
+  admin: 'Administrador',
+  member: 'Membro',
+};
+
+export const clubAuditActionLabels: Readonly<Record<string, string>> = {
+  'member.admin': 'Membro promovido a administrador',
+  'member.member': 'Administrador voltou a ser membro',
+  'member.transfer': 'Propriedade do clube transferida',
+  'member.removed': 'Membro removido',
+  'member.banned': 'Membro banido',
+  'member.unban': 'Banimento removido',
+  'member.leave': 'Membro saiu do clube',
+  'invite.create': 'Convite criado',
+  'invite.accept': 'Convite aceito',
+  'invite.revoke': 'Convite revogado',
+  'cycle.create': 'Novo ciclo iniciado',
+  'cycle.select': 'Jogo do ciclo definido',
+  'cycle.game_changed': 'Jogo do ciclo trocado',
+  'cycle.undo': 'Decisão de ciclo desfeita',
+  'cycle.redo': 'Decisão de ciclo refeita',
+  'settings.update': 'Configurações alteradas',
+  'club.archive': 'Clube arquivado',
+};
+
+export function clubAuditActionLabel(action: string): string {
+  return clubAuditActionLabels[action] || action;
+}
+
+export const purchaseStatusLabels: Readonly<Record<string, string>> = {
+  pending: 'Aguardando confirmação',
+  paid: 'Confirmado',
+  failed: 'Falhou',
+  expired: 'Expirou',
+  refunded: 'Reembolsado',
+  disputed: 'Em disputa',
+};
+
+export type PurchaseTone = 'warning' | 'positive' | 'negative';
+
+export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
+  pending: 'warning',
+  paid: 'positive',
+  failed: 'negative',
+  disputed: 'negative',
+};
+
+export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;

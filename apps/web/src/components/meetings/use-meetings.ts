@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { RSVP_LABELS, withSummaryRsvp } from "@clube-do-jogo/domain/meetings";
+import { rsvpAnsweredMessage, withSummaryRsvp } from "@clube-do-jogo/domain/meetings";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useToast } from "@/components/ui/toast";
@@ -96,7 +96,7 @@ export function useMeetings() {
       const previous = meeting.my_rsvp;
       if (await applyRsvp(meeting.id, status, previous))
         toast.show({
-          message: `Resposta registrada: ${RSVP_LABELS[status]}`,
+          message: rsvpAnsweredMessage(status),
           undo: () => void applyRsvp(meeting.id, previous, status),
         });
     },

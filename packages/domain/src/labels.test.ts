@@ -59,6 +59,11 @@ import {
   voteReasonLabels,
   voteReasonOrder,
   votingTabLabels,
+  clubAuditActionLabel,
+  clubReportStatusLabels,
+  clubRoleLabels,
+  purchaseStatusLabels,
+  purchaseStatusTones,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -368,4 +373,15 @@ test('pins the game and tab menu copy', () => {
   assert.equal(tabMenuUnreadLabel(5), '5 novas');
   assert.equal(tabMenuUnreadLabel(99), '99 novas');
   assert.equal(tabMenuUnreadLabel(150), '99+ novas');
+});
+
+test('pins the club administration wording', () => {
+  assert.deepEqual(clubRoleLabels, { owner: 'Dono', admin: 'Administrador', member: 'Membro' });
+  assert.equal(clubAuditActionLabel('member.banned'), 'Membro banido');
+  assert.equal(clubAuditActionLabel('invite.revoke'), 'Convite revogado');
+  assert.equal(clubAuditActionLabel('future.action'), 'future.action', 'unknown actions show their key');
+  assert.equal(purchaseStatusLabels.pending, 'Aguardando confirmação');
+  assert.equal(purchaseStatusTones.failed, 'negative');
+  assert.equal(purchaseStatusTones.expired, undefined, 'expired purchases are neutral');
+  assert.deepEqual(clubReportStatusLabels, { open: 'Aberta', resolved: 'Resolvida' });
 });
