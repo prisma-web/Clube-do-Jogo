@@ -77,11 +77,11 @@ const files = {
   'apps/web/public/icons/club-do-jogo-maskable-192.png': await png(tile(0.72), 192, true),
   'apps/web/public/icons/club-do-jogo-maskable-512.png': await png(tile(0.72), 512, true),
   'apps/web/public/icons/club-do-jogo-badge.png': await png(square(silhouette(small), 222), 96),
-  'apps/mobile/assets/icon.png': await png(tile(0.9), 1024, true),
+  'apps/mobile/assets/icon.png': await png(tile(0.74), 1024, true),
   'apps/mobile/assets/brand/logo.png': await png(logo, 512),
-  'apps/mobile/assets/brand/adaptive-foreground.png': await png(square(scaled(mark(regular), 0.6)), 1024),
+  'apps/mobile/assets/brand/adaptive-foreground.png': await png(square(scaled(mark(regular), 0.46)), 1024),
   'apps/mobile/assets/brand/adaptive-background.png': await png(square(backdrop()), 1024, true),
-  'apps/mobile/assets/brand/adaptive-monochrome.png': await png(square(scaled(silhouette(regular), 0.6)), 1024),
+  'apps/mobile/assets/brand/adaptive-monochrome.png': await png(square(scaled(silhouette(regular), 0.46)), 1024),
   'apps/mobile/assets/brand/notification.png': await png(square(silhouette(small), 222), 96),
 };
 
