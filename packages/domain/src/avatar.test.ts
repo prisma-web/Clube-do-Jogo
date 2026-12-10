@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  imageAvatarUrl,
   avatarCropAfterPan,
   avatarCropAfterZoom, croppedImageArea,
   avatarImageStyle,
@@ -198,4 +199,14 @@ test('the enlarged photo asks the host for its large version, and leaves other l
     ['https://cdn.discordapp.com/avatars/1/a.png', 'https://cdn.discordapp.com/avatars/1/a.png'],
     ['https://example.com/t_thumb/a.webp', 'https://example.com/t_thumb/a.webp'],
   ]) assert.equal(largestImageUrl(small), large);
+});
+
+test('an image becomes an avatar only through an https address', () => {
+  assert.equal(imageAvatarUrl('https://images.igdb.com/a.jpg', null), 'https://images.igdb.com/a.jpg');
+  assert.equal(imageAvatarUrl('//images.igdb.com/a.jpg', null), '//images.igdb.com/a.jpg');
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', 'https://clube.example/'), 'https://clube.example/api/local-catalog/x/cover.webp');
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', 'http://localhost:3000'), null);
+  assert.equal(imageAvatarUrl('/api/local-catalog/x/cover.webp', null), null);
+  assert.equal(imageAvatarUrl('http://insecure.example/a.jpg', null), null);
+  assert.equal(imageAvatarUrl(`https://a.example/${'x'.repeat(2048)}`, null), null);
 });

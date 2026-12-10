@@ -767,6 +767,27 @@ export function catalogStateMessage(state: string): string | null {
   return null;
 }
 
+export const imageAvatarLabels = {
+  unavailable: 'Não é possível usar esta imagem como avatar aqui.',
+  use: 'Usar imagem como avatar',
+  useShort: 'Usar como avatar',
+  adjust: 'Ajustar enquadramento do avatar atual',
+  adjustShort: 'Ajustar enquadramento',
+  galleryDone: 'Imagem da galeria definida como avatar.',
+  imageOf: (title: string) => `Imagem de ${title}`,
+  portraitHint: 'Toque no ícone de um retrato para usá-lo como avatar.',
+  portraitUse: (name: string) => `Usar ${name} como avatar`,
+  portraitAdjust: (name: string) => `Ajustar o avatar ${name}`,
+  portraitDone: (name: string) => `${name} agora representa seu perfil.`,
+  editorTitle: 'Ajustar avatar',
+  save: 'Usar avatar',
+  center: 'Centralizar',
+  zoom: 'Zoom',
+  zoomOf: (name: string) => `Zoom de ${name}`,
+  zoomIn: 'Aumentar zoom',
+  zoomOut: 'Diminuir zoom',
+} as const;
+
 export const addToListLabels = {
   yourLists: 'Suas listas',
   empty: 'Você ainda não tem listas',

@@ -12,6 +12,7 @@ import {
   clubGameConfirmParts,
   clubGameDescription,
   catalogPendingLabels,
+  imageAvatarLabels,
   catalogRequestMessage,
   catalogStateMessage,
   tabMenuLabels,
@@ -507,4 +508,12 @@ test('pins the catalogue request copy', () => {
   assert.equal(catalogStateMessage('manual_review'), 'A ficha está em revisão antes de ser publicada.');
   assert.equal(catalogStateMessage('reviewing'), 'Pesquisa e revisão em andamento. Você pode continuar usando o app.');
   assert.equal(catalogStateMessage('queued'), null);
+});
+
+test('pins the use-as-avatar copy', () => {
+  assert.equal(imageAvatarLabels.unavailable, 'Não é possível usar esta imagem como avatar aqui.');
+  assert.equal(imageAvatarLabels.galleryDone, 'Imagem da galeria definida como avatar.');
+  assert.equal(imageAvatarLabels.portraitDone('Zagreus'), 'Zagreus agora representa seu perfil.');
+  assert.equal(imageAvatarLabels.portraitUse('Zagreus'), 'Usar Zagreus como avatar');
+  assert.equal(imageAvatarLabels.editorTitle, 'Ajustar avatar');
 });
