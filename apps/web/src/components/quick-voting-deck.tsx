@@ -47,7 +47,8 @@ import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData } from "@/lib/data";
-import { onQuickVotingRequest, QUICK_VOTING_PARAM, setQuickVotingOpen } from "@/lib/quick-voting";
+import { onQuickVotingPrepare, onQuickVotingRequest, QUICK_VOTING_PARAM, QUICK_VOTING_START, setQuickVotingOpen, setQuickVotingPreparing } from "@/lib/quick-voting";
+import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
 import { upsertVote } from "@/lib/votes";
 import { isVoteLimitError } from "@/lib/club-errors";
@@ -69,7 +70,8 @@ import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const ART_WAIT_MS = 1200;
+const ART_WAIT_MS = 4000;
+const PREPARED_FOR_MS = 3000;
 const ARC_RADIUS = 720;
 const HOLD_X = -120;
 const STACK_DEPTH = 3;
@@ -229,11 +231,42 @@ export function QuickVotingDeck() {
   const refreshRanking = rankingQuery.refresh;
 
   const roundLoaded = useRef<string | null>(null);
+  const [chromeReady, setChromeReady] = useState(false);
+  const [preparing, setPreparing] = useState<string | null>(null);
+  const preparation = useRef<{ key: string; at: number; done: Promise<unknown> } | null>(null);
+  const prepare = useCallback(() => {
+    const known = preparation.current;
+    if (known && known.key === dismissedKey && Date.now() - known.at < PREPARED_FOR_MS) return known.done;
+    const done = Promise.all([refreshRanking(), preloadDeckChrome()]);
+    preparation.current = { key: dismissedKey, at: Date.now(), done };
+    return done;
+  }, [dismissedKey, refreshRanking]);
+  const prepareAndOpen = useCallback(() => {
+    setPreparing(dismissedKey);
+    void prepare().finally(() => setPreparing((current) => (current === dismissedKey ? null : current)));
+  }, [dismissedKey, prepare]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void preloadDeckChrome().then(() => alive && setChromeReady(true));
+    const stop = onQuickVotingPrepare(() => void prepare());
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [enabled, prepare]);
+
   useEffect(() => {
     if (!enabled) return;
     queueMicrotask(() => {
       const resumed = deckParam();
-      if (resumed) {
+      const start = resumed === QUICK_VOTING_START;
+      if (start) {
+        setRound(quickVotingRound(dismissedKey));
+        setEngaged(true);
+        prepareAndOpen();
+      } else if (resumed) {
         setRound(restoredRound(dismissedKey));
         setResume(resumed);
         setEngaged(true);
@@ -241,7 +274,7 @@ export function QuickVotingDeck() {
       roundLoaded.current = dismissedKey;
       setArrival({ key: dismissedKey, open: resumed ? true : null });
     });
-  }, [dismissedKey, enabled]);
+  }, [dismissedKey, enabled, prepareAndOpen]);
 
   useEffect(() => {
     if (enabled && roundLoaded.current === round.key) writeIds(roundStorageKey(round.key), Array.from(round.reviewed));
@@ -268,9 +301,9 @@ export function QuickVotingDeck() {
       setReturning(null);
       setEngaged(true);
       setRound(quickVotingRound(dismissedKey));
-      void refreshRanking();
+      prepareAndOpen();
     });
-  }, [dismissedKey, enabled, refreshRanking]);
+  }, [dismissedKey, enabled, prepareAndOpen]);
 
   useCoverRatiosVersion();
   const upcoming = useMemo(() => cards.slice(0, PRELOAD_AHEAD), [cards]);
@@ -289,7 +322,8 @@ export function QuickVotingDeck() {
       ),
     );
   }, [closedKey, dismissedKey, pendingOnArrival]);
-  const candidate = arrived?.open !== true || privacyLoading || locked ? undefined : live[0];
+  const preparingDeck = preparing === dismissedKey || !chromeReady;
+  const candidate = arrived?.open !== true || privacyLoading || locked || preparingDeck ? undefined : live[0];
   const [deckUp, setDeckUp] = useState(false);
   const [artWaitOver, setArtWaitOver] = useState(false);
   const artReady = !candidate || live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).every((item) => coverRatio(cardCover(item)) !== undefined);
@@ -303,6 +337,11 @@ export function QuickVotingDeck() {
     setArrival({ key: dismissedKey, open: false });
   if (!candidate && artWaitOver) setArtWaitOver(false);
   const waitingForArt = Boolean(candidate) && !artReady && !deckUp;
+  const loadingDeck = arrived?.open === true && !deckUp && !locked && (preparingDeck || waitingForArt || privacyLoading || !rankingQuery.data);
+  useEffect(() => {
+    setQuickVotingPreparing(loadingDeck);
+  }, [loadingDeck]);
+  useEffect(() => () => setQuickVotingPreparing(false), []);
   useEffect(() => {
     if (!waitingForArt) return;
     const timer = setTimeout(() => setArtWaitOver(true), ART_WAIT_MS);

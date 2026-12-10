@@ -92,6 +92,7 @@ const nextConfig: NextConfig = {
         permanent: false,
       })),
       { source: "/c/:slug/goty", destination: "/goty-2026", permanent: false },
+      { source: "/biblioteca/anotacoes", destination: "/biblioteca", permanent: false },
     ];
   },
   async headers() {

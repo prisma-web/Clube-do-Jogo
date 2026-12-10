@@ -38,6 +38,11 @@ import {
   spoilerVeilLabel,
   pendingVotesLabel,
   pendingVotesMessage,
+  pendingVotesCall,
+  addToVoteLabels,
+  addToVoteConfirmLabel,
+  addToVoteStateLabel,
+  addToVoteToast,
   quickVotingLimitMessage,
   secretVotingLabels,
   votingProgressLabels,
@@ -200,6 +205,31 @@ test('secret voting wording', () => {
   assert.equal(secretVotingLabels.hide, 'Esconder e destrancar');
   assert.equal(secretVotingLabels.hiddenTitle, 'Votação secreta');
   assert.equal(secretVotingLabels.revealedTitle, 'Votos revelados');
+  assert.equal(secretVotingLabels.seeVotes, 'Ver votos');
+  assert.equal(secretVotingLabels.yourVote, 'Seu voto');
+  assert.equal(secretVotingLabels.noVote, 'Você não votou');
+});
+
+test('add to vote wording', () => {
+  assert.equal(addToVoteLabels.action, 'Adicionar à votação');
+  assert.equal(addToVoteLabels.short, 'Votação');
+  assert.equal(addToVoteConfirmLabel(0), 'Escolha um clube');
+  assert.equal(addToVoteConfirmLabel(1), 'Adicionar a 1 clube');
+  assert.equal(addToVoteConfirmLabel(3), 'Adicionar a 3 clubes');
+  assert.equal(addToVoteStateLabel('open', null), 'Votação aberta');
+  assert.equal(addToVoteStateLabel('voted', 'neutral'), 'Você votou Neutro');
+  assert.equal(addToVoteStateLabel('limit', null), 'Seus votos “Jogaria” acabaram');
+  assert.equal(addToVoteStateLabel('closed', null), 'Sem votação aberta');
+  assert.equal(addToVoteStateLabel('locked', null), 'Votos revelados e trancados');
+  assert.deepEqual(addToVoteLabels.outcomes, {
+    added: 'Adicionado',
+    already: 'Já estava na votação',
+    limit: 'Limite de votos atingido',
+    blocked: 'Não permitido',
+    failed: 'Não deu certo. Tente de novo.',
+  });
+  assert.equal(addToVoteToast('added', 'Hades', 'Clube A'), 'Hades entrou na votação · Clube A');
+  assert.equal(addToVoteToast('limit', 'Hades', 'Clube A'), 'Limite de votos atingido · Clube A');
 });
 
 test('voting progress wording', () => {
@@ -209,6 +239,8 @@ test('voting progress wording', () => {
   assert.equal(pendingVotesLabel(3), 'Faltam 3 jogos');
   assert.equal(pendingVotesMessage(1), 'Falta 1 jogo para você votar');
   assert.equal(pendingVotesMessage(2), 'Faltam 2 jogos para você votar');
+  assert.equal(pendingVotesCall(1), 'Vote em 1 jogo');
+  assert.equal(pendingVotesCall(5), 'Vote em 5 jogos');
   assert.equal(votingProgressLabels.quickVotingAction, 'Votar rápido');
   assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
   assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');

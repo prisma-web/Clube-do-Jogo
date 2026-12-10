@@ -1,11 +1,12 @@
 "use client";
 
 import { ChevronRight, Zap } from "lucide-react";
-import { pendingVotesMessage, votingProgressLabels, type PendingClubVotes } from "@clube-do-jogo/domain";
+import { pendingVotesCall, pendingVotesMessage, votingProgressLabels, type PendingClubVotes } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { QUICK_VOTING_PARAM } from "@/lib/quick-voting";
+import { preloadDeckChrome } from "@/lib/quick-deck-preload";
+import { QUICK_VOTING_PARAM, QUICK_VOTING_START } from "@/lib/quick-voting";
 import { clubTabHref } from "@/lib/sections";
 
 export function PendingVotesCard() {
@@ -23,27 +24,18 @@ export function PendingVotesCard() {
       {clubs.map((club) => (
         <Link
           key={club.clubId}
-          href={`${clubTabHref(club.clubSlug, "votacao")}&${QUICK_VOTING_PARAM}=1`}
+          href={`${clubTabHref(club.clubSlug, "votacao")}&${QUICK_VOTING_PARAM}=${QUICK_VOTING_START}`}
+          onPointerDown={() => void preloadDeckChrome()}
+          aria-label={`${pendingVotesMessage(club.pending)} em ${club.clubName}. ${votingProgressLabels.quickVoting}`}
           className="flex items-center gap-3 py-2.5 pl-3 pr-3 transition-colors hover:bg-fill-4"
         >
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
             <Zap className="size-[18px]" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-subhead font-semibold text-label">{pendingVotesMessage(club.pending)}</span>
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 truncate text-footnote text-label-2">{club.clubName}</span>
-              {club.total > 0 && (
-                <span aria-hidden className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-fill-3">
-                  <span
-                    className="block h-full rounded-full bg-accent"
-                    style={{ width: `${((club.total - club.pending) / club.total) * 100}%` }}
-                  />
-                </span>
-              )}
-            </span>
+            <span className="block text-subhead font-semibold text-label">{pendingVotesCall(club.pending)}</span>
+            <span className="line-clamp-2 text-footnote text-label-2 [overflow-wrap:anywhere]">{club.clubName}</span>
           </span>
-          <span className="shrink-0 text-footnote font-semibold text-accent">{votingProgressLabels.quickVotingAction}</span>
           <ChevronRight aria-hidden className="size-4 shrink-0 text-label-3" />
         </Link>
       ))}

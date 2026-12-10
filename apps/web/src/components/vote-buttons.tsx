@@ -1,3 +1,5 @@
+import { Users } from "lucide-react";
+import { secretVotingLabels } from "@clube-do-jogo/domain";
 import { voteChoiceOptions } from "@/components/vote-choice-options";
 import type { VoteChoice } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -85,6 +87,37 @@ export function VoteButtons({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+export function RevealedVote({ value, onSeeVotes, className }: { value: VoteChoice | null; onSeeVotes: () => void; className?: string }) {
+  const option = voteChoiceOptions.find((choice) => choice.value === value);
+  return (
+    <div className={cn("@container flex min-w-0 items-center gap-2", className)}>
+      <span
+        data-my-vote={value ?? "none"}
+        aria-label={option ? `${secretVotingLabels.yourVote}: ${option.label}` : secretVotingLabels.noVote}
+        className={cn(
+          "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-button px-2.5",
+          option ? `${option.tone} tone-soft tone-text` : "bg-fill-4 text-label-2",
+        )}
+      >
+        {option && <option.Icon aria-hidden className="size-4 shrink-0 @max-[15rem]:hidden" />}
+        <span aria-hidden className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-caption opacity-80">{option ? secretVotingLabels.yourVote : secretVotingLabels.noVote}</span>
+          {option && <span className="truncate text-footnote font-semibold">{option.label}</span>}
+        </span>
+      </span>
+      <button
+        type="button"
+        data-see-votes
+        onClick={onSeeVotes}
+        className="hit flex h-11 shrink-0 items-center gap-1.5 rounded-button bg-fill-3 px-3 text-footnote font-semibold text-label transition-[background-color,transform] duration-150 hover:bg-fill-2 press:scale-[0.96]"
+      >
+        <Users aria-hidden className="size-4 shrink-0 @max-[15rem]:hidden" />
+        {secretVotingLabels.seeVotes}
+      </button>
     </div>
   );
 }
