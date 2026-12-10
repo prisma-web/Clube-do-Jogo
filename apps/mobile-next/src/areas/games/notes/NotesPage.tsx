@@ -3,6 +3,7 @@ import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, ty
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useGame, useGameRegistros } from '@clube-do-jogo/client';
@@ -111,15 +112,26 @@ function NoteEntry({
   const radius = useRadius('card');
   const glow = useAnimatedStyle(() => ({ opacity: withTiming(highlighted ? 1 : 0, { duration: 700 }) }));
   const edited = note.updatedAt !== note.createdAt;
+  const copy = note.body
+    ? {
+        title: notesJournalLabels.copy,
+        icon: 'copy' as const,
+        onPress: () => {
+          void Clipboard.setStringAsync(note.body).then(() => toast({ message: notesJournalLabels.copied }));
+        },
+      }
+    : null;
   const menu = actions
     ? [
         { title: notesJournalLabels.edit, icon: 'pencil' as const, onPress: actions.onEdit },
+        copy,
         { title: notesJournalLabels.remove, icon: 'trash-2' as const, destructive: true, onPress: actions.onDelete },
       ]
-    : undefined;
+    : copy
+      ? [copy]
+      : undefined;
   return (
-    <View ref={(view) => register(note.id, view)} collapsable={false}>
-      <Press feedback={menu ? 'scale' : 'none'} menu={menu} label={notesJournalLabels.entryTime(formatLocalClock(note.createdAt))}>
+    <View ref={(view) => register(note.id, view)} collapsable={false} accessibilityLabel={notesJournalLabels.entryTime(formatLocalClock(note.createdAt))}>
         <Card className="px-4 pb-4 pt-2.5">
           <Animated.View pointerEvents="none" className="absolute inset-0 bg-accent-soft" style={[{ borderRadius: radius }, glow]} />
           <View className="min-h-8 flex-row items-center gap-1.5">
@@ -137,21 +149,20 @@ function NoteEntry({
               </View>
             ) : null}
             {editing ? <Text className="text-footnote font-medium text-accent-text">· {notesJournalLabels.editing}</Text> : null}
-            {menu ? (
+            {actions && menu ? (
               <View className="-mr-2 ml-auto">
                 <IconButton icon="ellipsis" label={notesJournalLabels.options} size="sm" variant="plain" menu={menu} menuOnTap />
               </View>
             ) : null}
           </View>
           {note.body ? (
-            <Text selectable className="mt-1 text-body leading-relaxed text-label">
-              {note.body}
-            </Text>
+            <Press feedback="none" menu={menu} label={note.body}>
+              <Text className="mt-1 text-body leading-relaxed text-label">{note.body}</Text>
+            </Press>
           ) : null}
           {note.imageDataUrl ? <NoteThumb key={note.updatedAt} note={note} onOpen={() => onOpenImage(note)} /> : null}
           {editing ? <View pointerEvents="none" className="absolute inset-0 border-2 border-accent" style={{ borderRadius: radius }} /> : null}
         </Card>
-      </Press>
     </View>
   );
 }

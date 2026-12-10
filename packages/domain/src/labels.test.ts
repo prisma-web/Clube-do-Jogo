@@ -402,6 +402,7 @@ test('pins the notes journal and sync copy', () => {
     ['só você vê', '1 anotação · só você vê', '3 anotações · só você vê', 'Seu diário de Hades', 'Seu diário deste jogo'],
   );
   assert.equal(notesJournalLabels.counter(9500, 10000), '9.500 de 10.000');
+  assert.deepEqual([notesJournalLabels.copy, notesJournalLabels.copied], ['Copiar texto', 'Texto copiado.']);
   assert.deepEqual(
     [notesSyncLabels.failed(0), notesSyncLabels.failed(2), notesSyncLabels.onDevice(1), notesSyncLabels.onDevice(2), notesSyncLabels.review(1), notesSyncLabels.review(4)],
     ['Falha ao sincronizar', 'Falha ao sincronizar · tentativa 2', '1 anotação neste aparelho', '2 anotações neste aparelho', '1 anotação precisa de revisão', '4 anotações precisam de revisão'],

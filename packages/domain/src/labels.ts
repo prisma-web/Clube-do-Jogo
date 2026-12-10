@@ -588,6 +588,8 @@ export const notesJournalLabels = {
   options: 'Opções da anotação',
   edit: 'Editar',
   remove: 'Excluir',
+  copy: 'Copiar texto',
+  copied: 'Texto copiado.',
   openImage: 'Abrir imagem da anotação',
   placeholder: 'Escreva uma anotação…',
   placeholderScene: 'Escreva sobre isto…',

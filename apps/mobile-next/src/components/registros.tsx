@@ -83,7 +83,7 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
       {canWant(status) ? (
         <Tile wide label={GAME_STATUS_LABELS.want} selected={wanted} onPress={() => void want(game, !wanted)}>
           <Icon name="bookmark" size={22} fill={wanted} color={wanted ? 'accent-text' : 'label'} />
-          <Text className="text-caption text-label-2">{GAME_STATUS_LABELS.want}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="px-1 text-caption text-label-2">{GAME_STATUS_LABELS.want}</Text>
         </Tile>
       ) : null}
       <LikeButton liked={favorite.data ?? false} onLikedChange={(next) => void setFavorite(game, next)} className="h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-1">
