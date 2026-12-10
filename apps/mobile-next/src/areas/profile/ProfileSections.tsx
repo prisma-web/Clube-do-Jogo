@@ -7,7 +7,8 @@ import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Poster } from '@/ui/media';
-import { gamePath, ListGrid, LogMarks, ReviewCards } from './parts';
+import { ListGrid } from '@/components/ListCard';
+import { gamePath, LogMarks, ReviewCards } from './parts';
 
 const TILE = 7 * REM;
 

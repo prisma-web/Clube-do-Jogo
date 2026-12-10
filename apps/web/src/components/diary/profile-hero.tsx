@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
 import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase, queryKeys } from "@clube-do-jogo/data";
-import { profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { coverEditorLabels, profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
@@ -185,7 +185,7 @@ export const ProfileHero = personal(function ProfileHero({
       undo: () =>
         void saveProfileShowcase(supabase, userId!, previous).then(
           () => showcase.setData(previous),
-          () => toast.show({ message: "Não foi possível desfazer.", tone: "error" }),
+          () => toast.show({ message: coverEditorLabels.undoFailed, tone: "error" }),
         ),
     });
   }
@@ -292,8 +292,8 @@ export const ProfileHero = personal(function ProfileHero({
             options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}
             read={async () => (await Promise.all([favorites.refresh(), showcase.refresh()])).every(Boolean)}
-            onSave={(next) => saveShowcase(next, "Capa salva")}
-            onRestore={() => saveShowcase(NO_COVER, "Capa padrão de volta")}
+            onSave={(next) => saveShowcase(next, coverEditorLabels.saved)}
+            onRestore={() => saveShowcase(NO_COVER, coverEditorLabels.restored)}
           />
         </>
       )}

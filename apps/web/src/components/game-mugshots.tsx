@@ -12,10 +12,8 @@ import {
   avatarUrlFor,
   ImageGalleryDialog,
 } from "./game-gallery";
-import {
-  AvatarCropEditor,
-  DEFAULT_AVATAR_SELECTION_CROP,
-} from "./avatar-crop-editor";
+import { DEFAULT_AVATAR_SELECTION_CROP } from "@clube-do-jogo/domain";
+import { AvatarCropEditor } from "./avatar-crop-editor";
 import { normalizeAvatarCrop } from "./ui/avatar";
 import { SectionHeader } from "./ui/page";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";

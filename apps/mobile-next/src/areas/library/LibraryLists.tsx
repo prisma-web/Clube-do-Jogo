@@ -7,7 +7,8 @@ import { go } from '@/lib/nav';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, QueryState } from '@/ui/feedback';
 import { Screen } from '@/ui/screen';
-import { ListCard, ListCardSkeleton, ListEditorSheet } from './list-parts';
+import { ListCard, ListCardSkeleton } from '@/components/ListCard';
+import { ListEditorSheet } from './list-parts';
 
 export function LibraryLists() {
   const { userId } = useApp();

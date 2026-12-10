@@ -19,6 +19,7 @@ import {
   backdropIntensity,
   followLabels,
   isFavoriteHidden,
+  largestImageUrl,
   lockedProfileLabels,
   profileClosed,
   profileCoverFollowsFavorites,
@@ -26,11 +27,13 @@ import {
   profileCoverTone,
   profileDisplayName,
   profileLabels,
+  photoTitle,
   profileNumbers,
   profileSubPath,
   resolveTheme,
   sectionsAudience,
   shouldHideReview,
+  zoomPhotoLabel,
   type ProfileAudience,
   type ProfileStats,
 } from '@clube-do-jogo/domain';
@@ -44,23 +47,19 @@ import { EmptyState, Skeleton } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
 import { PlatformsSheet } from '@/areas/account/consoles';
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from './FavoritesShowcase';
-import { FollowButton, FollowPill, overMediaPill } from './follow';
+import { FollowButton, FollowPill, overMediaPill } from '@/components/FollowButton';
 import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
 import { OverMedia } from './OverMedia';
 import { PreviewBanner } from './PreviewBanner';
 import { ProfileFinished, ProfileTastes } from './ProfileAbout';
-import { PORTRAIT, ProfileBackdrop } from './ProfileBackdrop';
+import { CoverEditorSheet } from './CoverEditor';
+import { PORTRAIT, ProfileBackdrop, useBackdropBand } from './ProfileBackdrop';
 import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections } from './ProfileSections';
 import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
+import { ZoomablePhoto } from './ZoomablePhoto';
 
-const OVERHANG = 0.64;
-
-function useBand() {
-  const { height } = useWindowDimensions();
-  return Math.min(13 * REM, Math.max(9 * REM, height * 0.22));
-}
 
 function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
   if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
@@ -93,9 +92,11 @@ function Identity({ person, name }: { person: { avatar_url: string | null; avata
   const bg = useColor('bg');
   return (
     <View className="items-center">
-      <View className="rounded-full" style={{ borderWidth: 4, borderColor: bg }}>
-        <Avatar src={person.avatar_url} crop={person.avatar_crop} name={name} size={PORTRAIT} />
-      </View>
+      <ZoomablePhoto src={person.avatar_url} largeSrc={person.avatar_url && largestImageUrl(person.avatar_url)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>
+        <View className="rounded-full" style={{ borderWidth: 4, borderColor: bg }}>
+          <Avatar src={person.avatar_url} crop={person.avatar_crop} name={name} size={PORTRAIT} />
+        </View>
+      </ZoomablePhoto>
       <Text accessibilityRole="header" display className="mt-2 max-w-full text-center text-title2 text-label">
         {name}
       </Text>
@@ -128,7 +129,7 @@ function Frame({
   children: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
-  const band = useBand();
+  const { band, height: backdropHeight } = useBackdropBand();
   const room = useBottomRoom();
   const tint = useColor('accent');
   const [refreshing, setRefreshing] = useState(false);
@@ -152,7 +153,7 @@ function Frame({
         }
       >
         {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
-        <View style={{ height: banner ? band - top : band }}>{backdrop((banner ? band - top : band) + PORTRAIT * OVERHANG)}</View>
+        <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
         <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
           {identity}
           {numbers}
@@ -168,7 +169,7 @@ function Frame({
 }
 
 function ProfileSkeleton() {
-  const band = useBand();
+  const { band } = useBackdropBand();
   return (
     <View accessibilityLabel={profileLabels.loadingProfile} className="flex-1">
       <View style={{ height: band }} className="bg-fill-3 opacity-60" />
@@ -204,7 +205,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const heroDiary = useProfileDiary(profileId, audience);
   const diary = useProfileDiary(profileId, sectionsFor);
   const lists = useProfileLists(profileId, sectionsFor);
-  const library = usePersonLibrary(profileId, signedIn && !audience && !mine);
+  const library = usePersonLibrary(profileId, signedIn && !audience);
   const myPlatforms = useMyPlatforms();
   const [sheet, setSheet] = useState<OwnSheet | null>(null);
   const { width } = useWindowDimensions();
@@ -287,6 +288,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         menu={[
           { title: profileLabels.editIdentity, icon: 'user-round', onPress: () => setSheet('identity') },
           { title: profileLabels.editFavorites, icon: 'heart', onPress: () => setSheet('favorites') },
+          { title: profileLabels.editCover, icon: 'palette', onPress: () => setSheet('cover') },
           { title: profileLabels.genres, icon: 'tags', onPress: () => setSheet('genres') },
           { title: profileLabels.myConsoles, icon: 'gamepad-2', onPress: () => setSheet('platforms') },
           person.profile_themes === true && { title: profileLabels.profileTheme, icon: 'swatch-book', onPress: () => setSheet('theme') },
@@ -341,6 +343,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
       </Frame>
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
       {mine ? <OwnSheets open={sheet} onClose={() => setSheet(null)} profileId={profileId} person={person} genres={showcase.data?.genres ?? []} theme={resolveTheme(card.data?.profile_theme) ?? null} /> : null}
+      {mine ? <CoverEditorSheet open={sheet === 'cover'} onClose={() => setSheet(null)} profileId={profileId} identity={identity} /> : null}
       {mine ? <PlatformsSheet open={sheet === 'platforms'} onClose={() => setSheet(null)} /> : null}
     </>
   );

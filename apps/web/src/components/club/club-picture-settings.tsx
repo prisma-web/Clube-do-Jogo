@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { automaticClubArt, CLUB_ART_COUNT, isClubArt } from "@/lib/club-art";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { CLUB_PICTURE_IMAGE } from "@/lib/media-image";
+import { CLUB_PICTURE_IMAGE } from "@clube-do-jogo/domain";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture, type ClubPhoto } from "./club-art";
 

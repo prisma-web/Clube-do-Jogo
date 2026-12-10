@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AVATAR_ZOOM_MAX,
+  AVATAR_ZOOM_MIN,
+  avatarContentPosition,
   avatarCropAfterPan,
   avatarCropAfterZoom, croppedImageArea,
+  avatarCropPlacement,
   avatarImageStyle,
   avatarNativeTransform,
   avatarPreviewOffset,
+  cropFrameLabel,
+  cropZoomLabel,
   DEFAULT_AVATAR_CROP,
+  DEFAULT_AVATAR_SELECTION_CROP,
   normalizeAvatarCrop,
   largestImageUrl,
+  zoomValueLabel,
 } from './avatar';
 import type { AvatarCrop } from './types';
 
@@ -16,6 +24,20 @@ test('avatar crop uses the shared defaults and clamps every boundary', () => {
   assert.deepEqual(normalizeAvatarCrop(), DEFAULT_AVATAR_CROP);
   assert.deepEqual(normalizeAvatarCrop({ x: -1, y: 101, zoom: 3 }), { x: 0, y: 100, zoom: 2.5 });
   assert.deepEqual(normalizeAvatarCrop({ x: 0, y: 100, zoom: 1 }), { x: 0, y: 100, zoom: 1 });
+});
+
+test('the zoom limits are the ones the crop is clamped to, and a new pick starts slightly zoomed in', () => {
+  assert.equal(normalizeAvatarCrop({ zoom: 0 }).zoom, AVATAR_ZOOM_MIN);
+  assert.equal(normalizeAvatarCrop({ zoom: 99 }).zoom, AVATAR_ZOOM_MAX);
+  assert.deepEqual(DEFAULT_AVATAR_SELECTION_CROP, { x: 50, y: 50, zoom: 1.1 });
+  assert.deepEqual(normalizeAvatarCrop(DEFAULT_AVATAR_SELECTION_CROP), DEFAULT_AVATAR_SELECTION_CROP);
+});
+
+test('crop copy names the person and shows the zoom with two decimals', () => {
+  assert.equal(zoomValueLabel(1.1), '1.10x');
+  assert.equal(zoomValueLabel(2.5), '2.50x');
+  assert.equal(cropZoomLabel('Sua foto'), 'Zoom de Sua foto');
+  assert.equal(cropFrameLabel('Sua foto'), 'Enquadramento de Sua foto. Setas movem, mais e menos mudam o zoom.');
 });
 
 test('invalid avatar crop values fall back without producing NaN styles', () => {
@@ -120,6 +142,47 @@ test('a prévia do editor desenha a imagem onde o avatar salvo vai desenhar', ()
       }
     }
   }
+});
+
+function placementRect(image: Size | null, crop: AvatarCrop): Rect {
+  const placed = avatarCropPlacement(crop, FRAME, image);
+  return {
+    left: placed.translateX + (placed.width * (1 - placed.scale)) / 2,
+    top: placed.translateY + (placed.height * (1 - placed.scale)) / 2,
+    width: placed.width * placed.scale,
+    height: placed.height * placed.scale,
+  };
+}
+
+test('the native crop placement draws the image where the saved avatar is drawn', () => {
+  for (const [name, image] of [['square', SQUARE], ['3:2', LANDSCAPE], ['2:3', PORTRAIT]] as const) {
+    for (const zoom of [1, 1.1, 1.75, 2.5]) {
+      for (const [x, y] of [[0, 0], [50, 50], [100, 100], [20, 80], [73, 4]]) {
+        const crop = { x, y, zoom };
+        assertSameRect(placementRect(image, crop), rendererRect(image, crop), `${name} ${JSON.stringify(crop)}`);
+      }
+    }
+  }
+});
+
+test('without the image size the placement treats the image as square, and it clamps the crop', () => {
+  assertSameRect(placementRect(null, { x: 10, y: 90, zoom: 2 }), rendererRect(SQUARE, { x: 10, y: 90, zoom: 2 }), 'unknown size');
+  assert.deepEqual(avatarCropPlacement({ x: -5, y: 140, zoom: 9 }, FRAME, SQUARE), avatarCropPlacement({ x: 0, y: 100, zoom: 2.5 }, FRAME, SQUARE));
+});
+
+test('content position plus the native transform draws any image like the web avatar', () => {
+  for (const image of [SQUARE, LANDSCAPE, PORTRAIT]) {
+    for (const crop of [{ x: 0, y: 0, zoom: 1 }, { x: 20, y: 80, zoom: 1.8 }, { x: 100, y: 35, zoom: 2.5 }]) {
+      const position = avatarContentPosition(crop);
+      const cover = coverSize(image);
+      const at = { x: ((FRAME - cover.width) * parseFloat(position.left)) / 100, y: ((FRAME - cover.height) * parseFloat(position.top)) / 100 };
+      const [left, top] = nativePoint(avatarNativeTransform(crop, FRAME), FRAME, at.x, at.y);
+      const expected = rendererRect(image, crop);
+      assert.ok(Math.abs(left - expected.left) < 1e-6 && Math.abs(top - expected.top) < 1e-6, `${image.width}x${image.height} ${JSON.stringify(crop)}`);
+    }
+  }
+  assert.deepEqual(avatarContentPosition(null), { left: '50%', top: '50%' });
+  assert.deepEqual(avatarContentPosition({ x: -3, y: 112.5 }), { left: '0%', top: '100%' });
 });
 
 test('sem tamanho da imagem a prévia trata como quadrada', () => {

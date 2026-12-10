@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { mediaConfig, type MediaConfig } from "./media-config";
-import { checkMediaImage, MEDIA_IMAGE_EXTENSION, type MediaImageRule } from "./media-image";
+import { checkMediaImage, MEDIA_IMAGE_EXTENSION, type MediaImageRule } from "@clube-do-jogo/domain";
 import { createMediaS3Client, validMediaKey, type MediaS3Client } from "./media-s3";
 
 let cached: { config: MediaConfig; client: MediaS3Client } | null | undefined;

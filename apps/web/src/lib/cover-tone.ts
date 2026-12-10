@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { coverTone, type CoverTone } from "@clube-do-jogo/domain";
+import { COVER_SAMPLE_SIZE, coverTone, type CoverTone } from "@clube-do-jogo/domain";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 const STORAGE_KEY = "clube-do-jogo:cover-tones:v1";
@@ -38,8 +38,8 @@ function sample(url: string): Promise<CoverTone | null> {
     image.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = 24;
-        canvas.height = 32;
+        canvas.width = COVER_SAMPLE_SIZE.width;
+        canvas.height = COVER_SAMPLE_SIZE.height;
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) return resolve(null);
         context.drawImage(image, 0, 0, canvas.width, canvas.height);

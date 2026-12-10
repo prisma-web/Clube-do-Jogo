@@ -1,30 +1,51 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { imageUrl } from '@/platform/config';
-import Svg, { ClipPath, Defs, FeColorMatrix, FeGaussianBlur, Filter, G, Image as SvgImage, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
+import Svg, { ClipPath, Defs, FeColorMatrix, FeGaussianBlur, Filter, G, Image as SvgImage, LinearGradient, Mask, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
-  BACKDROP_BASE_SCALE,
+  BACKDROP_GAPS_BLUR,
+  BACKDROP_GAPS_DIM,
+  BACKDROP_GRAIN,
+  BACKDROP_WHOLE_SHADOW,
   COVER_CURVE,
   DEFAULT_BACKDROP_INTENSITY,
   DEFAULT_FRAMING,
+  backdropBackRect,
+  backdropCoverRect,
+  backdropGrainUri,
   backdropLeans,
+  backdropLeavesGaps,
+  backdropLevel,
+  backdropPanelOutline,
   backdropToneColor,
   backdropToneTints,
+  backdropWholeRect,
+  blurhashTone,
   type BackdropFraming,
+  type BackdropRect,
   type BackdropTone,
+  type CoverTone,
+  type FrameSize,
 } from '@clube-do-jogo/domain';
+import { imageUrl } from '@/platform/config';
 import { REM, useColor, useDark } from '@/theme';
 import { mixRgb, rgbText, toRgb, type Rgb } from './color';
 
 export const PORTRAIT = 5.5 * REM;
 export const CUT = 3 * REM;
+const OVERHANG = 0.64;
 const BLANK_SHADES = [0.5, 0.82, 0.62, 1, 0.55];
 const LIFT: Rgb = [11 / 255, 28 / 255, 34 / 255];
 const BLANK_BASE: Rgb = [18 / 255, 25 / 255, 28 / 255];
 const LUMA = [0.2126, 0.7152, 0.0722];
 const CONTRAST = 1.3;
-const LEVEL = 0.9;
+
+export function useBackdropBand() {
+  const { height } = useWindowDimensions();
+  const band = Math.min(13 * REM, Math.max(9 * REM, height * 0.22));
+  return { band, height: band + PORTRAIT * OVERHANG };
+}
 
 export interface BackdropPanel {
   id?: string;
@@ -32,35 +53,75 @@ export interface BackdropPanel {
   framing?: BackdropFraming;
 }
 
-type Size = { width: number; height: number };
+export interface BackdropLive {
+  framing: SharedValue<{ id: string; framing: BackdropFraming } | null>;
+  leans: SharedValue<number[] | null>;
+}
 
-function useSizes(urls: readonly string[]): (Size | null)[] | null {
-  const key = urls.join('|');
-  const [sizes, setSizes] = useState<{ key: string; sizes: (Size | null)[] } | null>(null);
+export interface CoverSample extends FrameSize {
+  tone: CoverTone | null;
+}
+
+const samples = new Map<string, CoverSample | null>();
+const pending = new Map<string, Promise<void>>();
+
+async function readSample(url: string): Promise<void> {
+  try {
+    const ref = await Image.loadAsync(url);
+    const size = { width: ref.width, height: ref.height };
+    const hash = await Image.generateBlurhashAsync(ref, [4, 3]).catch(() => null);
+    ref.release();
+    samples.set(url, { ...size, tone: blurhashTone(hash) });
+  } catch {
+    samples.set(url, null);
+  }
+}
+
+export function useCoverSamples(urls: readonly string[]): (CoverSample | null | undefined)[] {
+  const key = urls.join('\n');
+  const [known, setKnown] = useState<Readonly<Record<string, CoverSample | null>>>(() => Object.fromEntries(urls.flatMap((url) => (samples.has(url) ? [[url, samples.get(url) ?? null]] : []))));
   useEffect(() => {
-    if (!key) return;
     let alive = true;
-    void Promise.all(
-      key.split('|').map((url) =>
-        Image.loadAsync(url).then(
-          (ref) => ({ width: ref.width, height: ref.height }),
-          () => null,
-        ),
-      ),
-    ).then((next) => {
-      if (alive) setSizes({ key, sizes: next });
-    });
+    const remember = (url: string) => {
+      if (alive) setKnown((current) => (url in current ? current : { ...current, [url]: samples.get(url) ?? null }));
+    };
+    for (const url of key ? key.split('\n') : []) {
+      if (samples.has(url)) {
+        remember(url);
+        continue;
+      }
+      let request = pending.get(url);
+      if (!request) {
+        request = readSample(url);
+        pending.set(url, request);
+      }
+      void request.then(() => remember(url));
+    }
     return () => {
       alive = false;
     };
   }, [key]);
-  if (!key) return [];
-  return sizes?.key === key ? sizes.sizes : null;
+  return urls.map((url) => known[url]);
 }
 
-function gradeMatrix(depth: number, tint: Rgb | null, intensity: number): string {
-  const gain = CONTRAST * LEVEL * depth;
-  const offset = 0.5 * (1 - CONTRAST);
+let grain: string | null = null;
+
+function useGrain(): string | null {
+  const [uri, setUri] = useState(grain);
+  useEffect(() => {
+    if (uri) return;
+    const id = requestIdleCallback(() => {
+      grain = backdropGrainUri();
+      setUri(grain);
+    });
+    return () => cancelIdleCallback(id);
+  }, [uri]);
+  return uri;
+}
+
+function gradeMatrix(depth: number, level: number, tint: Rgb | null, intensity: number, dim = 1): string {
+  const gain = CONTRAST * level * depth * dim;
+  const offset = 0.5 * (1 - CONTRAST) * dim;
   const tintLuma = tint ? Math.max(0.04, LUMA[0] * tint[0] + LUMA[1] * tint[1] + LUMA[2] * tint[2]) : 1;
   const rows: number[] = [];
   for (let k = 0; k < 3; k++) {
@@ -72,16 +133,127 @@ function gradeMatrix(depth: number, tint: Rgb | null, intensity: number): string
   return rows.map((value) => value.toFixed(4)).join(' ');
 }
 
-function coverRect(box: Size, image: Size, framing: BackdropFraming) {
-  const fit = Math.max(box.width / image.width, box.height / image.height);
-  const width = image.width * fit;
-  const height = image.height * fit;
-  const originX = box.width * framing.x;
-  const originY = box.height * framing.y;
-  const x = (box.width - width) * framing.x;
-  const y = (box.height - height) * framing.y;
-  const zoom = BACKDROP_BASE_SCALE * Math.max(1, framing.zoom);
-  return { x: originX + (x - originX) * zoom, y: originY + (y - originY) * zoom, width: width * zoom, height: height * zoom };
+function outlinePath(width: number, height: number, leans: readonly number[], index: number, dx: number): string {
+  'worklet';
+  const [a, b, c, d] = backdropPanelOutline({ width, height, cut: CUT, leans }, index);
+  const edge = index < leans.length ? 1 : 0;
+  const at = (x: number, y: number) => `${(x + dx).toFixed(1)},${y.toFixed(1)}`;
+  return `M${at(a.x, a.y)}L${at(b.x + edge, b.y)}L${at(c.x + edge, c.y)}L${at(d.x, d.y)}Z`;
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedImage = Animated.createAnimatedComponent(SvgImage);
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+
+const rectProps = ({ x, y, width, height }: BackdropRect, left: number) => {
+  'worklet';
+  return { x: left + x, y, width, height };
+};
+
+interface PanelArt {
+  id: string;
+  href: string;
+  index: number;
+  left: number;
+  box: FrameSize;
+  image: FrameSize;
+  framing: BackdropFraming;
+}
+
+function StaticArt({ href, index, left, box, image, framing }: PanelArt) {
+  if (!backdropLeavesGaps(framing.zoom))
+    return <SvgImage href={href} {...rectProps(backdropCoverRect(box, image, framing), left)} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} />;
+  const whole = rectProps(backdropWholeRect(box, image, framing, CUT), left);
+  return (
+    <>
+      <SvgImage href={href} {...rectProps(backdropBackRect(box, image), left)} preserveAspectRatio="none" filter={`url(#pb-back-${index})`} />
+      <Rect {...whole} fill="#000" fillOpacity={BACKDROP_WHOLE_SHADOW.opacity} filter="url(#pb-whole-shadow)" />
+      <SvgImage href={href} {...whole} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} />
+    </>
+  );
+}
+
+function LiveArt({ id, href, index, left, box, image, framing, live }: PanelArt & { live: BackdropLive }) {
+  const current = () => {
+    'worklet';
+    const moving = live.framing.get();
+    return moving && moving.id === id ? moving.framing : framing;
+  };
+  const cover = useAnimatedProps(() => {
+    const now = current();
+    return { ...rectProps(backdropCoverRect(box, image, now), left), opacity: backdropLeavesGaps(now.zoom) ? 0 : 1 };
+  });
+  const back = useAnimatedProps(() => ({ opacity: backdropLeavesGaps(current().zoom) ? 1 : 0 }));
+  const placeWhole = () => {
+    'worklet';
+    const now = current();
+    return { ...rectProps(backdropWholeRect(box, image, now, CUT), left), opacity: backdropLeavesGaps(now.zoom) ? 1 : 0 };
+  };
+  const shadow = useAnimatedProps(placeWhole);
+  const whole = useAnimatedProps(placeWhole);
+  return (
+    <>
+      <AnimatedImage href={href} {...rectProps(backdropBackRect(box, image), left)} preserveAspectRatio="none" filter={`url(#pb-back-${index})`} animatedProps={back} />
+      <AnimatedRect fill="#000" fillOpacity={BACKDROP_WHOLE_SHADOW.opacity} filter="url(#pb-whole-shadow)" animatedProps={shadow} />
+      <AnimatedImage href={href} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} animatedProps={whole} />
+      <AnimatedImage href={href} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} animatedProps={cover} />
+    </>
+  );
+}
+
+function LiveOutline({ width, height, leans, index, dx, live, ...paint }: { width: number; height: number; leans: readonly number[]; index: number; dx: number; live: BackdropLive; fill?: string; fillOpacity?: number; filter?: string }) {
+  const props = useAnimatedProps(() => ({ d: outlinePath(width, height, live.leans.get() ?? leans, index, dx) }));
+  return <AnimatedPath {...paint} animatedProps={props} />;
+}
+
+function Outline({ live, ...props }: { width: number; height: number; leans: readonly number[]; index: number; dx: number; live?: BackdropLive; fill?: string; fillOpacity?: number; filter?: string }) {
+  if (live) return <LiveOutline {...props} live={live} />;
+  const { width, height, leans, index, dx, ...paint } = props;
+  return <Path {...paint} d={outlinePath(width, height, leans, index, dx)} />;
+}
+
+function DissolveMasks({ width, height, prefix }: { width: number; height: number; prefix: string }) {
+  return (
+    <>
+      <LinearGradient id={`${prefix}-fade`} x1={0} y1={height} x2={0} y2={height - PORTRAIT * COVER_CURVE.side} gradientUnits="userSpaceOnUse">
+        <Stop offset={0} stopColor="#fff" stopOpacity={0} />
+        <Stop offset={1} stopColor="#fff" stopOpacity={1} />
+      </LinearGradient>
+      <RadialGradient id={`${prefix}-hole`} cx={width / 2} cy={height} fx={width / 2} fy={height} rx={PORTRAIT * COVER_CURVE.radiusX} ry={PORTRAIT * COVER_CURVE.radiusY} gradientUnits="userSpaceOnUse">
+        <Stop offset={COVER_CURVE.clear} stopColor="#fff" stopOpacity={0} />
+        <Stop offset={1} stopColor="#fff" stopOpacity={1} />
+      </RadialGradient>
+      <Mask id={`${prefix}-fade-mask`} x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
+        <Rect x={0} y={0} width={width} height={height} fill={`url(#${prefix}-fade)`} />
+      </Mask>
+      <Mask id={`${prefix}-hole-mask`} x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
+        <Rect x={0} y={0} width={width} height={height} fill={`url(#${prefix}-hole)`} />
+      </Mask>
+    </>
+  );
+}
+
+function Grain({ width, height }: { width: number; height: number }) {
+  const uri = useGrain();
+  if (!uri) return null;
+  const { size, opacity } = BACKDROP_GRAIN;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity, mixBlendMode: 'overlay' }}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <DissolveMasks width={width} height={height} prefix="pg" />
+          <Pattern id="pg-tile" patternUnits="userSpaceOnUse" x={0} y={0} width={size} height={size}>
+            <SvgImage href={uri} x={0} y={0} width={size} height={size} preserveAspectRatio="none" />
+          </Pattern>
+        </Defs>
+        <G mask="url(#pg-fade-mask)">
+          <G mask="url(#pg-hole-mask)">
+            <Rect x={0} y={0} width={width} height={height} fill="url(#pg-tile)" />
+          </G>
+        </G>
+      </Svg>
+    </View>
+  );
 }
 
 export function ProfileBackdrop({
@@ -92,6 +264,7 @@ export function ProfileBackdrop({
   intensity = DEFAULT_BACKDROP_INTENSITY,
   width,
   height,
+  live,
 }: {
   panels: readonly BackdropPanel[];
   seed: string;
@@ -100,48 +273,29 @@ export function ProfileBackdrop({
   intensity?: number;
   width: number;
   height: number;
+  live?: BackdropLive;
 }) {
   const accent = useColor('accent');
   const bg = useColor('bg');
   const dark = useDark();
-  const sizes = useSizes(panels.map((panel) => imageUrl(panel.url) ?? ''));
-  const ready = sizes !== null;
+  const hrefs = panels.map((panel) => imageUrl(panel.url) ?? panel.url);
+  const found = useCoverSamples(hrefs);
   const color = toRgb(backdropToneColor(tone, accent));
   const tint = backdropToneTints(tone) && intensity > 0 ? color : null;
   const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
   const count = slots.length;
   const leans = backdropLeans(count, seed, cuts);
   const share = width / count;
-  const at = (index: number, lean: number | undefined, top: boolean, extra = 0) =>
-    lean === undefined ? (index === 0 ? 0 : width) : index * share + (top ? 1 : -1) * lean * CUT + extra;
-  const outline = (index: number) => {
-    const left = leans[index - 1];
-    const right = leans[index];
-    return [
-      [left === undefined ? 0 : at(index, left, true), 0],
-      [right === undefined ? width : at(index + 1, right, true, 1), 0],
-      [right === undefined ? width : at(index + 1, right, false, 1), height],
-      [left === undefined ? 0 : at(index, left, false), height],
-    ];
-  };
-  const points = (shape: number[][], dx = 0) => shape.map(([x, y]) => `${(x + dx).toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const box = { width: share + 4 * CUT, height };
   const blank = (shade: number) => {
     const base = color ?? [0.5, 0.5, 0.5];
     return [rgbText(mixRgb(base, BLANK_BASE, (95 * shade) / 100)), rgbText(mixRgb(base, BLANK_BASE, (38 * shade) / 100))];
   };
-  const matrix = gradeMatrix(tone.depth, tint, intensity / 100);
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width, height, isolation: 'isolate' }}>
       <Svg width={width} height={height}>
         <Defs>
-          <LinearGradient id="pb-fade" x1={0} y1={height} x2={0} y2={height - PORTRAIT * COVER_CURVE.side} gradientUnits="userSpaceOnUse">
-            <Stop offset={0} stopColor="#fff" stopOpacity={0} />
-            <Stop offset={1} stopColor="#fff" stopOpacity={1} />
-          </LinearGradient>
-          <RadialGradient id="pb-hole" cx={width / 2} cy={height} fx={width / 2} fy={height} rx={PORTRAIT * COVER_CURVE.radiusX} ry={PORTRAIT * COVER_CURVE.radiusY} gradientUnits="userSpaceOnUse">
-            <Stop offset={COVER_CURVE.clear} stopColor="#fff" stopOpacity={0} />
-            <Stop offset={1} stopColor="#fff" stopOpacity={1} />
-          </RadialGradient>
+          <DissolveMasks width={width} height={height} prefix="pb" />
           <RadialGradient id="pb-panel-shade" cx="50%" cy="45%" rx="80%" ry="80%" fx="50%" fy="45%">
             <Stop offset={0.55} stopColor="#000" stopOpacity={0} />
             <Stop offset={1} stopColor="#000" stopOpacity={0.25} />
@@ -150,21 +304,27 @@ export function ProfileBackdrop({
             <Stop offset={0.6} stopColor="#000" stopOpacity={0} />
             <Stop offset={1} stopColor="#000" stopOpacity={dark ? 0.22 : 0.06} />
           </RadialGradient>
-          <Mask id="pb-fade-mask" x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
-            <Rect x={0} y={0} width={width} height={height} fill="url(#pb-fade)" />
-          </Mask>
-          <Mask id="pb-hole-mask" x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
-            <Rect x={0} y={0} width={width} height={height} fill="url(#pb-hole)" />
-          </Mask>
-          <Filter id="pb-grade" x={0} y={0} width="100%" height="100%">
-            <FeColorMatrix type="matrix" values={matrix} />
-          </Filter>
           <Filter id="pb-cast" x="-20%" y="-5%" width="140%" height="110%">
             <FeGaussianBlur stdDeviation={4.5} />
           </Filter>
+          <Filter id="pb-whole-shadow" filterUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+            <FeGaussianBlur stdDeviation={BACKDROP_WHOLE_SHADOW.blur / 2} />
+          </Filter>
+          {panels.map((_, index) => {
+            const level = backdropLevel(found[index]?.tone);
+            return [
+              <Filter key={`grade-${index}`} id={`pb-grade-${index}`} x={0} y={0} width="100%" height="100%">
+                <FeColorMatrix type="matrix" values={gradeMatrix(tone.depth, level, tint, intensity / 100)} />
+              </Filter>,
+              <Filter key={`back-${index}`} id={`pb-back-${index}`}>
+                <FeGaussianBlur stdDeviation={BACKDROP_GAPS_BLUR} />
+                <FeColorMatrix type="matrix" values={gradeMatrix(tone.depth, level, tint, intensity / 100, BACKDROP_GAPS_DIM)} />
+              </Filter>,
+            ];
+          })}
           {slots.map((_, index) => (
             <ClipPath key={index} id={`pb-clip-${index}`}>
-              <Polygon points={points(outline(index))} />
+              <Outline width={width} height={height} leans={leans} index={index} dx={0} live={live} />
             </ClipPath>
           ))}
           {panels.length
@@ -182,20 +342,17 @@ export function ProfileBackdrop({
         <G mask="url(#pb-fade-mask)">
           <G mask="url(#pb-hole-mask)">
             {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
-              const box = { width: share + 4 * CUT, height };
               const left = index * share - 2 * CUT;
-              const size = url && sizes ? sizes[index] : null;
-              const rect = size ? coverRect(box, size, framing) : null;
+              const sample = url ? found[index] : null;
+              const art = sample ? { id: id ?? `${index}`, href: hrefs[index], index, left, box, image: sample, framing } : null;
               return (
                 <G key={id ?? `${index}-${url ?? ''}`}>
-                  {index > 0 ? <Polygon points={points(outline(index), -5)} fill="#000" fillOpacity={0.6} filter="url(#pb-cast)" /> : null}
+                  {index > 0 ? <Outline width={width} height={height} leans={leans} index={index} dx={-5} live={live} fill="#000" fillOpacity={0.6} filter="url(#pb-cast)" /> : null}
                   <G clipPath={`url(#pb-clip-${index})`}>
                     {url ? (
                       <>
                         <Rect x={0} y={0} width={width} height={height} fill={rgbText(LIFT)} />
-                        {ready && rect ? (
-                          <SvgImage href={imageUrl(url) ?? url} x={left + rect.x} y={rect.y} width={rect.width} height={rect.height} preserveAspectRatio="none" filter="url(#pb-grade)" />
-                        ) : null}
+                        {art ? live ? <LiveArt {...art} live={live} /> : <StaticArt {...art} /> : null}
                       </>
                     ) : (
                       <Rect x={left} y={0} width={box.width} height={height} fill={`url(#pb-blank-${index})`} />
@@ -211,6 +368,7 @@ export function ProfileBackdrop({
           </G>
         </G>
       </Svg>
+      <Grain width={width} height={height} />
     </View>
   );
 }

@@ -5,6 +5,7 @@ import {
   COVER_CURVE,
   backdropLeans,
   backdropLeavesGaps,
+  backdropLevel,
   backdropToneColor,
   backdropToneTints,
   DEFAULT_BACKDROP_INTENSITY,
@@ -38,11 +39,8 @@ export const BACKDROP_OVERHANG = `${PORTRAIT_SIZE} h-[calc(100%+var(--avatar)*0.
 export const IDENTITY_IN_BACKDROP = `${PORTRAIT_SIZE} top-[calc(100%-var(--avatar)*1.14)]`;
 export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14";
 
-const TARGET_LUMINANCE = 0.3;
-
 function grade(sample: CoverTone | null | undefined, depth: number) {
-  const level = sample ? Math.min(1.7, Math.max(0.6, TARGET_LUMINANCE / Math.max(0.04, sample.luminance))) : 0.9;
-  return `grayscale(1) brightness(${(level * depth).toFixed(2)}) contrast(1.3)`;
+  return `grayscale(1) brightness(${(backdropLevel(sample) * depth).toFixed(2)}) contrast(1.3)`;
 }
 
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
