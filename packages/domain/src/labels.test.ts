@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   accountLabels,
   errorLabels,
+  notificationCenterLabels,
+  unreadNotificationsLabel,
   gameMenuLabels,
   tabMenuLabels,
   tabMenuUnreadLabel,
@@ -365,6 +367,14 @@ test('pins the account settings wording', () => {
     privacyPolicy: 'Política de privacidade',
     signOut: 'Sair da conta',
   });
+});
+
+test('notification center counts unread in words', () => {
+  assert.equal(unreadNotificationsLabel(0), 'Tudo lido');
+  assert.equal(unreadNotificationsLabel(1), '1 não lida');
+  assert.equal(unreadNotificationsLabel(12), '12 não lidas');
+  assert.equal(notificationCenterLabels.markAll, 'Marcar todas como lidas');
+  assert.equal(notificationCenterLabels.markedAll, 'Tudo marcado como lido');
 });
 
 test('pins the game and tab menu copy', () => {

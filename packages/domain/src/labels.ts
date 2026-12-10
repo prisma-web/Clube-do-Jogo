@@ -215,6 +215,14 @@ export const gotyCopy = {
   correctCount: (count: number) => pluralOf(count, 'acerto', 'acertos'),
   announcedCount: (count: number) => pluralOf(count, 'apurada', 'apuradas'),
   announcedFraction: (announced: number, total: number) => `${announced}/${total} apuradas`,
+  cardFallback: 'Bolão e Seu GOTY',
+  cardAnswered: (answered: number, total: number) => `${answered} de ${total} palpites`,
+  cardGuess: 'Palpitar',
+  cardContinue: 'Continuar',
+  cardResults: 'Resultados',
+  cardOpen: 'Abrir',
+  cardOpenLabel: 'Abrir o GOTY',
+  cardInvite: 'Dê seus palpites para o The Game Awards',
   confirmWithBlanksTitle: 'Confirmar com categorias em branco?',
   confirmWithBlanksMessage: (missing: number) =>
     `${pluralOf(missing, 'Falta 1 categoria', `Faltam ${missing} categorias`)}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`,
@@ -547,6 +555,25 @@ export const accountLabels = {
   signOut: 'Sair da conta',
 } as const;
 
+
+export const notificationCenterLabels = {
+  title: 'Notificações',
+  markAll: 'Marcar todas como lidas',
+  allRead: 'Tudo lido',
+  markedAll: 'Tudo marcado como lido',
+  undoFailed: 'Não foi possível desfazer.',
+  markAllFailed: 'Não foi possível marcar como lidas.',
+  markOneFailed: 'Não foi possível marcar como lida. Tente novamente.',
+  loadFailed: 'Não foi possível carregar as notificações.',
+  errorTitle: 'Não foi possível carregar as notificações',
+  emptyTitle: 'Nenhuma notificação',
+  emptyMessage: 'Encontros, respostas, menções e novidades dos seus clubes aparecem aqui.',
+} as const;
+
+export function unreadNotificationsLabel(unread: number): string {
+  if (unread === 0) return notificationCenterLabels.allRead;
+  return unread === 1 ? '1 não lida' : `${unread} não lidas`;
+}
 export const gameMenuLabels = {
   log: 'Registrar',
   favorite: 'Favoritar',
@@ -575,4 +602,3 @@ export const tabMenuLabels = {
 export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
-

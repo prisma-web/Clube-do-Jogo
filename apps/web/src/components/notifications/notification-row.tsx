@@ -17,14 +17,14 @@ import {
   UserPlus,
   Video,
 } from "lucide-react";
-import { notificationCard, type NotificationKind } from "@clube-do-jogo/domain/notifications";
+import { notificationCard, notificationTime, type NotificationKind } from "@clube-do-jogo/domain/notifications";
 import Link from "@/components/app-link";
 import { DateTile } from "@/components/meetings/meeting-bits";
 import { Avatar } from "@/components/ui/avatar";
 import { Bubble } from "@/components/ui/bubble";
 import { Poster } from "@/components/ui/poster";
-import type { NotificationEntry } from "@/lib/notifications";
-import { formatClock, formatRelative, formatWeekdayTime } from "@/lib/when";
+import type { NotificationEntry } from "@clube-do-jogo/data";
+import { formatWeekdayTime } from "@/lib/when";
 import { cn } from "@/lib/utils";
 
 const ICONS: Partial<Record<NotificationKind, typeof Bell>> = {
@@ -111,7 +111,7 @@ export function NotificationRow({
               {card.title}
             </span>
             <time dateTime={notification.created_at} className="tabular shrink-0 text-caption text-label-2">
-              {today ? formatRelative(notification.created_at) : formatClock(notification.created_at)}
+              {notificationTime(notification.created_at, today)}
             </time>
             {unread && <span className="size-2 shrink-0 self-center rounded-full bg-accent" aria-hidden />}
           </span>

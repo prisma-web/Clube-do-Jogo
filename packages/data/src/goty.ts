@@ -5,6 +5,7 @@ import {
   GOTY_2026_EDITION_YEAR,
   GOTY_2026_OFFICIAL_CATEGORIES,
   GOTY_2026_PERSONAL_CATEGORIES,
+  GOTY_MAIN_CATEGORY,
   isBolaoVotingOpen,
   type GotyBolaoSubmission,
   type GotyBolaoVote,
@@ -23,6 +24,11 @@ import type { DemoStore } from './demo';
 import { DataError, withDataErrors } from './errors';
 
 const DEMO_STORAGE_KEY = 'clube-do-jogo:goty-2026:demo-state:v2';
+
+export interface GotyCardData {
+  answered: number;
+  nominees: Pick<GotyNominee, 'id' | 'title' | 'image_url' | 'nominee_kind' | 'game_id'>[];
+}
 
 export interface GotyScope {
   userId: string;
@@ -275,6 +281,27 @@ export class GotyDataClient {
         .maybeSingle();
       if (error) throw error;
       return (data as GotyEventConfig | null) ?? { ...GOTY_2026_DEFAULT_EVENT };
+    });
+  }
+
+  async readCard(scope: GotyScope & { editionYear: number }): Promise<GotyCardData> {
+    if (scope.isDemo) {
+      const state = await this.readFullState(scope);
+      const main = state.categories.find(category => category.slug === GOTY_MAIN_CATEGORY);
+      return { answered: state.bolaoVotes.filter(vote => vote.user_id === scope.userId).length, nominees: main?.nominees ?? [] };
+    }
+    return withDataErrors('carregar o cartão do GOTY', 'Não foi possível carregar o GOTY.', async () => {
+      const client = this.client('carregar o cartão do GOTY');
+      const [votes, nominees] = await Promise.all([
+        client.from('goty_bolao_votes').select('category_id', { count: 'exact', head: true }).eq('edition_year', scope.editionYear).eq('user_id', scope.userId),
+        client
+          .from('goty_nominees')
+          .select('id, title, image_url, nominee_kind, game_id, display_order')
+          .eq('category_id', `tga${scope.editionYear}:${GOTY_MAIN_CATEGORY}`)
+          .order('display_order'),
+      ]);
+      if (votes.error) throw votes.error;
+      return { answered: votes.count ?? 0, nominees: (nominees.data as GotyCardData['nominees'] | null) ?? [] };
     });
   }
 

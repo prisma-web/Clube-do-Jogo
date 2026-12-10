@@ -4,7 +4,6 @@ import {
   DEFAULT_ACCOUNT_PREFERENCES,
   fetchAccountPreferences,
   fetchBlockedPeople,
-  fetchFollowRequests,
   listOwnSessions,
   saveAccountPreferences,
   saveBlock,
@@ -15,6 +14,7 @@ import {
 } from '@clube-do-jogo/data';
 import { ACCOUNT_MESSAGES, diaryErrorMessage, unblockedMessage, type RatingScale, type UserPlatform } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { useFollowRequests } from './notifications';
 import { account, useClientSession } from './session';
 
 export function useAccountPreferences() {
@@ -55,13 +55,7 @@ export async function saveRatingScaleChoice(session: ReturnType<typeof useClient
 }
 
 export function useFollowRequestCount() {
-  const session = useClientSession();
-  return useQuery<number, Error>({
-    queryKey: keys.followRequests(session),
-    enabled: session.ready && !!session.userId && !session.isDemo,
-    staleTime: 0,
-    queryFn: async () => (await fetchFollowRequests(account(session))).length,
-  });
+  return useFollowRequests((requests) => requests.length);
 }
 
 export function useOwnSessions(revision = 0) {
