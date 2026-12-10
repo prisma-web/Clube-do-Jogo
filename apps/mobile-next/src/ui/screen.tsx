@@ -7,25 +7,42 @@ import Animated, { useAnimatedRef, type AnimatedRef } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
-import { useColor } from '@/theme';
+import { MainActions } from '@/shell/MainActions';
+import { REM, useColor } from '@/theme';
 import { MAX_FONT_SCALE, Text } from './base';
 import { IconButton } from './button';
 import { Chip, ChipRow } from './controls';
 
 export const TOP_BAR = 52;
+const MAIN_BAR = 3.5 * REM;
 
 export const ScreenScroll = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 export const useScreenScroll = () => use(ScreenScroll);
 
 export interface HeaderProps {
   title?: string;
+  heading?: ReactNode;
   subtitle?: string;
   trailing?: ReactNode;
   back?: boolean | string;
 }
 
-export function TopBar({ title, subtitle, trailing, back }: HeaderProps) {
+export function TopBar({ title, heading, subtitle, trailing, back }: HeaderProps) {
   const { top } = useSafeAreaInsets();
+  if (!back && (title || heading))
+    return (
+      <View className="flex-row items-center gap-1 bg-bg pl-4 pr-3" style={{ paddingTop: top, height: top + MAIN_BAR }}>
+        <View className="min-w-0 flex-1">
+          {heading ?? (
+            <Text accessibilityRole="header" display numberOfLines={1} maxFontSizeMultiplier={1.15} className="text-title3">
+              {title}
+            </Text>
+          )}
+        </View>
+        {trailing}
+        <MainActions />
+      </View>
+    );
   if (!back) return <View style={{ height: top }} />;
   const fallback = typeof back === 'string' ? back : undefined;
   return (

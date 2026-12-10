@@ -5,6 +5,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clubHomeHref, type AppSection } from '@clube-do-jogo/domain';
+import { useNotificationBadges } from '@clube-do-jogo/client';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { useColor, useRadius } from '@/theme';
@@ -42,7 +43,8 @@ export function TabBar() {
     x.set(withSpring(index * seg, spring.snappy));
   }, [index, seg, x]);
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  const menus = tabMenus({ clubs, current: club, unread: 0, onLog: openRegistroPick });
+  const badges = useNotificationBadges();
+  const menus = tabMenus({ clubs, current: club, unread: badges.total, onLog: openRegistroPick });
   const hrefs: Record<AppSection, string> = {
     inicio: '/inicio',
     clube: club ? clubHomeHref(club.slug) : clubs[0] ? clubHomeHref(clubs[0].slug) : '/clubes',
