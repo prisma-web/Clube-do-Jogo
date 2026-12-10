@@ -221,7 +221,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   }, [active, loaded, progress.pending, progress.total, progress.voted, progressKey]);
 
   const arrived = useRef<string | null>(null);
-  const deckReady = active && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
+  const focused = useIsFocused();
+  const deckReady = active && focused && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
   const pendingCards = deckReady ? quickDeckCards(ranking, ledger).length : 0;
   const openQuick = quick.open;
   const [deckWant] = useState(() => box(false));
@@ -229,7 +230,6 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const deckTurn = useGateTurn('voting-deck', deckWanted && active);
   const deckOpened = useRef(false);
   const releaseDeck = useRef(() => {});
-  const focused = useIsFocused();
   const present = useRef(false);
   useEffect(() => {
     present.current = active && focused;

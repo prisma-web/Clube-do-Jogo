@@ -94,7 +94,7 @@ reason here, and remove the one it replaces.
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
-| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV with TanStack's `query-async-storage-persister` | A visited screen paints at once, also after a restart or a club switch; TanStack's own persister handles throttling, buster and storage-full retries | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV |
+| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV in the cache directory with TanStack's `query-async-storage-persister`, written every 10 s at most and when the app goes to the background | A visited screen paints at once, also after a restart or a club switch; TanStack's persister handles restore, buster and storage-full retries; the write schedule is ours because TanStack's subscriber dehydrates on every cache event | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV; `persistQueryClientSubscribe` |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
 | Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
 | Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
@@ -143,15 +143,23 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
   is any); hooks set a longer `staleTime` only for data that changes slowly. Never gate a screen on `isFetching`.
 - **Persisted cache.** The signed-in member's queries are saved to MMKV (`clube-do-jogo.queries`, key per user)
-  with TanStack's `query-async-storage-persister`, throttled to one write every 2 s, and restored when the session
-  starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch on restore and
-  drops entries of anyone else. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
-  sessions, invites, billing or search. The buster is the native version, build and update id
-  (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes
-  its data shape. Entries older than 3 days are discarded; signing out deletes the member's cache. Demo mode is
-  never persisted.
-- **Before clearing the cache** (sign-in, sign-out, club switch, demo) the app stops persistence first
-  (`dropQueries` in `src/boot/app-provider.tsx`); clearing with the persister subscribed would save an empty cache.
+  in the OS cache directory, which Android Auto Backup and iCloud skip and the OS may empty: it is a cache. TanStack's
+  persister and `persistQueryClientRestore` read and write it; `persistQueries` schedules the writes itself: at most
+  one every 10 s while queries change, and at once when the app leaves the foreground (`flush`). TanStack's own
+  subscriber dehydrates the whole cache on every cache event, which costs JS time on every fetch. Restore runs when
+  the session starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch,
+  drops entries of anyone else and marks every restored query invalidated: it paints at once and always refetches
+  when a screen mounts it. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
+  sessions, invites, billing, search, nor data that depends on the club without the club in its key (`discovery`).
+  The buster is the native version, build and update id (`src/boot/query-storage.ts`) plus
+  `PERSISTED_CACHE.version`: bump the version when a persisted query changes its data shape. Entries older than
+  3 days are discarded. Demo mode is never persisted.
+- **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
+  `drop` (sign-in, club switch, demo) stops persisting before it clears memory, or the cleared cache would be
+  saved over the stored one; `forget` stops persisting and deletes every stored copy whenever no member is signed
+  in by any path (sign-out, before its network calls; an expired or revoked session; MFA pending; no Supabase);
+  `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
+  the disk.
 
 ### Measuring
 

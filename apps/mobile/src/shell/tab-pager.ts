@@ -3,6 +3,8 @@ import { isTabPath } from '@/lib/nav-intent';
 export const TAB_ROUTES = ['inicio', 'clube', 'jogos', 'biblioteca'] as const;
 export type TabRoute = (typeof TAB_ROUTES)[number];
 
+export const TAB_BACK_BEHAVIOR = 'initialRoute';
+
 export const TAB_HREFS: Record<TabRoute, string> = {
   inicio: '/inicio',
   clube: '/clube',

@@ -2,9 +2,10 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { Dimensions } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import TopTabs from 'expo-router/js-top-tabs';
+import { NavPerfScope } from '@/boot/nav-perf';
 import { useAnyLayerOpen } from '@/ui/presence';
 import { ErrorBoundary } from './PageFrame';
-import { nextTabToWarm, slidesBetween, TAB_HREFS, tabOfPath, TAB_ROUTES } from './tab-pager';
+import { nextTabToWarm, slidesBetween, TAB_BACK_BEHAVIOR, TAB_HREFS, tabOfPath, TAB_ROUTES } from './tab-pager';
 
 const WARM_AFTER = 700;
 
@@ -32,7 +33,11 @@ function TabPage({ name, children }: { name: string; children: ReactNode }) {
       setMounted(next);
     };
   }, [name]);
-  return <ErrorBoundary>{children}</ErrorBoundary>;
+  return (
+    <NavPerfScope id={name}>
+      <ErrorBoundary>{children}</ErrorBoundary>
+    </NavPerfScope>
+  );
 }
 
 function tabPage({ route, children }: { route: { name: string }; children: ReactNode }) {
@@ -75,7 +80,7 @@ export function TabPages() {
   return (
     <TopTabs
       screenLayout={tabPage}
-      backBehavior="initialRoute"
+      backBehavior={TAB_BACK_BEHAVIOR}
       tabBar={() => null}
       initialLayout={{ width: Dimensions.get('window').width }}
       screenOptions={{ lazy: true, swipeEnabled: !holding, animationEnabled: slide, sceneStyle: { backgroundColor: 'transparent' } }}
