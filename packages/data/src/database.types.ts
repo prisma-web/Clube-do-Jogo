@@ -3159,6 +3159,7 @@ export type Database = {
           igdb_platform_id: number
           logo_url: string | null
           name: string
+          position: number | null
           user_id: string
         }
         Insert: {
@@ -3168,6 +3169,7 @@ export type Database = {
           igdb_platform_id: number
           logo_url?: string | null
           name: string
+          position?: number | null
           user_id: string
         }
         Update: {
@@ -3177,6 +3179,7 @@ export type Database = {
           igdb_platform_id?: number
           logo_url?: string | null
           name?: string
+          position?: number | null
           user_id?: string
         }
         Relationships: []
@@ -3967,6 +3970,10 @@ export type Database = {
       }
       reorder_game_list: {
         Args: { game_ids: string[]; target_list: string }
+        Returns: undefined
+      }
+      reorder_my_platforms: {
+        Args: { platform_ids: number[] }
         Returns: undefined
       }
       resolve_club_invite: { Args: { token_or_code: string }; Returns: string }

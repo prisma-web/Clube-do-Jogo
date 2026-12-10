@@ -75,6 +75,7 @@ export interface UserPlatform {
   name: string;
   abbreviation?: string | null;
   logo_url?: string | null;
+  position?: number | null;
 }
 
 export interface RankingItem {
