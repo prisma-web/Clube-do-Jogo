@@ -18,4 +18,5 @@ export const keys = {
   blocked: (s: Scope) => ['account', ...scopeOf(s), 'blocked'] as const,
   followRequests: (s: Scope) => ['diary', ...scopeOf(s), 'follow-requests'] as const,
   platforms: (s: Scope) => ['diary', ...scopeOf(s), 'platforms'] as const,
+  notificationBadges: (s: Scope) => ['notifications', ...scopeOf(s), 'badges'] as const,
 };

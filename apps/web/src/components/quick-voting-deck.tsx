@@ -21,16 +21,36 @@ import Link from "./app-link";
 import type { RankingItem, VoteChoice, VoteReason } from "@/lib/types";
 import {
   answerInRound,
-  parseQuickVotingClosedAt,
+  claimQuickDeckOpened,
+  learnedVoteLimit,
+  QUICK_DECK_DIM,
+  QUICK_DECK_HOLD_X,
+  QUICK_DECK_PRELOAD,
+  QUICK_DECK_STACK,
+  QUICK_DECK_STACK_DEPTH,
+  QUICK_DECK_TILT,
   quickCardLayout,
+  quickDeckArtReady,
+  quickDeckCardRotation,
   quickDeckCards,
+  quickDeckDecision,
+  quickDeckDirection,
   quickDeckEntranceCards,
-  quickVotingClosedKey,
+  quickDeckFlightTarget,
+  quickDeckPreloadCards,
+  quickDeckPreparationFresh,
+  quickDeckRoundKey,
+  quickDeckStaleAfterHidden,
+  quickDeckWouldPlayBlocked,
   quickVotingLimitMessage,
   quickVotingOpensOnArrival,
   quickVotingPosition,
   quickVotingRound,
+  readQuickVotingClosedAt,
+  recordQuickVotingClosed,
+  restoreQuickVotingRound,
   roundForKey,
+  saveQuickVotingRound,
   undoInRound,
   voteChoiceLabels,
   votesLocked,
@@ -40,17 +60,25 @@ import {
   votingProgressLabels,
   wouldPlayUsed,
   type QuickCardLayout,
-  type QuickVotingRound,
+  type QuickDeckDirection,
 } from "@clube-do-jogo/domain";
-import { voteLimitCap } from "@clube-do-jogo/data";
+import { apiRoutes, DataClient, queryKeys, voteLimitCap } from "@clube-do-jogo/data";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { createClient } from "@/lib/supabase/client";
 import { fetchRankingData } from "@/lib/data";
-import { onQuickVotingPrepare, onQuickVotingRequest, QUICK_VOTING_PARAM, QUICK_VOTING_START, setQuickVotingOpen, setQuickVotingPreparing } from "@/lib/quick-voting";
+import {
+  localQuickVotingStore,
+  onQuickVotingPrepare,
+  onQuickVotingRequest,
+  QUICK_VOTING_PARAM,
+  QUICK_VOTING_START,
+  sessionQuickVotingStore,
+  setQuickVotingOpen,
+  setQuickVotingPreparing,
+} from "@/lib/quick-voting";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { trackVote, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
-import { upsertVote } from "@/lib/votes";
 import { isVoteLimitError } from "@/lib/club-errors";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useStaleQuery } from "@/hooks/use-stale-query";
@@ -70,26 +98,12 @@ import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
-const ART_WAIT_MS = 4000;
-const PREPARED_FOR_MS = 3000;
-const ARC_RADIUS = 720;
-const HOLD_X = -120;
-const STACK_DEPTH = 3;
-const PRELOAD_AHEAD = 6;
-const TILT_X = 19;
-const TILT_Y = 15;
-const STACK = [
-  { x: 0, y: 0, rotate: 0, scale: 1 },
-  { x: -8, y: 12, rotate: -3.5, scale: 0.95 },
-  { x: 10, y: 22, rotate: 4, scale: 0.9 },
-] as const;
-const DIM = [0, 0.38, 0.6] as const;
+const STACK = QUICK_DECK_STACK;
+const DIM = QUICK_DECK_DIM;
 const settle = { type: "spring", visualDuration: 0.36, bounce: 0.2 } as const;
 const flight = { type: "tween", duration: 0.42, ease: [0.3, 0.1, 0.7, 1] } as const;
-const STALE_AFTER_HIDDEN_MS = 60_000;
 const CARD_WIDTH = "min(calc(100vw - 56px), 360px, calc((100dvh - 236px) * 63 / 88))";
 
-type Direction = "left" | "right" | "down";
 type CardValues = {
   key: string;
   x: MotionValue<number>;
@@ -114,48 +128,6 @@ function freshValues(id: string): CardValues {
     hoverX: motionValue(0),
     hoverY: motionValue(0),
   };
-}
-
-function readIds(key: string): string[] {
-  try {
-    const raw = window.sessionStorage.getItem(key);
-    const value = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeIds(key: string, ids: string[]) {
-  try {
-    window.sessionStorage.setItem(key, JSON.stringify(ids.slice(-200)));
-  } catch {
-  }
-}
-
-const roundStorageKey = (key: string) => `quick-deck-round:${key}`;
-
-function readClosedAt(key: string | null): number | null {
-  if (!key) return null;
-  try {
-    return parseQuickVotingClosedAt(window.localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-}
-
-function writeClosedAt(key: string | null, at: number) {
-  if (!key) return;
-  try {
-    window.localStorage.setItem(key, String(at));
-  } catch {
-  }
-}
-
-function restoredRound(key: string): QuickVotingRound {
-  return { key, reviewed: new Set(readIds(roundStorageKey(key))) };
 }
 
 function cardCover(item: RankingItem) {
@@ -184,6 +156,7 @@ export function QuickVotingDeck() {
   const onVotingPage = isClubHome(usePathname()) && tab === "votacao";
   const clubId = onVotingPage ? routeClubId : null;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const data = useMemo(() => new DataClient({ supabase, clubId }), [clubId, supabase]);
   const toast = useToast();
   const {
     user,
@@ -198,8 +171,7 @@ export function QuickVotingDeck() {
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
-  const dismissedKey = `quick-deck-dismissed:${clubId}:${voteMonth}`;
-  const closedKey = user && clubId ? quickVotingClosedKey(user.id, clubId) : null;
+  const dismissedKey = quickDeckRoundKey(clubId, voteMonth);
   const [storedRound, setRound] = useState(() => quickVotingRound(dismissedKey));
   const round = roundForKey(storedRound, dismissedKey);
   const [resume, setResume] = useState<string | null>(null);
@@ -214,7 +186,7 @@ export function QuickVotingDeck() {
   const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
   const locked = votesLocked(privacy);
   const rankingQuery = useStaleQuery(
-    `ranking:${selectedMonth}:${isHistorical}:${user?.id}`,
+    queryKeys.ranking(selectedMonth, isHistorical, user?.id),
     () =>
       fetchRankingData(
         supabase,
@@ -236,7 +208,7 @@ export function QuickVotingDeck() {
   const preparation = useRef<{ key: string; at: number; done: Promise<unknown> } | null>(null);
   const prepare = useCallback(() => {
     const known = preparation.current;
-    if (known && known.key === dismissedKey && Date.now() - known.at < PREPARED_FOR_MS) return known.done;
+    if (known && quickDeckPreparationFresh(known, dismissedKey, Date.now())) return known.done;
     const done = Promise.all([refreshRanking(), preloadDeckChrome()]);
     preparation.current = { key: dismissedKey, at: Date.now(), done };
     return done;
@@ -267,7 +239,7 @@ export function QuickVotingDeck() {
         setEngaged(true);
         prepareAndOpen();
       } else if (resumed) {
-        setRound(restoredRound(dismissedKey));
+        setRound(restoreQuickVotingRound(sessionQuickVotingStore, dismissedKey));
         setResume(resumed);
         setEngaged(true);
       }
@@ -277,7 +249,7 @@ export function QuickVotingDeck() {
   }, [dismissedKey, enabled, prepareAndOpen]);
 
   useEffect(() => {
-    if (enabled && roundLoaded.current === round.key) writeIds(roundStorageKey(round.key), Array.from(round.reviewed));
+    if (enabled && roundLoaded.current === round.key) saveQuickVotingRound(sessionQuickVotingStore, round);
   }, [enabled, round]);
 
   const arrived = arrival?.key === dismissedKey ? arrival : null;
@@ -306,27 +278,35 @@ export function QuickVotingDeck() {
   }, [dismissedKey, enabled, prepareAndOpen]);
 
   useCoverRatiosVersion();
-  const upcoming = useMemo(() => cards.slice(0, PRELOAD_AHEAD), [cards]);
+  const upcoming = useMemo(() => quickDeckPreloadCards(cards), [cards]);
   useEffect(() => {
     if (enabled) measureCovers(upcoming.map(cardCover));
   }, [enabled, upcoming]);
 
+  const userId = user?.id ?? null;
+  const closedAt = useCallback(
+    () => (userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null),
+    [clubId, userId],
+  );
   const pendingOnArrival = arrived?.open === null && rankingQuery.data && !privacyLoading ? cards.length : null;
   useEffect(() => {
     if (pendingOnArrival === null) return;
     queueMicrotask(() =>
       setArrival((current) =>
         current?.key === dismissedKey && current.open === null
-          ? { key: dismissedKey, open: quickVotingOpensOnArrival(pendingOnArrival, readClosedAt(closedKey), Date.now()) }
+          ? {
+              key: dismissedKey,
+              open: quickVotingOpensOnArrival(pendingOnArrival, closedAt(), Date.now()),
+            }
           : current,
       ),
     );
-  }, [closedKey, dismissedKey, pendingOnArrival]);
+  }, [closedAt, dismissedKey, pendingOnArrival]);
   const preparingDeck = preparing === dismissedKey || !chromeReady;
   const candidate = arrived?.open !== true || privacyLoading || locked || preparingDeck ? undefined : live[0];
   const [deckUp, setDeckUp] = useState(false);
   const [artWaitOver, setArtWaitOver] = useState(false);
-  const artReady = !candidate || live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).every((item) => coverRatio(cardCover(item)) !== undefined);
+  const artReady = !candidate || quickDeckArtReady(live, (item) => coverRatio(cardCover(item)) !== undefined);
   const card = candidate && (artReady || artWaitOver || deckUp) ? candidate : undefined;
   const cardId = card?.game.id;
   const otherSheetOpen = useSheetOpen() && !deckUp;
@@ -344,12 +324,11 @@ export function QuickVotingDeck() {
   useEffect(() => () => setQuickVotingPreparing(false), []);
   useEffect(() => {
     if (!waitingForArt) return;
-    const timer = setTimeout(() => setArtWaitOver(true), ART_WAIT_MS);
+    const timer = setTimeout(() => setArtWaitOver(true), QUICK_DECK_PRELOAD.artWaitMs);
     return () => clearTimeout(timer);
   }, [waitingForArt]);
   const usedVotes = wouldPlayUsed(rankingQuery.data || [], ledger);
-  const limits = [voteLimit, learnedLimit?.key === dismissedKey ? learnedLimit.limit : null].filter((limit): limit is number => limit !== null);
-  const wouldPlayBlocked = limits.length > 0 && usedVotes >= Math.min(...limits);
+  const wouldPlayBlocked = quickDeckWouldPlayBlocked(usedVotes, voteLimit, learnedLimit?.key === dismissedKey ? learnedLimit.limit : null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -359,8 +338,7 @@ export function QuickVotingDeck() {
         hiddenAt = Date.now();
         return;
       }
-      if (hiddenAt && Date.now() - hiddenAt > STALE_AFTER_HIDDEN_MS)
-        void refreshRanking();
+      if (quickDeckStaleAfterHidden(hiddenAt, Date.now())) void refreshRanking();
       hiddenAt = 0;
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -379,23 +357,15 @@ export function QuickVotingDeck() {
   const deckVisible = Boolean(cardId);
   useEffect(() => {
     if (!deckVisible || !clubId || isDemo) return;
-    const sentKey = `quick-deck-opened:${clubId}:${voteMonth}`;
-    let alreadySent = false;
-    try {
-      alreadySent = window.sessionStorage.getItem(sentKey) === "true";
-      window.sessionStorage.setItem(sentKey, "true");
-    } catch {
-      alreadySent = false;
-    }
-    if (!alreadySent)
-      void apiFetch("/api/push/voting-threshold", {
-        method: "POST",
+    if (claimQuickDeckOpened(sessionQuickVotingStore, clubId, voteMonth))
+      void apiFetch(apiRoutes.pushVotingThreshold.path, {
+        method: apiRoutes.pushVotingThreshold.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clubId, action: "opened", voteMonth }),
       }).catch(() => {});
     const closeSession = () => {
-      void fetch("/api/push/voting-threshold", {
-        method: "POST",
+      void fetch(apiRoutes.pushVotingThreshold.path, {
+        method: apiRoutes.pushVotingThreshold.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clubId, action: "closed", voteMonth }),
         keepalive: true,
@@ -442,7 +412,7 @@ export function QuickVotingDeck() {
   }, [leanX, leanY, topValues]);
 
   function close() {
-    writeClosedAt(closedKey, Date.now());
+    if (userId && clubId) recordQuickVotingClosed(localQuickVotingStore, userId, clubId, Date.now());
     setArrival({ key: dismissedKey, open: false });
     setFinished(false);
     setFlights([]);
@@ -489,7 +459,7 @@ export function QuickVotingDeck() {
 
   const holding = Boolean(card && held === card.game.id);
   if (held && !holding) setHeld(null);
-  const stack = card ? live.slice(0, STACK_DEPTH) : [];
+  const stack = card ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
     const last = live.length <= 1;
@@ -509,10 +479,10 @@ export function QuickVotingDeck() {
       },
       async () => {
         const result = await trackVote(ballot, gameId, choice, () =>
-          upsertVote(supabase, { clubId: clubId!, userId: user!.id, gameId, voteMonth, choice, reason, reasonText }),
+          data.castVote({ userId: user!.id, gameId, voteMonth, choice, reason, reasonText }),
         );
         if (isVoteLimitError(result.error)) {
-          setLearnedLimit({ key: limitKey, limit: voteLimitCap(result.error) ?? Math.max(1, usedBefore) });
+          setLearnedLimit({ key: limitKey, limit: learnedVoteLimit(voteLimitCap(result.error), usedBefore) });
           void refreshRanking();
         } else if (!result.error) {
           if (deckOpen.current) pendingRefresh.current = true;
@@ -523,7 +493,7 @@ export function QuickVotingDeck() {
     );
   }
 
-  function fly(item: RankingItem, direction: Direction) {
+  function fly(item: RankingItem, direction: QuickDeckDirection) {
     const id = item.game.id;
     const values = cardValues.get(id) ?? freshValues(id);
     cardValues.delete(id);
@@ -533,16 +503,18 @@ export function QuickVotingDeck() {
       void animate(values.fade, 0, { duration: 0.18, ease: "easeOut" }).then(landed);
       return;
     }
-    const { innerWidth: width, innerHeight: height } = window;
+    const target = quickDeckFlightTarget(
+      direction,
+      { x: values.x.get(), y: values.y.get() },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
     if (direction === "down") {
-      void animate(values.x, values.x.get() * 1.4, flight);
-      void animate(values.y, height, flight).then(landed);
+      void animate(values.x, target.x, flight);
+      void animate(values.y, target.y, flight).then(landed);
       return;
     }
-    const sign = direction === "right" ? 1 : -1;
-    const targetX = sign * (width / 2 + 420);
-    void animate(values.y, values.y.get() + (targetX * targetX) / (2 * ARC_RADIUS) / 3, flight);
-    void animate(values.x, targetX, flight).then(landed);
+    void animate(values.y, target.y, flight);
+    void animate(values.x, target.x, flight).then(landed);
   }
 
   function springBack(values: CardValues | null) {
@@ -564,7 +536,7 @@ export function QuickVotingDeck() {
     setEngaged(true);
     if (!topValues) return;
     const motion = prefersReducedMotion() ? { duration: 0 } : settle;
-    void animate(topValues.x, HOLD_X, motion);
+    void animate(topValues.x, QUICK_DECK_HOLD_X, motion);
     void animate(topValues.y, 0, motion);
   }
 
@@ -585,20 +557,21 @@ export function QuickVotingDeck() {
   }
 
   function choose(gameId: string, choice: VoteChoice, fromDrag = false) {
-    if (!card || gameId !== card.game.id || holding) {
+    const decision = quickDeckDecision({ choice, gameId, topId: card?.game.id ?? null, idle: !holding, wouldPlayBlocked });
+    if (decision === "ignore" || !card) {
       if (fromDrag) springBack(cardValues.get(gameId) ?? null);
       return;
     }
-    if (choice === "would_play" && wouldPlayBlocked) {
+    if (decision === "refuse") {
       refuseWouldPlay(!fromDrag);
       return;
     }
-    if (choice === "would_not_play") {
+    if (decision === "hold") {
       hold(gameId);
       return;
     }
     setEngaged(true);
-    fly(card, choice === "would_play" ? "right" : "down");
+    fly(card, quickDeckDirection(choice));
     commit(gameId, choice);
   }
 
@@ -689,7 +662,7 @@ export function QuickVotingDeck() {
                                 item={entry.item}
                                 art={artFor(entry.item, true)}
                                 depth={-1}
-                                layer={STACK_DEPTH + 1 + index}
+                                layer={QUICK_DECK_STACK_DEPTH + 1 + index}
                                 values={entry.values}
                               />
                             )),
@@ -699,7 +672,7 @@ export function QuickVotingDeck() {
                                 item={item}
                                 art={artFor(item, depth === 0)}
                                 depth={depth}
-                                layer={STACK_DEPTH - depth}
+                                layer={QUICK_DECK_STACK_DEPTH - depth}
                                 values={valuesFor(item.game.id)}
                                 draggable={depth === 0 && !holding && !opening}
                                 onDragEnd={onDragEnd}
@@ -801,7 +774,7 @@ function DeckCard({
   const flying = depth < 0;
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
   const still = prefersReducedMotion();
-  const rotate = useTransform(values.x, (value) => (value / ARC_RADIUS) * (180 / Math.PI));
+  const rotate = useTransform(values.x, quickDeckCardRotation);
   const leanNo = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_not_play", dx, dy));
   const leanYes = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_play", dx, dy));
   const leanDown = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("neutral", dx, dy));
@@ -810,8 +783,8 @@ function DeckCard({
   const nx = useTransform([values.x, hoverX], ([x, hover]: number[]) => (still ? 0.22 : clampUnit(x / 180 + hover)));
   const ny = useTransform([values.y, hoverY], ([y, hover]: number[]) => (still ? -0.16 : clampUnit(y / 260 + hover)));
   const mag = useTransform([nx, ny], ([a, b]: number[]) => Math.min(1, Math.hypot(a, b) * 1.25));
-  const rotateY = useTransform(nx, (value) => (still ? 0 : value * TILT_X));
-  const rotateX = useTransform(ny, (value) => (still ? 0 : -value * TILT_Y));
+  const rotateY = useTransform(nx, (value) => (still ? 0 : value * QUICK_DECK_TILT.x));
+  const rotateX = useTransform(ny, (value) => (still ? 0 : -value * QUICK_DECK_TILT.y));
   const tilt = useMemo<CardTilt>(() => ({ nx, ny, mag }), [mag, nx, ny]);
   const dragged = useRef(false);
 

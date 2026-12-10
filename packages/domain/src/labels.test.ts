@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   accountLabels,
   errorLabels,
+  gameMenuLabels,
+  tabMenuLabels,
+  tabMenuUnreadLabel,
   listSortLabels,
   appRoleLabels,
   clubBadgeDescription,
@@ -55,6 +58,8 @@ import {
   voteChoiceLabels,
   voteReasonLabel,
   voteReasonLabels,
+  voteReasonOrder,
+  votingTabLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -206,6 +211,21 @@ test('falls back when a negative vote has no known reason', () => {
   assert.equal(voteReasonLabel('legacy_reason' as VoteReason), 'Sem motivo informado');
 });
 
+test('pins the order of the vote reasons and the voting tab copy', () => {
+  assert.deepEqual(voteReasonOrder, ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other']);
+  assert.deepEqual([...voteReasonOrder].sort(), Object.keys(voteReasonLabels).sort());
+  assert.equal(votingTabLabels.nextGame, 'Para o próximo jogo do clube');
+  assert.equal(votingTabLabels.wouldPlaySpendsVotes, 'Só “Jogaria” gasta voto.');
+  assert.equal(votingTabLabels.removeWouldPlayToSwap, 'Remova um “Jogaria” para trocar.');
+  assert.equal(votingTabLabels.addToMyGames, 'Adicionar a Meus Jogos');
+  assert.equal(votingTabLabels.alreadyInMyGames, 'Já está em Meus Jogos');
+  assert.equal(votingTabLabels.addedToMyGames, 'Adicionado a Meus Jogos');
+  assert.equal(votingTabLabels.voteRemoved('Hades'), 'Voto removido de Hades');
+  assert.equal(votingTabLabels.gameAdded('Hades'), 'Hades entrou na votação');
+  assert.equal(votingTabLabels.votesUsed(2, 3), '2 de 3 votos');
+  assert.equal(votingTabLabels.votesUsed(4, 3), '3 de 3 votos');
+});
+
 test('pins the text shown for a game without description', () => {
   assert.equal(gameDescriptionFallback, 'Sem descrição disponível.');
 });
@@ -345,4 +365,26 @@ test('pins the account settings wording', () => {
     privacyPolicy: 'Política de privacidade',
     signOut: 'Sair da conta',
   });
+});
+
+test('pins the game and tab menu copy', () => {
+  assert.deepEqual(gameMenuLabels, {
+    log: 'Registrar',
+    favorite: 'Favoritar',
+    unfavorite: 'Remover dos favoritos',
+    favoriteShort: 'Favorito',
+    list: 'Adicionar a uma lista',
+    listShort: 'Lista',
+    registrosShort: 'Registros',
+  });
+  assert.deepEqual(tabMenuLabels, {
+    inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
+    clube: { clubShort: 'Clube', voting: 'Votação', members: 'Membros', shelf: 'Estante', meetings: 'Encontros', conversation: 'Conversa', yourClubs: 'Seus clubes' },
+    buscar: { title: 'Buscar', search: 'Buscar', lists: 'Listas', people: 'Pessoas' },
+    biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
+  });
+  assert.equal(tabMenuUnreadLabel(1), '1 nova');
+  assert.equal(tabMenuUnreadLabel(5), '5 novas');
+  assert.equal(tabMenuUnreadLabel(99), '99 novas');
+  assert.equal(tabMenuUnreadLabel(150), '99+ novas');
 });

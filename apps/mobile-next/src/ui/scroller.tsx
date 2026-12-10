@@ -1,0 +1,48 @@
+import type { ReactElement, ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+
+interface BaseProps {
+  label?: string;
+  className?: string;
+  contentClassName?: string;
+  gap?: number;
+}
+
+interface ChildrenProps extends BaseProps {
+  children: ReactNode;
+  data?: undefined;
+}
+
+interface DataProps<T> extends BaseProps {
+  data: readonly T[];
+  renderItem: ListRenderItem<T>;
+  keyExtractor: (item: T, index: number) => string;
+  children?: undefined;
+}
+
+export type HorizontalScrollerProps<T> = ChildrenProps | DataProps<T>;
+
+export function HorizontalScroller<T>(props: HorizontalScrollerProps<T>): ReactElement {
+  const { label, className = '-mx-4 grow-0', contentClassName = 'px-4 pb-1', gap = 12 } = props;
+  if (props.data) {
+    return (
+      <FlashList
+        horizontal
+        accessibilityLabel={label}
+        data={props.data}
+        renderItem={props.renderItem}
+        keyExtractor={props.keyExtractor}
+        showsHorizontalScrollIndicator={false}
+        ItemSeparatorComponent={() => <View style={{ width: gap }} />}
+        className={className}
+        contentContainerClassName={contentClassName}
+      />
+    );
+  }
+  return (
+    <ScrollView horizontal accessibilityLabel={label} showsHorizontalScrollIndicator={false} className={className} contentContainerClassName={contentClassName} contentContainerStyle={{ gap }}>
+      {props.children}
+    </ScrollView>
+  );
+}

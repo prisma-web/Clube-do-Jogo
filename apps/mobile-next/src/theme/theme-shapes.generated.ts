@@ -307,6 +307,34 @@ export const themeShapes = {
         ]
       }
     },
+    "buttons": {
+      "pressDepth": null,
+      "filled": {
+        "shadow": "inset 0 1px 0 rgb(255 255 255 / 55%), 0 0 14px rgb(255 255 255 / 22%)",
+        "pressShadow": null
+      },
+      "gray": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 0 rgb(255 255 255 / 9%)",
+        "pressShadow": null
+      },
+      "tinted": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 0 rgb(255 255 255 / 9%)",
+        "pressShadow": null
+      },
+      "destructive": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 0 rgb(255 255 255 / 9%)",
+        "pressShadow": null
+      }
+    },
     "pattern": {
       "image": "original-grid",
       "size": "56px 56px",
@@ -637,6 +665,34 @@ export const themeShapes = {
         ]
       }
     },
+    "buttons": {
+      "pressDepth": null,
+      "filled": {
+        "shadow": "inset 0 0 0 1px #8f661f, inset 0 2px 0 rgb(255 248 214 / 72%), inset 0 -2px 0 rgb(104 69 14 / 45%)",
+        "pressShadow": null
+      },
+      "gray": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 0 0 1px rgb(216 186 105 / 30%), inset 0 1px 0 rgb(255 248 214 / 14%)",
+        "pressShadow": null
+      },
+      "tinted": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 0 0 1px rgb(216 186 105 / 30%), inset 0 1px 0 rgb(255 248 214 / 14%)",
+        "pressShadow": null
+      },
+      "destructive": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 0 0 1px rgb(216 186 105 / 30%), inset 0 1px 0 rgb(255 248 214 / 14%)",
+        "pressShadow": null
+      }
+    },
     "pattern": {
       "image": "deluxe-lattice",
       "size": "120px 120px",
@@ -779,6 +835,34 @@ export const themeShapes = {
             "placement": null
           }
         ]
+      }
+    },
+    "buttons": {
+      "pressDepth": null,
+      "filled": {
+        "shadow": "3px 3px 0 rgb(75 65 61 / 26%)",
+        "pressShadow": null
+      },
+      "gray": {
+        "paint": null,
+        "fill": "#d9d2bb",
+        "ink": null,
+        "shadow": "3px 3px 0 rgb(75 65 61 / 14%)",
+        "pressShadow": null
+      },
+      "tinted": {
+        "paint": null,
+        "fill": "#d9d2bb",
+        "ink": null,
+        "shadow": "3px 3px 0 rgb(75 65 61 / 14%)",
+        "pressShadow": null
+      },
+      "destructive": {
+        "paint": null,
+        "fill": "#d9d2bb",
+        "ink": null,
+        "shadow": "3px 3px 0 rgb(75 65 61 / 14%)",
+        "pressShadow": null
       }
     },
     "pattern": {
@@ -1027,6 +1111,112 @@ export const themeShapes = {
             "placement": null
           }
         ]
+      }
+    },
+    "buttons": {
+      "pressDepth": 2,
+      "filled": {
+        "shadow": "0 3px 0 #d4a72c",
+        "pressShadow": "0 1px 0 #d4a72c"
+      },
+      "gray": {
+        "paint": {
+          "color": "#fdf3dc",
+          "layers": [
+            {
+              "type": "linear",
+              "repeating": true,
+              "angle": 135,
+              "stops": [
+                {
+                  "color": "#fdf3dc",
+                  "positions": [
+                    "0",
+                    "10px"
+                  ]
+                },
+                {
+                  "color": "#fffaf0",
+                  "positions": [
+                    "10px",
+                    "20px"
+                  ]
+                }
+              ],
+              "placement": null
+            }
+          ]
+        },
+        "fill": null,
+        "ink": "#4a3726",
+        "shadow": "0 3px 0 #d8c7a3",
+        "pressShadow": "0 1px 0 #d8c7a3"
+      },
+      "tinted": {
+        "paint": {
+          "color": "#a5dcda",
+          "layers": [
+            {
+              "type": "linear",
+              "repeating": true,
+              "angle": 135,
+              "stops": [
+                {
+                  "color": "#a5dcda",
+                  "positions": [
+                    "0",
+                    "10px"
+                  ]
+                },
+                {
+                  "color": "#b4e4e2",
+                  "positions": [
+                    "10px",
+                    "20px"
+                  ]
+                }
+              ],
+              "placement": null
+            }
+          ]
+        },
+        "fill": null,
+        "ink": "#4a3726",
+        "shadow": "0 3px 0 #72b8b5",
+        "pressShadow": "0 1px 0 #72b8b5"
+      },
+      "destructive": {
+        "paint": {
+          "color": "#f6c0b1",
+          "layers": [
+            {
+              "type": "linear",
+              "repeating": true,
+              "angle": 135,
+              "stops": [
+                {
+                  "color": "#f6c0b1",
+                  "positions": [
+                    "0",
+                    "10px"
+                  ]
+                },
+                {
+                  "color": "#f9cdc1",
+                  "positions": [
+                    "10px",
+                    "20px"
+                  ]
+                }
+              ],
+              "placement": null
+            }
+          ]
+        },
+        "fill": null,
+        "ink": "#7a1f1a",
+        "shadow": "0 3px 0 #d6907f",
+        "pressShadow": "0 1px 0 #d6907f"
       }
     },
     "pattern": {
@@ -1410,6 +1600,34 @@ export const themeShapes = {
         ]
       }
     },
+    "buttons": {
+      "pressDepth": null,
+      "filled": {
+        "shadow": "inset 0 1px 1px rgb(255 255 255 / 80%), 0 0 0 1px rgb(120 225 250 / 35%), 0 0 18px rgb(56 182 240 / 48%)",
+        "pressShadow": null
+      },
+      "gray": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 1px rgb(190 244 255 / 24%), 0 0 0 1px rgb(120 225 250 / 12%)",
+        "pressShadow": null
+      },
+      "tinted": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 1px rgb(190 244 255 / 24%), 0 0 0 1px rgb(120 225 250 / 12%)",
+        "pressShadow": null
+      },
+      "destructive": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px 1px rgb(190 244 255 / 24%), 0 0 0 1px rgb(120 225 250 / 12%)",
+        "pressShadow": null
+      }
+    },
     "pattern": {
       "image": null,
       "size": "cover",
@@ -1764,6 +1982,34 @@ export const themeShapes = {
             }
           }
         ]
+      }
+    },
+    "buttons": {
+      "pressDepth": null,
+      "filled": {
+        "shadow": "inset 0 1px rgb(255 238 210 / 60%), inset 0 -8px 12px -8px rgb(255 214 120 / 55%), 0 4px 18px rgb(226 112 38 / 30%)",
+        "pressShadow": null
+      },
+      "gray": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px rgb(255 231 197 / 16%), inset 0 -8px 12px -8px rgb(226 112 38 / 26%)",
+        "pressShadow": null
+      },
+      "tinted": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px rgb(255 231 197 / 16%), inset 0 -8px 12px -8px rgb(226 112 38 / 26%)",
+        "pressShadow": null
+      },
+      "destructive": {
+        "paint": null,
+        "fill": null,
+        "ink": null,
+        "shadow": "inset 0 1px rgb(255 231 197 / 16%), inset 0 -8px 12px -8px rgb(226 112 38 / 26%)",
+        "pressShadow": null
       }
     },
     "pattern": {

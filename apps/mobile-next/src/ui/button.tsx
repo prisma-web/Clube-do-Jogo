@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, View, type ViewStyle } from 'react-native';
-import { useColor, useGradient } from '@/theme';
+import { useColor, useRadius } from '@/theme';
+import { emPixels, nativeShadow, useFill, useThemeShape, useThemeTokens, type Fill } from '@/theme/surfaces';
 import { Icon, Press, Text, type IconName } from './base';
 import type { MenuItems } from './overlayStore';
+import { Paint } from './paint';
 
 export type ButtonVariant = 'filled' | 'tinted' | 'gray' | 'plain' | 'destructive' | 'glass';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -29,11 +31,44 @@ const sizes: Record<ButtonSize, { box: string; text: string; icon: number }> = {
   lg: { box: 'h-[3.25rem] gap-2 px-6', text: 'text-headline', icon: 20 },
 };
 
-export function useButtonFill(): { style: ViewStyle | undefined; ink: string } {
-  const fill = useGradient('button-fill');
-  const buttonInk = useColor('button-ink');
-  const accentFg = useColor('accent-fg');
-  return fill ? { style: { experimental_backgroundImage: fill }, ink: buttonInk } : { style: undefined, ink: accentFg };
+export function useButtonFill(): { fill: Fill | undefined; ink: string } {
+  return { fill: useFill('button-fill'), ink: useColor('button-ink') };
+}
+
+interface ButtonLook {
+  fill?: Fill;
+  ink?: string;
+  style: ViewStyle | undefined;
+  inner?: string;
+  pressHandlers: { onPressIn?: () => void; onPressOut?: () => void };
+}
+
+function useButtonLook(look: ButtonVariant | IconLook, enabled: boolean): ButtonLook {
+  const { buttons } = useThemeShape();
+  const filled = useButtonFill();
+  const [pressed, setPressed] = useState(false);
+  const soft = look === 'gray' || look === 'tinted' || look === 'destructive' ? buttons[look] : null;
+  const rest = look === 'filled' ? buttons.filled.shadow : soft && enabled ? soft.shadow : null;
+  const down = look === 'filled' ? buttons.filled.pressShadow : soft && enabled ? soft.pressShadow : null;
+  const depth = buttons.pressDepth && down && enabled ? buttons.pressDepth : 0;
+  const { outer, inner } = nativeShadow(pressed && down ? down : rest);
+  const style: ViewStyle | undefined = outer || depth ? { boxShadow: outer, top: pressed ? depth : 0 } : undefined;
+  return {
+    fill: look === 'filled' ? filled.fill : (soft?.paint ?? soft?.fill ?? undefined),
+    ink: look === 'filled' ? filled.ink : (soft?.ink ?? undefined),
+    style,
+    inner,
+    pressHandlers: depth ? { onPressIn: () => setPressed(true), onPressOut: () => setPressed(false) } : {},
+  };
+}
+
+function ButtonFace({ fill, inner, radius }: { fill?: Fill; inner?: string; radius: number }) {
+  return (
+    <>
+      {fill ? <Paint fill={fill} radius={radius} /> : null}
+      {inner ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius, boxShadow: inner }} /> : null}
+    </>
+  );
 }
 
 export interface ButtonProps {
@@ -51,15 +86,18 @@ export interface ButtonProps {
   menu?: MenuItems;
   menuOnTap?: boolean;
   label?: string;
+  textClassName?: string;
 }
 
-export function Button({ title, children, icon, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', onPress, menu, menuOnTap, label }: ButtonProps) {
+export function Button({ title, children, icon, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, onPress, menu, menuOnTap, label }: ButtonProps) {
   const look = disabled && !loading && variant !== 'plain' ? 'gray' : variant;
-  const fill = useButtonFill();
-  const filled = look === 'filled';
-  const color = useColor(filled ? 'accent-fg' : ink[look]);
-  const tint = filled ? fill.ink : color;
+  const face = useButtonLook(look, !disabled);
+  const radius = useRadius('button');
+  const color = useColor(ink[look]);
+  const tint = face.ink ?? color;
   const s = sizes[size];
+  const token = useThemeTokens();
+  const caps = token('control-case') === 'uppercase' ? { textTransform: 'uppercase' as const, letterSpacing: emPixels(token('control-tracking'), 17) } : null;
   return (
     <Press
       label={label ?? title}
@@ -68,12 +106,14 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
       menuOnTap={menuOnTap}
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      className={`flex-row items-center justify-center overflow-hidden rounded-button ${box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
-      style={[filled ? fill.style : null, grow ? { flexGrow: grow, flexBasis: 0 } : null]}
+      className={`flex-row items-center justify-center rounded-button ${box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
+      style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
+      {...face.pressHandlers}
     >
+      <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
       {title ? (
-        <Text numberOfLines={1} className={`${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={{ color: tint }}>
+        <Text numberOfLines={1} className={textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} style={[{ color: tint }, caps]}>
           {title}
         </Text>
       ) : null}
@@ -86,10 +126,11 @@ export type IconLook = 'gray' | 'plain' | 'tinted' | 'glass' | 'filled';
 
 export function IconButton({ icon, label, variant = 'gray', size = 'md', onPress, disabled, menu, menuOnTap, className = '', fill: solid }: { icon: IconName; label: string; variant?: IconLook; size?: 'sm' | 'md'; onPress?: () => void; disabled?: boolean; menu?: MenuItems; menuOnTap?: boolean; className?: string; fill?: boolean }) {
   const look = disabled && variant === 'filled' ? 'gray' : variant;
-  const fill = useButtonFill();
+  const face = useButtonLook(look, !disabled);
+  const radius = useRadius('button');
   const tone = look === 'gray' || look === 'plain' ? 'label-2' : look === 'tinted' ? 'accent-text' : look === 'glass' ? 'label' : 'accent-fg';
   const color = useColor(tone);
-  const tint = look === 'filled' ? fill.ink : color;
+  const tint = face.ink ?? color;
   const bg = { gray: 'bg-fill-3', plain: '', tinted: 'bg-accent-soft', glass: 'bg-glass border-hairline border-glass-edge', filled: 'bg-accent' }[look];
   return (
     <Press
@@ -99,9 +140,11 @@ export function IconButton({ icon, label, variant = 'gray', size = 'md', onPress
       menuOnTap={menuOnTap}
       disabled={disabled}
       hitSlop={size === 'sm' ? 6 : 0}
-      className={`items-center justify-center overflow-hidden rounded-button ${size === 'sm' ? 'size-8' : 'size-11'} ${bg} ${disabled ? 'opacity-70' : ''} ${className}`}
-      style={look === 'filled' ? fill.style : undefined}
+      className={`items-center justify-center rounded-button ${size === 'sm' ? 'size-8' : 'size-11'} ${bg} ${disabled ? 'opacity-70' : ''} ${className}`}
+      style={face.style}
+      {...face.pressHandlers}
     >
+      <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       <Icon name={icon} size={size === 'sm' ? 16 : 20} color={tint} fill={solid} />
     </Press>
   );

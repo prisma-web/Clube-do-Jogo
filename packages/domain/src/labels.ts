@@ -17,6 +17,14 @@ export const voteChoiceLabels: Readonly<Record<VoteChoice, string>> = {
   would_not_play: 'Não',
 };
 
+export function voteChoiceAriaLabel(choice: VoteChoice, count?: number, closed = false): string {
+  const label = voteChoiceLabels[choice];
+  const text = count === undefined ? label : `${label}: ${count} ${count === 1 ? 'voto' : 'votos'}`;
+  return closed ? `${text}. Ver quem votou` : text;
+}
+
+export const voteLimitReachedHint = 'Você já usou todos os seus votos “Jogaria” neste ciclo.';
+
 export const voteReasonLabels: Readonly<Record<VoteReason, string>> = {
   played_before: 'Já joguei e prefiro não repetir',
   cannot_run: 'Não consigo rodar',
@@ -442,6 +450,20 @@ export function quickVotingLimitMessage(limit: number): string {
   return `Limite de ${limit} “Jogaria”. Troque no ranking.`;
 }
 
+export const voteReasonOrder: readonly VoteReason[] = ['played_before', 'played_similar', 'too_long', 'cannot_run', 'too_expensive', 'other'];
+
+export const votingTabLabels = {
+  nextGame: 'Para o próximo jogo do clube',
+  wouldPlaySpendsVotes: 'Só “Jogaria” gasta voto.',
+  removeWouldPlayToSwap: 'Remova um “Jogaria” para trocar.',
+  addToMyGames: 'Adicionar a Meus Jogos',
+  alreadyInMyGames: 'Já está em Meus Jogos',
+  addedToMyGames: 'Adicionado a Meus Jogos',
+  voteRemoved: (title: string) => `Voto removido de ${title}`,
+  gameAdded: (title: string) => `${title} entrou na votação`,
+  votesUsed: (used: number, limit: number) => `${Math.min(used, limit)} de ${limit} votos`,
+} as const;
+
 export function pendingVotesLabel(count: number): string {
   return count === 1 ? 'Falta 1 jogo' : `Faltam ${count} jogos`;
 }
@@ -524,3 +546,33 @@ export const accountLabels = {
   privacyPolicy: 'Política de privacidade',
   signOut: 'Sair da conta',
 } as const;
+
+export const gameMenuLabels = {
+  log: 'Registrar',
+  favorite: 'Favoritar',
+  unfavorite: 'Remover dos favoritos',
+  favoriteShort: 'Favorito',
+  list: 'Adicionar a uma lista',
+  listShort: 'Lista',
+  registrosShort: 'Registros',
+} as const;
+
+export const tabMenuLabels = {
+  inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
+  clube: {
+    clubShort: 'Clube',
+    voting: 'Votação',
+    members: 'Membros',
+    shelf: 'Estante',
+    meetings: 'Encontros',
+    conversation: 'Conversa',
+    yourClubs: 'Seus clubes',
+  },
+  buscar: { title: 'Buscar', search: 'Buscar', lists: 'Listas', people: 'Pessoas' },
+  biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
+} as const;
+
+export function tabMenuUnreadLabel(unread: number): string {
+  return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
+}
+

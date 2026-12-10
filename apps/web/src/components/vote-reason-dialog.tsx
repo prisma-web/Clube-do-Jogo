@@ -8,6 +8,7 @@ import {
   voteReasonLabel as sharedVoteReasonLabel,
   voteReasonLabels,
   voteReasonNeedsText,
+  voteReasonOrder,
 } from "@clube-do-jogo/domain";
 import type { VoteReason } from "@/lib/types";
 import { Button } from "./ui/button";
@@ -15,14 +16,16 @@ import { TextArea } from "./ui/form";
 import { ListRow, ListSection } from "./ui/list";
 import { Sheet } from "./ui/sheet";
 
-export const voteReasons = [
-  { value: "played_before", label: voteReasonLabels.played_before, Icon: RotateCcw },
-  { value: "played_similar", label: voteReasonLabels.played_similar, Icon: Copy },
-  { value: "too_long", label: voteReasonLabels.too_long, Icon: Hourglass },
-  { value: "cannot_run", label: voteReasonLabels.cannot_run, Icon: MonitorX },
-  { value: "too_expensive", label: voteReasonLabels.too_expensive, Icon: Tag },
-  { value: "other", label: voteReasonLabels.other, Icon: TextCursorInput },
-] as const;
+const voteReasonIcons: Record<VoteReason, typeof RotateCcw> = {
+  played_before: RotateCcw,
+  played_similar: Copy,
+  too_long: Hourglass,
+  cannot_run: MonitorX,
+  too_expensive: Tag,
+  other: TextCursorInput,
+};
+
+export const voteReasons = voteReasonOrder.map((value) => ({ value, label: voteReasonLabels[value], Icon: voteReasonIcons[value] }));
 
 export function voteReasonLabel(reason?: VoteReason | null) {
   return sharedVoteReasonLabel(reason);

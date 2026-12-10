@@ -2,17 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
-import {
-  addToVoteLabels,
-  canWant,
-  GAME_STATUS_LABELS,
-  gameActions,
-  gameActionShortLabels,
-  latestRegistro,
-  registroLabels,
-  type GameRegistros,
-  type GameStatus,
-} from "@clube-do-jogo/domain";
+import { queryKeys } from "@clube-do-jogo/data";
+import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
@@ -25,10 +16,10 @@ import { AddToVoteLayer, useAddToVote } from "@/components/game/add-to-vote";
 import { RegistroSheet } from "@/components/registros/registro-sheet";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { useRegistroActions } from "@/components/registros/use-registros";
-import type { QuickItem, QuickMenu } from "@/components/ui/hold-press";
+import type { QuickMenu } from "@/components/ui/hold-press";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryKeys, fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
+import { fetchFavorites, type DiaryGame, type FavoriteEntry } from "@/lib/diary";
 
 type ListRequest = { game: DiaryGame | null; open: boolean };
 let listRequest: ListRequest = { game: null, open: false };
@@ -75,7 +66,7 @@ export function useGameMarks() {
   const { supabase, userId, isDemo } = useDiary();
   const shelves = useShelves();
   const favorites = useStaleQuery<FavoriteEntry[]>(
-    diaryKeys.favorites(userId || ""),
+    queryKeys.diary.favorites(userId || ""),
     () => (isDemo ? Promise.resolve([]) : fetchFavorites(supabase, userId!)),
     Boolean(userId),
     { isEmpty: (entries) => entries.length === 0 },
@@ -92,6 +83,14 @@ export function useGameMarks() {
 const icon = (Icon: typeof Bookmark, props?: { fill?: boolean }) => (
   <Icon aria-hidden strokeWidth={2.1} className={props?.fill ? "fill-current" : undefined} />
 );
+
+const gameIcons: Record<Exclude<GameMenuKey, "favorite">, React.ReactNode> = {
+  log: icon(NotebookPen),
+  list: icon(ListPlus),
+  vote: icon(CircleCheck),
+};
+
+const gameIcon = (key: GameMenuKey, favorite: boolean) => (key === "favorite" ? icon(Heart, { fill: favorite }) : gameIcons[key]);
 
 function Hub({ game }: { game: DiaryGame }) {
   return game.image_url ? (
@@ -117,17 +116,17 @@ function gameMenu(
   { actions, registros, run, want, router, clubs, showError, addToVote }: ReturnType<typeof useMenuTools>,
 ): QuickMenu {
   const registroMenu = (state: GameRegistros): QuickMenu => {
-    const choices = gameActions(state.status, latestRegistro(state.registros));
+    const { title, items, actions: choices } = registroMenuSpec(state);
     const wanted = state.status === "want";
     return {
       shape: "half",
-      title: state.status ? GAME_STATUS_LABELS[state.status] : "Registrar",
+      title,
       hub: <Hub game={game} />,
-      items: [
-        ...(canWant(state.status) ? [{ key: "want", label: GAME_STATUS_LABELS.want, icon: icon(Bookmark, { fill: wanted }), active: wanted }] : []),
-        ...(state.registros.length ? [{ key: "registros", label: registroLabels.section, short: "Registros", icon: icon(History) }] : []),
-        ...choices.map<QuickItem>(({ id, label }) => ({ key: id, label, short: gameActionShortLabels[id], icon: icon(actionIcons[id]) })),
-      ],
+      items: items.map((item) => {
+        const action = choices.find(({ id }) => id === item.key);
+        const glyph = action ? icon(actionIcons[action.id]) : item.key === "want" ? icon(Bookmark, { fill: wanted }) : icon(History);
+        return { ...item, icon: glyph };
+      }),
       onPick: (key) => {
         const action = choices.find(({ id }) => id === key);
         if (action) void run(game, action);
@@ -144,18 +143,7 @@ function gameMenu(
     title: game.title,
     hub: <Hub game={game} />,
     items: [
-      { key: "log", label: "Registrar", hint: status ? GAME_STATUS_LABELS[status] : undefined, icon: icon(NotebookPen) },
-      {
-        key: "favorite",
-        label: favorite ? "Remover dos favoritos" : "Favoritar",
-        short: "Favorito",
-        icon: icon(Heart, { fill: favorite }),
-        active: favorite,
-      },
-      { key: "list", label: "Adicionar a uma lista", short: "Lista", icon: icon(ListPlus) },
-      ...(clubs.length
-        ? [{ key: "vote", label: addToVoteLabels.action, short: addToVoteLabels.short, icon: icon(CircleCheck) }]
-        : []),
+      ...gameMenuItems({ status, favorite, inClubs: clubs.length > 0 }).map((item) => ({ ...item, icon: gameIcon(item.key, favorite) })),
       ...extra.map(({ key, label, short, icon: node }) => ({ key, label, short, icon: node })),
     ],
     onPick: (key, next) => {

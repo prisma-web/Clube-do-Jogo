@@ -12,7 +12,7 @@ import {
 } from "@clube-do-jogo/domain";
 import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BACK_FOIL, BACK_SWEEP, GLARE_LAYERS, enamel, foilRecipe, holoEdge, type FoilLayer } from "./foils";
+import { BACK_EDGE, BACK_FOIL, BACK_SWEEP, GLARE_LAYERS, enamel, foilRecipe, type FoilLayer } from "./foils";
 import { CARD_BACK_ART, CARD_BACK_MARK } from "./card-back-art";
 
 export type CardTilt = {
@@ -52,18 +52,16 @@ function LiveLayer({ spec, tilt, className }: { spec: FoilLayer; tilt: CardTilt;
   );
 }
 
-function Shell({ edge, edgeBoost, tilt, className, children }: {
-  edge: string;
-  edgeBoost?: boolean;
+function Shell({ edge, tilt, className, children }: {
+  edge: FoilLayer;
   tilt?: CardTilt;
   className?: string;
   children: ReactNode;
 }) {
-  const ring = edgeBoost ? { mx: -40, my: -30, o0: 1, o1: 1 } : { mx: -30, my: -22, o0: 0.85, o1: 1 };
   return (
     <div className={cn("qc", className)}>
       <div className="qc-ring" aria-hidden>
-        <Moving spec={{ blend: "normal", background: edge, ...ring }} tilt={tilt} className="qc-layer" />
+        <Moving spec={edge} tilt={tilt} className="qc-layer" />
       </div>
       {children}
     </div>
@@ -93,7 +91,7 @@ export function QuickCardFront({
   const foil = foilRecipe(foilKind, seed);
   const facts = gameCardFacts(game);
   const title = quickCardTitle(game.title);
-  const gem = enamel(hue, Boolean(foil.gold));
+  const gem = enamel(hue, foil.gold);
   const top = (
     <header className="qc-top">
       <h3 className={cn("qc-title qc-l", `qc-t-${title.size}`)}>{title.text}</h3>
@@ -206,7 +204,7 @@ export function QuickCardFront({
   }
 
   return (
-    <Shell edge={foil.edge ?? holoEdge(hue, 115 + ((seed >>> 7) % 40))} edgeBoost={foil.edgeBoost} tilt={tilt} className={cn(foil.gold && "qc-gold")}>
+    <Shell edge={foil.edge} tilt={tilt} className={cn(foil.gold && "qc-gold")}>
       <div className="qc-face" data-layout={layout} data-foil={foilKind}>
         {face}
         <Glare tilt={tilt} />
@@ -218,7 +216,7 @@ export function QuickCardFront({
 
 export function QuickCardBack({ tilt }: { tilt?: CardTilt }) {
   return (
-    <Shell edge={holoEdge(250, 125)} tilt={tilt}>
+    <Shell edge={BACK_EDGE} tilt={tilt}>
       <div className="qc-face qc-back" aria-hidden>
         <div className="qc-back-art" style={{ backgroundImage: CARD_BACK_ART }} />
         <div className="qc-back-halo" />

@@ -1,11 +1,27 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { goBack } from '@/lib/nav';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
+import { ThemeBackdrop } from './ThemeBackdrop';
 
 export function pageFrame({ children }: { children: ReactNode }) {
   return <ErrorBoundary>{children}</ErrorBoundary>;
+}
+
+function Page({ children }: { children: ReactNode }) {
+  const focused = useIsFocused();
+  return (
+    <View className="flex-1">
+      <ThemeBackdrop live={focused} />
+      <ErrorBoundary>{children}</ErrorBoundary>
+    </View>
+  );
+}
+
+export function stackPage({ children }: { children: ReactNode }) {
+  return <Page>{children}</Page>;
 }
 
 export class ErrorBoundary extends Component<{ children: ReactNode; fallback?: null }, { error: Error | null }> {

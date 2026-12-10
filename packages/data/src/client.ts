@@ -14,6 +14,7 @@ import {
   parsePendingVotes,
   parseVoteParticipation,
   parseVotePrivacy,
+  voteSideEffects,
   rankingScore,
   shiftMonth,
   transitionProgress,
@@ -44,6 +45,8 @@ import type {
   VoteParticipation,
   VotePrivacy,
   VoteReason,
+  VoteRankingChange,
+  VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
@@ -55,6 +58,7 @@ import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
+import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
 import {
@@ -175,6 +179,41 @@ export function voteRow(input: VoteRowInput) {
     reason: negative ? input.reason || null : null,
     reason_text: negative ? input.reasonText?.trim() || null : null,
   };
+}
+
+export interface VoteWrite {
+  userId: string;
+  gameId: string;
+  voteMonth: string;
+  choice: VoteChoice | null;
+  reason?: VoteReason | null;
+  reasonText?: string | null;
+}
+
+export interface VoteEffectsContext {
+  previousChoice: VoteChoice | null;
+  ranking?: VoteRankingChange;
+}
+
+export interface VoteWriteResult {
+  error: unknown;
+  effects: VoteSideEffect[];
+}
+
+async function writeVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown }> {
+  if (!write.choice) {
+    const { error } = await client.from('votes').delete()
+      .eq('club_id', clubId)
+      .eq('user_id', write.userId)
+      .eq('game_id', write.gameId)
+      .eq('vote_month', write.voteMonth);
+    return { error: error ?? null };
+  }
+  const { error } = await client.from('votes').upsert(
+    voteRow({ clubId, userId: write.userId, gameId: write.gameId, voteMonth: write.voteMonth, choice: write.choice, reason: write.reason, reasonText: write.reasonText }),
+    { onConflict: VOTE_CONFLICT_KEY },
+  );
+  return { error: error ?? null };
 }
 
 export interface ProgressInput extends DataScope {
@@ -776,6 +815,12 @@ export class DataClient {
     });
   }
 
+  async readVoteLimit(isDemo: boolean): Promise<number | null> {
+    if (isDemo) return DEMO_VOTE_LIMIT;
+    return withDataErrors('ler limite de votos', 'Não foi possível carregar o limite de votos.', () =>
+      readClubVoteLimit(this.client('ler limite de votos'), this.requireClub('ler limite de votos')));
+  }
+
   async readVotePrivacy(isDemo: boolean): Promise<VotePrivacy> {
     if (isDemo) return OPEN_VOTE_PRIVACY;
     return withDataErrors('ler voto secreto', 'Não foi possível carregar a privacidade da votação.', async () => {
@@ -1248,21 +1293,22 @@ export class DataClient {
     await withDataErrors('salvar voto', 'Não foi possível salvar seu voto.', async () => {
       const clubId = this.requireClub('salvar voto');
       const client = await this.authenticatedClient('salvar voto', input.userId);
-      if (!input.choice) {
-        const { error } = await client.from('votes').delete()
-          .eq('club_id', clubId)
-          .eq('user_id', input.userId)
-          .eq('game_id', input.gameId)
-          .eq('vote_month', voteMonth);
-        if (error) throw error;
-        return;
-      }
-      const { error } = await client.from('votes').upsert(
-        voteRow({ clubId, userId: input.userId, gameId: input.gameId, voteMonth, choice: input.choice, reason, reasonText }),
-        { onConflict: VOTE_CONFLICT_KEY },
-      );
+      const { error } = await writeVoteRow(client, clubId, { userId: input.userId, gameId: input.gameId, voteMonth, choice: input.choice, reason, reasonText });
       if (error) throw error;
     });
+  }
+
+  async castVote(write: VoteWrite, context?: VoteEffectsContext): Promise<VoteWriteResult> {
+    const clubId = this.requireClub('salvar voto');
+    const { error } = await writeVoteRow(this.client('salvar voto'), clubId, write);
+    const effects = error || !context
+      ? []
+      : voteSideEffects({ clubId, voteMonth: write.voteMonth, gameId: write.gameId, choice: write.choice, ...context });
+    return { error, effects };
+  }
+
+  removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {
+    return this.castVote({ ...write, choice: null }, context);
   }
 
   async setProgress(input: ProgressInput): Promise<void> {
