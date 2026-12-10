@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Image } from 'expo-image';
 import { useFavoriteActions, useRegistroActions } from '@clube-do-jogo/client';
 import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameActionShortLabels, latestRegistro, registroLabels, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { useAddToVote } from '@/areas/voting/AddToVote';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon } from '@/ui/base';
@@ -29,11 +30,12 @@ function useMenuTools() {
   const registros = useRegistroActions();
   const favorites = useFavoriteActions();
   const { run, want } = useGameActions();
-  const { clubs, isDemo, club } = useApp();
-  return { registros, favorites, run, want, clubs, isDemo, club };
+  const { clubs, isDemo } = useApp();
+  const addToVote = useAddToVote();
+  return { registros, favorites, run, want, clubs, isDemo, addToVote };
 }
 
-function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, clubs, isDemo, club }: ReturnType<typeof useMenuTools>): QuickMenu {
+function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favorites, run, want, clubs, isDemo, addToVote }: ReturnType<typeof useMenuTools>): QuickMenu {
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const choices = gameActions(state.status, latestRegistro(state.registros));
     const wanted = state.status === 'want';
@@ -54,11 +56,6 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
       },
     };
   };
-  const suggest = () => {
-    if (isDemo) return void toast({ message: 'A votação fica nos clubes de verdade.' });
-    const target = club ?? clubs[0];
-    if (target) go(`/c/${target.slug}?aba=votacao`);
-  };
   const loading = registros.load(game.id);
   loading.catch(() => undefined);
   return {
@@ -78,7 +75,7 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
         else loading.then((state) => next(registroMenu(state)), (error) => toast({ message: diaryErrorMessage(error), tone: 'error' }));
       } else if (key === 'list') toast({ message: LISTS_LATER });
       else if (key === 'favorite') void favorites.setFavorite(game, !favorite);
-      else if (key === 'vote') suggest();
+      else if (key === 'vote') void addToVote({ id: game.id, title: game.title });
     },
   };
 }

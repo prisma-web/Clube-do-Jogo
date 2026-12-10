@@ -1,5 +1,7 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { useLocalSearchParams } from 'expo-router';
+import { CyclePage } from '@/areas/club/CyclePage';
 
-export default function CSlugCiclosMonthRoute() {
-  return <Placeholder title="Ciclo" />;
+export default function CycleRoute() {
+  const { month } = useLocalSearchParams<{ month: string }>();
+  return <CyclePage key={month} month={month} />;
 }
