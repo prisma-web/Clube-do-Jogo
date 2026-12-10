@@ -559,3 +559,10 @@ export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
 
+export const trailerLabels = {
+  play: 'Trailer',
+  close: 'Fechar trailer',
+  unavailable: 'Não foi possível abrir o trailer',
+  openYoutube: 'Abrir no YouTube',
+  title: (gameTitle: string) => `Trailer de ${gameTitle}`,
+} as const;

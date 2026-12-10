@@ -72,3 +72,4 @@ export * from './vote-targets';
 export * from './console-icons';
 export * from './hold-wheel';
 export * from './game-menu';
+export * from './game-page';

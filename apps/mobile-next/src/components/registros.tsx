@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { View } from 'react-native';
 import type { FollowedRegistro } from '@clube-do-jogo/data';
 import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
-import { canWant, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { addToVoteLabels, canWant, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
@@ -12,6 +13,7 @@ import { Avatar } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { LISTS_LATER, notesHref } from './game-menu';
 import { toast } from '@/ui/overlayStore';
+import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
 import { useGameActions } from './use-game-actions';
 
@@ -73,6 +75,8 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
   const favorite = useFavorite(game.id);
   const { setFavorite } = useFavoriteActions();
   const { want } = useGameActions();
+  const { clubs, isDemo } = useApp();
+  const addToVote = useAddToVote();
   const wanted = status === 'want';
   return (
     <View className="flex-row overflow-hidden rounded-card bg-surface-card">
@@ -89,6 +93,12 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
         <Icon name="list-plus" size={22} />
         <Text className="text-caption text-label-2">Lista</Text>
       </Tile>
+      {clubs.length > 0 || isDemo ? (
+        <Tile label={addToVoteLabels.action} onPress={() => void addToVote(game)}>
+          <Icon name="circle-check" size={22} />
+          <Text className="text-caption text-label-2">{addToVoteLabels.short}</Text>
+        </Tile>
+      ) : null}
       <Tile label="Anotar" onPress={() => go(notesHref(game.id))}>
         <Icon name="notebook-pen" size={22} />
         <Text className="text-caption text-label-2">Anotar</Text>

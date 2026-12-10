@@ -59,6 +59,7 @@ import {
   voteReasonLabels,
   voteReasonOrder,
   votingTabLabels,
+  trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -368,4 +369,14 @@ test('pins the game and tab menu copy', () => {
   assert.equal(tabMenuUnreadLabel(5), '5 novas');
   assert.equal(tabMenuUnreadLabel(99), '99 novas');
   assert.equal(tabMenuUnreadLabel(150), '99+ novas');
+});
+
+test('pins the trailer wording', () => {
+  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
+    'Trailer',
+    'Fechar trailer',
+    'Não foi possível abrir o trailer',
+    'Abrir no YouTube',
+    'Trailer de Hades',
+  ]);
 });
