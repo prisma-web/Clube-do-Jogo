@@ -12,7 +12,6 @@ import {
   type ParticipationGame,
   type ParticipationMember,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -20,10 +19,9 @@ import { Notice } from "@/components/ui/form";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlIdSet } from "@/hooks/use-url-state";
 import { cn } from "@/lib/utils";
-import { queryKeys } from "@clube-do-jogo/data";
+import { useVoteParticipation } from "@clube-do-jogo/client";
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
   return (
@@ -74,24 +72,18 @@ function PendingMember({
   );
 }
 
-function Participation({ voteMonth }: { voteMonth: string }) {
-  const { dataClient, user, isDemo } = useApp();
-  const query = useStaleQuery(
-    queryKeys.voteParticipation(voteMonth, user?.id),
-    () => dataClient.readVoteParticipation(isDemo),
-    Boolean(user),
-    { staleTime: 0 },
-  );
+function Participation() {
+  const query = useVoteParticipation(true, { staleTime: 0 });
   const data = query.data;
   const [collapsed, setCollapsed] = useUrlIdSet("modalCollapsed");
   if (!data)
-    return query.status === "error" ? (
+    return query.error ? (
       <EmptyState
         compact
         icon={<Users />}
         title="Não foi possível carregar quem falta votar"
         action={
-          <Button variant="tinted" onClick={() => void query.refresh()}>
+          <Button variant="tinted" onClick={() => void query.refetch()}>
             Tentar novamente
           </Button>
         }
@@ -144,16 +136,14 @@ function Participation({ voteMonth }: { voteMonth: string }) {
 export function VoteParticipationSheet({
   open,
   onOpenChange,
-  voteMonth,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  voteMonth: string;
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={votingProgressLabels.participation}>
       <p className="mb-3 text-footnote text-label-2">{votingProgressLabels.participationDescription}</p>
-      {open && <Participation voteMonth={voteMonth} />}
+      {open && <Participation />}
     </Sheet>
   );
 }

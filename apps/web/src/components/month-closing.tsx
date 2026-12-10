@@ -25,19 +25,14 @@ import { Bubble } from '@/components/ui/bubble';
 import { Poster } from '@/components/ui/poster';
 import { ButtonLink } from '@/components/ui/button';
 import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
-import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useRatingScale } from '@/hooks/use-rating-scale';
 import { cn } from '@/lib/utils';
-import { queryKeys } from '@clube-do-jogo/data';
+import { useMonthClosing as useSharedMonthClosing } from '@clube-do-jogo/client';
 
 export function useMonthClosing(month: string | null) {
-  const { dataClient, user, isDemo, clubRevision } = useApp();
+  const { isDemo } = useApp();
   const { clubId } = useClub();
-  return useStaleQuery<MonthClosing | null>(
-    queryKeys.monthClosing(isDemo, user?.id, month, clubRevision),
-    () => dataClient.readMonthClosing({ userId: user?.id ?? '', isDemo, month: month! }),
-    Boolean(month && (isDemo || (user && clubId))),
-  );
+  return useSharedMonthClosing(month ?? '', Boolean(month && (isDemo || clubId)));
 }
 
 function useShelfHref(month?: string) {
@@ -55,7 +50,7 @@ export function MonthClosingPost({ month }: { month: string }) {
   const closing = query.data;
   const [scale] = useRatingScale();
   const href = useShelfHref(month);
-  if (query.isInitialLoading) return <DelayedSkeleton loading fallback={<Skeleton className="h-56 w-full rounded-card" />} />;
+  if (query.isLoading) return <DelayedSkeleton loading fallback={<Skeleton className="h-56 w-full rounded-card" />} />;
   if (!closing) return null;
   return (
     <section aria-label={`Fechamento de ${closing.label}`} className="month-closing-post">

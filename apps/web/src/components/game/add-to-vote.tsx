@@ -14,6 +14,8 @@ import {
   canAddToVote,
   initialAddToVoteSelection,
   knownAddToVoteOutcome,
+  trackVote,
+  voteBallot,
   type AddToVoteOutcome,
   type AddToVoteTarget,
 } from "@clube-do-jogo/domain";
@@ -28,7 +30,7 @@ import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { sendVoteSideEffects } from "@/lib/vote-effects";
-import { trackVote, voteBallot } from "@/lib/vote-ledger";
+import { voteLedger } from "@clube-do-jogo/client";
 
 export type VoteGame = { id: string; title: string };
 
@@ -58,7 +60,7 @@ async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: 
   const ballot = voteBallot(club.id, userId, voteMonth);
   const supabase = createClient(club.id);
   try {
-    const result = await trackVote(ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
+    const result = await trackVote(voteLedger, ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
     sendVoteSideEffects(result.effects);
     return result.outcome;
   } catch {
@@ -67,7 +69,7 @@ async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: 
 }
 
 function removeFromClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {
-  return trackVote(voteBallot(club.id, userId, voteMonth), game.id, null, () =>
+  return trackVote(voteLedger, voteBallot(club.id, userId, voteMonth), game.id, null, () =>
     removeGameFromClubVote(createClient(club.id), { clubId: club.id, userId, gameId: game.id, voteMonth }),
   );
 }

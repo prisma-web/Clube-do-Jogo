@@ -25,7 +25,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClientProvider, publicProfileQuery, useClientSession, type ClientSession } from "@clube-do-jogo/client";
+import { ClientProvider, keys, publicProfileQuery, useClientSession, type ClientSession } from "@clube-do-jogo/client";
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
@@ -300,7 +300,7 @@ function pickMonth(
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { clubId } = useClub();
+  const { clubId, clubs, loading: clubsLoading } = useClub();
   const pathname = usePathname();
   const isDemo = isDemoEnvironment;
   const supabase = useMemo(() => createClient(clubId), [clubId]);
@@ -554,6 +554,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (isDemo || !sessionKnown || !userId) return;
     return startQueryPersistence(queryClient, { userId, isDemo: false, sessionEpoch });
   }, [isDemo, queryClient, sessionEpoch, sessionKnown, userId]);
+  const clubList = clubsLoading ? null : clubs.map((club) => club.id).join(",");
+  const seenClubList = useRef<string | null>(null);
+  useEffect(() => {
+    if (clubList === null) return;
+    const seen = seenClubList.current;
+    seenClubList.current = clubList;
+    if (seen !== null && seen !== clubList) void queryClient.invalidateQueries({ queryKey: keys.clubCards(clientSession) });
+  }, [clientSession, clubList, queryClient]);
   const profileCard = useQuery(publicProfileQuery(clientSession, profileId ?? ""));
   const bootTheme = useSyncExternalStore(
     noSubscription,
@@ -733,7 +741,9 @@ function ClubStateProvider({
   const { user, isDemo, runOptimistic, showError, sessionKnown } = account;
   const { clubId, club, loading: clubsLoading } = useClub();
   const pathname = usePathname();
-  const { dataClient } = useClientSession();
+  const session = useClientSession();
+  const { dataClient } = session;
+  const queryClient = useQueryClient();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const userId = user?.id || null;
   const [cached] = useState(() => {
@@ -873,6 +883,13 @@ function ClubStateProvider({
       alive = false;
     };
   }, [cycles, isDemo, setRewardGrants, userId]);
+
+  const seenRevision = useRef(clubRevision);
+  useEffect(() => {
+    if (seenRevision.current === clubRevision) return;
+    seenRevision.current = clubRevision;
+    void queryClient.invalidateQueries({ queryKey: keys.club(session) });
+  }, [clubRevision, queryClient, session]);
 
   const activeCycle = cycles.find((item) => item.status === "active") || null;
   const month = selectedMonth || activeCycle?.month || monthKey();

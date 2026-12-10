@@ -21,9 +21,8 @@ import { AuthScreen } from "./auth-screen";
 import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
 import { AccountLink, UserMenu } from "./user-menu";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
-import { fetchGameOfMonth, fetchRankingData } from "@/lib/data";
-import { prefetchStaleQuery, queryKey } from "@/hooks/use-stale-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { rankingQuery, useClientSession } from "@clube-do-jogo/client";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useNotificationBadges } from "@/hooks/use-notification-badges";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
@@ -39,7 +38,6 @@ import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } f
 import { SlidingIndicator } from "./ui/indicator";
 import { BrandMark } from "./ui/auth-frame";
 import { Badge } from "./ui/badge";
-import { queryKeys } from "@clube-do-jogo/data";
 import { TitleMenu } from "./ui/title-menu";
 import { Skeleton } from "./ui/skeleton";
 import { holdTriggerClass } from "./ui/hold-press";
@@ -85,13 +83,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     authLoading,
     sessionKnown,
-    isDemo,
     selectedMonth: chosenMonth,
     isHistorical: chosenIsHistorical,
     activeCycle,
     cycles,
     theme,
   } = useApp();
+  const clientSession = useClientSession();
+  const queryClient = useQueryClient();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
@@ -146,26 +145,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const warmApp = () => {
       if (cancelled) return;
       sectionLinks(club).forEach((item) => router.prefetch(item.href));
-      if (!hasCycles) return;
-      const supabase = createClient(clubId);
-      void prefetchStaleQuery(
-        queryKey(user.id, clubId, queryKeys.ranking(selectedMonth, isHistorical, user.id)),
-        () =>
-          fetchRankingData(
-            supabase,
-            selectedMonth,
-            user.id,
-            isDemo,
-            isHistorical,
-            clubId,
-          ),
-        60_000,
-      ).catch(() => undefined);
-      void prefetchStaleQuery(
-        queryKey(user.id, clubId, queryKeys.gameOfMonth(selectedMonth)),
-        () => fetchGameOfMonth(supabase, selectedMonth, isDemo),
-        60_000,
-      ).catch(() => undefined);
+      if (!hasCycles || !clientSession.ready) return;
+      void queryClient.prefetchQuery({ ...rankingQuery(clientSession, selectedMonth, isHistorical), staleTime: 60_000 });
     };
     const idleWindow = window as Window & {
       requestIdleCallback?: (
@@ -185,9 +166,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [
     authLoading,
+    clientSession,
     hasCycles,
-    isDemo,
     isHistorical,
+    queryClient,
     router,
     selectedMonth,
     user,
