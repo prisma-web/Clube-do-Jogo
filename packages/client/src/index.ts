@@ -7,3 +7,4 @@ export * from './rewards';
 export * from './account';
 export * from './home';
 export * from './notifications';
+export * from './goty';

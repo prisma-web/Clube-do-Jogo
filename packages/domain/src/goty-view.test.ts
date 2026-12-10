@@ -30,6 +30,12 @@ import {
   monogram,
   myBolaoPicks,
   nextPendingCategory,
+  GOTY_WALL_TOP_GAMES,
+  gotyGuessAdvanceMs,
+  gotyGuessAdvanceTarget,
+  gotyPersonName,
+  gotySharedPickCount,
+  searchGotyCuratedCatalog,
   normalizeSearchText,
   orderedCategories,
   parseDeadlineText,
@@ -522,4 +528,42 @@ test('home GOTY card asks to guess while open and points to the page otherwise',
   assert.deepEqual(gotyCardSummary('open', 24, 24), { line: '24 de 24 palpites', action: 'Abrir', primary: false });
   assert.deepEqual(gotyCardSummary('closed', 3, 24), { line: '3 de 24 palpites', action: 'Abrir', primary: false });
   assert.deepEqual(gotyCardSummary('results', 3, 24), { line: '3 de 24 palpites', action: 'Resultados', primary: false });
+});
+
+test('the guess sheet advances only after the first guess of a category, to the next one without a guess', () => {
+  const ordered = [category('a', 'main', 1), category('b', 'main', 2), category('c', 'craft', 3)];
+  assert.equal(gotyGuessAdvanceTarget(ordered, new Map(), 0, 'a', 'n1')?.id, 'b');
+  assert.equal(gotyGuessAdvanceTarget(ordered, new Map([['b', 'x']]), 0, 'a', 'n1')?.id, 'c');
+  assert.equal(gotyGuessAdvanceTarget(ordered, new Map([['a', 'n0']]), 0, 'a', 'n1'), null);
+  assert.equal(gotyGuessAdvanceTarget(ordered, new Map([['b', 'x'], ['c', 'y']]), 0, 'a', 'n1'), null);
+  assert.equal(gotyGuessAdvanceTarget(ordered, new Map([['a', 'x']]), 2, 'c', 'n1')?.id, 'b');
+  assert.equal(gotyGuessAdvanceMs(false), 450);
+  assert.equal(gotyGuessAdvanceMs(true), 250);
+});
+
+test('people without a name read as Membro', () => {
+  assert.equal(gotyPersonName({ name: 'Ana' }), 'Ana');
+  assert.equal(gotyPersonName({ name: '' }), 'Membro');
+  assert.equal(gotyPersonName(null), 'Membro');
+});
+
+test('shared picks count distinct titles in common and never count oneself', () => {
+  const showcase = {
+    user_id: 'b',
+    picks: [{ pick: { game_title: 'Hades II' } }, { pick: { game_title: ' hades ii' } }, { pick: { game_title: 'Silksong' } }, { pick: { game_title: 'Outro' } }],
+  };
+  const myTitles = new Set(['hades ii', 'silksong', 'mine only']);
+  assert.equal(gotySharedPickCount(showcase, 'a', myTitles), 2);
+  assert.equal(gotySharedPickCount(showcase, 'b', myTitles), 0);
+  assert.equal(gotySharedPickCount(showcase, 'a', new Set()), 0);
+});
+
+test('the demo picker searches the curated catalog by title without accents', () => {
+  assert.equal(searchGotyCuratedCatalog('').length, 18);
+  assert.equal(searchGotyCuratedCatalog('', 5).length, 5);
+  const first = searchGotyCuratedCatalog('')[0];
+  const accentless = first.title.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+  assert.ok(searchGotyCuratedCatalog(accentless).some(game => game.id === first.id));
+  assert.deepEqual(searchGotyCuratedCatalog('zzz-nada-zzz'), []);
+  assert.equal(GOTY_WALL_TOP_GAMES, 6);
 });
