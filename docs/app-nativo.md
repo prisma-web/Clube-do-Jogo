@@ -169,8 +169,11 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 `EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one
 `[navperf]` line to logcat (`adb logcat -s ReactNativeJS`) with `route` (tap to the first frame after the path
 changed), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query was
-fetching, closed by 600 ms of quiet), `longestBlock`, and in dev builds React commits and render time. Measure
-with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times slower.
+fetching, closed by 600 ms of quiet), `longestBlock`, the cost of one cache write at that moment (`persistMs`,
+`persistKB`, `persisted`), and in dev builds React commits, render time and render time per main tab (`tabs`).
+Measure with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times
+slower. Tabs out of focus are not frozen: in dev they re-render 3–25 ms while a pushed page opens, and a freeze
+would blank the neighbour during a swipe.
 
 ## Uniwind spike (December 2026)
 
