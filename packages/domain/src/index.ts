@@ -65,3 +65,5 @@ export * from './sections';
 export * from './user-errors';
 export * from './vote-targets';
 export * from './console-icons';
+export * from './hold-wheel';
+export * from './game-menu';

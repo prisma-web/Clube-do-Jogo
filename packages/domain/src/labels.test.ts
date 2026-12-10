@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   errorLabels,
+  gameMenuLabels,
+  tabMenuLabels,
+  tabMenuUnreadLabel,
   listSortLabels,
   appRoleLabels,
   clubBadgeDescription,
@@ -343,4 +346,26 @@ test('pins the shared error and list sort copy', () => {
     sessionExpired: 'Sua sessão expirou. Entre novamente para continuar.',
   });
   assert.deepEqual(listSortLabels, { recent: 'Mais recentes', size: 'Mais jogos' });
+});
+
+test('pins the game and tab menu copy', () => {
+  assert.deepEqual(gameMenuLabels, {
+    log: 'Registrar',
+    favorite: 'Favoritar',
+    unfavorite: 'Remover dos favoritos',
+    favoriteShort: 'Favorito',
+    list: 'Adicionar a uma lista',
+    listShort: 'Lista',
+    registrosShort: 'Registros',
+  });
+  assert.deepEqual(tabMenuLabels, {
+    inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
+    clube: { clubShort: 'Clube', voting: 'Votação', members: 'Membros', shelf: 'Estante', meetings: 'Encontros', conversation: 'Conversa', yourClubs: 'Seus clubes' },
+    buscar: { title: 'Buscar', search: 'Buscar', lists: 'Listas', people: 'Pessoas' },
+    biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
+  });
+  assert.equal(tabMenuUnreadLabel(1), '1 nova');
+  assert.equal(tabMenuUnreadLabel(5), '5 novas');
+  assert.equal(tabMenuUnreadLabel(99), '99 novas');
+  assert.equal(tabMenuUnreadLabel(150), '99+ novas');
 });

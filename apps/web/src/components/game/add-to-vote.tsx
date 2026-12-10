@@ -8,6 +8,7 @@ import {
   addToVoteConfirmLabel,
   addToVoteLabels,
   addToVoteState,
+  addToVoteStep,
   addToVoteStateLabel,
   addToVoteToast,
   canAddToVote,
@@ -83,9 +84,10 @@ export function useAddToVote() {
   });
   return useCallback(async (game: VoteGame) => {
     const { user, isDemo, showError, clubs, clubId, show } = latest.current;
-    if (isDemo) return void show({ message: addToVoteLabels.demo });
-    if (!user || !clubs.length) return void show({ message: addToVoteLabels.noClubs });
-    if (clubs.length > 1) return openAddToVote(game, clubId);
+    const step = addToVoteStep({ isDemo, signedIn: Boolean(user), clubCount: clubs.length });
+    if (step === "demo") return void show({ message: addToVoteLabels.demo });
+    if (step === "no-clubs" || !user) return void show({ message: addToVoteLabels.noClubs });
+    if (step === "pick") return openAddToVote(game, clubId);
     const [club] = clubs;
     let target: AddToVoteTarget;
     try {

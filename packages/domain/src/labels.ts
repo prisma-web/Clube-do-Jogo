@@ -522,3 +522,32 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
   return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 
+export const gameMenuLabels = {
+  log: 'Registrar',
+  favorite: 'Favoritar',
+  unfavorite: 'Remover dos favoritos',
+  favoriteShort: 'Favorito',
+  list: 'Adicionar a uma lista',
+  listShort: 'Lista',
+  registrosShort: 'Registros',
+} as const;
+
+export const tabMenuLabels = {
+  inicio: { title: 'Início', all: 'Todos', friends: 'Amigos', notifications: 'Notificações' },
+  clube: {
+    clubShort: 'Clube',
+    voting: 'Votação',
+    members: 'Membros',
+    shelf: 'Estante',
+    meetings: 'Encontros',
+    conversation: 'Conversa',
+    yourClubs: 'Seus clubes',
+  },
+  buscar: { title: 'Buscar', search: 'Buscar', lists: 'Listas', people: 'Pessoas' },
+  biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
+} as const;
+
+export function tabMenuUnreadLabel(unread: number): string {
+  return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
+}
+

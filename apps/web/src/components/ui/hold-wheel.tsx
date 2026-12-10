@@ -7,83 +7,26 @@ import { X } from "lucide-react";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import { motionTokens, prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import {
+  HOLD_WHEEL,
+  holdWheelAim,
+  holdWheelAngle,
+  holdWheelGeometry,
+  holdWheelHub,
+  holdWheelWedgeAt,
+  holdWheelWedgePath,
+  type HoldWheelGeometry,
+} from "@clube-do-jogo/domain";
 import { centreOf, pickItem, restoreFocus, swallowNextClick, useHoldPress, vibrate, type HoldPressOptions, type QuickItem, type QuickMenu } from "./hold-press";
 
 export type WheelItem = QuickItem;
 export type WheelSpec = QuickMenu;
 
-const SLACK = 25;
-const BAND = 64;
-const HUB = 30;
-const GAP = 4;
-const MARGIN = 8;
-const PUSH = 6;
-const OUT = 5;
-const CAPTION = 48;
 const PUSH_TRANSITION = "transform 160ms var(--ease-out-expo)";
-const REACH = 64;
 
-interface Geo {
-  full: boolean;
-  n: number;
-  span: number;
-  R0: number;
-  R1: number;
-  R: number;
-  labelW: number;
-}
-
-function geometry(shape: QuickMenu["shape"], n: number): Geo {
-  const full = shape === "full";
-  const span = (full ? 360 : 180) / Math.max(1, n);
-  const fit = window.innerWidth / 2 - MARGIN - PUSH - 2 - BAND / 2;
-  const mid = Math.max(86, Math.min(136, fit, (76 * n) / (full ? 2 * Math.PI : Math.PI)));
-  const R0 = mid - BAND / 2;
-  const R1 = mid + BAND / 2;
-  const chord = 2 * (mid + OUT) * Math.sin(((Math.min(span, 120) / 2) * Math.PI) / 180);
-  return { full, n, span, R0, R1, R: R1 + PUSH + 2, labelW: Math.max(40, Math.min(84, chord - 4)) };
-}
-
-const angleOf = (g: Geo, i: number) => (g.full ? 90 - g.span * i : 180 - g.span * (i + 0.5));
-
-function indexAt(g: Geo, a: number) {
-  if (g.full) return ((Math.round((90 - a) / g.span) % g.n) + g.n) % g.n;
-  return Math.min(g.n - 1, Math.max(0, Math.floor((180 - a) / g.span)));
-}
-
-function nearestWedge(g: Geo, dx: number, dy: number): number | null {
-  const d = Math.hypot(dx, dy);
-  if (d < HUB || d > g.R1 + REACH) return null;
-  let a = (Math.atan2(-dy, dx) * 180) / Math.PI;
-  if (!g.full && a < 0) {
-    if (a > -SLACK) a = 0;
-    else if (a < -180 + SLACK) a = 180;
-    else return null;
-  }
-  return indexAt(g, a);
-}
-
-function aim(g: Geo, req: WheelRequest, x: number, y: number) {
-  const { cx, cy } = hubOf(g, req.x, req.y);
-  const reached = Math.min(1, Math.hypot(x - req.x, y - req.y) / g.R0);
-  return nearestWedge(g, x - req.x - (cx - req.x) * reached, y - req.y - (cy - req.y) * reached);
-}
-
-function wedgeAt(g: Geo, dx: number, dy: number): number | null {
-  const d = Math.hypot(dx, dy);
-  if (d > g.R1 + 8 || d < g.R0 - 4 || (!g.full && dy > 4)) return null;
-  const a = (Math.atan2(-dy, dx) * 180) / Math.PI;
-  return indexAt(g, g.full ? a : Math.max(0, Math.min(180, a)));
-}
-
-function hubOf(g: Geo, x: number, y: number) {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const cx = vw < 2 * (g.R + MARGIN) ? vw / 2 : Math.max(g.R + MARGIN, Math.min(vw - g.R - MARGIN, x));
-  const top = g.R + MARGIN + CAPTION;
-  const cy = g.full ? Math.max(top, Math.min(vh - g.R - MARGIN, y)) : Math.max(top, y);
-  return { cx, cy };
-}
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
+const geometry = (shape: QuickMenu["shape"], n: number) => holdWheelGeometry(shape, n, viewport());
+const hubOf = (g: HoldWheelGeometry, x: number, y: number) => holdWheelHub(g, x, y, viewport());
 
 interface WheelRequest {
   spec: QuickMenu;
@@ -136,7 +79,7 @@ export const holdWheel = {
   drag(x: number, y: number, slid: boolean) {
     const req = state.req;
     if (!req || !slid) return;
-    holdWheel.highlight(aim(geometry(req.spec.shape, req.spec.items.length), req, x, y));
+    holdWheel.highlight(holdWheelAim(geometry(req.spec.shape, req.spec.items.length), req, x, y, viewport()));
   },
   highlight(i: number | null) {
     if (i === state.hl) return;
@@ -193,22 +136,6 @@ export function useHoldWheel(spec: () => QuickMenu | null, options?: HoldPressOp
     },
     options,
   );
-}
-
-function wedgePath(g: Geo, a: number) {
-  const pt = (r: number, deg: number): [number, number] => [
-    g.R + r * Math.cos((deg * Math.PI) / 180),
-    g.R - r * Math.sin((deg * Math.PI) / 180),
-  ];
-  const half = g.span / 2;
-  const ho = half - ((GAP / 2 / g.R1) * 180) / Math.PI;
-  const hi = half - ((GAP / 2 / g.R0) * 180) / Math.PI;
-  const [x1, y1] = pt(g.R1, a + ho);
-  const [x2, y2] = pt(g.R1, a - ho);
-  const [x3, y3] = pt(g.R0, a - hi);
-  const [x4, y4] = pt(g.R0, a + hi);
-  const large = 2 * ho > 180 ? 1 : 0;
-  return `M${x1},${y1} A${g.R1},${g.R1} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${g.R0},${g.R0} 0 ${large} 0 ${x4},${y4} Z`;
 }
 
 const ringVariants: Variants = {
@@ -269,7 +196,7 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
   const { cx, cy } = hubOf(g, req.x, req.y);
   const tap = req.mode === "tap";
   const lit = hl === null ? null : (spec.items[hl] ?? null);
-  const H = g.full ? 2 * g.R : g.R + HUB + 4;
+  const H = g.full ? 2 * g.R : g.R + HOLD_WHEEL.HUB + 4;
   const pt = (r: number, a: number): [number, number] => [
     g.R + r * Math.cos((a * Math.PI) / 180),
     g.R - r * Math.sin((a * Math.PI) / 180),
@@ -287,15 +214,15 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
     event.stopPropagation();
     swallowNextClick();
     if (committing) return;
-    const i = wedgeAt(g, event.clientX - cx, event.clientY - cy);
+    const i = holdWheelWedgeAt(g, event.clientX - cx, event.clientY - cy);
     if (i !== null) holdWheel.tapCommit(i);
     else holdWheel.cancel();
   };
   const onHover = (event: PointerEvent<HTMLDivElement>) => {
-    if (tap && event.pointerType === "mouse") holdWheel.highlight(wedgeAt(g, event.clientX - cx, event.clientY - cy));
+    if (tap && event.pointerType === "mouse") holdWheel.highlight(holdWheelWedgeAt(g, event.clientX - cx, event.clientY - cy));
   };
 
-  const captionTop = cy - g.R1 - CAPTION >= MARGIN ? cy - g.R1 - CAPTION + 4 : cy + g.R1 + 12;
+  const captionTop = cy - g.R1 - HOLD_WHEEL.CAPTION >= HOLD_WHEEL.MARGIN ? cy - g.R1 - HOLD_WHEEL.CAPTION + 4 : cy + g.R1 + 12;
 
   return (
     <div
@@ -346,12 +273,12 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
         >
           <svg width={2 * g.R} height={H} viewBox={`0 0 ${2 * g.R} ${H}`} className="absolute inset-0 overflow-visible" aria-hidden>
             {spec.items.map((item, i) => {
-              const a = angleOf(g, i);
-              const push = hl === i && !reduced ? PUSH : 0;
+              const a = holdWheelAngle(g, i);
+              const push = hl === i && !reduced ? HOLD_WHEEL.PUSH : 0;
               return (
                 <path
                   key={item.key}
-                  d={wedgePath(g, a)}
+                  d={holdWheelWedgePath(g, a)}
                   className={hl === i ? "fill-accent" : item.active ? "fill-accent-soft" : "fill-fill-3"}
                   style={{
                     transition: PUSH_TRANSITION,
@@ -363,9 +290,9 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
           </svg>
           {spec.items.map((item, i) => {
             const on = hl === i;
-            const angle = (angleOf(g, i) * Math.PI) / 180;
-            const push = on && !reduced ? PUSH : 0;
-            const [x, y] = pt((g.R0 + g.R1) / 2 + OUT * Math.abs(Math.sin(angle)), angleOf(g, i));
+            const angle = (holdWheelAngle(g, i) * Math.PI) / 180;
+            const push = on && !reduced ? HOLD_WHEEL.PUSH : 0;
+            const [x, y] = pt((g.R0 + g.R1) / 2 + HOLD_WHEEL.OUT * Math.abs(Math.sin(angle)), holdWheelAngle(g, i));
             return (
               <span
                 key={item.key}
@@ -401,7 +328,7 @@ function Wheel({ req, hl, level, reduced }: { req: WheelRequest; hl: number | nu
         <div
           aria-hidden
           className="absolute flex items-center justify-center overflow-hidden rounded-[min(var(--r-button),50%)] bg-accent text-accent-fg shadow-[0_2px_10px_rgb(0_0_0/0.18),inset_0_1px_0_rgb(255_255_255/0.22)] [&_svg]:size-6"
-          style={{ left: g.R - HUB, top: g.R - HUB, width: 2 * HUB, height: 2 * HUB }}
+          style={{ left: g.R - HOLD_WHEEL.HUB, top: g.R - HOLD_WHEEL.HUB, width: 2 * HOLD_WHEEL.HUB, height: 2 * HOLD_WHEEL.HUB }}
         >
           {lit ? lit.icon : tap ? <X strokeWidth={2.4} /> : spec.hub}
         </div>
