@@ -1,3 +1,5 @@
+import { readApiJson, type ApiTransport } from './api';
+import { apiRoutes, type GotyResolveCoversResponse, type GotySearchGamesResponse } from './api-contracts';
 import { rpcArgsAcceptingNull, uniqueTopic, type DataSupabaseClient } from './supabase';
 import {
   createDemoGotyState,
@@ -7,6 +9,8 @@ import {
   GOTY_2026_PERSONAL_CATEGORIES,
   GOTY_MAIN_CATEGORY,
   isBolaoVotingOpen,
+  resolveCoversInBatches,
+  searchGotyCuratedCatalog,
   type GotyBolaoSubmission,
   type GotyBolaoVote,
   type GotyCategory,
@@ -166,10 +170,40 @@ function responseError(response: { error: unknown }): void {
 export class GotyDataClient {
   private readonly supabase: DataSupabaseClient | null;
   private readonly demo: DemoStore | null;
+  private readonly api: ApiTransport | null;
 
-  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null) {
+  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, api?: ApiTransport | null) {
     this.supabase = supabase ?? null;
     this.demo = demo ?? null;
+    this.api = api ?? null;
+  }
+
+  private transport(operation: string): ApiTransport {
+    if (!this.api) throw new DataError(operation, 'Configure a URL da API para buscar jogos.');
+    return this.api;
+  }
+
+  async searchGames(input: { query: string; includeAllYears: boolean; isDemo: boolean; limit?: number }): Promise<GotySearchGameResult[]> {
+    const limit = input.limit ?? 18;
+    if (input.isDemo) return searchGotyCuratedCatalog(input.query, limit);
+    return withDataErrors('buscar jogos do GOTY', 'Não foi possível buscar jogos.', async () => {
+      const path = apiRoutes.gotySearchGames.path({ q: input.query, includeAllYears: input.includeAllYears ? 'true' : 'false', limit: String(limit) });
+      const payload = await readApiJson<GotySearchGamesResponse>(this.transport('buscar jogos do GOTY'), path, { method: apiRoutes.gotySearchGames.method });
+      return payload?.items || [];
+    });
+  }
+
+  async resolveCovers(editionYear: number): Promise<number> {
+    return withDataErrors('buscar capas do GOTY', 'Não foi possível buscar as capas.', () =>
+      resolveCoversInBatches({
+        requestBatch: offset =>
+          readApiJson<GotyResolveCoversResponse>(this.transport('buscar capas do GOTY'), apiRoutes.gotyResolveCovers.path, {
+            method: apiRoutes.gotyResolveCovers.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ limit: 20, offset, editionYear }),
+          }),
+      }),
+    );
   }
 
   private client(operation: string): DataSupabaseClient {

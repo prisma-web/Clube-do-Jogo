@@ -13,3 +13,5 @@ export * from './home';
 export * from './notifications';
 export * from './vote-targets';
 export * from './explore';
+export * from './goty';
+export * from './retrospective';

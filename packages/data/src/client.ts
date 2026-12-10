@@ -764,7 +764,7 @@ export class DataClient {
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.explore = new ExploreDataClient(this.supabase, this.api);
-    this.goty = new GotyDataClient(this.supabase, this.demo);
+    this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
     this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
   }
 

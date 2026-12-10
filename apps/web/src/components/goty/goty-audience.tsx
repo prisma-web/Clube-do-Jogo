@@ -1,6 +1,6 @@
 "use client";
 
-import { gotyAudienceLabels, type GotyAudience } from "@clube-do-jogo/domain";
+import { gotyAudienceLabels, gotyCopy, type GotyAudience } from "@clube-do-jogo/domain";
 import { Segmented } from "@/components/ui/segmented";
 
 export function GotyAudienceFilter({
@@ -15,7 +15,7 @@ export function GotyAudienceFilter({
   if (audiences.length < 2) return null;
   return (
     <Segmented
-      label="De quem são os palpites e as escolhas"
+      label={gotyCopy.audienceLabel}
       value={value}
       onChange={onChange}
       className="flex w-full sm:w-80"

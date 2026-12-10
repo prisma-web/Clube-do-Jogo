@@ -1104,7 +1104,7 @@ export function resolveRetrospectiveComparison(
   if (!personal) return NO_RETROSPECTIVE_COMPARISON;
   const target = parseRetrospectiveCompareParam(param, personal.profile.id);
   if (target.kind === 'club') return { kind: 'club', club: computeRetrospectiveClubComparison(data, personal) };
-  const member = target.kind === 'member' ? data.personalByUserId[target.memberId] : undefined;
+  const member = target.kind === 'member' && Object.hasOwn(data.personalByUserId, target.memberId) ? data.personalByUserId[target.memberId] : undefined;
   if (member) return { kind: 'member', member, result: computeRetrospectiveMemberComparison(personal, member) };
   return NO_RETROSPECTIVE_COMPARISON;
 }

@@ -73,3 +73,21 @@ export function dateShortcuts(today: ISODate, min?: ISODate, max?: ISODate): Arr
   else if (min && min >= today) days.push(['Amanhã', addDays(today, 1)]);
   return days.filter(([, day]) => (!min || day >= min) && (!max || day <= max));
 }
+
+export function parseClockText(text: string): number | null {
+  const clean = text.trim().toLowerCase().replace(/\s+/g, '');
+  if (!clean) return null;
+  let hours: number;
+  let minutes: number;
+  const separated = /^(\d{1,2})(?:[:h.](\d{1,2})?)?(?:min)?$/.exec(clean);
+  if (/^\d{3,4}$/.test(clean)) {
+    hours = Number(clean.slice(0, -2));
+    minutes = Number(clean.slice(-2));
+  } else if (separated) {
+    hours = Number(separated[1]);
+    minutes = Number(separated[2] || 0);
+  } else return null;
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
+export const formatClockMinutes = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;

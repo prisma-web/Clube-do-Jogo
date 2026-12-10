@@ -9,6 +9,7 @@ import {
   type RetrospectivePassportModel,
   type RetrospectivePassportSubject,
   buildRetrospectivePassportModel,
+  retrospectiveCopy,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/components/app-provider';
 import { Avatar } from '@/components/ui/avatar';
@@ -229,7 +230,7 @@ async function copySummary(text: string, notify: (message: string) => void) {
     await navigator.clipboard.writeText(text);
     notify('Resumo copiado');
   } catch {
-    notify('Não foi possível compartilhar o cartão.');
+    notify(retrospectiveCopy.passportShareFailed);
   }
 }
 
@@ -304,22 +305,22 @@ export function RetrospectivePassport({ data, personal, scale, onSelectMember }:
       <div className="space-y-4">
         <section className="card space-y-4 p-4 sm:p-5">
           <Segmented
-            label="Cartão de"
+            label={retrospectiveCopy.passportOf}
             className="flex w-full"
             value={activeSubject}
             onChange={setSubject}
-            options={[...(personal ? [{ value: 'member' as const, label: 'Membro' }] : []), { value: 'club' as const, label: 'Clube' }]}
+            options={[...(personal ? [{ value: 'member' as const, label: retrospectiveCopy.passportMember }] : []), { value: 'club' as const, label: retrospectiveCopy.club }]}
           />
-          {activeSubject === 'member' && personal && <MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label="Cartão de" />}
+          {activeSubject === 'member' && personal && <MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label={retrospectiveCopy.passportOf} />}
           <div className="flex min-h-11 items-center justify-between gap-3 text-body text-label">
-            Mostrar nota média
-            <Switch checked={showRating} onCheckedChange={setShowRating} label="Mostrar nota média" />
+            {retrospectiveCopy.passportShowRating}
+            <Switch checked={showRating} onCheckedChange={setShowRating} label={retrospectiveCopy.passportShowRating} />
           </div>
-          <p className="text-footnote text-label-2">Anotações do diário nunca entram no cartão.</p>
+          <p className="text-footnote text-label-2">{retrospectiveCopy.passportPrivacy}</p>
         </section>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
           <Button onClick={() => void download()} disabled={busy !== null || !model.covers.length} loading={busy === 'download'}><Download aria-hidden />Baixar imagem</Button>
-          <Button variant="gray" onClick={() => void share()} disabled={busy !== null} loading={busy === 'share'}><Share2 aria-hidden />Compartilhar</Button>
+          <Button variant="gray" onClick={() => void share()} disabled={busy !== null} loading={busy === 'share'}><Share2 aria-hidden />{retrospectiveCopy.passportShare}</Button>
         </div>
       </div>
     </div>

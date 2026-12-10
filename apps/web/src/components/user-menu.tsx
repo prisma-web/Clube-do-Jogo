@@ -1,11 +1,10 @@
 "use client";
 
 import { Globe, LogOut, Settings, UserRound } from "lucide-react";
-import { getRetrospectiveAvailability } from "@clube-do-jogo/domain";
+import { getRetrospectiveAvailability, retrospectiveHref } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
-import { retrospectiveHref } from "./retrospective/retrospective-banner";
 import { Avatar } from "./ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/menu";
 import { releaseBrowserPush } from "@/lib/push-client";

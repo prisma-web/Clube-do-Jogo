@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { dateTimeFieldLabels, formatClockMinutes, parseClockText } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
@@ -281,23 +282,8 @@ export function DatePicker({
   );
 }
 
-export function parseTime(text: string) {
-  const clean = text.trim().toLowerCase().replace(/\s+/g, "");
-  if (!clean) return null;
-  let hours: number;
-  let minutes: number;
-  const separated = /^(\d{1,2})(?:[:h.](\d{1,2})?)?(?:min)?$/.exec(clean);
-  const digits = /^\d{3,4}$/.test(clean);
-  if (digits) {
-    hours = Number(clean.slice(0, -2));
-    minutes = Number(clean.slice(-2));
-  } else if (separated) {
-    hours = Number(separated[1]);
-    minutes = Number(separated[2] || 0);
-  } else return null;
-  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
-}
-const formatTime = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+const parseTime = parseClockText;
+const formatTime = formatClockMinutes;
 
 export function DateTimeField({
   label,
@@ -344,11 +330,11 @@ export function DateTimeField({
     const input = timeRef.current;
     if (!input) return;
     let message = "";
-    if (time && minutes === null) message = "Use o formato 19:30.";
-    else if (day && !time) message = "Informe a hora.";
-    else if (!day && time) message = "Escolha a data.";
-    else if (!day && !time && required) message = "Escolha a data e a hora.";
-    else if (composed && min && composed < min) message = "Escolha um horário no futuro.";
+    if (time && minutes === null) message = dateTimeFieldLabels.timeFormat;
+    else if (day && !time) message = dateTimeFieldLabels.timeMissing;
+    else if (!day && time) message = dateTimeFieldLabels.dateMissing;
+    else if (!day && !time && required) message = dateTimeFieldLabels.bothMissing;
+    else if (composed && min && composed < min) message = dateTimeFieldLabels.future;
     input.setCustomValidity(message);
   }, [composed, day, min, minutes, required, time]);
 
@@ -384,7 +370,7 @@ export function DateTimeField({
         </Popover>
         <input
           ref={timeRef}
-          aria-label="Hora"
+          aria-label={dateTimeFieldLabels.time}
           inputMode="numeric"
           autoComplete="off"
           placeholder="--:--"
