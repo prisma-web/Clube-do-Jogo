@@ -6,6 +6,7 @@ import { getMobileSupabaseClient } from '@/platform';
 import { NotificationBridge } from '@/state/notification-bridge';
 import { dismissToast, toast } from '@/ui/overlayStore';
 import { AppProvider, useAppInternal } from './app-provider';
+import { NavPerf } from './nav-perf';
 
 const notify: ClientSession['notify'] = { show: (t) => void toast(t), dismiss: () => dismissToast() };
 
@@ -28,7 +29,9 @@ export function AppData({ children }: { children: ReactNode }) {
   return (
     <AppProvider>
       <ClientBridge>
-        <NotificationBridge>{children}</NotificationBridge>
+        <NotificationBridge>
+          <NavPerf>{children}</NavPerf>
+        </NotificationBridge>
       </ClientBridge>
     </AppProvider>
   );

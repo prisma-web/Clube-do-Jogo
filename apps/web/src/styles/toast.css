@@ -1,0 +1,50 @@
+[data-sonner-toaster].app-toaster[data-x-position][data-y-position] {
+  left: 0;
+  right: 0;
+  width: auto;
+  transform: none;
+  z-index: 400;
+  font-family: inherit;
+}
+[data-sonner-toaster].app-toaster.toast-top {
+  top: calc(env(safe-area-inset-top) + 0.5rem);
+}
+[data-sonner-toaster].app-toaster.toast-dock {
+  bottom: var(--kb-bottom, 0px);
+}
+html[data-kb-overlay] [data-sonner-toaster].app-toaster.toast-dock {
+  top: calc(var(--app-h) - var(--kb-bottom, 0px));
+  bottom: auto;
+}
+@media (min-width: 900px) {
+  [data-sonner-toaster].app-toaster.toast-dock[data-x-position][data-y-position] {
+    left: var(--sidebar-w);
+  }
+}
+[data-sonner-toaster].app-toaster [data-sonner-toast] {
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-inline: 1rem;
+  overflow-wrap: normal;
+  pointer-events: none;
+}
+.app-toaster .ui-toast {
+  pointer-events: auto;
+}
+.app-toaster :is([data-removed="true"], [data-visible="false"]) .ui-toast {
+  pointer-events: none;
+}
+[data-sonner-toaster].app-toaster [data-sonner-toast]:focus-visible {
+  box-shadow: none;
+}
+.app-toaster [data-sonner-toast]:focus-visible > .ui-toast {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:root[data-reduce-motion="true"] .app-toaster [data-sonner-toast] {
+  transition: opacity 200ms !important;
+  animation: none !important;
+}

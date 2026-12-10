@@ -23,3 +23,4 @@ export * from './catalog-requests';
 export * from './explore';
 export * from './goty';
 export * from './retrospective';
+export * from './query-cache';

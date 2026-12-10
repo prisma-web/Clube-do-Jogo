@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  createLatestSave,
   DEFAULT_ACCOUNT_PREFERENCES,
   fetchAccountPreferences,
   fetchBlockedPeople,
@@ -12,7 +13,7 @@ import {
   type AccountPreferencesChange,
   type BlockedPerson,
 } from '@clube-do-jogo/data';
-import { ACCOUNT_MESSAGES, diaryErrorMessage, unblockedMessage, type RatingScale, type UserPlatform } from '@clube-do-jogo/domain';
+import { ACCOUNT_MESSAGES, consoleLabels, diaryErrorMessage, orderUserPlatforms, unblockedMessage, withoutUserPlatform, withUserPlatform, type RatingScale, type UserPlatform } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useFollowRequests } from './notifications';
 import { account, useClientSession } from './session';
@@ -119,10 +120,7 @@ export function useTogglePlatform() {
     return async (item: { id: number; name: string; abbreviation: string | null }, owned: boolean) => {
       const row: UserPlatform = { igdb_platform_id: item.id, name: item.name, abbreviation: item.abbreviation };
       const apply = (add: boolean) =>
-        queryClient.setQueryData<UserPlatform[]>(key, (current) => {
-          const rest = (current ?? []).filter((entry) => entry.igdb_platform_id !== item.id);
-          return add ? [...rest, row].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : rest;
-        });
+        queryClient.setQueryData<UserPlatform[]>(key, (current) => (add ? withUserPlatform(current ?? [], row) : withoutUserPlatform(current ?? [], item.id)));
       apply(!owned);
       try {
         if (owned) await session.dataClient.removeUserPlatform({ userId: session.userId!, isDemo: session.isDemo, igdbPlatformId: item.id });
@@ -131,6 +129,25 @@ export function useTogglePlatform() {
         apply(owned);
         session.notify.show({ message: diaryErrorMessage(error, ACCOUNT_MESSAGES.consoleSaveFailed), tone: 'error' });
       }
+    };
+  }, [queryClient, session]);
+}
+
+const platformOrderSaves = createLatestSave();
+
+export function useReorderPlatforms() {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const key = keys.platforms(session);
+    return async (order: readonly number[]) => {
+      queryClient.setQueryData<UserPlatform[]>(key, (current) => orderUserPlatforms(current ?? [], order));
+      const outcome = await platformOrderSaves(key.join('|'), () =>
+        session.dataClient.reorderUserPlatforms({ userId: session.userId!, isDemo: session.isDemo, order }),
+      );
+      if (outcome.status !== 'failed') return;
+      void queryClient.invalidateQueries({ queryKey: key });
+      session.notify.show({ message: diaryErrorMessage(outcome.error, consoleLabels.reorderFailed), tone: 'error' });
     };
   }, [queryClient, session]);
 }

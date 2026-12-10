@@ -83,8 +83,8 @@
 }
 @keyframes profile-bar { from { opacity: 0; } }
 
-.media-stage { background: rgb(0 0 0 / 0.92); }
-.media-control {
+.media-control,
+.media-viewer .yarl__button {
   color: rgb(255 255 255 / 0.92);
   background: rgb(60 60 67 / 0.6);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -92,9 +92,31 @@
 }
 .media-thumb-active { box-shadow: 0 0 0 2px rgb(255 255 255 / 0.92); }
 
-.hover-only-grid { display: none; }
-@media (hover: hover) {
-  .hover-only-grid { display: grid; }
+.media-viewer {
+  --yarl__color_backdrop: rgb(0 0 0 / 0.92);
+  --yarl__portal_zindex: 0;
+  --yarl__button_filter: none;
+  --yarl__toolbar_padding: max(0.75rem, env(safe-area-inset-top)) 0.75rem 0;
+  --yarl__navigation_button_padding: 0;
+}
+.media-viewer .yarl__button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-start: 0.5rem;
+  padding: 0;
+  border-radius: 9999px;
+  transition: transform 150ms, opacity 150ms;
+}
+.media-viewer .yarl__button:active { transform: scale(0.9); }
+.media-viewer .yarl__button:disabled { opacity: 0; }
+.media-viewer .yarl__navigation_prev { left: 0.75rem; }
+.media-viewer .yarl__navigation_next { right: 0.75rem; }
+@media (hover: none) {
+  .media-viewer .yarl__navigation_prev,
+  .media-viewer .yarl__navigation_next,
+  .media-viewer .yarl__toolbar .yarl__button:not([aria-label="Fechar galeria"]) { display: none; }
 }
 
 body,

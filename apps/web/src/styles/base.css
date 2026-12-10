@@ -201,12 +201,6 @@
 @keyframes ui-alert-in {
   from { opacity: 0; transform: scale(1.05); }
 }
-@keyframes ui-toast-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.96); }
-}
-@keyframes ui-toast-out {
-  to { opacity: 0; transform: translateY(8px) scale(0.96); }
-}
 @keyframes ui-push-in {
   from { transform: translateX(100%); }
 }
@@ -285,12 +279,6 @@
 .ui-alert[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;
 }
-.ui-toast[data-state="open"] {
-  animation: ui-toast-in 300ms var(--ease-out-expo);
-}
-.ui-toast[data-state="closed"] {
-  animation: ui-toast-out 180ms var(--ease-out-soft) forwards;
-}
 @keyframes ui-tab-pop {
   40% { transform: scale(0.86); }
 }
@@ -307,14 +295,12 @@
 @media (prefers-reduced-motion: reduce) {
   .ui-pop[data-state="open"],
   .ui-sheet[data-state="open"],
-  .ui-alert[data-state="open"],
-  .ui-toast[data-state="open"] {
+  .ui-alert[data-state="open"] {
     animation: ui-fade-in 200ms ease-out;
   }
   .ui-pop[data-state="closed"],
   .ui-sheet[data-state="closed"],
-  .ui-alert[data-state="closed"],
-  .ui-toast[data-state="closed"] {
+  .ui-alert[data-state="closed"] {
     animation: ui-fade-out 150ms ease-out forwards;
   }
   .ui-push {
@@ -324,14 +310,14 @@
     animation: none;
   }
 }
-:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="open"],
+:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert)[data-state="open"],
 :root[data-reduce-motion="true"] .ui-push {
   animation: ui-fade-in 200ms ease-out;
 }
 :root[data-reduce-motion="true"] .ui-tab-pop {
   animation: none;
 }
-:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert, .ui-toast)[data-state="closed"] {
+:root[data-reduce-motion="true"] :is(.ui-pop, .ui-sheet, .ui-alert)[data-state="closed"] {
   animation: ui-fade-out 150ms ease-out forwards;
 }
 

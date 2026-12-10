@@ -8,7 +8,7 @@ import {
   demoProgress,
   demoRanking,
 } from '@clube-do-jogo/domain/demo';
-import { applyMyVote, byChoice, compareRankingItems, trendingFromCatalog, withoutThinSections } from '@clube-do-jogo/domain';
+import { applyMyVote, byChoice, compareRankingItems, orderUserPlatforms, trendingFromCatalog, withoutThinSections, withUserPlatform } from '@clube-do-jogo/domain';
 import type {
   AppRole,
   ClubCycle,
@@ -178,11 +178,11 @@ export class DemoStore {
 
   setUserPlatform(userId: string, platform: UserPlatformInput) {
     const current = this.readUserPlatforms(userId);
-    const next = [
-      ...current.filter(item => item.igdb_platform_id !== platform.igdb_platform_id),
-      { ...platform, user_id: userId },
-    ].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR'));
-    this.platformOverrides.set(userId, next);
+    this.platformOverrides.set(userId, withUserPlatform(current, { ...platform, user_id: userId }));
+  }
+
+  reorderUserPlatforms(userId: string, order: readonly number[]) {
+    this.platformOverrides.set(userId, orderUserPlatforms(this.readUserPlatforms(userId), order));
   }
 
   removeUserPlatform(userId: string, igdbPlatformId: number) {

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
-import { audienceCode, genreLabels, libraryEntries, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
+import { audienceCode, genreLabels, libraryEntries, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { keys } from './keys';
 import { account, reader, useClientSession } from './session';
@@ -19,13 +19,43 @@ export function useShelves(enabled = true) {
   });
 }
 
-export function useFavoriteGames() {
+export function useFavoriteGames(enabled = true) {
   const session = useClientSession();
   return useQuery<FavoriteEntry[], Error>({
     queryKey: keys.favorites(session),
-    enabled: session.ready && (!!session.userId || session.isDemo),
+    enabled: enabled && session.ready && (!!session.userId || session.isDemo),
     queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchFavorites(account(session), session.userId!)),
   });
+}
+
+export interface GameMarks {
+  status: ReadonlyMap<string, GameStatus>;
+  favorites: ReadonlySet<string>;
+}
+
+const statusMaps = new WeakMap<readonly ShelfEntry[], ReadonlyMap<string, GameStatus>>();
+const favoriteSets = new WeakMap<readonly FavoriteEntry[], ReadonlySet<string>>();
+const noStatus: ReadonlyMap<string, GameStatus> = new Map();
+const noFavorites: ReadonlySet<string> = new Set();
+
+function statusMap(entries: readonly ShelfEntry[] | undefined) {
+  if (!entries) return noStatus;
+  let map = statusMaps.get(entries);
+  if (!map) statusMaps.set(entries, (map = new Map(entries.map((entry) => [entry.game.id, entry.status]))));
+  return map;
+}
+
+function favoriteSet(entries: readonly FavoriteEntry[] | undefined) {
+  if (!entries) return noFavorites;
+  let set = favoriteSets.get(entries);
+  if (!set) favoriteSets.set(entries, (set = new Set(entries.map((entry) => entry.game.id))));
+  return set;
+}
+
+export function useGameMarks(enabled = true): GameMarks {
+  const shelves = useShelves(enabled);
+  const favorites = useFavoriteGames(enabled);
+  return useMemo(() => ({ status: statusMap(shelves.data), favorites: favoriteSet(favorites.data) }), [shelves.data, favorites.data]);
 }
 
 export function useLibrary() {

@@ -23,8 +23,6 @@ async function warmUp() {
     `/jogos/${game}/anotacoes`,
     "/inicio",
     "/biblioteca",
-    "/biblioteca/jogos",
-    "/biblioteca/diario",
     "/atividade",
     "/perfil",
     `/perfil/${id}`,

@@ -1,13 +1,14 @@
 import { createElement, useRef } from 'react';
-import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
 import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
 import { withUniwind } from 'uniwind';
 import { useColor, useTint } from '@/theme';
 import { fontFamily, useThemeTokens } from '@/theme/surfaces';
+import { haptic } from './haptics';
 import { iconNamed, type IconName } from './icons.gen';
 import { openMenu, type MenuItems } from './overlayStore';
 
+export { haptic };
 export type { IconName };
 
 export const MAX_FONT_SCALE = 1.3;
@@ -16,12 +17,23 @@ export interface TextProps extends RNTextProps {
   className?: string;
   color?: string;
   display?: boolean;
+  heading?: 'heading' | 'subheading';
 }
 
 const CAPS = /(^|\s)(uppercase|tracking-)/;
 
 export function Text(props: TextProps) {
+  if (props.heading) return <HeadingText {...props} />;
   return CAPS.test(props.className ?? '') ? <CapsText {...props} /> : <PlainText {...props} />;
+}
+
+function HeadingText({ heading, style, display, ...props }: TextProps) {
+  const tokens = useThemeTokens();
+  const level = heading ?? 'heading';
+  const family = fontFamily(tokens(`${level}-font`));
+  const weight = tokens(`${level}-weight`) as TextStyle['fontWeight'] | undefined;
+  const themed = family || weight ? { ...(family ? { fontFamily: family } : null), ...(weight ? { fontWeight: weight } : null) } : null;
+  return <PlainText {...props} display={display ?? !family} accessibilityRole={props.accessibilityRole ?? 'header'} style={themed ? [themed, style] : style} />;
 }
 
 function PlainText({ className = '', style, color, display, ...props }: TextProps) {
@@ -45,14 +57,6 @@ export function Icon({ name, size = 20, color = 'label', strokeWidth = 2, fill }
   const tint = useTint(color);
   return createElement(iconNamed(name), { size, color: tint, strokeWidth, fill: fill ? tint : 'none' });
 }
-
-export const haptic = {
-  tick: () => void Haptics.selectionAsync(),
-  light: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
-  lift: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
-  done: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-  warn: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-};
 
 const StyledTouchable = withUniwind(Touchable);
 

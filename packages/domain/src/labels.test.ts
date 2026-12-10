@@ -20,6 +20,7 @@ import {
   catalogRequestMessage,
   catalogStateMessage,
   tabMenuLabels,
+  libraryLabels,
   tabMenuUnreadLabel,
   listSortLabels,
   listLabels,
@@ -90,6 +91,7 @@ import {
   searchKindLabels,
   notesJournalLabels,
   notesSyncLabels,
+  sortLabels,
   trailerLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
@@ -614,4 +616,20 @@ test('pins the club picture copy', () => {
   );
   assert.equal(clubPictureLabels.photoOf('Clube Neon'), 'Foto de Clube Neon');
   assert.equal(clubPictureLabels.automaticArt('Aurora'), 'Automática usa a arte sorteada para este clube (Aurora), a mesma para todos.');
+});
+
+test('library tabs and their add actions', () => {
+  assert.deepEqual(libraryLabels.tab, { jogos: 'Jogos', diario: 'Diário', listas: 'Listas' });
+  assert.deepEqual(libraryLabels.add, { jogos: 'Adicionar jogo', diario: 'Registrar um jogo', listas: 'Criar lista' });
+  assert.equal(libraryLabels.status, 'Situação');
+});
+
+test('pins the words of drag-and-drop sorting', () => {
+  assert.equal(sortLabels.hint, 'Arraste ou use ↑ ↓ para mover');
+  assert.equal(sortLabels.handle, 'alça de arrastar');
+  assert.equal(sortLabels.picked('Hades', 2, 5), 'Hades pego na posição 2 de 5.');
+  assert.equal(sortLabels.over('Hades', 3, 5), 'Hades na posição 3 de 5.');
+  assert.equal(sortLabels.dropped('Hades', 3, 5), 'Hades solto na posição 3 de 5.');
+  assert.equal(sortLabels.moved('Hades', 1, 5), 'Hades movido para a posição 1 de 5.');
+  assert.equal(sortLabels.cancelled('Hades'), 'Movimento cancelado. Hades voltou ao lugar.');
 });

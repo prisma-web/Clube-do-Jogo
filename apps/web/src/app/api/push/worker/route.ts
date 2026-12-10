@@ -1,5 +1,5 @@
 import { untypedClient } from "@clube-do-jogo/data";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
   isNativePushConfigured,
@@ -12,34 +12,15 @@ import {
   enqueueNativePushNotification,
   runNativePushWorker,
 } from "@/lib/push-native";
-import { serverSecret } from "@/lib/server-secret";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runClubNotificationWorker } from "./club-notifications";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-function matches(provided: string, secret: string | null | undefined) {
-  if (!secret) return false;
-  const given = Buffer.from(provided);
-  const expected = Buffer.from(secret);
-  return (
-    given.length === expected.length &&
-    timingSafeEqual(Uint8Array.from(given), Uint8Array.from(expected))
-  );
-}
-
-async function authorized(request: Request) {
-  const provided = /^Bearer (.+)$/.exec(request.headers.get("authorization") || "")?.[1];
-  if (!provided) return false;
-  return (
-    matches(provided, process.env.CRON_SECRET) ||
-    matches(provided, await serverSecret("cron_secret"))
-  );
-}
-
 async function work(request: Request) {
-  if (!(await authorized(request)))
+  if (!(await cronAuthorized(request)))
     return NextResponse.json({ error: "Nao autorizado." }, { status: 401 });
   const admin = createAdminClient();
   if (!admin)

@@ -220,7 +220,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `LikeButton`, `LikeHeart`, `useLikeBurst`, `heartColor` (`ui/like.tsx`) | todo ♥ que liga e desliga (curtir, favoritar). Ligar dá a recompensa: o coração cresce até o tamanho final, com um anel e seis faíscas que se espalham e somem (só transform/opacity, sem mexer no layout) e `navigator.vibrate(10)`. Desligar é discreto. Reduzido: só a cor. Um ♥ que chega já ligado (dados carregando, desfazer) não comemora. |
 | `RowNumber`, `Stepper`, `TextArea` | formulário: `RowNumber` é o número à direita de um `ListRow`; `Stepper` − / + com `min`, `max`; `TextArea` com `label`, `hint`, `error`. |
 | `Notice` | aviso em linha: `tone`, `title` e `action` opcionais; o ícone leva a cor, o texto fica em rótulo (AA). Erros de formulário ficam aqui, não em toast. |
-| `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). |
+| `Chip`, `ChipRow` | filtro ou etiqueta em cápsula (`selected`, `onClick`); `ChipRow` rola na horizontal sem quebrar (é um `HorizontalScroller`). Chips filtram dentro de uma vista; trocar de vista é `TabBar`. |
 | `HorizontalScroller` (`ui/horizontal-scroller.tsx`) | toda fila que rola na horizontal: `label` (vira região focável), `scrollerClassName` (gap, padding, snap), `arrowSize` sm · md, `fade`, `step`, `previousLabel`/`nextLabel`; `useFinePointer()` e `FINE_POINTER_QUERY`. Ver Rolagem horizontal. |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuLabel`, `MenuSeparator` | menu pull-down de vidro, itens de 44 pt. `MenuItem`: `icon`, `destructive`, `onSelect` ou `href` (link). |
 | `SearchField` | campo de busca com lupa e limpar; `value`, `onValueChange`, `label`; anel de foco por dentro, como o `TextField`. |
@@ -241,11 +241,12 @@ pelo `useModalCloseFallback` do shell, que aciona o botão "Fechar…" deles (ex
 completas em "Shell e navegação › Voltar fecha a camada do topo".
 
 `ImageViewer` (`components/image-viewer.tsx`; `ImageGalleryDialog` em `game-gallery.tsx` é o mesmo): a
-imagem em tela cheia de galeria, personagens e anotações. Abre do miniatura tocado e volta para ele; deslizar
-troca de imagem (com resistência nas pontas); pinça, toque duplo, roda/pinça do trackpad e clique duplo
-ampliam onde se aponta e arrastar move a imagem ampliada; arrastar para baixo ou tocar fora fecha; tocar na
-imagem esconde os controles. Teclado: ← →, + − 0, Esc. Contador "3 / 8" e botão de fechar sempre presentes;
-setas só com hover, faixa de miniaturas a partir de 640 px. Movimento reduzido: só esmaece. Na ficha do jogo a
+imagem em tela cheia de galeria, personagens e anotações, sobre `yet-another-react-lightbox` (plugin Zoom)
+montado dentro de um `Dialog` Radix (empilha sobre folhas, prende o foco, devolve o foco a quem abriu).
+Abre esmaecendo; deslizar troca de imagem; pinça, toque duplo, roda do mouse e os botões de zoom (só com
+hover) ampliam e arrastar move a imagem ampliada; arrastar para baixo ou tocar fora fecha. Teclado: ← →,
++ −, Esc. Contador "3 / 8", legenda, ação da imagem e botão de fechar sempre presentes; setas só com hover,
+faixa de miniaturas a partir de 640 px. Movimento reduzido (sistema ou preferência do app): sem animação. Na ficha do jogo a
 capa nítida é o botão "Ampliar capa" (abre só ela); a Galeria mostra só capturas e some sem elas.
 
 ### Comportamento
@@ -371,9 +372,10 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   - **Clube** (`/c/[slug]`, sem clube `/clubes`): o grupo.
   - **Buscar** (`/jogos`): Jogos (padrão), Tudo, Listas, Pessoas (`?em=`). Sem texto, navega com filtros;
     digitando, filtra a mesma tela.
-  - **Biblioteca** (`/biblioteca`): o que é meu, privado. Em cima, Jogos, Diário (com os números do ano e a
-    retrospectiva), Listas e Anotações (`/biblioteca/<página>`); abaixo, Jogando, Quero jogar e últimos
-    registros. "Adicionar" registra um jogo ou cria uma lista.
+  - **Biblioteca** (`/biblioteca`): o que é meu, privado. Abas Jogos (padrão), Diário (com os números do ano e a
+    retrospectiva) e Listas (`?aba=`); em Jogos, a situação (Todos, os seis status, Favoritos) em chips, busca e
+    Filtros. O "+" da barra superior faz o que a aba pede: adicionar jogo, registrar um jogo, criar lista.
+    `/biblioteca/<página>` redireciona para a aba (`libraryHrefForPath`).
 - **Celular (< 900 px):** nas telas principais, barra superior com o título, o sino (badge; `/atividade`,
   Notificações) e a foto (`/conta`, Ajustes); na página do clube, também a engrenagem "Ajustes do clube". Tab bar
   flutuante de vidro com os quatro lugares. Na aba Clube o título é um `TitleMenu` que abre a sheet de clubes

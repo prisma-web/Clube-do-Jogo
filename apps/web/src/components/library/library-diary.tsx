@@ -6,14 +6,13 @@ import { getRetrospectiveAvailability, profileDiaryNumbers, retrospectiveHref } 
 import { useClub } from "@/components/club-provider";
 import { DiaryMonths } from "@/components/diary/parts";
 import { useDiaryLogs, useProfileStats } from "@/components/diary/profile-diary-sections";
-import { personal, useDiary } from "@/components/diary/scope";
+import { useDiary } from "@/components/diary/scope";
 import { openRegistroSheet } from "@/components/registros/registro-store";
 import { useGameActions } from "@/components/registros/use-game-actions";
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Counts } from "@/components/ui/counts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
-import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -68,7 +67,7 @@ function YearSummary() {
   );
 }
 
-export const LibraryDiary = personal(function LibraryDiary() {
+export function LibraryDiary() {
   const { supabase, userId } = useDiary();
   const { show } = useToast();
   const diary = useDiaryLogs(userId);
@@ -92,16 +91,7 @@ export const LibraryDiary = personal(function LibraryDiary() {
   }
 
   return (
-    <Page width="md">
-      <PageHeader
-        title="Diário"
-        back="/biblioteca"
-        trailing={
-          <IconButton label="Registrar um jogo" variant="tinted" onClick={() => openRegistroSheet({ kind: "pick" })}>
-            <Plus />
-          </IconButton>
-        }
-      />
+    <div className="max-w-2xl space-y-6">
       <YearSummary />
       <QueryState
         query={diary}
@@ -132,6 +122,6 @@ export const LibraryDiary = personal(function LibraryDiary() {
           </div>
         )}
       </QueryState>
-    </Page>
+    </div>
   );
-});
+}

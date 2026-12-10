@@ -17,7 +17,7 @@ export function MeetingConversationPage({ club, meetingId }: { club: ClubMembers
       emptyMessage={meetingConversationLabels.empty}
       placeholder={meetingConversationLabels.placeholder}
       header={(menu) => (
-        <View className="bg-bg">
+        <View>
           <TopBar
             title={meeting?.label ?? MEETING_TABS[0].label}
             back={`/c/${club.slug}/encontros`}

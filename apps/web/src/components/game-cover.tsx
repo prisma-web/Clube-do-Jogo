@@ -6,7 +6,7 @@ import {
   editionCoverUrls,
   parseLocalCover,
   shouldContain,
-} from "@/lib/catalog-cover";
+} from "@clube-do-jogo/domain";
 import { markImageArrival, settleImageArrival } from "@/lib/image-arrival";
 import { GameCoverPack } from "./game-cover-pack";
 

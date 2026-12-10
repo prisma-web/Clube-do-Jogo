@@ -1,5 +1,5 @@
 import type { ClubMembership } from '@clube-do-jogo/data';
-import { clubHomeHref, clubTabHref, type AppSection } from '@clube-do-jogo/domain';
+import { clubHomeHref, clubTabHref, libraryHref, type AppSection } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import type { QuickItem, QuickMenu } from '@/ui/hold-press';
 
@@ -50,9 +50,9 @@ export function tabMenus({ clubs, current, unread, onLog }: { clubs: ClubMembers
       title: 'Biblioteca',
       items: [
         { key: 'log', label: 'Registrar um jogo', short: 'Registrar', icon: 'notebook-pen' },
-        { key: '/biblioteca/jogos', label: 'Jogos', icon: 'shapes' },
-        { key: '/biblioteca/diario', label: 'Diário', icon: 'book-open' },
-        { key: '/biblioteca/listas', label: 'Listas', icon: 'list-ordered' },
+        { key: libraryHref('jogos'), label: 'Jogos', icon: 'shapes' },
+        { key: libraryHref('diario'), label: 'Diário', icon: 'book-open' },
+        { key: libraryHref('listas'), label: 'Listas', icon: 'list-ordered' },
       ],
       onPick: (key) => (key === 'log' ? onLog() : go(key)),
     }),

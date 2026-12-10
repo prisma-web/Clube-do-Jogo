@@ -17,6 +17,7 @@ import {
   voteSideEffects,
   rankingScore,
   shiftMonth,
+  sortUserPlatforms,
   transitionProgress,
   voteChoices,
   type MessageSpoiler,
@@ -84,6 +85,7 @@ import type {
   ProfileUpdateInput,
   UserPlatformInput,
   UserPlatformMutation,
+  UserPlatformOrder,
   UserPlatformRemoval,
 } from './profiles';
 
@@ -1138,11 +1140,12 @@ export class DataClient {
     if (isDemo) return this.demo.readUserPlatforms(userId);
     return withDataErrors('ler consoles', 'Não foi possível carregar seus consoles.', async () => {
       const { data, error } = await this.client('ler consoles').from('user_platforms')
-        .select('id, user_id, igdb_platform_id, name, abbreviation, logo_url')
-        .eq('user_id', userId)
-        .order('name');
+        .select('*')
+        .eq('user_id', userId);
       if (error) throw error;
-      return (data || []) as UserPlatform[];
+      return sortUserPlatforms((data || []).map(({ id, user_id, igdb_platform_id, name, abbreviation, logo_url, position }) => (
+        { id, user_id, igdb_platform_id, name, abbreviation, logo_url, position: position ?? null }
+      )));
     });
   }
 
@@ -1176,6 +1179,22 @@ export class DataClient {
         logo_url: platform.logo_url,
       });
       if (error && error.code !== '23505') throw error;
+    });
+  }
+
+  async reorderUserPlatforms(input: UserPlatformOrder): Promise<void> {
+    const order = input.order;
+    if (order.length > 100 || new Set(order).size !== order.length || order.some(id => !Number.isInteger(id) || id <= 0)) {
+      throw new DataError('ordenar consoles', 'A ordem dos consoles é inválida.');
+    }
+    if (input.isDemo) {
+      this.demo.reorderUserPlatforms(input.userId, order);
+      return;
+    }
+    await withDataErrors('ordenar consoles', 'Não foi possível salvar a ordem dos consoles.', async () => {
+      const client = await this.authenticatedClient('ordenar consoles', input.userId);
+      const { error } = await client.rpc('reorder_my_platforms', { platform_ids: [...order] });
+      if (error) throw error;
     });
   }
 

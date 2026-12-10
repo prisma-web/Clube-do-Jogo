@@ -47,20 +47,38 @@ export function sectionOf(pathname: string): AppSection | null {
   return null;
 }
 
-const DIARY_TAB_PAGES: Record<string, string> = {
-  jogos: '/biblioteca/jogos',
-  favoritos: '/biblioteca/jogos',
-  listas: '/biblioteca/listas',
+export const LIBRARY_PATH = '/biblioteca';
+export const LIBRARY_TABS = ['jogos', 'diario', 'listas'] as const;
+export type LibraryTab = (typeof LIBRARY_TABS)[number];
+
+export function libraryTabOf(value: unknown): LibraryTab {
+  return LIBRARY_TABS.find((tab) => tab === value) ?? 'jogos';
+}
+
+export function libraryHref(tab: LibraryTab = 'jogos', params: Record<string, string | string[] | undefined> = {}) {
+  const query = new URLSearchParams();
+  if (tab !== 'jogos') query.set('aba', tab);
+  for (const [key, value] of Object.entries(params)) if (key !== 'aba' && typeof value === 'string') query.set(key, value);
+  return query.size ? `${LIBRARY_PATH}?${query}` : LIBRARY_PATH;
+}
+
+export function libraryHrefForPath(path: string, params: Record<string, string | string[] | undefined> = {}): string | null {
+  const page = path.match(/^\/biblioteca\/(jogos|diario|listas|anotacoes)\/?$/)?.[1];
+  return page ? libraryHref(libraryTabOf(page), params) : null;
+}
+
+const DIARY_TAB_PAGES: Record<string, LibraryTab> = {
+  jogos: 'jogos',
+  favoritos: 'jogos',
+  listas: 'listas',
 };
 
 export function libraryHrefForDiary(params: Record<string, string | string[] | undefined>) {
   const { aba, prateleira, ...rest } = params;
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(rest)) if (typeof value === 'string') query.set(key, value);
-  if (aba === 'favoritos') query.set('favoritos', '1');
-  if (aba === 'jogos' && typeof prateleira === 'string') query.set('status', prateleira);
-  const page = (typeof aba === 'string' && DIARY_TAB_PAGES[aba]) || '/biblioteca/diario';
-  return query.size ? `${page}?${query}` : page;
+  const query: Record<string, string | string[] | undefined> = { ...rest };
+  if (aba === 'favoritos') query.favoritos = '1';
+  if (aba === 'jogos' && typeof prateleira === 'string') query.status = prateleira;
+  return libraryHref((typeof aba === 'string' && DIARY_TAB_PAGES[aba]) || 'diario', query);
 }
 
 export function legacyCyclePath(slug: string, params: { get(name: string): string | null }) {

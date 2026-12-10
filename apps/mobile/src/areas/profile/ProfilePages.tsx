@@ -14,7 +14,7 @@ import { Avatar } from '@/ui/media';
 import { Screen } from '@/ui/screen';
 import { FollowButton } from '@/components/FollowButton';
 import { LogDetailSheet, useLogDetail } from './LogDetailSheet';
-import { ListGrid } from '@/components/ListCard';
+import { ListCardSkeleton, ListGrid } from '@/components/ListCard';
 import { DiaryMonths, profilePath, ReviewCards } from './parts';
 
 type Person = Pick<PublicProfile, 'id' | 'name'> & Partial<Pick<PublicProfile, 'can_view' | 'profile_locked' | 'profile_theme'>>;
@@ -114,15 +114,20 @@ export function ProfilePeopleScreen({ profileId, direction }: { profileId: strin
 
 function DiarySkeleton() {
   return (
-    <Card>
-      {[0, 1, 2, 3, 4, 5].map((index) => (
-        <View key={index} className={`min-h-[4.25rem] flex-row items-center gap-3 px-4 py-2 ${index ? 'border-t-hairline border-separator' : ''}`}>
-          <Skeleton className="h-10 w-9" />
-          <Skeleton className="aspect-[3/4] w-11 rounded-[8px]" />
-          <Skeleton className="h-4 w-1/2" />
-        </View>
-      ))}
-    </Card>
+    <View>
+      <View className="mb-1.5 ml-4 h-6 justify-center">
+        <Skeleton className="h-4 w-32" />
+      </View>
+      <Card>
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <View key={index} className={`min-h-[4.25rem] flex-row items-center gap-3 px-4 py-2 ${index ? 'border-t-hairline border-separator' : ''}`}>
+            <Skeleton className="h-10 w-9" />
+            <Skeleton className="aspect-[3/4] w-11 rounded-[8px]" />
+            <Skeleton className="h-4 w-1/2" />
+          </View>
+        ))}
+      </Card>
+    </View>
   );
 }
 
@@ -177,7 +182,13 @@ export function ProfileListsScreen({ profileId }: { profileId: string }) {
     <Page profileId={profileId} title={profileSectionTitles.lists} person={person.data}>
       <QueryState
         query={lists}
-        skeleton={<Skeleton className="h-40 w-full rounded-card" />}
+        skeleton={
+          <View className="gap-3">
+            <ListCardSkeleton />
+            <ListCardSkeleton />
+            <ListCardSkeleton />
+          </View>
+        }
         isEmpty={(all) => all.length === 0}
         empty={<EmptyState icon="list-plus" title={profileLabels.noLists} message={profileLabels.sharedListsOnly} />}
       >

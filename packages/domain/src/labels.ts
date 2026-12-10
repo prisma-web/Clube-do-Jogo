@@ -982,6 +982,16 @@ export const tabMenuLabels = {
   biblioteca: { title: 'Biblioteca', log: 'Registrar um jogo', logShort: 'Registrar', games: 'Jogos', diary: 'Diário', lists: 'Listas' },
 } as const;
 
+export const libraryLabels = {
+  title: tabMenuLabels.biblioteca.title,
+  tabs: 'Seções da biblioteca',
+  tab: { jogos: tabMenuLabels.biblioteca.games, diario: tabMenuLabels.biblioteca.diary, listas: tabMenuLabels.biblioteca.lists },
+  add: { jogos: 'Adicionar jogo', diario: tabMenuLabels.biblioteca.log, listas: listLabels.create },
+  status: 'Situação',
+  all: 'Todos',
+  favorites: 'Favoritos',
+} as const;
+
 export function tabMenuUnreadLabel(unread: number): string {
   return `${unread > 99 ? '99+' : unread} ${unread === 1 ? 'nova' : 'novas'}`;
 }
@@ -1042,6 +1052,16 @@ export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
 };
 
 export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;
+export const sortLabels = {
+  hint: 'Arraste ou use ↑ ↓ para mover',
+  handle: 'alça de arrastar',
+  instructions: 'Use as setas para cima e para baixo para mover. Ou pressione Espaço para pegar, as setas para levar e Espaço de novo para soltar; Esc cancela.',
+  picked: (name: string, position: number, total: number) => `${name} pego na posição ${position} de ${total}.`,
+  over: (name: string, position: number, total: number) => `${name} na posição ${position} de ${total}.`,
+  dropped: (name: string, position: number, total: number) => `${name} solto na posição ${position} de ${total}.`,
+  moved: (name: string, position: number, total: number) => `${name} movido para a posição ${position} de ${total}.`,
+  cancelled: (name: string) => `Movimento cancelado. ${name} voltou ao lugar.`,
+} as const;
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',

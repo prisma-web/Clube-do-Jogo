@@ -75,9 +75,8 @@ export function playedCycleRows(rows: ReadonlyArray<{ month: string; game_id: st
     : []);
 }
 
-export function sortMemberships(memberships: readonly ClubMembership[]): ClubMembership[] {
-  return [...memberships].sort((left, right) =>
-    right.joinedAt.localeCompare(left.joinedAt) || left.name.localeCompare(right.name, 'pt-BR') || left.id.localeCompare(right.id));
+export function sortClubsByName<T extends { id: string; name: string }>(clubs: readonly T[]): T[] {
+  return [...clubs].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR') || left.id.localeCompare(right.id));
 }
 
 export async function readClubMemberships(supabase: DataSupabaseClient | null, userId: string): Promise<ClubMembership[]> {
@@ -90,7 +89,7 @@ export async function readClubMemberships(supabase: DataSupabaseClient | null, u
       .eq('status', 'active')
       .is('clubs.archived_at', null);
     if (error) throw error;
-    return sortMemberships((data || []).map(membershipFromRow).filter((row): row is ClubMembership => Boolean(row)));
+    return sortClubsByName((data || []).map(membershipFromRow).filter((row): row is ClubMembership => Boolean(row)));
   });
 }
 
@@ -106,7 +105,7 @@ export function chooseActiveClub(memberships: readonly ClubMembership[], storedC
     const stored = memberships.find(club => club.id === storedClubId);
     if (stored) return stored;
   }
-  return sortMemberships(memberships)[0] || null;
+  return memberships.reduce<ClubMembership | null>((newest, club) => (!newest || club.joinedAt > newest.joinedAt ? club : newest), null);
 }
 
 export function findClubBySlug(memberships: readonly ClubMembership[], slug: string | null | undefined): ClubMembership | null {

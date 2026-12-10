@@ -1,5 +1,8 @@
-import { LibraryLists } from "@/components/library/library-lists";
+import { redirect } from "next/navigation";
+import { libraryHrefForPath } from "@/lib/sections";
 
-export default function LibraryListsPage() {
-  return <LibraryLists />;
+export default async function LegacyLibraryRoute({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(libraryHrefForPath("/biblioteca/listas", await searchParams) ?? "/biblioteca");
 }

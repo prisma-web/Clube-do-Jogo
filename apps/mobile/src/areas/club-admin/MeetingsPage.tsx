@@ -7,7 +7,7 @@ import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, QueryState, Skeleton } from '@/ui/feedback';
-import { ListSection } from '@/ui/list';
+import { Card, ListSection } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
 import { MeetingCreateSheet } from './meeting-sheets';
@@ -18,18 +18,23 @@ function MeetingsSkeleton() {
     <View className="gap-6">
       {[2, 1].map((rows, section) => (
         <View key={section}>
-          <Skeleton className="mb-2 ml-4 h-4 w-28" />
-          <View className="overflow-hidden rounded-card bg-surface-card">
+          <View className="mb-1.5 ml-4 h-6 justify-center">
+            <Skeleton className="h-4 w-28" />
+          </View>
+          <Card className="overflow-hidden">
             {Array.from({ length: rows }).map((_, index) => (
-              <View key={index} className="h-16 flex-row items-center gap-3 px-4">
-                <Skeleton className="size-12" />
-                <View className="flex-1 gap-2">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-2/3" />
+              <View key={index}>
+                {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
+                <View className="h-[92px] flex-row items-center gap-3 px-4">
+                  <Skeleton className="size-12" />
+                  <View className="flex-1 gap-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </View>
                 </View>
               </View>
             ))}
-          </View>
+          </Card>
         </View>
       ))}
     </View>
@@ -103,10 +108,10 @@ export function MeetingsPage({ club }: { club: ClubMembership }) {
                 </ListSection>
               ) : null}
               {!upcoming.length && !planning.length ? (
-                <View className="rounded-card bg-surface-card px-4 py-5">
+                <Card className="px-4 py-5">
                   <Text className="text-headline text-label">Nenhum encontro em aberto</Text>
                   <Text className="mt-1 text-subhead text-label-2">{manager ? 'Crie o próximo quando quiser.' : 'Que tal propor o próximo?'}</Text>
-                </View>
+                </Card>
               ) : null}
               {past.length > 0 ? (
                 <ListSection title="Anteriores">{past.map((meeting) => row(meeting, <MeetingStatusPill status={meeting.status} />))}</ListSection>

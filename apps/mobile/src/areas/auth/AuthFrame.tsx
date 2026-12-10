@@ -9,7 +9,7 @@ import logo from '../../../assets/brand/logo.png';
 export function AuthFrame({ title, subtitle, children, footer }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       <KeyboardAwareScrollView
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"

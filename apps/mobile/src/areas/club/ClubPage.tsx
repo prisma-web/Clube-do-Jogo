@@ -13,7 +13,7 @@ import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { TabScreen } from '@/ui/screen';
 import { VotingTab } from '../voting/VotingTab';
-import { ClubMark, ClubSwitcherSheet, ClubTitle } from './ClubSwitcher';
+import { ClubSwitcherSheet, ClubTitle } from './ClubSwitcher';
 import { ConversationCard } from './ConversationCard';
 import { MembersTab } from './MembersTab';
 import { NowTab } from './NowTab';
@@ -25,8 +25,7 @@ type Params = { aba?: string; mes?: string; [QUICK_VOTING_PARAM]?: string };
 
 function ClubSkeleton() {
   return (
-    <View accessibilityLabel="Abrindo clube" className="gap-6 px-4 pt-4">
-      <Skeleton className="h-9 w-2/3" />
+    <View accessibilityLabel="Abrindo clube" className="gap-6">
       <Skeleton className="h-64 w-full rounded-card" />
       <Skeleton className="h-11 w-full rounded-button" />
       <Skeleton className="h-40 w-full rounded-card" />
@@ -49,14 +48,19 @@ function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
   const missing = !club || (!!slug && club.slug !== slug);
   if (!ready || (error && missing)) {
     return (
-      <View className="flex-1 bg-bg" style={{ paddingTop: top }}>
-        {error ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
-      </View>
+      <TabScreen
+        label="Seções do clube"
+        value={FALLBACK}
+        onChange={() => undefined}
+        heading={<Skeleton className="h-7 w-1/2" />}
+        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], content: null }))}
+        loading={error ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
+      />
     );
   }
   if (missing) {
     return (
-      <View className="flex-1 justify-center bg-bg" style={{ paddingTop: top }}>
+      <View className="flex-1 justify-center" style={{ paddingTop: top }}>
         <EmptyState
           icon="users-round"
           title="Clube indisponível"
@@ -91,7 +95,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   };
 
   return (
-    <View className="flex-1 bg-bg">
+    <View className="flex-1">
       <TabScreen
         label="Seções do clube"
         memory={`club:${userId}:${club.id}`}
@@ -104,9 +108,6 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
                 <IconButton icon="chevron-left" label="Voltar" variant="plain" onPress={() => goBack('/clube')} />
               </View>
             ) : null}
-            <View className="mr-1">
-              <ClubMark club={club} size={32} />
-            </View>
             <View className="min-w-0 flex-1 flex-row">
               <ClubTitle name={club.name} onPress={() => setSwitcher(true)} />
             </View>

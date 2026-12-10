@@ -92,7 +92,7 @@ test('active club: remembered choice while still a member, otherwise the most re
   assert.equal(findClubBySlug([older, newer], 'someone-else'), null);
 });
 
-test('memberships are read for the account, active only, newest first', async () => {
+test('memberships are read for the account, active only, by name', async () => {
   const { sent, fetchImpl } = recorder([
     { role: 'member', joined_at: '2026-01-01T00:00:00.000Z', clubs: { id: 'a', name: 'Clube A', slug: 'clube-a', archived_at: null, club_settings: { art: 4, picture_updated_at: null } } },
     { role: 'owner', joined_at: '2026-03-01T00:00:00.000Z', clubs: { id: 'b', name: 'Clube B', slug: 'clube-b', archived_at: null, club_settings: [{ art: null, picture_updated_at: '2026-11-30T10:00:00.000Z' }] } },
@@ -101,8 +101,8 @@ test('memberships are read for the account, active only, newest first', async ()
   const supabase = createClient(API, 'anon-key', { global: { fetch: fetchImpl }, auth: { persistSession: false } });
   const clubs = await readClubMemberships(supabase, 'user-1');
   assert.deepEqual(clubs, [
-    { id: 'b', name: 'Clube B', slug: 'clube-b', role: 'owner', joinedAt: '2026-03-01T00:00:00.000Z', art: null, pictureVersion: '2026-11-30T10:00:00.000Z' },
     { id: 'a', name: 'Clube A', slug: 'clube-a', role: 'member', joinedAt: '2026-01-01T00:00:00.000Z', art: 4, pictureVersion: null },
+    { id: 'b', name: 'Clube B', slug: 'clube-b', role: 'owner', joinedAt: '2026-03-01T00:00:00.000Z', art: null, pictureVersion: '2026-11-30T10:00:00.000Z' },
   ]);
   assert.match(sent[0].url.searchParams.get('select') ?? '', /club_settings\(art, ?picture_updated_at\)/);
   const query = sent[0].url.searchParams;

@@ -92,18 +92,18 @@ export function Shelf({ label, gap = 12, children }: { label: string; gap?: numb
 
 export function SectionsSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <View accessibilityLabel="Carregando" className="gap-6">
+    <View accessibilityLabel="Carregando" className="gap-5">
       {Array.from({ length: count }, (_, section) => (
         <View key={section}>
           <View className="h-11 justify-center">
             <Skeleton className="h-6 w-36" />
           </View>
-          <View className="flex-row gap-3 overflow-hidden pt-1">
+          <View className="flex-row gap-3 overflow-hidden pb-1">
             {Array.from({ length: 4 }, (_, index) => (
-              <View key={index} className="w-[6.25rem]">
+              <View key={index} className="w-[6.25rem] pt-1">
                 <Skeleton className="aspect-[264/374] w-full" />
-                <Skeleton className="mt-2 h-4 w-4/5" />
-                <Skeleton className="mt-1 h-3.5 w-1/3" />
+                <Skeleton className="mt-2 h-8 w-4/5" />
+                <Skeleton className="mt-0.5 h-4 w-1/3" />
               </View>
             ))}
           </View>

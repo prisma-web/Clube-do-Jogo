@@ -43,9 +43,9 @@ for (const back of ['browser', 'app'] as const) {
 test('Voltar stays in the app when the first page of the visit redirected', async ({ page }) => {
   await page.goto('/conta');
   await expect(page.locator('html[data-scene="live"]')).toBeAttached({ timeout: 30_000 });
-  await page.evaluate(() => (window as unknown as { next: { router: { replace(href: string): void } } }).next.router.replace('/biblioteca/diario'));
-  await expect(page).toHaveURL(/\/biblioteca\/diario$/);
+  await page.evaluate(() => (window as unknown as { next: { router: { replace(href: string): void } } }).next.router.replace('/c/clube-do-jogo/jogo-do-mes?section=timeline'));
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo\/conversa$/);
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Voltar' }).first().click();
-  await expect(page).toHaveURL(/\/biblioteca$/);
+  await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
 });

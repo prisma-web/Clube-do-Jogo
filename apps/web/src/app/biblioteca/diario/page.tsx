@@ -1,5 +1,8 @@
-import { LibraryDiary } from "@/components/library/library-diary";
+import { redirect } from "next/navigation";
+import { libraryHrefForPath } from "@/lib/sections";
 
-export default function LibraryDiaryPage() {
-  return <LibraryDiary />;
+export default async function LegacyLibraryRoute({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(libraryHrefForPath("/biblioteca/diario", await searchParams) ?? "/biblioteca");
 }
