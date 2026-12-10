@@ -25,6 +25,7 @@
     "./catalog-taxonomy": "./src/catalog-taxonomy.ts",
     "./release-date": "./src/release-date.ts",
     "./stable-errors": "./src/stable-errors.ts",
-    "./labels": "./src/labels.ts"
+    "./labels": "./src/labels.ts",
+    "./theme-tokens": "./src/theme-tokens.ts"
   }
 }

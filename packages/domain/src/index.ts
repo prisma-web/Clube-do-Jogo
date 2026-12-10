@@ -32,6 +32,8 @@ export * from './badges-demo';
 export { DEFAULT_THEME, getSelectableThemes, isThemeId, legacyThemeAliases, resolveTheme, REWARD_THEME_IDS, themes, THEME_STORAGE_KEY } from './themes';
 export type { ThemeAvailability, ThemeDefinition, ThemeId, ThemeScheme } from './themes';
 export { themeShapes } from './theme-shapes';
+export { themeFontFamilies, themeTokenDefaults, themeTokens } from './theme-tokens';
+export type { ThemeColorToken, ThemeComponentToken, ThemeFontFamily, ThemeFontKey, ThemeFontRole, ThemePattern, ThemeRadius, ThemeScene, ThemeSection, ThemeSurfaceToken, ThemeTokenSet } from './theme-tokens';
 export type { ThemeControlText, ThemeCorners, ThemeDecor, ThemeDecorOutline, ThemeDecorRim, ThemeDecorShadows, ThemeFont, ThemeShape, ThemeTitleText } from './theme-shapes';
 export { isRewardEligibility, markRewardGrantSeen, nextUnseenRewardGrant, themeIdFromReward, unlockedThemeIds } from './rewards';
 export type { RewardEligibility } from './rewards';
