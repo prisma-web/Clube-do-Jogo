@@ -1,9 +1,11 @@
 import { View } from 'react-native';
 import { useClubPicture } from '@clube-do-jogo/client';
 import type { ClubMembership } from '@clube-do-jogo/data';
-import { clubHomeHref, clubRoleLabels, clubTabHref, isClubTab } from '@clube-do-jogo/domain';
+import { clubErrorMessage, clubRoleLabels, isClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
+import { CURRENT_CLUB_PATH } from '@/lib/nav-intent';
+import { toast } from '@/ui/overlayStore';
 import { Icon, Press, Text } from '@/ui/base';
 import { ListRow, ListSection } from '@/ui/list';
 import { ClubMark as KitClubMark } from '@/ui/club-mark';
@@ -25,10 +27,14 @@ export function ClubTitle({ name, onPress }: { name: string; onPress: () => void
 }
 
 export function ClubSwitcherSheet({ open, onClose, tab }: { open: boolean; onClose: () => void; tab?: string | null }) {
-  const { clubs, club } = useApp();
+  const { clubs, club, selectClub } = useApp();
   const pick = (target: ClubMembership) => {
     onClose();
-    go(isClubTab(tab) ? clubTabHref(target.slug, tab) : clubHomeHref(target.slug));
+    if (target.id === club?.id) return;
+    selectClub(target.id).then(
+      () => go(isClubTab(tab) && tab !== 'agora' ? `${CURRENT_CLUB_PATH}?aba=${tab}` : CURRENT_CLUB_PATH),
+      (error: unknown) => toast({ message: clubErrorMessage(error), tone: 'error' }),
+    );
   };
   const elsewhere = () => {
     onClose();

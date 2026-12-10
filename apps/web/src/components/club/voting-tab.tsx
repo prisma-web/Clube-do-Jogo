@@ -793,17 +793,13 @@ export function VotingTab() {
             <EmptyState
               compact
               icon={<Search />}
-              title={searchedQuery ? "Nenhum jogo encontrado" : "Busque pelo nome do jogo"}
-              message={
-                searchedQuery
-                  ? "O catálogo ainda não tem este jogo. Adicione-o só para o clube."
-                  : "Seu voto coloca o jogo na votação do clube."
-              }
+              title={searchedQuery ? votingTabLabels.searchNotFound : votingTabLabels.searchPrompt}
+              message={searchedQuery ? votingTabLabels.searchNotFoundMessage : votingTabLabels.searchPromptMessage}
             />
           )}
           {searchedQuery && !search?.error && !searching && !isDemo && club && (
             <div className="mt-4 text-center">
-              {results.length > 0 && <p className="mb-2 text-footnote text-label-2">Não achou o jogo?</p>}
+              {results.length > 0 && <p className="mb-2 text-footnote text-label-2">{votingTabLabels.notFoundQuestion}</p>}
               <Button
                 block
                 variant={results.length ? "gray" : "filled"}
@@ -811,7 +807,7 @@ export function VotingTab() {
                 onClick={() => setCustomSheetOpen(true)}
               >
                 <Plus aria-hidden className="size-4" />
-                Adicionar jogo personalizado ao {club.name}
+                {votingTabLabels.addCustomGame(club.name)}
               </Button>
             </div>
           )}

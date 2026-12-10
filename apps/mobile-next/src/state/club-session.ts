@@ -1,5 +1,5 @@
-import { monthKey } from '@clube-do-jogo/domain';
-import type { CycleState } from '@clube-do-jogo/data';
+import { CLUB_OPEN_FAILED, monthKey } from '@clube-do-jogo/domain';
+import type { ClubMembership, ClubRole, CycleState } from '@clube-do-jogo/data';
 
 const ACTIVE_CLUB_PREFIX = '@clube-do-jogo/active-club';
 const LEGACY_SELECTED_MONTH_KEY = '@clube-do-jogo/selected-month';
@@ -26,5 +26,47 @@ export function resolveCycleSelection(cycles: CycleState | null, requestedMonth:
     selectedMonth,
     activeMonth: cycles?.activeMonth || selectedMonth,
     months: months.length ? months : [selectedMonth],
+  };
+}
+
+export type ClubScopeTarget = { kind: 'root' } | { kind: 'scoped'; club: ClubMembership } | { kind: 'missing' };
+
+export function clubScopeTarget(root: { clubs: readonly ClubMembership[]; clubId: string | null }, slug: string): ClubScopeTarget {
+  const club = root.clubs.find((item) => item.slug === slug);
+  if (!club) return { kind: 'missing' };
+  return club.id === root.clubId ? { kind: 'root' } : { kind: 'scoped', club };
+}
+
+export interface ClubScopeLoad extends CycleSelection {
+  clubRole: ClubRole | null;
+  isAdmin: boolean;
+}
+
+interface ScopedFields extends CycleSelection {
+  ready: boolean;
+  error: string | null;
+  club: ClubMembership | null;
+  clubId: string | null;
+  clubRole: ClubRole | null;
+  isAdmin: boolean;
+  isHistorical: boolean;
+}
+
+export function scopedClubSession<T extends ScopedFields>(root: T, club: ClubMembership, load: { data?: ClubScopeLoad; failed: boolean; month: string | null }): T {
+  const loaded = load.data;
+  const cycles = loaded ?? resolveCycleSelection(null, null);
+  const selectedMonth = load.month && cycles.months.includes(load.month) ? load.month : cycles.selectedMonth;
+  return {
+    ...root,
+    ready: root.ready && (Boolean(loaded) || load.failed),
+    error: load.failed ? CLUB_OPEN_FAILED : null,
+    club,
+    clubId: club.id,
+    clubRole: loaded?.clubRole ?? null,
+    isAdmin: loaded?.isAdmin ?? false,
+    selectedMonth,
+    activeMonth: cycles.activeMonth,
+    months: cycles.months,
+    isHistorical: selectedMonth !== cycles.activeMonth,
   };
 }

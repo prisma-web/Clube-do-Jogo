@@ -53,13 +53,14 @@ interface SessionState {
   clubRole: ClubRole | null;
 }
 
-interface AppContextValue extends SessionState {
+export interface AppContextValue extends SessionState {
   club: ClubMembership | null;
   isHistorical: boolean;
   sessionEpoch: number;
   isSessionCurrent(epoch: number): boolean;
   queryClient: QueryClient;
   dataClient: DataClient;
+  dataClientFor(clubId: string | null): DataClient;
   setSelectedMonth(month: string): void;
   selectClub(clubId: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
@@ -478,6 +479,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     isSessionCurrent,
     queryClient,
     dataClient,
+    dataClientFor,
     isHistorical: state.selectedMonth !== state.activeMonth,
     setSelectedMonth,
     selectClub,
@@ -488,7 +490,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     refresh,
     recheckSession,
     showSavedProfile,
-  }), [dataClient, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, showSavedProfile, signIn, signOut, signUp, state]);
+  }), [dataClient, dataClientFor, enterDemo, isSessionCurrent, queryClient, recheckSession, refresh, selectClub, sessionEpoch, setSelectedMonth, showSavedProfile, signIn, signOut, signUp, state]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -497,7 +499,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   );
 }
 
-export function useApp(): Omit<AppContextValue, 'sessionEpoch' | 'queryClient' | 'dataClient' | 'isHistorical'> & { isHistorical: boolean } {
+export function AppValueProvider({ value, children }: { value: AppContextValue; children: React.ReactNode }): React.ReactElement {
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): Omit<AppContextValue, 'sessionEpoch' | 'queryClient' | 'dataClient' | 'dataClientFor' | 'isHistorical'> & { isHistorical: boolean } {
   const value = React.useContext(AppContext);
   if (!value) throw new Error('useApp precisa estar dentro de AppProvider.');
   return value;

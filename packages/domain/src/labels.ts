@@ -458,6 +458,8 @@ export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
   estante: 'Estante',
 };
 
+export const CLUB_OPEN_FAILED = 'Não foi possível abrir o clube.';
+
 export const followLabels: Readonly<Record<FollowState, string>> = {
   open: 'Seguir',
   locked: 'Pedir para seguir',
@@ -572,6 +574,12 @@ export const votingTabLabels = {
   voteRemoved: (title: string) => `Voto removido de ${title}`,
   gameAdded: (title: string) => `${title} entrou na votação`,
   votesUsed: (used: number, limit: number) => `${Math.min(used, limit)} de ${limit} votos`,
+  searchPrompt: 'Busque pelo nome do jogo',
+  searchPromptMessage: 'Seu voto coloca o jogo na votação do clube.',
+  searchNotFound: 'Nenhum jogo encontrado',
+  searchNotFoundMessage: 'O catálogo ainda não tem este jogo. Adicione-o só para o clube.',
+  notFoundQuestion: 'Não achou o jogo?',
+  addCustomGame: (club: string) => `Adicionar jogo personalizado ao ${club}`,
 } as const;
 
 export function pendingVotesLabel(count: number): string {
