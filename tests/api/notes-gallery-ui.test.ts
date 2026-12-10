@@ -5,7 +5,7 @@ import {
   noteImageCaption,
   noteImages,
   noteThumbRatio,
-} from '../../apps/web/src/components/notes/note-media';
+} from '@clube-do-jogo/domain';
 import { carriedSpeed, dismissFrame, isDoubleTap, swipeTarget, verticalRelease } from '../../apps/web/src/components/viewer-gestures';
 import { thumbnailFlight } from '../../apps/web/src/components/viewer-thumbnail';
 

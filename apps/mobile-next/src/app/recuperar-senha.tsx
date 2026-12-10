@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { RecoveryScreen } from '@/areas/auth/RecoveryScreen';
 
 export default function RecuperarSenhaRoute() {
-  return <Placeholder title="Recuperar senha" />;
+  return <RecoveryScreen />;
 }

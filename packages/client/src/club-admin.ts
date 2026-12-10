@@ -2,12 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   errorText,
   fetchMeeting,
-  fetchMeetings,
   listInvites,
   previewInvite,
   readBillingProducts,
   readClubAppearance,
-  readClubCards,
+  readClubMeetings,
   readClubModeration,
   readClubPlan,
   readClubPurchases,
@@ -25,7 +24,6 @@ import {
   withDetailRsvp,
   withOptionVote,
   withSummaryRsvp,
-  type ClubCardSummary,
   type ClubInviteListItem,
   type ClubInvitePreview,
   type ClubMeetingDetail,
@@ -41,15 +39,6 @@ import { keys } from './keys';
 import { account, useClientSession } from './session';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && !!session.userId && !session.isDemo;
-
-export function useClubCards(clubIds: readonly string[]) {
-  const session = useClientSession();
-  return useQuery<ClubCardSummary[], Error>({
-    queryKey: keys.clubCards(session, clubIds),
-    enabled: session.ready && clubIds.length > 0,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubCards(account(session))),
-  });
-}
 
 export function useClubAppearance(clubIds: readonly string[]) {
   const session = useClientSession();
@@ -150,7 +139,7 @@ export function useMeetings(clubId: string | null) {
   const query = useQuery<ClubMeetingSummary[], Error>({
     queryKey: key,
     enabled: session.ready && !!clubId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchMeetings(account(session), clubId!)),
+    queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     staleTime: 0,
   });
   const apply = (meetingId: string, status: RsvpStatus | null) =>

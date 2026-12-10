@@ -300,7 +300,7 @@ export function ClubsPage() {
   const { ready, error, refresh, selectClub, isDemo } = app;
   const clubs = isDemo ? [DEMO_CLUB] : app.clubs;
   const ids = clubs.map((club) => club.id);
-  const cards = useClubCards(ids);
+  const cards = useClubCards();
   const looks = useClubAppearance(isDemo ? [] : ids);
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const params = useLocalSearchParams<{ entrar?: string }>();
@@ -327,7 +327,7 @@ export function ClubsPage() {
         ) : clubs.length ? (
           <View className="gap-4">
             {clubs.map((club) => (
-              <ClubShowcaseCard key={club.id} club={club} look={looks.data?.[club.id]} summary={summaries.get(club.id) || (cards.data || cards.error ? null : undefined)} onOpen={() => void open(club)} />
+              <ClubShowcaseCard key={club.id} club={club} look={looks.data?.[club.id]} summary={summaries.get(club.id) || (cards.isLoading ? undefined : null)} onOpen={() => void open(club)} />
             ))}
           </View>
         ) : (

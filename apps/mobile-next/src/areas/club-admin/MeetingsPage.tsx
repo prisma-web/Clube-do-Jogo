@@ -47,7 +47,7 @@ function planningTrailing(meeting: ClubMeetingSummary) {
 export function MeetingsPage({ club }: { club: ClubMembership }) {
   const manager = canManageClub(club.role);
   const meetings = useMeetings(club.id);
-  const cards = useClubCards([club.id]);
+  const cards = useClubCards();
   const gameTitle = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game?.title;
   const [createOpen, setCreateOpen] = useState(false);
   const base = `/c/${club.slug}`;

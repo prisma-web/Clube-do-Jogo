@@ -16,8 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { fetchFollowedRegistros, type FollowedRegistro, queryKeys } from "@clube-do-jogo/data";
-import { GAME_STATUS_LABELS, gameDescriptionPreview, genreLabels, latestRegistro, platformLabel, registroLabels } from "@clube-do-jogo/domain";
-import { platformId } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameNeedsMedia, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
 import { fetchGame, fetchUserPlatforms } from "@/lib/data";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 import type { Game, UserPlatform } from "@/lib/types";
@@ -149,11 +148,7 @@ function GamePage() {
       !signedIn ||
       (clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
       !game ||
-      game.custom_club_id ||
-      ((game.screenshot_urls?.length || 0) >= 3 &&
-        game.genres?.length &&
-        game.platforms?.length &&
-        game.platform_ids?.length) ||
+      !gameNeedsMedia(game) ||
       mediaRequested.current.has(game.id)
     )
       return;
@@ -198,28 +193,12 @@ function GamePage() {
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
   const description = gameDescriptionPreview(game.description, 220);
-  const galleryImages = Array.from(
-    new Set((game.screenshot_urls || []).filter((url): url is string => Boolean(url) && url !== game.image_url)),
-  );
+  const galleryImages = gameGalleryImages(game);
   const ratingValue =
     game.average_rating === null || game.average_rating === undefined
       ? null
       : Math.max(0, Math.min(10, game.average_rating / 10));
-  const orderedPlatforms = Array.from(
-    (game.platforms || [])
-      .map((name, index) => ({
-        label: platformLabel(name),
-        owned: ownedPlatformIds.has(platformId(name) ?? game.platform_ids?.[index] ?? -1),
-        index,
-      }))
-      .reduce((byLabel, platform) => {
-        const seen = byLabel.get(platform.label);
-        if (!seen) byLabel.set(platform.label, platform);
-        else if (platform.owned) seen.owned = true;
-        return byLabel;
-      }, new Map<string, { label: string; owned: boolean; index: number }>())
-      .values(),
-  ).sort((first, second) => Number(second.owned) - Number(first.owned) || first.index - second.index);
+  const orderedPlatforms = orderedGamePlatforms(game, ownedPlatformIds);
   const genres = genreLabels(game.genres);
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
   const hasInformation = Boolean(game.release_year || game.duration_hours || genres.length || orderedPlatforms.length);

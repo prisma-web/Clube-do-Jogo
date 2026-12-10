@@ -298,3 +298,24 @@ export function notesOfRegistro<T extends Note>(notes: readonly T[], registro: G
 export function activityGroupLabel({ count }: { count: number }): string {
   return `registrou ${countGames(count)}`;
 }
+
+export type ShelfMove =
+  | { kind: 'already-played' }
+  | { kind: 'want' }
+  | { kind: 'act'; action: 'start' | 'resume' | 'pause'; status?: 'paused' }
+  | { kind: 'form'; form: RegistroForm };
+
+export function shelfMove(target: GameStatus, before: GameRegistros, context: { newId: string; today: string; visibility: DiaryVisibility }): ShelfMove {
+  const latest = latestRegistro(before.registros);
+  if (target === 'want') return canWant(before.status) ? { kind: 'want' } : { kind: 'already-played' };
+  if (target === 'playing' || target === 'paused') {
+    const continues = !!latest && (isOpenRegistro(latest) || latest.status_after === 'abandoned');
+    const action = continues ? (target === 'playing' ? 'resume' : 'pause') : 'start';
+    return target === 'paused' ? { kind: 'act', action, status: 'paused' } : { kind: 'act', action };
+  }
+  return { kind: 'form', form: { ...actionForm(latest ? 'finish' : 'add', { latest, ...context }), status: target } };
+}
+
+export function alreadyPlayedLabel(title: string): string {
+  return `Você já jogou ${title}`;
+}

@@ -6,10 +6,10 @@ import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useToast } from "@/components/ui/toast";
 import { useStaleQuery } from "@/hooks/use-stale-query";
+import { readClubMeetings } from "@clube-do-jogo/data";
 import { errorText } from "@/lib/club-rpc";
 import {
   fetchMeeting,
-  fetchMeetings,
   setOptionVote,
   setRsvp,
   withDetailRsvp,
@@ -69,7 +69,7 @@ export function useMeetings() {
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const query = useStaleQuery<ClubMeetingSummary[]>(
     queryKeys.meetings,
-    () => (isDemo ? Promise.resolve([]) : fetchMeetings(supabase, clubId!)),
+    () => (isDemo ? Promise.resolve([]) : readClubMeetings(supabase, clubId!)),
     Boolean(clubId),
     { staleTime: 0, persist: true, isEmpty: (items) => items.length === 0 },
   );

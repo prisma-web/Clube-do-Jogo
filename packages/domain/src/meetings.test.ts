@@ -200,3 +200,17 @@ test('options: leader badge and who removes a suggestion', () => {
   assert.equal(canRemoveMeetingOption({ proposed_by: 'b' }, admin), true);
   assert.equal(canRemoveMeetingOption({ proposed_by: 'b' }, owner), true);
 });
+
+test('next meeting prefers a scheduled one still on, then planning, then proposed', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+  const item = (id: string, status: MeetingStatus, starts_at: string | null) => ({ id, status, starts_at, updated_at: '2026-12-01T00:00:00Z' });
+  const past = item('past', 'scheduled', '2026-12-09T12:00:00Z');
+  const soon = item('soon', 'scheduled', '2026-12-12T20:00:00Z');
+  const later = item('later', 'scheduled', '2026-12-20T20:00:00Z');
+  const proposed = item('proposed', 'proposed', null);
+  const planning = item('planning', 'planning', null);
+  assert.equal(nextMeeting([later, past, soon, planning], now)?.id, 'soon');
+  assert.equal(nextMeeting([past, proposed, planning], now)?.id, 'planning');
+  assert.equal(nextMeeting([past, proposed], now)?.id, 'proposed');
+  assert.equal(nextMeeting([past], now), null);
+});

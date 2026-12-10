@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { LibraryLists } from '@/areas/library/LibraryLists';
 
 export default function BibliotecaListasRoute() {
-  return <Placeholder title="Listas" />;
+  return <LibraryLists />;
 }

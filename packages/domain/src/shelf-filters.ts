@@ -58,6 +58,8 @@ export const EMPTY_SHELF_FILTERS: ShelfFilters = {
   order: 'recent',
 };
 
+export const SHELF_MIN_RATINGS: readonly number[] = [10, 9, 8, 7, 6, 4, 2];
+
 export const SHELF_ORDER_LABELS: Record<ShelfOrder, string> = {
   recent: 'Atualizados recentemente',
   title: 'Título: A–Z',

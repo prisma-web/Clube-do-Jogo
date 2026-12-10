@@ -203,7 +203,10 @@ interface RouteTypes<Query, Body, Response, ErrorStatus extends number> {
   errorStatus: ErrorStatus;
 }
 
+export type AccountExportResponse = Record<string, unknown>;
+
 export interface ApiContracts {
+  accountExport: RouteTypes<never, never, AccountExportResponse, 401 | 413 | 503>;
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
   searchGames: RouteTypes<SearchGamesRequestQuery, never, Game[], 400 | 401 | 500>;
   searchAll: RouteTypes<SearchGamesRequestQuery, never, ExploreSearch, 400 | 503>;
@@ -269,6 +272,7 @@ function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
 }
 
 export const apiRoutes = {
+  accountExport: { method: 'GET', path: '/api/account/export' },
   discover: { method: 'GET', path: (query: DiscoverRequestQuery) => withQuery('/api/discover', query) },
   searchGames: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search', { q: normalizeSearchQuery(query.q) }) },
   searchAll: { method: 'GET', path: (query: SearchGamesRequestQuery) => withQuery('/api/search/all', { q: normalizeSearchQuery(query.q) }) },

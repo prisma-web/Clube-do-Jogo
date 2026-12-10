@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ExternalLink, Play, X } from "lucide-react";
+import { trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from "@clube-do-jogo/domain";
 import { FloatingTrailer } from "@/components/floating-trailer";
 import { cn } from "@/lib/utils";
 
@@ -10,17 +11,6 @@ export const overMediaButton =
 
 export const overMediaPill =
   "inline-flex h-11 items-center gap-2 rounded-full bg-[rgb(0_0_0/0.45)] px-4 text-body font-semibold text-[rgb(255_255_255)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-[rgb(0_0_0/0.6)] press:scale-[0.96]";
-
-function videoId(url: string | null | undefined) {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes("youtu.be")) return parsed.pathname.slice(1) || null;
-    return parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop() || null;
-  } catch {
-    return null;
-  }
-}
 
 type Stage = "backdrop" | "playing" | "unavailable";
 
@@ -39,8 +29,8 @@ export function GameHero({
 }) {
   const [stage, setStage] = useState<Stage>("backdrop");
   const [failed, setFailed] = useState<string | null>(null);
-  const id = videoId(trailer);
-  const thumbnail = id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
+  const id = youtubeVideoId(trailer);
+  const thumbnail = id ? youtubeThumbnailUrl(id) : null;
   const shot = thumbnail && failed !== thumbnail ? thumbnail : null;
   const art = cover && failed !== cover ? cover : null;
 
@@ -50,7 +40,7 @@ export function GameHero({
         <div className="mx-auto w-full max-w-[calc(52*var(--svh)*16/9)]">
           <FloatingTrailer
             src={`${trailer}&autoplay=1`}
-            title={`Trailer de ${title}`}
+            title={trailerLabels.title(title)}
             onUnavailable={() => setStage("unavailable")}
           />
         </div>
@@ -63,7 +53,7 @@ export function GameHero({
               className="hit inline-flex h-9 items-center gap-1.5 rounded-full bg-fill-3 pl-3 pr-3.5 text-subhead font-medium text-label transition-colors hover:bg-fill-2 press:scale-[0.96]"
             >
               <X aria-hidden className="size-4" />
-              Fechar trailer
+              {trailerLabels.close}
             </button>
             {trailing}
           </div>
@@ -93,7 +83,7 @@ export function GameHero({
             decoding="async"
             fetchPriority="high"
             className="absolute inset-0 size-full object-cover"
-            onLoad={(event) => event.currentTarget.naturalWidth <= 120 && setFailed(shot)}
+            onLoad={(event) => event.currentTarget.naturalWidth <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && setFailed(shot)}
             onError={() => setFailed(shot)}
           />
         ) : art ? (
@@ -124,7 +114,7 @@ export function GameHero({
           className={cn(overMediaPill, "absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 pl-4 pr-5")}
         >
           <Play aria-hidden className="size-4 fill-current" />
-          Trailer
+          {trailerLabels.play}
         </button>
       )}
       {trailer && stage === "unavailable" && (
@@ -132,15 +122,15 @@ export function GameHero({
           role="status"
           className="absolute inset-x-4 top-[46%] mx-auto flex w-fit max-w-[calc(100%-2rem)] -translate-y-1/2 flex-col items-center gap-1 rounded-card bg-[rgb(0_0_0/0.55)] px-4 py-2.5 text-center text-[rgb(255_255_255)] backdrop-blur-md"
         >
-          <span className="text-subhead font-semibold">Não foi possível abrir o trailer</span>
+          <span className="text-subhead font-semibold">{trailerLabels.unavailable}</span>
           {id && (
             <a
-              href={`https://www.youtube.com/watch?v=${id}`}
+              href={youtubeWatchUrl(id)}
               target="_blank"
               rel="noreferrer"
               className="hit inline-flex items-center gap-1 text-subhead font-medium underline underline-offset-2"
             >
-              Abrir no YouTube
+              {trailerLabels.openYoutube}
               <ExternalLink aria-hidden className="size-3.5" />
               <span className="sr-only">(abre em outra aba)</span>
             </a>

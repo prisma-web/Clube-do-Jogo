@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { SecurityScreen } from '@/areas/account/SecurityScreen';
 
 export default function ContaSegurancaRoute() {
-  return <Placeholder title="Segurança" />;
+  return <SecurityScreen />;
 }

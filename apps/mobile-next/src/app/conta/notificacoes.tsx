@@ -1,5 +1,5 @@
-import { Placeholder } from '@/shell/Placeholder';
+import { NotificationsScreen } from '@/areas/account/NotificationsScreen';
 
 export default function ContaNotificacoesRoute() {
-  return <Placeholder title="Notificações" />;
+  return <NotificationsScreen />;
 }

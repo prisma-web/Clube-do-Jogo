@@ -4,7 +4,6 @@ import {
   normalizeAvatarCrop,
   type AvatarCrop,
   type ClubAuditEvent,
-  type ClubCardSummary,
   type ClubModerationData,
   type ClubPlan,
   type ClubPurchase,
@@ -28,12 +27,6 @@ export function createClub(supabase: DataSupabaseClient, name: string, slug: str
 
 export function archiveClub(supabase: DataSupabaseClient, clubId: string): Promise<null> {
   return callRpc<null>(supabase, 'archive_club', { target_club: clubId }, 'Não foi possível arquivar o clube. Tente novamente.');
-}
-
-export async function readClubCards(supabase: DataSupabaseClient): Promise<ClubCardSummary[]> {
-  const { data, error } = await supabase.rpc('my_club_cards');
-  if (error) throw error;
-  return (data || []) as unknown as ClubCardSummary[];
 }
 
 export async function readClubSettings(supabase: DataSupabaseClient, clubId: string): Promise<ClubSettingsForm> {

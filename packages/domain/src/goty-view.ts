@@ -474,3 +474,16 @@ export async function resolveCoversInBatches(options: {
   }
   return updated;
 }
+
+export interface GotyCardSummary {
+  line: string;
+  action: string;
+  primary: boolean;
+}
+
+export function gotyCardSummary(phase: GotyPhase, answered: number | undefined, total: number): GotyCardSummary {
+  const line = answered === undefined ? gotyCopy.cardFallback : gotyCopy.cardAnswered(answered, total);
+  if (phase === 'open' && answered !== undefined && answered < total)
+    return { line, action: answered === 0 ? gotyCopy.cardGuess : gotyCopy.cardContinue, primary: true };
+  return { line, action: phase === 'results' ? gotyCopy.cardResults : gotyCopy.cardOpen, primary: false };
+}

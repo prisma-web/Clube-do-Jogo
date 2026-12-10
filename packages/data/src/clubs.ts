@@ -1,3 +1,4 @@
+import type { ClubCardSummary, ClubMeetingSummary } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient } from './supabase';
 import { DataError, withDataErrors } from './errors';
 
@@ -87,4 +88,22 @@ export function chooseActiveClub(memberships: readonly ClubMembership[], storedC
 export function findClubBySlug(memberships: readonly ClubMembership[], slug: string | null | undefined): ClubMembership | null {
   if (!slug) return null;
   return memberships.find(club => club.slug === slug) || null;
+}
+
+export type { ClubCardSummary };
+
+export function readMyClubCards(supabase: DataSupabaseClient): Promise<ClubCardSummary[]> {
+  return withDataErrors('ler cartões dos clubes', 'Não foi possível carregar seus clubes.', async () => {
+    const { data, error } = await supabase.rpc('my_club_cards');
+    if (error) throw error;
+    return (data || []) as unknown as ClubCardSummary[];
+  });
+}
+
+export function readClubMeetings(supabase: DataSupabaseClient, clubId: string): Promise<ClubMeetingSummary[]> {
+  return withDataErrors('ler encontros', 'Não foi possível carregar os encontros.', async () => {
+    const { data, error } = await supabase.rpc('club_meetings_overview', { target_club: clubId, include_history: true });
+    if (error) throw error;
+    return (data || []) as unknown as ClubMeetingSummary[];
+  });
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  groupThreadMessages, isNotificationKind, isThreadNotificationLevel, messageNotificationKind, notificationCard, notificationGroup, notificationText,
+  groupNotificationsByDay, groupThreadMessages, isNotificationKind, notificationDestination, notificationTime, isThreadNotificationLevel, messageNotificationKind, notificationCard, notificationGroup, notificationText,
   NOTIFICATION_KINDS, THREAD_NOTIFICATION_LEVELS, unreadCount,
 } from './notifications';
 
@@ -59,4 +59,32 @@ test('chat grouping: consecutive messages of one person on the same day stay tog
   const groups = groupThreadMessages([message('a', 24, 8), message('a', 24, 20), message('a', 25, 9), message('b', 25, 9), message('b', 25, 22), message('a', 25, 23)]);
   assert.deepEqual(groups.map(g => g.length), [2, 1, 2, 1]);
   assert.deepEqual(groupThreadMessages([]), []);
+});
+
+test('notifications group by local day, newest first, with today flagged', () => {
+  const now = new Date(2026, 11, 10, 15, 0);
+  const at = (day: number, hour: number) => ({ id: `${day}-${hour}`, created_at: new Date(2026, 11, day, hour).toISOString() });
+  const groups = groupNotificationsByDay([at(10, 14), at(10, 9), at(9, 22), at(2, 8)], now);
+  assert.deepEqual(groups.map(group => [group.heading, group.today, group.items.map(item => item.id)]), [
+    ['Hoje', true, ['10-14', '10-9']],
+    ['Ontem', false, ['9-22']],
+    ['2 de dezembro', false, ['2-8']],
+  ]);
+});
+
+test('notification time is relative today and a clock on older days', () => {
+  const now = new Date(2026, 11, 10, 15, 0);
+  assert.equal(notificationTime(new Date(2026, 11, 10, 14, 30).toISOString(), true, now), 'há 30 min');
+  assert.equal(notificationTime(new Date(2026, 11, 9, 8, 5).toISOString(), false, now), '08:05');
+});
+
+test('notification destination keeps safe paths and opens meeting threads in the conversation', () => {
+  const base = { kind: 'cycle_started' as const, payload: { club_slug: 'turma' }, href: '' };
+  assert.equal(notificationDestination(base), '/c/turma');
+  assert.equal(notificationDestination({ ...base, href: '//evil.example' }), '/c/turma');
+  assert.equal(notificationDestination({ ...base, payload: {} }), '/inicio');
+  assert.equal(notificationDestination({ ...base, href: '/c/turma/ciclos/2026-12' }), '/c/turma/ciclos/2026-12');
+  const meeting = { kind: 'message_reply' as const, payload: { thread_kind: 'meeting' as const }, href: '/c/turma/encontros/1' };
+  assert.equal(notificationDestination(meeting), '/c/turma/encontros/1?aba=conversa');
+  assert.equal(notificationDestination({ ...meeting, href: '/c/turma/encontros/1?x=1' }), '/c/turma/encontros/1?x=1');
 });

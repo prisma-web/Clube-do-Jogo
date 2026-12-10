@@ -216,6 +216,14 @@ export const gotyCopy = {
   correctCount: (count: number) => pluralOf(count, 'acerto', 'acertos'),
   announcedCount: (count: number) => pluralOf(count, 'apurada', 'apuradas'),
   announcedFraction: (announced: number, total: number) => `${announced}/${total} apuradas`,
+  cardFallback: 'Bolão e Seu GOTY',
+  cardAnswered: (answered: number, total: number) => `${answered} de ${total} palpites`,
+  cardGuess: 'Palpitar',
+  cardContinue: 'Continuar',
+  cardResults: 'Resultados',
+  cardOpen: 'Abrir',
+  cardOpenLabel: 'Abrir o GOTY',
+  cardInvite: 'Dê seus palpites para o The Game Awards',
   confirmWithBlanksTitle: 'Confirmar com categorias em branco?',
   confirmWithBlanksMessage: (missing: number) =>
     `${pluralOf(missing, 'Falta 1 categoria', `Faltam ${missing} categorias`)}. Confirmar mostra que você terminou; dá para reabrir até o prazo.`,
@@ -531,6 +539,109 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
   return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 
+
+export const listLabels = {
+  create: 'Criar lista',
+  newTitle: 'Nova lista',
+  editTitle: 'Editar lista',
+  createAction: 'Criar',
+  saveAction: 'Salvar',
+  titleField: 'Título',
+  titlePlaceholder: 'Ex.: Metroidvanias essenciais',
+  descriptionField: 'Descrição',
+  descriptionPlaceholder: 'Do que é esta lista? (opcional)',
+  ranked: 'Lista ranqueada',
+  rankedTag: 'Ranqueada',
+  rankedHint: 'Numa lista ranqueada os jogos são numerados e a ordem é a sua classificação.',
+  titleRequired: 'Dê um título à lista.',
+  saveFailed: 'Não foi possível salvar a lista. Tente de novo.',
+  updated: 'Lista atualizada',
+  deleted: 'Lista excluída',
+  reordered: 'Ordem da lista atualizada',
+  linkCopied: 'Link da lista copiado',
+  shareFailed: 'Não foi possível compartilhar agora.',
+  options: 'Opções da lista',
+  share: 'Compartilhar',
+  delete: 'Excluir lista',
+  deleteTitle: 'Excluir esta lista?',
+  deleteConfirm: 'Excluir',
+  addGame: 'Adicionar jogo',
+  addSheet: 'Adicionar à lista',
+  reorder: 'Editar',
+  reorderDone: 'OK',
+  reorderHint: 'Editando: arraste a alça de um jogo ou use as setas para mudar a ordem, e toque em OK.',
+  you: 'Você',
+  empty: 'Lista vazia',
+  emptyOwn: 'Adicione o primeiro jogo.',
+  emptyOther: 'Ainda não há jogos nesta lista.',
+  noLists: 'Nenhuma lista ainda',
+  notFound: 'Lista não encontrada',
+  notFoundMessage: 'Ela pode ser privada, só para seguidores, ou ter sido excluída.',
+  seeLists: 'Ver listas',
+  loadFailed: 'Não foi possível abrir a lista',
+  loading: 'Carregando a lista',
+  noteTitle: 'Nota do item',
+  noteField: 'Por que este jogo está na lista?',
+  notePlaceholder: 'Uma nota curta (opcional)',
+  addNote: 'Adicionar nota',
+  editNote: 'Editar nota',
+  noteShort: 'Nota',
+  removeItem: 'Remover desta lista',
+  removeItemShort: 'Tirar',
+} as const;
+
+export function listItemRemovedLabel(title: string): string {
+  return `Removido da lista: ${title}`;
+}
+
+export function listItemAddedLabel(listTitle: string): string {
+  return `Adicionado a ${listTitle}`;
+}
+
+export function listDeleteMessage(title: string): string {
+  return `“${title}” e as notas dos itens serão apagadas. Os jogos continuam no seu diário.`;
+}
+
+export function listNoteCountLabel(length: number, max: number): string {
+  return `${length} de ${max} caracteres`;
+}
+
+export const accountLabels = {
+  title: 'Ajustes',
+  viewProfile: 'Ver meu perfil',
+  profileFallback: 'Meu perfil',
+  appearance: 'Aparência',
+  notifications: 'Notificações',
+  preferences: 'Preferências',
+  consoles: 'Meus consoles',
+  privacy: 'Privacidade',
+  security: 'Conta e segurança',
+  community: 'Regras da comunidade',
+  terms: 'Termos de uso',
+  privacyPolicy: 'Política de privacidade',
+  signOut: 'Sair da conta',
+} as const;
+
+
+export const notificationCenterLabels = {
+  title: 'Notificações',
+  markAll: 'Marcar todas como lidas',
+  allRead: 'Tudo lido',
+  markedAll: 'Tudo marcado como lido',
+  undoFailed: 'Não foi possível desfazer.',
+  markAllFailed: 'Não foi possível marcar como lidas.',
+  markOneFailed: 'Não foi possível marcar como lida. Tente novamente.',
+  loadFailed: 'Não foi possível carregar as notificações.',
+  errorTitle: 'Não foi possível carregar as notificações',
+  emptyTitle: 'Nenhuma notificação',
+  emptyMessage: 'Encontros, respostas, menções e novidades dos seus clubes aparecem aqui.',
+} as const;
+
+export function unreadNotificationsLabel(unread: number): string {
+  if (unread === 0) return notificationCenterLabels.allRead;
+  return unread === 1 ? '1 não lida' : `${unread} não lidas`;
+}
+
 export const gameMenuLabels = {
   log: 'Registrar',
   favorite: 'Favoritar',
@@ -610,3 +721,87 @@ export const purchaseStatusTones: Readonly<Record<string, PurchaseTone>> = {
 };
 
 export const clubReportStatusLabels = { open: 'Aberta', resolved: 'Resolvida' } as const;
+export const trailerLabels = {
+  play: 'Trailer',
+  close: 'Fechar trailer',
+  unavailable: 'Não foi possível abrir o trailer',
+  openYoutube: 'Abrir no YouTube',
+  title: (gameTitle: string) => `Trailer de ${gameTitle}`,
+} as const;
+
+export const notesJournalLabels = {
+  title: 'Anotações',
+  timeline: 'Linha do tempo das anotações',
+  privacy: 'só você vê',
+  count: (count: number) => (count === 1 ? '1 anotação' : `${count} anotações`),
+  subtitle: (count?: number) => `${count ? `${count === 1 ? '1 anotação' : `${count} anotações`} · ` : ''}só você vê`,
+  emptyTitle: (gameTitle?: string | null) => (gameTitle ? `Seu diário de ${gameTitle}` : 'Seu diário deste jogo'),
+  emptyMessage: 'Só você vê estas anotações; elas não vão para nenhum clube.',
+  loading: 'Carregando as anotações',
+  retry: 'Tentar novamente',
+  deleted: 'Anotação excluída.',
+  undo: 'Desfazer',
+  back: 'Voltar',
+  entryTime: (clock: string) => `Anotação das ${clock}`,
+  edited: 'editada',
+  pending: 'Aguardando envio',
+  rejected: 'Não enviada',
+  editing: 'editando',
+  options: 'Opções da anotação',
+  edit: 'Editar',
+  remove: 'Excluir',
+  copy: 'Copiar texto',
+  copied: 'Texto copiado.',
+  openImage: 'Abrir imagem da anotação',
+  placeholder: 'Escreva uma anotação…',
+  placeholderScene: 'Escreva sobre isto…',
+  newNote: 'Nova anotação',
+  editNote: 'Editar anotação',
+  editingBanner: 'Editando anotação',
+  cancelEdit: 'Cancelar edição',
+  attachImage: 'Anexar imagem',
+  replaceImage: 'Trocar imagem',
+  removeImage: 'Remover imagem',
+  attachedImage: 'Imagem anexada',
+  sceneImage: 'Cena da galeria',
+  preparingImage: 'Preparando imagem…',
+  add: 'Adicionar',
+  save: 'Salvar',
+  tooLong: 'A anotação pode ter até 10.000 caracteres.',
+  sceneFailed: 'Não deu para anexar esta imagem; a anotação cita a cena.',
+  counter: (length: number, max: number) => `${length.toLocaleString('pt-BR')} de ${max.toLocaleString('pt-BR')}`,
+} as const;
+
+export const notesSyncLabels = {
+  region: 'Sincronização das anotações',
+  failed: (retryCount: number) => `Falha ao sincronizar${retryCount > 0 ? ` · tentativa ${retryCount}` : ''}`,
+  onDevice: (count: number) => (count === 1 ? '1 anotação neste aparelho' : `${count} anotações neste aparelho`),
+  keptHere: 'Elas ficam guardadas aqui e são enviadas assim que a conexão voltar.',
+  serverUnreachable: 'Sem conexão com o servidor',
+  sync: 'Sincronizar',
+  review: (count: number) => (count === 1 ? '1 anotação precisa de revisão' : `${count} anotações precisam de revisão`),
+  yours: 'Sua versão',
+  server: 'Versão do servidor',
+  removedOnServer: 'Removida no servidor.',
+  noText: '(sem texto)',
+  applying: 'Aplicando…',
+  rejected: (reason: string) => `Anotação não enviada: ${reason}`,
+  discard: 'Descartar',
+  sendWithoutImage: 'Enviar sem a imagem',
+  keepAsNew: 'Manter como nova anotação',
+  editRemote: 'Editar versão do servidor',
+  savedCopy: (when: string) => `Cópia salva ${when}`,
+  resolutions: {
+    'use-local': 'Manter minha versão',
+    'use-remote': 'Usar versão do servidor',
+    'restore-local': 'Restaurar minha versão',
+    'accept-remote-deletion': 'Aceitar exclusão',
+  },
+} as const;
+
+export const searchKindLabels = {
+  jogos: { label: 'Jogos', field: 'Buscar jogos', placeholder: 'Jogo, gênero ou console' },
+  tudo: { label: 'Tudo', field: 'Buscar em tudo', placeholder: 'Jogos, listas e pessoas' },
+  listas: { label: 'Listas', field: 'Buscar listas', placeholder: 'Nome da lista ou de quem criou' },
+  pessoas: { label: 'Pessoas', field: 'Buscar pessoas', placeholder: 'Nome da pessoa' },
+} as const satisfies Record<'jogos' | 'tudo' | 'listas' | 'pessoas', { label: string; field: string; placeholder: string }>;

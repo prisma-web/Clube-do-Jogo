@@ -27,7 +27,6 @@ export {
   createMeeting,
   decideMeeting,
   fetchMeeting,
-  fetchMeetings,
   removeMeetingOption,
   setOptionVote,
   setRsvp,

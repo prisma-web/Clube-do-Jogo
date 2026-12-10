@@ -9,7 +9,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
-import { listPath } from "@clube-do-jogo/domain";
+import { listLabels, listPath } from "@clube-do-jogo/domain";
 
 export const LibraryLists = personal(function LibraryLists() {
   const { userId } = useDiary();
@@ -22,7 +22,7 @@ export const LibraryLists = personal(function LibraryLists() {
         title="Listas"
         back="/biblioteca"
         trailing={
-          <IconButton label="Criar lista" variant="tinted" onClick={() => setCreating(true)}>
+          <IconButton label={listLabels.create} variant="tinted" onClick={() => setCreating(true)}>
             <Plus />
           </IconButton>
         }
@@ -38,11 +38,11 @@ export const LibraryLists = personal(function LibraryLists() {
         empty={
           <EmptyState
             icon={<LayoutList />}
-            title="Nenhuma lista ainda"
+            title={listLabels.noLists}
             action={
               <Button onClick={() => setCreating(true)}>
                 <Plus aria-hidden />
-                Criar lista
+                {listLabels.create}
               </Button>
             }
           />

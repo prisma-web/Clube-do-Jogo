@@ -21,7 +21,7 @@ import { calendarTile, composeDateTime, dateTimeFieldError, formatClockMinutes, 
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { CURRENT_CLUB } from '@/lib/nav-intent';
-import { getApiBaseUrl, getMobileSiteUrl } from '@/platform/config';
+import { getApiBaseUrl, getMobileSiteUrl, imageUrl } from '@/platform/config';
 import { hexMix, useColor, useDark } from '@/theme';
 import { haptic, Icon, Press, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
@@ -296,7 +296,8 @@ export function useClubLook(club: ClubMembership): ClubAppearance & { ready: boo
 export function ClubCover({ clubId, art, picture, className = '' }: { clubId: string; art: number | null; picture: ClubPhoto | null; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
-  const photo = picture && picture.url !== failed ? picture : null;
+  const url = imageUrl(picture?.url);
+  const photo = picture && url && url !== failed ? { ...picture, url } : null;
   return (
     <View
       accessibilityElementsHidden

@@ -1,7 +1,6 @@
 import type {
   ClubMeeting,
   ClubMeetingDetail,
-  ClubMeetingSummary,
   MeetingChanges,
   MeetingDecision,
   MeetingFormValues,
@@ -15,15 +14,6 @@ import type { DataSupabaseClient } from './supabase';
 export type LabelledMeeting = ClubMeeting & { label: string };
 
 const blank = (value: string) => value.trim() || null;
-
-export function fetchMeetings(supabase: DataSupabaseClient, clubId: string): Promise<ClubMeetingSummary[]> {
-  return callRpc<ClubMeetingSummary[] | null>(
-    supabase,
-    'club_meetings_overview',
-    { target_club: clubId, include_history: true },
-    'Não foi possível carregar os encontros.',
-  ).then(items => items || []);
-}
 
 export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string): Promise<ClubMeetingDetail | null> {
   return callRpc<ClubMeetingDetail | null>(supabase, 'club_meeting_detail', { target_meeting: meetingId }, 'Não foi possível carregar o encontro.');
