@@ -198,7 +198,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
       await navigator.clipboard.writeText(window.location.href);
       notify(retrospectiveCopy.linkCopied);
     } catch {
-      notify('Não foi possível copiar o link. Copie o endereço da barra do navegador.');
+      notify(retrospectiveCopy.linkCopyFailed);
     }
   }
 
@@ -212,7 +212,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   }
   if (authLoading || query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
   if (!data) {
-    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refresh()}>Tentar de novo</Button>} />;
+    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refresh()}>{retrospectiveCopy.tryAgain}</Button>} />;
   }
 
   const subtitle = retrospectiveSubtitle(view, personal);

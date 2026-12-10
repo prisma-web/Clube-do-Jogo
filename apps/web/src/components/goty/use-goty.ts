@@ -1,15 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
-import { GotyDataClient, queryKeys } from "@clube-do-jogo/data";
+import { queryKeys } from "@clube-do-jogo/data";
 import { GOTY_2026_DEFAULT_EVENT, type GotyEventConfig } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useStaleQuery } from "@/hooks/use-stale-query";
-import { createClient } from "@/lib/supabase/client";
 
 export function useGotyClient() {
-  const { isDemo } = useApp();
-  return useMemo(() => new GotyDataClient(isDemo ? null : createClient()), [isDemo]);
+  return useApp().dataClient.goty;
 }
 
 export function useGotyEdition() {

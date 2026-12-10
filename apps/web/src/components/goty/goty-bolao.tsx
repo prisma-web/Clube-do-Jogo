@@ -8,6 +8,7 @@ import {
   GOTY_EVENT_STATUS_OPTIONS,
   GOTY_SECTIONS,
   gotyCopy,
+  canSaveGotyDeadline,
   gotyDeadlineFromInputValue,
   gotyDeadlineToInputValue,
   gotyGamePageId,
@@ -743,7 +744,7 @@ function Apuracao({
           )}
           <Button
             size="sm"
-            disabled={!deadline || deadline === saved}
+            disabled={!canSaveGotyDeadline(deadline, saved)}
             onClick={() => {
               const votingClosesAt = gotyDeadlineFromInputValue(deadline);
               if (votingClosesAt) onUpdateEvent({ votingClosesAt });

@@ -4,19 +4,27 @@ import {
   applyEventPatch,
   createBolaoSubmission,
   createBolaoVote,
+  createLatestWrites,
   createPersonalPick,
   diaryErrorMessage,
   gameFromPersonalPick,
+  GOTY_EVENT_FIELDS,
+  gotyEventValue,
+  gotyWinnerChangeOf,
   gotyCopy,
   setBolaoSubmission,
   setBolaoVote,
   setCategoryWinner,
   setPersonalPick,
+  type GotyBolaoSubmission,
+  type GotyBolaoVote,
   type GotyEventPatch,
   type GotyFullState,
   type GotyPersonAnswers,
   type GotyPersonalPick,
   type GotySearchGameResult,
+  type GotyWinnerChange,
+  type LatestWrite,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
@@ -80,16 +88,8 @@ export interface GotyActionDeps {
 }
 
 export function createGotyActions({ queryClient, session, editionYear }: GotyActionDeps) {
-  const chains = new Map<string, Promise<unknown>>();
-  const inFlight = new Set<string>();
-  const serial = <T,>(id: string, task: () => Promise<T>): Promise<T> => {
-    const next = (chains.get(id) ?? Promise.resolve()).catch(() => undefined).then(task);
-    chains.set(id, next);
-    void next.catch(() => undefined).finally(() => {
-      if (chains.get(id) === next) chains.delete(id);
-    });
-    return next;
-  };
+  const writes = createLatestWrites();
+  const busy = new Set<string>();
   const queryKey = [...keys.goty(session, editionYear ?? 0)];
   const cardQueryKey = [...keys.gotyCard(session, editionYear ?? 0)];
   const userId = session.userId;
@@ -98,24 +98,11 @@ export function createGotyActions({ queryClient, session, editionYear }: GotyAct
   const read = () => queryClient.getQueryData<GotyFullState>(queryKey);
   const update = (change: Change) => queryClient.setQueryData<GotyFullState>(queryKey, (current) => (current ? change(current) : current));
   const fail = (error: unknown) => session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
+  const refetch = () => void queryClient.invalidateQueries({ queryKey });
 
-  async function optimistic(apply: () => void, rollback: () => void, operation: () => Promise<unknown>): Promise<boolean> {
-    apply();
-    try {
-      await operation();
-      return true;
-    } catch (error) {
-      rollback();
-      fail(error);
-      return false;
-    }
-  }
-
-  function once<T>(id: string, task: () => Promise<T>, idle: T): Promise<T> {
-    if (inFlight.has(id)) return Promise.resolve(idle);
-    inFlight.add(id);
-    return task().finally(() => inFlight.delete(id));
-  }
+  const write = <V,>(id: string, input: Omit<LatestWrite<V>, 'onError' | 'onRolledBack'>) =>
+    writes.write(id, { ...input, onError: fail, onRolledBack: refetch });
+  const pending = writes.pending;
 
   const ready = (): { userId: string; editionYear: number } | null =>
     userId && editionYear !== undefined ? { userId, editionYear } : null;
@@ -123,129 +110,109 @@ export function createGotyActions({ queryClient, session, editionYear }: GotyAct
   function selectVote(categoryId: string, nomineeId: string): Promise<boolean> {
     const scope = ready();
     if (!scope) return Promise.resolve(false);
-    const current = read()?.bolaoVotes.find((vote) => vote.user_id === scope.userId && vote.category_id === categoryId);
-    if (current?.nominee_id === nomineeId) return Promise.resolve(true);
-    return once(`vote:${categoryId}:${nomineeId}`, () => {
-      const previous = read()?.bolaoVotes.find((vote) => vote.user_id === scope.userId && vote.category_id === categoryId);
-      const vote = createBolaoVote({ editionYear: scope.editionYear, userId: scope.userId, categoryId, nomineeId });
-      update((state) => setBolaoVote(state, scope.userId, categoryId, vote));
-      return serial(`vote:${categoryId}`, () =>
-        optimistic(
-          () => undefined,
-          () => {
-            update((state) =>
-              state.bolaoVotes.some((item) => item.user_id === scope.userId && item.category_id === categoryId && item.nominee_id === nomineeId)
-                ? setBolaoVote(state, scope.userId, categoryId, previous)
-                : state,
-            );
-            void queryClient.invalidateQueries({ queryKey });
-          },
-          () => goty.saveBolaoVote({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, nomineeId }),
-        ),
-      ).then((saved) => {
-        if (saved) void queryClient.invalidateQueries({ queryKey: cardQueryKey });
-        return saved;
-      });
-    }, true);
+    const mine = () => read()?.bolaoVotes.find((vote) => vote.user_id === scope.userId && vote.category_id === categoryId);
+    if (mine()?.nominee_id === nomineeId) return Promise.resolve(true);
+    return write(`vote:${categoryId}`, {
+      value: createBolaoVote({ editionYear: scope.editionYear, userId: scope.userId, categoryId, nomineeId }) as GotyBolaoVote | undefined,
+      current: mine,
+      show: (vote) => update((state) => setBolaoVote(state, scope.userId, categoryId, vote)),
+      send: () => goty.saveBolaoVote({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, nomineeId }),
+      onSaved: () => void queryClient.invalidateQueries({ queryKey: cardQueryKey }),
+    });
   }
 
   function setConfirmation(confirm: boolean): Promise<boolean> {
     const scope = ready();
     if (!scope) return Promise.resolve(false);
-    return once('confirmation', async () => {
-      const previous = read()?.bolaoSubmissions.find((item) => item.user_id === scope.userId);
-      const submission = createBolaoSubmission({ editionYear: scope.editionYear, userId: scope.userId, confirm });
-      const saved = await optimistic(
-        () => update((state) => setBolaoSubmission(state, scope.userId, submission)),
-        () => update((state) => setBolaoSubmission(state, scope.userId, previous)),
-        () => goty.setBolaoConfirmation({ userId: scope.userId, isDemo, editionYear: scope.editionYear, confirm }),
-      );
-      if (saved) session.notify.show({ message: confirm ? gotyCopy.confirmedToast : gotyCopy.reopenedToast });
-      return saved;
-    }, false);
+    const mine = () => read()?.bolaoSubmissions.find((item) => item.user_id === scope.userId);
+    if (Boolean(mine()?.confirmed_at) === confirm) return Promise.resolve(true);
+    return write('confirmation', {
+      value: createBolaoSubmission({ editionYear: scope.editionYear, userId: scope.userId, confirm }) as GotyBolaoSubmission | undefined,
+      current: mine,
+      show: (submission) => update((state) => setBolaoSubmission(state, scope.userId, submission)),
+      send: () => goty.setBolaoConfirmation({ userId: scope.userId, isDemo, editionYear: scope.editionYear, confirm }),
+      onSaved: () => session.notify.show({ message: confirm ? gotyCopy.confirmedToast : gotyCopy.reopenedToast }),
+    });
   }
 
-  const replacePick = (scope: { userId: string }, categoryId: string, next: GotyPersonalPick | undefined) =>
+  const pickOf = (scope: { userId: string }, categoryId: string) =>
+    read()?.personalPicks.find((pick) => pick.user_id === scope.userId && pick.category_id === categoryId);
+  const showPick = (scope: { userId: string }, categoryId: string) => (next: GotyPersonalPick | undefined) =>
     update((state) => setPersonalPick(state, scope.userId, categoryId, next));
 
   function savePick(categoryId: string, game: GotySearchGameResult): Promise<boolean> {
     const scope = ready();
     if (!scope) return Promise.resolve(false);
-    return once(`pick:${categoryId}`, () => {
-      const previous = read()?.personalPicks.find((pick) => pick.user_id === scope.userId && pick.category_id === categoryId);
-      const pick = createPersonalPick({ editionYear: scope.editionYear, userId: scope.userId, categoryId, game });
-      return serial(`pick:${categoryId}`, () =>
-        optimistic(
-          () => replacePick(scope, categoryId, pick),
-          () => replacePick(scope, categoryId, previous),
-          () => goty.savePersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, game }),
-        ),
-      );
-    }, false);
+    return write(`pick:${categoryId}`, {
+      value: createPersonalPick({ editionYear: scope.editionYear, userId: scope.userId, categoryId, game }) as GotyPersonalPick | undefined,
+      current: () => pickOf(scope, categoryId),
+      show: showPick(scope, categoryId),
+      send: () => goty.savePersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, game }),
+    });
   }
 
   function clearPick(categoryId: string): Promise<boolean> {
     const scope = ready();
     if (!scope) return Promise.resolve(false);
-    return once(`pick:${categoryId}`, async () => {
-      const previous = read()?.personalPicks.find((pick) => pick.user_id === scope.userId && pick.category_id === categoryId);
-      if (!previous) return false;
-      const saved = await serial(`pick:${categoryId}`, () =>
-        optimistic(
-          () => replacePick(scope, categoryId, undefined),
-          () => replacePick(scope, categoryId, previous),
-          () => goty.clearPersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId }),
-        ),
-      );
-      if (saved)
+    const previous = pickOf(scope, categoryId);
+    if (!previous) return Promise.resolve(false);
+    const id = `pick:${categoryId}`;
+    return write(id, {
+      value: undefined as GotyPersonalPick | undefined,
+      current: () => pickOf(scope, categoryId),
+      show: showPick(scope, categoryId),
+      send: () => goty.clearPersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId }),
+      onSaved: () =>
         session.notify.show({
           message: gotyCopy.pickRemoved(previous.game_title),
-          undo: () =>
-            void serial(`pick:${categoryId}`, () =>
-              optimistic(
-                () => replacePick(scope, categoryId, previous),
-                () => replacePick(scope, categoryId, undefined),
-                () => goty.savePersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, game: gameFromPersonalPick(previous) }),
-              ),
-            ),
-        });
-      return saved;
-    }, false);
+          undo: () => {
+            if (pending(id) || pickOf(scope, categoryId)) return;
+            void write(id, {
+              value: previous as GotyPersonalPick | undefined,
+              current: () => pickOf(scope, categoryId),
+              show: showPick(scope, categoryId),
+              send: () => goty.savePersonalPick({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, game: gameFromPersonalPick(previous) }),
+            });
+          },
+        }),
+    });
   }
 
   function updateEvent(patch: GotyEventPatch): Promise<boolean> {
     const scope = ready();
-    const previous = read()?.event;
-    if (!scope || !previous) return Promise.resolve(false);
-    return serial('event', () =>
-      optimistic(
-        () => update((state) => applyEventPatch(state, patch)),
-        () => update((state) => ({ ...state, event: previous })),
-        () => goty.updateEventSettings({ userId: scope.userId, isDemo, editionYear: scope.editionYear, ...patch }),
+    if (!scope || !read()) return Promise.resolve(false);
+    const fields = GOTY_EVENT_FIELDS.filter((field) => patch[field] !== undefined);
+    return Promise.all(
+      fields.map((field) =>
+        write(`event:${field}`, {
+          value: patch[field] as unknown,
+          current: () => gotyEventValue(read()?.event, field),
+          show: (value) => update((state) => applyEventPatch(state, { [field]: value })),
+          send: () => goty.updateEventSettings({ userId: scope.userId, isDemo, editionYear: scope.editionYear, [field]: patch[field] }),
+        }),
       ),
-    );
+    ).then((results) => results.every(Boolean));
   }
 
   function setWinner(categoryId: string, winnerNomineeId: string | null): Promise<boolean> {
     const scope = ready();
-    const previous = read()?.categories.find((category) => category.id === categoryId);
-    if (!scope || !previous) return Promise.resolve(false);
-    if ((previous.winner_nominee_id ?? null) === winnerNomineeId) return Promise.resolve(true);
+    const category = () => read()?.categories.find((item) => item.id === categoryId);
+    const before = category();
+    if (!scope || !before) return Promise.resolve(false);
+    if ((before.winner_nominee_id ?? null) === winnerNomineeId) return Promise.resolve(true);
     const now = new Date().toISOString();
-    const write = (nomineeId: string | null, setAt: string | null, setBy: string | null) =>
-      update((state) => setCategoryWinner(state, categoryId, { nomineeId, setAt, setBy }));
-    return serial(`winner:${categoryId}`, () =>
-      optimistic(
-        () => write(winnerNomineeId, winnerNomineeId ? now : null, winnerNomineeId ? scope.userId : null),
-        () => write(previous.winner_nominee_id, previous.winner_set_at, previous.winner_set_by),
-        () => goty.setCategoryWinner({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, winnerNomineeId }),
-      ),
-    );
+    return write<GotyWinnerChange>(`winner:${categoryId}`, {
+      value: { nomineeId: winnerNomineeId, setAt: winnerNomineeId ? now : null, setBy: winnerNomineeId ? scope.userId : null },
+      current: () => gotyWinnerChangeOf(category()),
+      show: (value) => update((state) => setCategoryWinner(state, categoryId, value)),
+      send: () => goty.setCategoryWinner({ userId: scope.userId, isDemo, editionYear: scope.editionYear, categoryId, winnerNomineeId }),
+    });
   }
 
   function syncCovers(options: { quiet?: boolean } = {}): Promise<number> {
-    if (isDemo || editionYear === undefined) return Promise.resolve(0);
-    return once('covers', async () => {
+    if (isDemo || editionYear === undefined || busy.has('covers')) return Promise.resolve(0);
+    busy.add('covers');
+    return (async () => {
       try {
         const updated = await goty.resolveCovers(editionYear);
         if (updated) await queryClient.invalidateQueries({ queryKey });
@@ -254,11 +221,13 @@ export function createGotyActions({ queryClient, session, editionYear }: GotyAct
       } catch (error) {
         if (!options.quiet) session.notify.show({ message: diaryErrorMessage(error, gotyCopy.coversError), tone: 'error' });
         return 0;
+      } finally {
+        busy.delete('covers');
       }
-    }, 0);
+    })();
   }
 
-  return { selectVote, setConfirmation, savePick, clearPick, updateEvent, setWinner, syncCovers };
+  return { selectVote, setConfirmation, savePick, clearPick, updateEvent, setWinner, syncCovers, pending };
 }
 
 export function useGotyActions(editionYear: number | undefined) {

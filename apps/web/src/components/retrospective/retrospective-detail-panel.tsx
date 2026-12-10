@@ -200,7 +200,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
         <button type="button" onClick={() => onSelectStage(outlier.month)} className="card block w-full p-4 text-left transition-colors hover:bg-bg-3 sm:p-5">
           <span className="block text-headline text-label">{retrospectiveCopy.outlierTitle}</span>
           <span className="mt-2 block truncate text-body text-label">{outlier.gameTitle}</span>
-          <span className="mt-0.5 block text-subhead text-label-2">Nota {formatRating(outlier.myRating, scale)} contra média {formatAverageRating(outlier.clubAverage, scale)} do clube ({outlier.delta > 0 ? '+' : '−'}{formatAverageRating(Math.abs(outlier.delta), scale)})</span>
+          <span className="mt-0.5 block text-subhead text-label-2">{retrospectiveCopy.outlierDetail(formatRating(outlier.myRating, scale), formatAverageRating(outlier.clubAverage, scale), outlier.delta > 0 ? '+' : '−', formatAverageRating(Math.abs(outlier.delta), scale))}</span>
         </button>
       )}
       <PrivateSection personal={personal} />

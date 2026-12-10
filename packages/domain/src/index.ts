@@ -24,6 +24,7 @@ export * from './product-updates';
 export * from './goty';
 export * from './goty-data-2026';
 export * from './goty-view';
+export * from './latest-writes';
 export * from './labels';
 export * from './club-admin';
 export * from './gates';

@@ -17,6 +17,7 @@ import {
   GOTY_EVENT_STATUS_OPTIONS,
   GOTY_MAIN_CATEGORY,
   GOTY_SECTIONS,
+  canSaveGotyDeadline,
   gotyDeadlineFromInputValue,
   gotyDeadlineToInputValue,
   gotyHeroView,
@@ -48,6 +49,7 @@ import {
   setPersonalPick,
   titleKey,
 } from './goty-view';
+import { composeDateTime } from './when';
 import type { GotyCategory, GotyEventConfig, GotyFullState } from './goty';
 import {
   createDemoGotyState,
@@ -338,6 +340,21 @@ test('deadline input values round trip in local time and reject garbage', () => 
   assert.equal(gotyDeadlineFromInputValue('nope'), null);
   assert.equal(formatDeadlineText(iso), '10/12/2026 20:05');
   assert.equal(formatDeadlineText(null), '');
+});
+
+test('a typed deadline time becomes the deadline only once it is a whole time', () => {
+  const deadline = (time: string) => gotyDeadlineFromInputValue(composeDateTime('2026-12-10', time));
+  assert.equal(deadline('20:05'), at(10, 20, 5).toISOString());
+  assert.equal(deadline('2005'), at(10, 20, 5).toISOString());
+  assert.equal(deadline('7:5'), null);
+  assert.equal(deadline('7:'), null);
+  assert.equal(deadline('19:3'), null);
+  assert.equal(deadline('24:00'), null);
+  assert.equal(deadline(''), null);
+  assert.equal(canSaveGotyDeadline(composeDateTime('2026-12-10', '19:3'), ''), false);
+  assert.equal(canSaveGotyDeadline(composeDateTime('2026-12-10', '19:30'), ''), true);
+  assert.equal(canSaveGotyDeadline('2026-12-10T19:30', '2026-12-10T19:30'), false);
+  assert.equal(canSaveGotyDeadline('', '2026-12-10T19:30'), false);
 });
 
 test('parseDeadlineText accepts DD/MM/AAAA with optional time and explains each failure', () => {

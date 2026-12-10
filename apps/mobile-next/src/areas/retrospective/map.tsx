@@ -1,6 +1,6 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
-import Animated, { FadeInLeft } from 'react-native-reanimated';
+import Animated, { FadeInLeft, useReducedMotion } from 'react-native-reanimated';
 import {
   buildRetrospectiveMapNodes,
   gameCoverUrl,
@@ -15,11 +15,30 @@ import {
 } from '@clube-do-jogo/domain';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
+import { useScreenScroll } from '@/ui/screen';
 import { DottedLine, ProgressRing, RoundCover } from './shared';
 
 const MEDALLION = 60;
 const ROW_GAP = 12;
 const ENTER_STEP = 40;
+const FOLLOW_MARGIN = 120;
+
+function useFollowRow(active: boolean) {
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const scroller = useScreenScroll();
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const scroll = scroller?.current;
+    const inner = scroll?.getInnerViewRef();
+    if (!active || !scroll || !inner || !row.current) return;
+    row.current.measureLayout(
+      inner,
+      (_x, y) => scroll.scrollTo({ y: Math.max(0, y - FOLLOW_MARGIN), animated: !reduced }),
+      () => undefined,
+    );
+  }, [active, reduced, scroller]);
+  return row;
+}
 
 const Medallion = memo(function Medallion({ node, selected, scope }: { node: RetrospectiveMapNode; selected: boolean; scope: RetrospectiveScope }) {
   const inset = Math.round(MEDALLION * 0.09);
@@ -40,10 +59,11 @@ const Medallion = memo(function Medallion({ node, selected, scope }: { node: Ret
   );
 });
 
-function TrailRow({ node, index, last, selected, scope, onSelect }: { node: RetrospectiveMapNode; index: number; last: boolean; selected: boolean; scope: RetrospectiveScope; onSelect: (month: string) => void }) {
+function TrailRow({ node, index, last, selected, follow, scope, onSelect }: { node: RetrospectiveMapNode; index: number; last: boolean; selected: boolean; follow: boolean; scope: RetrospectiveScope; onSelect: (month: string) => void }) {
   const { stage } = node;
+  const row = useFollowRow(selected && follow);
   return (
-    <Animated.View entering={FadeInLeft.delay(Math.min(index, 12) * ENTER_STEP).duration(timing.open.duration).easing(timing.open.easing)} className="relative">
+    <Animated.View ref={row} entering={FadeInLeft.delay(Math.min(index, 12) * ENTER_STEP).duration(timing.open.duration).easing(timing.open.easing)} className="relative">
       {last ? null : (
         <View pointerEvents="none" className="absolute" style={{ left: 33, top: 70 }}>
           <DottedLine height={ROW_GAP + 10} />
@@ -84,7 +104,7 @@ function TrailRow({ node, index, last, selected, scope, onSelect }: { node: Retr
   );
 }
 
-export function RetrospectiveMap({ stages, scope, personal, comparison, selectedMonth, scale, onSelect }: { stages: RetrospectiveStage[]; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedRetrospectiveComparison; selectedMonth: string | null; scale: RatingScale; onSelect: (month: string) => void }) {
+export function RetrospectiveMap({ stages, scope, personal, comparison, selectedMonth, follow, scale, onSelect }: { stages: RetrospectiveStage[]; scope: RetrospectiveScope; personal: RetrospectivePersonalSummary | null; comparison: ResolvedRetrospectiveComparison; selectedMonth: string | null; follow: boolean; scale: RatingScale; onSelect: (month: string) => void }) {
   const nodes = useMemo(() => buildRetrospectiveMapNodes(stages, scope, personal, comparison, scale), [comparison, personal, scale, scope, stages]);
   if (!nodes.length) return null;
   return (
@@ -97,7 +117,7 @@ export function RetrospectiveMap({ stages, scope, personal, comparison, selected
       </View>
       <View style={{ gap: ROW_GAP }}>
         {nodes.map((node, index) => (
-          <TrailRow key={node.stage.month} node={node} index={index} last={index === nodes.length - 1} selected={node.stage.month === selectedMonth} scope={scope} onSelect={onSelect} />
+          <TrailRow key={node.stage.month} node={node} index={index} last={index === nodes.length - 1} selected={node.stage.month === selectedMonth} follow={follow} scope={scope} onSelect={onSelect} />
         ))}
       </View>
     </View>

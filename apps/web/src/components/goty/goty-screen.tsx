@@ -7,6 +7,7 @@ import {
   applyEventPatch,
   createBolaoSubmission,
   createBolaoVote,
+  createLatestWrites,
   createPersonalPick,
   gameFromPersonalPick,
   GOTY_MAIN_CATEGORY,
@@ -14,22 +15,27 @@ import {
   gotyAudiences,
   gotyAudienceView,
   hasUnresolvedGameCovers,
-  resolveCoversInBatches,
   setBolaoSubmission,
   setBolaoVote,
   setCategoryWinner,
   setPersonalPick,
   withGotyPerson,
   type GotyAudience,
+  type GotyBolaoSubmission,
+  type GotyBolaoVote,
   type GotyEventConfig,
   type GotyEventPatch,
   type GotyFullState,
   type GotyPersonalPick,
   type GotyPersonAnswers,
   type GotySearchGameResult,
+  type GotyWinnerChange,
+  type LatestWrite,
+  GOTY_EVENT_FIELDS,
+  gotyEventValue,
+  gotyWinnerChangeOf,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
-import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { BackLink, Page } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
@@ -39,7 +45,6 @@ import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/use-tab-param";
 import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
-import { apiFetch } from "@/lib/api-client";
 import { GotyAudienceFilter } from "./goty-audience";
 import { GotyBolao, GotyGuessSheet } from "./goty-bolao";
 import { GotyHero } from "./goty-hero";
@@ -68,9 +73,8 @@ export function GotyScreen() {
 }
 
 function GotyEdition({ event }: { event: GotyEventConfig }) {
-  const { user, isDemo } = useApp();
+  const { user, isDemo, showError } = useApp();
   const goty = useGotyClient();
-  const optimistic = useQuietOptimistic();
   const toast = useToast();
   const [tab, setTab] = useTabParam<Tab>("aba", TABS, "bolao");
   const userId = user!.id;
@@ -122,134 +126,133 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
   const coversTried = useRef(false);
   const hasMissingCovers = Boolean(query.data && hasUnresolvedGameCovers(query.data.categories));
   const resolveCovers = useCallback(async () => {
-    const updated = await resolveCoversInBatches({
-      requestBatch: async (offset) => {
-        const response = await apiFetch("/api/goty/resolve-covers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ limit: 20, offset, editionYear }),
-        });
-        const payload = (await response.json().catch(() => null)) as
-          | { updated?: number; next?: number; remaining?: number; error?: string }
-          | null;
-        if (!response.ok || !payload) throw new Error(payload?.error || gotyCopy.coversError);
-        return payload;
-      },
-    });
+    const updated = await goty.resolveCovers(editionYear);
     if (updated) await refresh();
     return updated;
-  }, [editionYear, refresh]);
+  }, [editionYear, goty, refresh]);
   useEffect(() => {
     if (isDemo || !hasMissingCovers || coversTried.current) return;
     coversTried.current = true;
     void resolveCovers().catch(() => undefined);
   }, [hasMissingCovers, isDemo, resolveCovers]);
 
+  const writes = useMemo(() => createLatestWrites(), []);
+  const write = useCallback(
+    <V,>(id: string, input: Omit<LatestWrite<V>, "onError" | "onRolledBack">) =>
+      writes.write(id, {
+        ...input,
+        onError: showError,
+        onRolledBack: () => void refresh(),
+      }),
+    [refresh, showError, writes],
+  );
+  const read = query.getData;
+
   const selectVote = useCallback(
     (categoryId: string, nomineeId: string) => {
-      const previous = query.data?.bolaoVotes.find((v) => v.user_id === userId && v.category_id === categoryId);
-      const vote = createBolaoVote({ editionYear, userId, categoryId, nomineeId });
-      void optimistic(
-        () => update((state) => setBolaoVote(state, userId, categoryId, vote)),
-        () => update((state) => setBolaoVote(state, userId, categoryId, previous)),
-        () => goty.saveBolaoVote({ userId, isDemo, editionYear, categoryId, nomineeId }),
-      );
+      const mine = () => read()?.bolaoVotes.find((v) => v.user_id === userId && v.category_id === categoryId);
+      if (mine()?.nominee_id === nomineeId) return;
+      void write<GotyBolaoVote | undefined>(`vote:${categoryId}`, {
+        value: createBolaoVote({ editionYear, userId, categoryId, nomineeId }),
+        current: mine,
+        show: (vote) => update((state) => setBolaoVote(state, userId, categoryId, vote)),
+        send: () => goty.saveBolaoVote({ userId, isDemo, editionYear, categoryId, nomineeId }),
+      });
     },
-    [editionYear, goty, isDemo, optimistic, query.data, update, userId],
+    [editionYear, goty, isDemo, read, update, userId, write],
   );
 
   const setConfirmation = useCallback(
     async (confirm: boolean) => {
-      const previous = query.data?.bolaoSubmissions.find((s) => s.user_id === userId);
-      const submission = createBolaoSubmission({ editionYear, userId, confirm });
-      const saved = await optimistic(
-        () => update((state) => setBolaoSubmission(state, userId, submission)),
-        () => update((state) => setBolaoSubmission(state, userId, previous)),
-        () => goty.setBolaoConfirmation({ userId, isDemo, editionYear, confirm }),
-      );
-      if (saved) toast.show({ message: confirm ? gotyCopy.confirmedToast : gotyCopy.reopenedToast });
-      return saved;
+      const mine = () => read()?.bolaoSubmissions.find((s) => s.user_id === userId);
+      if (Boolean(mine()?.confirmed_at) === confirm) return true;
+      return write<GotyBolaoSubmission | undefined>("confirmation", {
+        value: createBolaoSubmission({ editionYear, userId, confirm }),
+        current: mine,
+        show: (submission) => update((state) => setBolaoSubmission(state, userId, submission)),
+        send: () => goty.setBolaoConfirmation({ userId, isDemo, editionYear, confirm }),
+        onSaved: () => toast.show({ message: confirm ? gotyCopy.confirmedToast : gotyCopy.reopenedToast }),
+      });
     },
-    [editionYear, goty, isDemo, optimistic, query.data, toast, update, userId],
+    [editionYear, goty, isDemo, read, toast, update, userId, write],
   );
 
-  const replacePick = useCallback(
-    (categoryId: string, next: GotyPersonalPick | undefined) =>
-      update((state) => setPersonalPick(state, userId, categoryId, next)),
-    [update, userId],
+  const pickOf = useCallback(
+    (categoryId: string) => read()?.personalPicks.find((p) => p.user_id === userId && p.category_id === categoryId),
+    [read, userId],
+  );
+  const writePick = useCallback(
+    (categoryId: string, value: GotyPersonalPick | undefined, send: () => PromiseLike<unknown>, onSaved?: () => void) =>
+      write<GotyPersonalPick | undefined>(`pick:${categoryId}`, {
+        value,
+        current: () => pickOf(categoryId),
+        show: (next) => update((state) => setPersonalPick(state, userId, categoryId, next)),
+        send,
+        onSaved,
+      }),
+    [pickOf, update, userId, write],
   );
 
   const savePick = useCallback(
-    async (categoryId: string, game: GotySearchGameResult) => {
-      const previous = query.data?.personalPicks.find((p) => p.user_id === userId && p.category_id === categoryId);
-      const pick = createPersonalPick({ editionYear, userId, categoryId, game });
-      return optimistic(
-        () => replacePick(categoryId, pick),
-        () => replacePick(categoryId, previous),
-        () => goty.savePersonalPick({ userId, isDemo, editionYear, categoryId, game }),
-      );
-    },
-    [editionYear, goty, isDemo, optimistic, query.data, replacePick, userId],
+    (categoryId: string, game: GotySearchGameResult) =>
+      writePick(categoryId, createPersonalPick({ editionYear, userId, categoryId, game }), () =>
+        goty.savePersonalPick({ userId, isDemo, editionYear, categoryId, game }),
+      ),
+    [editionYear, goty, isDemo, userId, writePick],
   );
 
   const clearPick = useCallback(
     async (categoryId: string) => {
-      const previous = query.data?.personalPicks.find((p) => p.user_id === userId && p.category_id === categoryId);
+      const previous = pickOf(categoryId);
       if (!previous) return;
-      const saved = await optimistic(
-        () => replacePick(categoryId, undefined),
-        () => replacePick(categoryId, previous),
+      await writePick(
+        categoryId,
+        undefined,
         () => goty.clearPersonalPick({ userId, isDemo, editionYear, categoryId }),
+        () =>
+          toast.show({
+            message: gotyCopy.pickRemoved(previous.game_title),
+            undo: () => {
+              if (writes.pending(`pick:${categoryId}`) || pickOf(categoryId)) return;
+              void writePick(categoryId, previous, () =>
+                goty.savePersonalPick({ userId, isDemo, editionYear, categoryId, game: gameFromPersonalPick(previous) }),
+              );
+            },
+          }),
       );
-      if (saved)
-        toast.show({
-          message: gotyCopy.pickRemoved(previous.game_title),
-          undo: () =>
-            void optimistic(
-              () => replacePick(categoryId, previous),
-              () => replacePick(categoryId, undefined),
-              () =>
-                goty.savePersonalPick({
-                  userId,
-                  isDemo,
-                  editionYear,
-                  categoryId,
-                  game: gameFromPersonalPick(previous),
-                }),
-            ),
-        });
     },
-    [editionYear, goty, isDemo, optimistic, query.data, replacePick, toast, userId],
+    [editionYear, goty, isDemo, pickOf, toast, userId, writePick, writes],
   );
 
   const updateEvent = useCallback(
     (patch: GotyEventPatch) => {
-      const previous = query.data?.event;
-      if (!previous) return;
-      void optimistic(
-        () =>
-          update((state) => applyEventPatch(state, patch)),
-        () => update((state) => ({ ...state, event: previous })),
-        () => goty.updateEventSettings({ userId, isDemo, editionYear, ...patch }),
-      );
+      for (const field of GOTY_EVENT_FIELDS) {
+        if (patch[field] === undefined) continue;
+        void write(`event:${field}`, {
+          value: patch[field],
+          current: () => gotyEventValue(read()?.event, field),
+          show: (value) => update((state) => applyEventPatch(state, { [field]: value })),
+          send: () => goty.updateEventSettings({ userId, isDemo, editionYear, [field]: patch[field] }),
+        });
+      }
     },
-    [editionYear, goty, isDemo, optimistic, query.data, update, userId],
+    [editionYear, goty, isDemo, read, update, userId, write],
   );
 
   const setWinner = useCallback(
     (categoryId: string, winnerNomineeId: string | null) => {
-      const previous = query.data?.categories.find((c) => c.id === categoryId);
-      if (!previous) return;
+      const category = () => read()?.categories.find((c) => c.id === categoryId);
+      const before = category();
+      if (!before || (before.winner_nominee_id ?? null) === winnerNomineeId) return;
       const now = new Date().toISOString();
-      const write = (nomineeId: string | null, setAt: string | null, setBy: string | null) =>
-        update((state) => setCategoryWinner(state, categoryId, { nomineeId, setAt, setBy }));
-      void optimistic(
-        () => write(winnerNomineeId, winnerNomineeId ? now : null, winnerNomineeId ? userId : null),
-        () => write(previous.winner_nominee_id, previous.winner_set_at, previous.winner_set_by),
-        () => goty.setCategoryWinner({ userId, isDemo, editionYear, categoryId, winnerNomineeId }),
-      );
+      void write<GotyWinnerChange>(`winner:${categoryId}`, {
+        value: { nomineeId: winnerNomineeId, setAt: winnerNomineeId ? now : null, setBy: winnerNomineeId ? userId : null },
+        current: () => gotyWinnerChangeOf(category()),
+        show: (value) => update((state) => setCategoryWinner(state, categoryId, value)),
+        send: () => goty.setCategoryWinner({ userId, isDemo, editionYear, categoryId, winnerNomineeId }),
+      });
     },
-    [editionYear, goty, isDemo, optimistic, query.data, update, userId],
+    [editionYear, goty, isDemo, read, update, userId, write],
   );
 
   const syncCovers = useCallback(async () => {

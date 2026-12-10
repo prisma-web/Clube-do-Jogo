@@ -16,6 +16,7 @@ import {
   resolveRetrospectivePersonalId,
   retrospectiveCopy,
   retrospectiveHref,
+  retrospectiveShareHref,
   retrospectiveMemberName,
   retrospectiveScopeLabels,
   retrospectiveSubtitle,
@@ -55,28 +56,10 @@ interface SheetState {
   overlay: Overlay | null;
 }
 
-const PREFETCH_TIMEOUT_MS = 6_000;
-
-function useImagesReady(urls: string[]): boolean {
-  const key = urls.join('|');
-  const [done, setDone] = useState<string | null>(null);
+function usePrefetchImages(urls: string[]) {
   useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<boolean>((resolve) => {
-      timer = setTimeout(() => resolve(false), PREFETCH_TIMEOUT_MS);
-    });
-    const prefetch = urls.length ? Image.prefetch(urls).catch(() => false) : Promise.resolve(true);
-    void Promise.race([prefetch, timeout]).finally(() => {
-      clearTimeout(timer);
-      if (alive) setDone(key);
-    });
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [key, urls]);
-  return done === key;
+    if (urls.length) void Image.prefetch(urls).catch(() => false);
+  }, [urls]);
 }
 
 function LoadingState({ year }: { year: number }) {
@@ -198,9 +181,12 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
 
   async function copyLink() {
     const site = getMobileSiteUrl();
-    if (!site) return;
+    if (!site) {
+      toast({ message: retrospectiveCopy.linkUnavailable, tone: 'error' });
+      return;
+    }
     try {
-      await Clipboard.setStringAsync(`${site}${retrospectiveHref(club?.slug, data.year)}`);
+      await Clipboard.setStringAsync(`${site}${retrospectiveShareHref(club?.slug, data.year, { view, month: selectedMonth, memberId, compareId: compareParam })}`);
       toast({ message: retrospectiveCopy.linkCopied });
     } catch {
       toast({ message: errorLabels.generic, tone: 'error' });
@@ -225,7 +211,7 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
           </Text>
           {journey.active ? null : <Button variant="tinted" size="sm" icon="play" title={retrospectiveCopy.startJourney} onPress={journey.start} />}
         </View>
-        <RetrospectiveMap stages={stages} scope={tabScope} personal={personal} comparison={tabComparison} selectedMonth={selectedMonth} scale={scale} onSelect={openStage} />
+        <RetrospectiveMap stages={stages} scope={tabScope} personal={personal} comparison={tabComparison} selectedMonth={selectedMonth} follow={journey.active} scale={scale} onSelect={openStage} />
       </Card>
     );
   };
@@ -343,7 +329,7 @@ export function RetrospectivePage({ year }: { year: number }) {
     const avatars = data.members.map((member) => imageUrl(member.avatar_url));
     return [...urls, ...avatars].filter((url): url is string => Boolean(url));
   }, [query.data]);
-  const ready = useImagesReady(covers);
+  usePrefetchImages(covers);
 
   if (!availability.active) {
     return (
@@ -352,11 +338,11 @@ export function RetrospectivePage({ year }: { year: number }) {
       </Screen>
     );
   }
-  if (query.data) return ready ? <Experience data={query.data} availability={availability} /> : <LoadingState year={year} />;
+  if (query.data) return <Experience data={query.data} availability={availability} />;
   if (query.error) {
     return (
       <Screen title={retrospectiveCopy.title(year)} back="/inicio">
-        <EmptyState icon="triangle-alert" title={retrospectiveCopy.errorTitle} message={query.error.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void query.refetch()} />} />
+        <EmptyState icon="triangle-alert" title={retrospectiveCopy.errorTitle} message={query.error.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" size="sm" title={retrospectiveCopy.tryAgain} onPress={() => void query.refetch()} />} />
       </Screen>
     );
   }
