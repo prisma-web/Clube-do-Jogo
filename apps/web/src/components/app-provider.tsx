@@ -3,7 +3,9 @@
 import {
   acknowledgeRewardGrant,
   createDataClient,
+  DEMO_VOTE_LIMIT,
   fetchRewardGrants,
+  readClubVoteLimit,
   uniqueTopic,
   type DataClient,
   type TablesUpdate,
@@ -755,26 +757,21 @@ function ClubStateProvider({
           game: demoGames[0],
         })),
       );
-      setVoteLimit(3);
+      setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [cyclesResponse, capabilitiesResponse] = await Promise.all([
+    const [cyclesResponse, nextLimit] = await Promise.all([
       supabase
         .from("club_cycles")
         .select(
           "id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (*)",
         )
         .order("month", { ascending: false }),
-      supabase.rpc("club_capabilities", { target_club: clubId }),
+      readClubVoteLimit(supabase, clubId).catch(() => null),
     ]);
     if (cyclesResponse.error) throw cyclesResponse.error;
     const nextCycles = (cyclesResponse.data || []) as unknown as ClubCycle[];
     applyCycles(nextCycles);
-    const limit = Number(
-      (capabilitiesResponse.data as { max_votes_per_member?: unknown } | null)
-        ?.max_votes_per_member,
-    );
-    const nextLimit = Number.isFinite(limit) && limit > 0 ? limit : null;
     setVoteLimit(nextLimit);
     if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
   }, [applyCycles, clubId, isDemo, supabase, userId]);
