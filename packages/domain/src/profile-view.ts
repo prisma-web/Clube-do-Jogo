@@ -123,6 +123,7 @@ export const profileLabels = {
   editFavorites: 'Editar favoritos',
   editCover: 'Editar capa',
   genres: 'Gêneros preferidos',
+  genresShowLess: 'Mostrar menos gêneros',
   consoles: 'Consoles',
   myConsoles: 'Meus consoles',
   profileTheme: 'Tema do perfil',
@@ -231,6 +232,17 @@ export function hiddenPeopleNote(hidden: number, anyShown: boolean): string {
 
 export function showMoreLabel(rest: number): string {
   return `Mostrar mais ${rest}`;
+}
+
+export const TILES_SHOWN = 5;
+export const SHOW_LESS = 'Ver menos';
+
+export type TilesToggle = { kind: 'more'; rest: number } | { kind: 'less' } | null;
+
+export function collapsedTiles(total: number, open: boolean, limit = TILES_SHOWN): { count: number; toggle: TilesToggle } {
+  const rest = total - limit;
+  if (rest <= 1) return { count: total, toggle: null };
+  return open ? { count: total, toggle: { kind: 'less' } } : { count: limit, toggle: { kind: 'more', rest } };
 }
 
 export function averageRatingNote(formatted: string): string {

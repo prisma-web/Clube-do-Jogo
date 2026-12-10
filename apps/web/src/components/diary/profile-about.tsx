@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { averageRatingNote, consoleLabels, consoleTiles, profileLabels, showMoreLabel, formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
+import { averageRatingNote, collapsedTiles, consoleLabels, profileLabels, SHOW_LESS, showMoreLabel, formatAverageRating, isFinishedStatus, latestPerGame, profileGenreLabel, profileHighlights, type ProfileGenre } from "@clube-do-jogo/domain";
 import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConsoleIcon } from "@/components/ui/console-icon";
@@ -12,7 +12,6 @@ import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { personal } from "./scope";
 
 const FINISHED_COVERS = 4;
-const CHIPS_SHOWN = 6;
 
 export const ProfileFinished = personal(function ProfileFinished({ profileId }: { profileId: string }) {
   const stats = useProfileStats(profileId);
@@ -46,24 +45,27 @@ export const ProfileFinished = personal(function ProfileFinished({ profileId }: 
   );
 });
 
-function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: string | number; label: string }> }) {
+function Chips({ title, showLessLabel, items }: { title: string; showLessLabel: string; items: ReadonlyArray<{ key: string | number; label: string }> }) {
   const [open, setOpen] = useState(false);
   if (!items.length) return null;
-  const rest = items.length - CHIPS_SHOWN;
-  const shown = open || rest <= 1 ? items : items.slice(0, CHIPS_SHOWN);
+  const { count, toggle } = collapsedTiles(items.length, open);
   return (
     <section aria-label={title} className="min-w-0 flex-1 basis-72">
       <h2 className="text-title3 text-label">{title}</h2>
       <ul className="mt-2.5 flex flex-wrap gap-2">
-        {shown.map((item) => (
+        {items.slice(0, count).map((item) => (
           <li key={item.key} className="inline-flex h-9 items-center rounded-button bg-fill-3 px-3.5 text-subhead text-label">
             {item.label}
           </li>
         ))}
-        {shown.length < items.length && (
+        {toggle && (
           <li>
-            <Chip aria-label={showMoreLabel(rest)} onClick={() => setOpen(true)}>
-              +{rest}
+            <Chip
+              aria-label={toggle.kind === "more" ? showMoreLabel(toggle.rest) : showLessLabel}
+              aria-expanded={toggle.kind === "less"}
+              onClick={() => setOpen(toggle.kind === "more")}
+            >
+              {toggle.kind === "more" ? `+${toggle.rest}` : SHOW_LESS}
             </Chip>
           </li>
         )}
@@ -75,7 +77,7 @@ function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: st
 function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
   const [open, setOpen] = useState(false);
   if (!platforms.length) return null;
-  const { count, toggle } = consoleTiles(platforms.length, open);
+  const { count, toggle } = collapsedTiles(platforms.length, open);
   return (
     <section aria-label={profileLabels.consoles} className="min-w-0 flex-1 basis-72">
       <h2 className="text-title3 text-label">{profileLabels.consoles}</h2>
@@ -95,7 +97,7 @@ function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
               onClick={() => setOpen(toggle.kind === "more")}
               className="flex min-h-14 flex-1 items-center justify-center rounded-card border border-dashed border-separator px-3 text-subhead font-semibold text-label-2 transition-colors hover:bg-fill-4"
             >
-              {toggle.kind === "more" ? `+${toggle.rest}` : consoleLabels.showLess}
+              {toggle.kind === "more" ? `+${toggle.rest}` : SHOW_LESS}
             </button>
           </li>
         )}
@@ -108,7 +110,7 @@ export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileG
   if (!genres.length && !platforms.length) return null;
   return (
     <div className="flex flex-wrap gap-x-8 gap-y-6">
-      <Chips title={profileLabels.genres} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
+      <Chips title={profileLabels.genres} showLessLabel={profileLabels.genresShowLess} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
       <Consoles platforms={platforms} />
     </div>
   );

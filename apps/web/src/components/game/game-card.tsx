@@ -21,6 +21,7 @@ import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject }
 
 export interface GameEntry {
   game: DiaryGame;
+  listKey?: string;
   href?: string;
   coverOpensGame?: boolean;
   hideYear?: boolean;
@@ -239,7 +240,7 @@ export const GameCollection = personal(function GameCollection({
     <List className={cn(view === "list" ? rowsClass : gridClass, className)}>
       {shown.map((entry) => (
         <Item
-          key={entry.game.id}
+          key={entry.listKey ?? entry.game.id}
           entry={entry}
           status={marks.status.get(entry.game.id) ?? null}
           favorite={marks.favorites.has(entry.game.id)}

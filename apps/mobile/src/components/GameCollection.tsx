@@ -24,6 +24,7 @@ export function useGameView() {
 
 export interface GameEntry extends GameCardExtras {
   game: RegistroGame;
+  listKey?: string;
 }
 
 const VIEWS: ReadonlyArray<{ value: GameView; label: string; icon: 'layout-grid' | 'list' }> = [
@@ -128,7 +129,7 @@ export function GameCollection({ entries, signedIn, view: fixed }: { entries: re
     return (
       <Card>
         {entries.map((entry, index) => (
-          <View key={entry.game.id}>
+          <View key={entry.listKey ?? entry.game.id}>
             {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
             <GameRow entry={entry} signedIn={signedIn} />
           </View>
@@ -140,9 +141,9 @@ export function GameCollection({ entries, signedIn, view: fixed }: { entries: re
   return (
     <View className="gap-4">
       {rows.map((row) => (
-        <View key={row[0].game.id} className="flex-row gap-3">
-          {row.map((entry) => (
-            <GameCard key={entry.game.id} signedIn={signedIn} {...entry} />
+        <View key={row[0].listKey ?? row[0].game.id} className="flex-row gap-3">
+          {row.map(({ listKey, ...entry }) => (
+            <GameCard key={listKey ?? entry.game.id} signedIn={signedIn} {...entry} />
           ))}
           {row.length === 1 ? <View className="flex-1" /> : null}
         </View>

@@ -130,8 +130,10 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 - **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
   Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
   and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). A swipe drags
-  the real neighbour page; a tap on the bar slides the pager the same way. A tap from a pushed page (game, profile)
-  switches without sliding under the page that closes (`slidesBetween` in `src/shell/tab-pager.ts`).
+  the real neighbour page; a tap on the bar slides the pager the same way to a neighbouring tab and jumps straight
+  to a tab further away (`setPageWithoutAnimation` through `animationEnabled: false`), so no page in between flashes
+  past, like Instagram. A tap from a pushed page (game, profile) switches without sliding under the page that closes
+  (`slidesBetween` in `src/shell/tab-pager.ts`).
 - **Gesture handoff.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger
   while it can still move that way; at its first or last page the main pager takes the drag. On Android
   pager-view 10 resolves this natively (`ComposePagerView.resolveGesture` asks the deepest view under the finger

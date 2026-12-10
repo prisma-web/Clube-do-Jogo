@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { consoleLabels, consoleTiles, showMoreLabel } from '@clube-do-jogo/domain';
+import { collapsedTiles, consoleLabels, SHOW_LESS, showMoreLabel } from '@clube-do-jogo/domain';
 import { Press, Text } from '@/ui/base';
 import { ConsoleIcon, type ConsolePlatform } from './ConsoleIcon';
 
@@ -18,7 +18,7 @@ export function ConsoleTile({ platform }: { platform: ConsolePlatform & { name: 
 export function ConsoleTiles({ platforms, title = 'Consoles' }: { platforms: readonly (ConsolePlatform & { name: string; igdb_platform_id: number })[]; title?: string }) {
   const [open, setOpen] = useState(false);
   if (!platforms.length) return null;
-  const { count, toggle } = consoleTiles(platforms.length, open);
+  const { count, toggle } = collapsedTiles(platforms.length, open);
   return (
     <View accessibilityLabel={title} className="min-w-0">
       <Text accessibilityRole="header" display className="text-title3 text-label">
@@ -38,7 +38,7 @@ export function ConsoleTiles({ platforms, title = 'Consoles' }: { platforms: rea
             style={{ width: '48.5%' }}
             className="min-h-14 items-center justify-center rounded-card border border-dashed border-separator px-3"
           >
-            <Text className="text-subhead font-semibold text-label-2">{toggle.kind === 'more' ? `+${toggle.rest}` : consoleLabels.showLess}</Text>
+            <Text className="text-subhead font-semibold text-label-2">{toggle.kind === 'more' ? `+${toggle.rest}` : SHOW_LESS}</Text>
           </Press>
         ) : null}
       </View>

@@ -1,4 +1,4 @@
-import type { ClubComment, Game, GameProgress, Profile, ProgressStatus, RankingFormula, RankingItem } from './types';
+import type { ClubComment, ClubCycle, Game, GameProgress, Profile, ProgressStatus, RankingFormula, RankingItem } from './types';
 import { choiceParticipants, compareRankingItems, countChoices, legacyPlaytimePoints, rankingScore } from './ranking';
 import { monthKey, shiftMonth } from './dates';
 
@@ -313,6 +313,22 @@ export function demoClosedCycles(currentMonth = monthKey()): DemoClosedCycle[] {
       comments: template.comments.map((comment, index) => demoClosedComment(template.gameId, month, `demo-closed-${month}-${index + 1}`, null, comment)),
     };
   });
+}
+
+export function demoClubCycles(currentMonth = demoMonths[0]): ClubCycle[] {
+  const gameOf = (gameId: string) => ({ ...(demoGames.find(game => game.id === gameId) ?? demoGames[0]) });
+  const active: ClubCycle = { month: currentMonth, game_id: demoGames[0].id, status: 'active', game: gameOf(demoGames[0].id) };
+  return [
+    active,
+    ...demoClosedCycles(currentMonth).map(past => ({
+      month: past.month,
+      game_id: past.gameId,
+      status: 'closed' as const,
+      started_at: past.startedAt,
+      closed_at: past.closedAt,
+      game: gameOf(past.gameId),
+    })),
+  ];
 }
 
 export function demoClosedCycle(month: string, gameId: string, currentMonth = monthKey()): DemoClosedCycle | null {

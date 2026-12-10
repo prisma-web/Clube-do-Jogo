@@ -30,6 +30,7 @@ export function ShelfTab() {
     () =>
       closed.map<GameEntry>((box) => ({
         game: { ...box.game!, image_url: box.game!.image_url ?? null },
+        listKey: box.month,
         href: `/c/${club!.slug}?aba=estante&mes=${box.month}`,
         coverOpensGame: true,
         hideYear: true,

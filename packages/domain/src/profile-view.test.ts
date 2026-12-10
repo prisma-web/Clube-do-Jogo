@@ -24,6 +24,9 @@ import {
   reportTitle,
   sectionsAudience,
   showMoreLabel,
+  collapsedTiles,
+  SHOW_LESS,
+  TILES_SHOWN,
   latestPerGame,
   PROFILE_RECENT,
   profileDiaryNumbers,
@@ -98,6 +101,16 @@ test('profile sections cap each block and offer more only when something is hidd
   assert.equal(paged.games.more, true);
   assert.equal(paged.reviews.more, true);
   assert.deepEqual(paged.lists, { title: 'Listas públicas', items: [], more: false });
+});
+
+test('profile tiles (genres, consoles) show five collapsed and offer "Ver menos" once expanded', () => {
+  assert.equal(TILES_SHOWN, 5);
+  assert.deepEqual(collapsedTiles(3, false), { count: 3, toggle: null });
+  assert.deepEqual(collapsedTiles(6, false), { count: 6, toggle: null }, 'one hidden tile is shown instead of a +1 tile');
+  assert.deepEqual(collapsedTiles(6, true), { count: 6, toggle: null });
+  assert.deepEqual(collapsedTiles(8, false), { count: 5, toggle: { kind: 'more', rest: 3 } });
+  assert.deepEqual(collapsedTiles(8, true), { count: 8, toggle: { kind: 'less' } });
+  assert.equal(SHOW_LESS, 'Ver menos');
 });
 
 test('profile copy keeps the web wording', () => {
