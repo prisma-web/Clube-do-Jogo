@@ -78,6 +78,7 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
+| Main tabs | A pager: Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles (see "Navigation and caching") | The owner asked for tabs that slide with the finger like Instagram or YouTube, with the neighbour already drawn during the transition; React Navigation's maintained tab view, no hand-made glue | JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
@@ -93,6 +94,7 @@ reason here, and remove the one it replaces.
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
+| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min); the signed-in member's cache persisted to MMKV with TanStack's `query-async-storage-persister` | A visited screen paints at once, also after a restart or a club switch; TanStack's own persister handles throttling, buster and storage-full retries | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
 | Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
 | Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
@@ -108,6 +110,50 @@ reason here, and remove the one it replaces.
 | Image resizing | `expo-image-manipulator`: load bounded to the largest step, crop, resize, WebP, quality steps from the shared rule | Native decode and encode, no web page in the app; re-encoding drops EXIF | A hidden WebView canvas (removed) |
 | Social login | `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android); the returned callback goes to `/auth/callback`, the one PKCE exchange; while a session is open `+native-intent` hands the same deep link to the session instead of the router (`src/areas/auth/auth-session.ts`). Hermes has no WebCrypto, so `src/platform/web-crypto.ts` gives supabase-js `crypto.subtle.digest` and `getRandomValues` from `expo-crypto` before the client exists: PKCE uses S256, not `plain` | System sign-in sheet that returns to the app; one consumer per code | `Linking.openURL` to the external browser |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
+
+## Navigation and caching
+
+What makes the app feel fast between screens. Measured on the emulator with `EXPO_PUBLIC_NAV_PERF=1` (see
+"Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`.
+
+- **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
+  Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
+  and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). A swipe drags
+  the real neighbour page; a tap on the bar slides the pager the same way. A tap from a pushed page (game, profile)
+  switches without sliding under the page that closes (`slidesBetween` in `src/shell/tab-pager.ts`).
+- **Gesture handoff.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger
+  while it can still move that way; at its first or last page the main pager takes the drag. On Android
+  pager-view 10 resolves this natively (`ComposePagerView.resolveGesture` asks the deepest view under the finger
+  whether it can scroll in that direction). On iOS the inner pager does not bounce (`overdrag` off), so UIKit hands
+  the drag to the outer one at the edge; check it on an iPhone before an iOS release. No pager swipes while a hold
+  menu, popover, alert or sheet is open (`useAnyLayerOpen`): the finger belongs to that layer.
+- **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
+  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches the nearest tab
+  not yet mounted (`router.prefetch`), one at a time, so the neighbour is already drawn when the finger pulls it in
+  and, after a few seconds, every tab is. Visited tabs stay mounted for the session, and so do visited pages of a
+  `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
+- **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
+  1 minute (`QUERY_TIMES.staleTime`) and kept for 30 minutes after its last screen closes (`gcTime`). A screen
+  always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
+  is any); hooks set a longer `staleTime` only for data that changes slowly. Never gate a screen on `isFetching`.
+- **Persisted cache.** The signed-in member's queries are saved to MMKV (`clube-do-jogo.queries`, key per user)
+  with TanStack's `query-async-storage-persister`, throttled to one write every 2 s, and restored when the session
+  starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch on restore and
+  drops entries of anyone else. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
+  sessions, invites, billing or search. The buster is the native version, build and update id
+  (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes
+  its data shape. Entries older than 3 days are discarded; signing out deletes the member's cache. Demo mode is
+  never persisted.
+- **Before clearing the cache** (sign-in, sign-out, club switch, demo) the app stops persistence first
+  (`dropQueries` in `src/boot/app-provider.tsx`); clearing with the persister subscribed would save an empty cache.
+
+### Measuring
+
+`EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one
+`[navperf]` line to logcat (`adb logcat -s ReactNativeJS`) with `route` (tap to the first frame after the path
+changed), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query was
+fetching, closed by 600 ms of quiet), `longestBlock`, and in dev builds React commits and render time. Measure
+with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times slower.
 
 ## Uniwind spike (December 2026)
 

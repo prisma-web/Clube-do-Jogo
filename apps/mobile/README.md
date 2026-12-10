@@ -34,8 +34,9 @@ pitfalls: `docs/app-nativo.md`. Releases: `docs/mobile-release.md`.
 - `src/areas/<area>`: screens of one area (games, club, library…).
 - `src/components`: pieces shared by areas (game card, game menu, registro sheet).
 - `src/ui`: the kit (see `src/ui/README.md`). `/dev/ui` shows every component in every theme.
-- `src/shell`: tab bar, nav floor, auth gate, page frame, route helpers.
-- `src/boot`, `src/state`, `src/platform`: session, data client, query client, push, notes queue.
+- `src/shell`: tab bar, main tab pager (`TabPages.tsx`), nav floor, auth gate, page frame, route helpers.
+- `src/boot`, `src/state`, `src/platform`: session, data client, query client and its persisted cache, push, notes
+  queue, navigation timing (`EXPO_PUBLIC_NAV_PERF=1`, see `docs/app-nativo.md` → Navigation and caching).
 - `src/lib/nav.ts`: `go(path)` and `goBack()`; `src/lib/nav-intent.ts` maps web and legacy URLs to app paths.
 - `src/theme/*.generated.*`: written by `npm run themes:generate`, never by hand.
 - `fastlane/`, `Gemfile`: the iOS release lane (`docs/mobile-release.md`).
