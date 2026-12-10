@@ -1,7 +1,5 @@
+import { CATALOG_GAME_COLUMNS } from "@clube-do-jogo/data";
 import type { Game } from "./types";
-
-export const CATALOG_GAME_COLUMNS =
-  "id,igdb_id,title,duration_hours,average_rating,release_year,image_url,description,created_at,screenshot_urls,trailer_url,genres,platforms,platform_ids,custom_club_id";
 
 const catalogKeys = CATALOG_GAME_COLUMNS.split(",");
 

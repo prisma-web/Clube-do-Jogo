@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import {
@@ -15,14 +15,12 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { fetchFollowedRegistros, type FollowedRegistro, queryKeys } from "@clube-do-jogo/data";
-import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gameNeedsMedia, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
-import { fetchGame, fetchUserPlatforms } from "@/lib/data";
-import { clientLocalDevelopment } from "@/lib/local-preview";
-import type { Game, UserPlatform } from "@/lib/types";
+import { account, diaryGameOf, keys, useClientSession, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms, writeQuery } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
+import type { Game } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
-import { fetchGameClubRelations, type DiaryGame, type GameClubRelation } from "@clube-do-jogo/data";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import type { DiaryGame } from "@clube-do-jogo/data";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
 import { GameGallery } from "@/components/game-gallery";
@@ -45,7 +43,7 @@ import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import Link from "@/components/app-link";
 import { registrosHref } from "@/components/diary/parts";
-import { personal, useDiary } from "@/components/diary/scope";
+import { personal } from "@/components/diary/scope";
 import { AverageRating } from "@/components/diary/stars";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
@@ -53,7 +51,6 @@ import { GameTiles } from "@/components/game/game-tiles";
 import { RegistroActions } from "@/components/registros/registro-actions";
 import { FollowedRegistroRow, RegistroRow } from "@/components/registros/registro-row";
 import { useGameActions } from "@/components/registros/use-game-actions";
-import { useGameRegistros } from "@/components/registros/use-registros";
 import { userErrorMessage } from "@/lib/user-errors";
 import { GameSkeleton } from "./skeleton";
 
@@ -79,7 +76,9 @@ function GamePage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "1";
-  const { supabase, userId, isDemo } = useDiary();
+  const session = useClientSession();
+  const { userId } = session;
+  const queryClient = useQueryClient();
   const { clubs } = useClub();
   const router = useAppRouter();
   const goBack = useAppBack("/jogos");
@@ -88,38 +87,14 @@ function GamePage() {
   const signedIn = Boolean(userId);
   const signIn = useSignInHref();
 
-  const gameQuery = useStaleQuery(queryKeys.game(params.id), () => fetchGame(supabase, params.id, isDemo, { signedIn }));
+  const gameQuery = useGame(params.id);
   const mineQuery = useGameRegistros(params.id);
-  const relationsQuery = useStaleQuery<GameClubRelation[]>(
-    queryKeys.diary.gameClubs(params.id),
-    () => (isDemo ? Promise.resolve([]) : fetchGameClubRelations(supabase, params.id)),
-    signedIn && !isPreview,
-  );
-  const followedQuery = useStaleQuery<FollowedRegistro[]>(
-    queryKeys.diary.followedRegistros(params.id),
-    () => (isDemo ? Promise.resolve([]) : fetchFollowedRegistros(supabase, params.id)),
-    signedIn && !isPreview,
-  );
-  const platformsQuery = useStaleQuery<UserPlatform[]>(
-    queryKeys.userPlatforms(userId),
-    () => fetchUserPlatforms(supabase, userId!, isDemo),
-    signedIn,
-  );
-  const mediaRequested = useRef(new Set<string>());
+  const relationsQuery = useGameClubRelations(params.id, !isPreview);
+  const followedQuery = useFollowedRegistros(params.id, signedIn && !isPreview);
+  const platformsQuery = useMyPlatforms();
   const game = gameQuery.data;
-  const diaryGame = useMemo<DiaryGame | null>(
-    () =>
-      game
-        ? {
-            id: game.id,
-            title: game.title,
-            image_url: game.image_url ?? null,
-            release_year: game.release_year ?? null,
-            platforms: game.platforms ?? null,
-          }
-        : null,
-    [game],
-  );
+  useGameMediaEnrichment(game);
+  const diaryGame = useMemo<DiaryGame | null>(() => (game ? diaryGameOf(game) : null), [game]);
   const ownedPlatformIds = new Set((platformsQuery.data || []).map((platform) => platform.igdb_platform_id));
   const adminClubs = clubs.filter(
     (club) =>
@@ -137,25 +112,6 @@ function GamePage() {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
 
-  useEffect(() => {
-    if (
-      isDemo ||
-      !signedIn ||
-      (clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true") ||
-      !game ||
-      !gameNeedsMedia(game) ||
-      mediaRequested.current.has(game.id)
-    )
-      return;
-    mediaRequested.current.add(game.id);
-    void fetch(`/api/games/${game.id}/media`, { method: "POST" })
-      .then((response) => (response.status === 200 ? response.json() : null))
-      .then((updated: Game | null) => {
-        if (updated?.id === game.id && updated.title) gameQuery.setData(updated);
-      })
-      .catch(() => undefined);
-  }, [game, gameQuery, isDemo, signedIn]);
-
   async function shareGame() {
     if (!game) return;
     const url = `${window.location.origin}/jogos/${encodeURIComponent(game.id)}`;
@@ -168,21 +124,21 @@ function GamePage() {
         .catch(() => undefined);
   }
 
-  if (!game && gameQuery.status === "error")
+  if (game === undefined && gameQuery.error)
     return (
       <EmptyState
         icon={<CloudOff />}
         title="Não foi possível carregar o jogo"
         message={userErrorMessage(gameQuery.error, "Verifique sua conexão e tente novamente.")}
         action={
-          <Button variant="tinted" loading={gameQuery.isRefreshing} onClick={() => void gameQuery.refresh()}>
+          <Button variant="tinted" loading={gameQuery.isRefetching} onClick={() => void gameQuery.refetch()}>
             Tentar novamente
           </Button>
         }
       />
     );
-  const mine = mineQuery.data ?? (mineQuery.status === "error" ? { status: null, registros: [] } : undefined);
-  const mineReady = !signedIn || isPreview || (mine !== undefined && (followedQuery.data !== undefined || followedQuery.status === "error"));
+  const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
+  const mineReady = !signedIn || isPreview || (mine !== undefined && (followedQuery.data !== undefined || followedQuery.error !== null));
   if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
@@ -435,7 +391,7 @@ function GamePage() {
             onOpenChange={setCustomEditOpen}
             club={customClub}
             game={game}
-            onSaved={(saved) => gameQuery.setData(saved)}
+            onSaved={(saved) => writeQuery<Game | null>(queryClient, keys.game(session, game.id), saved)}
           />
           <Confirm
             open={customDeleteOpen}
@@ -446,7 +402,7 @@ function GamePage() {
             destructive
             onConfirm={async () => {
               try {
-                await deleteCustomGame(supabase, game.id);
+                await deleteCustomGame(account(session), game.id);
                 toast.show({ message: customGameLabels.deleted(game.title) });
                 goBack();
               } catch (error) {

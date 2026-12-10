@@ -1,17 +1,14 @@
 "use client";
-import { useClub } from "@/components/club-provider";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { largestImageUrl } from "@clube-do-jogo/domain";
-import { createClient } from "@/lib/supabase/client";
-import { fetchProfileWithGames } from "@/lib/data";
-import { fetchPublicProfile, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
+import { profileKeys, useClientSession, useProfileWithGames, usePublicProfile, writeQuery } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { audienceCode, AVATAR_IMAGE, avatarUrlProblem, bioTooLong, DEFAULT_AVATAR_SELECTION_CROP, MEDIA_IMAGE_TYPES, mediaImageLabels, mediaImageType, photoTitle, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, zoomPhotoLabel, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
-import { prefetchStaleQuery, queryKey, useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { AvatarCropEditor } from "./avatar-crop-editor";
 import { ZoomableImage } from "./zoomable-image";
@@ -30,7 +27,6 @@ import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
-const SAME_READ_MS = 3_000;
 const NAME_MAX = PROFILE_NAME_MAX;
 const BIO_MAX = PROFILE_BIO_MAX;
 const AVATAR_URL_MAX = PROFILE_AVATAR_URL_MAX;
@@ -47,34 +43,20 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
 }
 
 function ProfileScreen({ profileId, own, audience }: { profileId: string; own: boolean; audience: ProfileAudience | null }) {
-  const { accountId, clubId } = useClub();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { isDemo, user, refreshProfile, updateProfile } = useApp();
-  const signedIn = Boolean(user);
-  const card = useStaleQuery<PublicProfile | null>(
-    queryKeys.diary.publicProfile(profileId),
-    () => fetchPublicProfile(supabase, profileId),
-    !isDemo,
-    { staleTime: SAME_READ_MS },
-  );
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const { isDemo, refreshProfile, updateProfile } = useApp();
+  const card = usePublicProfile(profileId);
   const locked = card.data?.profile_locked === true;
   const closed = profileClosed(card.data, audience);
-  const query = useStaleQuery(
-    queryKeys.profileGames(profileId, audience, signedIn),
-    async (): Promise<ProfileWithGames> => {
-      if (isDemo) return fetchProfileWithGames(supabase, profileId, isDemo);
-      const [profile, library] = await Promise.all([
-        prefetchStaleQuery(queryKey(accountId, clubId, queryKeys.diary.publicProfile(profileId)), () => fetchPublicProfile(supabase, profileId), SAME_READ_MS),
-        signedIn && !audience ? fetchProfileWithGames(supabase, profileId, isDemo) : Promise.resolve(null),
-      ]);
-      return {
-        ...(library ?? { backlog: [], completed: [], favorites: [], library: [], platforms: [], votedGameIds: [], rankingGameIds: [] }),
-        profile: profile && { id: profile.id, name: profile.name, avatar_url: profile.avatar_url, avatar_crop: profile.avatar_crop, bio: profile.bio, created_at: profile.created_at },
-      };
-    },
-    true,
-    { staleTime: 120_000, revision: closed },
-  );
+  const query = useProfileWithGames(profileId, audience);
+  const { refetch } = query;
+  const shownClosed = useRef(closed);
+  useEffect(() => {
+    if (shownClosed.current === closed) return;
+    shownClosed.current = closed;
+    void refetch();
+  }, [closed, refetch]);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState("");
@@ -145,7 +127,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     const next = { ...data, profile: { ...data.profile, ...patch } };
     const saved = await updateProfile(patch);
     if (saved) {
-      query.setData(next);
+      writeQuery<ProfileWithGames>(queryClient, profileKeys.games(session, profileId, audience), next);
       await refreshProfile();
       editDialog.close();
     }
@@ -190,13 +172,13 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   }
 
   if (!data)
-    return query.status === "error" ? (
+    return query.error ? (
       <EmptyState
         icon={<CloudOff />}
         title={profileLabels.loadFailedTitle}
         message={profileLabels.loadFailedMessage}
         action={
-          <Button variant="tinted" onClick={() => void query.refresh()}>
+          <Button variant="tinted" onClick={() => void query.refetch()}>
             {profileLabels.retry}
           </Button>
         }
