@@ -24,7 +24,7 @@ import type { Club } from "./club-provider";
 import { openRegistroSheet } from "./registros/registro-store";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { clubHomeHref, type Section } from "@/lib/sections";
+import { clubHomeHref, libraryHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
 
@@ -38,9 +38,9 @@ const fixedIcons: Record<string, ReactNode> = {
   "/jogos?em=listas": icon(ListOrdered),
   "/jogos?em=pessoas": icon(UsersRound),
   log: icon(NotebookPen),
-  "/biblioteca/jogos": icon(Shapes),
-  "/biblioteca/diario": icon(BookOpen),
-  "/biblioteca/listas": icon(ListOrdered),
+  [libraryHref("jogos")]: icon(Shapes),
+  [libraryHref("diario")]: icon(BookOpen),
+  [libraryHref("listas")]: icon(ListOrdered),
 };
 
 function itemIcon(key: string, clubs: readonly Club[]): ReactNode {

@@ -23,7 +23,7 @@ import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
-import { SectionHeader } from '@/ui/list';
+import { Card, SectionHeader } from '@/ui/list';
 import { Screen } from '@/ui/screen';
 import { SELLS_PREMIUM } from './pieces';
 
@@ -38,7 +38,7 @@ function ClubPlanPanel({ clubId }: { clubId: string }) {
   const endLabel = clubPlanEndLabel(plan);
   return (
     <View className="gap-3">
-      <View className="rounded-card bg-surface-card p-4">
+      <Card className="p-4">
         <View className="flex-row items-baseline justify-between gap-3">
           <Text className="text-headline text-label">{plan.premium ? 'Clube premium' : 'Clube gratuito'}</Text>
           {endLabel ? <Text className="text-footnote text-label-2">{endLabel}</Text> : null}
@@ -53,7 +53,7 @@ function ClubPlanPanel({ clubId }: { clubId: string }) {
         <View accessibilityRole="progressbar" accessibilityLabel="Vagas ocupadas" accessibilityValue={{ min: 0, max: plan.max_members, now: plan.members }} className="mt-3 h-1.5 overflow-hidden rounded-full bg-fill-2">
           <View className="h-full rounded-full bg-accent" style={{ width: `${usage * 100}%` }} />
         </View>
-      </View>
+      </Card>
       {plan.in_grace && plan.grace_until ? (
         <Notice tone="warning" title="Período de tolerância">
           {SELLS_PREMIUM ? `Até ${formatNumericDay(plan.grace_until)}. Renove para manter os limites ampliados.` : `Até ${formatNumericDay(plan.grace_until)}.`}
@@ -85,7 +85,7 @@ function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume?: (ord
         ) : orders && !orders.length ? (
           <Text className="text-subhead text-label-2">Nenhuma compra registrada.</Text>
         ) : orders ? (
-          <View className="overflow-hidden rounded-card bg-surface-card">
+          <Card className="overflow-hidden">
             {orders.map((order, index) => {
               const tone = purchaseStatusTones[order.status];
               return (
@@ -107,7 +107,7 @@ function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume?: (ord
                 </View>
               );
             })}
-          </View>
+          </Card>
         ) : null}
       </View>
     </View>

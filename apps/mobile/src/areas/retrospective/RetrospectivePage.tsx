@@ -32,7 +32,7 @@ import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
 import { getMobileSiteUrl, imageUrl } from '@/platform/config';
 import { useBarSpace } from '@/shell/insets';
-import { Text } from '@/ui/base';
+import { Text, type IconName } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Segmented } from '@/ui/controls';
 import { EmptyState, Skeleton } from '@/ui/feedback';
@@ -48,6 +48,8 @@ import { RetrospectiveMap } from './map';
 import { RetrospectiveOnboarding } from './onboarding';
 import { RetrospectivePassport } from './passport';
 import { RetrospectiveNav } from './shared';
+
+const VIEW_ICONS: Record<RetrospectiveView, IconName> = { club: 'globe', personal: 'user-round', card: 'id-card' };
 
 type Overlay = { kind: 'stage'; month: string } | { kind: 'kpi'; id: string } | { kind: 'affinity'; memberId: string } | { kind: 'affinities' };
 
@@ -69,7 +71,7 @@ function LoadingState({ year }: { year: number }) {
         <Skeleton className="h-24 w-full rounded-card" />
         <View className="flex-row flex-wrap gap-2">
           {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-14" />
+            <Skeleton key={index} className="h-14 w-[48%]" />
           ))}
         </View>
         <Skeleton className="h-[26rem] w-full rounded-card" />
@@ -251,6 +253,7 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
   const tabs: ScreenTab<RetrospectiveView>[] = RETROSPECTIVE_VIEWS.map((tab) => ({
     value: tab,
     label: tab === 'card' ? retrospectiveCopy.cardTab : retrospectiveScopeLabels[tab],
+    icon: VIEW_ICONS[tab],
     content: body(tab),
   }));
 
@@ -298,6 +301,7 @@ function Experience({ data, availability }: { data: RetrospectiveYearData; avail
           title={retrospectiveCopy.title(data.year)}
           subtitle={retrospectiveSubtitle(view, personal)}
           back="/inicio"
+          switcher="segmented"
           label={retrospectiveCopy.modesLabel}
           tabs={tabs}
           value={view}

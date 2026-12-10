@@ -1,5 +1,6 @@
 "use client";
 
+import { LibraryAddButton } from "@/components/library/library-page";
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
@@ -355,6 +356,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
             {club && isClubHome(pathname) && <ClubSettingsLink slug={club.slug} />}
+            {pathname === "/biblioteca" && <LibraryAddButton />}
             <NotificationsLink count={badges.total} />
             <AccountLink />
           </div>

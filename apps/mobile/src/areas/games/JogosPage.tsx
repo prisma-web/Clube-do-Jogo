@@ -133,7 +133,7 @@ function GamesPanel({ search, filters, setFilters, view, onKind }: { search: str
       header={header}
       columns={view === 'grid' ? 2 : 1}
       errorTitle="Não foi possível carregar os jogos"
-      skeleton={<GameGridSkeleton count={8} />}
+      skeleton={<GameGridSkeleton count={8} view={view} />}
       empty={<NoGames search={search} filtered={filtered} onClear={() => setFilters({ console: '', genero: '', ano: '' })} onKind={onKind} />}
       renderItem={(game) => <GameCell game={game} scale={scale} signedIn={!!userId || isDemo} view={view} />}
       footer={<CatalogPending search={search} enabled={!!userId && !isDemo} onPublished={query.refetch} />}
@@ -182,7 +182,7 @@ function AllPanel({ search, view, onKind }: { search: string; view: View_; onKin
   const games = found?.games.items.slice(0, SEARCH_ALL_GAMES) ?? [];
   let body: ReactNode;
   if (query.isError && !found) body = <LoadFailure title="Não foi possível buscar" error={query.error} retry={query.refetch} busy={query.isFetching} />;
-  else if (!found) body = <GameGridSkeleton count={SEARCH_ALL_GAMES} />;
+  else if (!found) body = <GameGridSkeleton count={SEARCH_ALL_GAMES} view={view} />;
   else if (!found.games.items.length && !found.lists.items.length && !found.people.items.length) body = <EmptyState icon="search" title="Nada encontrado" message="Confira o nome ou busque por outra palavra." />;
   else
     body = (
@@ -233,7 +233,7 @@ function ListsPanel({ search, filters, setFilters }: { search: string; filters: 
       query={query}
       header={header}
       errorTitle="Não foi possível carregar as listas"
-      skeleton={<RowsSkeleton count={6} />}
+      skeleton={<RowsSkeleton count={6} kind="lists" />}
       empty={<EmptyState icon="list-ordered" title="Nenhuma lista encontrada" message={search || filters.genero || filters.ano ? 'Tente outra palavra ou remova um filtro.' : 'As listas públicas aparecem aqui.'} />}
       renderItem={(item) => (
         <View className="mb-3">
@@ -254,7 +254,7 @@ function PeoplePanel({ search }: { search: string }) {
         query={found}
         header={<View />}
         errorTitle="Não foi possível carregar as pessoas"
-        skeleton={<RowsSkeleton count={8} />}
+        skeleton={<RowsSkeleton count={8} kind="people" />}
         empty={<EmptyState icon="users-round" title="Ninguém encontrado" message="Confira o nome e tente de novo." />}
         renderItem={(person) => (
           <View className="mb-2">
@@ -266,7 +266,7 @@ function PeoplePanel({ search }: { search: string }) {
   const people = suggested.data?.filter((person) => !person.i_follow && !person.follow_requested);
   let body: ReactNode;
   if (suggested.isError && !people) body = <LoadFailure title="Não foi possível carregar as pessoas" error={suggested.error} retry={suggested.refetch} busy={suggested.isFetching} />;
-  else if (!people) body = <RowsSkeleton count={8} />;
+  else if (!people) body = <RowsSkeleton count={8} kind="people" joined />;
   else if (!people.length) body = <EmptyState icon="users-round" title="Nenhuma sugestão agora" message="Busque pelo nome para encontrar alguém." />;
   else
     body = (

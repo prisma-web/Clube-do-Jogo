@@ -24,7 +24,7 @@ export function ConversationPage() {
   const finished = activeCycle && progress.data?.some((row) => row.user_id === userId && row.status === 'finished') ? [activeCycle.game_id] : [];
   if (!activeCycle || !threadId) {
     return (
-      <View className="flex-1 bg-bg">
+      <View className="flex-1">
         <TopBar title="Conversa" back="/clube" />
         <EmptyState
           icon="message-circle"

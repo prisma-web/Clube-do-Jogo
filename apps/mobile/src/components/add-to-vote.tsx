@@ -162,7 +162,7 @@ function AddToVoteBody({ current }: { current: Request }) {
             const checked = selectable && chosen.has(club.id);
             const status =
               row.status === 'loading' ? (
-                <Skeleton className="mt-1 h-3.5 w-28" />
+                <Skeleton className="mt-0.5 h-5 w-28" />
               ) : row.status === 'error' ? (
                 <Text className="mt-0.5 text-subhead text-sys-red">{addToVoteLabels.loadFailed}</Text>
               ) : (

@@ -32,6 +32,10 @@ export interface UserPlatformMutation extends DataScope {
   platform: UserPlatformInput;
 }
 
+export interface UserPlatformOrder extends DataScope {
+  order: readonly number[];
+}
+
 export interface UserPlatformRemoval extends DataScope {
   igdbPlatformId: number;
 }

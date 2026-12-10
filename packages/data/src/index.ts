@@ -73,6 +73,10 @@ export function fetchUserPlatforms(supabase: DataSupabaseClient, userId: string,
   return new DataClient({ supabase }).readUserPlatforms(userId, isDemo);
 }
 
+export function saveUserPlatformOrder(supabase: DataSupabaseClient, userId: string, order: readonly number[]): Promise<void> {
+  return new DataClient({ supabase }).reorderUserPlatforms({ userId, isDemo: false, order });
+}
+
 export function fetchProfileWithGames(supabase: DataSupabaseClient, profileId: string, isDemo: boolean, voteMonth?: string): Promise<ProfileWithGames> {
   return new DataClient({ supabase }).readLibrary({ profileId, userId: profileId, isDemo, voteMonth });
 }

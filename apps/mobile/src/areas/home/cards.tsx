@@ -154,6 +154,7 @@ export function GotyCard() {
   const event = edition.data;
   const card = useGotyCard(event?.edition_year);
   if (!event) return edition.error ? null : <GotyCardSkeleton />;
+  if (!card.data && !card.error) return <GotyCardSkeleton />;
   const phase = gotyPhase(event);
   const total = GOTY_2026_OFFICIAL_CATEGORIES.length;
   const summary = gotyCardSummary(phase, card.data?.answered, total);

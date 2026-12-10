@@ -2,7 +2,6 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { EmojiClickData, EmojiStyle, Theme } from "emoji-picker-react";
 import { ArrowDown, Bell, BellOff, Check, CloudOff, Ellipsis, Lock, MessageCircle } from "lucide-react";
 import {
   messagePreviewText,
@@ -38,9 +37,9 @@ import { MessageBubble, type BubbleActions } from "./message-bubble";
 import { useThread } from "./use-thread";
 import { queryKeys } from "@clube-do-jogo/data";
 
-const EmojiPicker = dynamic(() => import("emoji-picker-react"), {
+const EmojiPicker = dynamic(() => import("./emoji-picker"), {
   ssr: false,
-  loading: () => <Skeleton className="h-[380px] w-full rounded-card" />,
+  loading: () => <Skeleton className="h-[420px] w-full rounded-card" />,
 });
 
 type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
@@ -455,17 +454,11 @@ export function Conversation({
       >
         {reactionTarget && (
           <EmojiPicker
-            theme={(getComputedStyle(document.documentElement).colorScheme === "light" ? "light" : "dark") as Theme}
-            emojiStyle={"native" as EmojiStyle}
-            width="100%"
-            height={380}
-            previewConfig={{ showPreview: false }}
-            searchPlaceHolder="Buscar emoji"
-            onEmojiClick={(data: EmojiClickData) => {
+            onSelect={(emoji) => {
               const target = reactionTarget;
               setReactionTarget(null);
-              const already = target.reactions.some((reaction) => reaction.emoji === data.emoji && reaction.mine);
-              if (!already) void thread.react(target, data.emoji);
+              const already = target.reactions.some((reaction) => reaction.emoji === emoji && reaction.mine);
+              if (!already) void thread.react(target, emoji);
             }}
           />
         )}

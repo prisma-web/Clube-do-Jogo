@@ -8,9 +8,9 @@ import { go, goBack } from '@/lib/nav';
 import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { ListSection, ListTitle } from '@/ui/list';
-import { Poster } from '@/ui/media';
+import { Poster, usePosterRadius } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { AverageRating } from '@/ui/rating';
 import { MediaScreen } from '@/ui/screen';
@@ -24,13 +24,14 @@ import { CustomGameBadge, GameClubRelations, GameGallery, GameInformation, GameM
 import { imagesPath } from './paths';
 
 function GameSkeleton() {
+  const posterRadius = usePosterRadius();
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   return (
     <View accessibilityLabel="Carregando o jogo" className="flex-1">
-      <View style={{ height: heroHeight(width, height, top) }} className="bg-fill-3 opacity-60" />
+      <Skeleton className="w-full rounded-none" style={{ height: heroHeight(width, height, top) }} />
       <View className="-mt-16 flex-row items-end gap-4 px-4">
-        <Skeleton className="aspect-[2/3] w-[6.5rem] rounded-card" />
+        <Skeleton className="aspect-[2/3] w-[6.5rem]" style={{ borderRadius: posterRadius }} />
         <View className="flex-1 gap-2 pb-0.5">
           <Skeleton className="h-7 w-4/5" />
           <Skeleton className="h-4 w-24" />
@@ -39,6 +40,9 @@ function GameSkeleton() {
       <View className="mt-4 gap-2.5 px-4">
         <Skeleton className="h-11 rounded-button" />
         <Skeleton className="h-[3.75rem] rounded-card" />
+      </View>
+      <View className="mt-6 px-4">
+        <Skeleton className="h-[5.5rem] w-full" />
       </View>
     </View>
   );
@@ -83,6 +87,11 @@ export function GamePage({ id }: { id: string }) {
 
   const refresh = () => Promise.allSettled([gameQuery.refetch(), mineQuery.refetch(), followedQuery.refetch(), relationsQuery.refetch()]);
 
+  const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
+  const mineReady = !signedIn || (mine !== undefined && (followedQuery.data !== undefined || !!followedQuery.error || isDemo));
+  const loading = (game === undefined && !gameQuery.error) || (game !== undefined && !mineReady);
+  const holding = useDelayedFlag(loading);
+
   if (!game && gameQuery.error)
     return (
       <Centered>
@@ -94,9 +103,14 @@ export function GamePage({ id }: { id: string }) {
         />
       </Centered>
     );
-  const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
-  const mineReady = !signedIn || (mine !== undefined && (followedQuery.data !== undefined || !!followedQuery.error || isDemo));
-  if (game === undefined || !mineReady) return <GameSkeleton />;
+  if (loading || holding)
+    return (
+      <MediaScreen leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack('/jogos')} />}>
+        <SkeletonHold shown={holding}>
+          <GameSkeleton />
+        </SkeletonHold>
+      </MediaScreen>
+    );
   if (!game)
     return (
       <Centered>

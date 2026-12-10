@@ -37,7 +37,7 @@ import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Chip, Segmented } from '@/ui/controls';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
@@ -148,22 +148,24 @@ function RankingRow({ item, custom, showPoints, historical, secret, locked, woul
   );
 }
 
-function RankingSkeleton() {
+function RankingSkeleton({ shown }: { shown: boolean }) {
   return (
+    <SkeletonHold shown={shown}>
     <View accessibilityLabel="Carregando ranking" className="gap-6">
       {[0, 1, 2].map((i) => (
         <View key={i}>
           <Skeleton className="mb-2 size-11 rounded-full" />
-          <View className="flex-row gap-3 rounded-card bg-surface-card p-3">
+          <Card className="min-h-[126px] flex-row gap-3 p-3">
             <Skeleton className="aspect-[3/4] w-[72px]" />
             <View className="flex-1 justify-between">
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-9 w-full" />
             </View>
-          </View>
+          </Card>
         </View>
       ))}
     </View>
+    </SkeletonHold>
   );
 }
 
@@ -177,6 +179,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const secretHidden = votesHidden(privacy);
   const locked = !historical && votesLocked(privacy);
   const rankingQuery = useRanking(month, historical, !noCycleYet);
+  const rankingLoading = !noCycleYet && !(rankingQuery.error && !rankingQuery.data) && (rankingQuery.data === undefined || privacyQuery.isLoading);
+  const rankingHolding = useDelayedFlag(rankingLoading);
   const ranking = rankingQuery.data ?? [];
   const me = { ...(profile ?? { id: userId ?? '', name: 'Você', avatar_url: null }), reason: null, reasonText: null };
   const actions = useVoteActions({ month, hidden: secretHidden, me });
@@ -320,8 +324,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     );
   } else if (rankingQuery.error && !rankingQuery.data) {
     body = <EmptyState icon="trophy" title="Não foi possível carregar o ranking" action={<Button variant="tinted" title="Tentar novamente" onPress={() => void rankingQuery.refetch()} />} />;
-  } else if (rankingQuery.data === undefined || privacyQuery.isLoading) {
-    body = <RankingSkeleton />;
+  } else if (rankingLoading || rankingHolding) {
+    body = <RankingSkeleton shown={rankingHolding} />;
   } else if (!ranking.length) {
     body = (
       <EmptyState
@@ -388,7 +392,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
             {votingProgressLabels.allVotedMessage}
           </Notice>
         ) : progress.pending > 0 ? (
-          <View accessibilityRole="summary" className="flex-row items-center gap-3 rounded-card bg-surface-card py-3 pl-4 pr-3">
+          <Card className="flex-row items-center gap-3 py-3 pl-4 pr-3">
             <View className="min-w-0 flex-1">
               <Text className="text-subhead font-semibold">{pendingVotesMessage(progress.pending)}</Text>
               <View className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3">
@@ -396,7 +400,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
               </View>
             </View>
             <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
-          </View>
+          </Card>
         ) : null
       ) : null}
 
@@ -406,6 +410,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
           {views.length > 1 ? (
             <Segmented
               label="Ordem da lista"
+              block
               value={shownView}
               onChange={(value) => (setView(value), setLimit(PAGE_SIZE))}
               options={[

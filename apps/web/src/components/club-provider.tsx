@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { DEMO_CLUB, uniqueTopic } from "@clube-do-jogo/data";
+import { DEMO_CLUB, sortClubsByName, uniqueTopic } from "@clube-do-jogo/data";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeChannel } from "@/lib/realtime";
 import { ClubContext, type Club } from "./club-context";
@@ -19,7 +19,7 @@ type MembershipRow = {
 };
 
 function toClubs(rows: MembershipRow[]): Club[] {
-  return rows
+  return sortClubsByName(rows
     .filter((row) => row.clubs)
     .map((row) => {
       const settings = row.clubs!.club_settings;
@@ -33,8 +33,7 @@ function toClubs(rows: MembershipRow[]): Club[] {
         art: own?.art ?? null,
         pictureVersion: own?.picture_updated_at ?? null,
       };
-    })
-    .sort((left, right) => left.name.localeCompare(right.name, "pt-BR"));
+    }));
 }
 
 type ClubsSnapshot = { accountId: string; clubs: Club[] };

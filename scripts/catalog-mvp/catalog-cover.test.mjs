@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   coverOrientation, editionCoverUrls, localCoverUrl, packGeometry, parseLocalCover, shouldContain,
-} from "../../apps/web/src/lib/catalog-cover.ts";
+} from "../../packages/domain/src/catalog-cover.ts";
 import { fileCatalogCoverUrl, fileCatalogEditions, readFileCatalogEdition } from "../../apps/web/src/lib/file-catalog.ts";
 import { editionUrl, validEditionList, pairedParts, editionIdentity } from "./editions.mjs";
 

@@ -4,6 +4,7 @@ import { changeEmail, changePassword, sendReauthenticationCode, type DataSupabas
 import { PASSWORD_MIN_LENGTH, SECURITY_MESSAGES } from '@clube-do-jogo/domain';
 import { Text } from '@/ui/base';
 import { Button } from '@/ui/button';
+import { Card } from '@/ui/list';
 import { TextField } from '@/ui/fields';
 import { emailRedirectUrl } from '../../auth/links';
 import type { SecurityActions } from './perform';
@@ -33,7 +34,7 @@ export function PasswordCard({ db, actions }: { db: DataSupabaseClient | null; a
     }, SECURITY_MESSAGES.passwordChanged);
   };
   return (
-    <View className="gap-4 rounded-card bg-surface-card p-4">
+    <Card className="gap-4 p-4">
       <CardTitle>Senha</CardTitle>
       <TextField
         label="Nova senha"
@@ -61,7 +62,7 @@ export function PasswordCard({ db, actions }: { db: DataSupabaseClient | null; a
         </View>
       ) : null}
       <Button title="Alterar senha" disabled={busy || !db || password.length < PASSWORD_MIN_LENGTH || (needsReauthentication && nonce.length < 6)} onPress={submit} />
-    </View>
+    </Card>
   );
 }
 
@@ -74,7 +75,7 @@ export function EmailCard({ db, actions }: { db: DataSupabaseClient | null; acti
     void perform(() => changeEmail(db, email.trim(), emailRedirectUrl('/conta/seguranca')), SECURITY_MESSAGES.emailRequested);
   };
   return (
-    <View className="gap-4 rounded-card bg-surface-card p-4">
+    <Card className="gap-4 p-4">
       <CardTitle>E-mail</CardTitle>
       <TextField
         label="Novo e-mail"
@@ -90,6 +91,6 @@ export function EmailCard({ db, actions }: { db: DataSupabaseClient | null; acti
         onSubmitEditing={submit}
       />
       <Button title="Alterar e-mail" variant="gray" disabled={busy || !db || !valid} onPress={submit} />
-    </View>
+    </Card>
   );
 }

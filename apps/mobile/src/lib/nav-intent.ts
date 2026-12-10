@@ -1,4 +1,4 @@
-import { legacyCyclePath, libraryHrefForDiary } from '@clube-do-jogo/domain';
+import { legacyCyclePath, libraryHref, libraryHrefForDiary, libraryHrefForPath } from '@clube-do-jogo/domain';
 
 export const HOME_PATH = '/inicio';
 export const CURRENT_CLUB_PATH = '/clube';
@@ -38,7 +38,9 @@ export function appPath(raw: string): string | null {
   if (!parts) return null;
   const { path, params } = parts;
   if (path === '/') return HOME_PATH;
-  if (path === '/meus-jogos' || path === '/seus-jogos') return '/biblioteca/jogos';
+  if (path === '/meus-jogos' || path === '/seus-jogos') return libraryHref();
+  const library = libraryHrefForPath(path, Object.fromEntries(params));
+  if (library) return library;
   if (path === '/diario') return libraryHrefForDiary(Object.fromEntries(params));
   if (path === '/configuracoes') return '/conta';
   if (path === '/atividade' && params.get('aba') === 'amigos') return '/inicio?ver=amigos';

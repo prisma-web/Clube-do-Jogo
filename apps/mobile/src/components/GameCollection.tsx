@@ -78,10 +78,10 @@ function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
   const { game, extra, href, showStatus = true } = entry;
   const baseMenu = useGameMenu();
   const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
-  const subject = useGameSubject(game);
+  const { status: known, subject } = useGameSubject(game, signedIn);
   const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
   const { ref, onLayout, measure, get } = useFrame();
-  const status = signedIn && showStatus ? subject().status : null;
+  const status = signedIn && showStatus ? known : null;
   return (
     <View className="flex-row items-center">
       <GestureDetector gesture={wheel}>
