@@ -10,9 +10,15 @@ const [G0] = w.GAMES;
 const PRIVATE_REGISTROS = w.id(261);
 const SHELVES = w.id(262);
 const FRESH = w.id(263);
+const Y = w.id(264);
+const Z = w.id(265);
+const LOCKED = w.id(266);
+const PAIR = w.id(267);
+const LISTED = w.id(268);
 const CUSTOM = w.id(250);
-const OURS = [G0, PRIVATE_REGISTROS, SHELVES, FRESH, CUSTOM];
-const NAMES = new Map([[G0, 'G0'], [PRIVATE_REGISTROS, 'private registros'], [SHELVES, 'shelves'], [FRESH, 'fresh accounts'], [CUSTOM, 'club game']]);
+const NAMES = new Map([[G0, 'G0'], [PRIVATE_REGISTROS, 'private registros'], [SHELVES, 'shelves'], [FRESH, 'fresh accounts'], [Y, 'Y'], [Z, 'Z'],
+  [LOCKED, 'locked'], [PAIR, 'pair'], [LISTED, 'listed'], [CUSTOM, 'club game']]);
+const OURS = [...NAMES.keys()];
 const OLD: UserKey[] = ['A', 'B', 'C', 'D', 'H'];
 
 interface Signal { game_id: string; score: number; people: number }
@@ -20,7 +26,7 @@ interface Trend { people: number | null; game: { id: string; title: string } }
 
 before(async () => {
   await setup(db, w);
-  for (const [n, game] of [PRIVATE_REGISTROS, SHELVES, FRESH].entries())
+  for (const [n, game] of [PRIVATE_REGISTROS, SHELVES, FRESH, Y, Z, LOCKED, PAIR, LISTED].entries())
     await db.query('INSERT INTO public.games(id, title) VALUES ($1, $2)', [game, `Jogo em alta ${n}`]);
   await db.query('SET LOCAL session_replication_role = replica');
   await db.query("INSERT INTO public.games(id, title, custom_club_id) VALUES ($1, 'Jogo secreto do clube', $2)", [CUSTOM, w.CLUB]);
@@ -35,6 +41,10 @@ const signIn = async (key: UserKey) => {
 };
 const registro = (game: string, visibility: string) =>
   call('save_registro($1, $2, $3)', [game, JSON.stringify({ id: randomUUID(), status_after: 'playing', started_on: '2026-12-01', started_precision: 'day', visibility }), null]);
+const publicList = async (game: string) => {
+  const [{ id }] = await rows<{ id: string }>("INSERT INTO game_lists(owner_id, title, visibility) VALUES (auth.uid(), 'Lista', 'public') RETURNING id");
+  await db.query('INSERT INTO game_list_items(list_id, game_id, position) VALUES ($1, $2, 1)', [id, game]);
+};
 const shelf = (game: string) =>
   db.query("INSERT INTO game_statuses(user_id, game_id, status) VALUES (auth.uid(), $1, 'playing') ON CONFLICT (user_id, game_id) DO UPDATE SET status = 'playing'", [game]);
 
@@ -69,14 +79,39 @@ const signals = async (atMost = 200) => {
   return found.filter(({ game_id }) => OURS.includes(game_id)).map(({ game_id, score, people }) => [NAMES.get(game_id), Math.round(score * 100) / 100, people]);
 };
 
-step('three public people qualify a game; private shelves and the clubs that picked it only add weight', async () => {
+step('three people who show it on their profile qualify a game; a private shelf and the clubs that picked it change nothing', async () => {
   await activity();
-  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3 + 2 * 2, 3]],
-    'C public and D followers-only registros and H favourite qualify it with 3; A private shelf and two clubs add weight, not people');
-  await db.query('UPDATE clubs SET archived_at = now() WHERE id = $1', [w.OTHER_CLUB]);
-  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3 + 2, 3]], 'an archived club stops counting');
-  await db.query("UPDATE club_cycles SET started_at = now() - interval '31 days' WHERE id = $1", [w.CYCLE]);
-  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5 + 3, 3]], 'a pick older than the window stops counting');
+  assert.deepEqual(await signals(), [['G0', 3 + 3 + 1.5, 3]],
+    'C public and D followers-only registros and H favourite; A private shelf and the two clubs whose cycle is G0 add nothing');
+});
+
+step('identical public signals stay tied in the same order when someone adds one of them to a private shelf or a club picks it', async () => {
+  for (const key of ['A', 'B', 'C'] as const) {
+    await signIn(key);
+    await registro(Y, 'public');
+    await registro(Z, 'public');
+  }
+  await asRoot();
+  const before = await signals();
+  assert.deepEqual(before, [['Y', 9, 3], ['Z', 9, 3]]);
+  await signIn('D');
+  await shelf(Z);
+  await registro(Z, 'private');
+  await asRoot();
+  await db.query('UPDATE club_cycles SET game_id = $1 WHERE id = $2', [Z, w.CYCLE]);
+  assert.deepEqual(await signals(), before);
+});
+
+step('a locked profile never counts, whatever the visibility of its registros', async () => {
+  for (const key of ['A', 'B', 'C'] as const) {
+    await signIn(key);
+    await registro(LOCKED, 'public');
+  }
+  await asRoot();
+  await db.query('UPDATE account_preferences SET profile_locked = true WHERE user_id = $1', [w.U.C]);
+  assert.ok(!(await signals()).some(([name]) => name === 'locked'), 'two unlocked people are not enough');
+  await db.query('UPDATE account_preferences SET profile_locked = false WHERE user_id = $1', [w.U.C]);
+  assert.deepEqual(await signals(), [['locked', 9, 3]]);
 });
 
 step('a private registro with Jogando, which rewrites the shelf, never qualifies a game; nor do shelves of private libraries', async () => {
@@ -107,13 +142,19 @@ step('a club game never enters, whoever plays it', async () => {
   assert.ok(!(await signals()).some(([name]) => name === 'club game'));
 });
 
-step('the limit applies after the qualifying rule, so heavier private-only games cannot push a real one out', async () => {
+step('the limit applies after the qualifying rule, so a heavier game with too few people cannot push a real one out', async () => {
   await activity();
-  const [{ heaviest }] = await rows<{ heaviest: string }>(
-    "SELECT game_id AS heaviest FROM game_statuses WHERE game_id = ANY ($1) AND status = 'playing' GROUP BY game_id ORDER BY count(*) DESC LIMIT 1", [OURS]);
-  assert.equal(heaviest, PRIVATE_REGISTROS, 'five private registros outweigh G0 before the rule');
+  for (const key of ['A', 'B'] as const) {
+    await signIn(key);
+    await registro(PAIR, 'public');
+  }
+  for (const key of ['A', 'B', 'C'] as const) {
+    await signIn(key);
+    await publicList(LISTED);
+  }
   await asService();
-  assert.deepEqual((await call<Signal[]>('trending_signals(30, 7, 3, 7, 1)')).map(({ game_id }) => game_id), [G0]);
+  const top = await call<Signal[]>('trending_signals(30, 7, 3, 7, 2)');
+  assert.deepEqual(top.map(({ game_id, score }) => [NAMES.get(game_id), Number(score)]), [['G0', 7.5], ['listed', 3]], 'pair (6, two people) sits between them before the rule');
   const everything = await call<Signal[]>('trending_signals(30, 7, 3, 7)');
   assert.ok(everything.every(({ people }) => people >= 3), 'nothing below three people leaves the database');
 });

@@ -257,8 +257,9 @@ salva. Não altera dados, então não pede backup além do passo 1 de sempre.
 - [ ] Até a primeira atualização a lista salva está vazia e o Explorar esconde "Em alta". Logo depois do deploy,
       rode o workflow **Em alta** (`.github/workflows/trending.yml`) à mão: GitHub → Actions → Em alta → Run
       workflow, na `master`. Ele deve terminar com `HTTP 200`. Depois ele roda sozinho todo dia às 07:00 UTC
-      (04:00 de Brasília). "Em alta" só aparece com pelo menos 4 jogos que 3 ou mais pessoas mostraram em público;
-      com a base pequena de hoje é normal a seção ficar escondida. Se o workflow parar, a lista some do Explorar
+      (04:00 de Brasília). "Em alta" só aparece com pelo menos 4 jogos que 3 ou mais pessoas mostram no perfil
+      (registros públicos ou para seguidores, favoritos visíveis, listas não privadas, contas com 7 dias ou mais e
+      perfil não trancado; nada privado conta); com a base pequena de hoje é normal a seção ficar escondida. Se o workflow parar, a lista some do Explorar
       depois de 3 dias e o workflow falha (sem `CRON_SECRET` ele também falha).
 
 ## 3. Painel do Supabase
