@@ -7,11 +7,13 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
+  type FrameInfo,
   type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -73,7 +75,7 @@ import { VoteReasonSheet } from '../VoteReasonSheet';
 import { cardAccessibilityLabel, CardFace } from './CardFace';
 import { CARD_RATIO, cardRadius, type CardTilt } from './CardSurface';
 import { DeckEntrance, type EntranceCard } from './DeckEntrance';
-import { entranceTotal, phase } from './entrance';
+import { advanceDealClock, deckCardWidth, entranceTotal, phase } from './entrance';
 
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
 const FLIGHT = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.7, 1) } as const;
@@ -467,23 +469,39 @@ export function QuickVotingDeck() {
   }, [live, showing]);
 
   const dealing = deck.entrance === 'dealing';
+  const totalMs = entranceTotal(reduced);
   const endOpening = useCallback(() => {
     setOpening(null);
     dispatchRef.current({ type: 'dealt' });
   }, []);
+  const playing = useSharedValue(false);
+  const advance = useCallback(
+    (frame: FrameInfo) => {
+      'worklet';
+      if (!playing.get()) return;
+      const next = advanceDealClock(clock.get(), frame.timeSincePreviousFrame, totalMs);
+      clock.set(next);
+      if (next < totalMs) return;
+      playing.set(false);
+      scheduleOnRN(endOpening);
+    },
+    [clock, endOpening, playing, totalMs],
+  );
+  const driver = useFrameCallback(advance, false);
   useEffect(() => {
     if (!dealing) return;
-    const totalMs = entranceTotal(reduced);
     clock.set(0);
-    clock.set(withTiming(totalMs, { duration: totalMs, easing: Easing.linear }, (done) => {
-      if (done) scheduleOnRN(endOpening);
-    }));
-    return () => cancelAnimation(clock);
-  }, [clock, dealing, endOpening, reduced]);
+    playing.set(true);
+    driver.setActive(true);
+    return () => {
+      playing.set(false);
+      driver.setActive(false);
+    };
+  }, [clock, dealing, driver, playing]);
 
   function skipOpening() {
-    cancelAnimation(clock);
-    clock.set(entranceTotal(reduced));
+    playing.set(false);
+    clock.set(totalMs);
     endOpening();
   }
 
@@ -513,7 +531,7 @@ export function QuickVotingDeck() {
     if (empty || locked) goBack('/clube?aba=votacao');
   }, [empty, locked]);
 
-  const width = Math.max(0, Math.min(viewport.width - 56, 360, (viewport.height - 236) * (63 / 88)));
+  const width = deckCardWidth(viewport);
   const height = width * CARD_RATIO;
   const stack = top ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
   const layers: { item: RankingItem; depth: number; role: Role; flight: VoteChoice | null }[] = [
@@ -521,9 +539,9 @@ export function QuickVotingDeck() {
     ...flights.map((entry) => ({ item: entry.item, depth: -1, role: 'flying' as Role, flight: entry.choice })),
   ];
   const entrance: EntranceCard[] = opening
-    ? opening.flatMap((id, index) => {
+    ? opening.flatMap((id) => {
         const item = live.find((entry) => entry.game.id === id);
-        return item ? [{ item, art: artFor(item, index === 0) }] : [];
+        return item ? [{ item, art: artFor(item, true) }] : [];
       })
     : [];
   const idle = quickDeckIdle(deck);
@@ -534,7 +552,12 @@ export function QuickVotingDeck() {
     const p = topEasing(phase(t, QUICK_DECK_ENTRANCE.topAt, QUICK_DECK_ENTRANCE.topDuration));
     return { opacity: p, transform: [{ translateY: -8 * (1 - p) }] };
   });
-  const stackStyle = useAnimatedStyle(() => ({ opacity: dealing ? (reduced ? phase(clock.get(), 0, QUICK_DECK_ENTRANCE.reducedDuration) : 0) : 1 }));
+  const stackStyle = useAnimatedStyle(() => {
+    if (!dealing) return { opacity: 1 };
+    const t = clock.get();
+    if (reduced) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration) };
+    return { opacity: t >= totalMs ? 1 : 0 };
+  });
 
   return (
     <View style={[styles.screen, { backgroundColor: alpha(bg, 0.96), paddingTop: insets.top, paddingBottom: insets.bottom }]}>
