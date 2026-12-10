@@ -7,6 +7,13 @@
     "Login com Google e Discord numa janela do próprio celular.",
     "Fotos enviadas pelo app perdem a localização e os dados da câmera."
   ],
+  "image": {
+    "file": "app-android-refeito.webp",
+    "alt": "Início do app Android no tema Ilha Pacífica, com a fileira de lançamentos e a barra de abas.",
+    "width": 860,
+    "height": 438,
+    "position": "top"
+  },
   "android": {
     "body": "Esta versão tem as mesmas telas, regras e temas do site, com gestos e recursos do celular: segure um jogo para abrir a roda de ações, deslize as cartas da votação rápida e compartilhe a retrospectiva como imagem."
   }
