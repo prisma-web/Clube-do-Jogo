@@ -1,5 +1,0 @@
-:root:is(:not([data-theme]), [data-theme='original']) {
-  --theme-pattern: url('/patterns/original-grid.svg');
-  --theme-pattern-size: 56px 56px;
-  --theme-pattern-opacity: .16;
-}

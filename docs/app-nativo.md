@@ -69,8 +69,8 @@ reason here, and remove the one it replaces.
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
 | Styling | Uniwind (Tailwind 4) with the web's token names | Web class names mean the same; theme switches without re-render, right at first frame | StyleSheet + a hand-kept palette |
-| Themes | One source in `packages/domain`, generated for the web's CSS and the app's Uniwind themes | Identical values, no drift | Hand-kept copies per app |
-| Fonts | Bundled in the app, the same families as the web | Present at first frame, same letters | System fonts |
+| Themes | One source in `packages/domain/src/theme-tokens.ts`; `npm run themes:generate` writes the web's `themes.generated.css` and the app's `src/theme/themes.generated.css` (one Uniwind `@variant` per theme id, colours resolved, `light`/`dark` = Clube Neon), `theme-shapes.generated.ts` (radii, fonts, gradients, shadows, pattern, scene, Ilha Pacífica's section colours) and `theme-ids.generated.json` (Metro `extraThemes`); `Uniwind.setTheme(<theme id>)` | Identical values, no drift; same `--color-*` names, so `bg-bg-2` means the same on both | Hand-kept copies per app |
+| Fonts | Bundled in the app, the same families as the web: Geist, Geist Mono, Nunito, Fredoka, Gelasio (Deluxe, for Georgia) and Domitian (Bosque Luminoso, for Palatino), TTF + licence in `apps/mobile-next/assets/fonts/`, family names and weights in `themeFontFamilies` | Present at first frame, same letters; Android has no Georgia or Palatino, so the web uses the same open substitutes | System fonts; Georgia/Palatino on the web only |
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |

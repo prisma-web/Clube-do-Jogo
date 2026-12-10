@@ -46,7 +46,7 @@
 .placement-medal[data-placement='2'] { background: var(--medal-2); color: var(--medal-2-ink); }
 .placement-medal[data-placement='3'] { background: var(--medal-3); color: var(--medal-3-ink); }
 
-.rating-star { color: light-dark(color-mix(in srgb, var(--orange) 78%, var(--label)), var(--yellow)); }
+.rating-star { color: var(--rating-star); }
 
 .favorite-hand-card:nth-child(odd) { rotate: -1.4deg; }
 .favorite-hand-card:nth-child(even) { rotate: 1.4deg; }
