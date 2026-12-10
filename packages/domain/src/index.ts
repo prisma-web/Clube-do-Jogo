@@ -57,6 +57,7 @@ export * from './diary';
 export * from './notes-sync';
 export * from './notes-journal';
 export * from './explore';
+export * from './trending';
 export * from './follow';
 export * from './log-platform';
 export * from './stable-errors';

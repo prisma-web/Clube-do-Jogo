@@ -3978,6 +3978,7 @@ export type Database = {
         Args: { expected_status?: string; registro: Json; target_game: string }
         Returns: Json
       }
+      save_trending_games: { Args: { entries: Json }; Returns: number }
       scoped_cycle_redo: { Args: { change_event_id: string }; Returns: Json }
       scoped_cycle_undo: {
         Args: { change_event_id: string; force_delete?: boolean }
@@ -4130,6 +4131,10 @@ export type Database = {
         Returns: Json
       }
       trending_games: { Args: { page_size?: number }; Returns: Json }
+      trending_signals: {
+        Args: { at_most?: number; half_life_days: number; window_days: number }
+        Returns: Json
+      }
       undo_club_game_change: {
         Args: { change_event_id: string; force_delete?: boolean }
         Returns: Json

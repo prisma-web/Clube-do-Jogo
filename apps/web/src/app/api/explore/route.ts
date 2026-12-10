@@ -1,7 +1,5 @@
 import { readCommunityHome } from "@clube-do-jogo/data";
 import {
-  isWorthShowing,
-  trendingFromCatalog,
   withoutThinSections,
   type CommunityHome,
   type DiscoverSource,
@@ -34,12 +32,8 @@ export async function GET() {
   ]);
   if (!community && !recent && !upcoming)
     return json({ error: "Não foi possível carregar o Início." }, { status: 503 });
-  const home = community ?? QUIET;
-  const trending = isWorthShowing("trending", home.trending)
-    ? home.trending
-    : trendingFromCatalog((await games("popular")) ?? []);
   return json(
-    withoutThinSections({ ...home, trending, recent: recent ?? [], upcoming: upcoming ?? [] }),
+    withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [] }),
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

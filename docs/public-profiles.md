@@ -25,8 +25,16 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 - `search_people` e `search_lists` só listam quem já publicou um registro ou uma lista com jogo do catálogo (os
   mesmos dados que `anon` já lê). Quem não publicou nada só aparece para quem segue, para quem essa pessoa
   segue e para colegas de clube. Bloqueios escondem cada lado do outro. As seções do Início (`explore_home`,
-  `explore_friends`, `trending_games`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
+  `explore_friends`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
   (`supabase/migrations/20261203220000_explore_community.sql`).
+- "Em alta" (`trending_games`) é a mesma lista para todos, calculada uma vez por dia (04:00 de Brasília) a partir
+  de toda a base: estantes, registros, notas, favoritos, listas e o jogo do ciclo de cada clube nos últimos 30
+  dias, com meia-vida de 7 dias e cada pessoa contada uma vez por jogo. Só guarda o jogo e o número de pessoas:
+  ninguém é nomeado, nenhum clube aparece e jogo personalizado de clube nunca entra. Não contam registros que a
+  pessoa marcou como privados, favoritos escondidos nem listas privadas; a estante conta mesmo com a biblioteca
+  privada, só como número. O número aparece a partir de 3 pessoas; com 2 o jogo pode entrar sem número; o que
+  uma pessoa só faz nunca entra. Lançamentos recentes do catálogo completam a lista
+  (`supabase/migrations/20261210150000_trending_daily.sql`, regra em `packages/domain/src/trending.ts`).
 - `anon` lê os jogos do catálogo, os registros e as listas públicos e os favoritos do perfil por políticas
   de RLS que só expõem esse recorte (`supabase/migrations/20261130060000_public_profiles.sql`). Todo favorito
   aparece no perfil até a pessoa escondê-lo (`favorite_games.hidden`, `20261203170000_favorite_visibility.sql`).

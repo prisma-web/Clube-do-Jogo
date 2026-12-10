@@ -5,7 +5,7 @@ import { connect, helpers, setup, teardown, world } from './phase2-helpers';
 
 const w = world(9801);
 const db = connect();
-const { as, asRoot, call, resetLimits, rows, step } = helpers(db, w);
+const { as, asRoot, asService, call, resetLimits, rows, step } = helpers(db, w);
 const [OLD, WANTED, CHANGED] = w.GAMES;
 const DEPLOY = '2 hours';
 
@@ -34,8 +34,9 @@ async function shelvesFromTheFirstMigration() {
 step('shelves filled by the 2.0 migration get their own dates back and stop looking like news', async () => {
   await shelvesFromTheFirstMigration();
   const trending = async () => {
-    await as('A');
-    const found = (await call<Array<{ game: { id: string } }>>('trending_games()')).map((item) => item.game.id).sort();
+    await asService();
+    const found = (await call<Array<{ game_id: string; people: number }>>('trending_signals(30, 7)'))
+      .filter((item) => item.people > 0 && w.GAMES.includes(item.game_id)).map((item) => item.game_id).sort();
     await asRoot();
     return found;
   };

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { TRENDING } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient } from './supabase';
-import { createDataClient } from './index';
+import { createDataClient, readTrendingSignals, saveTrendingGames } from './index';
 
 function client(data: unknown, error: unknown = null) {
   const calls: Array<{ name: string; args?: Record<string, unknown> }> = [];
@@ -37,4 +38,34 @@ test('browsing sends no filter, an unknown filter matches nothing', async () => 
 test('a server error reaches the screen as a readable message', async () => {
   const { explore } = client(null, { code: 'XX000', message: 'boom' });
   await assert.rejects(explore.readFriends(), /Não foi possível carregar o que seus amigos jogam\./);
+});
+
+function rpcStub(data: unknown, error: unknown = null) {
+  const calls: Array<{ name: string; args?: Record<string, unknown> }> = [];
+  const supabase = {
+    rpc: async (name: string, args?: Record<string, unknown>) => {
+      calls.push({ name, args });
+      return { data, error };
+    },
+  } as unknown as DataSupabaseClient;
+  return { calls, supabase };
+}
+
+test('the daily job reads the aggregate with the window and half-life of the domain, and numeric scores become numbers', async () => {
+  const { calls, supabase } = rpcStub([{ game_id: 'g1', score: '7.5000', people: 3 }, { game_id: 'g2', score: 4, people: 0 }]);
+  assert.deepEqual(await readTrendingSignals(supabase), [{ game_id: 'g1', score: 7.5, people: 3 }, { game_id: 'g2', score: 4, people: 0 }]);
+  assert.deepEqual(calls, [{ name: 'trending_signals', args: { window_days: TRENDING.windowDays, half_life_days: TRENDING.halfLifeDays } }]);
+});
+
+test('the daily job saves the ranked list as it is and reports how many games were kept', async () => {
+  const { calls, supabase } = rpcStub(1);
+  const entries = [{ game_id: 'g1', people: 3 }, { game_id: 'g2', people: null }];
+  assert.equal(await saveTrendingGames(supabase, entries), 1);
+  assert.deepEqual(calls, [{ name: 'save_trending_games', args: { entries } }]);
+});
+
+test('a refused save or read is not swallowed', async () => {
+  const { supabase } = rpcStub(null, { code: '42501', message: 'permission denied' });
+  await assert.rejects(readTrendingSignals(supabase), { code: '42501' });
+  await assert.rejects(saveTrendingGames(supabase, []), { code: '42501' });
 });
