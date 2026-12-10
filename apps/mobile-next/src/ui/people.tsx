@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import type { AvatarCrop } from '@clube-do-jogo/domain';
-import { hexMix, useColor } from '@/theme';
+import { hexMix, useColor, useTint } from '@/theme';
 import { Text } from './base';
 import { Avatar } from './media';
 
@@ -15,7 +15,8 @@ const RING = 2;
 const OVERLAP = 8;
 
 export function PersonAvatarStack({ people, max = 4, size = 28, ring = 'bg-2', className = '' }: { people: ReadonlyArray<PersonRef>; max?: number; size?: number; ring?: string; className?: string }) {
-  const ringColor = useColor(ring);
+  const ringColor = useTint(ring);
+  const surface = useColor('bg-2');
   const label = useColor('label');
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
@@ -30,7 +31,7 @@ export function PersonAvatarStack({ people, max = 4, size = 28, ring = 'bg-2', c
         </View>
       ))}
       {rest > 0 ? (
-        <View collapsable={false} className="items-center justify-center" style={{ ...circle, backgroundColor: hexMix(label, ringColor, 0.13), marginLeft: shown.length ? -OVERLAP : 0 }}>
+        <View collapsable={false} className="items-center justify-center" style={{ ...circle, backgroundColor: hexMix(label, ring === 'transparent' ? surface : ringColor, 0.13), marginLeft: shown.length ? -OVERLAP : 0 }}>
           <Text className="tabular font-semibold text-label-2" style={{ fontSize: 10 }}>
             +{rest}
           </Text>

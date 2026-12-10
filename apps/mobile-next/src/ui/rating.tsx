@@ -146,7 +146,7 @@ export function RatingInput({ value, onChange, label, compact }: { value: number
                 const on = option === value;
                 return (
                   <View key={option} className="h-full flex-1 items-center justify-center">
-                    <View className={`items-center justify-center rounded-full ${compact ? 'h-7 w-full' : 'size-8'} ${on ? 'bg-accent' : ''}`}>
+                    <View className={`items-center justify-center rounded-full ${compact ? 'h-7 w-full' : 'size-8'} ${on && !fill.fill ? 'bg-accent' : ''}`}>
                       {on && fill.fill ? <Paint fill={fill.fill} radius={999} /> : null}
                       <Text className={`tabular ${compact ? 'text-footnote' : 'text-body'} ${on || (value && option < value) ? 'font-semibold' : ''} ${on ? '' : value && option < value ? 'text-accent-text' : 'text-label-2'}`} style={on ? { color: fill.ink } : undefined}>
                         {option}

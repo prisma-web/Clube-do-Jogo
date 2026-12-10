@@ -75,6 +75,7 @@ export interface ButtonProps {
   title?: string;
   children?: ReactNode;
   icon?: IconName;
+  iconAfter?: IconName;
   variant?: ButtonVariant;
   size?: ButtonSize;
   block?: boolean;
@@ -89,7 +90,7 @@ export interface ButtonProps {
   textClassName?: string;
 }
 
-export function Button({ title, children, icon, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, onPress, menu, menuOnTap, label }: ButtonProps) {
+export function Button({ title, children, icon, iconAfter, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, onPress, menu, menuOnTap, label }: ButtonProps) {
   const look = disabled && !loading && variant !== 'plain' ? 'gray' : variant;
   const face = useButtonLook(look, !disabled);
   const radius = useRadius('button');
@@ -106,7 +107,7 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
       menuOnTap={menuOnTap}
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      className={`flex-row items-center justify-center rounded-button ${box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
+      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${s.box} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
       {...face.pressHandlers}
     >
@@ -117,6 +118,7 @@ export function Button({ title, children, icon, variant = 'filled', size = 'md',
           {title}
         </Text>
       ) : null}
+      {iconAfter ? <Icon name={iconAfter} size={s.icon} color={tint} /> : null}
       {children}
     </Press>
   );
@@ -140,7 +142,7 @@ export function IconButton({ icon, label, variant = 'gray', size = 'md', onPress
       menuOnTap={menuOnTap}
       disabled={disabled}
       hitSlop={size === 'sm' ? 6 : 0}
-      className={`items-center justify-center rounded-button ${size === 'sm' ? 'size-8' : 'size-11'} ${bg} ${disabled ? 'opacity-70' : ''} ${className}`}
+      className={`items-center justify-center rounded-button ${size === 'sm' ? 'size-8' : 'size-11'} ${face.fill ? '' : bg} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={face.style}
       {...face.pressHandlers}
     >

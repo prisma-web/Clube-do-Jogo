@@ -10,12 +10,16 @@ export function hueOf(title: string) {
   return [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
 }
 
+export function usePosterRadius() {
+  return Math.max(0, useRadius('card') - 4);
+}
+
 export function Poster({ src, title, thumb, width, ratio = 3 / 4, radius: forced, className = '', onPress, priority }: { src?: string | null; title: string; thumb?: boolean; width?: number; ratio?: number; radius?: number; className?: string; onPress?: () => void; priority?: boolean }) {
-  const card = useRadius('card');
+  const standard = usePosterRadius();
   const cover = imageUrl(src);
   const [failed, setFailed] = useState<string | null>(null);
   const show = cover && cover !== failed;
-  const radius = forced ?? (thumb ? 8 : Math.max(0, card - 4));
+  const radius = forced ?? (thumb ? 8 : standard);
   const frame = (
     <View
       accessibilityRole="image"

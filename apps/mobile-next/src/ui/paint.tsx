@@ -138,13 +138,13 @@ function radialRadii(layer: PaintLayer, area: Area, cx: number, cy: number): [nu
   return corner ? [x * Math.SQRT2, y * Math.SQRT2] : [x, y];
 }
 
-function Gradient({ id, layer, area }: { id: string; layer: PaintLayer; area: Area }) {
+function Gradient({ id, layer, area, height }: { id: string; layer: PaintLayer; area: Area; height: number }) {
   if (layer.type === 'radial') {
     const cx = area.x + cssLength(layer.at?.[0] ?? '50%', area.width);
     const cy = area.y + cssLength(layer.at?.[1] ?? '50%', area.height);
     const [rx, ry] = radialRadii(layer, area, cx, cy);
     return (
-      <RadialGradient id={id} gradientUnits="userSpaceOnUse" cx={cx} cy={cy} fx={cx} fy={cy} rx={rx} ry={ry}>
+      <RadialGradient id={id} gradientUnits="userSpaceOnUse" cx={cx} cy={radialCenterY(cy, height)} fx={cx} fy={radialCenterY(cy, height)} rx={rx} ry={ry}>
         {gradientStops(layer, rx)}
       </RadialGradient>
     );
@@ -160,6 +160,10 @@ function Gradient({ id, layer, area }: { id: string; layer: PaintLayer; area: Ar
       {gradientStops(layer, length)}
     </LinearGradient>
   );
+}
+
+export function radialCenterY(cy: number, height: number): `${number}%` {
+  return `${(cy / height) * 100}%`;
 }
 
 export function roundedRect({ width, height }: Box, radius: number | Corners): string {
@@ -206,7 +210,7 @@ export function Paint({ fill, radius = 0, shape, style }: PaintProps) {
               </ClipPath>
             ) : null}
             {layers.map((layer, i) => (
-              <Gradient key={i} id={`${id}g${i}`} layer={layer} area={layerArea(layer, box)} />
+              <Gradient key={i} id={`${id}g${i}`} layer={layer} area={layerArea(layer, box)} height={box.height} />
             ))}
           </Defs>
           <G clipPath={outline ? `url(#${id}c)` : undefined}>

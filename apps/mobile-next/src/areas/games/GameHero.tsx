@@ -34,6 +34,7 @@ export function GameHero({ title, cover, trailer, leading, trailing }: { title: 
   const source = shot ?? art;
   const fail = (uri: string) => setFailed((list) => (list.includes(uri) ? list : [...list, uri]));
   const h = heroHeight(width, height, top);
+  const shotWidth = Math.max(width, (h * 16) / 9);
   const hue = [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
 
   const play = () => {
@@ -53,7 +54,7 @@ export function GameHero({ title, cover, trailer, leading, trailing }: { title: 
           priority="high"
           onLoad={(e) => source === shot && e.source.width <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && fail(source)}
           onError={() => fail(source)}
-          style={{ position: 'absolute', inset: 0, transform: [{ scale: source === shot ? 1 : 1.08 }] }}
+          style={source === shot ? { position: 'absolute', top: 0, bottom: 0, left: (width - shotWidth) / 2, width: shotWidth } : { position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }}
         />
       ) : (
         <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(160deg, hsl(${hue}, 35%, 26%), hsl(${hue}, 20%, 10%))` }} />

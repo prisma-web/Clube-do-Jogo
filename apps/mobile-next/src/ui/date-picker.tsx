@@ -51,7 +51,7 @@ function Cell({ label, selected, disabled, today, faded, round, onPress, spoken 
   const radius = useRadius('button');
   const tone = disabled ? 'text-label-4' : selected ? 'font-semibold' : today ? 'font-semibold text-accent-text' : faded ? 'text-label-3' : '';
   const body = (
-    <View className={`items-center justify-center ${round ? 'size-10 rounded-full' : 'h-11 rounded-button'} ${selected ? 'bg-accent' : ''}`}>
+    <View className={`items-center justify-center ${round ? 'size-10 rounded-full' : 'h-11 rounded-button'} ${selected && !fill.fill ? 'bg-accent' : ''}`}>
       {selected && fill.fill ? <Paint fill={fill.fill} radius={round ? 999 : radius} /> : null}
       <Text className={`tabular text-body ${tone}`} style={selected ? { color: fill.ink } : undefined}>
         {label}
@@ -238,14 +238,14 @@ export function DatePicker({ value, onChange, label, min, max, variant = 'row', 
   const [open, setOpen] = useState(false);
   const shown = formatPickerDate(value);
   return (
-    <Popover open={open} onOpenChange={setOpen} label="Calendário" content={<CalendarPanel value={value || null} onChange={onChange} min={min} max={max} onClose={() => setOpen(false)} />} className={variant === 'field' ? 'self-stretch' : 'self-start'}>
+    <Popover open={open} onOpenChange={setOpen} label="Calendário" content={<CalendarPanel value={value || null} onChange={onChange} min={min} max={max} onClose={() => setOpen(false)} />} className={`${variant === 'field' ? 'self-stretch' : 'self-start'} ${className}`}>
       <Press
         feedback="none"
         disabled={disabled}
         label={`${label}: ${value ? formatLongDate(value) : 'escolher data'}`}
         accessibilityState={{ expanded: open, disabled: !!disabled }}
         onPress={() => setOpen(!open)}
-        className={`flex-row items-center gap-2 rounded-field ${open ? 'bg-fill-2' : 'bg-fill-3'} ${variant === 'row' ? 'h-9 px-3' : 'h-11 px-4'} ${disabled ? 'opacity-70' : ''} ${className}`}
+        className={`flex-row items-center gap-2 rounded-field ${open ? 'bg-fill-2' : 'bg-fill-3'} ${variant === 'row' ? 'h-9 px-3' : 'h-11 px-4'} ${disabled ? 'opacity-70' : ''}`}
       >
         {variant === 'field' ? <Icon name="calendar-days" size={18} color="label-2" /> : null}
         <Text numberOfLines={1} className={`tabular text-body ${variant === 'field' ? 'min-w-0 flex-1' : ''} ${shown ? '' : 'text-label-3'}`}>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
-import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, View, useWindowDimensions } from 'react-native';
+import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useMyPlatforms,
@@ -62,6 +63,8 @@ import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
 import { PhotoViewer } from '../games/ImageViewer';
 
+
+const BAR_FADE = [9 * REM, 14 * REM];
 
 function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
   if (stats === undefined) return <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }} />;
@@ -152,10 +155,15 @@ function Frame({
   const { band, height: backdropHeight } = useBackdropBand();
   const room = useBottomRoom();
   const tint = useColor('accent');
+  const bg = useColor('bg').slice(0, 7);
   const [refreshing, setRefreshing] = useState(false);
+  const scrolled = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
+  const barFill = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.get(), BAR_FADE, [0, 1], Extrapolation.CLAMP) }));
   return (
     <View className="flex-1">
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
         contentContainerStyle={{ paddingBottom: room }}
         refreshControl={
           onRefresh ? (
@@ -179,7 +187,11 @@ function Frame({
           {numbers}
           {children}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 4.5 * REM, experimental_backgroundImage: `linear-gradient(to bottom, ${bg} 70%, ${bg}00)` }, barFill]}
+      />
       <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between p-3" style={{ top }}>
         <OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />
         <View className="flex-row gap-3">{actions}</View>

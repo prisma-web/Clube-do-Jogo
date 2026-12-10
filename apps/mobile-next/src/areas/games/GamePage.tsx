@@ -11,7 +11,7 @@ import { useColor } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
-import { ListSection } from '@/ui/list';
+import { ListSection, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { AverageRating } from '@/ui/rating';
@@ -170,11 +170,8 @@ export function GamePage({ id }: { id: string }) {
         ) : null}
         {signedIn && latest ? (
           <View className="mt-3">
-            <Press feedback="none" label={registroLabels.all} onPress={() => go(registrosHref(game.id))} className="min-h-11 flex-row items-center justify-between gap-3 px-4">
-              <Text accessibilityRole="header" className="text-subhead font-semibold text-label-2">
-                {registroLabels.section}
-              </Text>
-              <Text className="text-subhead font-medium text-accent-text">{registroLabels.all}</Text>
+            <Press feedback="none" label={registroLabels.all} onPress={() => go(registrosHref(game.id))} className="min-h-11 justify-end">
+              <ListTitle aside={<Text className="text-subhead font-medium text-accent-text">{registroLabels.all}</Text>}>{registroLabels.section}</ListTitle>
             </Press>
             <ListSection>
               <RegistroRow registro={latest} onOpen={() => void edit(registroGame, latest)} />

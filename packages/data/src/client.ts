@@ -67,6 +67,7 @@ import { DemoStore, type DemoVote } from './demo';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
 import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
+import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
 import type { GameMediaQuery } from './media';
@@ -165,29 +166,6 @@ export interface VoteInput extends DataScope {
   choice: VoteChoice | null;
   reason?: VoteReason | null;
   reasonText?: string;
-}
-
-export interface VoteRowInput {
-  clubId: string;
-  userId: string;
-  gameId: string;
-  voteMonth: string;
-  choice: VoteChoice;
-  reason?: VoteReason | null;
-  reasonText?: string | null;
-}
-
-export function voteRow(input: VoteRowInput) {
-  const negative = input.choice === 'would_not_play';
-  return {
-    club_id: input.clubId,
-    user_id: input.userId,
-    game_id: input.gameId,
-    vote_month: input.voteMonth,
-    choice: input.choice,
-    reason: negative ? input.reason || null : null,
-    reason_text: negative ? input.reasonText?.trim() || null : null,
-  };
 }
 
 export interface VoteWrite {

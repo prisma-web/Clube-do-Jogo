@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import { useKeyboardState } from 'react-native-keyboard-controller';
@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { BAR, BAR_GAP } from '@/shell/insets';
 import { useBarVisible } from '@/shell/route';
 import { spring, timing } from '@/theme/motion';
+import { useBackClose } from './back-close';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
 import { HoldListLayer } from './hold-list';
 import { HoldWheelLayer } from './hold-wheel';
@@ -33,21 +34,6 @@ export function OverlayHost() {
       <AlertHost />
     </TrueSheetOverlay>
   );
-}
-
-export function useBackClose(open: boolean, close: () => void) {
-  const latest = useRef(close);
-  useEffect(() => {
-    latest.current = close;
-  });
-  useEffect(() => {
-    if (!open) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      latest.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, [open]);
 }
 
 export function usePresence(open: boolean, gone: () => void) {

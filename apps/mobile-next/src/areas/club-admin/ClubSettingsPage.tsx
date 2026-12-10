@@ -228,10 +228,12 @@ function ClubPictureSettings({ club }: { club: ClubMembership }) {
                     accessibilityState={{ checked: selected }}
                     onPress={() => void chooseArt(option)}
                     className={`overflow-hidden rounded-[12px] ${selected ? 'border-[2.5px] border-accent' : 'border-hairline border-separator'}`}
-                    style={{ width: '48%', aspectRatio: 16 / 9 }}
+                    style={{ width: '48%' }}
                   >
-                    <ClubArtwork art={option ?? automatic} />
-                    <View className="absolute inset-x-0 bottom-0 h-8" style={{ backgroundColor: 'rgba(0,0,0,0.45)' }} />
+                    <View style={{ aspectRatio: 16 / 9 }}>
+                      <ClubArtwork art={option ?? automatic} />
+                    </View>
+                    <View className="absolute inset-0" style={{ experimental_backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.65), rgba(0,0,0,0) 55%)' }} />
                     <View className="absolute inset-x-2 bottom-1.5 flex-row items-center justify-between gap-1">
                       <Text numberOfLines={1} className="shrink text-caption2 font-semibold text-white">
                         {name}
@@ -345,7 +347,7 @@ export function ClubSettingsPage({ club }: { club: ClubMembership }) {
         <ListSection title="Votação" footer="O limite efetivo respeita o teto do plano: 3 jogos no gratuito e 10 no premium.">
           <ListRow title="Limite personalizado" subtitle="Desligado: usa o limite do plano" trailing={<Switch label="Limite personalizado de jogos por pessoa" value={form.custom} disabled={locked} onChange={(custom) => patch({ custom })} />} />
           <ListRow title="Jogos por pessoa" trailing={<Stepper label="Jogos por pessoa" min={CLUB_VOTE_LIMIT_RANGE.min} max={CLUB_VOTE_LIMIT_RANGE.max} value={form.votes} disabled={locked || !form.custom} onChange={(votes) => patch({ votes })} />} />
-          <ListRow title={secretVotingLabels.setting} subtitle={secretVotingLabels.settingDescription} trailing={<Switch label={secretVotingLabels.setting} value={form.secret} disabled={locked} onChange={(secret) => void toggleSecret(secret)} />} />
+          <ListRow title={secretVotingLabels.setting} subtitle={secretVotingLabels.settingDescription} subtitleLines={0} trailing={<Switch label={secretVotingLabels.setting} value={form.secret} disabled={locked} onChange={(secret) => void toggleSecret(secret)} />} />
         </ListSection>
         <ListSection title="Ciclo">
           <ListRow title="Duração" trailing={<RowNumber label="Duração do ciclo em dias" min={CLUB_CYCLE_DAYS_RANGE.min} max={CLUB_CYCLE_DAYS_RANGE.max} suffix="dias" value={form.days} disabled={locked} onChange={(days) => patch({ days })} />} />

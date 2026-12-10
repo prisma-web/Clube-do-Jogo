@@ -7,6 +7,7 @@ import { imageUrl } from '@/platform/config';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
 import { hueOf } from './media';
+import { radialCenterY } from './paint';
 
 export interface GameCoverEdition {
   title: string;
@@ -144,11 +145,11 @@ function Contained({ uri, label, size, ratio, onError }: { uri: string; label: s
     <>
       <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
         <Defs>
-          <RadialGradient id={`${id}d`} cx={width / 2} cy={height / 2} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
+          <RadialGradient id={`${id}d`} cx={width / 2} cy={radialCenterY(height / 2, height)} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
             <Stop offset={0} stopColor="black" stopOpacity={0.3} />
             <Stop offset={1} stopColor="black" stopOpacity={0.45} />
           </RadialGradient>
-          <RadialGradient id={`${id}l`} cx={width / 2} cy={height / 2} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
+          <RadialGradient id={`${id}l`} cx={width / 2} cy={radialCenterY(height / 2, height)} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
             <Stop offset={0} stopColor="white" stopOpacity={0.06} />
             <Stop offset={1} stopColor="white" stopOpacity={0} />
           </RadialGradient>
@@ -163,7 +164,7 @@ function Contained({ uri, label, size, ratio, onError }: { uri: string; label: s
           <Reflection key={index} id={`${id}r${index}`} uri={uri} spec={spec} edge={spec.above ? top : bottom} box={box} size={size} />
         ))}
         <Defs>
-          <RadialGradient id={`${id}s`} cx={width / 2} cy={bottom} rx={imageWidth * 0.54} ry={imageHeight * 0.22} gradientUnits="userSpaceOnUse">
+          <RadialGradient id={`${id}s`} cx={width / 2} cy={radialCenterY(bottom, height)} rx={imageWidth * 0.54} ry={imageHeight * 0.22} gradientUnits="userSpaceOnUse">
             <Stop offset={0} stopColor="black" stopOpacity={0.6} />
             <Stop offset={1} stopColor="black" stopOpacity={0} />
           </RadialGradient>
