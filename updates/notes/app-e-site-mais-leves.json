@@ -1,0 +1,10 @@
+{
+  "minor": [
+    "No app, a barra de baixo troca de página na hora, e tocar de novo na aba ativa volta ao topo.",
+    "Listas grandes (biblioteca, diário, estante, ranking, notificações, perfil) rolam sem travar no app.",
+    "A busca de jogos responde mais rápido no site e no app.",
+    "O clube abre mais rápido, e trocar de clube não recarrega o resto do app.",
+    "Capas largas ganharam um acabamento de vidro mais leve, no site e no app.",
+    "No site, as abas não ficam mais deslocadas para o lado nem voltam sozinhas para a primeira, e a página não carrega duas vezes."
+  ]
+}
