@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
@@ -93,6 +93,7 @@ function gameMenu(
   { game, status, favorite, extra = [] }: GameMenuSubject,
   { actions, registros, run, want, router, clubs, showError, addToVote }: ReturnType<typeof useMenuTools>,
 ): QuickMenu {
+  router.prefetch(registrosHref(game.id));
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const { title, items, actions: choices } = registroMenuSpec(state);
     const wanted = state.status === "want";

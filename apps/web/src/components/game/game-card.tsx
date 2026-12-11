@@ -56,7 +56,11 @@ function useItem({ entry, status, favorite, menu }: ItemProps) {
         { key: "open-game", label: openGameShortLabel, icon: <Info aria-hidden strokeWidth={2.1} />, onPick: () => router.push(gameHref(game.id)) },
       ]
     : entry.actions;
-  const spec = () => (menu ? menu({ game, status, favorite, extra: actions }) : null);
+  const spec = () => {
+    if (!menu) return null;
+    if (entry.href) router.prefetch(gameHref(game.id));
+    return menu({ game, status, favorite, extra: actions });
+  };
   const options = { hold: "wheel", anchor: "pointer", key: "menu" } as const;
   const quick = useQuickMenu(spec, options);
   const coverQuick = useQuickMenu(spec, options);
