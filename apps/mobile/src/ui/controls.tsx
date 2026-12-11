@@ -148,7 +148,7 @@ function SegmentItem({ option, on, place, count, at, size, block, width, onLayou
         <Animated.View className="min-w-0 flex-row items-center gap-1.5" style={dim}>
           <SegmentFace option={option} on={false} size={size} />
         </Animated.View>
-        <Animated.View pointerEvents="none" className="absolute inset-0 flex-row items-center justify-center gap-1.5" style={lit}>
+        <Animated.View pointerEvents="none" className="absolute inset-y-0 -left-2 -right-2 flex-row items-center justify-center gap-1.5" style={lit}>
           <SegmentFace option={option} on size={size} />
         </Animated.View>
       </View>
