@@ -22,6 +22,8 @@ APP_VARIANT=development EXPO_NO_DOTENV=1 EXPO_LOCAL_HTTP=1 npx expo run:android 
 
 `EXPO_LOCAL_HTTP=1` permite HTTP somente no Android de desenvolvimento. Preview e produção rejeitam essa opção. Se os serviços de teste usam `127.0.0.1` no bundle, configure `adb -s "$ANDROID_SERIAL" reverse tcp:55421 tcp:55421` e `adb -s "$ANDROID_SERIAL" reverse tcp:3101 tcp:3101` para a API Next deste ambiente. Não encaminhe Metro durante a medição de release.
 
+Uma mudança só em `packages/*` não invalida o bundle JS do Gradle: num rebuild, force-o com `:app:createBundleReleaseJsAndAssets --rerun`.
+
 O APK local usa a assinatura de desenvolvimento gerada pelo projeto. Ele serve para o AVD e não é apresentado como artefato de distribuição. O APK distribuído aos membros sai do workflow descrito em [Release do APK Android](#release-do-apk-android).
 
 ## iOS no Mac remoto

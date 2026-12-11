@@ -25,7 +25,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClientProvider, keys, publicProfileQuery, useClientSession, type ClientSession } from "@clube-do-jogo/client";
+import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSession, type ClientSession } from "@clube-do-jogo/client";
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
@@ -627,6 +627,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
     }
     dropQueries(queryClient);
+    if (isDemo) resetDemoSession(dataClient);
     setSessionEpoch((epoch) => epoch + 1);
     clearClubStateCache();
     if (!isDemo)
@@ -634,7 +635,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await releaseBrowserPush();
         return createClient().auth.signOut();
       });
-  }, [isDemo, notify, queryClient, runOperation, userId]);
+  }, [dataClient, isDemo, notify, queryClient, runOperation, userId]);
 
   const refreshProfile = useCallback(async () => {
     if (userId && !isDemo) await fetchProfile(userId);

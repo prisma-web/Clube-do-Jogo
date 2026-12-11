@@ -153,6 +153,10 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 - **Mounting inside a tab.** Inner tabs mount the active page first and neighbours after the first idle callback;
   visited pages of a `TabScreen` stay mounted. Pushed pages are the native stack's: the page below stays mounted with
   its scroll.
+- **A main tab reopens where it was left.** Its inner tab and filters (`aba`, `ver`, `em`/`q`, `mes`) are kept
+  per tab and forgotten when the account changes.
+- **Leaving the demo resets all demo state** through `resetDemoSession` (`packages/client/src/demo.ts`: the data
+  client's demo data and the client's demo stores), in the app and on the web.
 - **Search.** Every search input uses one primitive in `packages/client/src/search.ts` (`useDebouncedSearch`,
   `debouncedSearch`, `useDebouncedValue`): a 300 ms cancellable wait inside the query function, the previous request
   aborted, previous results kept while waiting.
