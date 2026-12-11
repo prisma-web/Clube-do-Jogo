@@ -36,7 +36,7 @@ export function isMainScreen(pathname: string) {
 }
 
 export function showsPhoneTabBar(pathname: string) {
-  return isMainScreen(pathname) || /^\/(jogos|listas|perfil)\/[^/]+$/.test(pathname);
+  return isMainScreen(pathname) || pathname === '/biblioteca/lista' || /^\/(jogos|listas|perfil)\/[^/]+$/.test(pathname);
 }
 
 export function sectionOf(pathname: string): AppSection | null {

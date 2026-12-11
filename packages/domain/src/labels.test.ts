@@ -621,7 +621,6 @@ test('pins the club picture copy', () => {
 test('library tabs and their add actions', () => {
   assert.deepEqual(libraryLabels.tab, { jogos: 'Jogos', diario: 'Diário', listas: 'Listas' });
   assert.deepEqual(libraryLabels.add, { jogos: 'Adicionar jogo', diario: 'Registrar um jogo', listas: 'Criar lista' });
-  assert.equal(libraryLabels.status, 'Situação');
 });
 
 test('pins the words of drag-and-drop sorting', () => {

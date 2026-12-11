@@ -373,9 +373,15 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   - **Buscar** (`/jogos`): Jogos (padrão), Tudo, Listas, Pessoas (`?em=`). Sem texto, navega com filtros;
     digitando, filtra a mesma tela.
   - **Biblioteca** (`/biblioteca`): o que é meu, privado. Abas Jogos (padrão), Diário (com os números do ano e a
-    retrospectiva) e Listas (`?aba=`); em Jogos, a situação (Todos, os seis status, Favoritos) em chips, busca e
-    Filtros. O "+" da barra superior faz o que a aba pede: adicionar jogo, registrar um jogo, criar lista.
-    `/biblioteca/<página>` redireciona para a aba (`libraryHrefForPath`).
+    retrospectiva) e Listas (`?aba=`). O "+" da barra superior faz o que a aba pede: adicionar jogo, registrar um
+    jogo, criar lista. `/biblioteca/<página>` redireciona para a aba (`libraryHrefForPath`).
+    - Jogos é uma prateleira de capas por situação, que rola de lado como as do Início: Jogando, Quero jogar,
+      Pausado, Abandonado, Favoritos, Finalizado, 100% (`libraryShelves`). Prateleira vazia não aparece; sem
+      nenhuma, o vazio com "Adicionar jogo". Cada uma mostra até 20 capas, com o cabeçalho "Jogando · 3" e
+      "Ver tudo". Acima delas, o botão discreto "Todos · N".
+    - Cabeçalho, "Ver tudo" e "Todos" abrem a lista inteira como uma página da Biblioteca (`?lista=jogando`,
+      `libraryListHref`; no app, uma tela empilhada), com Voltar, busca, Filtros e o menu de ordem e exibição.
+      Voltar devolve as prateleiras na mesma rolagem. Links antigos com `?status=` e `?favoritos=1` abrem a lista.
 - **Celular (< 900 px):** nas telas principais, barra superior com o título, o sino (badge; `/atividade`,
   Notificações) e a foto (`/conta`, Ajustes); na página do clube, também a engrenagem "Ajustes do clube". Tab bar
   flutuante de vidro com os quatro lugares. Na aba Clube o título é um `TitleMenu` que abre a sheet de clubes

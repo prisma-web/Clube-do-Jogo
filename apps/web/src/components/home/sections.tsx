@@ -32,12 +32,13 @@ export function HomeSection({ title, href, children }: { title: string; href?: s
   );
 }
 
-export function GameShelf({ label, entries }: { label: string; entries: readonly GameEntry[] }) {
+export function GameShelf({ label, entries, showStatus }: { label: string; entries: readonly GameEntry[]; showStatus?: boolean }) {
   return (
     <HorizontalScroller label={label} className={bleed} scrollerClassName={bleedContent}>
       <GameCollection
         view="grid"
         entries={entries}
+        showStatus={showStatus}
         className="flex w-max gap-x-3 pt-1 sm:gap-x-4 [&>li]:w-[6.25rem] [&>li]:shrink-0 sm:[&>li]:w-36 [&>li>a>span:nth-child(2)]:pr-0 [&>li>span>button]:hidden"
       />
     </HorizontalScroller>

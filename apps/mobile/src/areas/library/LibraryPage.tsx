@@ -7,7 +7,7 @@ import { go } from '@/lib/nav';
 import { openRegistroPick } from '@/shell/registro-pick';
 import { IconButton } from '@/ui/button';
 import { TabScreen } from '@/ui/screen';
-import { AddToShelfSheet, LibraryGames } from './LibraryGames';
+import { AddToShelfSheet, LibraryShelves } from './LibraryGames';
 import { LibraryDiary } from './LibraryDiary';
 import { LibraryLists } from './LibraryLists';
 import { ListEditorSheet } from './list-parts';
@@ -29,7 +29,7 @@ export function LibraryPage() {
     listas: () => lists.refetch(),
   };
   const content: Record<LibraryTab, ReactNode> = {
-    jogos: <LibraryGames onAdd={add.jogos} />,
+    jogos: <LibraryShelves onAdd={add.jogos} />,
     diario: <LibraryDiary />,
     listas: <LibraryLists onCreate={add.listas} />,
   };
@@ -44,7 +44,7 @@ export function LibraryPage() {
         onChange={(next) => router.setParams({ aba: next === 'jogos' ? undefined : next })}
         tabs={LIBRARY_TABS.map((value) => ({ value, label: libraryLabels.tab[value], onRefresh: refresh[value], content: content[value] }))}
       />
-      <AddToShelfSheet open={adding} onClose={() => setAdding(false)} />
+      <AddToShelfSheet list="all" open={adding} onClose={() => setAdding(false)} />
       <ListEditorSheet open={creating} onClose={() => setCreating(false)} onSaved={(list) => go(listPath(list.id))} />
     </>
   );
