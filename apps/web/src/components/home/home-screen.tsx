@@ -35,7 +35,7 @@ export function HomeScreen() {
           { value: "amigos", label: "Amigos" },
         ]}
       />
-      <TabPanel id="inicio" tabs={TABS} value={tab} className="min-h-[60svh]">
+      <TabPanel id="inicio" tabs={TABS} value={tab} onChange={setTab} className="min-h-[60svh]">
         {(shown) =>
           shown === "todos" ? (
             <div className="space-y-4">

@@ -62,7 +62,7 @@ export function SearchScreen() {
         {(kind === "jogos" || kind === "tudo") && <ViewToggle />}
       </div>
       <TabBar id="buscar" label="Buscar em" value={kind} onChange={changeKind} options={KIND_OPTIONS} className="flex w-full sm:max-w-md" />
-      <TabPanel id="buscar" tabs={SEARCH_KINDS} value={kind} className="min-h-[60svh] space-y-4">
+      <TabPanel id="buscar" tabs={SEARCH_KINDS} value={kind} onChange={changeKind} className="min-h-[60svh] space-y-4">
         {(shown) => (
           <>
             {shown === "jogos" && <GamesResults search={search} onKind={openKind} />}

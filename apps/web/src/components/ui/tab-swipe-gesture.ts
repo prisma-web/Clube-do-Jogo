@@ -1,17 +1,40 @@
-export interface TabScrollInput {
+export interface TabStartInput {
   from: number;
   barTop: number;
-  barBottom: number;
   headerBottom: number;
-  kept: number | undefined;
-  swiped: boolean;
 }
 
-export function tabScrollTarget({ from, barTop, barBottom, headerBottom, kept, swiped }: TabScrollInput): number {
-  const start = Math.max(0, barTop - headerBottom);
-  const barHidden = from >= barBottom - headerBottom;
-  if (!barHidden && !(swiped && from >= start - 1)) return from;
-  return Math.max(start, kept ?? start);
+export function tabStartScroll({ from, barTop, headerBottom }: TabStartInput): number {
+  const start = Math.max(0, Math.round(barTop - headerBottom));
+  return from > start ? start : from;
+}
+
+export const SWIPE_CLAIM_PX = 10;
+export const SWIPE_COMMIT_PX = 72;
+export const SWIPE_FLICK_PX = 28;
+export const SWIPE_FLICK_SPEED = 0.45;
+
+export type SwipeAxis = "x" | "y" | null;
+
+export function swipeAxis(dx: number, dy: number): SwipeAxis {
+  const ax = Math.abs(dx);
+  const ay = Math.abs(dy);
+  if (ax < SWIPE_CLAIM_PX && ay < SWIPE_CLAIM_PX) return null;
+  return ax > ay * 1.2 ? "x" : "y";
+}
+
+export function swipeTarget({ dx, ms, width, index, count }: { dx: number; ms: number; width: number; index: number; count: number }): number | null {
+  const distance = Math.abs(dx);
+  const far = distance >= Math.min(SWIPE_COMMIT_PX, width * 0.25);
+  const flick = distance >= SWIPE_FLICK_PX && distance / Math.max(ms, 1) >= SWIPE_FLICK_SPEED;
+  if (!far && !flick) return null;
+  const next = index + (dx < 0 ? 1 : -1);
+  return next >= 0 && next < count ? next : null;
+}
+
+export function swipeOffset(dx: number, index: number, count: number): number {
+  const past = (dx > 0 && index === 0) || (dx < 0 && index === count - 1);
+  return past ? dx / 4 : dx;
 }
 
 export function nextTabIndex(key: string, index: number, count: number): number | null {

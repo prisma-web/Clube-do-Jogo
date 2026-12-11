@@ -235,7 +235,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
       {!stages.length ? (
         <EmptyState icon={<Compass />} title={retrospectiveCopy.emptyTitle(data.year)} message={retrospectiveCopy.emptyMessage} />
       ) : (
-        <TabPanel id="retrospective-modes" tabs={RETROSPECTIVE_VIEWS} value={view} className="space-y-5">
+        <TabPanel id="retrospective-modes" tabs={RETROSPECTIVE_VIEWS} value={view} onChange={changeView} className="space-y-5">
           {(shown) => (
             <>
               <KpiStrip data={data} personal={personal} view={shown} scale={scale} onSelectStage={selectStage} />

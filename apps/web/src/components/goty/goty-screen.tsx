@@ -101,7 +101,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
           { value: "seu-goty", label: (<><Heart aria-hidden className="size-4" />{gotyCopy.tabPersonal}</>) },
         ]}
       />
-      <TabPanel id="goty-sections" tabs={TABS} value={tab}>
+      <TabPanel id="goty-sections" tabs={TABS} value={tab} onChange={setTab}>
         {(section) => (
           <QueryState query={shown} skeleton={<ListSkeleton count={6} />} errorTitle={gotyCopy.loadError}>
             {(state) => (
@@ -121,7 +121,7 @@ function GotyEdition({ event }: { event: GotyEventConfig }) {
                 ) : (
                   <GotyPersonal state={state} everyone={everyone!} audienceFilter={audienceFilter} userId={userId} onSavePick={savePick} onClearPick={async (categoryId) => { await clearPick(categoryId); }} />
                 )}
-                {section === tab && <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />}
+                <GotyGuessSheet state={state} userId={userId} onSelectVote={selectVote} />
               </>
             )}
           </QueryState>

@@ -70,6 +70,7 @@ const nextConfig: NextConfig = {
     remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),
   },
   experimental: {
+    staleTimes: { dynamic: 180 },
     webpackMemoryOptimizations:
       process.env.LOCAL_CATALOG_MVP === "true" ||
       process.env.LOCAL_LOW_MEMORY === "true",
