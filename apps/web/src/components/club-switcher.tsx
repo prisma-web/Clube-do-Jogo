@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { Check, KeyRound, Plus } from "lucide-react";
@@ -35,6 +35,9 @@ export function ClubSwitcherSheet({
   const router = useAppRouter();
   const pathname = usePathname();
   const [flow, setFlow] = useState<"create" | "join" | null>(null);
+  useEffect(() => {
+    if (open) for (const item of clubs) router.prefetch(clubHref(item.slug, pathname));
+  }, [clubs, open, pathname, router]);
   const go = (href: string) => {
     onOpenChange(false);
     router.push(href, { scroll: false });

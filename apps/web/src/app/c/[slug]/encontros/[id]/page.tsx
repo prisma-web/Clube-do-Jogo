@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import {
   CalendarDays,
   CalendarX2,
@@ -92,8 +93,8 @@ function MeetingSkeleton() {
   );
 }
 
-export default function MeetingRoute({ params }: { params: Promise<{ slug: string; id: string }> }) {
-  const { id } = use(params);
+export default function MeetingRoute() {
+  const { id } = useParams<{ id: string }>();
   return <MeetingScreen key={id} meetingId={id} />;
 }
 

@@ -10,21 +10,3 @@ export function NotesTimelineSkeleton() {
     </div>
   );
 }
-
-export function NotesJournalSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-[720px] space-y-6">
-      <div>
-        <Skeleton className="h-11 w-40 rounded-button" />
-        <div className="mt-2 flex items-center gap-4">
-          <Skeleton className="aspect-[3/4] w-14 shrink-0 rounded-[8px] sm:w-16" />
-          <div className="flex-1">
-            <Skeleton className="h-8 w-44" />
-            <Skeleton className="mt-2 h-4 w-32" />
-          </div>
-        </div>
-      </div>
-      <NotesTimelineSkeleton />
-    </div>
-  );
-}

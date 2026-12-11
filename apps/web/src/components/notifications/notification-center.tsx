@@ -5,6 +5,7 @@ import { useNotificationActions, useNotifications, useNotificationsLive } from "
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,16 @@ function NotificationsSkeleton() {
   );
 }
 
-export function NotificationCenter() {
+export function NotificationsScreen() {
+  return (
+    <Page>
+      <PageHeader title="Notificações" back="/inicio" backLabel="Início" />
+      <NotificationCenter />
+    </Page>
+  );
+}
+
+function NotificationCenter() {
   const { clubs } = useClub();
   const query = useNotifications();
   useNotificationsLive();

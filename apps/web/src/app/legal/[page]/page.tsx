@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { LEGAL_DRAFT_NOTICE, legalDocument, otherLegalPages } from "@clube-do-jogo/domain";
+import { LEGAL_DRAFT_NOTICE, LEGAL_PAGES, legalDocument, otherLegalPages } from "@clube-do-jogo/domain";
 import { Notice } from "@/components/ui/form";
+
+export function generateStaticParams() {
+  return LEGAL_PAGES.map((page) => ({ page }));
+}
+
 export default async function Legal({
   params,
 }: {

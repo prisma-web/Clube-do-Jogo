@@ -1,6 +1,7 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState } from "react";
+import { useParams } from "next/navigation";
 import { CloudOff, TicketX } from "lucide-react";
 import { useInvitePreview } from "@clube-do-jogo/client";
 import { inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
@@ -39,8 +40,8 @@ function PreviewSkeleton({ visible }: { visible: boolean }) {
   );
 }
 
-export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = use(params);
+export default function InvitePage() {
+  const { token } = useParams<{ token: string }>();
   const input = parseInviteInput(safeDecode(token));
   const { user, isDemo, sessionKnown } = useApp();
   const toast = useToast();
