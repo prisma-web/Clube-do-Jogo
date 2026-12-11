@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { clearQueryCache } from "@/hooks/use-stale-query";
 import { createQueryCacheKeeper, createQueryClient, type CacheStorage, type ClientSession, type QueryCacheKeeper } from "@clube-do-jogo/client";
 
 const LEGACY_PREFIX = "clube-do-jogo:swr:";
@@ -71,6 +70,5 @@ export function dropQueries(queryClient: QueryClient) {
   const current = keeperOf(queryClient);
   current.drop();
   current.forget();
-  clearQueryCache();
   forgetLegacy();
 }

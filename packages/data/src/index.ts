@@ -32,7 +32,6 @@ export * from './rewards';
 export * from './goty';
 export * from './retrospective';
 export * from './badges';
-export * from './query-keys';
 export * from './vote-targets';
 export * from './vote-limit';
 export * from './supabase';

@@ -13,7 +13,7 @@ export function QueryState<T>({
   errorTitle = "Não foi possível carregar",
   children,
 }: {
-  query: { data: T | undefined; error: Error | null; refetch: () => unknown; status?: string };
+  query: { data: T | undefined; error: Error | null; refetch: () => unknown };
   skeleton: React.ReactNode;
   empty?: React.ReactNode;
   isEmpty?: (data: T) => boolean;
@@ -21,7 +21,7 @@ export function QueryState<T>({
   children: (data: T) => React.ReactNode;
 }) {
   if (query.data !== undefined) {
-    if (empty && (isEmpty?.(query.data) || query.status === "empty")) return <>{empty}</>;
+    if (empty && isEmpty?.(query.data)) return <>{empty}</>;
     return <>{children(query.data)}</>;
   }
   if (query.error)
