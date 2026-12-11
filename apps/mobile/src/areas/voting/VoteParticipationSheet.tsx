@@ -20,6 +20,7 @@ import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
 import { Notice } from '@/ui/form';
+import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 
 function MemberName({ member, note }: { member: ParticipationMember; note: string }) {
   return (
@@ -79,7 +80,7 @@ function Participation({ onOpenGame }: { onOpenGame: (id: string) => void }) {
       ) : null}
       {pending.length ? (
         <Card>
-          {pending.map(({ member, games }, i) => (
+          {bounded(pending, CLUB_MEMBERS_MAX).map(({ member, games }, i) => (
             <View key={member.id} className={i ? 'border-t-hairline border-separator' : ''}>
               <PendingMember member={member} games={games} collapsed={collapsed.has(member.id)} onToggle={() => setCollapsed(toggleMemberCollapsed(collapsed, member.id))} onOpenGame={onOpenGame} />
             </View>
@@ -88,7 +89,7 @@ function Participation({ onOpenGame }: { onOpenGame: (id: string) => void }) {
       ) : null}
       {done.length && data.games.length ? (
         <Card>
-          {done.map((member, i) => (
+          {bounded(done, CLUB_MEMBERS_MAX).map((member, i) => (
             <View key={member.id} className={`flex-row px-4 py-2 ${i ? 'border-t-hairline border-separator' : ''}`}>
               <MemberName member={member} note={votingProgressLabels.memberDone} />
             </View>

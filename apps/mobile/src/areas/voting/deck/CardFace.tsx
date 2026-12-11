@@ -7,6 +7,7 @@ import { Icon, Text } from '@/ui/base';
 import { CardGlass, CardShell, Lettered } from './CardSurface';
 import { CARD_RATIO } from './geometry';
 import { enamel, genreHsl } from './paint';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const TITLE_SIZE: Record<QuickCardTitleSize, number> = { s: 8.2, m: 7, l: 6, xl: 5.1 };
 const HEX = '15,0 85,0 100,50 85,100 15,100 0,50';
@@ -27,7 +28,7 @@ function YearGem({ year, hue, gold, unit }: { year: number; hue: number; gold: b
       <Svg style={StyleSheet.absoluteFill} viewBox="0 0 100 100" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="rim" x1="0.33" y1="0" x2="0.67" y2="1">
-            {rim.map((color, i) => (
+            {bounded(rim, FEW_MAX).map((color, i) => (
               <Stop key={i} offset={[0, 0.28, 0.5, 0.76, 1][i]} stopColor={color} />
             ))}
           </LinearGradient>
@@ -86,7 +87,7 @@ function ConsoleLine({ facts, gold, unit }: { facts: GameCardFacts; gold: boolea
       <View style={styles.glyph}>
         <Icon name="gamepad-2" size={unit * 4.6} color="#ffffff" strokeWidth={2.2} />
       </View>
-      {facts.platforms.map((platform, index) => (
+      {bounded(facts.platforms, FEW_MAX).map((platform, index) => (
         <View key={platform} style={styles.consoleItem} onLayout={place(index)}>
           {index > 0 ? (
             <View style={[styles.sep, { width: unit * 1.1, height: unit * 1.1, marginRight: unit * 1.9, boxShadow: `0 0 0 ${unit * 0.32}px rgba(0,0,0,0.6)` }, rows[index] !== undefined && rows[index] !== rows[index - 1] ? styles.hidden : null]} />
@@ -124,7 +125,7 @@ function Lettering({ item, facts, gold, hue, unit, onStage }: { item: RankingIte
       <View style={{ gap: unit * 2.6, paddingRight: unit * 4.2, paddingBottom: unit * 5, paddingLeft: unit * 5 }}>
         {facts.genres.length ? (
           <View style={[styles.genres, { rowGap: unit * 1.8, columnGap: unit * 2.4, paddingLeft: unit * 0.8 }]}>
-            {facts.genres.map((genre) => (
+            {bounded(facts.genres, FEW_MAX).map((genre) => (
               <GenreTag key={genre} genre={genre} unit={unit} />
             ))}
           </View>

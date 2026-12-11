@@ -1,24 +1,27 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
 import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
-import { audienceCode, genreLabels, libraryEntries, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
+import { audienceCode, genreLabels, libraryEntries, type GameRegistros, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { demoDiary, demoShelves } from './demo-diary';
 import { demoFavoriteEntries } from './favorites';
 import { keys } from './keys';
-import { account, reader, useClientSession } from './session';
+import { account, reader, useClientSession, type ClientSession } from './session';
 
 function withFacets(game: DiaryGame): DiaryGame {
   return { ...game, genres: genreLabels(game.genres), platform_ids: gamePlatformIds(game) };
 }
 
-export function useShelves(enabled = true) {
-  const session = useClientSession();
-  return useQuery<ShelfEntry[], Error>({
+function shelvesQuery(session: ClientSession, enabled: boolean) {
+  return queryOptions<ShelfEntry[], Error>({
     queryKey: keys.shelves(session),
     enabled: enabled && session.ready && (!!session.userId || session.isDemo),
     queryFn: () => (session.isDemo ? Promise.resolve(demoShelves()) : fetchShelves(account(session), session.userId!)),
   });
+}
+
+export function useShelves(enabled = true) {
+  return useQuery(shelvesQuery(useClientSession(), enabled));
 }
 
 export function useFavoriteGames(enabled = true) {
@@ -58,6 +61,26 @@ export function useGameMarks(enabled = true): GameMarks {
   const shelves = useShelves(enabled);
   const favorites = useFavoriteGames(enabled);
   return useMemo(() => ({ status: statusMap(shelves.data), favorites: favoriteSet(favorites.data) }), [shelves.data, favorites.data]);
+}
+
+export const selectShelfStatus =
+  (gameId: string) =>
+  (entries: readonly ShelfEntry[]): GameStatus | null =>
+    statusMap(entries).get(gameId) ?? null;
+
+export function useShelfStatus(gameId: string, enabled = true): GameStatus | null {
+  const session = useClientSession();
+  const select = useMemo(() => selectShelfStatus(gameId), [gameId]);
+  return useQuery({ ...shelvesQuery(session, enabled), select, refetchOnMount: false }).data ?? null;
+}
+
+export function cachedGameMarks(queryClient: QueryClient, session: ClientSession, gameId: string): { status: GameStatus | null; favorite: boolean } {
+  const registros = queryClient.getQueryData<GameRegistros>(keys.registros(session, gameId));
+  const favorite = queryClient.getQueryData<boolean>(keys.favorite(session, gameId));
+  return {
+    status: registros ? registros.status : (statusMap(queryClient.getQueryData<ShelfEntry[]>(keys.shelves(session))).get(gameId) ?? null),
+    favorite: favorite ?? favoriteSet(queryClient.getQueryData<FavoriteEntry[]>(keys.favorites(session))).has(gameId),
+  };
 }
 
 export function useLibrary() {

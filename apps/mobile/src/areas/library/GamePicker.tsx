@@ -9,6 +9,7 @@ import { Icon, Press, Text } from '@/ui/base';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
+import { bounded, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 const diaryGame = (game: Game): DiaryGame => ({
   id: game.id,
@@ -22,7 +23,7 @@ const diaryGame = (game: Game): DiaryGame => ({
 function Rows({ games, taken, onToggle }: { games: readonly DiaryGame[]; taken: ReadonlySet<string>; onToggle: (game: DiaryGame, chosen: boolean) => void }) {
   return (
     <Card>
-      {games.map((game, index) => {
+      {bounded(games, SEARCH_RESULTS_MAX).map((game, index) => {
         const chosen = taken.has(game.id);
         return (
           <View key={game.id}>

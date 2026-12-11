@@ -1,31 +1,29 @@
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { GAME_STATUS_LABELS, gameHref, openGameLabel } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
+import { bounded } from '@/ui/bounded';
 import { IconButton } from '@/ui/button';
+import { CardRow, useCardRowLook, type CardRowLook } from '@/ui/card-rows';
 import { holdList } from '@/ui/hold-list';
-import { useHoldWheel } from '@/ui/hold-wheel';
 import { useFrame } from '@/ui/measure';
 import { Poster } from '@/ui/media';
 import type { MenuEntry } from '@/ui/overlayStore';
-import { Card } from '@/ui/list';
-import { useRevealCount } from '@/ui/page-entry';
-import { GameCard, useGameSubject, type GameCardExtras } from './GameCard';
+import { Stars } from '@/ui/rating';
+import { PageList, type PageListProps } from '@/ui/screen';
+import { sameCardProps } from './card-props';
+import { GameCard, scoped, useGameCardMenu } from './GameCard';
 import { statusIcons } from './game-icons';
-import { useGameMenu, withExtras, type GameMenuSubject } from './game-menu';
-import type { RegistroGame } from './registro-store';
+import { GameMenuScope } from './game-menu';
+import { collectionItems, type CollectionItem, type GameEntry, type GameView } from './collection-items';
 
-export type GameView = 'grid' | 'list';
+export { collectionItems, type CollectionItem, type GameEntry, type GameView };
 
 export function useGameView() {
   return usePref<GameView>('clube-do-jogo:explorar-view', 'grid');
-}
-
-export interface GameEntry extends GameCardExtras {
-  game: RegistroGame;
-  listKey?: string;
 }
 
 const VIEWS: ReadonlyArray<{ value: GameView; label: string; icon: 'layout-grid' | 'list' }> = [
@@ -43,7 +41,7 @@ export function GameDisplayMenu<S extends string>({ sort }: { sort?: { value: S;
   return <IconButton icon="sliders-horizontal" label={sort ? 'Ordem e exibição' : 'Exibição'} menu={items} menuOnTap />;
 }
 
-export function GameRowBody({ game, rank, note, meta, aside }: Pick<GameEntry, 'game' | 'rank' | 'note' | 'meta' | 'aside'>) {
+export function GameRowBody({ game, rank, note, meta, aside, rating }: Pick<GameEntry, 'game' | 'rank' | 'note' | 'meta' | 'aside' | 'rating'>) {
   return (
     <>
       {rank ? (
@@ -64,6 +62,7 @@ export function GameRowBody({ game, rank, note, meta, aside }: Pick<GameEntry, '
           ) : meta === undefined && game.release_year ? (
             <Text className="tabular text-footnote text-label-2">{game.release_year}</Text>
           ) : null}
+          {rating ? <Stars rating={rating} size="sm" /> : null}
           {aside}
         </View>
         {note ? (
@@ -76,12 +75,11 @@ export function GameRowBody({ game, rank, note, meta, aside }: Pick<GameEntry, '
   );
 }
 
-function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
+type GameRowProps = GameEntry & { signedIn: boolean };
+
+function GameRowView({ signedIn, ...entry }: GameRowProps) {
   const { game, extra, href, showStatus = true } = entry;
-  const baseMenu = useGameMenu();
-  const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
-  const { status: known, subject } = useGameSubject(game, signedIn);
-  const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
+  const { status: known, menu, wheel } = useGameCardMenu(game, signedIn, extra);
   const { ref, onLayout, measure, get } = useFrame();
   const status = signedIn && showStatus ? known : null;
   return (
@@ -111,7 +109,8 @@ function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
             onPress={() => {
               measure();
               const frame = get();
-              if (frame) holdList.openFrom(menu(subject()), frame);
+              const open = menu();
+              if (frame && open) holdList.openFrom(open, frame);
             }}
             className="size-11 items-center justify-center rounded-full"
           >
@@ -123,34 +122,52 @@ function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
   );
 }
 
-export function GameCollection({ entries, signedIn, view: fixed }: { entries: readonly GameEntry[]; signedIn: boolean; view?: GameView }) {
+export const GameRow = memo(scoped(GameRowView), sameCardProps);
+
+const GridRow = memo(function GridRow({ entries, signedIn }: { entries: readonly GameEntry[]; signedIn: boolean }) {
+  return (
+    <View className="flex-row gap-3 pb-4">
+      {bounded(entries, 2).map(({ listKey, ...entry }) => (
+        <GameCard key={listKey ?? entry.game.id} signedIn={signedIn} {...entry} />
+      ))}
+      {entries.length === 1 ? <View className="flex-1" /> : null}
+    </View>
+  );
+});
+
+function renderCollectionItem(item: CollectionItem, signedIn: boolean, look: CardRowLook) {
+  if (item.type === 'grid') return <GridRow entries={item.entries} signedIn={signedIn} />;
+  return (
+    <CardRow look={look} first={item.first} last={item.last}>
+      <GameRow signedIn={signedIn} {...item.entry} />
+    </CardRow>
+  );
+}
+
+export function useCollectionRenderer(signedIn: boolean) {
+  const look = useCardRowLook();
+  const { color, radius, edge } = look;
+  return useCallback(({ item }: { item: CollectionItem }) => renderCollectionItem(item, signedIn, { color, radius, edge }), [signedIn, color, radius, edge]);
+}
+
+export const collectionKey = (item: CollectionItem) => item.key;
+export const collectionType = (item: CollectionItem) => item.type;
+
+export type GameCollectionListProps = Omit<PageListProps<CollectionItem>, 'data' | 'renderItem' | 'keyExtractor' | 'getItemType'> & {
+  entries: readonly GameEntry[];
+  signedIn: boolean;
+  view?: GameView;
+  empty?: ReactNode;
+};
+
+export function GameCollectionList({ entries, signedIn, view: fixed, empty, ...props }: GameCollectionListProps) {
   const [chosen] = useGameView();
   const view = fixed ?? chosen;
-  const revealed = useRevealCount(entries.length);
-  const shown = entries.slice(0, revealed);
-  if (view === 'list')
-    return (
-      <Card>
-        {shown.map((entry, index) => (
-          <View key={entry.listKey ?? entry.game.id}>
-            {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
-            <GameRow entry={entry} signedIn={signedIn} />
-          </View>
-        ))}
-      </Card>
-    );
-  const rows: GameEntry[][] = [];
-  for (let i = 0; i < shown.length; i += 2) rows.push(shown.slice(i, i + 2));
+  const render = useCollectionRenderer(signedIn);
+  const data = useMemo(() => collectionItems(entries, view), [entries, view]);
   return (
-    <View className="gap-4">
-      {rows.map((row) => (
-        <View key={row[0].listKey ?? row[0].game.id} className="flex-row gap-3">
-          {row.map(({ listKey, ...entry }) => (
-            <GameCard key={listKey ?? entry.game.id} signedIn={signedIn} {...entry} />
-          ))}
-          {row.length === 1 ? <View className="flex-1" /> : null}
-        </View>
-      ))}
-    </View>
+    <GameMenuScope>
+      <PageList data={data} renderItem={render} keyExtractor={collectionKey} getItemType={collectionType} ListEmptyComponent={empty ? <>{empty}</> : undefined} {...props} />
+    </GameMenuScope>
   );
 }

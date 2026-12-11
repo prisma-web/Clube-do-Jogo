@@ -13,6 +13,7 @@ import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
 import { VoteButtons } from '@/ui/vote';
+import { bounded, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 export function AddGameSheet({ open, onClose, ranking, wouldPlayBlocked, onChoose }: {
   open: boolean;
@@ -46,7 +47,7 @@ export function AddGameSheet({ open, onClose, ranking, wouldPlayBlocked, onChoos
             <EmptyState icon="alert-circle" title={search.error.message} />
           ) : results.length ? (
             <Card className={waiting ? 'opacity-60' : ''}>
-              {results.map((game, i) => {
+              {bounded(results, SEARCH_RESULTS_MAX).map((game, i) => {
                 const existing = ranking.find((item) => item.game.id === game.id);
                 const meta = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean).join(' · ');
                 return (

@@ -11,11 +11,12 @@ import { MessageFrame, MessageQuote, MessageRow, TimeTail } from './conversation
 import { cycleThreadId } from './ConversationPage';
 import { ClubCard } from './ClubCard';
 import { useClubCycle } from './use-club-cycle';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function Lines({ rows }: { rows: number }) {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="gap-3 px-4 pb-4">
-      {Array.from({ length: rows }).map((_, index) => (
+      {bounded(Array.from({ length: rows }), FEW_MAX).map((_, index) => (
         <View key={index} className="h-10 flex-row items-center gap-3">
           <Skeleton className="size-9 rounded-full" />
           <View className="flex-1 gap-2">
@@ -43,7 +44,7 @@ export function ConversationCard({ slug }: { slug: string }) {
       ) : messages.length ? (
         <Press feedback="none" label="Abrir a conversa" onPress={() => go(href)} className="px-4 pb-1 pt-1">
           {groupThreadMessages(messages).map((group) =>
-            group.map((message, index) => {
+            bounded(group, FEW_MAX).map((message, index) => {
               const mine = message.user_id === profile?.id;
               return (
                 <MessageRow key={message.id} mine={mine} first={index === 0} author={message.author}>
