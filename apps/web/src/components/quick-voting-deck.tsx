@@ -86,7 +86,7 @@ import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "./ui/toast";
 import { keepOpenOnToast } from "./ui/toast-swipe";
-import { useOpenSheetCount, useSheetOpen } from "./ui/sheet";
+import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
@@ -442,6 +442,7 @@ export function QuickVotingDeck() {
   const stackRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [shown, setShown] = useState(card);
   if (visible && card && card !== shown) setShown(card);
   useBackDismiss(open, close);
@@ -613,6 +614,7 @@ export function QuickVotingDeck() {
                 }}
               >
                 <motion.div
+                  ref={setSurface}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
@@ -707,13 +709,15 @@ export function QuickVotingDeck() {
           )}
         </AnimatePresence>
       </DialogPrimitive.Root>
-      <VoteReasonDialog
-        open={holding && visible}
-        onOpenChange={(next) => {
-          if (!next) release();
-        }}
-        onConfirm={confirmNo}
-      />
+      <SheetHost value={open ? surface : null}>
+        <VoteReasonDialog
+          open={holding && visible}
+          onOpenChange={(next) => {
+            if (!next) release();
+          }}
+          onConfirm={confirmNo}
+        />
+      </SheetHost>
     </>
   );
 }

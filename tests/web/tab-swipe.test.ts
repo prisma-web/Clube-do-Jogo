@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const selected = (page: Page) => page.locator('[role="tab"][aria-selected="true"]');
+const panel = (page: Page) => page.getByRole('tabpanel');
 const layers = (page: Page) => page.locator('[role="menu"], [role="listbox"], [role="dialog"]');
 
 async function drag(page: Page, target: Locator, dx: number, dy = 0) {
@@ -53,12 +54,12 @@ async function drag(page: Page, target: Locator, dx: number, dy = 0) {
 }
 
 const controls: Record<string, (page: Page) => Locator> = {
-  'a menu button': (page) => page.getByTestId('menu'),
-  'a popover button': (page) => page.getByTestId('popover'),
-  'a select': (page) => page.getByRole('combobox'),
-  'a button': (page) => page.getByTestId('button'),
-  'a link': (page) => page.getByTestId('link'),
-  'a card': (page) => page.getByTestId('card'),
+  'a menu button': (page) => panel(page).getByTestId('menu'),
+  'a popover button': (page) => panel(page).getByTestId('popover'),
+  'a select': (page) => panel(page).getByRole('combobox'),
+  'a button': (page) => panel(page).getByTestId('button'),
+  'a link': (page) => panel(page).getByTestId('link'),
+  'a card': (page) => panel(page).getByTestId('card'),
 };
 
 for (const [name, control] of Object.entries(controls))
@@ -72,9 +73,9 @@ for (const [name, control] of Object.entries(controls))
   });
 
 test('a click the browser still sends after a swipe is dropped, and the next tap works', async ({ page }) => {
-  const button = page.getByTestId('button');
+  const button = panel(page).getByTestId('button');
   await page.evaluate(() =>
-    document.addEventListener('touchend', () => setTimeout(() => document.querySelector<HTMLElement>('[data-testid=button]')!.click()), {
+    document.addEventListener('touchend', () => setTimeout(() => document.querySelector<HTMLElement>('[role=tabpanel] [data-testid=button]')!.click()), {
       once: true,
     }),
   );
@@ -87,7 +88,7 @@ test('a click the browser still sends after a swipe is dropped, and the next tap
 });
 
 test('touch opens a menu on release, not on press', async ({ page }) => {
-  const trigger = page.getByTestId('menu');
+  const trigger = panel(page).getByTestId('menu');
   const box = (await trigger.boundingBox())!;
   const client = await page.context().newCDPSession(page);
   await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 100, y: box.y + 20 }] });
@@ -105,26 +106,26 @@ test('touch opens a menu on release, not on press', async ({ page }) => {
 });
 
 test('the mouse still opens a menu on press and the keyboard on Enter', async ({ page }) => {
-  await page.getByTestId('menu').hover();
+  await panel(page).getByTestId('menu').hover();
   await page.mouse.down();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.mouse.up();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(layers(page)).toHaveCount(0);
-  await page.getByTestId('menu').press('Enter');
+  await panel(page).getByTestId('menu').press('Enter');
   await expect(page.getByRole('menu')).toBeVisible();
 });
 
 test('a horizontal list keeps its own scroll', async ({ page }) => {
-  await drag(page, page.getByTestId('item-1'), -140);
+  await drag(page, panel(page).getByTestId('item-1'), -140);
   await expect(selected(page)).toHaveText('dois');
-  expect(await page.locator('[data-hs-scroller]').evaluate((list) => list.scrollLeft)).toBeGreaterThan(40);
+  expect(await panel(page).locator('[data-hs-scroller]').evaluate((list) => list.scrollLeft)).toBeGreaterThan(40);
   await expect(page.getByTestId('clicks')).toHaveText('0');
 });
 
 test('a vertical drag scrolls the page', async ({ page }) => {
-  await drag(page, page.getByTestId('menu'), 0, -60);
+  await drag(page, panel(page).getByTestId('menu'), 0, -60);
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(40);
   await expect(selected(page)).toHaveText('dois');
   await expect(layers(page)).toHaveCount(0);

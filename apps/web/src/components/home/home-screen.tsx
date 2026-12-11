@@ -36,15 +36,17 @@ export function HomeScreen() {
         ]}
       />
       <TabPanel id="inicio" tabs={TABS} value={tab} className="min-h-[60svh]">
-        {tab === "todos" ? (
-          <div className="space-y-4">
-            <ClubStrip />
-            <PendingVotesCard />
-            <EveryoneFeed />
-          </div>
-        ) : (
-          <FriendsFeed />
-        )}
+        {(shown) =>
+          shown === "todos" ? (
+            <div className="space-y-4">
+              <ClubStrip />
+              <PendingVotesCard />
+              <EveryoneFeed />
+            </div>
+          ) : (
+            <FriendsFeed />
+          )
+        }
       </TabPanel>
     </div>
   );

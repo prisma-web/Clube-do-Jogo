@@ -216,6 +216,8 @@ export function Grip({ label, handle: { attach, attributes, listeners, onKeyDown
       onKeyDown={onKeyDown}
       aria-label={label}
       title={sortLabels.hint}
+      data-base-ui-swipe-ignore=""
+      data-no-tab-swipe=""
       className={cn(
         "flex h-11 w-10 shrink-0 cursor-grab touch-manipulation select-none items-center justify-center rounded-control text-label-3 [-webkit-touch-callout:none] hover:text-label-2 focus-visible:outline-offset-[-2px] active:cursor-grabbing",
         className,
