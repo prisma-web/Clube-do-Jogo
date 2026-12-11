@@ -81,6 +81,7 @@ import { CardStudio, useBackImage, useSprites } from './CardStudio';
 import { DeckCanvas, type CardMotion, type PileCard, type SceneCard } from './DeckCanvas';
 import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } from './entrance';
 import { CARD_RATIO, deckCardWidth } from './geometry';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
 const FLIGHT = { duration: 420, easing: Easing.bezier(0.3, 0.1, 0.7, 1) } as const;
@@ -628,7 +629,7 @@ export function QuickVotingDeck() {
           >
             <View style={{ width, height }}>
               <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                {layers.map((layer) => (
+                {bounded(layers, FEW_MAX).map((layer) => (
                   <DeckCard
                     key={layer.item.game.id}
                     item={layer.item}

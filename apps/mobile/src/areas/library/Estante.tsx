@@ -1,16 +1,18 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useClubBadges, useClubCycles } from '@clube-do-jogo/client';
-import { buildClubShelf, clubBadgeDescription, clubBadgesEmptyLabel, clubBadgeTitle, formatMonth, monthClosingLabels, type ClubBadge, type ClubBadgeKind } from '@clube-do-jogo/domain';
+import { buildClubShelf, clubBadgeDescription, clubBadgesEmptyLabel, clubBadgeTitle, formatMonth, type ClubBadge, type ClubBadgeKind } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
-import { GameCollection, GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
+import { GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
 import { Icon, Text, type IconName } from '@/ui/base';
-import { EmptyState, Skeleton } from '@/ui/feedback';
+import { bounded } from '@/ui/bounded';
+import { Skeleton } from '@/ui/feedback';
 import { Card, ListTitle, SectionHeader } from '@/ui/list';
 import { Poster } from '@/ui/media';
 
 const badgeTone: Readonly<Record<ClubBadgeKind, string>> = { finish_streak: 'bg-sys-green', first_finisher: 'bg-sys-yellow', comment_of_month: 'bg-sys-blue' };
+const BADGES_MAX = 60;
 const badgeIcon: Readonly<Record<ClubBadgeKind, IconName>> = { finish_streak: 'flame', first_finisher: 'flag', comment_of_month: 'message-circle' };
 
 function BadgeCard({ badge }: { badge: ClubBadge }) {
@@ -49,7 +51,7 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
       <ListTitle aside={badges.length ? <Text className="tabular text-subhead text-label-3">{badges.length}</Text> : undefined}>Selos</ListTitle>
       {badges.length ? (
         <View className="gap-2.5">
-          {badges.map((badge) => (
+          {bounded(badges, BADGES_MAX).map((badge) => (
             <BadgeCard key={badge.id} badge={badge} />
           ))}
         </View>
@@ -62,31 +64,35 @@ export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   );
 }
 
-export function ClubShelfGames() {
-  const { clubId, club, userId, isDemo } = useApp();
+export function useClubShelfGames(): GameEntry[] | undefined {
+  const { clubId, club } = useApp();
   const cycles = useClubCycles(clubId);
-  const games = useMemo(
+  return useMemo(
     () =>
-      buildClubShelf(cycles.data?.cycles ?? [])
-        .filter((box) => box.closed && box.game)
-        .reverse()
-        .map<GameEntry>((box) => ({
-          game: toRegistroGame({ ...box.game!, image_url: box.game!.image_url ?? null }),
-          listKey: box.month,
-          href: club ? `/c/${club.slug}?aba=estante&mes=${box.month}` : undefined,
-          showStatus: false,
-          meta: box.label,
-        })),
+      cycles.data
+        ? buildClubShelf(cycles.data.cycles)
+            .filter((box) => box.closed && box.game)
+            .reverse()
+            .map<GameEntry>((box) => ({
+              game: toRegistroGame({ ...box.game!, image_url: box.game!.image_url ?? null }),
+              listKey: box.month,
+              href: club ? `/c/${club.slug}?aba=estante&mes=${box.month}` : undefined,
+              showStatus: false,
+              meta: box.label,
+            }))
+        : undefined,
     [club, cycles.data],
   );
-  if (!cycles.data) return cycles.error ? null : <Skeleton className="h-48 w-full rounded-card" />;
-  if (!games.length) return <EmptyState icon="library" title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />;
+}
+
+export function ClubShelfTitle() {
   return (
-    <View>
+    <View className="-mb-4">
       <SectionHeader title="Jogos do clube" action={<GameDisplayMenu />} />
-      <View className="mt-2">
-        <GameCollection entries={games} signedIn={!!userId || isDemo} />
-      </View>
     </View>
   );
+}
+
+export function ClubShelfSkeleton() {
+  return <Skeleton className="h-48 w-full rounded-card" />;
 }

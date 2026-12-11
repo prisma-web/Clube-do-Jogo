@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, startTransition, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
 import type PagerView from 'react-native-pager-view';
 import { FlashList } from '@shopify/flash-list';
@@ -7,6 +7,7 @@ import { SEARCH_ALL_GAMES, useCatalogGames, useCommunityLists, useHasRatedGames,
 import { exploreSource, searchKindLabels, userErrorMessage, type CommunityList, type CommunityPerson, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
 import { platformCatalog, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_KINDS, SEARCH_LIST_ORDERS, SEARCH_YEARS, type SearchKind } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { useApp } from '@/boot/app-provider';
+import { GameMenuScope } from '@/components/game-menu';
 import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
 import { useBottomRoom } from '@/shell/insets';
@@ -21,6 +22,7 @@ import { AnimatedPagerView, usePagerPosition } from '@/ui/pager';
 import { TopBar } from '@/ui/screen';
 import { CatalogPending } from './CatalogPending';
 import { CommunityLists, CommunityPeople, FilterChip, GameCell, GameGridSkeleton, RowsSkeleton, SearchSection } from './SearchParts';
+import { bounded } from '@/ui/bounded';
 
 const CONSOLES = platformCatalog.map(({ id, name }) => ({ value: String(id), label: name }));
 const KIND_OPTIONS = SEARCH_KINDS.map((value) => ({ value, label: searchKindLabels[value].label }));
@@ -28,14 +30,20 @@ const NO_FILTERS = { console: '', genero: '', ano: '', ordem: '' };
 type Filters = typeof NO_FILTERS;
 type View_ = 'grid' | 'list';
 
-function useDebounced(value: string, ms: number) {
-  const [settled, setSettled] = useState(value);
+const SEARCH_SETTLE_MS = 350;
+
+const SearchBox = memo(function SearchBox({ initial, placeholder, label, onSearch }: { initial: string; placeholder: string; label: string; onSearch: (search: string) => void }) {
+  const [text, setText] = useState(initial);
+  const latest = useRef(onSearch);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
+    latest.current = onSearch;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => latest.current(text.trim()), SEARCH_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [ms, value]);
-  return settled;
-}
+  }, [text]);
+  return <SearchField value={text} onChangeText={setText} placeholder={placeholder} accessibilityLabel={label} className="flex-1" returnKeyType="search" />;
+});
 
 function LoadFailure({ title, error, retry, busy }: { title: string; error: Error | null; retry: () => unknown; busy: boolean }) {
   return <EmptyState icon="cloud-off" title={title} message={userErrorMessage(error, 'Confira sua conexão e tente de novo.')} action={<Button variant="tinted" title="Tentar novamente" loading={busy} onPress={() => void retry()} />} />;
@@ -45,6 +53,8 @@ function Footer({ loading, error }: { loading: boolean; error: Error | null }) {
   if (error) return <Text className="mt-6 text-center text-subhead text-sys-red">{userErrorMessage(error, 'Não foi possível carregar mais.')}</Text>;
   return loading ? <View className="mt-6 items-center"><GameGridSkeleton count={2} /></View> : null;
 }
+
+const idOf = (item: { id: string }) => item.id;
 
 interface Paged<T> {
   items: T[] | undefined;
@@ -64,6 +74,12 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
   const tint = useColor('accent');
   const [refreshing, setRefreshing] = useState(false);
   const { items } = query;
+  const renderCell = useCallback(
+    ({ item, index }: { item: T; index: number }) => (
+      <View style={columns > 1 ? { flex: 1, paddingLeft: index % columns ? 6 : 0, paddingRight: index % columns ? 0 : 6, paddingBottom: 16 } : undefined}>{renderItem(item)}</View>
+    ),
+    [columns, renderItem],
+  );
   const body = query.isError && !items?.length ? (
     <LoadFailure title={errorTitle} error={query.error} retry={query.refetch} busy={query.isFetching} />
   ) : !items || (query.isPlaceholderData && !items.length) ? (
@@ -76,10 +92,8 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
       key={columns}
       data={items ?? []}
       numColumns={columns}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item, index }) => (
-        <View style={columns > 1 ? { flex: 1, paddingLeft: index % columns ? 6 : 0, paddingRight: index % columns ? 0 : 6, paddingBottom: 16 } : undefined}>{renderItem(item)}</View>
-      )}
+      keyExtractor={idOf}
+      renderItem={renderCell}
       ListHeaderComponent={header}
       ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
       ListFooterComponent={
@@ -118,6 +132,8 @@ function GamesPanel({ search, filters, setFilters, view, onKind }: { search: str
   const catalog: CatalogFilters = { search, source: hasRated === false && chosen === 'rated' ? 'recent' : chosen, platform: filters.console, genre: filters.genero, year: filters.ano };
   const query = useCatalogGames(catalog);
   const filtered = Boolean(catalog.platform || catalog.genre || catalog.year);
+  const signedIn = !!userId || isDemo;
+  const renderGame = useCallback((game: Game) => <GameCell game={game} scale={scale} signedIn={signedIn} view={view} />, [scale, signedIn, view]);
   const header = (
     <View className="mb-4">
       <ChipRow label="Filtros de jogos">
@@ -136,7 +152,7 @@ function GamesPanel({ search, filters, setFilters, view, onKind }: { search: str
       errorTitle="Não foi possível carregar os jogos"
       skeleton={<GameGridSkeleton count={8} view={view} />}
       empty={<NoGames search={search} filtered={filtered} onClear={() => setFilters({ console: '', genero: '', ano: '' })} onKind={onKind} />}
-      renderItem={(game) => <GameCell game={game} scale={scale} signedIn={!!userId || isDemo} view={view} />}
+      renderItem={renderGame}
       footer={<CatalogPending search={search} enabled={!!userId && !isDemo} onPublished={query.refetch} />}
     />
   );
@@ -192,14 +208,14 @@ function AllPanel({ search, view, onKind }: { search: string; view: View_; onKin
           <SearchSection title="Jogos" all="Ver todos" onAll={() => onKind('jogos')}>
             {view === 'grid' ? (
               <View className="flex-row flex-wrap" style={{ rowGap: 16 }}>
-                {games.map((game, i) => (
+                {bounded(games, SEARCH_ALL_GAMES).map((game, i) => (
                   <View key={game.id} style={{ width: '50%', paddingLeft: i % 2 ? 6 : 0, paddingRight: i % 2 ? 0 : 6 }}>
                     <GameCell game={game} scale={scale} signedIn={!!userId || isDemo} view="grid" />
                   </View>
                 ))}
               </View>
             ) : (
-              games.map((game) => <GameCell key={game.id} game={game} scale={scale} signedIn={!!userId || isDemo} view="list" />)
+              bounded(games, SEARCH_ALL_GAMES).map((game) => <GameCell key={game.id} game={game} scale={scale} signedIn={!!userId || isDemo} view="list" />)
             )}
           </SearchSection>
         ) : null}
@@ -216,6 +232,18 @@ function AllPanel({ search, view, onKind }: { search: string; view: View_; onKin
     />
   );
 }
+
+const renderListCell = (item: CommunityList) => (
+  <View className="mb-3">
+    <CommunityLists lists={[item]} />
+  </View>
+);
+
+const renderPersonCell = (person: CommunityPerson) => (
+  <View className="mb-2">
+    <CommunityPeople people={[person]} />
+  </View>
+);
 
 function ListsPanel({ search, filters, setFilters }: { search: string; filters: Filters; setFilters: (next: Partial<Filters>) => void }) {
   const sort = filters.ordem === 'size' ? 'size' : 'recent';
@@ -236,11 +264,7 @@ function ListsPanel({ search, filters, setFilters }: { search: string; filters: 
       errorTitle="Não foi possível carregar as listas"
       skeleton={<RowsSkeleton count={6} kind="lists" />}
       empty={<EmptyState icon="list-ordered" title="Nenhuma lista encontrada" message={search || filters.genero || filters.ano ? 'Tente outra palavra ou remova um filtro.' : 'As listas públicas aparecem aqui.'} />}
-      renderItem={(item) => (
-        <View className="mb-3">
-          <CommunityLists lists={[item]} />
-        </View>
-      )}
+      renderItem={renderListCell}
     />
   );
 }
@@ -257,11 +281,7 @@ function PeoplePanel({ search }: { search: string }) {
         errorTitle="Não foi possível carregar as pessoas"
         skeleton={<RowsSkeleton count={8} kind="people" />}
         empty={<EmptyState icon="users-round" title="Ninguém encontrado" message="Confira o nome e tente de novo." />}
-        renderItem={(person) => (
-          <View className="mb-2">
-            <CommunityPeople people={[person]} />
-          </View>
-        )}
+        renderItem={renderPersonCell}
       />
     );
   const people = suggested.data?.filter((person) => !person.i_follow && !person.follow_requested);
@@ -283,8 +303,8 @@ export function JogosPage() {
   const params = useLocalSearchParams<{ em?: string; q?: string }>();
   const initialKind = SEARCH_KINDS.find((k) => k === params.em) ?? 'jogos';
   const [kind, setKind] = useState<SearchKind>(initialKind);
-  const [text, setText] = useState(params.q ?? '');
-  const search = useDebounced(text.trim(), 350);
+  const [initialText] = useState(params.q ?? '');
+  const [search, setSearch] = useState(initialText.trim());
   const [filters, setAllFilters] = useState<Filters>(NO_FILTERS);
   const [view, setView] = usePref<View_>('explorar-view', 'grid');
   const pager = useRef<PagerView>(null);
@@ -317,35 +337,37 @@ export function JogosPage() {
       <TopBar title="Buscar" />
       <View className="gap-3 px-4 pb-1 pt-2">
         <View className="flex-row items-center gap-2">
-          <SearchField value={text} onChangeText={setText} placeholder={placeholder} accessibilityLabel={field} className="flex-1" returnKeyType="search" />
+          <SearchBox initial={initialText} placeholder={placeholder} label={field} onSearch={setSearch} />
           {kind === 'jogos' || kind === 'tudo' ? <IconButton icon={grid ? 'list' : 'layout-grid'} label={grid ? 'Ver em lista' : 'Ver em grade'} onPress={() => setView(grid ? 'list' : 'grid')} /> : null}
         </View>
         <Segmented block label="Buscar em" value={kind} position={position} options={KIND_OPTIONS} onChange={changeKind} />
       </View>
-      <AnimatedPagerView
-        ref={pager}
-        style={{ flex: 1 }}
-        initialPage={index}
-        onPageScroll={onPageScroll}
-        onPageSelected={(e) => {
-          const at = e.nativeEvent.position;
-          target.current = at;
-          showKind(SEARCH_KINDS[at] ?? 'jogos');
-        }}
-      >
-        <View key="jogos" collapsable={false} style={{ flex: 1 }}>
-          {kind === 'jogos' ? <GamesPanel search={search} filters={filters} setFilters={setFilters} view={view} onKind={changeKind} /> : null}
-        </View>
-        <View key="tudo" collapsable={false} style={{ flex: 1 }}>
-          {kind === 'tudo' ? <AllPanel search={search} view={view} onKind={changeKind} /> : null}
-        </View>
-        <View key="listas" collapsable={false} style={{ flex: 1 }}>
-          {kind === 'listas' ? <ListsPanel search={search} filters={filters} setFilters={setFilters} /> : null}
-        </View>
-        <View key="pessoas" collapsable={false} style={{ flex: 1 }}>
-          {kind === 'pessoas' ? <PeoplePanel search={search} /> : null}
-        </View>
-      </AnimatedPagerView>
+      <GameMenuScope>
+        <AnimatedPagerView
+          ref={pager}
+          style={{ flex: 1 }}
+          initialPage={index}
+          onPageScroll={onPageScroll}
+          onPageSelected={(e) => {
+            const at = e.nativeEvent.position;
+            target.current = at;
+            showKind(SEARCH_KINDS[at] ?? 'jogos');
+          }}
+        >
+          <View key="jogos" collapsable={false} style={{ flex: 1 }}>
+            {kind === 'jogos' ? <GamesPanel search={search} filters={filters} setFilters={setFilters} view={view} onKind={changeKind} /> : null}
+          </View>
+          <View key="tudo" collapsable={false} style={{ flex: 1 }}>
+            {kind === 'tudo' ? <AllPanel search={search} view={view} onKind={changeKind} /> : null}
+          </View>
+          <View key="listas" collapsable={false} style={{ flex: 1 }}>
+            {kind === 'listas' ? <ListsPanel search={search} filters={filters} setFilters={setFilters} /> : null}
+          </View>
+          <View key="pessoas" collapsable={false} style={{ flex: 1 }}>
+            {kind === 'pessoas' ? <PeoplePanel search={search} /> : null}
+          </View>
+        </AnimatedPagerView>
+      </GameMenuScope>
     </View>
   );
 }

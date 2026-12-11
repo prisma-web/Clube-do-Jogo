@@ -1,6 +1,8 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import { BOUNDED_LISTS_BASELINE } from "./eslint/bounded-lists-baseline.mjs";
+import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
 
 const SOURCE_EXT = "{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
@@ -167,6 +169,18 @@ const boundaryConfigs = [
   },
 ];
 
+export const BOUNDED_LISTS_FILES = ["apps/mobile/src/areas/**/*.tsx", "apps/mobile/src/components/**/*.tsx"];
+
+const boundedListsConfigs = [
+  {
+    files: BOUNDED_LISTS_FILES,
+    plugins: { lists: boundedListsPlugin },
+    rules: {
+      "lists/bounded-lists": ["error", { baseline: BOUNDED_LISTS_BASELINE }],
+    },
+  },
+];
+
 const noUnnecessaryCommentsConfigs = [
   {
     files: [ALL_SOURCE_FILES],
@@ -254,6 +268,7 @@ const eslintConfig = defineConfig([
     },
   },
   ...boundaryConfigs,
+  ...boundedListsConfigs,
   ...noUnnecessaryCommentsConfigs,
   globalIgnores([
     "**/.next/**",

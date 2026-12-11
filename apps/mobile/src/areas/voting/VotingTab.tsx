@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useClientSession, useCustomGameIds, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
@@ -40,6 +40,7 @@ import { Button, IconButton } from '@/ui/button';
 import { Chip, Segmented } from '@/ui/controls';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
+import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { box, toast } from '@/ui/overlayStore';
@@ -48,7 +49,7 @@ import { AddGameSheet } from './AddGameSheet';
 import { Notice } from '@/ui/form';
 import { ParticipantsSheet, type ParticipantsTarget } from './ParticipantsSheet';
 import { PlacementMedal } from '@/ui/medal';
-import { useTabState } from '@/ui/screen';
+import { PageList, useTabState } from '@/ui/screen';
 import { CustomGameBadge } from '@/areas/games/GameSections';
 import { PersonAvatarStack } from '@/ui/people';
 import { CardStudio } from './deck/CardStudio';
@@ -89,7 +90,7 @@ function GroupHeader({ group }: { group: RankingGroup }) {
   );
 }
 
-function RankingRow({ item, custom, showPoints, historical, secret, locked, wouldPlayBlocked, onChoose, onSeeVotes, onAddToMyGames }: {
+const RankingRow = memo(function RankingRow({ item, custom, showPoints, historical, secret, locked, wouldPlayBlocked, onChoose: chooseFor, onSeeVotes: seeVotesFor, onAddToMyGames: addFor }: {
   item: RankingItem;
   custom: boolean;
   showPoints: boolean;
@@ -97,10 +98,13 @@ function RankingRow({ item, custom, showPoints, historical, secret, locked, woul
   secret: boolean;
   locked: boolean;
   wouldPlayBlocked: boolean;
-  onChoose: (choice: VoteChoice) => void;
-  onSeeVotes: (choice: VoteChoice) => void;
-  onAddToMyGames: () => void;
+  onChoose: (item: RankingItem, choice: VoteChoice) => void;
+  onSeeVotes: (item: RankingItem, choice: VoteChoice) => void;
+  onAddToMyGames: (item: RankingItem) => void;
 }) {
+  const onChoose = (choice: VoteChoice) => chooseFor(item, choice);
+  const onSeeVotes = (choice: VoteChoice) => seeVotesFor(item, choice);
+  const onAddToMyGames = () => addFor(item);
   const busiest = () => voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? 'would_play';
   return (
     <View className="flex-row gap-3 p-3">
@@ -149,7 +153,25 @@ function RankingRow({ item, custom, showPoints, historical, secret, locked, woul
       </View>
     </View>
   );
+});
+
+type RankingEntry = { type: 'group'; key: string; group: RankingGroup; first: boolean } | { type: 'game'; key: string; item: RankingItem; showPoints: boolean; first: boolean; last: boolean };
+
+function rankingEntries(groups: readonly RankingGroup[], view: RankingView): RankingEntry[] {
+  return groups.flatMap((group, index) => [
+    { type: 'group' as const, key: `${view}-${group.key}`, group, first: index === 0 },
+    ...group.items.map((item, at) => ({ type: 'game' as const, key: `${view}-${group.key}-${item.game.id}`, item, showPoints: group.points === null, first: at === 0, last: at === group.items.length - 1 })),
+  ]);
 }
+
+interface RowHandlers {
+  choose: (item: RankingItem, choice: VoteChoice) => void;
+  seeVotes: (item: RankingItem, choice: VoteChoice) => void;
+  addToMyGames: (item: RankingItem) => void;
+}
+
+const rankingKey = (entry: RankingEntry) => entry.key;
+const rankingType = (entry: RankingEntry) => entry.type;
 
 function RankingSkeleton({ shown }: { shown: boolean }) {
   return (
@@ -184,7 +206,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const rankingQuery = useRanking(month, historical, !noCycleYet);
   const rankingLoading = !noCycleYet && !(rankingQuery.error && !rankingQuery.data) && (rankingQuery.data === undefined || privacyQuery.isLoading);
   const rankingHolding = useDelayedFlag(rankingLoading);
-  const ranking = rankingQuery.data ?? [];
+  const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
   const me = { ...(profile ?? { id: userId ?? '', name: 'Você', avatar_url: null }), reason: null, reasonText: null };
   const actions = useVoteActions({ month, hidden: secretHidden, me });
   const ledger = useVoteLedger(actions.ballot);
@@ -323,7 +345,50 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     </Text>
   );
 
-  let body;
+  const handlers = useRef<RowHandlers | null>(null);
+  useLayoutEffect(() => {
+    handlers.current = {
+      choose,
+      seeVotes: (item, choice) => {
+        if (!secretHidden) setParticipants({ game: item.game, profiles: item.choiceProfiles, choice });
+      },
+      addToMyGames: (item) => void actions.addToMyGames(item),
+    };
+  });
+  const onChoose = useCallback((item: RankingItem, choice: VoteChoice) => handlers.current?.choose(item, choice), []);
+  const onSeeVotes = useCallback((item: RankingItem, choice: VoteChoice) => handlers.current?.seeVotes(item, choice), []);
+  const onAddToMyGames = useCallback((item: RankingItem) => handlers.current?.addToMyGames(item), []);
+  const look = useCardRowLook();
+  const { color, radius, edge } = look;
+  const entries = useMemo(() => rankingEntries(visibleGroups, shownView), [visibleGroups, shownView]);
+  const renderEntry = useCallback(
+    ({ item: entry }: { item: RankingEntry }) =>
+      entry.type === 'group' ? (
+        <View className="min-w-0" style={{ paddingTop: entry.first ? 0 : 24, opacity: stale ? 0.5 : 1 }}>
+          <GroupHeader group={entry.group} />
+        </View>
+      ) : (
+        <View style={{ opacity: stale ? 0.5 : 1 }} pointerEvents={stale ? 'none' : 'auto'}>
+          <CardRow look={{ color, radius, edge }} first={entry.first} last={entry.last} separator="full">
+            <RankingRow
+              item={entry.item}
+              custom={!!customIds?.includes(entry.item.game.id)}
+              showPoints={entry.showPoints}
+              historical={historical}
+              secret={secretHidden}
+              locked={locked}
+              wouldPlayBlocked={wouldPlayBlocked}
+              onChoose={onChoose}
+              onSeeVotes={onSeeVotes}
+              onAddToMyGames={onAddToMyGames}
+            />
+          </CardRow>
+        </View>
+      ),
+    [color, radius, edge, stale, customIds, historical, secretHidden, locked, wouldPlayBlocked, onChoose, onSeeVotes, onAddToMyGames],
+  );
+
+  let body: ReactNode = null;
   if (noCycleYet) {
     body = (
       <EmptyState
@@ -350,39 +415,10 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     body = <EmptyState icon="check" title={votingProgressLabels.noneUnvoted} />;
   } else if (!groups.length) {
     body = <EmptyState icon="search" title="Nenhum jogo encontrado" message="Confira o nome ou limpe a busca." />;
-  } else {
-    body = (
-      <View className="gap-6" style={{ opacity: stale ? 0.5 : 1 }} pointerEvents={stale ? 'none' : 'auto'}>
-        {visibleGroups.map((group) => (
-          <View key={`${shownView}-${group.key}`} className="min-w-0">
-            <GroupHeader group={group} />
-            <Card>
-              {group.items.map((item, i) => (
-                <View key={item.game.id} className={i ? 'border-t-hairline border-separator' : ''}>
-                  <RankingRow
-                    item={item}
-                    custom={!!customIds?.includes(item.game.id)}
-                    showPoints={group.points === null}
-                    historical={historical}
-                    secret={secretHidden}
-                    locked={locked}
-                    wouldPlayBlocked={wouldPlayBlocked}
-                    onChoose={(choice) => choose(item, choice)}
-                    onSeeVotes={(choice) => !secretHidden && setParticipants({ game: item.game, profiles: item.choiceProfiles, choice })}
-                    onAddToMyGames={() => void actions.addToMyGames(item)}
-                  />
-                </View>
-              ))}
-            </Card>
-          </View>
-        ))}
-        {hiddenGames > 0 ? <Button variant="gray" block title={`Mostrar mais (${hiddenGames})`} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
-      </View>
-    );
   }
 
-  return (
-    <View className="gap-4">
+  const top = (
+    <>
       <View className="gap-1">
         <View className="min-h-11 flex-row items-center justify-between gap-3">
           <View className="min-w-0 flex-1">{header}</View>
@@ -440,8 +476,21 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
         </View>
       ) : null}
 
-      <View style={{ minHeight: 320 }}>{body}</View>
+    </>
+  );
 
+  return (
+    <>
+      <PageList
+        data={body ? [] : entries}
+        renderItem={renderEntry}
+        keyExtractor={rankingKey}
+        getItemType={rankingType}
+        gap={16}
+        header={top}
+        ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
+        footer={!body && hiddenGames > 0 ? <Button variant="gray" block title={`Mostrar mais (${hiddenGames})`} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
+      />
       <AddGameSheet open={adding && !locked} onClose={() => setAdding(false)} ranking={ranking} wouldPlayBlocked={wouldPlayBlocked} onChoose={chooseSearch} />
       <ParticipantsSheet target={participants} onClose={() => setParticipants(null)} />
       {isAdmin && !isDemo && !historical && !noCycleYet ? <VoteParticipationSheet open={participationOpen} onClose={() => setParticipationOpen(false)} /> : null}
@@ -452,6 +501,6 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
         onClose={() => setReasonTarget(null)}
         onConfirm={confirmReason}
       />
-    </View>
+    </>
   );
 }
