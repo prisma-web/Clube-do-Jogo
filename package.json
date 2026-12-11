@@ -62,7 +62,7 @@
     "test:migrations": "node --test tests/migrations/*.test.mjs",
     "test:sql": "bash tests/sql/run-throwaway.sh",
     "test:migrations:e2e": "bash tests/migrations/apply-migrations-e2e.sh",
-    "test:web": "playwright test -c playwright.web.config.ts && playwright test -c tests/web/notes-migration.config.ts"
+    "test:web": "playwright test -c playwright.web.config.ts && playwright test -c tests/web/notes-migration.config.ts && playwright test -c tests/web/instant-navigation.config.ts"
   },
   "overrides": {
     "postcss": "^8.5.20",

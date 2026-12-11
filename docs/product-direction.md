@@ -142,8 +142,10 @@ em gestos):
 
 1. **Stale-while-revalidate entre navegações.** Voltar a uma tela já vista mostra os dados em cache na
    hora e atualiza em silêncio. Trocar de aba nunca volta para o skeleton.
-2. **Skeleton só depois de 300 ms**; uma vez visível, fica pelo menos 400 ms. Respostas rápidas nunca
-   mostram skeleton.
+2. **O toque responde na hora.** Página, aba, filtro, sheet ou ação: o destino aparece no toque, com o
+   espaço do conteúdo reservado; sem dados, o skeleton com a forma da página só aparece depois de 400 ms e
+   fica pelo menos 500 ms. Respostas rápidas nunca mostram skeleton. Regra completa em
+   `docs/app-nativo.md` › Page entry › Respond at the tap.
 3. **O estado vazio só aparece com resposta confirmada.** "Carregando" e "vazio" são estados
    diferentes, e o vazio nunca aparece enquanto se carrega.
 4. **Espaço reservado:** capas com proporção fixa, listas com altura mínima, imagens com

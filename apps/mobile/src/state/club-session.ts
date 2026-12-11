@@ -74,3 +74,7 @@ export function scopedClubSession<T extends ScopedFields>(root: T, club: ClubMem
     isHistorical: selectedMonth !== cycles.activeMonth,
   };
 }
+
+export function isSwitchingClub(state: { switchingClubId: string | null; club: ClubMembership | null }, slug?: string): boolean {
+  return !slug && state.switchingClubId !== null && state.switchingClubId !== state.club?.id;
+}

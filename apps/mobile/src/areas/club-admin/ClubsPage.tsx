@@ -344,13 +344,9 @@ export function ClubsPage() {
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const params = useLocalSearchParams<{ entrar?: string }>();
   const [flow, setFlow] = useState<'join' | 'create' | null>(params.entrar === 'codigo' ? 'join' : null);
-  const open = async (club: ClubMembership) => {
-    try {
-      await selectClub(club.id);
-      go('/clube');
-    } catch (reason) {
-      toast({ message: errorText(reason, CLUB_OPEN_FAILED), tone: 'error' });
-    }
+  const open = (club: ClubMembership) => {
+    go('/clube');
+    selectClub(club.id).catch((reason: unknown) => toast({ message: errorText(reason, CLUB_OPEN_FAILED), tone: 'error' }));
   };
   const loading = !ready;
   const holding = useDelayedFlag(loading);

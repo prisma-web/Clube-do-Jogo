@@ -628,6 +628,9 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
    (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
    `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).
    Nunca pintar um valor padrão, um vazio ou um "Nenhum…" antes de saber: segure o espaço do layout final.
+   O toque nunca espera esses dados: a navegação, a aba ou o sheet mudam na hora e a espera acontece no
+   destino (regra "Respond at the tap" em `docs/app-nativo.md`; no site, o `loading.tsx` de cada rota
+   dinâmica é a própria página).
    Imagens já decodificadas aparecem no primeiro quadro; só as que chegam depois esmaecem
    (`lib/image-arrival.ts`, usado por `GameCover` e `Avatar`).
 4. **Espaço reservado:** capas com `aspect-ratio`, listas com altura mínima, imagens com dimensões;

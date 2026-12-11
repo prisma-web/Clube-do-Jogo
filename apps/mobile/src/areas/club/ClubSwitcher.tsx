@@ -43,10 +43,8 @@ export function ClubSwitcherSheet({ open, onClose, tab }: { open: boolean; onClo
   const pick = (target: ClubMembership) => {
     onClose();
     if (target.id === club?.id) return;
-    selectClub(target.id).then(
-      () => go(isClubTab(tab) && tab !== 'agora' ? `${CURRENT_CLUB_PATH}?aba=${tab}` : CURRENT_CLUB_PATH),
-      (error: unknown) => toast({ message: clubErrorMessage(error), tone: 'error' }),
-    );
+    go(isClubTab(tab) && tab !== 'agora' ? `${CURRENT_CLUB_PATH}?aba=${tab}` : CURRENT_CLUB_PATH);
+    selectClub(target.id).catch((error: unknown) => toast({ message: clubErrorMessage(error), tone: 'error' }));
   };
   const elsewhere = () => {
     onClose();
