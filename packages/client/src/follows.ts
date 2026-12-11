@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tans
 import { fetchFollowGraph, saveFollow, type FollowGraph, type PublicProfile } from '@clube-do-jogo/data';
 import { diaryErrorMessage, followResultLabel, followState, type FollowState, type ProfileStats } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { patchQuery } from './query-cache';
 import { account, useClientSession } from './session';
 
 const EMPTY_GRAPH: FollowGraph = { following: [], followers: [], requested: [] };
@@ -43,20 +44,18 @@ export function useFollowActions() {
       if (!me || person.id === me) return false;
       const { id, locked } = person;
       const apply = (next: FollowState): FollowState => {
-        const graph = queryClient.getQueryData<FollowGraph>(graphKey) ?? EMPTY_GRAPH;
-        const before = followState({ following: graph.following.includes(id), requested: graph.requested.includes(id), locked });
+        const graph = queryClient.getQueryData<FollowGraph>(graphKey);
+        const before = graph ? followState({ following: graph.following.includes(id), requested: graph.requested.includes(id), locked }) : next;
         const place = (ids: string[], placed: boolean) => [...ids.filter((other) => other !== id), ...(placed ? [id] : [])];
         const following = next === 'following';
-        queryClient.setQueryData<FollowGraph>(graphKey, { ...graph, following: place(graph.following, following), requested: place(graph.requested, next === 'requested') });
+        patchQuery<FollowGraph>(queryClient, graphKey, (current) => ({ ...current, following: place(current.following, following), requested: place(current.requested, next === 'requested') }));
         const step = following ? 1 : -1;
         patchStats(queryClient, keys.stats(session, id), (stats) =>
           stats.is_following !== following ? { ...stats, is_following: following, followers: Math.max(0, stats.followers + step) } : stats,
         );
         if ((before === 'following') !== following)
           patchStats(queryClient, keys.stats(session, me), (stats) => ({ ...stats, following: Math.max(0, stats.following + step) }));
-        queryClient.setQueryData<PublicProfile | null>(keys.publicProfile(session, id), (card) =>
-          card?.profile_locked && !following ? { ...card, can_view: false } : card,
-        );
+        patchQuery<PublicProfile | null>(queryClient, keys.publicProfile(session, id), (card) => (card?.profile_locked && !following ? { ...card, can_view: false } : card));
         return before;
       };
       const closed = followState({ following: false, locked });

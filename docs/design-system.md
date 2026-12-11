@@ -206,7 +206,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `ToastProvider` / `useToast()` | `toast.show({ message, undo })` mostra "Desfazer"; ou `action: { label, onAction }`; `tone: "error"`; `busy` (operação em andamento, fecha com `dismiss(id)`). Fica acima do `AppProvider`: `showError`, `notify` e o "Salvando…" saem por ele. |
 | `EmptyState` | `icon`, `title`, `message`, `action`, `compact`. |
 | `Skeleton`, `ListSkeleton`, `DelayedSkeleton` | ver Anti-piscada. |
-| `QueryState` | renderiza loading / empty / error / pronto a partir de `useStaleQuery`. |
+| `QueryState` | renderiza loading / empty / error / pronto a partir de uma consulta do TanStack Query (`data`, `error`, `refetch`; `isEmpty` decide o vazio). |
 | `TitleMenu` | título com chevron que abre um seletor (`title`, `eyebrow`, `badge`, `large`). |
 | `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert (vermelho sólido, AA) · accent · neutral. |
 | `Avatar`, `AvatarStack` | `AvatarStack people max size`. |
@@ -537,8 +537,8 @@ Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela de
 
 - **Web:** `lib/scroll-restoration.ts`. Para mover a página use `scrollToPageTop`, `scrollToPageEnd`,
   `revealElement` ou `moveWithinPage`; nunca `window.scrollTo`, `window.scrollBy` ou `scrollIntoView` na tela.
-  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useStaleQuery` com
-  `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
+  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useInfiniteQuery`),
+  busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
   `useUrlDialog`. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em entradas alcançadas dentro do app.
 - **App:** a pilha e as abas do Expo Router guardam a posição. `Screen` já sobe ao tocar na aba ativa; lista
   própria de uma aba recebe a ref de `useTabScrollToTop`. Lista reaproveitada para outro conteúdo leva `key`.
@@ -613,10 +613,11 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 
 0. **Estado do clube em cache:** a lista de clubes (`club-provider`) e os ciclos de cada clube (`app-provider`)
    ficam em memória e em sessionStorage, por conta; voltar de outra seção ao clube renderiza na hora.
-1. **SWR entre navegações:** `useStaleQuery` guarda o cache no módulo (sobrevive à navegação); `persist`
-   guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
-2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
-   `QueryState` aplica o padrão; vazio nunca aparece carregando.
+1. **SWR entre navegações:** os hooks de `packages/client` usam o TanStack Query (o cache sobrevive à
+   navegação e vai para o sessionStorage por conta, conforme `PERSISTED_HEADS`); `placeholderData` mantém os
+   dados da chave anterior enquanto a nova carrega.
+2. **Estado explícito:** com dados, a tela os mostra (vazio via `isEmpty`, só após resposta); sem dados, erro
+   com "Tentar de novo" ou esqueleto. `QueryState` aplica o padrão; vazio nunca aparece carregando.
 3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 500 ms
    (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
    `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).

@@ -96,10 +96,10 @@ export function demoRanking(formula: RankingFormula = 'preference'): RankingItem
     const voters = index % 2 === 0 ? demoProfiles.slice(0, voterCount) : demoProfiles.slice(1, voterCount + 1);
     const wouldNotPlay = index % 3 === 1 ? demoProfiles.slice(-Math.min(2, 1 + index % 2)) : [];
     const wouldPlay = voters.filter(person => !wouldNotPlay.some(other => other.id === person.id));
-    const neutral = index % 4 === 2 && wouldPlay.length > 1 ? wouldPlay.slice(-1) : [];
+    const neutral = index % 4 === 2 ? demoProfiles.slice(-1).filter(person => !voters.some(other => other.id === person.id) && !wouldNotPlay.some(other => other.id === person.id)) : [];
     const completedBy = demoProfiles.slice(index % 3, index % 3 + (index % 2));
     const choiceProfiles = {
-      would_play: wouldPlay.filter(person => !neutral.includes(person)),
+      would_play: wouldPlay,
       neutral,
       would_not_play: wouldNotPlay.map((person, reasonIndex) => ({ ...person, reason: reasonIndex % 2 ? 'cannot_run' as const : 'other' as const, reasonText: reasonIndex % 2 ? null : 'Não é o tipo de jogo que estou querendo jogar neste mês.' })),
     };

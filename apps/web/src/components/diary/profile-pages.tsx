@@ -1,38 +1,30 @@
 "use client";
 
-import { useState } from "react";
 import { BookOpen, ListPlus, UserRound, UsersRound } from "lucide-react";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
-import { diaryErrorMessage } from "@/lib/diary";
-import { fetchDiaryPage, fetchFollowPeople, fetchPublicProfile, type FollowDirection, type FollowPeople, type PublicProfile, queryKeys } from "@clube-do-jogo/data";
+import { useClientSession, useFollowPeople, usePublicProfile } from "@clube-do-jogo/client";
+import type { FollowDirection, PublicProfile } from "@clube-do-jogo/data";
 import { hiddenPeopleNote, peopleEmptyTitle, profileLabels } from "@clube-do-jogo/domain";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FollowButton } from "./follow-button";
 import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { DiaryMonths } from "./parts";
-import { SharedView, useProfileAudience } from "./profile-audience";
+import { SharedView } from "./profile-audience";
 import { ReviewCards, useDiaryLogs } from "./profile-diary-sections";
-import { personal, useDiary } from "./scope";
+import { personal } from "./scope";
 
 function usePerson(profileId: string) {
-  const { supabase, isDemo } = useDiary();
-  return useStaleQuery<PublicProfile | null>(
-    queryKeys.diary.publicProfile(profileId),
-    () => fetchPublicProfile(supabase, profileId),
-    !isDemo,
-  );
+  return usePublicProfile(profileId);
 }
 
 function Header({ profileId, title, person }: { profileId: string; title: string; person: PublicProfile | null | undefined }) {
-  const { userId, isDemo } = useDiary();
+  const { userId, isDemo } = useClientSession();
   const back = profilePath(profileId, userId);
   return (
     <PageHeader
@@ -74,12 +66,9 @@ function PeopleSkeleton() {
 }
 
 export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profileId, direction }: { profileId: string; direction: FollowDirection }) {
-  const { supabase, userId, isDemo } = useDiary();
+  const { userId } = useClientSession();
   const person = usePerson(profileId);
-  const people = useStaleQuery<FollowPeople | null>(
-    queryKeys.diary.people(profileId, direction),
-    () => (isDemo ? Promise.resolve({ people: [], total: 0, hidden: 0 }) : fetchFollowPeople(supabase, profileId, direction)),
-  );
+  const people = useFollowPeople(profileId, direction);
   const self = profileId === userId;
   const name = person.data?.name || profileLabels.someone;
   return (
@@ -149,29 +138,9 @@ function shared<P extends { profileId: string }>(Screen: React.ComponentType<P>)
 }
 
 function LogsScreen({ profileId, title, reviews }: { profileId: string; title: string; reviews?: boolean }) {
-  const { supabase } = useDiary();
-  const audience = useProfileAudience();
-  const { show } = useToast();
   const person = usePerson(profileId);
   const diary = useDiaryLogs(profileId);
   const detail = useLogDetailUrl(diary.data?.entries);
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  async function loadMore() {
-    if (!diary.data || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const page = await fetchDiaryPage(supabase, profileId, { offset: diary.data.entries.length }, audience);
-      diary.setData((current) => {
-        const known = new Set((current?.entries || []).map((entry) => entry.id));
-        return { entries: [...(current?.entries || []), ...page.entries.filter((entry) => !known.has(entry.id))], hasMore: page.hasMore };
-      });
-    } catch (error) {
-      show({ message: diaryErrorMessage(error, profileLabels.olderFailed), tone: "error" });
-    } finally {
-      setLoadingMore(false);
-    }
-  }
 
   return (
     <Page width="md">
@@ -180,6 +149,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
         <QueryState
           query={diary}
           skeleton={<DiarySkeleton />}
+          isEmpty={(page) => page.entries.length === 0}
           empty={<EmptyState icon={<BookOpen />} title={profileLabels.nothingHere} message={profileLabels.sharedOnly} />}
         >
           {(page) => (
@@ -191,7 +161,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
               )}
               {page.hasMore && (
                 <div className="flex justify-center">
-                  <Button variant="gray" loading={loadingMore} onClick={() => void loadMore()}>
+                  <Button variant="gray" loading={diary.loadingMore} onClick={() => void diary.loadMore()}>
                     {profileLabels.olderEntries}
                   </Button>
                 </div>
@@ -228,6 +198,7 @@ export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId
               <ListCardSkeleton />
             </ListGrid>
           }
+          isEmpty={(all) => all.length === 0}
           empty={<EmptyState icon={<ListPlus />} title={profileLabels.noLists} message={profileLabels.sharedListsOnly} />}
         >
           {(all) => (

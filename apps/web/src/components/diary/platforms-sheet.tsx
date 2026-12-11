@@ -2,35 +2,22 @@
 
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useMyPlatforms, useReorderPlatforms, useTogglePlatform } from "@clube-do-jogo/client";
 import { SearchField } from "@/components/ui/search-field";
 import { ConsoleIcon } from "@/components/ui/console-icon";
 import { SectionHeader } from "@/components/ui/page";
 import { Sheet } from "@/components/ui/sheet";
 import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
-import { useToast } from "@/components/ui/toast";
-import { consoleLabels, moveLabel, orderUserPlatforms, withoutUserPlatform, withUserPlatform } from "@clube-do-jogo/domain";
+import { consoleLabels, moveLabel } from "@clube-do-jogo/domain";
 import { platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
-import { fetchUserPlatforms } from "@/lib/data";
-import { diaryErrorMessage } from "@/lib/diary";
 import type { UserPlatform } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { personal, useDiary } from "./scope";
-import { createLatestSave, queryKeys, saveUserPlatformOrder } from "@clube-do-jogo/data";
-
-const orderSaves = createLatestSave();
-
-export function useMyPlatforms() {
-  const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<UserPlatform[]>(queryKeys.diary.platforms, () => fetchUserPlatforms(supabase, userId!, isDemo), Boolean(userId), {
-    staleTime: 300_000,
-  });
-}
+import { personal } from "./scope";
 
 export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { supabase, userId, isDemo } = useDiary();
-  const { show } = useToast();
   const platforms = useMyPlatforms();
+  const togglePlatform = useTogglePlatform();
+  const reorder = useReorderPlatforms();
   const [filter, setFilter] = useState("");
   const owned = useMemo(() => new Set((platforms.data || []).map((item) => item.igdb_platform_id)), [platforms.data]);
   const visible = useMemo(() => {
@@ -40,32 +27,7 @@ export const PlatformsSheet = personal(function PlatformsSheet({ open, onOpenCha
     );
   }, [filter]);
 
-  async function toggle(item: (typeof platformCatalog)[number]) {
-    const has = owned.has(item.id);
-    const row: UserPlatform = { igdb_platform_id: item.id, name: item.name, abbreviation: item.abbreviation };
-    const apply = (add: boolean) =>
-      platforms.setData((current) => (add ? withUserPlatform(current || [], row) : withoutUserPlatform(current || [], item.id)));
-    apply(!has);
-    if (isDemo) return;
-    const { error } = has
-      ? await supabase.from("user_platforms").delete().eq("user_id", userId!).eq("igdb_platform_id", item.id)
-      : await supabase
-          .from("user_platforms")
-          .upsert({ user_id: userId!, igdb_platform_id: item.id, name: item.name, abbreviation: item.abbreviation, logo_url: null }, { onConflict: "user_id,igdb_platform_id" });
-    if (error) {
-      apply(has);
-      show({ message: diaryErrorMessage(error, "Não foi possível salvar o console."), tone: "error" });
-    }
-  }
-
-  async function reorder(order: number[]) {
-    platforms.setData((current) => orderUserPlatforms(current || [], order));
-    if (isDemo) return;
-    const outcome = await orderSaves(userId!, () => saveUserPlatformOrder(supabase, userId!, order));
-    if (outcome.status !== "failed") return;
-    void platforms.refresh();
-    show({ message: diaryErrorMessage(outcome.error, consoleLabels.reorderFailed), tone: "error" });
-  }
+  const toggle = (item: (typeof platformCatalog)[number]) => togglePlatform(item, owned.has(item.id));
 
   const mine = platforms.data || [];
   const ordering = !filter.trim() && mine.length > 1;

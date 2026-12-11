@@ -10,7 +10,6 @@ import {
   type GameList,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
 import { Notice, TextArea } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
@@ -20,26 +19,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { diaryErrorMessage } from "@/lib/diary";
-import { fetchDiaryVisibility, fetchLists, type DiaryGame, type ListSummary, queryKeys } from "@clube-do-jogo/data";
+import { useDiaryVisibility, useListActions, useListsOf } from "@clube-do-jogo/client";
+import type { DiaryGame, ListSummary } from "@clube-do-jogo/data";
 import { countGames, listPath } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { cn } from "@/lib/utils";
 import { VisibilityField, VisibilityTag } from "./parts";
-import { useAudienceKey, useProfileAudience } from "./profile-audience";
-import { personal, useDiary } from "./scope";
-import { useDiaryActions } from "./use-diary-actions";
+import { useProfileAudience } from "./profile-audience";
+import { personal } from "./scope";
 import { revealElement } from "@/lib/scroll-restoration";
 
 export function useLists(ownerId: string | null) {
-  const { supabase, isDemo } = useDiary();
-  const audience = useProfileAudience();
-  const key = useAudienceKey();
-  return useStaleQuery<ListSummary[]>(
-    key(queryKeys.diary.lists(ownerId || "")),
-    () => (isDemo ? Promise.resolve([]) : fetchLists(supabase, ownerId!, audience)),
-    Boolean(ownerId),
-    { isEmpty: (lists) => lists.length === 0 },
-  );
+  return useListsOf(ownerId, useProfileAudience());
 }
 
 export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]; className?: string }) {
@@ -118,14 +109,8 @@ function ListForm({
   onBusy: (busy: boolean) => void;
   onDone: (list: GameList) => void;
 }) {
-  const { supabase, userId, isDemo } = useDiary();
-  const actions = useDiaryActions();
-  const preferred = useStaleQuery<DiaryVisibility>(
-    queryKeys.diary.visibility,
-    () => (isDemo ? Promise.resolve("public") : fetchDiaryVisibility(supabase, userId!)),
-    Boolean(userId) && !list,
-    { staleTime: 300_000, persist: true },
-  );
+  const actions = useListActions();
+  const preferred = useDiaryVisibility(!list);
   const [title, setTitle] = useState(list?.title || "");
   const [description, setDescription] = useState(list?.description || "");
   const [ranked, setRanked] = useState(list?.ranked ?? false);

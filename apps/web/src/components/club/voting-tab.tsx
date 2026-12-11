@@ -8,12 +8,10 @@ import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useGameSearch } from "@/hooks/use-game-search";
-import { fetchRankingData } from "@/lib/data";
 import { motionTokens } from "@/lib/motion";
 import { ACTIVE_RANKING_FORMULA, voteChoices } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import {
   allVoted,
   pendingVotesMessage,
@@ -24,8 +22,6 @@ import {
   secretVotingLabels,
   takeRankingGroups,
   justFinishedVoting,
-  optimisticRanking,
-  revertVote,
   unvotedGroups,
   type BallotProgress,
   votesHidden,
@@ -34,7 +30,6 @@ import {
   votingProgressLabels,
   votingTabLabels,
   type RankingGroup,
-  type VoteSideEffect,
   type RankingView,
   wouldPlayUsed,
 } from "@clube-do-jogo/domain";
@@ -42,9 +37,8 @@ import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
-import { fetchedForBallot, trackVote, useSettledVotes, voteBallot } from "@/lib/vote-ledger";
-import { sendVoteSideEffects } from "@/lib/vote-effects";
-import { DataClient, queryKeys, readCustomGameIds, type VoteEffectsContext, type VoteWrite } from "@clube-do-jogo/data";
+import { useRanking, useVoteActions } from "@clube-do-jogo/client";
+import { readCustomGameIds } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
@@ -68,7 +62,6 @@ import { SearchField } from "@/components/ui/search-field";
 import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
 
 const PAGE_SIZE = 20;
@@ -242,7 +235,6 @@ function RankingRow({
 export function VotingTab() {
   const { clubId, club } = useClub();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const data = useMemo(() => new DataClient({ supabase, clubId }), [clubId, supabase]);
   const {
     user,
     profile,
@@ -258,14 +250,12 @@ export function VotingTab() {
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
-  const ballot = voteBallot(clubId, user?.id, voteMonth);
   const listParams = useUrlParams();
   const limit = Math.max(PAGE_SIZE, Number(listParams.get("mostrar")) || PAGE_SIZE);
   const rankingSearch = listParams.get("busca") ?? "";
   const onlyUnvoted = listParams.get("pendentes") === "1";
   const setListParams = (patch: Record<string, string | null>) => replaceUrlParams({ mostrar: null, ...patch });
   const toast = useToast();
-  const optimistic = useQuietOptimistic();
   const [rankingView, setRankingView] = usePersistentState<RankingView>(
     "ranking:view",
     "ranking",
@@ -307,16 +297,13 @@ export function VotingTab() {
   const { privacy } = votePrivacy;
   const secretHidden = votesHidden(privacy);
   const locked = !isHistorical && votesLocked(privacy);
-  const rankingQuery = useStaleQuery(
-    queryKeys.ranking(selectedMonth, isHistorical, user?.id),
-    () => {
-      const load = () => fetchRankingData(supabase, selectedMonth, user!.id, isDemo, isHistorical, clubId);
-      return isHistorical ? load() : fetchedForBallot(ballot, load);
-    },
-    Boolean(user) && !noCycleYet,
-    { revision: `${clubRevision}:${privacy.state}`, keepPrevious: true },
-  );
-  useSettledVotes(ballot, isHistorical ? null : rankingQuery.data);
+  const rankingQuery = useRanking(selectedMonth, isHistorical, Boolean(user) && !noCycleYet);
+  const voter: VoteParticipant = {
+    ...(profile || { id: user?.id ?? "", name: "Você", avatar_url: null }),
+    reason: null,
+    reasonText: null,
+  };
+  const actions = useVoteActions({ month: selectedMonth, hidden: secretHidden, me: voter });
   const ranking = useMemo(() => rankingQuery.data || [], [rankingQuery.data]);
   const usedVotes = wouldPlayUsed(ranking);
   const wouldPlayBlocked =
@@ -340,21 +327,6 @@ export function VotingTab() {
   }, [groups]);
   const hiddenGames = groups.slice(visibleGroups.length).reduce((total, group) => total + group.items.length, 0);
 
-  function me(reason?: VoteReason | null, reasonText?: string | null): VoteParticipant {
-    return {
-      ...(profile || { id: user!.id, name: "Você", avatar_url: null }),
-      reason: reason ?? null,
-      reasonText: reasonText ?? null,
-    };
-  }
-
-  async function saveVote(write: Omit<VoteWrite, "userId" | "voteMonth">, context: VoteEffectsContext) {
-    const result = await trackVote(ballot, write.gameId, write.choice, () =>
-      data.castVote({ ...write, userId: user!.id, voteMonth }, context),
-    );
-    return result;
-  }
-
   async function setPreference(
     item: RankingItem,
     choice: VoteChoice | null,
@@ -362,65 +334,7 @@ export function VotingTab() {
     reasonText?: string | null,
   ) {
     if (isHistorical || locked) return;
-    const previous = ranking;
-    const previousRow = ranking.find((row) => row.game.id === item.game.id);
-    const applyChange = (current: RankingItem[] | undefined) =>
-      optimisticRanking(current || [], { gameId: item.game.id, choice }, me(reason, reasonText), ACTIVE_RANKING_FORMULA, {
-        keepEmpty: secretHidden,
-      });
-    const revertChange = (current: RankingItem[] | undefined) => revertVote(current || [], item.game.id, previousRow);
-    const next = applyChange(ranking);
-    const offerUndo = () => {
-      if (choice || !previousRow?.myChoice) return;
-      const restored = previousRow.myChoice;
-      toast.show({
-        message: votingTabLabels.voteRemoved(item.game.title),
-        undo: () => {
-          if (isDemo) {
-            rankingQuery.setData(revertChange);
-            return;
-          }
-          void optimistic(
-            () => rankingQuery.setData(revertChange),
-            () => rankingQuery.setData(applyChange),
-            () =>
-              trackVote(ballot, item.game.id, restored, () =>
-                data.undoVote({
-                  gameId: item.game.id,
-                  choice: restored,
-                  reason: previousRow.myReason,
-                  reasonText: previousRow.myReasonText,
-                  userId: user!.id,
-                  voteMonth,
-                }),
-              ),
-          );
-        },
-      });
-    };
-    if (isDemo) {
-      rankingQuery.setData(applyChange);
-      offerUndo();
-      return;
-    }
-    let effects: VoteSideEffect[] = [];
-    const saved = await optimistic(
-      () => rankingQuery.setData(applyChange),
-      () => rankingQuery.setData(revertChange),
-      async () => {
-        const result = await saveVote(
-          { gameId: item.game.id, choice, reason, reasonText },
-          { previousChoice: item.myChoice, ranking: { previous, next, hidden: secretHidden } },
-        );
-        effects = result.effects;
-        return result;
-      },
-    );
-    if (saved) {
-      if (secretHidden) void rankingQuery.refresh();
-      offerUndo();
-      sendVoteSideEffects(effects);
-    }
+    await actions.setPreference(item, choice, reason ?? null, reasonText ?? null);
   }
 
   async function chooseSearchGame(
@@ -435,33 +349,7 @@ export function VotingTab() {
       await setPreference(existing, choice, reason, reasonText);
       return;
     }
-    const vote = { gameId: game.id, choice, game, addedAt: new Date().toISOString() };
-    const addItem = (current: RankingItem[] | undefined) =>
-      optimisticRanking(current || [], vote, me(reason, reasonText), ACTIVE_RANKING_FORMULA, { keepEmpty: secretHidden });
-    const removeItem = (current: RankingItem[] | undefined) => revertVote(current || [], game.id, undefined);
-    const next = addItem(ranking);
-    if (isDemo) {
-      rankingQuery.setData(addItem);
-      toast.show({ message: votingTabLabels.gameAdded(game.title) });
-      return;
-    }
-    let effects: VoteSideEffect[] = [];
-    const saved = await optimistic(
-      () => rankingQuery.setData(addItem),
-      () => rankingQuery.setData(removeItem),
-      async () => {
-        const result = await saveVote(
-          { gameId: game.id, choice, reason, reasonText },
-          { previousChoice: null, ranking: { previous: ranking, next, hidden: secretHidden } },
-        );
-        effects = result.effects;
-        return result;
-      },
-    );
-    if (saved) {
-      toast.show({ message: votingTabLabels.gameAdded(game.title) });
-      sendVoteSideEffects(effects);
-    }
+    await actions.addGame(game, choice, reason ?? null, reasonText ?? null);
   }
 
   function choose(item: RankingItem, choice: VoteChoice) {
@@ -491,37 +379,11 @@ export function VotingTab() {
 
   async function addToMyGames(item: RankingItem) {
     if (item.inBacklog || isHistorical) return;
-    const setInBacklog =
-      (inBacklog: boolean) => (current: RankingItem[] | undefined) =>
-        (current || []).map((row) =>
-          row.game.id === item.game.id ? { ...row, inBacklog } : row,
-        );
-    const undo = () => {
-      if (isDemo) {
-        rankingQuery.setData(setInBacklog(false));
-        return;
-      }
-      void optimistic(
-        () => rankingQuery.setData(setInBacklog(false)),
-        () => rankingQuery.setData(setInBacklog(true)),
-        () => supabase.from("backlogs").delete().eq("user_id", user!.id).eq("game_id", item.game.id),
-      );
-    };
-    const saved = isDemo
-      ? (rankingQuery.setData(setInBacklog(true)), true)
-      : await optimistic(
-          () => rankingQuery.setData(setInBacklog(true)),
-          () => rankingQuery.setData(setInBacklog(false)),
-          () =>
-            supabase
-              .from("backlogs")
-              .upsert({ user_id: user!.id, game_id: item.game.id }, { onConflict: "user_id,game_id" }),
-        );
-    if (saved) toast.show({ message: votingTabLabels.addedToMyGames, undo });
+    await actions.addToMyGames(item);
   }
 
-  const loading = !noCycleYet && (votePrivacy.loading || (rankingQuery.data === undefined && rankingQuery.status === "loading"));
-  const stale = rankingQuery.isPlaceholder;
+  const loading = !noCycleYet && (votePrivacy.loading || (rankingQuery.data === undefined && !rankingQuery.error));
+  const stale = rankingQuery.isPlaceholderData;
   useEffect(() => {
     if (stale) {
       enableListAnimation(false);
@@ -663,12 +525,12 @@ export function VotingTab() {
             }
             action={isAdmin && club && <ButtonLink href={`/c/${club.slug}/jogos`}>Abrir catálogo</ButtonLink>}
           />
-        ) : rankingQuery.status === "error" ? (
+        ) : rankingQuery.error && !rankingQuery.data ? (
           <EmptyState
             icon={<Trophy />}
             title="Não foi possível carregar o ranking"
             action={
-              <Button variant="tinted" onClick={() => void rankingQuery.refresh()}>
+              <Button variant="tinted" onClick={() => void rankingQuery.refetch()}>
                 Tentar novamente
               </Button>
             }
@@ -830,7 +692,6 @@ export function VotingTab() {
         <VoteParticipationSheet
           open={participation.open}
           onOpenChange={(open) => (open ? participation.show() : participation.close())}
-          voteMonth={voteMonth}
         />
       )}
 

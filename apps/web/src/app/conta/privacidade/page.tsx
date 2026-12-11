@@ -3,15 +3,13 @@
 import { DIARY_VISIBILITY_LABELS, followRequestLabels, libraryVisibilityLabels, privacyLabels, type DiaryVisibility } from "@clube-do-jogo/domain";
 import type { AccountPreferencesChange, LibraryVisibility } from "@clube-do-jogo/data";
 import { BlockedPeople } from "@/components/account-data-controls";
-import { useDiary } from "@/components/diary/scope";
-import { useFollowRequests } from "@/components/notifications/follow-requests";
+import { keys, useClientSession, useFollowRequests, writeQuery } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { RowSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { invalidateStaleQueries, setQueryData } from "@/hooks/use-stale-query";
 import { PreferencesFailed, useAccountPreferences } from "../preferences";
-import { queryKeys, queryInvalidations } from "@clube-do-jogo/data";
 
 function optionsOf<T extends string>(labels: Readonly<Record<T, string>>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
@@ -22,17 +20,18 @@ const LIBRARY = optionsOf<LibraryVisibility>(libraryVisibilityLabels);
 
 export default function PrivacySettings() {
   const { preferences, locked, loading, loadFailed, retry, update } = useAccountPreferences();
-  const { cacheKey, userId } = useDiary();
+  const session = useClientSession();
+  const queryClient = useQueryClient();
   const requests = useFollowRequests();
   const waiting = requests.data?.length ?? 0;
   const hidden = loading ? "invisible" : undefined;
 
   async function change(next: AccountPreferencesChange) {
     if (!(await update(next))) return;
-    if (next.diary_visibility) setQueryData(cacheKey(queryKeys.diary.visibility), next.diary_visibility);
+    if (next.diary_visibility) writeQuery<DiaryVisibility>(queryClient, keys.visibility(session), next.diary_visibility);
     if (next.profile_locked !== undefined) {
-      queryInvalidations.afterPrivacyChanged(userId ?? "").forEach(invalidateStaleQueries);
-      void requests.refresh();
+      for (const queryKey of [keys.publicProfile(session, session.userId ?? ""), keys.follows(session)]) void queryClient.invalidateQueries({ queryKey });
+      void requests.refetch();
     }
   }
 

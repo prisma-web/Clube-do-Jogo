@@ -1,21 +1,13 @@
 "use client";
 
 import { ChevronRight, Zap } from "lucide-react";
-import { pendingVotesCall, pendingVotesMessage, quickVotingHref, votingProgressLabels, type PendingClubVotes } from "@clube-do-jogo/domain";
+import { usePendingVotes } from "@clube-do-jogo/client";
+import { pendingVotesCall, pendingVotesMessage, quickVotingHref, votingProgressLabels } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
-import { queryKeys } from "@clube-do-jogo/data";
 
 export function PendingVotesCard() {
-  const { user, isDemo, dataClient } = useApp();
-  const query = useStaleQuery<PendingClubVotes[]>(
-    queryKeys.pendingVotes(user?.id),
-    () => dataClient.readPendingVotes(isDemo),
-    Boolean(user),
-    { persist: true, staleTime: 60_000 },
-  );
+  const query = usePendingVotes();
   const clubs = query.data ?? [];
   if (!clubs.length) return null;
   return (

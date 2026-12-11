@@ -23,6 +23,7 @@ import {
   type ThreadState,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { writeQuery } from './query-cache';
 import { useClientSession } from './session';
 
 export interface ThreadAuthor {
@@ -52,7 +53,7 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
   });
 
   const read = () => queryClient.getQueryData<ThreadState>(key);
-  const write = (update: (state: ThreadState) => ThreadState) => queryClient.setQueryData<ThreadState>(key, (current) => update(current ?? emptyThread()));
+  const write = (update: (state: ThreadState) => ThreadState) => writeQuery<ThreadState>(queryClient, key, (current) => update(current ?? emptyThread()));
   const mutate = (update: (state: ThreadState) => ThreadState) => {
     version.current += 1;
     write(update);

@@ -17,7 +17,8 @@ import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
-import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
+import { useGameMarks } from "@clube-do-jogo/client";
+import { useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
 
 export interface GameEntry {
   game: DiaryGame;

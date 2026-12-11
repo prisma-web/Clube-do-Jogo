@@ -1,10 +1,10 @@
 "use client";
 
+import { useGotyEdition } from "@clube-do-jogo/client";
 import { GOTY_2026_DEFAULT_EVENT, GOTY_PATH, gotyCopy } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { GotyClubCard } from "@/components/goty/goty-club-card";
-import { useGotyEdition } from "@/components/goty/use-goty";
 import { buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -27,7 +27,7 @@ export function GotyCard() {
   const edition = useGotyEdition();
   if (user)
     return (
-      <div className="max-w-xl">{edition.data || edition.status === "error" ? <GotyClubCard /> : <GotyCardSkeleton />}</div>
+      <div className="max-w-xl">{edition.data || edition.error ? <GotyClubCard /> : <GotyCardSkeleton />}</div>
     );
   return (
     <Link href={GOTY_PATH} className="card flex max-w-xl items-center gap-4 p-4 transition-colors hover:bg-fill-4">

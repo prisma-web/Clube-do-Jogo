@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Check, UserRound } from "lucide-react";
-import { apiFetch } from "@/lib/api-client";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useGameMugshots } from "@clube-do-jogo/client";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import type { AvatarCrop, GameMugshot as Mugshot } from "@/lib/types";
 import { useApp } from "./app-provider";
@@ -13,7 +12,6 @@ import { AvatarCropEditor } from "./avatar-crop-editor";
 import { normalizeAvatarCrop } from "./ui/avatar";
 import { SectionHeader } from "./ui/page";
 import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
-import { queryKeys } from "@clube-do-jogo/data";
 
 export function GameMugshots({
   gameId,
@@ -29,18 +27,9 @@ export function GameMugshots({
   const gallery = useUrlDialog("gallery", {
     source: `game-mugshots-${gameId}`,
   });
-  const query = useStaleQuery<{ mugshots: Mugshot[] }>(
-    queryKeys.gameMugshots(gameId),
-    async () => {
-      const response = await apiFetch(`/api/games/${gameId}/mugshots`);
-      if (!response.ok)
-        throw new Error("Não foi possível buscar os personagens.");
-      return response.json();
-    },
-    !isDemo,
-    { staleTime: 300_000 },
-  );
-  const mugshots = query.data?.mugshots || [];
+  const query = useGameMugshots(gameId, !isDemo);
+  const mugshots = query.data ?? [];
+  const loading = query.data === undefined && !query.error;
   const images = mugshots.map((mugshot) => mugshot.image_url);
   const requestedIndex = Number(gallery.getParam("image") || 0);
   const activeIndex =
@@ -80,16 +69,16 @@ export function GameMugshots({
     }
   }
 
-  if (isDemo || (query.status !== "loading" && !mugshots.length)) return null;
+  if (isDemo || (!loading && !mugshots.length)) return null;
 
   return (
     <section>
-      <div className={query.status === "loading" ? "invisible" : undefined}>
+      <div className={loading ? "invisible" : undefined}>
         <SectionHeader title="Personagens" />
         {canChoose && <p className="text-footnote text-label-2">{imageAvatarLabels.portraitHint}</p>}
       </div>
       <DelayedSkeleton
-        loading={query.status === "loading"}
+        loading={loading}
         fallback={
           <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {Array.from({ length: 6 }, (_, index) => (

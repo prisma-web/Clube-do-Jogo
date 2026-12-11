@@ -1,39 +1,21 @@
 "use client";
 
-import { fetchFollowGraph, type FollowGraph, queryKeys } from "@clube-do-jogo/data";
-import { followActionLabel, followLabels, followState, isFollowActive, type FollowState } from "@clube-do-jogo/domain";
+import { useClientSession, useFollowActions, useFollowGraph, useFollowState } from "@clube-do-jogo/client";
+import { followActionLabel, followLabels, isFollowActive, type FollowState } from "@clube-do-jogo/domain";
 import { Check, Clock, Lock, Plus } from "lucide-react";
 import Link from "@/components/app-link";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { overMediaPill } from "@/components/game-hero";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useSignInHref } from "@/components/public-chrome";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { personal, useDiary } from "./scope";
-import { useDiaryActions } from "./use-diary-actions";
+import { personal } from "./scope";
 
 export const followPill = cn(overMediaPill, "hit h-9 w-[5.75rem] justify-center px-0 text-subhead");
 
-export function useFollowGraph() {
-  const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<FollowGraph>(
-    queryKeys.diary.follows,
-    () => (isDemo ? Promise.resolve({ following: [], followers: [], requested: [] }) : fetchFollowGraph(supabase, userId!)),
-    Boolean(userId),
-    { staleTime: 60_000 },
-  );
-}
-
-function useFollowState(userId: string, locked: boolean | undefined) {
-  const graph = useFollowGraph();
-  if (!graph.data) return null;
-  return followState({ following: graph.data.following.includes(userId), requested: graph.data.requested.includes(userId), locked });
-}
-
 export const FollowPill = personal(function FollowPill({ userId, name, locked }: { userId: string; name: string; locked?: boolean }) {
-  const { userId: me } = useDiary();
-  const actions = useDiaryActions();
+  const { userId: me } = useClientSession();
+  const actions = useFollowActions();
   const state = useFollowState(userId, locked);
   const signIn = useSignInHref();
   if (!me)
@@ -72,8 +54,8 @@ export const FollowButton = personal(function FollowButton({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const { userId: me } = useDiary();
-  const actions = useDiaryActions();
+  const { userId: me } = useClientSession();
+  const actions = useFollowActions();
   const graph = useFollowGraph();
   const state = useFollowState(userId, locked);
   const signIn = useSignInHref();

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_ACCOUNT_PREFERENCES,
   DEFAULT_SHOWCASE,
@@ -45,8 +45,12 @@ import {
   type ProfileWithGames,
   type ThemeId,
 } from '@clube-do-jogo/domain';
+import { demoDiary } from './demo-diary';
+import { useFavoriteGames } from './library';
+import { useLists } from './lists';
 import { keys } from './keys';
-import { account, reader, useClientSession, type ClientSession } from './session';
+import { patchQuery, writeQuery } from './query-cache';
+import { account, reader, scopeOf, useClientSession, type ClientSession } from './session';
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 const seen = (audience: ProfileAudience | null) => (audience ? audienceCode(audience) : 'live');
@@ -58,6 +62,7 @@ export const profileKeys = {
   favorites: (s: Scope, id: string, audience: ProfileAudience | null) => [...keys.diary(s), 'favorites', id, seen(audience)] as const,
   showcase: (s: Scope, id: string) => [...keys.diary(s), 'showcase', id] as const,
   library: (s: Scope, id: string) => [...keys.diary(s), 'person-library', id] as const,
+  games: (s: Scope, id: string, audience: ProfileAudience | null) => [...keys.diary(s), 'person-library', id, audience ? audienceCode(audience) : s.userId ? 'in' : 'out'] as const,
   people: (s: Scope, id: string, direction: FollowDirection) => [...keys.followPeople(s), direction, id] as const,
   graph: (s: Scope) => keys.follows(s),
   blocked: (s: Scope, id: string) => [...keys.diary(s), 'blocked', id] as const,
@@ -66,14 +71,18 @@ export const profileKeys = {
 
 const live = (session: ClientSession) => session.ready && !session.isDemo;
 
-export function usePublicProfile(profileId: string) {
-  const session = useClientSession();
-  return useQuery<PublicProfile | null, Error>({
+export function publicProfileQuery(session: ClientSession, profileId: string) {
+  return queryOptions<PublicProfile | null, Error>({
     queryKey: profileKeys.card(session, profileId),
     enabled: live(session) && !!profileId,
     staleTime: 3_000,
     queryFn: () => fetchPublicProfile(reader(session), profileId),
   });
+}
+
+export function usePublicProfile(profileId: string, enabled = true) {
+  const options = publicProfileQuery(useClientSession(), profileId);
+  return useQuery({ ...options, enabled: enabled && options.enabled });
 }
 
 export function useProfileCard(profileId: string) {
@@ -94,7 +103,7 @@ export function useProfileDiary(profileId: string | null, audience: ProfileAudie
     getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((sum, page) => sum + page.entries.length, 0) : undefined),
     queryFn: ({ pageParam }) =>
       session.isDemo
-        ? Promise.resolve({ entries: [], hasMore: false })
+        ? Promise.resolve(profileId === session.userId && !audience ? demoDiary() : { entries: [], hasMore: false })
         : fetchDiaryPage(reader(session), profileId!, pageParam ? { offset: pageParam as number } : { limit: DIARY_PAGE_SIZE }, audience),
   });
   const data = useMemo<DiaryPage | undefined>(() => {
@@ -109,6 +118,7 @@ export function useProfileDiary(profileId: string | null, audience: ProfileAudie
     data,
     error: query.error,
     refetch: query.refetch,
+    isLoading: query.isLoading,
     loadingMore: query.isFetchingNextPage,
     async loadMore() {
       if (!query.hasNextPage || query.isFetchingNextPage) return;
@@ -136,6 +146,24 @@ export function useProfileFavorites(profileId: string | null, audience: ProfileA
   });
 }
 
+const ownView = (session: ClientSession, profileId: string | null, audience: ProfileAudience | null) => !!profileId && profileId === session.userId && !audience;
+
+export function useFavoritesOf(profileId: string | null, audience: ProfileAudience | null = null) {
+  const session = useClientSession();
+  const own = ownView(session, profileId, audience);
+  const mine = useFavoriteGames(own);
+  const theirs = useProfileFavorites(own ? null : profileId, audience);
+  return own ? mine : theirs;
+}
+
+export function useListsOf(ownerId: string | null, audience: ProfileAudience | null = null) {
+  const session = useClientSession();
+  const own = ownView(session, ownerId, audience);
+  const mine = useLists(own ? ownerId : null);
+  const theirs = useProfileLists(own ? null : ownerId, audience);
+  return own ? mine : theirs;
+}
+
 export function useProfileShowcase(profileId: string) {
   const session = useClientSession();
   return useQuery<ProfileShowcase, Error>({
@@ -152,6 +180,27 @@ export function usePersonLibrary(profileId: string, enabled: boolean) {
     enabled: session.ready && enabled && (!!session.userId || session.isDemo) && !!profileId,
     staleTime: 120_000,
     queryFn: () => session.dataClient.readLibrary({ profileId, userId: session.userId ?? '', isDemo: session.isDemo }),
+  });
+}
+
+const EMPTY_LIBRARY: Omit<ProfileWithGames, 'profile'> = { backlog: [], completed: [], favorites: [], library: [], platforms: [], votedGameIds: [], rankingGameIds: [] };
+
+export function useProfileWithGames(profileId: string, audience: ProfileAudience | null) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  return useQuery<ProfileWithGames, Error>({
+    queryKey: profileKeys.games(session, profileId, audience),
+    enabled: session.ready && !!profileId,
+    staleTime: 120_000,
+    queryFn: async () => {
+      if (session.isDemo) return session.dataClient.readLibrary({ profileId, userId: session.userId ?? '', isDemo: true });
+      const [card, library] = await Promise.all([
+        queryClient.fetchQuery(publicProfileQuery(session, profileId)),
+        session.userId && !audience ? session.dataClient.readLibrary({ profileId, userId: session.userId, isDemo: false }) : Promise.resolve(null),
+      ]);
+      const profile: Profile | null = card && { id: card.id, name: card.name, avatar_url: card.avatar_url, avatar_crop: card.avatar_crop, bio: card.bio, created_at: card.created_at };
+      return { ...(library ?? EMPTY_LIBRARY), profile };
+    },
   });
 }
 
@@ -195,10 +244,8 @@ export function useProfileModeration(profileId: string, name: string) {
           session.notify.show({ message: next ? profileLabels.blockFailed : profileLabels.unblockFailed, tone: 'error' });
           return false;
         }
-        queryClient.setQueryData(profileKeys.blocked(session, profileId), next);
-        void queryClient.invalidateQueries({ queryKey: keys.blocked(session) });
-        void queryClient.invalidateQueries({ queryKey: profileKeys.graph(session) });
-        void queryClient.invalidateQueries({ queryKey: ['discovery'] });
+        writeQuery(queryClient, profileKeys.blocked(session, profileId), next);
+        for (const queryKey of [keys.blocked(session), profileKeys.graph(session), ['discovery'], ['explore', ...scopeOf(session)]]) void queryClient.invalidateQueries({ queryKey });
         session.notify.show({ message: blockResultLabel(name, next) });
         return true;
       },
@@ -241,14 +288,14 @@ export function useOwnShowcaseActions() {
         session.notify.show({ message: diaryErrorMessage(error, profileLabels.genresFailed), tone: 'error' });
         return false;
       }
-      queryClient.setQueryData<ProfileShowcase>(profileKeys.showcase(session, me), (current) => ({ ...(current ?? DEFAULT_SHOWCASE), genres }));
+      writeQuery<ProfileShowcase>(queryClient, profileKeys.showcase(session, me), (current) => ({ ...(current ?? DEFAULT_SHOWCASE), genres }));
       session.notify.show({ message: profileLabels.genresSaved });
       return true;
     }
-    async function setTheme(theme: ThemeId | null, current: ThemeId | null): Promise<void> {
+    async function setTheme(theme: ThemeId | null, current: string | null): Promise<void> {
       if (!me || session.isDemo || theme === current) return;
       const key = profileKeys.card(session, me);
-      const show = (value: string | null) => queryClient.setQueryData<PublicProfile | null>(key, (card) => (card ? { ...card, profile_theme: value } : card));
+      const show = (value: string | null) => patchQuery<PublicProfile | null>(queryClient, key, (card) => (card ? { ...card, profile_theme: value } : card));
       show(theme);
       try {
         await saveProfileTheme(account(session), theme);
@@ -263,7 +310,7 @@ export function useOwnShowcaseActions() {
       if (!me) return;
       const key = profileKeys.showcase(session, me);
       const previous = coverOf(queryClient.getQueryData<ProfileShowcase>(key) ?? DEFAULT_SHOWCASE);
-      const show = (cover: ProfileCover) => queryClient.setQueryData<ProfileShowcase>(key, (current) => ({ ...(current ?? DEFAULT_SHOWCASE), ...coverOf(cover) }));
+      const show = (cover: ProfileCover) => writeQuery<ProfileShowcase>(queryClient, key, (current) => ({ ...(current ?? DEFAULT_SHOWCASE), ...coverOf(cover) }));
       if (client) await saveProfileShowcase(client, me, next);
       show(next);
       session.notify.show({
@@ -297,7 +344,7 @@ export function useSaveProfile() {
   return useMemo(
     () => async (patch: ProfilePatch): Promise<Profile> => {
       const saved = await session.dataClient.updateProfile({ userId: session.userId ?? '', isDemo: session.isDemo, patch });
-      queryClient.setQueryData<PublicProfile | null>(profileKeys.card(session, saved.id), (card) => (card ? { ...card, ...patch } : card));
+      patchQuery<PublicProfile | null>(queryClient, profileKeys.card(session, saved.id), (card) => (card ? { ...card, ...patch } : card));
       void queryClient.invalidateQueries({ queryKey: profileKeys.card(session, saved.id) });
       return saved;
     },

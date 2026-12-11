@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
 import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { useClientSession } from './session';
+import { useClientSession, type ClientSession } from './session';
+import { staleTimeOf } from './query-cache';
 import { voteLedger } from './votes';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (!!session.userId || session.isDemo);
@@ -18,15 +19,27 @@ export function useCycles() {
   });
 }
 
-export function useRanking(month: string, historical: boolean, enabled = true) {
-  const session = useClientSession();
-  const ballot = month && !historical ? voteBallot(session.dataClient.clubId, session.userId, shiftMonth(month, 1)) : null;
+const rankingBallot = (session: ClientSession, month: string, historical: boolean) =>
+  month && !historical ? voteBallot(session.dataClient.clubId, session.userId, shiftMonth(month, 1)) : null;
+
+export function rankingQuery(session: ClientSession, month: string, historical: boolean) {
+  const ballot = rankingBallot(session, month, historical);
   const read = () => session.dataClient.readRanking({ userId: session.userId ?? '', isDemo: session.isDemo, month, historical });
-  const query = useQuery<RankingItem[], Error>({
+  return queryOptions<RankingItem[], Error>({
     queryKey: keys.ranking(session, month, historical),
-    enabled: enabled && signedIn(session) && !!month,
+    enabled: signedIn(session) && !!month,
     queryFn: () => (ballot ? voteLedger.fetched(ballot, read) : read()),
-    placeholderData: previous => previous,
+  });
+}
+
+export function useRanking(month: string, historical: boolean, enabled = true, options: { keepPrevious?: boolean } = {}) {
+  const session = useClientSession();
+  const ranking = rankingQuery(session, month, historical);
+  const ballot = rankingBallot(session, month, historical);
+  const query = useQuery<RankingItem[], Error>({
+    ...ranking,
+    enabled: enabled && ranking.enabled === true,
+    placeholderData: options.keepPrevious === false ? undefined : previous => previous,
   });
   const { dataUpdatedAt } = query;
   useEffect(() => {
@@ -47,13 +60,14 @@ export function useVoteLimit() {
 
 const seenPrivacy = new Map<string, VotePrivacy['state']>();
 
-export function useVotePrivacy(enabled = true) {
+export function useVotePrivacy(enabled = true, options: { staleTime?: number } = {}) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const query = useQuery<VotePrivacy, Error>({
     queryKey: keys.votePrivacy(session),
     enabled: enabled && signedIn(session),
     queryFn: () => session.dataClient.readVotePrivacy(session.isDemo),
+    ...staleTimeOf(options),
   });
   const state = query.data?.state;
   useEffect(() => {
@@ -67,12 +81,13 @@ export function useVotePrivacy(enabled = true) {
   return query;
 }
 
-export function useVoteParticipation(enabled = true) {
+export function useVoteParticipation(enabled = true, options: { staleTime?: number } = {}) {
   const session = useClientSession();
   return useQuery<VoteParticipation, Error>({
     queryKey: keys.voteParticipation(session),
     enabled: enabled && signedIn(session),
     queryFn: () => session.dataClient.readVoteParticipation(session.isDemo),
+    ...staleTimeOf(options),
   });
 }
 
@@ -94,12 +109,21 @@ export function useMonthClosing(month: string, enabled = true) {
   });
 }
 
-export function useClubMembers(manager: boolean) {
-  const session = useClientSession();
-  return useQuery<ClubMember[], Error>({
+export function clubMembersQuery(session: ClientSession, manager: boolean) {
+  return queryOptions<ClubMember[], Error>({
     queryKey: keys.members(session, manager),
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
     queryFn: () => session.dataClient.readClubMembers({ userId: session.userId, isDemo: session.isDemo, manager }),
+  });
+}
+
+export function useClubMembers(manager: boolean, options: { enabled?: boolean; staleTime?: number } = {}) {
+  const session = useClientSession();
+  const members = clubMembersQuery(session, manager);
+  return useQuery<ClubMember[], Error>({
+    ...members,
+    enabled: options.enabled !== false && members.enabled === true,
+    ...staleTimeOf(options),
   });
 }
 

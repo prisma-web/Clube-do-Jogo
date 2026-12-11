@@ -3,7 +3,8 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { createLatestSave, createList, deleteList, deleteListItem, fetchListDetail, fetchListMemberships, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type LatestSaveOutcome, type ListDetail, type ListEntry, type ListInput, type ListMembership, type ListSummary } from '@clube-do-jogo/data';
 import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { account, useClientSession, type ClientSession } from './session';
+import { patchQuery, writeQuery } from './query-cache';
+import { account, scopeOf, useClientSession, type ClientSession } from './session';
 
 type Quiet = { quiet?: boolean };
 
@@ -43,10 +44,10 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
   const listsKey = keys.lists(session, me);
   const detailKey = (listId: string) => keys.list(session, listId);
 
-  const patchLists = (update: (lists: ListSummary[]) => ListSummary[]) => queryClient.setQueryData<ListSummary[]>(listsKey, (lists) => (lists ? update(lists) : lists));
+  const patchLists = (update: (lists: ListSummary[]) => ListSummary[]) => patchQuery<ListSummary[]>(queryClient, listsKey, update);
   const patchListItems = (listId: string, update: (items: ListEntry[]) => ListEntry[]) => {
     let next: ListEntry[] | null = null;
-    queryClient.setQueryData<ListDetail | null>(detailKey(listId), (detail) => {
+    patchQuery<ListDetail | null>(queryClient, detailKey(listId), (detail) => {
       if (!detail) return detail;
       next = update(detail.items);
       return { ...detail, items: next };
@@ -55,15 +56,16 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
     if (items) patchLists((lists) => lists.map((list) => (list.id === listId ? { ...list, ...listCoverSummary(items) } : list)));
   };
   const patchMembership = (gameId: string, listId: string, membership: ListMembership | null) =>
-    queryClient.setQueryData<ListMembership[]>(keys.listMemberships(session, gameId), (current) =>
-      current ? [...current.filter((item) => item.list_id !== listId), ...(membership ? [membership] : [])] : current);
+    patchQuery<ListMembership[]>(queryClient, keys.listMemberships(session, gameId), (current) => [...current.filter((item) => item.list_id !== listId), ...(membership ? [membership] : [])]);
   const nextPosition = (listId: string) => (queryClient.getQueryData<ListSummary[]>(listsKey)?.find((item) => item.id === listId)?.item_count ?? 0) + 1;
   const refetchList = (listId: string) => {
     void queryClient.invalidateQueries({ queryKey: detailKey(listId) });
     void queryClient.invalidateQueries({ queryKey: listsKey });
   };
   const refreshStats = () => {
-    if (!session.isDemo) void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
+    if (session.isDemo) return;
+    void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
+    void queryClient.invalidateQueries({ queryKey: ['club', ...scopeOf(session)], predicate: ({ queryKey }) => queryKey[4] === 'badges' });
   };
   const myCard = async (): Promise<PersonCard | null> =>
     session.isDemo ? { id: me, name: listLabels.you, avatar_url: null, avatar_crop: null } : fetchPersonCard(account(session), me).catch(() => null);
@@ -72,15 +74,16 @@ export function listActions(session: ClientSession, queryClient: QueryClient) {
     const now = new Date().toISOString();
     const list: GameList = session.isDemo ? { id: session.newId(), owner_id: me, ...input, created_at: now, updated_at: now } : await createList(account(session), input);
     const created: ListSummary = { ...list, item_count: 0, covers: [] };
-    queryClient.setQueryData<ListSummary[]>(listsKey, (lists) => [created, ...(lists ?? [])]);
-    queryClient.setQueryData<ListDetail | null>(detailKey(list.id), { list, owner: await myCard(), items: [] });
+    if (session.isDemo) writeQuery<ListSummary[]>(queryClient, listsKey, (lists) => [created, ...(lists ?? [])]);
+    else patchLists((lists) => [created, ...lists]);
+    writeQuery<ListDetail | null>(queryClient, detailKey(list.id), { list, owner: await myCard(), items: [] });
     refreshStats();
     return list;
   }
 
   async function editList(list: GameList, input: ListInput): Promise<void> {
     if (!session.isDemo) await updateList(account(session), list.id, input);
-    queryClient.setQueryData<ListDetail | null>(detailKey(list.id), (detail) => (detail ? { ...detail, list: { ...detail.list, ...input } } : detail));
+    patchQuery<ListDetail | null>(queryClient, detailKey(list.id), (detail) => (detail ? { ...detail, list: { ...detail.list, ...input } } : detail));
     patchLists((lists) => lists.map((item) => (item.id === list.id ? { ...item, ...input } : item)));
     show({ message: listLabels.updated });
   }

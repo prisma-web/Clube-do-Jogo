@@ -29,6 +29,7 @@ function setup() {
     sessionEpoch: 1,
     dataClient: createDataClient(),
     supabase: () => null,
+    clubSupabase: () => null,
     newId: () => 'new-id',
     notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined },
   };

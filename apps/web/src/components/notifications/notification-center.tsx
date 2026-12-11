@@ -1,32 +1,15 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
 import { Bell } from "lucide-react";
+import { useNotificationActions, useNotifications, useNotificationsLive } from "@clube-do-jogo/client";
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
-import {
-  adjustNotificationBadges,
-  clearNotificationBadges,
-  onNotificationsChanged,
-  refreshNotificationBadges,
-} from "@/hooks/use-notification-badges";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { errorText } from "@/lib/club-rpc";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { FollowRequests } from "./follow-requests";
 import { NotificationRow } from "./notification-row";
-import {
-  fetchNotifications,
-  markNotificationsRead,
-  markNotificationsUnread,
-  queryKeys,
-  type NotificationEntry,
-} from "@clube-do-jogo/data";
 import {
   groupNotificationsByDay,
   notificationCenterLabels,
@@ -58,67 +41,13 @@ function NotificationsSkeleton() {
 }
 
 export function NotificationCenter() {
-  const { accountId, clubs } = useClub();
-  const toast = useToast();
-  const supabase = useMemo(() => createClient(), []);
-  const query = useStaleQuery<NotificationEntry[]>(
-    queryKeys.notifications,
-    () => fetchNotifications(supabase),
-    Boolean(accountId),
-    {
-      staleTime: 0,
-      persist: true,
-      isEmpty: (items) => items.every((item) => item.kind === "follow_request"),
-    },
-  );
-  const { refresh, setData } = query;
-  useEffect(() => onNotificationsChanged(() => void refresh()), [refresh]);
+  const { clubs } = useClub();
+  const query = useNotifications();
+  useNotificationsLive();
+  const { markOpened, markAll } = useNotificationActions();
 
   const unread = (query.data || []).filter((notification) => !notification.read_at);
   const requests = (query.data || []).filter((notification) => notification.kind === "follow_request").length;
-
-  const markOpened = (notification: NotificationEntry) => {
-    if (notification.read_at) return;
-    const readAt = new Date().toISOString();
-    setData((current) =>
-      (current || []).map((item) => (item.id === notification.id ? { ...item, read_at: readAt } : item)),
-    );
-    adjustNotificationBadges([{ clubId: notification.club_id, delta: -1 }]);
-    void markNotificationsRead(supabase, [notification.id]).catch(() => refreshNotificationBadges());
-  };
-
-  const markAll = async () => {
-    const targets = unread;
-    if (!targets.length) return;
-    const ids = new Set(targets.map((notification) => notification.id));
-    const readAt = new Date().toISOString();
-    setData((current) => (current || []).map((item) => (ids.has(item.id) ? { ...item, read_at: readAt } : item)));
-    clearNotificationBadges();
-    const restore = () => {
-      setData((current) => (current || []).map((item) => (ids.has(item.id) ? { ...item, read_at: null } : item)));
-      adjustNotificationBadges(targets.map((notification) => ({ clubId: notification.club_id, delta: 1 })));
-    };
-    try {
-      await markNotificationsRead(supabase);
-      toast.show({
-        message: notificationCenterLabels.markedAll,
-        undo: async () => {
-          restore();
-          try {
-            await markNotificationsUnread(supabase, [...ids]);
-          } catch {
-            toast.show({ message: notificationCenterLabels.undoFailed, tone: "error" });
-          }
-          refreshNotificationBadges();
-          void refresh();
-        },
-      });
-    } catch (error) {
-      restore();
-      refreshNotificationBadges();
-      toast.show({ message: errorText(error, notificationCenterLabels.markAllFailed), tone: "error" });
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -131,11 +60,12 @@ export function NotificationCenter() {
         </Button>
       </div>
       <div className="min-h-[50svh] space-y-6">
-        <FollowRequests revision={requests} onAnswered={() => void refresh()} />
+        <FollowRequests />
         <QueryState
           query={query}
           skeleton={<NotificationsSkeleton />}
           errorTitle={notificationCenterLabels.errorTitle}
+          isEmpty={(items) => items.every((item) => item.kind === "follow_request")}
           empty={
             requests === 0 && (
               <EmptyState

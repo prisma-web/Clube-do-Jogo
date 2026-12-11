@@ -6,7 +6,6 @@ import { CalendarClock, Compass, Globe, IdCard, Pause, Play, SkipBack, SkipForwa
 import {
   getRetrospectiveAvailability,
   retrospectiveScopeLabels,
-  type RetrospectiveYearData,
   resolveRetrospectiveComparison,
   type RetrospectiveView,
   parseRetrospectiveView,
@@ -26,7 +25,6 @@ import { Segmented, TabBar } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabPanel } from '@/components/ui/tab-swipe';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
 import { replaceUrlParams, useUrlQuery } from '@/hooks/use-url-state';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
@@ -35,7 +33,7 @@ import { RetrospectiveMap } from './retrospective-map';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
 import { revealElement } from '@/lib/scroll-restoration';
-import { queryKeys } from '@clube-do-jogo/data';
+import { useRetrospectiveYear } from '@clube-do-jogo/client';
 
 const viewTabs: Array<{ view: RetrospectiveView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { view: 'club', label: retrospectiveScopeLabels.club, icon: Globe },
@@ -90,19 +88,14 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
 }
 
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
-  const { user, authLoading, isDemo, dataClient, notify } = useApp();
+  const { user, authLoading, notify } = useApp();
   const [scale] = useRatingScale();
   const router = useAppRouter();
   const [params, setParams] = useUrlQuery();
   const year = initialYear;
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
-  const query = useStaleQuery<RetrospectiveYearData>(
-    queryKeys.retrospective(year, userId, isDemo),
-    () => dataClient.retrospective.readYear({ userId, year, isDemo }),
-    availability.active && !authLoading && userId !== null,
-    { staleTime: 120_000 },
-  );
+  const query = useRetrospectiveYear(year, availability.active && !authLoading);
   const [onboardingSeen, markOnboardingSeen] = useStoredFlag(RETROSPECTIVE_ONBOARDING_SEEN_KEY, true);
   const [helpOpen, setHelpOpen] = useState(false);
   const data = query.data;
@@ -210,9 +203,9 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   if (!availability.active) {
     return <EmptyState icon={<CalendarClock />} title={retrospectiveCopy.closedTitle(availability.year)} message={retrospectiveCopy.closedMessage(availability)} />;
   }
-  if (authLoading || query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
+  if (authLoading || query.isLoading || (!data && !query.error)) return <LoadingState />;
   if (!data) {
-    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refresh()}>{retrospectiveCopy.tryAgain}</Button>} />;
+    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refetch()}>{retrospectiveCopy.tryAgain}</Button>} />;
   }
 
   const subtitle = retrospectiveSubtitle(view, personal);

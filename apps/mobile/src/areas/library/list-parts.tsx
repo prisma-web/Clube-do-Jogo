@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { keys, useClientSession, useListActions, useRegistroActions } from '@clube-do-jogo/client';
+import { useDiaryVisibility, useListActions } from '@clube-do-jogo/client';
 import { DIARY_VISIBILITY_HINTS, DIARY_VISIBILITY_LABELS, diaryErrorMessage, LIST_DESCRIPTION_MAX_LENGTH, LIST_TITLE_MAX_LENGTH, listLabels, type DiaryVisibility, type GameList } from '@clube-do-jogo/domain';
 import { Text } from '@/ui/base';
 import { Button } from '@/ui/button';
@@ -18,17 +17,6 @@ export function VisibilityField({ value, onChange, label = 'Quem pode ver' }: { 
       <Text className="mt-1.5 px-1 text-footnote text-label-2">{DIARY_VISIBILITY_HINTS[value]}</Text>
     </View>
   );
-}
-
-function usePreferredVisibility(enabled: boolean) {
-  const session = useClientSession();
-  const registros = useRegistroActions();
-  return useQuery<DiaryVisibility>({
-    queryKey: keys.visibility(session),
-    enabled: enabled && session.ready,
-    queryFn: () => registros.defaultVisibility(),
-    staleTime: 300_000,
-  });
 }
 
 function ListForm({ list, title, setTitle, description, setDescription, ranked, setRanked, visibility, setChoice, error }: ReturnType<typeof useListForm> & { list?: GameList | null }) {
@@ -51,7 +39,7 @@ function ListForm({ list, title, setTitle, description, setDescription, ranked, 
 
 function useListForm(list: GameList | null | undefined, onDone: (list: GameList) => void) {
   const actions = useListActions();
-  const preferred = usePreferredVisibility(!list);
+  const preferred = useDiaryVisibility(!list);
   const [title, setTitle] = useState(list?.title ?? '');
   const [description, setDescription] = useState(list?.description ?? '');
   const [ranked, setRanked] = useState(list?.ranked ?? false);

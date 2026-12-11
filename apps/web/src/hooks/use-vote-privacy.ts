@@ -1,26 +1,32 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { queryKeys, uniqueTopic } from "@clube-do-jogo/data";
-import { OPEN_VOTE_PRIVACY, privacyForMonth } from "@clube-do-jogo/domain";
+import { useCallback, useEffect, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { keys, useClientSession, useVotePrivacy as useSharedVotePrivacy, writeQuery } from "@clube-do-jogo/client";
+import { uniqueTopic } from "@clube-do-jogo/data";
+import { OPEN_VOTE_PRIVACY, privacyForMonth, type VotePrivacy } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { subscribeChannel } from "@/lib/realtime";
 import { createClient } from "@/lib/supabase/client";
 
 export function useVotePrivacy(voteMonth: string, enabled = true) {
-  const { dataClient, user, isDemo, clubRevision, activeCycle } = useApp();
+  const { isDemo } = useApp();
   const { clubId } = useClub();
-  const active = enabled && Boolean(user) && (isDemo || Boolean(clubId));
-  const query = useStaleQuery(
-    queryKeys.votePrivacy(user?.id),
-    () => dataClient.readVotePrivacy(isDemo),
-    active,
-    { revision: `${clubRevision}:${activeCycle?.id}`, staleTime: 0 },
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const active = enabled && (isDemo || Boolean(clubId));
+  const query = useSharedVotePrivacy(active, { staleTime: 0 });
+  const refresh = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: keys.votePrivacy(session) }),
+    [queryClient, session],
+  );
+  const setData = useCallback(
+    (next: VotePrivacy | ((current: VotePrivacy | undefined) => VotePrivacy)) =>
+      writeQuery<VotePrivacy>(queryClient, keys.votePrivacy(session), next),
+    [queryClient, session],
   );
   const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const { refresh } = query;
 
   useEffect(() => {
     if (!active || isDemo || !clubId) return;
@@ -33,11 +39,10 @@ export function useVotePrivacy(voteMonth: string, enabled = true) {
     );
   }, [active, clubId, isDemo, refresh, supabase]);
 
-  const privacy = privacyForMonth(query.data ?? OPEN_VOTE_PRIVACY, voteMonth);
   return {
-    privacy,
-    loading: active && query.status === "loading",
-    setData: query.setData,
+    privacy: privacyForMonth(query.data ?? OPEN_VOTE_PRIVACY, voteMonth),
+    loading: active && query.data === undefined && !query.error,
+    setData,
     refresh,
   };
 }

@@ -1,12 +1,9 @@
 "use client";
 import { RefreshCw } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { themes } from "@/lib/themes";
-import { useApp } from "./app-provider";
 import { Button, IconButton } from "./ui/button";
 import { SectionHeader } from "./ui/page";
-import { queryKeys, readClubPurchases } from "@clube-do-jogo/data";
+import { useClubPurchases } from "@clube-do-jogo/client";
 import { purchaseStatusLabels, purchaseStatusTones } from "@clube-do-jogo/domain";
 import { canResumePurchase, formatCents, purchaseTitle, type ClubPurchase } from "@clube-do-jogo/domain/club-admin";
 import { formatNumericDay } from "@clube-do-jogo/domain/when";
@@ -17,12 +14,7 @@ const tones: Record<string, string> = Object.fromEntries(
 );
 
 export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume: (order: Purchase) => void }) {
-  const { user } = useApp();
-  const query = useStaleQuery<Purchase[]>(
-    queryKeys.purchases(clubId),
-    () => readClubPurchases(createClient(), clubId, user!.id),
-    Boolean(user),
-  );
+  const query = useClubPurchases(clubId);
   const orders = query.data;
   return (
     <section>
@@ -33,10 +25,10 @@ export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume
             label="Atualizar compras"
             size="sm"
             variant="plain"
-            disabled={query.isRefreshing}
-            onClick={() => void query.refresh()}
+            disabled={query.isRefetching}
+            onClick={() => void query.refetch()}
           >
-            <RefreshCw className={query.isRefreshing ? "animate-spin" : undefined} />
+            <RefreshCw className={query.isRefetching ? "animate-spin" : undefined} />
           </IconButton>
         }
       />
@@ -44,7 +36,7 @@ export function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume
         O retorno do checkout não concede benefícios. Aguarde a confirmação do pagamento.
       </p>
       <div className="mt-3 min-h-11">
-        {query.status === "error" ? (
+        {query.error && !orders ? (
           <p role="alert" className="text-subhead text-label-2">
             Não foi possível consultar suas compras.
           </p>

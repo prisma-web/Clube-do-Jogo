@@ -4,31 +4,21 @@ import { useMemo } from "react";
 import { History, Plus } from "lucide-react";
 import { gameActionLabels, registroLabels, sortRegistros } from "@clube-do-jogo/domain";
 import { gameHref } from "@/lib/sections";
-import { personal, useDiary } from "@/components/diary/scope";
+import { personal } from "@/components/diary/scope";
 import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchGame } from "@/lib/data";
 import { RegistroRow } from "./registro-row";
 import { useGameActions } from "./use-game-actions";
-import { useGameRegistros } from "./use-registros";
-import { queryKeys } from "@clube-do-jogo/data";
+import { diaryGameOf, useGame, useGameRegistros } from "@clube-do-jogo/client";
 
 export const GameRegistrosPage = personal(function GameRegistrosPage({ gameId }: { gameId: string }) {
-  const { supabase, isDemo } = useDiary();
   const { run, edit } = useGameActions();
-  const game = useStaleQuery(queryKeys.game(gameId), () => fetchGame(supabase, gameId, isDemo)).data;
+  const game = useGame(gameId).data;
   const registros = useGameRegistros(gameId);
-  const diaryGame = useMemo(
-    () =>
-      game
-        ? { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null }
-        : null,
-    [game],
-  );
+  const diaryGame = useMemo(() => (game ? diaryGameOf(game) : null), [game]);
   const add = () => diaryGame && void run(diaryGame, { id: "add", label: gameActionLabels.add, primary: false, opensForm: true });
 
   return (

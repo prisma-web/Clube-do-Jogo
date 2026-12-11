@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { useGameActions } from "./use-game-actions";
-import { useRegistroActions } from "./use-registros";
+import { useRegistroActions } from "@clube-do-jogo/client";
 
 type Undo = () => Promise<unknown>;
 

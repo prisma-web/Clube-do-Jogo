@@ -1,25 +1,13 @@
 "use client";
 
-import { DEFAULT_ACCOUNT_PREFERENCES, fetchAccountPreferences, type AccountPreferences, queryKeys } from "@clube-do-jogo/data";
+import { useOwnPrivacy } from "@clube-do-jogo/client";
+import { DEFAULT_ACCOUNT_PREFERENCES } from "@clube-do-jogo/data";
 import { Check, ChevronDown, Eye } from "lucide-react";
 import Link from "@/components/app-link";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { audienceCode, previewAudience, previewLibraryNote, profileLabels, type ProfileAudience } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 import { AUDIENCES } from "./profile-audience";
-import { useDiary } from "./scope";
-
-
-function usePreferences() {
-  const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<AccountPreferences>(
-    queryKeys.accountPreferences(userId),
-    () => (isDemo ? Promise.resolve(DEFAULT_ACCOUNT_PREFERENCES) : fetchAccountPreferences(supabase, userId!)),
-    Boolean(userId),
-    { staleTime: 0 },
-  );
-}
 
 export function ProfilePreviewBanner({
   audience,
@@ -30,7 +18,7 @@ export function ProfilePreviewBanner({
   onChange: (audience: ProfileAudience) => void;
   onLeave: () => void;
 }) {
-  const preferences = usePreferences().data;
+  const preferences = useOwnPrivacy(true).data;
   const current = previewAudience(audience);
   const closed = preferences?.profile_locked && !audience.follower;
   return (

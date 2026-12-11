@@ -7,8 +7,7 @@ import Link from "@/components/app-link";
 import { useClub } from "@/components/club-context";
 import { useAddToVote } from "@/components/game/add-to-vote";
 import { notesHref } from "@/components/diary/parts";
-import { useFavorite } from "@/components/diary/use-favorite";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useFavorite, useFavoriteActions } from "@clube-do-jogo/client";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { LikeButton } from "@/components/ui/like";
 import type { DiaryGame } from "@clube-do-jogo/data";
@@ -37,7 +36,7 @@ function Tile({ wide, children }: { wide?: boolean; children: React.ReactNode })
 
 export function GameTiles({ game, status, onAddToList, className }: { game: DiaryGame; status: GameStatus | null; onAddToList: () => void; className?: string }) {
   const favorite = useFavorite(game.id);
-  const { setFavorite } = useDiaryActions();
+  const { setFavorite } = useFavoriteActions();
   const { want } = useGameActions();
   const { clubs } = useClub();
   const addToVote = useAddToVote();

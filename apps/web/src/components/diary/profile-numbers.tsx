@@ -11,7 +11,7 @@ const pages = { followers: "seguidores", following: "seguindo" } as const;
 
 export const ProfileNumbers = personal(function ProfileNumbers({ profileId, linked }: { profileId: string; linked: boolean }) {
   const stats = useProfileStats(profileId);
-  if (stats.isInitialLoading) return <div aria-hidden className={row} />;
+  if (stats.isLoading) return <div aria-hidden className={row} />;
   if (!stats.data?.visible) return null;
   return (
     <ul aria-label="Seguidores" className={row}>

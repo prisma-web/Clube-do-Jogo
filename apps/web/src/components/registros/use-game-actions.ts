@@ -16,7 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { diaryErrorMessage } from "@/lib/diary";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { openRegistroSheet } from "./registro-store";
-import { useRegistroActions } from "./use-registros";
+import { useRegistroActions } from "@clube-do-jogo/client";
 
 export function useGameActions() {
   const registros = useRegistroActions();

@@ -55,6 +55,7 @@ function setup({ reply = { status: 201 }, club = clubId as string | null }: { re
     sessionEpoch: 1,
     dataClient: createDataClient({ supabase, api, clubId: club }),
     supabase: () => supabase,
+    clubSupabase: () => null,
     newId: () => 'id',
     notify: { show: (toast) => void shown.push(toast), dismiss: () => undefined },
   };

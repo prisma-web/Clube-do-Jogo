@@ -198,7 +198,7 @@ test('historical demo mutations are rejected as read only', async () => {
   );
 });
 
-function tableClient(tables: Record<string, unknown[]>) {
+function tableClient(tables: Record<string, unknown[]>, rankingFormula: 'preference' | 'legacy' = 'preference') {
   const writes: Array<{ table: string; op: string; values?: unknown; options?: unknown }> = [];
   const supabase = {
     auth: { getUser: async () => ({ data: { user: { id: userId } }, error: null }) },
@@ -229,7 +229,7 @@ function tableClient(tables: Record<string, unknown[]>) {
       return query;
     },
   } as unknown as DataSupabaseClient;
-  return { client: createDataClient({ supabase, clubId }), writes };
+  return { client: createDataClient({ supabase, clubId, rankingFormula }), writes };
 }
 
 const liveGame = { ...demoGames[1], id: 'live-game' };
@@ -265,7 +265,8 @@ test('live neutral votes count as answered, form their own group and score zero'
   assert.equal(live?.votedByMe, true);
   assert.equal(live?.totalPoints, 0);
   assert.equal(live?.votesCount, 4);
-  assert.deepEqual(live?.voters.map(person => person.id).sort(), ['bia', 'caio', 'demo-user', 'leo']);
+  assert.deepEqual(live?.voters.map(person => person.id), ['bia', 'caio', 'demo-user', 'leo']);
+  assert.equal(live?.voters.some(person => 'reason' in person), false);
   assert.equal(live?.legacyTotalPoints, rankingScore('legacy', liveGame, { would_play: 1, neutral: 0, would_not_play: 1 }, 0));
   assert.deepEqual(neutralOnly?.choiceCounts, { would_play: 0, neutral: 1, would_not_play: 0 });
   assert.equal(neutralOnly?.votedByMe, false);
@@ -314,6 +315,30 @@ test('snapshot rows map neutral counts and ids, and older rows read as zero neut
   assert.deepEqual(older?.choiceCounts, { would_play: 1, neutral: 0, would_not_play: 0 });
   assert.deepEqual(older?.choiceProfiles.neutral, []);
   assert.equal(older?.votedByMe, false);
+});
+
+test('legacy snapshots keep the frozen legacy total instead of recomputing it', async () => {
+  const { client } = tableClient({
+    ranking_snapshots: [{
+      game_id: liveGame.id,
+      vote_count: 2,
+      completed_count: 1,
+      voter_ids: ['bia', 'leo'],
+      completed_user_ids: ['bia'],
+      playtime_points: 3,
+      rating_multiplier: 0.8,
+      total_points: 2,
+      legacy_total_points: 7.25,
+      games: liveGame,
+    }],
+    profiles: [],
+    backlogs: [],
+  }, 'legacy');
+
+  const [frozen] = await client.readRanking({ userId, isDemo: false, month: '2026-10', historical: true });
+
+  assert.equal(frozen.totalPoints, 7.25);
+  assert.equal(frozen.legacyTotalPoints, 7.25);
 });
 
 test('a neutral vote is stored as a row, not deleted', async () => {
