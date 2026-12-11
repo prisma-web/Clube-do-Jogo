@@ -1,4 +1,4 @@
-import { QUICK_DECK_DIM, QUICK_DECK_ENTRANCE as E, QUICK_DECK_STACK } from '@clube-do-jogo/domain';
+import { QUICK_DECK_DIM, QUICK_DECK_ENTRANCE as E, QUICK_DECK_STACK, QUICK_DECK_TILT, quickDeckCardRotation } from '@clube-do-jogo/domain';
 
 export interface CardPose {
   x: number;
@@ -14,20 +14,6 @@ export const DEAL_DROP = 520;
 export function entranceTotal(reduced: boolean): number {
   'worklet';
   return reduced ? E.reducedDuration : E.buttonsAt + E.buttonsStagger * 2 + E.buttonsDuration;
-}
-
-export function deckCardWidth(viewport: { width: number; height: number }): number {
-  return Math.max(0, Math.min(viewport.width - 56, 360, (viewport.height - 236) * (63 / 88)));
-}
-
-export const FRONT_WARM_STEP_MS = 60;
-
-export const WARM_OPACITY = 0.01;
-
-export function sideOpacity(clock: number, depth: number, side: 'front' | 'back', showing: boolean): number {
-  'worklet';
-  if (showing) return 1;
-  return side === 'front' && clock >= depth * FRONT_WARM_STEP_MS ? WARM_OPACITY : 0;
 }
 
 export const DEAL_MAX_STEP_MS = 50;
@@ -103,4 +89,88 @@ export function pileDepthOffset(depth: number, angle: number): { x: number; scal
 export function frontShowing(angle: number): boolean {
   'worklet';
   return angle > -90;
+}
+
+export type Step =
+  | { translateX: number }
+  | { translateY: number }
+  | { rotate: number }
+  | { rotateX: number }
+  | { rotateY: number }
+  | { scale: number }
+  | { perspective: number };
+
+const RAD = Math.PI / 180;
+export const STACK_PERSPECTIVE = 900;
+
+export function cardPose(t: number, depth: number, seed: number, deal: (p: number) => number, fan: (p: number) => number): CardPose {
+  'worklet';
+  const dealt = mixPose(offPose(seed), tightPose(seed), deal(phase(t, E.dealStart + depth * E.dealStagger, E.dealDuration)));
+  return mixPose(dealt, stackPose(depth), fan(phase(t, E.fanAt, E.fanDuration)));
+}
+
+export function pileSteps(t: number, depth: number, side: 'front' | 'back', pose: CardPose, width: number, height: number): Step[] {
+  'worklet';
+  const flip = flipPose(phase(t, E.flipAt, E.flipDuration));
+  const thick = pileDepthOffset(depth, flip.angle);
+  const pivot = height / 2;
+  return [
+    { translateX: width / 2 },
+    { translateY: height / 2 },
+    { perspective: PILE_PERSPECTIVE },
+    { translateY: -flip.lift },
+    { rotate: flip.tilt * RAD },
+    { scale: flip.scale * thick.scale },
+    { translateX: thick.x },
+    { rotateY: (flip.angle + (side === 'back' ? 180 : 0)) * RAD },
+    { translateX: pose.x },
+    { translateY: pose.y + pivot },
+    { rotate: pose.r * RAD },
+    { scale: pose.s },
+    { translateY: -pivot },
+    { translateX: -width / 2 },
+    { translateY: -height / 2 },
+  ];
+}
+
+export interface StackMotion {
+  px: number;
+  py: number;
+  pr: number;
+  ps: number;
+  x: number;
+  y: number;
+}
+
+export function clampUnit(value: number): number {
+  'worklet';
+  return Math.max(-1, Math.min(1, value));
+}
+
+export function cardTilt(x: number, y: number, lively: boolean, reduced: boolean): { nx: number; ny: number } {
+  'worklet';
+  if (!lively) return { nx: 0, ny: 0 };
+  if (reduced) return { nx: 0.22, ny: -0.16 };
+  return { nx: clampUnit(x / 180), ny: clampUnit(y / 260) };
+}
+
+export function stackSteps(m: StackMotion, lively: boolean, reduced: boolean, width: number, height: number): Step[] {
+  'worklet';
+  const tilt = cardTilt(m.x, m.y, lively, reduced);
+  return [
+    { translateX: width / 2 },
+    { translateY: height },
+    { translateX: m.px },
+    { translateY: m.py },
+    { rotate: m.pr * RAD },
+    { scale: m.ps },
+    { translateX: m.x },
+    { translateY: m.y },
+    { rotate: quickDeckCardRotation(m.x) * RAD },
+    { perspective: STACK_PERSPECTIVE },
+    { rotateX: reduced ? 0 : -tilt.ny * QUICK_DECK_TILT.y * RAD },
+    { rotateY: reduced ? 0 : tilt.nx * QUICK_DECK_TILT.x * RAD },
+    { translateX: -width / 2 },
+    { translateY: -height },
+  ];
 }

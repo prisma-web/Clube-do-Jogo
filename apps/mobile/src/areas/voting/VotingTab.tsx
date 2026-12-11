@@ -7,6 +7,7 @@ import {
   justFinishedVoting,
   pendingVotesMessage,
   quickDeckCards,
+  quickDeckEntranceArt,
   quickVotingOpensOnArrival,
   rankingGroups,
   rankingPointsUnit,
@@ -50,8 +51,8 @@ import { PlacementMedal } from '@/ui/medal';
 import { useTabState } from '@/ui/screen';
 import { CustomGameBadge } from '@/areas/games/GameSections';
 import { PersonAvatarStack } from '@/ui/people';
-import { BackSnapshot } from './deck/BackSnapshot';
-import { deckCardWidth } from './deck/entrance';
+import { CardStudio } from './deck/CardStudio';
+import { deckCardWidth } from './deck/geometry';
 import { localQuickVotingStore, warmQuickDeck } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
 import { useTones } from './tone';
@@ -225,7 +226,9 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const arrived = useRef<string | null>(null);
   const focused = useIsFocused();
   const deckReady = active && focused && loaded && !locked && privacyQuery.isSuccess && !!slug && !!clubId;
-  const pendingCards = deckReady ? quickDeckCards(ranking, ledger).length : 0;
+  const pendingDeck = deckReady ? quickDeckCards(ranking, ledger) : [];
+  const pendingCards = pendingDeck.length;
+  const deckArt = quickDeckEntranceArt(pendingDeck);
   useEffect(() => {
     if (deckReady) void warmQuickDeck(quickDeckCards(ranking, ledger));
   }, [deckReady, ledger, ranking]);
@@ -262,15 +265,17 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     const closedAt = userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null;
     if (quickVotingOpensOnArrival(pendingCards, closedAt, Date.now())) deckWant.set(true);
   }, [active, clubId, deckReady, deckWant, onQuickHandled, pendingCards, progressKey, quickRequested, userId]);
-  useEffect(() => {
-    if (!deckTurn || deckOpened.current) return;
+  const launchDeck = useCallback(() => {
+    if (deckOpened.current) return;
     deckOpened.current = true;
-    void openQuick(() => present.current).then((navigated) => {
-      if (navigated) return;
-      deckOpened.current = false;
-      deckWant.set(false);
-    });
-  }, [deckTurn, deckWant, openQuick]);
+    deckWant.set(true);
+    if (openQuick(() => present.current)) return;
+    deckOpened.current = false;
+    deckWant.set(false);
+  }, [deckWant, openQuick]);
+  useEffect(() => {
+    if (deckTurn) launchDeck();
+  }, [deckTurn, launchDeck]);
   useFocusEffect(
     useCallback(() => {
       releaseDeck.current();
@@ -405,8 +410,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
               </View>
             </View>
-            <BackSnapshot width={deckCardWidth(viewport)} />
-            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={quick.preparing || (deckWanted && !deckTurn)} onPress={() => deckWant.set(true)} />
+            <CardStudio items={deckArt} width={deckCardWidth(viewport)} />
+            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={deckWanted && !deckTurn} onPress={launchDeck} />
           </Card>
         ) : null
       ) : null}

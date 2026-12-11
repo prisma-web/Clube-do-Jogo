@@ -1,0 +1,214 @@
+import { BlendMode, FilterMode, MipmapMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRRect, type SkShader } from '@shopify/react-native-skia';
+import { cardFoilPlan, foilMotion, type FoilBlend, type FoilPlan, type FoilShape } from './foil';
+import { CARD_EDGE, CARD_ROOM, cardRadius } from './geometry';
+
+const DOTS = Skia.RuntimeEffect.Make(`
+uniform float2 origin;
+uniform float2 tile;
+uniform float2 at;
+uniform float radius;
+uniform float4 color;
+half4 main(float2 p) {
+  float2 q = mod(p - origin, tile) - at;
+  float t = clamp((length(q) - radius) / (1.2 * radius), 0.0, 1.0);
+  float a = color.a * (1.0 - t);
+  return half4(color.rgb * (1.0 - t) * a, a);
+}`);
+
+const BLEND_MODES: Record<FoilBlend, BlendMode> = {
+  srcOver: BlendMode.SrcOver,
+  colorDodge: BlendMode.ColorDodge,
+  hardLight: BlendMode.HardLight,
+  softLight: BlendMode.SoftLight,
+  screen: BlendMode.Screen,
+  overlay: BlendMode.Overlay,
+  multiply: BlendMode.Multiply,
+};
+
+export interface InkLayer {
+  paint: SkPaint;
+  mx: number;
+  my: number;
+  o0: number;
+  o1: number;
+  damping: number;
+}
+
+export interface InkLine {
+  rrect: SkRRect;
+  paint: SkPaint;
+  alpha: number;
+}
+
+export interface CardInk {
+  width: number;
+  height: number;
+  edge: InkLayer;
+  art: InkLayer[];
+  frame: InkLayer[];
+  glare: InkLayer[];
+  outer: SkRRect;
+  face: SkRRect;
+  window: SkRRect | null;
+  lines: InkLine[];
+  full: SkRect;
+  room: SkRect;
+}
+
+export interface CardSprite {
+  base: SkImage;
+  over: SkImage;
+  ink: CardInk;
+  bleedBand: boolean;
+  image: SkPaint;
+  dim: SkPaint;
+}
+
+function shapeShader(shape: FoilShape): SkShader {
+  switch (shape.kind) {
+    case 'linear':
+      return Skia.Shader.MakeLinearGradient(
+        { x: shape.from[0], y: shape.from[1] },
+        { x: shape.to[0], y: shape.to[1] },
+        shape.colors.map((color) => Skia.Color(color)),
+        shape.positions,
+        shape.repeat ? TileMode.Repeat : TileMode.Clamp,
+      );
+    case 'radial': {
+      const matrix = Skia.Matrix().translate(shape.center[0], shape.center[1]).scale(1, shape.scaleY).translate(-shape.center[0], -shape.center[1]);
+      return Skia.Shader.MakeRadialGradient({ x: shape.center[0], y: shape.center[1] }, shape.radius, shape.colors.map((color) => Skia.Color(color)), shape.positions, TileMode.Clamp, matrix);
+    }
+    case 'dots': {
+      const color = Skia.Color(shape.color);
+      if (!DOTS) return Skia.Shader.MakeColor(Skia.Color('transparent'));
+      return DOTS.makeShader([shape.origin[0], shape.origin[1], shape.tile[0], shape.tile[1], shape.at[0], shape.at[1], shape.radius, color[0], color[1], color[2], color[3]]);
+    }
+  }
+}
+
+function inkLayer(plan: FoilPlan): InkLayer {
+  const shaders = plan.shapes.map(shapeShader);
+  const mode = BLEND_MODES[plan.mix];
+  const shader = shaders.reduceRight((inner, outer) => Skia.Shader.MakeBlend(mode, outer, inner));
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setShader(shader);
+  paint.setBlendMode(BLEND_MODES[plan.blend]);
+  return { paint, mx: plan.mx, my: plan.my, o0: plan.o0, o1: plan.o1, damping: plan.damping };
+}
+
+function inkLine(rrect: SkRRect, color: string, alpha: number): InkLine {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setStyle(PaintStyle.Stroke);
+  paint.setStrokeWidth(1);
+  paint.setColor(Skia.Color(color));
+  return { rrect, paint, alpha };
+}
+
+export function cardInk(gameId: string, width: number): CardInk {
+  const plan = cardFoilPlan(gameId, width);
+  const { height } = plan;
+  const radius = cardRadius(width);
+  const face = Skia.RRectXY(Skia.XYWHRect(CARD_EDGE, CARD_EDGE, width - CARD_EDGE * 2, height - CARD_EDGE * 2), radius - CARD_EDGE, radius - CARD_EDGE);
+  let window: SkRRect | null = null;
+  const lines: InkLine[] = [];
+  if (plan.band !== null) {
+    const b = plan.band;
+    const x = CARD_EDGE + b;
+    const w = width - CARD_EDGE * 2 - b * 2;
+    const h = height - CARD_EDGE * 2 - b * 2;
+    const r = (width / 100) * 2.6;
+    lines.push(inkLine(Skia.RRectXY(Skia.XYWHRect(x - 0.5, x - 0.5, w + 1, h + 1), r + 0.5, r + 0.5), '#000000', 0.28));
+    lines.push(inkLine(Skia.RRectXY(Skia.XYWHRect(x + 0.5, x + 0.5, w - 1, h - 1), r - 0.5, r - 0.5), '#ffffff', 0.5));
+    window = Skia.RRectXY(Skia.XYWHRect(CARD_EDGE + b, CARD_EDGE + b, width - b * 2, height - b * 2), 0, 0);
+  }
+  return {
+    width,
+    height,
+    edge: inkLayer(plan.edge),
+    art: plan.art.map(inkLayer),
+    frame: plan.frame.map(inkLayer),
+    glare: plan.glare.map(inkLayer),
+    outer: Skia.RRectXY(Skia.XYWHRect(0, 0, width, height), radius, radius),
+    face,
+    window,
+    lines,
+    full: Skia.XYWHRect(0, 0, width, height),
+    room: Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2),
+  };
+}
+
+export function makeSprite(base: SkImage, over: SkImage, ink: CardInk, bleedBand: boolean): CardSprite {
+  const image = Skia.Paint();
+  image.setAntiAlias(true);
+  const dim = Skia.Paint();
+  dim.setAntiAlias(true);
+  return { base, over, ink, bleedBand, image, dim };
+}
+
+function shifted(shape: SkRRect, dx: number, dy: number): SkRRect {
+  'worklet';
+  return { rect: { x: shape.rect.x - dx, y: shape.rect.y - dy, width: shape.rect.width, height: shape.rect.height }, rx: shape.rx, ry: shape.ry };
+}
+
+function drawLayer(canvas: SkCanvas, layer: InkLayer, ink: CardInk, look: CardLook, outer: SkRRect, inner: SkRRect | null) {
+  'worklet';
+  const motion = foilMotion(layer, ink.width, ink.height, look.nx, look.ny);
+  const opacity = motion.opacity * look.alpha;
+  if (opacity <= 0.002) return;
+  layer.paint.setAlphaf(Math.min(1, opacity));
+  canvas.save();
+  canvas.translate(motion.dx, motion.dy);
+  if (inner) canvas.drawDRRect(shifted(outer, motion.dx, motion.dy), shifted(inner, motion.dx, motion.dy), layer.paint);
+  else canvas.drawRRect(shifted(outer, motion.dx, motion.dy), layer.paint);
+  canvas.restore();
+}
+
+function drawImage(canvas: SkCanvas, image: SkImage, dest: SkRect, paint: SkPaint) {
+  'worklet';
+  canvas.drawImageRectOptions(image, Skia.XYWHRect(0, 0, image.width(), image.height()), dest, FilterMode.Linear, MipmapMode.None, paint);
+}
+
+export interface CardLook {
+  alpha: number;
+  nx: number;
+  ny: number;
+  foil: boolean;
+  dim: number;
+  shade: SkColor;
+}
+
+export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
+  'worklet';
+  const { ink } = sprite;
+  if (look.alpha <= 0) return;
+  sprite.image.setAlphaf(Math.min(1, look.alpha));
+  drawImage(canvas, sprite.base, ink.room, sprite.image);
+  drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face);
+  if (look.foil) {
+    for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null);
+    const band = sprite.bleedBand ? ink.window : null;
+    for (const layer of ink.frame) drawLayer(canvas, layer, ink, look, ink.face, band);
+    if (band) {
+      for (const line of ink.lines) {
+        line.paint.setAlphaf(line.alpha * look.alpha);
+        canvas.drawRRect(line.rrect, line.paint);
+      }
+    }
+  }
+  drawImage(canvas, sprite.over, ink.full, sprite.image);
+  if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null);
+  if (look.dim > 0) {
+    sprite.dim.setColor(look.shade);
+    sprite.dim.setAlphaf(Math.min(1, look.dim * look.alpha));
+    canvas.drawRRect(ink.outer, sprite.dim);
+  }
+}
+
+export function drawImageCard(canvas: SkCanvas, image: SkImage, paint: SkPaint, width: number, height: number, alpha: number) {
+  'worklet';
+  if (alpha <= 0) return;
+  paint.setAlphaf(Math.min(1, alpha));
+  drawImage(canvas, image, Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2), paint);
+}
