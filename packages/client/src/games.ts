@@ -77,7 +77,7 @@ export function useGameSearch(text: string) {
     enabled: session.ready,
     queryKey: (term) => keys.search(session, term),
     search: (term, signal) => {
-      const input: GameSearchQuery & { signal: AbortSignal } = { query: term, userId: session.userId ?? '', isDemo: session.isDemo, signal };
+      const input: GameSearchQuery = { query: term, userId: session.userId ?? '', isDemo: session.isDemo, signal };
       return session.dataClient.searchGames(input);
     },
   });

@@ -139,6 +139,7 @@ export interface DiscoveryQuery extends DataScope {
 
 export interface GameSearchQuery extends DataScope {
   query: string;
+  signal?: AbortSignal;
 }
 
 export interface DiscoveryFilters {
@@ -1331,7 +1332,7 @@ export class DataClient {
     if (!query) return [];
     if (input.isDemo) return this.demo.searchGames(query);
     return withDataErrors('buscar jogos', 'Não foi possível buscar jogos.', async () => {
-      const payload = await readApiJson<unknown>(this.transport('buscar jogos'), apiRoutes.searchGames.path({ q: query }), { method: apiRoutes.searchGames.method });
+      const payload = await readApiJson<unknown>(this.transport('buscar jogos'), apiRoutes.searchGames.path({ q: query }), { method: apiRoutes.searchGames.method, signal: input.signal });
       return gamesFromSearchPayload(payload);
     });
   }
