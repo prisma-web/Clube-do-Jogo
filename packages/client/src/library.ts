@@ -3,8 +3,7 @@ import { queryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tan
 import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
 import { audienceCode, genreLabels, libraryEntries, type GameRegistros, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
-import { demoDiary, demoShelves } from './demo-diary';
-import { demoFavoriteEntries } from './favorites';
+import { demoDiary, demoFavoriteEntries, demoShelves } from './demo-diary';
 import { keys } from './keys';
 import { account, reader, useClientSession, type ClientSession } from './session';
 

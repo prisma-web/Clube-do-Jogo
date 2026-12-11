@@ -26,3 +26,4 @@ export * from './goty';
 export * from './retrospective';
 export * from './query-cache';
 export * from './search';
+export * from './demo';

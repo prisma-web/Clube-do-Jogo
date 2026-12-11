@@ -16,7 +16,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryCacheKeeper, createQueryClient, keys } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient, keys, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   bindSupabaseAppState,
@@ -393,7 +393,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     generationRef.current += 1;
     dropQueries();
     forgetStoredQueries();
-    dataClientFor(demoClubSelection().clubId).resetDemo();
+    resetDemoSession(dataClientFor(demoClubSelection().clubId));
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
