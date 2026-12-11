@@ -22,7 +22,7 @@ function failed(section: string) {
 
 export async function GET() {
   const db = await createClient();
-  const signedIn = Boolean(await getRequestClaims(db));
+  const signedIn = getRequestClaims(db).then(Boolean);
   const games = (sort: DiscoverSource): Promise<Game[] | null> =>
     readCatalogPage("", { sort, limit: GAMES }, signedIn).then((page) => page.items, failed(sort));
   const [community, recent, upcoming] = await Promise.all([

@@ -82,8 +82,10 @@ export function normalizedSql(column: string) {
 }
 
 export function catalogRankSql(title: string, aliases: string, q: string, tokens: string) {
-  const t = normalizedSql(title);
-  const a = normalizedSql("al");
+  return normalizedRankSql(normalizedSql(title), aliases, normalizedSql("al"), q, tokens);
+}
+
+export function normalizedRankSql(t: string, aliases: string, a: string, q: string, tokens: string) {
   const words = (name: string) =>
     `NOT EXISTS (SELECT 1 FROM unnest(${tokens}::text[]) w WHERE (' ' || ${name}) NOT LIKE '% ' || w || '%')`;
   return `CASE
@@ -91,7 +93,7 @@ export function catalogRankSql(title: string, aliases: string, q: string, tokens
     WHEN ${t} LIKE ${q} || '%' THEN 1
     WHEN ${words(t)} OR EXISTS (SELECT 1 FROM unnest(${aliases}) al WHERE ${words(a)}) THEN 2
     WHEN ${t} LIKE '%' || ${q} || '%' OR EXISTS (SELECT 1 FROM unnest(${aliases}) al WHERE ${a} LIKE '%' || ${q} || '%') THEN 3
-    WHEN length(${q}) >= 2 AND position(' ' IN ${q}) = 0
+    WHEN length(${q}) >= 2 AND position(' ' IN ${q}) = 0 AND left(${t}, 1) = left(${q}, 1)
       AND regexp_replace(${t}, '([a-z0-9])[a-z0-9]*\\s*', '\\1', 'g') LIKE ${q} || '%' THEN 3
     WHEN length(${q}) >= 4 AND NOT EXISTS (SELECT 1 FROM unnest(${tokens}::text[]) w
         WHERE (' ' || ${t}) NOT LIKE '% ' || w || '%' AND (length(w) < 4 OR strict_word_similarity(w, ${t}) < 0.38))

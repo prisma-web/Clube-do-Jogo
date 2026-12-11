@@ -3,6 +3,7 @@ import {
   createDemoClubBadgeInput,
   type ClubBadgeCommentRow,
   type ClubBadgeCycleRow,
+  type ClubBadgeGame,
   type ClubBadgeInput,
   type ClubBadgeProgressRow,
   type ClubBadgeProgressSnapshotRow,
@@ -12,7 +13,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';
-import { DataError, withDataErrors } from './errors';
+import { DataError, isAbsentFunction, withDataErrors } from './errors';
 import type { DataSupabaseClient } from './supabase';
 
 export interface ClubBadgesQuery {
@@ -40,6 +41,29 @@ async function everyPage<T>(page: (from: number, to: number) => PromiseLike<Rows
 
 function progressStatus(value: string): ProgressStatus {
   return value === 'finished' || value === 'started' ? value : 'not_started';
+}
+
+type StoredStatus<T extends { status: ProgressStatus }> = Omit<T, 'status'> & { status: string };
+
+interface ClubBadgeInputRow {
+  cycles: ClubBadgeCycleRow[];
+  games: ClubBadgeGame[];
+  progressSnapshots: StoredStatus<ClubBadgeProgressSnapshotRow>[];
+  liveProgress: StoredStatus<ClubBadgeProgressRow>[];
+  comments: ClubBadgeCommentRow[];
+  reactions: ClubBadgeReactionRow[];
+}
+
+async function serverInput(client: DataSupabaseClient, clubId: string): Promise<ClubBadgeInput | null> {
+  const { data, error } = await client.rpc('club_badge_input', { target_club: clubId });
+  if (isAbsentFunction(error)) return null;
+  if (error) throw error;
+  const input = data as unknown as ClubBadgeInputRow;
+  return {
+    ...input,
+    progressSnapshots: input.progressSnapshots.map(row => ({ ...row, status: progressStatus(row.status) })),
+    liveProgress: input.liveProgress.map(row => ({ ...row, status: progressStatus(row.status) })),
+  };
 }
 
 async function liveInput(client: DataSupabaseClient, clubId: string): Promise<ClubBadgeInput> {
@@ -117,6 +141,6 @@ export async function readClubBadges(supabase: DataSupabaseClient | null, { isDe
   return withDataErrors('ler selos', 'Não foi possível carregar os selos do clube.', async () => {
     if (!supabase) throw new DataError('ler selos', 'Configure o Supabase para carregar os selos.');
     if (!clubId) throw new DataError('ler selos', CLUB_REQUIRED_MESSAGE);
-    return computeClubBadges(await liveInput(supabase, clubId));
+    return computeClubBadges((await serverInput(supabase, clubId)) ?? await liveInput(supabase, clubId));
   });
 }

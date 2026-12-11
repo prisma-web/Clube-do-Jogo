@@ -6,7 +6,9 @@ import type { DataSupabaseClient } from './supabase';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
 
-function fake(rows: Record<string, unknown>[], profiles: Record<string, unknown>[]) {
+const ABSENT = { code: 'PGRST202', message: 'Could not find the function' };
+
+function fake(rows: Record<string, unknown>[], profiles: Record<string, unknown>[], list: { data?: unknown; error?: unknown } = { error: ABSENT }) {
   const calls: Array<{ table: string; op: string; args: unknown[] }> = [];
   const query = (table: string, data: unknown) => {
     const chain: Record<string, unknown> = {};
@@ -24,13 +26,38 @@ function fake(rows: Record<string, unknown>[], profiles: Record<string, unknown>
     from: (table: string) => query(table, table === 'profiles' ? profiles : rows),
     rpc: async (name: string, args: unknown) => {
       rpcCalls.push({ name, args });
+      if (name === 'club_member_list') return { data: list.data ?? null, error: list.error ?? null };
       return { data: null, error: null };
     },
   } as unknown as DataSupabaseClient;
   return { supabase, calls, rpcCalls };
 }
 
-test('membros: quem administra também lê os banidos; dono e admins vêm antes, depois por nome', async () => {
+test('membros: uma só chamada traz papéis e perfis, na ordem de exibição', async () => {
+  const { supabase, calls, rpcCalls } = fake([], [], {
+    data: [
+      { user_id: 'u-zeca', role: 'member', status: 'active', name: 'Zeca', avatar_url: null, avatar_crop: null },
+      { user_id: 'u-ana', role: 'member', status: 'banned', name: 'Ana', avatar_url: 'a.png', avatar_crop: null },
+      { user_id: 'u-caio', role: 'owner', status: 'active', name: null, avatar_url: null, avatar_crop: null },
+    ],
+  });
+  const members = await readClubMembers(supabase, clubId, true);
+  assert.deepEqual(rpcCalls, [{ name: 'club_member_list', args: { target_club: clubId, include_banned: true } }]);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(members, [
+    { user_id: 'u-caio', role: 'owner', status: 'active', name: 'Membro', avatar_url: null, avatar_crop: null },
+    { user_id: 'u-ana', role: 'member', status: 'banned', name: 'Ana', avatar_url: 'a.png', avatar_crop: null },
+    { user_id: 'u-zeca', role: 'member', status: 'active', name: 'Zeca', avatar_url: null, avatar_crop: null },
+  ]);
+});
+
+test('membros: um erro da chamada única não cai nas duas leituras', async () => {
+  const { supabase, calls } = fake([], [], { error: { code: '42501', message: 'permission denied' } });
+  await assert.rejects(readClubMembers(supabase, clubId, false), (error: { code?: string }) => error.code === '42501');
+  assert.deepEqual(calls, []);
+});
+
+test('membros, antes da chamada única existir: quem administra também lê os banidos; dono e admins vêm antes, depois por nome', async () => {
   const { supabase, calls } = fake(
     [
       { user_id: 'u-zeca', role: 'member', status: 'active' },
@@ -55,7 +82,7 @@ test('membros: quem administra também lê os banidos; dono e admins vêm antes,
   assert.deepEqual(calls.find(call => call.table === 'club_memberships' && call.op === 'eq')?.args, ['club_id', clubId]);
 });
 
-test('membros: quem não administra lê só os ativos', async () => {
+test('membros, antes da chamada única existir: quem não administra lê só os ativos', async () => {
   const { supabase, calls } = fake([], []);
   assert.deepEqual(await readClubMembers(supabase, clubId, false), []);
   assert.deepEqual(calls.find(call => call.op === 'in')?.args, ['status', ['active']]);
