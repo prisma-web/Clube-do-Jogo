@@ -11,6 +11,7 @@ test("the phone tab bar shows on main screens and where people keep wandering", 
     "/biblioteca",
     "/jogos/abc",
     "/listas/abc",
+    "/biblioteca/lista",
     "/perfil/abc",
   ])
     assert.equal(showsPhoneTabBar(path), true, path);

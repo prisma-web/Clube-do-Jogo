@@ -67,3 +67,37 @@ test('entering, reloading and leaving a club keeps the theme of the person', asy
   await expect(page).toHaveURL(/\/biblioteca$/);
   expect(await themes()).toEqual(['deluxe']);
 });
+
+test('the library shows one shelf per status, and Back leaves a full list where the shelves were', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 360 });
+  await page.goto('/biblioteca');
+  await expect(page.getByRole('heading', { name: 'Nenhum jogo ainda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar jogo' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Adicionar a Quero jogar' });
+  await sheet.getByRole('searchbox', { name: 'Buscar jogo' }).fill('Tunic');
+  const choice = sheet.getByRole('button', { name: /Tunic 2022/ });
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+
+  await expect(page.getByRole('link', { name: 'Quero jogar · 1' })).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  const seeAll = page.getByRole('link', { name: 'Ver tudo: Quero jogar' });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(seeAll).toBeInViewport();
+  const left = await page.evaluate(() => window.scrollY);
+  expect(left).toBeGreaterThan(0);
+  await seeAll.dispatchEvent('click', { button: 0 });
+  await expect(page).toHaveURL(/\/biblioteca\?lista=quero-jogar$/);
+  await expect(page.getByRole('heading', { level: 2, name: 'Quero jogar' })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Buscar nos meus jogos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page).toHaveURL(/\/biblioteca$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left);
+
+  await page.getByRole('link', { name: 'Todos · 1' }).click();
+  await expect(page).toHaveURL(/lista=todos/);
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'Todos · 1' })).toBeVisible();
+});

@@ -987,9 +987,9 @@ export const libraryLabels = {
   tabs: 'Seções da biblioteca',
   tab: { jogos: tabMenuLabels.biblioteca.games, diario: tabMenuLabels.biblioteca.diary, listas: tabMenuLabels.biblioteca.lists },
   add: { jogos: 'Adicionar jogo', diario: tabMenuLabels.biblioteca.log, listas: listLabels.create },
-  status: 'Situação',
   all: 'Todos',
   favorites: 'Favoritos',
+  seeAll: 'Ver tudo',
 } as const;
 
 export function tabMenuUnreadLabel(unread: number): string {

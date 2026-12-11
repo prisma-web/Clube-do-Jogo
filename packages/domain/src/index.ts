@@ -7,6 +7,7 @@ export * from './calendar';
 export * from './ratings';
 export * from './library';
 export * from './shelf-filters';
+export * from './library-shelves';
 export * from './demo';
 export * from './game-cover';
 export * from './game-facts';
