@@ -12,6 +12,7 @@ import { Notice } from '@/ui/form';
 import { ListRow, ListSection } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
+import { bounded, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 export function PickerSheet({ category, current, currentCover, onClose, onPick, onClear }: { category: GotyPersonalCategory | null; current: GotyPersonalPick | null; currentCover: string | null; onClose: () => void; onPick: (game: GotySearchGameResult) => Promise<boolean>; onClear: () => void }) {
   const [query, setQuery] = useState('');
@@ -64,7 +65,7 @@ export function PickerSheet({ category, current, currentCover, onClose, onPick, 
           results.error ? null : <EmptyState title={allYears ? gotyCopy.noGameFound : gotyCopy.no2026GameFound} message={allYears ? undefined : gotyCopy.no2026GameHint} />
         ) : (
           <ListSection>
-            {items.map((game) => {
+            {bounded(items, SEARCH_RESULTS_MAX).map((game) => {
               const chosen = current?.game_title.toLowerCase() === game.title.toLowerCase();
               const gameId = gotyGamePageId(game.id);
               return (

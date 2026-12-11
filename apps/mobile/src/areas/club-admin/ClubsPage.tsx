@@ -43,6 +43,7 @@ import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { InvitePreview } from './invite-bits';
 import { ClubCover, useOpenNewClub } from './pieces';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function Scrim() {
   return (
@@ -112,7 +113,7 @@ function ShowcaseStack({ people }: { people: ReadonlyArray<PersonRef> }) {
   const ring = <View pointerEvents="none" style={{ position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: STACK_SIZE, borderWidth: 2, borderColor: STACK_RING }} />;
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" className="flex-row items-center">
-      {shown.map((person, index) => (
+      {bounded(shown, FEW_MAX).map((person, index) => (
         <View key={person.id} collapsable={false} className="items-center justify-center overflow-visible" style={{ ...circle, marginLeft: index ? -STACK_OVERLAP : 0 }}>
           {person.avatar_url ? (
             <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={STACK_SIZE} />

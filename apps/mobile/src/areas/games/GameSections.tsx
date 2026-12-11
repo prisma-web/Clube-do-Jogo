@@ -12,6 +12,9 @@ import { HorizontalScroller } from '@/ui/scroller';
 import { resolvedImages, resolvedMugshots } from './images';
 import { useImageAvatar } from './AvatarCropSheet';
 import { imagesPath } from './paths';
+import { bounded, FEW_MAX, GAME_GALLERY_MAX, PLATFORM_CATALOG_MAX } from '@/ui/bounded';
+
+const GAME_MUGSHOTS_MAX = 40;
 
 const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
@@ -50,7 +53,7 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
       <SectionHeader title="Galeria" />
       <View className="mt-2">
         <HorizontalScroller label={`Galeria de imagens de ${title}`}>
-          {images.map((url, index) => {
+          {bounded(images, GAME_GALLERY_MAX).map((url, index) => {
             const selected = avatar.isCurrent(url);
             return (
               <View key={`${url}-${index}`} style={{ width: cardWidth, height: cardHeight }}>
@@ -80,7 +83,7 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
 function Credits({ credits }: { credits: readonly CatalogCredit[] }) {
   return (
     <View className="mt-2 flex-row flex-wrap gap-x-4 gap-y-1 px-4">
-      {credits.map((credit) => (
+      {bounded(credits, FEW_MAX).map((credit) => (
         <Text key={credit.field} className="text-footnote text-label-3">
           {credit.field}:{' '}
           <Text accessibilityRole="link" onPress={() => open(credit.url)} className="text-footnote text-label-3 underline">
@@ -117,7 +120,7 @@ export function GameInformation({ releaseYear, duration, genres, platforms, cred
           {platforms.length ? (
             <Fact label={platforms.length === 1 ? 'Plataforma' : 'Plataformas'} wide>
               <View className="flex-row flex-wrap gap-1.5 pt-0.5">
-                {platforms.map((platform) => (
+                {bounded(platforms, PLATFORM_CATALOG_MAX).map((platform) => (
                   <View
                     key={platform.label}
                     accessibilityLabel={platform.owned ? `${platform.label} (você tem)` : platform.label}
@@ -160,7 +163,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
                 <Skeleton className="size-full rounded-card" />
               </View>
             ))
-          : mugshots.map((mugshot, index) => (
+          : bounded(mugshots, GAME_MUGSHOTS_MAX).map((mugshot, index) => (
               <View key={mugshot.id} style={{ width: size }}>
                 <View style={{ width: size, height: size }}>
                   <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath(gameId, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">

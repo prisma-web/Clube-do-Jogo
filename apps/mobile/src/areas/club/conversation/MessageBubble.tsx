@@ -1,12 +1,13 @@
 import { createContext, memo, useContext, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import { parseMentions } from '@clube-do-jogo/domain/mentions';
+import { MESSAGE_MAX_LENGTH, parseMentions } from '@clube-do-jogo/domain/mentions';
 import { formatLocalClock, isPendingMessage, maskSpoiler, spoilerTagLabel, spoilerVeilLabel, type SpoilerVisibility, type ThreadMessage } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { REM, useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Avatar } from '@/ui/media';
 import { alpha, mix } from '../../voting/tone';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const TIME_ESTIMATE = 2.5 * REM;
 const TimeRoom = createContext(TIME_ESTIMATE);
@@ -28,7 +29,7 @@ function Body({ message, myId }: { message: ThreadMessage; myId: string }) {
   const soft = useColor('accent-soft');
   return (
     <>
-      {parseMentions(message.body, message.mentioned_user_ids).map((segment, index) =>
+      {bounded(parseMentions(message.body, message.mentioned_user_ids), MESSAGE_MAX_LENGTH).map((segment, index) =>
         segment.type === 'mention' && segment.active ? (
           <Text
             key={index}
@@ -175,7 +176,7 @@ export const MessageBubble = memo(function MessageBubble({ message, myId, first,
         </Press>
         {message.reactions.length > 0 ? (
           <View className="z-10 -mt-1.5 mb-1 flex-row flex-wrap gap-1 self-start px-2">
-            {message.reactions.map((reaction) => (
+            {bounded(message.reactions, FEW_MAX).map((reaction) => (
               <Press
                 key={reaction.emoji}
                 feedback="scale"

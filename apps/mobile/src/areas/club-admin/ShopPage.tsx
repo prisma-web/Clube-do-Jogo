@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useBillingProducts, useClubPlan, useClubPurchases } from '@clube-do-jogo/client';
-import { errorText, startPremiumCheckout, type ClubMembership } from '@clube-do-jogo/data';
+import { CLUB_PURCHASES_LIMIT, errorText, startPremiumCheckout, type ClubMembership } from '@clube-do-jogo/data';
 import {
   canResumePurchase,
   clubPlanEndLabel,
@@ -25,6 +25,7 @@ import { DelayedSkeleton, Skeleton } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
 import { Card, SectionHeader } from '@/ui/list';
 import { Screen } from '@/ui/screen';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 import { SELLS_PREMIUM } from './pieces';
 
 const TONE_TEXT = { warning: 'text-sys-orange', positive: 'text-sys-green', negative: 'text-sys-red' } as const;
@@ -113,7 +114,7 @@ function PurchaseHistory({ clubId, onResume }: { clubId: string; onResume?: (ord
           <Text className="text-subhead text-label-2">Nenhuma compra registrada.</Text>
         ) : orders ? (
           <Card className="overflow-hidden">
-            {orders.map((order, index) => {
+            {bounded(orders, CLUB_PURCHASES_LIMIT).map((order, index) => {
               const tone = purchaseStatusTones[order.status];
               return (
                 <View key={order.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
@@ -197,7 +198,7 @@ function PremiumShop({ club }: { club: ClubMembership }) {
           </View>
         ) : offers.length ? (
           <View className="mt-3 flex-row flex-wrap gap-2">
-            {offers.map((offer) => (
+            {bounded(offers, FEW_MAX).map((offer) => (
               <Button key={offer.months} variant="tinted" disabled={busy || !enabled} title={premiumOfferLabel(offer)} onPress={() => void checkout(offer.months)} />
             ))}
           </View>

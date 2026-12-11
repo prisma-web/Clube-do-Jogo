@@ -9,6 +9,8 @@ import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { bounded } from '@/ui/bounded';
+import { FOLLOWED_REGISTROS_LIMIT } from '@clube-do-jogo/data';
 import { ListSection, ListTitle } from '@/ui/list';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
@@ -199,7 +201,7 @@ export function GamePage({ id }: { id: string }) {
         <View className="mt-6 gap-8">
           {signedIn && followedQuery.data?.length ? (
             <ListSection title={registroLabels.followed}>
-              {followedQuery.data.map((followed) => (
+              {bounded(followedQuery.data, FOLLOWED_REGISTROS_LIMIT).map((followed) => (
                 <FollowedRegistroRow key={followed.registro.id} followed={followed} />
               ))}
             </ListSection>

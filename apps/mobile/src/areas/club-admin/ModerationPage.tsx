@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { keys, useClientSession, useClubModeration } from '@clube-do-jogo/client';
-import { blockUser, errorText, fileClubReport, setClubReportResolved, type ClubMembership } from '@clube-do-jogo/data';
+import { blockUser, CLUB_AUDIT_EVENTS_LIMIT, CLUB_REPORTS_LIMIT, errorText, fileClubReport, setClubReportResolved, type ClubMembership } from '@clube-do-jogo/data';
 import {
   canManageClub,
   CLUB_REPORT_MAX,
@@ -24,6 +24,7 @@ import { Card, SectionHeader } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { Select } from '@/ui/select';
 import { Screen } from '@/ui/screen';
+import { bounded } from '@/ui/bounded';
 import { writer } from './pieces';
 
 function showError(error: unknown, fallback: string) {
@@ -125,7 +126,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
         <DelayedSkeleton loading={query.isLoading} fallback={<ReportSkeleton />}>
           {data?.reports.length ? (
             <Card className="mt-2 overflow-hidden">
-              {data.reports.map((report, index) => (
+              {bounded(data.reports, CLUB_REPORTS_LIMIT).map((report, index) => (
                 <View key={report.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
                   <Text selectable className="text-body text-label">
                     {report.reason}
@@ -148,7 +149,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
         <View>
           <SectionHeader title="Histórico administrativo" />
           <Card className="mt-2 overflow-hidden">
-            {data.events.map((event, index) => (
+            {bounded(data.events, CLUB_AUDIT_EVENTS_LIMIT).map((event, index) => (
               <View key={event.id} className={`min-h-11 flex-row items-center justify-between gap-3 px-4 py-2 ${index ? 'border-t-hairline border-separator' : ''}`}>
                 <Text className="min-w-0 shrink text-subhead text-label">{clubAuditActionLabel(event.action)}</Text>
                 <Text className="tabular text-footnote text-label-2">{formatShortDateTime(event.created_at)}</Text>

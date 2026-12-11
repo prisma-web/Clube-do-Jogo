@@ -1,16 +1,16 @@
 import { memo, startTransition, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
 import type PagerView from 'react-native-pager-view';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
-import { SEARCH_ALL_GAMES, useCatalogGames, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
+import { SEARCH_ALL_GAMES, useCatalogGames, useDebouncedValue, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
 import { exploreSource, searchKindLabels, userErrorMessage, type CommunityList, type CommunityPerson, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
 import { platformCatalog, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_KINDS, SEARCH_LIST_ORDERS, SEARCH_YEARS, type SearchKind } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { useApp } from '@/boot/app-provider';
-import { GameMenuScope } from '@/components/game-menu';
 import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
 import { useBottomRoom } from '@/shell/insets';
+import { useTabRetap } from '@/shell/tab-retap';
 import { useColor } from '@/theme';
 import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
@@ -34,14 +34,14 @@ const SEARCH_SETTLE_MS = 350;
 
 const SearchBox = memo(function SearchBox({ initial, placeholder, label, onSearch }: { initial: string; placeholder: string; label: string; onSearch: (search: string) => void }) {
   const [text, setText] = useState(initial);
+  const settled = useDebouncedValue(text.trim(), SEARCH_SETTLE_MS);
   const latest = useRef(onSearch);
   useEffect(() => {
     latest.current = onSearch;
   });
   useEffect(() => {
-    const timer = setTimeout(() => latest.current(text.trim()), SEARCH_SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
+    latest.current(settled);
+  }, [settled]);
   return <SearchField value={text} onChangeText={setText} placeholder={placeholder} accessibilityLabel={label} className="flex-1" returnKeyType="search" />;
 });
 
@@ -55,6 +55,12 @@ function Footer({ loading, error }: { loading: boolean; error: Error | null }) {
 }
 
 const idOf = (item: { id: string }) => item.id;
+
+function useRetapToTop<T>() {
+  const list = useRef<FlashListRef<T>>(null);
+  useTabRetap(() => list.current?.scrollToOffset({ offset: 0, animated: true }));
+  return list;
+}
 
 interface Paged<T> {
   items: T[] | undefined;
@@ -74,6 +80,7 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
   const tint = useColor('accent');
   const [refreshing, setRefreshing] = useState(false);
   const { items } = query;
+  const list = useRetapToTop<T>();
   const renderCell = useCallback(
     ({ item, index }: { item: T; index: number }) => (
       <View style={columns > 1 ? { flex: 1, paddingLeft: index % columns ? 6 : 0, paddingRight: index % columns ? 0 : 6, paddingBottom: 16 } : undefined}>{renderItem(item)}</View>
@@ -89,6 +96,7 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
   );
   return (
     <FlashList
+      ref={list}
       key={columns}
       data={items ?? []}
       numColumns={columns}
@@ -192,6 +200,7 @@ function NoGames({ search, filtered, onClear, onKind }: { search: string; filter
 
 function AllPanel({ search, view, onKind }: { search: string; view: View_; onKind: (kind: SearchKind) => void }) {
   const room = useBottomRoom();
+  const list = useRetapToTop<number>();
   const { userId, isDemo } = useApp();
   const [scale] = useRatingScale();
   const query = useSearchAll(search);
@@ -224,6 +233,7 @@ function AllPanel({ search, view, onKind }: { search: string; view: View_; onKin
     );
   return (
     <FlashList
+      ref={list}
       data={[0]}
       renderItem={() => <>{body}</>}
       keyboardDismissMode="on-drag"
@@ -271,6 +281,7 @@ function ListsPanel({ search, filters, setFilters }: { search: string; filters: 
 
 function PeoplePanel({ search }: { search: string }) {
   const room = useBottomRoom();
+  const list = useRetapToTop<number>();
   const found = usePeopleSearch(search);
   const suggested = useSuggestedPeople();
   if (search)
@@ -296,7 +307,7 @@ function PeoplePanel({ search }: { search: string }) {
         <CommunityPeople people={people} />
       </View>
     );
-  return <FlashList data={[0]} renderItem={() => <>{body}</>} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room }} />;
+  return <FlashList ref={list} data={[0]} renderItem={() => <>{body}</>} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room }} />;
 }
 
 export function JogosPage() {
@@ -342,32 +353,30 @@ export function JogosPage() {
         </View>
         <Segmented block label="Buscar em" value={kind} position={position} options={KIND_OPTIONS} onChange={changeKind} />
       </View>
-      <GameMenuScope>
-        <AnimatedPagerView
-          ref={pager}
-          style={{ flex: 1 }}
-          initialPage={index}
-          onPageScroll={onPageScroll}
-          onPageSelected={(e) => {
-            const at = e.nativeEvent.position;
-            target.current = at;
-            showKind(SEARCH_KINDS[at] ?? 'jogos');
-          }}
-        >
-          <View key="jogos" collapsable={false} style={{ flex: 1 }}>
-            {kind === 'jogos' ? <GamesPanel search={search} filters={filters} setFilters={setFilters} view={view} onKind={changeKind} /> : null}
-          </View>
-          <View key="tudo" collapsable={false} style={{ flex: 1 }}>
-            {kind === 'tudo' ? <AllPanel search={search} view={view} onKind={changeKind} /> : null}
-          </View>
-          <View key="listas" collapsable={false} style={{ flex: 1 }}>
-            {kind === 'listas' ? <ListsPanel search={search} filters={filters} setFilters={setFilters} /> : null}
-          </View>
-          <View key="pessoas" collapsable={false} style={{ flex: 1 }}>
-            {kind === 'pessoas' ? <PeoplePanel search={search} /> : null}
-          </View>
-        </AnimatedPagerView>
-      </GameMenuScope>
+      <AnimatedPagerView
+        ref={pager}
+        style={{ flex: 1 }}
+        initialPage={index}
+        onPageScroll={onPageScroll}
+        onPageSelected={(e) => {
+          const at = e.nativeEvent.position;
+          target.current = at;
+          showKind(SEARCH_KINDS[at] ?? 'jogos');
+        }}
+      >
+        <View key="jogos" collapsable={false} style={{ flex: 1 }}>
+          {kind === 'jogos' ? <GamesPanel search={search} filters={filters} setFilters={setFilters} view={view} onKind={changeKind} /> : null}
+        </View>
+        <View key="tudo" collapsable={false} style={{ flex: 1 }}>
+          {kind === 'tudo' ? <AllPanel search={search} view={view} onKind={changeKind} /> : null}
+        </View>
+        <View key="listas" collapsable={false} style={{ flex: 1 }}>
+          {kind === 'listas' ? <ListsPanel search={search} filters={filters} setFilters={setFilters} /> : null}
+        </View>
+        <View key="pessoas" collapsable={false} style={{ flex: 1 }}>
+          {kind === 'pessoas' ? <PeoplePanel search={search} /> : null}
+        </View>
+      </AnimatedPagerView>
     </View>
   );
 }

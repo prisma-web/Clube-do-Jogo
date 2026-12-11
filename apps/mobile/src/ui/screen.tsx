@@ -2,13 +2,14 @@ import { createContext, memo, startTransition, use, useCallback, useEffect, useI
 import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type PagerView from 'react-native-pager-view';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
+import { useTabRetap } from '@/shell/tab-retap';
 import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
@@ -144,13 +145,15 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
+  const typing = useRef<KeyboardAwareScrollViewRef>(null);
+  useTabRetap(() => (keyboard ? typing.current : scroller.current)?.scrollTo({ y: 0, animated: true }));
   const content = { paddingHorizontal: bleed ? 0 : 16, paddingTop: hero ? 0 : 12, paddingBottom: room, gap: 24 };
   const body = !scroll ? (
     <View className="flex-1" style={content}>
       {children}
     </View>
   ) : keyboard ? (
-    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
+    <KeyboardAwareScrollView ref={typing} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
       {children}
     </KeyboardAwareScrollView>
   ) : (
@@ -239,6 +242,12 @@ export function PageList<T>({ header, footer, gap, ref, onScrollBeginDrag, onScr
     [ref],
   );
   const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory?.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
+  useTabRetap(() => {
+    if (host?.active === false) return;
+    resume.current = 0;
+    memory?.set(SCROLL_OFFSET, 0);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  });
   return (
     <ListScroller value={scroller}>
       <ScreenScroll value={host?.active === false ? null : scroller}>
@@ -351,6 +360,12 @@ function ScrollTabPage({ active, gap, memory, onRefresh, children }: TabPageProp
   const scroller = useAnimatedRef<Animated.ScrollView>();
   const resume = useRef((memory.get(SCROLL_OFFSET) as number | undefined) ?? 0);
   const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
+  useTabRetap(() => {
+    if (!active) return;
+    resume.current = 0;
+    memory.set(SCROLL_OFFSET, 0);
+    scroller.current?.scrollTo({ y: 0, animated: true });
+  });
   return (
     <Animated.ScrollView
       ref={scroller}

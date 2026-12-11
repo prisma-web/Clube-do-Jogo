@@ -13,6 +13,7 @@ import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { Sheet } from '@/ui/sheet';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const deps: ClubGameDeps = {
   clientFor: (clubId) => getMobileClubSupabaseClient(clubId),
@@ -149,7 +150,7 @@ function ClubGameBody({ game, club, onClose, onPhase }: { game: Game; club: { id
       {phase === 'confirm-current' || phase === 'confirm-next' ? (
         <>
           <Text className="px-1 text-body text-label-2">
-            {clubGameConfirmParts(mode, game.title, activeTitle, hasCycle).map((part, index) => (
+            {bounded(clubGameConfirmParts(mode, game.title, activeTitle, hasCycle), FEW_MAX).map((part, index) => (
               <Text key={index} className={part.strong ? 'font-semibold text-label' : undefined}>
                 {part.text}
               </Text>

@@ -110,6 +110,10 @@ export async function readClubPlan(supabase: DataSupabaseClient, clubId: string)
   return { ...(cap.data as object), members: members.count || 0, end: boost.data?.[0]?.ends_at || null } as ClubPlan;
 }
 
+export const CLUB_PURCHASES_LIMIT = 50;
+export const CLUB_REPORTS_LIMIT = 100;
+export const CLUB_AUDIT_EVENTS_LIMIT = 50;
+
 export async function readClubPurchases(supabase: DataSupabaseClient, clubId: string, buyerId: string): Promise<ClubPurchase[]> {
   const { data, error } = await supabase
     .from('checkout_orders')
@@ -117,16 +121,16 @@ export async function readClubPurchases(supabase: DataSupabaseClient, clubId: st
     .eq('club_id', clubId)
     .eq('buyer_id', buyerId)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(CLUB_PURCHASES_LIMIT);
   if (error) throw error;
   return (data || []) as ClubPurchase[];
 }
 
 export async function readClubModeration(supabase: DataSupabaseClient, clubId: string, manager: boolean): Promise<ClubModerationData> {
   const [reports, events, memberships] = await Promise.all([
-    supabase.from('club_reports').select('id,reason,resolved_at,created_at').eq('club_id', clubId).order('created_at', { ascending: false }).limit(100),
+    supabase.from('club_reports').select('id,reason,resolved_at,created_at').eq('club_id', clubId).order('created_at', { ascending: false }).limit(CLUB_REPORTS_LIMIT),
     manager
-      ? supabase.from('club_audit_events').select('id,action,created_at').eq('club_id', clubId).order('created_at', { ascending: false }).limit(50)
+      ? supabase.from('club_audit_events').select('id,action,created_at').eq('club_id', clubId).order('created_at', { ascending: false }).limit(CLUB_AUDIT_EVENTS_LIMIT)
       : Promise.resolve({ data: [] as ClubAuditEvent[], error: null }),
     supabase.from('club_memberships').select('user_id').eq('club_id', clubId).eq('status', 'active'),
   ]);

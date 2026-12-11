@@ -15,9 +15,8 @@ import type { MenuEntry } from '@/ui/overlayStore';
 import { Stars } from '@/ui/rating';
 import { PageList, type PageListProps } from '@/ui/screen';
 import { sameCardProps } from './card-props';
-import { GameCard, scoped, useGameCardMenu } from './GameCard';
+import { GameCard, useGameCardMenu } from './GameCard';
 import { statusIcons } from './game-icons';
-import { GameMenuScope } from './game-menu';
 import { collectionItems, type CollectionItem, type GameEntry, type GameView } from './collection-items';
 
 export { collectionItems, type CollectionItem, type GameEntry, type GameView };
@@ -122,7 +121,7 @@ function GameRowView({ signedIn, ...entry }: GameRowProps) {
   );
 }
 
-export const GameRow = memo(scoped(GameRowView), sameCardProps);
+export const GameRow = memo(GameRowView, sameCardProps);
 
 const GridRow = memo(function GridRow({ entries, signedIn }: { entries: readonly GameEntry[]; signedIn: boolean }) {
   return (
@@ -165,9 +164,5 @@ export function GameCollectionList({ entries, signedIn, view: fixed, empty, ...p
   const view = fixed ?? chosen;
   const render = useCollectionRenderer(signedIn);
   const data = useMemo(() => collectionItems(entries, view), [entries, view]);
-  return (
-    <GameMenuScope>
-      <PageList data={data} renderItem={render} keyExtractor={collectionKey} getItemType={collectionType} ListEmptyComponent={empty ? <>{empty}</> : undefined} {...props} />
-    </GameMenuScope>
-  );
+  return <PageList data={data} renderItem={render} keyExtractor={collectionKey} getItemType={collectionType} ListEmptyComponent={empty ? <>{empty}</> : undefined} {...props} />;
 }

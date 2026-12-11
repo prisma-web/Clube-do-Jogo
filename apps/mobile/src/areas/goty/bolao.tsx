@@ -43,6 +43,7 @@ import { confirm } from '@/ui/overlayStore';
 import { RowSelect } from '@/ui/select';
 import { timing } from '@/theme/motion';
 import { EmptySlot, NomineeArt, useToneText, VerdictMark } from './art';
+import { bounded, GOTY_CATEGORIES_MAX } from '@/ui/bounded';
 
 export function useBolao(state: GotyFullState, userId: string) {
   const mine = useMemo(() => myBolaoPicks(state.bolaoVotes, userId), [state.bolaoVotes, userId]);
@@ -308,7 +309,7 @@ function Admin({ state, announced, actions, isDemo }: { state: GotyFullState; an
           <ListTitle flush>{gotyCopy.officialWinners}</ListTitle>
           <SearchField value={search} onChangeText={setSearch} accessibilityLabel={gotyCopy.searchCategoryLabel} placeholder={gotyCopy.searchCategoryPlaceholder} />
           <ListSection>
-            {categories.map((category) => {
+            {bounded(categories, GOTY_CATEGORIES_MAX).map((category) => {
               const winner = gotyWinnerOf(category);
               return (
                 <ListRow
@@ -367,7 +368,7 @@ export function GotyBolao({ state, userId, isDemo, phase, audienceFilter, action
         const answered = categories.filter((category) => mine.has(category.id)).length;
         return (
           <ListSection key={section.id} title={section.label} aside={<Text className="tabular text-footnote text-label-3">{`${answered}/${categories.length}`}</Text>}>
-            {categories.map((category) => (
+            {bounded(categories, GOTY_CATEGORIES_MAX).map((category) => (
               <CategoryRow key={category.id} category={category} chosenId={mine.get(category.id) ?? null} onOpen={() => onOpenCategory(category.slug)} />
             ))}
           </ListSection>

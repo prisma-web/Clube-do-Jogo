@@ -12,6 +12,7 @@ import { goBack } from '@/lib/nav';
 import { imageUrl } from '@/platform/config';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
+import { bounded, GAME_GALLERY_MAX } from '@/ui/bounded';
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -167,7 +168,7 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor, fall
     <View className="flex-1" style={{ backgroundColor: '#000000' }}>
       <StatusBar style="light" hidden={!chrome} />
       <PagerView style={{ flex: 1 }} initialPage={start} scrollEnabled={!zoomed} onPageSelected={(e) => setIndex(e.nativeEvent.position)}>
-        {images.map((uri, i) => (
+        {bounded(images, GAME_GALLERY_MAX).map((uri, i) => (
           <View key={`${uri}-${i}`} collapsable={false} style={{ width, height }}>
             <ZoomableImage uri={uri} fallback={fallback} label={labelFor(i)} width={width} height={height} onZoomChange={setZoomed} onDismiss={close} onTap={() => setChrome((v) => !v)} />
           </View>

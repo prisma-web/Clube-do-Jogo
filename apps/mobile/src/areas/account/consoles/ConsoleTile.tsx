@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { collapsedTiles, consoleLabels, SHOW_LESS, showMoreLabel } from '@clube-do-jogo/domain';
 import { Press, Text } from '@/ui/base';
 import { ConsoleIcon, type ConsolePlatform } from './ConsoleIcon';
+import { bounded, PLATFORM_CATALOG_MAX } from '@/ui/bounded';
 
 export function ConsoleTile({ platform }: { platform: ConsolePlatform & { name: string } }) {
   return (
@@ -25,7 +26,7 @@ export function ConsoleTiles({ platforms, title = 'Consoles' }: { platforms: rea
         {title}
       </Text>
       <View className="mt-2.5 flex-row flex-wrap" style={{ gap: 8 }}>
-        {platforms.slice(0, count).map((item) => (
+        {bounded(platforms.slice(0, count), PLATFORM_CATALOG_MAX).map((item) => (
           <View key={item.igdb_platform_id} style={{ width: '48.5%' }}>
             <ConsoleTile platform={item} />
           </View>

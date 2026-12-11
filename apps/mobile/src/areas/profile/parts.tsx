@@ -5,7 +5,7 @@ import {
   GAME_STATUS_LABELS,
   dayParts,
   formatRegistroDay,
-  groupEntriesByMonth,
+  PROFILE_RECENT,
   profileLabels,
   registroCount,
   registroDateLabel,
@@ -20,6 +20,7 @@ import { Bubble } from '@/ui/badges';
 import { IconButton } from '@/ui/button';
 import { Card, ListTitle } from '@/ui/list';
 import { Poster } from '@/ui/media';
+import { bounded } from '@/ui/bounded';
 import { Stars } from '@/ui/rating';
 
 export const gamePath = (gameId: string) => `/jogos/${encodeURIComponent(gameId)}`;
@@ -82,40 +83,48 @@ function InfoLink({ game }: { game: DiaryGame }) {
   return <IconButton icon="info" label={openGameLabel(game.title)} variant="plain" onPress={() => go(gamePath(game.id))} />;
 }
 
+export function ReviewEntry({ entry, onOpen, masked }: { entry: DiaryEntry; onOpen: (entry: DiaryEntry) => void; masked: boolean }) {
+  return (
+    <View className="px-4 py-3">
+      <View className="min-w-0 flex-row items-center gap-1">
+        <Press feedback="row" label={entry.game.title} onPress={() => onOpen(entry)} className="min-w-0 flex-1 flex-row items-center gap-3">
+          <Poster src={entry.game.image_url} title={entry.game.title} thumb width={2.5 * REM} />
+          <View className="min-w-0 flex-1">
+            <GameTitle game={entry.game} headline />
+            <View className="mt-0.5 min-w-0 flex-row items-center gap-2">
+              <LogMarks log={{ ...entry, review: null }} />
+              <Text className="tabular text-footnote text-label-2">{formatRegistroDay(entry)}</Text>
+            </View>
+          </View>
+        </Press>
+        <View className="-mr-3">
+          <InfoLink game={entry.game} />
+        </View>
+      </View>
+      <View className="mt-2.5">
+        <ReviewText text={entry.review!} masked={masked} clamp />
+      </View>
+    </View>
+  );
+}
+
 export function ReviewCards({ entries, onOpen, masked }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void; masked: (entry: DiaryEntry) => boolean }) {
   return (
     <Card>
-      {entries.map((entry, index) => (
-        <View key={entry.id} className={`px-4 py-3 ${index ? 'border-t-hairline border-separator' : ''}`}>
-          <View className="min-w-0 flex-row items-center gap-1">
-            <Press feedback="row" label={entry.game.title} onPress={() => onOpen(entry)} className="min-w-0 flex-1 flex-row items-center gap-3">
-              <Poster src={entry.game.image_url} title={entry.game.title} thumb width={2.5 * REM} />
-              <View className="min-w-0 flex-1">
-                <GameTitle game={entry.game} headline />
-                <View className="mt-0.5 min-w-0 flex-row items-center gap-2">
-                  <LogMarks log={{ ...entry, review: null }} />
-                  <Text className="tabular text-footnote text-label-2">{formatRegistroDay(entry)}</Text>
-                </View>
-              </View>
-            </Press>
-            <View className="-mr-3">
-              <InfoLink game={entry.game} />
-            </View>
-          </View>
-          <View className="mt-2.5">
-            <ReviewText text={entry.review!} masked={masked(entry)} clamp />
-          </View>
+      {bounded(entries, PROFILE_RECENT.reviews).map((entry, index) => (
+        <View key={entry.id} className={index ? 'border-t-hairline border-separator' : ''}>
+          <ReviewEntry entry={entry} onOpen={onOpen} masked={masked(entry)} />
         </View>
       ))}
     </Card>
   );
 }
 
-function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: () => void }) {
+export function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: (entry: DiaryEntry) => void }) {
   const { day, weekday } = dayParts(entry);
   return (
     <View className="flex-row items-center">
-      <Press feedback="row" label={`${entry.game.title}, ${registroDateLabel(entry, todayISO())}`} onPress={onOpen} className="min-h-[4.25rem] min-w-0 flex-1 flex-row items-center gap-3 px-4 py-2">
+      <Press feedback="row" label={`${entry.game.title}, ${registroDateLabel(entry, todayISO())}`} onPress={() => onOpen(entry)} className="min-h-[4.25rem] min-w-0 flex-1 flex-row items-center gap-3 px-4 py-2">
         <View className="w-9 shrink-0 items-center">
           <Text className={`tabular text-title2 font-semibold leading-6 ${weekday ? 'text-label' : 'text-label-4'}`}>{day}</Text>
           <Text className="text-caption text-label-2">{weekday}</Text>
@@ -140,23 +149,6 @@ function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: () => void }) 
   );
 }
 
-export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
-  return (
-    <View className="gap-6">
-      {groupEntriesByMonth(entries).map((month) => (
-        <View key={month.key} accessibilityLabel={month.label}>
-          <ListTitle aside={<Text className="tabular text-footnote text-label-2">{registroCount(month.entries.length)}</Text>}>
-            {month.label}
-          </ListTitle>
-          <Card>
-            {month.entries.map((entry, index) => (
-              <View key={entry.id} className={index ? 'border-t-hairline border-separator' : ''}>
-                <DiaryRow entry={entry} onOpen={() => onOpen(entry)} />
-              </View>
-            ))}
-          </Card>
-        </View>
-      ))}
-    </View>
-  );
+export function DiaryMonthTitle({ label, total }: { label: string; total: number }) {
+  return <ListTitle aside={<Text className="tabular text-footnote text-label-2">{registroCount(total)}</Text>}>{label}</ListTitle>;
 }

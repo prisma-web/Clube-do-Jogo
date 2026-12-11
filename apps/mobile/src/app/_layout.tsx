@@ -10,6 +10,7 @@ import { Uniwind } from 'uniwind';
 import { AppData } from '@/boot/AppData';
 import { AddToListSheet } from '@/components/add-to-list';
 import { AddToVoteSheet } from '@/components/add-to-vote';
+import { GameMenuScope } from '@/components/game-menu';
 import { GatesHost } from '@/areas/gates/GatesHost';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { AuthGate } from '@/shell/AuthGate';
@@ -34,29 +35,31 @@ export default function RootLayout() {
           <KeyboardProvider>
             <ThemeProvider value={{ ...base, colors: { ...base.colors, background } }}>
               <AppData>
-                <StatusBar style={dark ? 'light' : 'dark'} />
-                <MotionConfig />
-                <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
-                  <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-                </Stack>
-                <ErrorBoundary fallback={null}>
-                  <SectionScope>
-                    <TabBar />
-                  </SectionScope>
-                </ErrorBoundary>
-                <NavFloor />
-                <ErrorBoundary fallback={null}>
-                  <RegistroSheet />
-                </ErrorBoundary>
-                <ErrorBoundary fallback={null}>
-                  <AddToVoteSheet />
-                  <AddToListSheet />
-                </ErrorBoundary>
-                <ErrorBoundary fallback={null}>
-                  <GatesHost />
-                </ErrorBoundary>
-                <OverlayHost />
-                <AuthGate />
+                <GameMenuScope>
+                  <StatusBar style={dark ? 'light' : 'dark'} />
+                  <MotionConfig />
+                  <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
+                    <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+                  </Stack>
+                  <ErrorBoundary fallback={null}>
+                    <SectionScope>
+                      <TabBar />
+                    </SectionScope>
+                  </ErrorBoundary>
+                  <NavFloor />
+                  <ErrorBoundary fallback={null}>
+                    <RegistroSheet />
+                  </ErrorBoundary>
+                  <ErrorBoundary fallback={null}>
+                    <AddToVoteSheet />
+                    <AddToListSheet />
+                  </ErrorBoundary>
+                  <ErrorBoundary fallback={null}>
+                    <GatesHost />
+                  </ErrorBoundary>
+                  <OverlayHost />
+                  <AuthGate />
+                </GameMenuScope>
               </AppData>
             </ThemeProvider>
           </KeyboardProvider>

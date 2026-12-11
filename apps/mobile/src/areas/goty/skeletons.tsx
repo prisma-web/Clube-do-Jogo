@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Skeleton } from '@/ui/feedback';
 import { Card } from '@/ui/list';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const six = [0, 1, 2, 3, 4, 5];
 
@@ -8,7 +9,7 @@ export function GotyNomineesSkeleton() {
   return (
     <View>
       <View className="flex-row gap-1.5">
-        {six.map((index) => (
+        {bounded(six, FEW_MAX).map((index) => (
           <View key={index} className="flex-1">
             <Skeleton className="aspect-[3/4] w-full rounded-[6px]" />
           </View>
@@ -61,7 +62,7 @@ function BolaoSkeleton() {
           <Skeleton className="h-3.5 w-28" />
         </View>
         <Card>
-          {six.map((index) => (
+          {bounded(six, FEW_MAX).map((index) => (
             <View key={index} className={`flex-row items-center gap-3 px-4 ${index ? 'border-t-hairline border-separator' : ''}`}>
               <View className="my-1.5 w-10">
                 <Skeleton className="aspect-[3/4] w-full rounded-[8px]" />

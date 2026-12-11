@@ -7,6 +7,9 @@ import { haptic, Icon, MAX_FONT_SCALE, Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
 import { Avatar } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
+import { bounded } from '@/ui/bounded';
+
+const MENTION_CANDIDATES_MAX = 6;
 
 export interface Candidate {
   id: string;
@@ -69,7 +72,7 @@ export function Composer({ draftKey, members, myId, replyTo, editing, onCancelRe
   }, [focusSignal]);
 
   const query = mentionQueryAt(text, caret);
-  const candidates = query && query.start !== dismissed ? filterMentionCandidates(members.filter((member) => member.id !== myId), query.query, 6) : [];
+  const candidates = query && query.start !== dismissed ? filterMentionCandidates(members.filter((member) => member.id !== myId), query.query, MENTION_CANDIDATES_MAX) : [];
 
   function pick(person: Candidate) {
     if (!query) return;
@@ -128,7 +131,7 @@ export function Composer({ draftKey, members, myId, replyTo, editing, onCancelRe
     <View>
       {candidates.length > 0 ? (
         <View accessibilityLabel="Mencionar um membro" className="mb-2 overflow-hidden rounded-[16px] border-hairline border-glass-edge bg-glass p-1">
-          {candidates.map((person) => (
+          {bounded(candidates, MENTION_CANDIDATES_MAX).map((person) => (
             <Press key={person.id} feedback="row" label={`Mencionar ${person.name}`} onPress={() => pick(person)} className="min-h-11 flex-row items-center gap-3 rounded-control px-2.5">
               <Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={28} />
               <Text numberOfLines={1} className="min-w-0 flex-1 text-body">

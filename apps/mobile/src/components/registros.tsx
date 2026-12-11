@@ -16,6 +16,7 @@ import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
 import { useGameActions } from './use-game-actions';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const SECOND_TAP_MS = 600;
 
@@ -24,7 +25,7 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   return (
     <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2">
-      {gameActions(registros.status, latestRegistro(registros.registros)).map((action) => (
+      {bounded(gameActions(registros.status, latestRegistro(registros.registros)), FEW_MAX).map((action) => (
         <Button
           key={action.id}
           title={action.label}

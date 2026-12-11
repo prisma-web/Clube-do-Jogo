@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, Pattern, Rect } from 'react-native-svg';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 type Draw = (id: (name: string) => string) => ReactNode;
 
@@ -88,7 +89,7 @@ export const CLUB_ARTS: ReadonlyArray<{ name: string; draw: Draw }> = [
         <G transform={`translate(${x} ${y}) rotate(${angle})`}>
           <Rect x="-24" y="-20" width="56" height="56" rx="12" fill="#7a2a0c" />
           <Rect x="-28" y="-28" width="56" height="56" rx="12" fill="#fbf4ea" />
-          {pips.map(([px, py]) => (
+          {bounded(pips, FEW_MAX).map(([px, py]) => (
             <Circle key={`${px}-${py}`} cx={px} cy={py} r="5" fill="#2a1a12" />
           ))}
         </G>

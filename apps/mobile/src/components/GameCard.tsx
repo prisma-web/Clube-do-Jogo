@@ -13,7 +13,7 @@ import { useFrame } from '@/ui/measure';
 import { Poster } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { statusIcons } from './game-icons';
-import { GameMenuScope, useScopedGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
+import { useScopedGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
 import { sameCardProps } from './card-props';
 import type { RegistroGame } from './registro-store';
 
@@ -33,16 +33,9 @@ export function useGameCardMenu(game: RegistroGame, signedIn: boolean, extra?: r
   const queryClient = useQueryClient();
   const menuOf = useScopedGameMenu();
   const status = useShelfStatus(game.id, signedIn);
-  const menu = () => (menuOf ? withExtras(menuOf({ game, ...cachedGameMarks(queryClient, session, game.id) } satisfies GameMenuSubject), extra) : null);
+  const menu = () => withExtras(menuOf({ game, ...cachedGameMarks(queryClient, session, game.id) } satisfies GameMenuSubject), extra);
   const wheel = useHoldWheel(() => (signedIn ? menu() : null), { anchor: 'pointer', enabled: signedIn });
   return { status, menu, wheel };
-}
-
-export function scoped<P extends object>(Body: (props: P) => ReactNode) {
-  function Scoped(props: P) {
-    return useScopedGameMenu() ? <Body {...props} /> : <GameMenuScope><Body {...props} /></GameMenuScope>;
-  }
-  return Scoped;
 }
 
 const POSTER_FRAME: ViewStyle = { overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } };
@@ -119,4 +112,4 @@ function CardBody({ game, signedIn, meta, aside, rating, note, rank, showStatus 
   );
 }
 
-export const GameCard = memo(scoped(CardBody), sameCardProps);
+export const GameCard = memo(CardBody, sameCardProps);

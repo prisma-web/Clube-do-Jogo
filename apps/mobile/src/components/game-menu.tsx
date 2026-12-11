@@ -103,7 +103,7 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
 
 export type GameMenuOf = (subject: GameMenuSubject) => QuickMenu;
 
-export function useGameMenu(): GameMenuOf {
+function useGameMenu(): GameMenuOf {
   const tools = useMenuTools();
   const latest = useRef(tools);
   useEffect(() => {
@@ -119,6 +119,8 @@ export function GameMenuScope({ children }: { children: ReactNode }) {
   return <MenuScope value={useGameMenu()}>{children}</MenuScope>;
 }
 
-export function useScopedGameMenu(): GameMenuOf | null {
-  return use(MenuScope);
+export function useScopedGameMenu(): GameMenuOf {
+  const menuOf = use(MenuScope);
+  if (!menuOf) throw new Error('useScopedGameMenu precisa estar dentro de GameMenuScope.');
+  return menuOf;
 }

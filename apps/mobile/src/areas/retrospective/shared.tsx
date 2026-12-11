@@ -10,6 +10,7 @@ import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
 import { Avatar, Poster } from '@/ui/media';
+import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 
 export const RetrospectiveNav = createContext<{ openGame: (gameId: string) => void }>({ openGame: () => undefined });
 
@@ -75,7 +76,7 @@ export function StatTile({ label, value }: { label: string; value: string }) {
 export function StatGrid({ children, columns = 2 }: { children: ReactNode[]; columns?: number }) {
   return (
     <View className="flex-row flex-wrap">
-      {children.map((child, index) => (
+      {bounded(children, FEW_MAX).map((child, index) => (
         <View key={index} className="pb-4 pr-3" style={{ width: `${100 / columns}%` }}>
           {child}
         </View>
@@ -87,7 +88,7 @@ export function StatGrid({ children, columns = 2 }: { children: ReactNode[]; col
 export function MemberPicker({ members, selectedId, onSelect, label }: { members: Profile[]; selectedId: string | null; onSelect: (id: string) => void; label: string }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
-      {members.map((member) => {
+      {bounded(members, CLUB_MEMBERS_MAX).map((member) => {
         const selected = member.id === selectedId;
         return (
           <Press

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,10 +25,11 @@ import { Button, IconButton } from '@/ui/button';
 import { Chip, ChipRow, Switch } from '@/ui/controls';
 import { EmptyState, ListSkeleton, QueryState } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
-import { Card, ListSection } from '@/ui/list';
+import { Card, ListTitle } from '@/ui/list';
+import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
-import { Screen } from '@/ui/screen';
+import { ScreenList } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { siteOrigin } from './pieces';
 
@@ -174,6 +175,10 @@ function CreateInviteSheet({ open, onClose, club, onCreated }: { open: boolean; 
   );
 }
 
+type InviteItem = { invite: ClubInviteListItem; first: boolean; last: boolean };
+
+const inviteKey = (item: InviteItem) => item.invite.id;
+
 function InviteRow({ invite, club, myId, onRevoke }: { invite: ClubInviteListItem; club: ClubMembership; myId: string | null; onRevoke: () => void }) {
   const secret = createdInvites.get(invite.id);
   const by = invite.invited_by.id === myId ? 'Você' : invite.invited_by.name;
@@ -237,29 +242,59 @@ export function InvitesPage({ club }: { club: ClubMembership }) {
     }
   };
 
+  const items = invites.data;
+  const rows = useMemo<InviteItem[]>(() => (items ?? []).map((invite, at, all) => ({ invite, first: at === 0, last: at === all.length - 1 })), [items]);
+  const look = useCardRowLook();
+  const { color, radius, edge } = look;
+  const revokeLatest = useRef(revoke);
+  useLayoutEffect(() => {
+    revokeLatest.current = revoke;
+  });
+  const render = useCallback(
+    ({ item }: { item: InviteItem }) => (
+      <CardRow look={{ color, radius, edge }} first={item.first} last={item.last}>
+        <InviteRow invite={item.invite} club={club} myId={userId} onRevoke={() => void revokeLatest.current(item.invite)} />
+      </CardRow>
+    ),
+    [color, radius, edge, club, userId],
+  );
+  const notice =
+    settled && !canInvite ? (
+      <Notice tone="info" title="Só administradores convidam neste clube">
+        Peça a um administrador um convite, ou que libere convites de membros nas configurações.
+      </Notice>
+    ) : null;
   return (
-    <Screen title="Convites" back={`/c/${club.slug}`} trailing={<Button variant="tinted" size="sm" icon="plus" title="Novo" disabled={!canInvite} onPress={() => setCreateOpen(true)} />} onRefresh={() => invites.refetch()}>
-      {settled && !canInvite ? (
-        <Notice tone="info" title="Só administradores convidam neste clube">
-          Peça a um administrador um convite, ou que libere convites de membros nas configurações.
-        </Notice>
-      ) : null}
-      <QueryState
-        query={invites}
-        skeleton={<ListSkeleton rows={3} />}
-        errorTitle="Não foi possível carregar os convites"
-        isEmpty={(items) => items.length === 0}
-        empty={<EmptyState icon="user-plus" title="Nenhum convite ativo" action={canInvite ? <Button title="Criar convite" onPress={() => setCreateOpen(true)} /> : undefined} />}
-      >
-        {(items) => (
-          <ListSection title={admin ? 'Convites ativos' : 'Seus convites ativos'} footer="Por segurança, o link e o código só aparecem na hora em que o convite é criado. Perdeu? Revogue e crie outro.">
-            {items.map((invite) => (
-              <InviteRow key={invite.id} invite={invite} club={club} myId={userId} onRevoke={() => void revoke(invite)} />
-            ))}
-          </ListSection>
-        )}
-      </QueryState>
+    <>
+      <ScreenList
+        bar={{ title: 'Convites', back: `/c/${club.slug}`, trailing: <Button variant="tinted" size="sm" icon="plus" title="Novo" disabled={!canInvite} onPress={() => setCreateOpen(true)} /> }}
+        onRefresh={() => invites.refetch()}
+        data={rows}
+        renderItem={render}
+        keyExtractor={inviteKey}
+        header={
+          notice || rows.length ? (
+            <>
+              {notice && rows.length ? <View className="mb-6">{notice}</View> : notice}
+              {rows.length ? <ListTitle>{admin ? 'Convites ativos' : 'Seus convites ativos'}</ListTitle> : null}
+            </>
+          ) : undefined
+        }
+        gap={rows.length ? 0 : undefined}
+        footer={rows.length ? <Text className="mt-1.5 px-4 text-footnote text-label-3">Por segurança, o link e o código só aparecem na hora em que o convite é criado. Perdeu? Revogue e crie outro.</Text> : null}
+        ListEmptyComponent={
+          <QueryState
+            query={invites}
+            skeleton={<ListSkeleton rows={3} />}
+            errorTitle="Não foi possível carregar os convites"
+            isEmpty={(loaded) => loaded.length === 0}
+            empty={<EmptyState icon="user-plus" title="Nenhum convite ativo" action={canInvite ? <Button title="Criar convite" onPress={() => setCreateOpen(true)} /> : undefined} />}
+          >
+            {() => null}
+          </QueryState>
+        }
+      />
       <CreateInviteSheet open={createOpen} onClose={() => setCreateOpen(false)} club={club} onCreated={() => void invites.refetch()} />
-    </Screen>
+    </>
   );
 }

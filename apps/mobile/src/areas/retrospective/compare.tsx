@@ -34,6 +34,7 @@ import { Disclosure } from '@/ui/disclosure';
 import { Card } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { AnimatedBar, GameRowButton, MemberPicker, SectionTitle } from './shared';
+import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 
 function statusInk(status: ProgressStatus): string {
   if (status === 'finished') return 'text-sys-green';
@@ -98,7 +99,7 @@ export function AffinityDetail({ personal, affinity, scale, onCompare, onSelectS
         </Text>
       </View>
       <View className="mt-1.5 gap-2">
-        {affinity.sharedGames.map((game) => (
+        {bounded(affinity.sharedGames, FEW_MAX).map((game) => (
           <GameRowButton key={`${game.month}-${game.gameId}`} month={game.month} gameId={game.gameId} title={game.gameTitle} coverUrl={game.coverUrl} onPress={() => onSelectStage(game.month)}>
             <View className="shrink-0 flex-row gap-2">
               <Text className="tabular w-12 text-right text-footnote font-semibold text-accent-text">{formatRating(game.leftRating, scale)}</Text>
@@ -121,7 +122,7 @@ export function AllAffinities({ affinities, scale, onOpen }: { affinities: Retro
   return (
     <View className="px-4 pb-6 pt-2">
       <Text className="mb-3 text-footnote text-label-2">{RETROSPECTIVE_AFFINITY_EXPLANATION}</Text>
-      {affinities.map((affinity, index) => (
+      {bounded(affinities, CLUB_MEMBERS_MAX).map((affinity, index) => (
         <Press key={affinity.profile.id} feedback="row" label={retrospectiveMemberName(affinity.profile)} onPress={() => onOpen(affinity)} className="w-full min-w-0 flex-row items-center gap-3 rounded-control py-2">
           <Text className="tabular w-5 text-center text-footnote font-semibold text-label-3">{index + 1}</Text>
           <Avatar src={affinity.profile.avatar_url} crop={affinity.profile.avatar_crop} name={affinity.profile.name} size={36} />
@@ -153,7 +154,7 @@ function ComparisonTable({ leftLabel, rightLabel, rows }: { leftLabel: string; r
           {rightLabel}
         </Text>
       </View>
-      {rows.map((row) => (
+      {bounded(rows, FEW_MAX).map((row) => (
         <View key={row.label} className="flex-row gap-2 border-t-hairline border-separator py-2">
           <View style={{ width: '38%' }}>
             <Text className="text-footnote font-semibold text-label-2">{row.label}</Text>
@@ -216,7 +217,7 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
         <View className="mt-4">
           <Legend left={left} />
           <View className="gap-2.5">
-            {criteria.map((criterion, index) => {
+            {bounded(criteria, FEW_MAX).map((criterion, index) => {
               const mine = personal.criteriaAverages[criterion];
               const theirs = club.clubCriteriaAverages[criterion];
               return (
@@ -238,7 +239,7 @@ function ClubComparisonBlock({ personal, club, scale, onSelectStage }: { persona
         </View>
       ) : null}
       <GameByGame count={club.stageComparisons.length}>
-        {club.stageComparisons.map((stage) => (
+        {bounded(club.stageComparisons, FEW_MAX).map((stage) => (
           <GameRowButton key={`${stage.month}-${stage.gameId}`} month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onPress={() => onSelectStage(stage.month)}>
             <View className="shrink-0 items-end">
               <Text className={`text-footnote ${statusInk(stage.myStatus)}`}>
@@ -287,7 +288,7 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
           ]}
         />
         <View className="mt-3 flex-row gap-2">
-          {counts.map((item) => (
+          {bounded(counts, FEW_MAX).map((item) => (
             <View key={item.label} className="min-w-0 flex-1 items-center">
               <Text className="tabular text-headline text-label">{formatRetrospectiveCount(item.value)}</Text>
               <Text className="text-center text-footnote text-label-2">{item.label}</Text>
@@ -295,7 +296,7 @@ function MemberComparisonBlock({ personal, member, result, scale, onOpenAffinity
           ))}
         </View>
         <GameByGame count={result.stageComparisons.length}>
-          {result.stageComparisons.map((stage) => (
+          {bounded(result.stageComparisons, FEW_MAX).map((stage) => (
             <GameRowButton key={`${stage.month}-${stage.gameId}`} month={stage.month} gameId={stage.gameId} title={stage.gameTitle} coverUrl={stage.coverUrl} onPress={() => onSelectStage(stage.month)}>
               <View className="shrink-0 items-end">
                 <Text className={`text-footnote ${statusInk(stage.leftStatus)}`}>

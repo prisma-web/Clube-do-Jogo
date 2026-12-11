@@ -20,6 +20,7 @@ import { TextField } from '@/ui/fields';
 import { Card, ListRow, ListSection } from '@/ui/list';
 import { confirm } from '@/ui/overlayStore';
 import type { SecurityActions } from './perform';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function qrMarkup(dataUrl: string): string | null {
   const comma = dataUrl.indexOf(',');
@@ -136,7 +137,7 @@ export function TwoFactor({ db, actions }: { db: DataSupabaseClient | null; acti
   return (
     <>
       <ListSection title="Verificação em duas etapas" footer={SECURITY_MESSAGES.twoFactorFooter}>
-        {factors.map((factor) => (
+        {bounded(factors, FEW_MAX).map((factor) => (
           <ListRow
             key={factor.id}
             leading={<Icon name="shield-check" size={20} color="label-2" />}

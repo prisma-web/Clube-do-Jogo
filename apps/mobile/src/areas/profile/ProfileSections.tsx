@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import type { DiaryEntry, DiaryPage, ListSummary } from '@clube-do-jogo/data';
-import { formatRegistroDay, profileLabels, profileSections, profileSubPath, type ProfileSubPage } from '@clube-do-jogo/domain';
+import { formatRegistroDay, PROFILE_RECENT, profileLabels, profileSections, profileSubPath, type ProfileSubPage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { REM, useRadius } from '@/theme';
@@ -9,8 +9,9 @@ import { Button } from '@/ui/button';
 import { DelayedSkeleton, EmptyState, Skeleton } from '@/ui/feedback';
 import { GameCard } from '@/components/GameCard';
 import { toRegistroGame } from '@/components/registro-store';
-import { ListGrid } from '@/components/ListCard';
+import { RecentLists } from '@/components/ListCard';
 import { Card } from '@/ui/list';
+import { bounded } from '@/ui/bounded';
 import { LogMarks, ReviewCards } from './parts';
 
 const TILE = 7 * REM;
@@ -42,7 +43,7 @@ function GameStrip({ entries }: { entries: readonly DiaryEntry[] }) {
   const signedIn = Boolean(userId) || isDemo;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 4, gap: 12 }}>
-      {entries.map((entry) => (
+      {bounded(entries, PROFILE_RECENT.games).map((entry) => (
         <View key={entry.id} style={{ width: TILE }}>
           <GameCard
             game={toRegistroGame(entry.game)}
@@ -145,7 +146,7 @@ export function ProfileSections({
         ) : null}
         {shared.items.length > 0 ? (
           <Section title={shared.title} href={href('listas', shared.more)}>
-            <ListGrid lists={shared.items} />
+            <RecentLists lists={shared.items} />
           </Section>
         ) : null}
         {!diary.data || !lists.data ? (

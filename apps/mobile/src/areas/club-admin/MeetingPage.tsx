@@ -36,6 +36,7 @@ import { Screen } from '@/ui/screen';
 import { MeetingTabs } from '../club/MeetingTabs';
 import { CancelMeetingSheet, DecideSheet, MeetingEditSheet, RsvpReasonSheet, SuggestOptionSheet } from './meeting-sheets';
 import { ChangedPill, MeetingStatusPill, Pill, RsvpButtons, RsvpPill, siteOrigin, writer } from './pieces';
+import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -156,7 +157,7 @@ function Attendance({ detail, myId }: { detail: ClubMeetingDetail; myId: string 
   if (!rows.length) return null;
   return (
     <ListSection title="Presença">
-      {rows.map(({ member, rsvp }) => (
+      {bounded(rows, CLUB_MEMBERS_MAX).map(({ member, rsvp }) => (
         <View key={member.id} className="min-h-[3.25rem] flex-row items-center gap-3 px-4 py-2">
           <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={36} />
           <View className="min-w-0 flex-1">

@@ -12,6 +12,7 @@ import { Card, ListRow, SectionHeader } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { FollowButton } from '@/components/FollowButton';
 import type { MenuItems } from '@/ui/overlayStore';
+import { bounded, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 export const registroGameOf = (game: Game): RegistroGame => ({ id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null });
 
@@ -66,7 +67,7 @@ export function GameGridSkeleton({ count, view = 'grid' }: { count: number; view
   const rows = Array.from({ length: Math.ceil(count / 2) }, (_, i) => i);
   return (
     <View accessibilityLabel="Carregando jogos" className="gap-4">
-      {rows.map((row) => (
+      {bounded(rows, SEARCH_RESULTS_MAX).map((row) => (
         <View key={row} className="flex-row gap-3">
           {[0, 1].map((col) => (
             <View key={col} className="min-w-0 flex-1">
@@ -129,7 +130,7 @@ function ListCovers({ covers }: { covers: CommunityList['list']['covers'] }) {
 export function CommunityLists({ lists }: { lists: readonly CommunityList[] }) {
   return (
     <Card>
-      {lists.map((item, index) => (
+      {bounded(lists, SEARCH_RESULTS_MAX).map((item, index) => (
         <View key={item.id}>
           {index ? <View className="ml-4 h-hairline bg-separator" /> : null}
           <ListRow
@@ -148,7 +149,7 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
   const signedIn = !!useApp().userId;
   return (
     <Card>
-      {people.map((person, index) => {
+      {bounded(people, SEARCH_RESULTS_MAX).map((person, index) => {
         const detail = personDetail(person);
         return (
           <View key={person.id}>

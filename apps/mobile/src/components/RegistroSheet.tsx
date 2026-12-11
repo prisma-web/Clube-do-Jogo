@@ -48,6 +48,7 @@ import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { closeRegistroSheet, openRegistroSheet, registroSheet, type RegistroDraft, type RegistroGame } from './registro-store';
 import { RegistroActions, RegistroRow } from './registros';
 import { useGameActions } from './use-game-actions';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const OTHER_PLATFORM = 'outra';
 const VISIBILITY_OPTIONS = (Object.keys(DIARY_VISIBILITY_LABELS) as DiaryVisibility[]).map((value) => ({ value, label: DIARY_VISIBILITY_LABELS[value] }));
@@ -82,7 +83,7 @@ function WhenField({ label, value, today, onChange, defaultOpen, notice }: { lab
     <View>
       <Disclosure defaultOpen={defaultOpen} triggerClassName="min-h-12 px-4" contentClassName="px-4 pb-3.5" summary={<Text className="text-body">{label}</Text>} meta={<Text className="text-body">{shown}</Text>}>
         <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
-          {(Object.keys(dateChoiceLabels) as DateChoice[]).map((choice) =>
+          {bounded(Object.keys(dateChoiceLabels) as DateChoice[], FEW_MAX).map((choice) =>
             choice === 'day' || choice === 'month' || choice === 'year' ? (
               <PickedChip key={choice} choice={choice} selected={choice === current} value={value} today={today} onChange={onChange} />
             ) : (

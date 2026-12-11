@@ -31,6 +31,7 @@ import {
 import { imageUrl } from '@/platform/config';
 import { REM, useColor, useDark } from '@/theme';
 import { mixRgb, rgbText, toRgb, type Rgb } from './color';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 export const PORTRAIT = 5.5 * REM;
 export const CUT = 3 * REM;
@@ -325,14 +326,14 @@ export function ProfileBackdrop({
               </Filter>,
             ];
           })}
-          {slots.map((_, index) => (
+          {bounded(slots, FEW_MAX).map((_, index) => (
             <ClipPath key={index} id={`pb-clip-${index}`}>
               <Outline width={width} height={height} leans={leans} index={index} dx={0} live={live} />
             </ClipPath>
           ))}
           {panels.length
             ? null
-            : slots.map((_, index) => {
+            : bounded(slots, FEW_MAX).map((_, index) => {
                 const [from, to] = blank(BLANK_SHADES[index] ?? 1);
                 return (
                   <LinearGradient key={index} id={`pb-blank-${index}`} x1="0.33" y1="0" x2="0.67" y2="1">
@@ -344,7 +345,7 @@ export function ProfileBackdrop({
         </Defs>
         <G mask="url(#pb-fade-mask)">
           <G mask="url(#pb-hole-mask)">
-            {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
+            {bounded(slots, FEW_MAX).map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
               const left = index * share - 2 * CUT;
               const sample = url ? found[index] : null;
               const art = sample ? { id: id ?? `${index}`, href: hrefs[index], index, left, box, image: sample, framing } : null;

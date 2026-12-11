@@ -13,6 +13,7 @@ import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
 import { Card } from '@/ui/list';
 import { GameRowButton } from './shared';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 export function KpiStrip({ data, personal, view, scale, onOpen }: { data: RetrospectiveYearData; personal: RetrospectivePersonalSummary | null; view: RetrospectiveView; scale: RatingScale; onOpen: (kpiId: string) => void }) {
   const kpis = buildRetrospectiveKpis(data, personal, view, scale);
@@ -20,7 +21,7 @@ export function KpiStrip({ data, personal, view, scale, onOpen }: { data: Retros
   return (
     <Card>
       <View className="flex-row flex-wrap">
-        {kpis.map((kpi, index) => (
+        {bounded(kpis, FEW_MAX).map((kpi, index) => (
           <Animated.View key={`${scope}-${kpi.id}`} entering={FadeIn.delay(Math.min(index, 12) * 40).duration(timing.open.duration)} style={{ width: '50%' }}>
             <Press feedback="row" label={retrospectiveCopy.kpiDetails(kpi.label, kpi.value)} onPress={() => onOpen(kpi.id)} className="min-w-0 px-4 py-3.5">
               <Text numberOfLines={1} className="tabular text-title2 text-label">
@@ -44,7 +45,7 @@ export function KpiDetail({ kpi, onPick }: { kpi: RetrospectiveKpiDefinition; on
   return (
     <View className="px-4 pb-6 pt-2">
       {kpi.rows.length ? (
-        kpi.rows.map((row) => (
+        bounded(kpi.rows, FEW_MAX).map((row) => (
           <GameRowButton key={row.month} month={row.month} gameId={row.gameId} title={row.title} coverUrl={row.coverUrl} onPress={() => onPick(row.month)}>
             <View className="shrink-0 items-end">
               <Text className="tabular text-subhead font-semibold text-label">{row.value}</Text>

@@ -34,7 +34,6 @@ import { SectionsSkeleton } from '@/areas/home/parts';
 import { useApp } from '@/boot/app-provider';
 import { GameCollectionList, GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
 import { GameCard } from '@/components/GameCard';
-import { GameMenuScope } from '@/components/game-menu';
 import { toRegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
 import { useRatingScale } from '@/lib/rating-scale';
@@ -184,17 +183,15 @@ export function LibraryShelves({ onAdd }: { onAdd: () => void }) {
   if (!shelves.data) return shelves.error ? <LoadError message={shelves.error.message} onRetry={() => void shelves.refetch()} /> : <SectionsSkeleton />;
   if (rows.length === 0) return <EmptyState icon="gamepad-2" title="Nenhum jogo ainda" action={<Button variant="tinted" icon="plus" title={libraryLabels.add.jogos} onPress={onAdd} />} />;
   return (
-    <GameMenuScope>
-      <View className="gap-3">
-        <Press feedback="scale" label={libraryListCountLabel('all', everything.length)} onPress={() => go(libraryListHref('all'))} className="min-h-9 flex-row items-center gap-0.5 self-start rounded-button bg-fill-4 pl-3 pr-2">
-          <Text className="tabular text-subhead text-label-2">{libraryListCountLabel('all', everything.length)}</Text>
-          <Icon name="chevron-right" size={16} color="label-3" />
-        </Press>
-        {bounded(rows, SHELF_ROWS_MAX).map(({ list, entries }) => (
-          <LibraryShelf key={list} list={list} entries={entries} signedIn={!!userId || isDemo} />
-        ))}
-      </View>
-    </GameMenuScope>
+    <View className="gap-3">
+      <Press feedback="scale" label={libraryListCountLabel('all', everything.length)} onPress={() => go(libraryListHref('all'))} className="min-h-9 flex-row items-center gap-0.5 self-start rounded-button bg-fill-4 pl-3 pr-2">
+        <Text className="tabular text-subhead text-label-2">{libraryListCountLabel('all', everything.length)}</Text>
+        <Icon name="chevron-right" size={16} color="label-3" />
+      </Press>
+      {bounded(rows, SHELF_ROWS_MAX).map(({ list, entries }) => (
+        <LibraryShelf key={list} list={list} entries={entries} signedIn={!!userId || isDemo} />
+      ))}
+    </View>
   );
 }
 

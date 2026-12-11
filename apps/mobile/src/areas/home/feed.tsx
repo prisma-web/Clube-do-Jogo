@@ -1,13 +1,21 @@
-import { Fragment } from 'react';
+import { Fragment, useCallback, type ReactElement, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { personDetail, type CommunityList, type CommunityPerson, type HomeSection as HomeSectionData, type StaffPostCard } from '@clube-do-jogo/domain';
+import { HOME_ROWS_MAX, personDetail, type CommunityList, type CommunityPerson, type HomeSection as HomeSectionData, type HomeShelfEntry, type StaffPostCard } from '@clube-do-jogo/domain';
 import { GameCard } from '@/components/GameCard';
 import { go } from '@/lib/nav';
 import { Press, Text } from '@/ui/base';
+import { bounded } from '@/ui/bounded';
 import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
+import { PageList } from '@/ui/screen';
+import { HorizontalScroller } from '@/ui/scroller';
 import { ActivityCard, ListPreview } from './ActivityCard';
-import { HomeSection, Shelf } from './parts';
+import { HomeSection } from './parts';
+
+const SECTION_GAP = 20;
+const idOf = (item: { id: string }) => item.id;
+const keyOf = (item: { key: string }) => item.key;
+const sectionType = (section: HomeSectionData) => section.kind;
 
 function useCardWidth() {
   const { width } = useWindowDimensions();
@@ -19,11 +27,10 @@ function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
   const card = useCardWidth();
   const single = posts.length === 1;
   const width = single ? Math.min(screen - 32, 576) : card;
-  return (
-    <Shelf label="Novidades da equipe">
-      {posts.map((post) => (
-        <Press key={post.id} feedback="scale" label={post.title} onPress={() => go(`/novidades/${post.id}`)} style={{ width }}>
-          <Card>
+  const render = useCallback(
+    ({ item: post }: { item: StaffPostCard }) => (
+      <Press feedback="scale" label={post.title} onPress={() => go(`/novidades/${post.id}`)} style={{ width }}>
+        <Card>
           {post.cover_url ? <Poster src={post.cover_url} title={post.title} ratio={single ? 2 : 16 / 9} radius={0} width={width} /> : null}
           <View className="px-4 py-3">
             <Text numberOfLines={2} className="text-headline text-label">
@@ -35,26 +42,39 @@ function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
               </Text>
             ) : null}
           </View>
-          </Card>
-        </Press>
-      ))}
-    </Shelf>
+        </Card>
+      </Press>
+    ),
+    [single, width],
   );
+  return <HorizontalScroller label="Novidades da equipe" data={posts} renderItem={render} keyExtractor={idOf} />;
 }
 
 function ListShelf({ label, lists }: { label: string; lists: readonly CommunityList[] }) {
   const width = useCardWidth();
-  return (
-    <Shelf label={label}>
-      {lists.map((item) => (
-        <View key={item.id} style={{ width }}>
-          <Card>
-            <ListPreview list={item.list} owner={item.user.name} width={Math.min(256, width - 24)} />
-          </Card>
-        </View>
-      ))}
-    </Shelf>
+  const render = useCallback(
+    ({ item }: { item: CommunityList }) => (
+      <View style={{ width }}>
+        <Card>
+          <ListPreview list={item.list} owner={item.user.name} width={Math.min(256, width - 24)} />
+        </Card>
+      </View>
+    ),
+    [width],
   );
+  return <HorizontalScroller label={label} data={lists} renderItem={render} keyExtractor={idOf} />;
+}
+
+function GameShelf({ label, games, signedIn }: { label: string; games: readonly HomeShelfEntry[]; signedIn: boolean }) {
+  const render = useCallback(
+    ({ item: { game, meta } }: { item: HomeShelfEntry }) => (
+      <View className="w-[6.25rem] pt-1">
+        <GameCard game={{ id: game.id, title: game.title, image_url: game.image_url, release_year: game.release_year ?? null, platforms: null }} signedIn={signedIn} meta={meta ?? undefined} more={false} />
+      </View>
+    ),
+    [signedIn],
+  );
+  return <HorizontalScroller label={label} data={games} renderItem={render} keyExtractor={keyOf} />;
 }
 
 function PersonRow({ person }: { person: CommunityPerson }) {
@@ -76,10 +96,10 @@ function PersonRow({ person }: { person: CommunityPerson }) {
   );
 }
 
-function Rows<T>({ items, render }: { items: readonly T[]; render: (item: T) => React.ReactNode }) {
+function Rows<T>({ items, render }: { items: readonly T[]; render: (item: T) => ReactNode }) {
   return (
     <Card>
-      {items.map((item, index) => (
+      {bounded(items, HOME_ROWS_MAX).map((item, index) => (
         <Fragment key={index}>
           {index > 0 ? <View className="h-hairline bg-separator" /> : null}
           {render(item)}
@@ -97,13 +117,7 @@ function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId
     case 'games':
       return (
         <HomeSection title={section.title} href={section.href}>
-          <Shelf label={section.title}>
-            {section.games.map(({ key, game, meta }) => (
-              <View key={key} className="w-[6.25rem] pt-1">
-                <GameCard game={{ id: game.id, title: game.title, image_url: game.image_url, release_year: game.release_year ?? null, platforms: null }} signedIn={signedIn} meta={meta ?? undefined} more={false} />
-              </View>
-            ))}
-          </Shelf>
+          <GameShelf label={section.title} games={section.games} signedIn={signedIn} />
         </HomeSection>
       );
     case 'logs':
@@ -127,12 +141,11 @@ function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId
   }
 }
 
-export function FeedSections({ sections, viewerId }: { sections: readonly HomeSectionData[]; viewerId: string | null }) {
-  return (
-    <View className="gap-5">
-      {sections.map((section) => (
-        <FeedSection key={section.key} section={section} viewerId={viewerId} />
-      ))}
-    </View>
-  );
+function SectionGap() {
+  return <View style={{ height: SECTION_GAP }} />;
+}
+
+export function FeedList({ sections, viewerId, header, footer, empty }: { sections: readonly HomeSectionData[]; viewerId: string | null; header?: ReactNode; footer?: ReactNode; empty?: ReactElement }) {
+  const render = useCallback(({ item }: { item: HomeSectionData }) => <FeedSection section={item} viewerId={viewerId} />, [viewerId]);
+  return <PageList data={sections} renderItem={render} keyExtractor={keyOf} getItemType={sectionType} ItemSeparatorComponent={SectionGap} header={header} footer={footer} ListEmptyComponent={empty} />;
 }

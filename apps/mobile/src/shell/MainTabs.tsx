@@ -1,14 +1,13 @@
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Freeze } from 'react-freeze';
 import Tabs from 'expo-router/js-tabs';
 import { useNavigationState } from 'expo-router/react-navigation';
 import { NavPerfScope } from '@/boot/nav-perf';
 import { ThemeSection } from '@/theme/surfaces';
-import { isTabRoute, onTabRetap, TAB_BACK_BEHAVIOR, TAB_ROUTES, type TabRoute } from './main-tabs';
+import { isTabRoute, TAB_BACK_BEHAVIOR, TAB_ROUTES } from './main-tabs';
 import { ErrorBoundary } from './PageFrame';
 import { sectionOfPath } from './sections';
-
-const CurrentTab = createContext<TabRoute | null>(null);
+import { CurrentTab } from './tab-retap';
 
 function useFrozen(focused: boolean): boolean {
   const [settled, setSettled] = useState(focused);
@@ -37,15 +36,6 @@ function TabPage({ name, children }: { name: string; children: ReactNode }) {
 
 function tabPage({ route, children }: { route: { name: string }; children: ReactNode }) {
   return <TabPage name={route.name}>{children}</TabPage>;
-}
-
-export function useTabRetap(handler: () => void) {
-  const tab = use(CurrentTab);
-  const latest = useRef(handler);
-  useEffect(() => {
-    latest.current = handler;
-  });
-  useEffect(() => (tab ? onTabRetap(tab, () => latest.current()) : undefined), [tab]);
 }
 
 export function MainTabs() {

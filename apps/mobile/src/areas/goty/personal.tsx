@@ -29,6 +29,7 @@ import { PersonAvatarStack } from '@/ui/people';
 import { Sheet } from '@/ui/sheet';
 import { useRatingStarColor } from '@/theme';
 import { EmptySlot, GameInfoButton, glyphOf } from './art';
+import { bounded, GOTY_CATEGORIES_MAX } from '@/ui/bounded';
 
 type Cover = ReturnType<typeof coverIndex>;
 
@@ -97,7 +98,7 @@ export function GotyPersonal({ state, everyone, userId, audienceFilter, category
         ) : null}
         <View className="pt-2">
           <Grid>
-            {others.map((item) => {
+            {bounded(others, GOTY_CATEGORIES_MAX).map((item) => {
               const pick = myPick.get(item.id) ?? null;
               const pickGameId = gotyGamePageId(pick?.game_id);
               return (
@@ -191,7 +192,7 @@ function Wall({ state, userId, audienceFilter, cover, myPicks, category: categor
       {fullWall.totalPicks > 0 ? (
         <ChipRow label={gotyCopy.wallCategoryLabel}>
           <Chip role="radio" label={gotyCopy.wallAll} selected={category === 'all'} onPress={() => onCategory('')} />
-          {state.personalCategories.map((item) => (
+          {bounded(state.personalCategories, GOTY_CATEGORIES_MAX).map((item) => (
             <Chip key={item.id} role="radio" icon={glyphOf(item.slug)} label={item.name} selected={category === item.id} onPress={() => onCategory(item.id)} />
           ))}
         </ChipRow>
@@ -320,7 +321,7 @@ export function MemberSheet({ state, everyone, userId, memberId, onClose }: { st
             </Text>
           </Press>
           <ListSection>
-            {current.picks.map(({ category, pick }) => {
+            {bounded(current.picks, GOTY_CATEGORIES_MAX).map(({ category, pick }) => {
               const shared = current.user_id !== userId && myTitles.has(titleKey(pick.game_title));
               const pickGameId = gotyGamePageId(pick.game_id);
               return (

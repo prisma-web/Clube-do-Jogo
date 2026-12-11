@@ -29,6 +29,9 @@ import { Poster } from '@/ui/media';
 import { Badge } from '@/ui/badges';
 import { ClubMark } from '@/components/club-mark';
 import { Card } from '@/ui/list';
+import { bounded } from '@/ui/bounded';
+
+const GOTY_CARD_NOMINEES = 6;
 
 export function ClubStrip() {
   const { club, ready } = useApp();
@@ -123,7 +126,7 @@ function GotyCardSkeleton() {
     <View accessibilityElementsHidden className="p-4">
       <Skeleton className="h-[1.375rem] w-1/3" />
       <View className="mt-3 flex-row gap-1.5">
-        {Array.from({ length: 6 }, (_, index) => (
+        {Array.from({ length: GOTY_CARD_NOMINEES }, (_, index) => (
           <View key={index} className="flex-1">
             <Skeleton className="aspect-[3/4] rounded-[6px]" />
           </View>
@@ -158,7 +161,7 @@ export function GotyCard() {
   const phase = gotyPhase(event);
   const total = GOTY_2026_OFFICIAL_CATEGORIES.length;
   const summary = gotyCardSummary(phase, card.data?.answered, total);
-  const lineup = card.data?.nominees.slice(0, 6) ?? [];
+  const lineup = card.data?.nominees.slice(0, GOTY_CARD_NOMINEES) ?? [];
   return (
     <Card>
     <View accessibilityLabel={event.title}>
@@ -169,8 +172,8 @@ export function GotyCard() {
         </View>
         <View className="mt-3 flex-row gap-1.5">
           {lineup.length
-            ? lineup.map((nominee) => <NomineeTile key={nominee.id} title={nominee.title} imageUrl={nominee.image_url} kind={nominee.nominee_kind} gameId={gotyGamePageId(nominee.game_id)} />)
-            : Array.from({ length: 6 }, (_, index) => (
+            ? bounded(lineup, GOTY_CARD_NOMINEES).map((nominee) => <NomineeTile key={nominee.id} title={nominee.title} imageUrl={nominee.image_url} kind={nominee.nominee_kind} gameId={gotyGamePageId(nominee.game_id)} />)
+            : Array.from({ length: GOTY_CARD_NOMINEES }, (_, index) => (
                 <View key={index} className="flex-1">
                   <View className="aspect-[3/4] rounded-[6px] bg-fill-4" />
                 </View>
