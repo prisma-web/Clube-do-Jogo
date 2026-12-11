@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { startTransition, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
-import PagerView from 'react-native-pager-view';
+import type PagerView from 'react-native-pager-view';
 import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
 import { SEARCH_ALL_GAMES, useCatalogGames, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
@@ -17,6 +17,7 @@ import { ChipRow, Segmented } from '@/ui/controls';
 import { EmptyState } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { SectionHeader } from '@/ui/list';
+import { AnimatedPagerView, usePagerPosition } from '@/ui/pager';
 import { TopBar } from '@/ui/screen';
 import { CatalogPending } from './CatalogPending';
 import { CommunityLists, CommunityPeople, FilterChip, GameCell, GameGridSkeleton, RowsSkeleton, SearchSection } from './SearchParts';
@@ -288,12 +289,24 @@ export function JogosPage() {
   const [view, setView] = usePref<View_>('explorar-view', 'grid');
   const pager = useRef<PagerView>(null);
   const index = SEARCH_KINDS.indexOf(kind);
+  const { position, onPageScroll } = usePagerPosition(index);
+  const target = useRef(index);
+  const wanted = useRef(kind);
 
+  const showKind = (next: SearchKind) => {
+    if (wanted.current === next) return;
+    wanted.current = next;
+    startTransition(() => {
+      setKind(next);
+      setAllFilters(NO_FILTERS);
+    });
+  };
   const changeKind = (next: SearchKind) => {
-    if (next === kind) return;
-    setKind(next);
-    setAllFilters(NO_FILTERS);
-    pager.current?.setPage(SEARCH_KINDS.indexOf(next));
+    const at = SEARCH_KINDS.indexOf(next);
+    if (at === target.current) return;
+    target.current = at;
+    pager.current?.setPage(at);
+    showKind(next);
   };
   const setFilters = (next: Partial<Filters>) => setAllFilters((current) => ({ ...current, ...next }));
   const grid = view === 'grid';
@@ -307,9 +320,19 @@ export function JogosPage() {
           <SearchField value={text} onChangeText={setText} placeholder={placeholder} accessibilityLabel={field} className="flex-1" returnKeyType="search" />
           {kind === 'jogos' || kind === 'tudo' ? <IconButton icon={grid ? 'list' : 'layout-grid'} label={grid ? 'Ver em lista' : 'Ver em grade'} onPress={() => setView(grid ? 'list' : 'grid')} /> : null}
         </View>
-        <Segmented block label="Buscar em" value={kind} options={KIND_OPTIONS} onChange={changeKind} />
+        <Segmented block label="Buscar em" value={kind} position={position} options={KIND_OPTIONS} onChange={changeKind} />
       </View>
-      <PagerView ref={pager} style={{ flex: 1 }} initialPage={index} onPageSelected={(e) => changeKind(SEARCH_KINDS[e.nativeEvent.position] ?? 'jogos')}>
+      <AnimatedPagerView
+        ref={pager}
+        style={{ flex: 1 }}
+        initialPage={index}
+        onPageScroll={onPageScroll}
+        onPageSelected={(e) => {
+          const at = e.nativeEvent.position;
+          target.current = at;
+          showKind(SEARCH_KINDS[at] ?? 'jogos');
+        }}
+      >
         <View key="jogos" collapsable={false} style={{ flex: 1 }}>
           {kind === 'jogos' ? <GamesPanel search={search} filters={filters} setFilters={setFilters} view={view} onKind={changeKind} /> : null}
         </View>
@@ -322,7 +345,7 @@ export function JogosPage() {
         <View key="pessoas" collapsable={false} style={{ flex: 1 }}>
           {kind === 'pessoas' ? <PeoplePanel search={search} /> : null}
         </View>
-      </PagerView>
+      </AnimatedPagerView>
     </View>
   );
 }

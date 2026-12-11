@@ -1,7 +1,7 @@
-import { createContext, use, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createContext, startTransition, use, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
-import PagerView from 'react-native-pager-view';
+import type PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
 import { Segmented } from './controls';
+import { AnimatedPagerView, usePagerPosition } from './pager';
 import { useAnyLayerOpen } from './presence';
 
 export const TOP_BAR = 52;
@@ -273,34 +274,41 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
   const index = Math.max(0, tabs.findIndex((t) => t.value === value));
   const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
   if (!visited.has(value)) setVisited(new Set([...visited, value]));
-  const shown = useRef(index);
-  useEffect(() => {
-    if (shown.current === index) return;
-    shown.current = index;
+  const { position, onPageScroll } = usePagerPosition(index);
+  const target = useRef(index);
+  useLayoutEffect(() => {
+    if (target.current === index) return;
+    target.current = index;
     pager.current?.setPage(index);
   }, [index]);
   const pick = (next: T) => {
-    if (next !== value) onChange(next);
+    const at = tabs.findIndex((t) => t.value === next);
+    if (at < 0 || at === target.current) return;
+    target.current = at;
+    pager.current?.setPage(at);
+    startTransition(() => onChange(next));
   };
   return (
     <View className="flex-1">
       <TopBar {...header} />
       <View className="gap-3 px-4 pt-2">
-        <Segmented block label={label} value={value} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
+        <Segmented block label={label} value={value} position={loading === undefined ? position : undefined} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
         {accessory}
       </View>
       {loading !== undefined ? (
         <View className="flex-1 px-4 pt-3">{loading}</View>
       ) : (
-        <PagerView
+        <AnimatedPagerView
           ref={pager}
           style={{ flex: 1 }}
           initialPage={index}
           scrollEnabled={!holding}
+          onPageScroll={onPageScroll}
           onPageSelected={(e) => {
-            const next = tabs[e.nativeEvent.position];
-            shown.current = e.nativeEvent.position;
-            if (next && next.value !== value) onChange(next.value);
+            const at = e.nativeEvent.position;
+            const next = tabs[at];
+            target.current = at;
+            if (next && next.value !== value) startTransition(() => onChange(next.value));
           }}
         >
           {tabs.map((t, i) =>
@@ -314,7 +322,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
               </View>
             ),
           )}
-        </PagerView>
+        </AnimatedPagerView>
       )}
     </View>
   );
