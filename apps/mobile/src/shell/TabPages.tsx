@@ -3,7 +3,9 @@ import { Dimensions } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import TopTabs from 'expo-router/js-top-tabs';
 import { NavPerfScope } from '@/boot/nav-perf';
+import { ThemeSection } from '@/theme/surfaces';
 import { ErrorBoundary } from './PageFrame';
+import { sectionOfPath } from './sections';
 import { nextTabToWarm, slidesBetween, TAB_BACK_BEHAVIOR, TAB_HREFS, tabOfPath, TAB_ROUTES } from './tab-pager';
 
 const WARM_AFTER = 700;
@@ -33,9 +35,11 @@ function TabPage({ name, children }: { name: string; children: ReactNode }) {
     };
   }, [name]);
   return (
-    <NavPerfScope id={name}>
-      <ErrorBoundary>{children}</ErrorBoundary>
-    </NavPerfScope>
+    <ThemeSection value={sectionOfPath(`/${name}`)}>
+      <NavPerfScope id={name}>
+        <ErrorBoundary>{children}</ErrorBoundary>
+      </NavPerfScope>
+    </ThemeSection>
   );
 }
 

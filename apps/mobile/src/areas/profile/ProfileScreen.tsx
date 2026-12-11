@@ -46,6 +46,7 @@ import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
+import { AfterEntry } from '@/ui/page-entry';
 import { MediaScreen } from '@/ui/screen';
 import { PlatformsSheet } from '@/areas/account/consoles';
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from './FavoritesShowcase';
@@ -330,15 +331,17 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         numbers={<Numbers profileId={profileId} stats={stats.data} linked={!audience} />}
         backdrop={(height) =>
           loading ? null : (
-            <ProfileBackdrop
-              panels={panels}
-              seed={profileId}
-              cuts={showcase.data?.cuts}
-              tone={profileCoverTone(showcase.data)}
-              intensity={backdropIntensity(showcase.data?.intensity)}
-              width={width}
-              height={height}
-            />
+            <AfterEntry className="absolute inset-0">
+              <ProfileBackdrop
+                panels={panels}
+                seed={profileId}
+                cuts={showcase.data?.cuts}
+                tone={profileCoverTone(showcase.data)}
+                intensity={backdropIntensity(showcase.data?.intensity)}
+                width={width}
+                height={height}
+              />
+            </AfterEntry>
           )
         }
         actions={actions}
@@ -351,9 +354,11 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         <View className="mt-8">
           <ProfileTastes genres={showcase.data?.genres ?? []} platforms={platforms} />
         </View>
-        <View className="mt-8">
-          <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
-        </View>
+        <AfterEntry>
+          <View className="mt-8">
+            <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+          </View>
+        </AfterEntry>
       </Frame>
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
       {mine ? <OwnSheets open={sheet} onClose={() => setSheet(null)} profileId={profileId} person={person} genres={showcase.data?.genres ?? []} theme={resolveTheme(card.data?.profile_theme) ?? null} /> : null}

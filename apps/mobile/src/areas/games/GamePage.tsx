@@ -12,6 +12,7 @@ import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedbac
 import { ListSection, ListTitle } from '@/ui/list';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
+import { AfterEntry } from '@/ui/page-entry';
 import { AverageRating } from '@/ui/rating';
 import { MediaScreen } from '@/ui/screen';
 import { registrosHref } from '@/components/game-menu';
@@ -215,10 +216,12 @@ export function GamePage({ id }: { id: string }) {
               ) : null}
             </View>
           ) : null}
-          <GameGallery gameId={game.id} title={game.title} sources={gameGalleryImages(game)} />
-          <GameInformation releaseYear={game.release_year} duration={game.duration_hours} genres={genres} platforms={platforms} credits={game.catalog_credits} />
-          <GameMugshots gameId={game.id} title={game.title} enabled={!isDemo && !game.custom_club_id} />
-          {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}
+          <AfterEntry className="gap-8">
+            <GameGallery gameId={game.id} title={game.title} sources={gameGalleryImages(game)} />
+            <GameInformation releaseYear={game.release_year} duration={game.duration_hours} genres={genres} platforms={platforms} credits={game.catalog_credits} />
+            <GameMugshots gameId={game.id} title={game.title} enabled={!isDemo && !game.custom_club_id} />
+            {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}
+          </AfterEntry>
         </View>
       </View>
     </MediaScreen>

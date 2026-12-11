@@ -36,14 +36,14 @@ export default function RootLayout() {
               <AppData>
                 <StatusBar style={dark ? 'light' : 'dark'} />
                 <MotionConfig />
-                <SectionScope>
-                  <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
-                    <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
-                  </Stack>
-                  <ErrorBoundary fallback={null}>
+                <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
+                  <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+                </Stack>
+                <ErrorBoundary fallback={null}>
+                  <SectionScope>
                     <TabBar />
-                  </ErrorBoundary>
-                </SectionScope>
+                  </SectionScope>
+                </ErrorBoundary>
                 <NavFloor />
                 <ErrorBoundary fallback={null}>
                   <RegistroSheet />
