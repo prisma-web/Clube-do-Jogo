@@ -10,9 +10,11 @@ test('every main tab has its own path and is found again from it', () => {
   assert.equal(tabOfPath('/c/outro'), null);
 });
 
-test('the pager slides only between main tabs, never under a page that is closing', () => {
+test('the pager slides only to a neighbouring main tab, never under a page that is closing', () => {
   assert.equal(slidesBetween('/inicio', '/clube'), true);
-  assert.equal(slidesBetween('/inicio', '/biblioteca'), true);
+  assert.equal(slidesBetween('/biblioteca', '/jogos?q=zelda'), true);
+  assert.equal(slidesBetween('/inicio', '/jogos'), false, 'a tap two tabs away jumps without drawing the tab in between');
+  assert.equal(slidesBetween('/inicio', '/biblioteca'), false);
   assert.equal(slidesBetween('/jogos/123', '/clube'), false);
   assert.equal(slidesBetween('/clube', '/jogos/123'), false);
 });

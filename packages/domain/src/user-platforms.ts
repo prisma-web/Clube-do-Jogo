@@ -1,23 +1,12 @@
 import type { UserPlatform } from './types';
 
-export const CONSOLES_SHOWN = 5;
-
 export const consoleLabels = {
-  showLess: 'Ver menos',
   showLessA11y: 'Mostrar menos consoles',
   orderTitle: 'Ordem no perfil',
   orderHint: 'Arraste para escolher a ordem em que eles aparecem no seu perfil.',
   allTitle: 'Todos os consoles',
   reorderFailed: 'Não foi possível salvar a ordem dos consoles.',
 } as const;
-
-export type ConsoleTilesToggle = { kind: 'more'; rest: number } | { kind: 'less' } | null;
-
-export function consoleTiles(total: number, open: boolean, limit = CONSOLES_SHOWN): { count: number; toggle: ConsoleTilesToggle } {
-  const rest = total - limit;
-  if (rest <= 1) return { count: total, toggle: null };
-  return open ? { count: total, toggle: { kind: 'less' } } : { count: limit, toggle: { kind: 'more', rest } };
-}
 
 function rank(platform: UserPlatform) {
   return platform.position ?? Number.POSITIVE_INFINITY;

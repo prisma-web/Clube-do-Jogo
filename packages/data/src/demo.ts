@@ -1,7 +1,7 @@
 import { genreFilters } from '@clube-do-jogo/domain/catalog-taxonomy';
 import {
   demoClosedCycle,
-  demoClosedCycles,
+  demoClubCycles,
   demoGames,
   demoMonths,
   demoProfiles,
@@ -130,14 +130,7 @@ export class DemoStore {
 
   readCycles(): ClubCycle[] {
     if (this.cycleOverrides) return this.cycleOverrides.map(cycle => ({ ...cycle, game: this.readGame(cycle.game_id) }));
-    const closed = new Map(demoClosedCycles(demoMonths[0]).map(cycle => [cycle.month, cycle]));
-    return demoMonths.map((month, index) => {
-      const past = closed.get(month);
-      if (index === 0 || !past) {
-        return { month, game_id: demoGames[0].id, status: index === 0 ? 'active' : 'closed', game: { ...demoGames[0] } };
-      }
-      return { month, game_id: past.gameId, status: 'closed', started_at: past.startedAt, closed_at: past.closedAt, game: this.readGame(past.gameId) };
-    });
+    return demoClubCycles();
   }
 
   readRanking(userId: string, formula: RankingFormula = 'preference'): RankingItem[] {

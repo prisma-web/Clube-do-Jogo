@@ -52,7 +52,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import { markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
@@ -748,15 +748,7 @@ function ClubStateProvider({
   const fetchClubState = useCallback(async () => {
     if (!clubId) return;
     if (isDemo) {
-      const { demoGames, demoMonths } = await loadDemoData();
-      applyCycles(
-        demoMonths.map((month, index) => ({
-          month,
-          game_id: "hades",
-          status: index === 0 ? ("active" as const) : ("closed" as const),
-          game: demoGames[0],
-        })),
-      );
+      applyCycles(demoClubCycles());
       setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }

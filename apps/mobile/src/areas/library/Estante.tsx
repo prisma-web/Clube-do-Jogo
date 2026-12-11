@@ -72,6 +72,7 @@ export function ClubShelfGames() {
         .reverse()
         .map<GameEntry>((box) => ({
           game: toRegistroGame({ ...box.game!, image_url: box.game!.image_url ?? null }),
+          listKey: box.month,
           href: club ? `/c/${club.slug}?aba=estante&mes=${box.month}` : undefined,
           showStatus: false,
           meta: box.label,
