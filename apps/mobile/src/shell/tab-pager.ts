@@ -24,6 +24,9 @@ export function slidesBetween(from: string, to: string): boolean {
 
 export function nextTabToWarm(current: TabRoute, mounted: ReadonlySet<string>): TabRoute | null {
   const at = TAB_ROUTES.indexOf(current);
-  const neighbours = [TAB_ROUTES[at + 1], TAB_ROUTES[at - 1]].filter((tab): tab is TabRoute => tab !== undefined);
-  return neighbours.find((tab) => !mounted.has(tab)) ?? null;
+  for (let distance = 1; distance < TAB_ROUTES.length; distance += 1) {
+    const near = [TAB_ROUTES[at + distance], TAB_ROUTES[at - distance]].find((tab): tab is TabRoute => tab !== undefined && !mounted.has(tab));
+    if (near) return near;
+  }
+  return null;
 }

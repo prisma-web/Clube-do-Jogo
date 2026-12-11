@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { spring, timing } from '@/theme/motion';
 import { useColors, useDark, useRadius } from '@/theme';
 import { haptic, Icon, Press, Text, type IconName } from './base';
+import { pageAt, thumbOffset } from './pager-position';
 
 export function Chip({ label, icon, selected, onPress, disabled, role, size = 'md' }: { label: string; icon?: IconName; selected?: boolean; onPress?: () => void; disabled?: boolean; role?: 'tab' | 'radio' | 'button'; size?: 'sm' | 'md' }) {
   return (
@@ -35,23 +36,34 @@ export interface SegmentOption<T extends string> {
   icon?: IconName;
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, size = 'md', block, className = '' }: { value: T; options: readonly SegmentOption<T>[]; onChange: (value: T) => void; label?: string; size?: 'sm' | 'md'; block?: boolean; className?: string }) {
+export function Segmented<T extends string>({ value, options, onChange, label, size = 'md', block, className = '', position }: { value: T; options: readonly SegmentOption<T>[]; onChange: (value: T) => void; label?: string; size?: 'sm' | 'md'; block?: boolean; className?: string; position?: SharedValue<number> }) {
   const [natural, setNatural] = useState<Record<string, number>>({});
   const [box, setBox] = useState(0);
   const measured = options.every((o) => natural[o.value] !== undefined);
   const seg = block ? (box ? (box - 4) / options.length : 0) : measured ? Math.ceil(Math.max(...options.map((o) => natural[o.value]))) + 1 : 0;
+  const count = options.length;
   const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const chosen = useSharedValue(index);
   const x = useSharedValue(0);
   const placed = useSharedValue(0);
-  useEffect(() => {
+  const aim = useRef<{ index: number; seg: number } | null>(null);
+  const moveTo = (next: number) => {
+    const last = aim.current;
+    if (last && last.index === next && last.seg === seg) return;
+    aim.current = { index: next, seg };
+    chosen.set(next);
     if (!seg) return;
-    if (placed.get()) x.set(withSpring(index * seg, spring.snappy));
+    if (last && last.seg === seg && placed.get()) x.set(withSpring(next * seg, spring.snappy));
     else {
-      x.set(index * seg);
+      x.set(next * seg);
       placed.set(1);
     }
-  }, [index, seg, x, placed]);
-  const thumb = useAnimatedStyle(() => ({ opacity: placed.get(), transform: [{ translateX: x.get() }] }));
+  };
+  useEffect(() => {
+    if (!position) moveTo(index);
+  });
+  const at = position ?? chosen;
+  const thumb = useAnimatedStyle(() => (position ? { opacity: 1, transform: [{ translateX: thumbOffset(position.get(), count, seg) }] } : { opacity: placed.get(), transform: [{ translateX: x.get() }] }));
   const dark = useDark();
   const radius = Math.max(0, useRadius('button') - 2);
   return (
@@ -68,46 +80,79 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
           style={[{ width: seg, borderRadius: radius, elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, thumb]}
         />
       ) : null}
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Press
-            key={o.value}
-            feedback="none"
-            accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
-            label={o.label}
-            onLayout={
-              block || measured
-                ? undefined
-                : (e: LayoutChangeEvent) => {
-                    const width = e.nativeEvent.layout.width;
-                    setNatural((n) => (n[o.value] === width ? n : { ...n, [o.value]: width }));
-                  }
-            }
-            onPress={() => {
-              if (on) return;
-              haptic.tick();
-              onChange(o.value);
-            }}
-            className={`items-center justify-center ${block ? 'flex-1 px-2' : 'px-3.5'} ${size === 'sm' ? 'h-7' : 'h-10'}`}
-            style={!block && measured ? { width: seg } : undefined}
-          >
-            <View className="min-w-0 max-w-full flex-row items-center gap-1.5">
-              {o.icon ? <Icon name={o.icon} size={size === 'sm' ? 14 : 16} strokeWidth={on ? 2.4 : 2} color={on ? 'label' : 'label-2'} /> : null}
-              <View className="min-w-0 shrink">
-                <Text numberOfLines={1} className={`${size === 'sm' ? 'text-footnote' : 'text-subhead'} ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
-                  {o.label}
-                </Text>
-                <Text accessible={false} numberOfLines={1} className={`h-0 font-semibold opacity-0 ${size === 'sm' ? 'text-footnote' : 'text-subhead'}`}>
-                  {o.label}
-                </Text>
-              </View>
-            </View>
-          </Press>
-        );
-      })}
+      {options.map((o, i) => (
+        <SegmentItem
+          key={o.value}
+          option={o}
+          on={o.value === value}
+          place={i}
+          count={count}
+          at={at}
+          size={size}
+          block={block}
+          width={!block && measured ? seg : undefined}
+          onLayout={
+            block || measured
+              ? undefined
+              : (e: LayoutChangeEvent) => {
+                  const width = e.nativeEvent.layout.width;
+                  setNatural((n) => (n[o.value] === width ? n : { ...n, [o.value]: width }));
+                }
+          }
+          onPress={() => {
+            if (pageAt(at.get(), count) === i) return;
+            haptic.tick();
+            if (!position) moveTo(i);
+            onChange(o.value);
+          }}
+        />
+      ))}
     </View>
+  );
+}
+
+function SegmentFace({ option, on, size }: { option: SegmentOption<string>; on: boolean; size: 'sm' | 'md' }) {
+  const text = size === 'sm' ? 'text-footnote' : 'text-subhead';
+  return (
+    <>
+      {option.icon ? <Icon name={option.icon} size={size === 'sm' ? 14 : 16} strokeWidth={on ? 2.4 : 2} color={on ? 'label' : 'label-2'} /> : null}
+      <View className="min-w-0 shrink">
+        <Text accessible={false} numberOfLines={1} className={`${text} ${on ? 'font-semibold text-label' : 'text-label-2'}`}>
+          {option.label}
+        </Text>
+        {on ? null : (
+          <Text accessible={false} numberOfLines={1} className={`h-0 font-semibold opacity-0 ${text}`}>
+            {option.label}
+          </Text>
+        )}
+      </View>
+    </>
+  );
+}
+
+function SegmentItem({ option, on, place, count, at, size, block, width, onLayout, onPress }: { option: SegmentOption<string>; on: boolean; place: number; count: number; at: SharedValue<number>; size: 'sm' | 'md'; block?: boolean; width?: number; onLayout?: (e: LayoutChangeEvent) => void; onPress: () => void }) {
+  const lit = useAnimatedStyle(() => ({ opacity: pageAt(at.get(), count) === place ? 1 : 0 }));
+  const dim = useAnimatedStyle(() => ({ opacity: pageAt(at.get(), count) === place ? 0 : 1 }));
+  return (
+    <Press
+      feedback="none"
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      label={option.label}
+      onLayout={onLayout}
+      onPress={onPress}
+      className={`items-center justify-center ${block ? 'flex-1 px-2' : 'px-3.5'} ${size === 'sm' ? 'h-7' : 'h-10'}`}
+      style={width ? { width } : undefined}
+    >
+      <View className="min-w-0 max-w-full">
+        <Animated.View className="min-w-0 flex-row items-center gap-1.5" style={dim}>
+          <SegmentFace option={option} on={false} size={size} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" className="absolute inset-0 flex-row items-center justify-center gap-1.5" style={lit}>
+          <SegmentFace option={option} on size={size} />
+        </Animated.View>
+      </View>
+    </Press>
   );
 }
 

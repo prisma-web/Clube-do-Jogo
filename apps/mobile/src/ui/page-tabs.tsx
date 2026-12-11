@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import PagerView from 'react-native-pager-view';
+import type PagerView from 'react-native-pager-view';
 import { haptic, type IconName } from './base';
 import { Segmented } from './controls';
+import { AnimatedPagerView, usePagerPosition } from './pager';
 
 export interface PageTab<T extends string> {
   value: T;
@@ -15,9 +16,10 @@ export function PageTabs<T extends string>({ tabs, value, onChange, label }: { t
   const pager = useRef<PagerView>(null);
   const index = Math.max(0, tabs.findIndex((tab) => tab.value === value));
   const shown = useRef(index);
+  const { position: pagePosition, onPageScroll } = usePagerPosition(index);
   const [heights, setHeights] = useState<number[]>([]);
   const [moving, setMoving] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shown.current === index) return;
     shown.current = index;
     setMoving(true);
@@ -32,20 +34,22 @@ export function PageTabs<T extends string>({ tabs, value, onChange, label }: { t
         block
         label={label}
         value={value}
+        position={pagePosition}
         options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))}
         onChange={(next) => {
           const target = tabs.findIndex((tab) => tab.value === next);
-          if (target < 0 || target === index) return;
+          if (target < 0 || target === shown.current) return;
           shown.current = target;
           setMoving(true);
           pager.current?.setPage(target);
-          onChange(next);
+          startTransition(() => onChange(next));
         }}
       />
-      <PagerView
+      <AnimatedPagerView
         ref={pager}
         initialPage={index}
         style={{ height: height || 1 }}
+        onPageScroll={onPageScroll}
         onPageScrollStateChanged={(event) => setMoving(event.nativeEvent.pageScrollState !== 'idle')}
         onPageSelected={(event) => {
           const position = event.nativeEvent.position;
@@ -53,7 +57,7 @@ export function PageTabs<T extends string>({ tabs, value, onChange, label }: { t
           shown.current = position;
           if (tab && tab.value !== value) {
             haptic.tick();
-            onChange(tab.value);
+            startTransition(() => onChange(tab.value));
           }
         }}
       >
@@ -69,7 +73,7 @@ export function PageTabs<T extends string>({ tabs, value, onChange, label }: { t
             </View>
           </View>
         ))}
-      </PagerView>
+      </AnimatedPagerView>
     </View>
   );
 }

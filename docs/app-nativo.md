@@ -80,12 +80,12 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
-| Main tabs | A pager changed only by tapping the bar (`swipeEnabled: false`): Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles (see "Navigation and caching") | The owner does not want a sideways swipe to change the main tabs; a tap still slides to the neighbour with the page already drawn | Swiping between main tabs (tried, the owner disliked it); JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
+| Main tabs | A pager changed only by tapping the bar (`swipeEnabled: false`): Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles, the bar answering at the press (see "Navigation and caching") | The owner does not want a sideways swipe to change the main tabs; a tap still slides to the neighbour with the page already drawn | Swiping between main tabs (tried, the owner disliked it); JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
 | Keyboard | `react-native-keyboard-controller` | Follows the system animation; lifts only a covered field | `KeyboardAvoidingView`, `keyboardDidShow` animations |
-| In-page tabs | `react-native-pager-view` 10 | The finger drags real content | Hand-made pagers |
+| In-page tabs | `react-native-pager-view` 10 as `AnimatedPagerView`, its `onPageScroll` read by a Reanimated worklet (`usePagerPosition` in `src/ui/pager.tsx`, the pattern in pager-view's README); `Segmented` draws the indicator and lit label from that position on the UI thread | The finger drags real content, and the indicator follows the page offset in the same frame without waiting for React | Hand-made pagers; an indicator moved by `onPageSelected` and React state (40–400 ms late on the emulator, and wrong for 150–300 ms during fast swipes) |
 | Touch | Gesture Handler `Touchable` | Response does not wait for JS | `Pressable` |
 | Lists | FlashList 2 | Recycles and measures itself | `FlatList` |
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
@@ -127,7 +127,8 @@ reason here, and remove the one it replaces.
 ## Navigation and caching
 
 What makes the app feel fast between screens. Measured on the emulator with `EXPO_PUBLIC_NAV_PERF=1` (see
-"Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`.
+"Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`, and for tabs in
+`outputs/app-abas-sem-atraso-2026-12-11/`.
 
 - **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
   Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
@@ -135,15 +136,27 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   by tap, never by swipe (`swipeEnabled: false`): a tap on the bar slides the pager to a neighbouring tab and jumps
   straight to a tab further away (`setPageWithoutAnimation` through `animationEnabled: false`), so no page in between
   flashes past, like Instagram. A tap from a pushed page (game, profile) switches without sliding under the page that
-  closes (`slidesBetween` in `src/shell/tab-pager.ts`).
+  closes (`slidesBetween` in `src/shell/tab-pager.ts`). The bar answers the tap itself: `TabBar` springs its
+  indicator and lights the tapped tab at the press, then calls `go()` from an effect, so the bar never waits for the
+  navigation to commit.
 - **Inner pagers swipe.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger,
   also at its first or last page. No inner `TabScreen` pager swipes while a hold menu, popover, alert or sheet is
   open (`useAnyLayerOpen`): the finger belongs to that layer.
+- **An inner pager's tabs follow the page, not React.** Every inner pager (`TabScreen`, `PageTabs`, Buscar's
+  `JogosPage`) is an `AnimatedPagerView` with `usePagerPosition`, and its `Segmented` gets that `position`: the
+  indicator sits at `thumbOffset(position)` and a label lights when `pageAt(position)` reaches it, i.e. at the
+  halfway point of a swipe (`src/ui/pager-position.ts`), all on the UI thread. A tap on a segment calls
+  `setPage` at once; the page state (`onChange`, filters) changes inside `startTransition`, so rendering the new
+  page never delays the slide. The pager follows a changed index in `useLayoutEffect` against a `target` ref, so a
+  stale index from an earlier swipe never pulls it back. Never move an indicator from `onPageSelected` or React
+  state. A `Segmented` with no pager keeps its own spring.
 - **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
-  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches its neighbours
-  not yet mounted (`router.prefetch`), one at a time, so the page a tap slides in is already drawn. Only
-  neighbours: mounting every tab at once blocked the JS thread for up to 0.4 s per tab right after sign-in. Visited tabs stay mounted for the session, and so do visited pages of a
-  `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
+  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmTabs` prefetches the nearest tab not
+  yet mounted (`router.prefetch`, `nextTabToWarm`: right before left), and repeats after each mount until every
+  tab is mounted, so the page a tap opens is already drawn. One at a time: mounting every tab at once blocked the JS
+  thread for up to 0.4 s per tab right after sign-in. Every tab, not only neighbours: Buscar tapped from Início
+  before it was mounted started moving 280–350 ms after the bar, against 100–170 ms once mounted (emulator, 11 Dec).
+  Visited tabs stay mounted for the session, and so do visited pages of a `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
 - **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
   1 minute (`QUERY_TIMES.staleTime`) and kept for 30 minutes after its last screen closes (`gcTime`). A screen
   always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
@@ -166,6 +179,10 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   in by any path (sign-out, before its network calls; an expired or revoked session; MFA pending; no Supabase);
   `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
   the disk.
+
+Still open: a main tab's slide starts only after Expo Router's routing queue and tab-view's `PagerViewAdapter`
+effect have run (35–125 ms of JS on the emulator after the tap; the bar already moved); `VotingTab` re-renders on
+every focus change of the club tab (`useIsFocused`).
 
 ### Measuring
 
@@ -229,8 +246,8 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
 
 The app's native stack pushes synchronously (`go()` in `src/lib/nav.ts`); the slide waits only for the new page's
-first render, which the rules below keep short. Main tabs mount a tab never visited at the tap and draw its skeleton
-(`TabPages`, `lazy: true`).
+first render, which the rules below keep short. Main tabs are prepared in the background one by one ("Mounting"
+above); a tap on a tab not yet prepared mounts it then and draws its skeleton (`TabPages`, `lazy: true`).
 
 ### Why pages were slow to start (app)
 
