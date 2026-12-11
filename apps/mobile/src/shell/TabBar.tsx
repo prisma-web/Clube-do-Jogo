@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clubHomeHref, type AppSection } from '@clube-do-jogo/domain';
 import { useNotificationBadges } from '@clube-do-jogo/client';
 import { useApp } from '@/boot/app-provider';
-import { go } from '@/lib/nav';
+import { go, resolvePath } from '@/lib/nav';
 import { useColor, useRadius } from '@/theme';
 import { spring } from '@/theme/motion';
 import { cssBorder, cssPixels, fontFamily, nativeShadow, useFill, useThemeTokens } from '@/theme/surfaces';
@@ -17,6 +17,7 @@ import { useHoldList } from '@/ui/hold-list';
 import type { QuickMenu } from '@/ui/hold-press';
 import { Paint } from '@/ui/paint';
 import { BAR, BAR_GAP, BAR_MAX_WIDTH, useTyping } from './insets';
+import { retapTab, tabOfPath } from './main-tabs';
 import { useBarVisible } from './route';
 import { sectionOfPath } from './sections';
 import { tabMenus } from './tab-menus';
@@ -123,7 +124,9 @@ function Tab({ tab, on, href, menu, here, look, onLeave }: { tab: (typeof TABS)[
           label={tab.label}
           onPress={() => {
             frameMeasure();
-            if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
+            const target = tabOfPath(resolvePath(href));
+            if (target && target === tabOfPath(here)) retapTab(target);
+            else if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
           }}
           className="h-full items-center justify-center gap-px"
         >

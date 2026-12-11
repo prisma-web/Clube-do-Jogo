@@ -76,7 +76,7 @@ function slowServer(initial: string[]) {
   return { rows, reads, queryFn };
 }
 
-const KEY = ['notes', 1, 'user-1', false, 'game-1', null] as const;
+const KEY = ['notes', 1, 'user-1', false, 'game-1', null, null] as const;
 
 function mount(client: QueryClient, queryFn: () => Promise<string[]>) {
   const observer = new QueryObserver<string[]>(client, { queryKey: KEY, queryFn, retry: false, staleTime: 30_000 });

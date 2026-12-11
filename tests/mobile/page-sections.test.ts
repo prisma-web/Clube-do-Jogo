@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sectionOfPath, sectionOfRoute } from '../../apps/mobile/src/shell/sections';
-import { TAB_HREFS, TAB_ROUTES } from '../../apps/mobile/src/shell/tab-pager';
+import { TAB_HREFS, TAB_ROUTES } from '../../apps/mobile/src/shell/main-tabs';
 
 test('a stack page takes its theme section from its own route, like the path the web shows for it', () => {
   assert.equal(sectionOfRoute('jogos/[id]/index'), 'buscar');

@@ -268,7 +268,7 @@ function GamePicker({ taken, onPick, onRemove }: { taken: ReadonlySet<string>; o
   const results = useGameSearch(query);
   return (
     <View className="gap-3">
-      <SearchField value={query} onChangeText={setQuery} placeholder={profileLabels.searchGame} loading={results.isFetching} autoFocus />
+      <SearchField value={query} onChangeText={setQuery} placeholder={profileLabels.searchGame} loading={results.waiting} autoFocus />
       {results.data?.length ? (
         <Card>
           {results.data.map((game, index) => {

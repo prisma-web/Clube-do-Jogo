@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDebouncedValue } from "@clube-do-jogo/client";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { searchCustomGames } from "@clube-do-jogo/data";
 import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";

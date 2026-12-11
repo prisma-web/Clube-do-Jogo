@@ -9,10 +9,11 @@ export const QUERY_TIMES = {
 } as const;
 
 export const PERSISTED_CACHE = {
-  version: 1,
+  version: 2,
   maxAge: 3 * 24 * 60 * 60_000,
   throttle: 10_000,
   nodeBudget: 20_000,
+  totalBudget: 80_000,
 } as const;
 
 const PERSISTED_HEADS: ReadonlySet<string> = new Set([
@@ -32,6 +33,8 @@ const PERSISTED_HEADS: ReadonlySet<string> = new Set([
   'notes-cycle-periods',
 ]);
 
+const UNPERSISTED_CLUB_PARTS: ReadonlySet<unknown> = new Set(['thread']);
+
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 
 export const staleTimeOf = ({ staleTime }: { staleTime?: number }) => (staleTime === undefined ? {} : { staleTime });
@@ -49,49 +52,82 @@ export function createQueryClient(): QueryClient {
   });
 }
 
-export function isPlainData(value: unknown, budget: number = PERSISTED_CACHE.nodeBudget): boolean {
+export function plainSize(value: unknown, budget: number = PERSISTED_CACHE.nodeBudget): number | null {
   const stack: unknown[] = [value];
-  let left = budget;
+  let size = 0;
   while (stack.length) {
     const item = stack.pop();
-    left -= 1;
-    if (left < 0) return false;
+    size += 1;
+    if (size > budget) return null;
     if (item === null || typeof item === 'string' || typeof item === 'boolean') continue;
     if (typeof item === 'number') {
-      if (!Number.isFinite(item)) return false;
+      if (!Number.isFinite(item)) return null;
       continue;
     }
     if (Array.isArray(item)) {
       for (const child of item) stack.push(child);
       continue;
     }
-    if (typeof item !== 'object') return false;
+    if (typeof item !== 'object') return null;
     const proto: unknown = Object.getPrototypeOf(item);
-    if (proto !== Object.prototype && proto !== null) return false;
+    if (proto !== Object.prototype && proto !== null) return null;
     for (const child of Object.values(item)) {
       if (child !== undefined) stack.push(child);
     }
   }
-  return true;
+  return size;
+}
+
+export const isPlainData = (value: unknown, budget: number = PERSISTED_CACHE.nodeBudget) => plainSize(value, budget) !== null;
+
+const sizes = new WeakMap<object, number | null>();
+
+function measured(data: unknown): number | null {
+  if (data === null || typeof data !== 'object') return plainSize(data);
+  const known = sizes.get(data);
+  if (known !== undefined) return known;
+  const size = plainSize(data);
+  sizes.set(data, size);
+  return size;
 }
 
 export function belongsTo(key: QueryKey, scope: Scope): boolean {
   return !scope.isDemo && !!scope.userId && key[1] === scope.sessionEpoch && key[2] === scope.userId;
 }
 
+function persistedKind(key: QueryKey): boolean {
+  const head = key[0];
+  if (typeof head !== 'string' || !PERSISTED_HEADS.has(head)) return false;
+  return !(head === 'club' && UNPERSISTED_CLUB_PARTS.has(key[4]));
+}
+
 export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>): boolean {
-  const head = query.queryKey[0];
-  return query.state.status === 'success' && typeof head === 'string' && PERSISTED_HEADS.has(head) && isPlainData(query.state.data);
+  return query.state.status === 'success' && persistedKind(query.queryKey) && measured(query.state.data) !== null;
 }
 
 export function persistsQuery(query: Pick<Query, 'queryKey' | 'state'>, scope: Scope): boolean {
   return belongsTo(query.queryKey, scope) && isPersistable(query);
 }
 
+export function selectPersisted(queries: readonly Pick<Query, 'queryKey' | 'queryHash' | 'state'>[], scope: Scope, budget: number = PERSISTED_CACHE.totalBudget): Set<string> {
+  const candidates = queries
+    .filter((query) => query.state.status === 'success' && belongsTo(query.queryKey, scope) && persistedKind(query.queryKey))
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
+  const picked = new Set<string>();
+  let left = budget;
+  for (const query of candidates) {
+    const size = measured(query.state.data);
+    if (size === null || size > left) continue;
+    left -= size;
+    picked.add(query.queryHash);
+  }
+  return picked;
+}
+
 export function rescope(client: PersistedClient, scope: Scope): PersistedClient {
   const queries = client.clientState.queries.flatMap((query) => {
     const key = query.queryKey;
-    if (scope.isDemo || !scope.userId || key[2] !== scope.userId || typeof key[0] !== 'string' || !PERSISTED_HEADS.has(key[0])) return [];
+    if (scope.isDemo || !scope.userId || key[2] !== scope.userId || !persistedKind(key)) return [];
     const queryKey = [key[0], scope.sessionEpoch, ...key.slice(2)];
     return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, isInvalidated: true } }];
   });
@@ -121,7 +157,14 @@ export interface PersistedQueries {
   stop(): void;
 }
 
-export function persistQueries(input: { queryClient: QueryClient; storage: CacheStorage; scope: Scope; buster: string }): PersistedQueries {
+export type IdleScheduler = (run: () => void) => () => void;
+
+const runNow: IdleScheduler = (run) => {
+  run();
+  return () => undefined;
+};
+
+export function persistQueries(input: { queryClient: QueryClient; storage: CacheStorage; scope: Scope; buster: string; idle?: IdleScheduler }): PersistedQueries {
   const { queryClient, storage, scope } = input;
   if (scope.isDemo || !scope.userId) return { restored: Promise.resolve(), flush: () => undefined, stop: () => undefined };
   const buster = `${PERSISTED_CACHE.version}:${input.buster}`;
@@ -141,20 +184,36 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
     deserialize: (text) => rescope(JSON.parse(text) as PersistedClient, scope),
     retry: removeOldestQuery,
   });
+  const idle = input.idle ?? runNow;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let cancelIdle: (() => void) | null = null;
   let dirty = false;
   let unsubscribe: () => void = () => undefined;
-  const flush = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
+  const save = () => {
+    cancelIdle = null;
     if (stopped || !dirty) return;
     dirty = false;
+    const picked = selectPersisted(queryClient.getQueryCache().getAll(), scope);
     void persistQueryClientSave({
       queryClient,
       persister,
       buster,
-      dehydrateOptions: { shouldDehydrateQuery: (query) => persistsQuery(query, scope), shouldDehydrateMutation: () => false },
+      dehydrateOptions: { shouldDehydrateQuery: (query) => picked.has(query.queryHash), shouldDehydrateMutation: () => false },
     }).catch(() => undefined);
+  };
+  const clearSchedule = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    cancelIdle?.();
+    cancelIdle = null;
+  };
+  const flush = () => {
+    clearSchedule();
+    save();
+  };
+  const later = () => {
+    timer = null;
+    if (!stopped && dirty && cancelIdle === null) cancelIdle = idle(save);
   };
   const restored = persistQueryClientRestore({ queryClient, persister, buster, maxAge: PERSISTED_CACHE.maxAge })
     .catch(() => undefined)
@@ -163,7 +222,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
       unsubscribe = queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== 'added' && event.type !== 'removed' && event.type !== 'updated') return;
         dirty = true;
-        if (timer === null) timer = setTimeout(flush, PERSISTED_CACHE.throttle);
+        if (timer === null && cancelIdle === null) timer = setTimeout(later, PERSISTED_CACHE.throttle);
       });
     });
   return {
@@ -171,8 +230,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
     flush,
     stop: () => {
       stopped = true;
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
+      clearSchedule();
       unsubscribe();
     },
   };
@@ -197,8 +255,8 @@ export interface QueryCacheKeeper {
   forget(): void;
 }
 
-export function createQueryCacheKeeper(input: { queryClient: QueryClient; storage: CacheStorage; buster: string }): QueryCacheKeeper {
-  const { queryClient, storage, buster } = input;
+export function createQueryCacheKeeper(input: { queryClient: QueryClient; storage: CacheStorage; buster: string; idle?: IdleScheduler }): QueryCacheKeeper {
+  const { queryClient, storage, buster, idle } = input;
   let running: PersistedQueries | null = null;
   const stop = () => {
     running?.stop();
@@ -208,7 +266,7 @@ export function createQueryCacheKeeper(input: { queryClient: QueryClient; storag
     start(scope) {
       stop();
       if (!scope.isDemo && scope.userId) forgetStoredQueries(storage, scope.userId);
-      const started = persistQueries({ queryClient, storage, scope, buster });
+      const started = persistQueries({ queryClient, storage, scope, buster, idle });
       running = started;
       return {
         ...started,

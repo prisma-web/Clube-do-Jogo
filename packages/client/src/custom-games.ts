@@ -22,9 +22,14 @@ export function useCustomGameActions() {
     const guard = () => {
       if (session.isDemo) throw new UserFacingError(customGameLabels.demo);
     };
+    const refreshClub = (clubId: string | null | undefined) => {
+      const club = clubId || session.dataClient.clubId;
+      if (!club) return;
+      for (const part of ['custom-game-ids', 'ranking']) void queryClient.invalidateQueries({ queryKey: [...keys.clubData(session, club), part] });
+    };
     const settle = (game: Game) => {
       queryClient.setQueryData<Game | null>(keys.game(session, game.id), (current) => (current ? { ...current, ...game } : game));
-      void queryClient.invalidateQueries({ queryKey: ['club'] });
+      refreshClub(game.custom_club_id);
     };
     return {
       async create(clubId: string, input: CustomGameInput): Promise<Game> {
@@ -41,9 +46,10 @@ export function useCustomGameActions() {
       },
       async remove(gameId: string): Promise<void> {
         guard();
+        const clubId = queryClient.getQueryData<Game | null>(keys.game(session, gameId))?.custom_club_id;
         await deleteCustomGame(account(session), gameId);
         queryClient.removeQueries({ queryKey: keys.game(session, gameId) });
-        void queryClient.invalidateQueries({ queryKey: ['club'] });
+        refreshClub(clubId);
       },
     };
   }, [queryClient, session]);

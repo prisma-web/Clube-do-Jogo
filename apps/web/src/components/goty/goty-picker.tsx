@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useDebouncedValue } from "@clube-do-jogo/client";
 import { Check } from "lucide-react";
 import {
   gotyCopy,
@@ -20,7 +21,6 @@ import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { useUrlText } from "@/hooks/use-url-state";
 

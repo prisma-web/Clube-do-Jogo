@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDebouncedValue } from "@clube-do-jogo/client";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 
 export function useSearchText() {

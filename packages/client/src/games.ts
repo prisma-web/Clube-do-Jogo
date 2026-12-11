@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchGameClubRelations, type GameClubRelation } from '@clube-do-jogo/data';
+import { fetchGameClubRelations, type GameClubRelation, type GameSearchQuery } from '@clube-do-jogo/data';
 import { gameNeedsMedia, type DiscoverItem, type DiscoverSource, type Game, type GameMugshot } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { writeQuery } from './query-cache';
+import { useDebouncedSearch } from './search';
 import { account, useClientSession } from './session';
 
 export function useGame(gameId: string) {
@@ -62,20 +63,22 @@ export function useGameMugshots(gameId: string, enabled = true) {
 export function useDiscovery(source: DiscoverSource) {
   const session = useClientSession();
   return useQuery<DiscoverItem[], Error>({
-    queryKey: [...keys.discovery(session, source)],
+    queryKey: keys.discovery(session, source),
     enabled: session.ready,
     queryFn: () => session.dataClient.readDiscovery({ source, userId: session.userId ?? '', isDemo: session.isDemo }),
     staleTime: 60_000,
   });
 }
 
-export function useGameSearch(query: string) {
+export function useGameSearch(text: string) {
   const session = useClientSession();
-  const q = query.trim();
-  return useQuery<Game[], Error>({
-    queryKey: [...keys.search(session, q)],
-    enabled: session.ready && q.length > 1,
-    queryFn: () => session.dataClient.searchGames({ query: q, userId: session.userId ?? '', isDemo: session.isDemo }),
-    staleTime: 60_000,
+  return useDebouncedSearch<Game[]>({
+    text,
+    enabled: session.ready,
+    queryKey: (term) => keys.search(session, term),
+    search: (term, signal) => {
+      const input: GameSearchQuery & { signal: AbortSignal } = { query: term, userId: session.userId ?? '', isDemo: session.isDemo, signal };
+      return session.dataClient.searchGames(input);
+    },
   });
 }
