@@ -185,6 +185,55 @@ phone. Tabs out of focus are not frozen.
 
 ## Page entry
 
+### Respond at the tap
+
+One rule for both apps, for every tap: a page, a main tab, an in-page tab or segment, a filter, "Ver tudo", a sheet
+or an action. Banking apps and Instagram are the reference.
+
+- **The tap commits.** The destination appears at once: its header and chrome, and the page in its final layout.
+  Nothing waits for data before it changes: no `await` before `go()` / `router.push`, no fetch before a sheet opens,
+  no request before a tab switches. The previous page never stays on screen while the next one loads.
+- **Missing data:** the content area is reserved and stays blank for the first 400 ms, then shows a skeleton shaped
+  like the final content (same header, tabs and card sizes, so nothing moves when it arrives), which then stays at
+  least 500 ms (`loaderStep` in `packages/domain/src/loading.ts`). The skeleton is the page's own (`QueryState`,
+  `DelayedSkeleton`), never a second copy written for the loading state.
+- **Cached data paints final** on the first frame, with no skeleton (one query cache rule above).
+- **Actions are optimistic:** vote, follow, favorite, add to a list or a vote, platforms, registros write the cache
+  with `writeQuery`/`patchQuery` before the request, roll back and toast on failure. Only form submits, money,
+  security and admin confirmations show a busy button.
+- **Changing club** (app) goes to the club tab at the tap; `selectClub` sets `switchingClubId` and `ClubPage` shows
+  its skeleton until the new club's session loads.
+
+On the web the router decides when a tap commits. Next renders a dynamic route on the server, so without a
+loading boundary the old page stays until the server answers (our `proxy.ts` checks the session first). Hence:
+
+- **Every dynamic route has a `loading.tsx`, and the page is its own fallback.** Pages read only client state
+  (`useParams`, query hooks), so `loading.tsx` is `export { default } from "./page"`: at the tap the page renders from
+  the client caches with its own skeleton, the data fetch starts then, and the server's answer swaps in the same tree.
+  A server page (it redirects or reads `searchParams`) keeps that in `page.tsx` and moves its body into a client screen
+  that both files render (`NotificationsScreen`, `GotyScreen`, `StaffPostScreen`, `RetrospectiveExperience`).
+- **A folder with a page and child routes puts the page in a route group** (`jogos/[id]/(jogo)/`,
+  `perfil/[id]/(perfil)/`, `c/[slug]/(clube)/`, `c/[slug]/encontros/(lista)/`): a prefetch stops at the first
+  `loading.tsx`, so a `loading.tsx` beside the parent's page would become the fallback of every child route.
+- **Static routes** (no dynamic segment, no `searchParams`) are prefetched whole; `/legal/[page]` is static through
+  `generateStaticParams`.
+- **The commit is instant once the route is prefetched**: in production `<Link>` prefetches when it enters the
+  viewport and on touch start, `AppShell` prefetches the sections and the club switcher its clubs. A programmatic
+  `router.push` to a route nobody prefetched still waits for the server's first bytes, so prefetch its target when
+  the control that leads there appears. `unstable_instant` and Cache Components are not used: they are not stable
+  in Next 16.2 and would change caching for every route and API handler.
+- **A remount keeps a visible skeleton visible:** `useDelayedFlag` starts shown when a skeleton is already on screen
+  at the same path, so the fallback-to-page swap never blinks it off and on.
+- `tests/web/instant-navigation.test.ts` holds the server's answer for a club page, a server page and a game page and
+  checks that the URL and the destination appear before it, and that a revisit paints with no skeleton. It runs on a
+  production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
+
+The app's native stack pushes synchronously (`go()` in `src/lib/nav.ts`); the slide waits only for the new page's
+first render, which the rules below keep short. Main tabs mount a tab never visited at the tap and draw its skeleton
+(`TabPages`, `lazy: true`).
+
+### Why pages were slow to start (app)
+
 Why a pushed page (game, profile, club pages, lists) felt slow to start, and the rules that keep it fast. Measured
 on 10 Dec 2026; numbers and traces in `outputs/app-polimento-2026-12-10/entrada-paginas/`.
 
