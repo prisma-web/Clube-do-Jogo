@@ -29,9 +29,9 @@ export function useGameActions() {
       openRegistroSheet({ kind: 'form', game, before, title: registroLabels.edit, closing: false, form });
     }
     return {
-      run: (game: RegistroGame, action: GameAction) => (action.opensForm ? openForm(game, action.id) : registros.act(game.id, action.id)).then(() => undefined, report),
+      run: (game: RegistroGame, action: GameAction) => (action.opensForm ? openForm(game, action.id) : registros.act(game, action.id)).then(() => undefined, report),
       edit: (game: RegistroGame, registro: GameLog) => openRegistro(game, registro).catch(report),
-      want: (game: RegistroGame, want: boolean) => registros.setWant(game.id, want).catch(report),
+      want: (game: RegistroGame, want: boolean) => registros.setWant(game, want).catch(report),
     };
   }, [registros]);
 }

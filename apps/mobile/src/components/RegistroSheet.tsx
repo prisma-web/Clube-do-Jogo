@@ -308,14 +308,14 @@ export function RegistroSheet() {
           saveRef={save}
           onSave={(next, favorite) => {
             closeRegistroSheet();
-            saveForm(form.game.id, next, form.before, {
+            saveForm(form.game, next, form.before, {
               onFail: (error) => openRegistroSheet({ ...form, form: next, favorite, error }),
             });
             if (favorite !== undefined) void setFavorite(form.game, favorite, { quiet: true });
           }}
           onRemove={(registro) => {
             closeRegistroSheet();
-            remove(form.game.id, registro, form.before);
+            remove(form.game, registro, form.before);
           }}
         />
       ) : step.kind === 'moment' ? (
