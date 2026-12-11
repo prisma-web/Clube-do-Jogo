@@ -1,1 +1,5 @@
-export { NotificationsScreen as default } from "@/components/notifications/notification-center";
+import { ListPageSkeleton } from "@/components/ui/route-skeletons";
+
+export default function Loading() {
+  return <ListPageSkeleton label="Carregando notificações" title="Notificações" />;
+}

@@ -55,54 +55,22 @@ function fit(shown: Box, box: Box) {
   return `translate(${shown.l - box.l}px, ${shown.t - box.t}px) scale(${scale})`;
 }
 
-function between(a: Box, b: Box, t: number): Box {
-  const mix = (x: number, y: number) => x + (y - x) * t;
-  return { l: mix(a.l, b.l), t: mix(a.t, b.t), r: mix(a.r, b.r), b: mix(a.b, b.b) };
-}
-
 export function SlidingIndicator({
   find,
   watch,
   className,
-  position = null,
-  findAt,
 }: {
   find: (root: HTMLElement) => HTMLElement | null;
   watch: unknown;
   className?: string;
-  position?: number | null;
-  findAt?: (root: HTMLElement, index: number) => HTMLElement | null;
 }) {
   const self = useRef<HTMLSpanElement>(null);
   const target = useRef<Box | null>(null);
   const run = useRef<{ animation: Animation; path: Path } | null>(null);
   const findRef = useRef(find);
-  const findAtRef = useRef(findAt);
-  const following = useRef(false);
   useLayoutEffect(() => {
     findRef.current = find;
-    findAtRef.current = findAt;
   });
-
-  useLayoutEffect(() => {
-    const span = self.current;
-    const root = span?.parentElement;
-    const at = findAtRef.current;
-    const box = target.current;
-    if (!span || !root || !at || !box) return;
-    if (position === null) {
-      following.current = false;
-      span.style.removeProperty("transform");
-      return;
-    }
-    const low = at(root, Math.floor(position));
-    const high = at(root, Math.ceil(position)) ?? low;
-    if (!low || !high) return;
-    following.current = true;
-    run.current?.animation.cancel();
-    run.current = null;
-    span.style.transform = fit(between(boxWithin(low, root), boxWithin(high, root), position - Math.floor(position)), box);
-  }, [position]);
 
   useLayoutEffect(() => {
     const span = self.current;
@@ -128,10 +96,6 @@ export function SlidingIndicator({
         height: `${box.b - box.t}px`,
         visibility: "visible",
       });
-      if (following.current) {
-        span.style.removeProperty("transform");
-        return;
-      }
       if (!from || !move || prefersReducedMotion()) return;
       const path = stretch(from, box);
       const frames = Array.from({ length: FRAMES + 1 }, (_, i) => ({ transform: fit(path((i / FRAMES) * TRAIL_MS), box) }));

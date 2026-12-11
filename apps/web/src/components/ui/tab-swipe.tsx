@@ -1,125 +1,22 @@
 "use client";
 
-import type { EmblaCarouselType } from "embla-carousel";
-import useEmblaCarousel from "embla-carousel-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
 import { isRestoringScroll, moveWithinPage, scrollBeforeUpdate } from "@/lib/scroll-restoration";
 import { OVERLAY, ownsFinger } from "@/lib/touch";
 import { swallowNextClick } from "./hold-press";
-import { tabScrollTarget } from "./tab-swipe-gesture";
+import { swipeAxis, swipeOffset, swipeTarget, tabStartScroll, type SwipeAxis } from "./tab-swipe-gesture";
 
 const NO_TAB_SWIPE = "data-no-tab-swipe";
 const PAGER = "data-tab-pager";
 const EDGE = 20;
-const VIEWPORT: CSSProperties = { overflow: "clip", touchAction: "pan-y pinch-zoom" };
-const TRACK: CSSProperties = { display: "flex", alignItems: "flex-start", position: "relative" };
-const slide = (index: number, current: boolean): CSSProperties =>
-  current
-    ? { flex: "0 0 100%", minWidth: 0, marginLeft: `${index * 100}%` }
-    : { position: "absolute", top: 0, left: `${index * 100}%`, width: "100%" };
+const ENTER_MS = 200;
+const SETTLE_MS = 180;
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const PAGER_STYLE: CSSProperties = { overflow: "clip", touchAction: "pan-y pinch-zoom" };
 
-export interface TabSwipeOptions<T extends string> {
-  tabs: ReadonlyArray<T>;
-  value: T;
-  onChange: (next: T) => void;
-  group?: string;
-  enabled?: boolean;
-}
-
-export type TabPosition = number | null;
-
-interface Group {
-  bar: { el: HTMLElement | null; opts: TabSwipeOptions<string> } | null;
-  position: TabPosition;
-  listeners: Set<() => void>;
-}
-
-const groups = new Map<string, Group>();
-
-function groupFor(key: string): Group {
-  let group = groups.get(key);
-  if (!group) {
-    group = { bar: null, position: null, listeners: new Set() };
-    groups.set(key, group);
-  }
-  return group;
-}
-
-function release(key: string) {
-  const group = groups.get(key);
-  if (group && !group.bar && group.listeners.size === 0) groups.delete(key);
-}
-
-function publish(group: Group, position: TabPosition) {
-  if (group.position === position) return;
-  group.position = position;
-  group.listeners.forEach((listener) => listener());
-}
-
-const SlideActive = createContext(true);
-
-export function useTabSlideActive() {
-  return useContext(SlideActive);
-}
-
-export const tabGroupOf = (o: { group?: string; tabs: ReadonlyArray<string> }) => o.group ?? o.tabs.join("|");
-
-export function useTabBar<T extends string>(opts: TabSwipeOptions<T>) {
-  const key = tabGroupOf(opts);
-  const latest = useRef(opts);
-  const el = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    latest.current = opts;
-    const group = groupFor(key);
-    group.bar = { el: el.current, opts: opts as unknown as TabSwipeOptions<string> };
-  });
-  useLayoutEffect(
-    () => () => {
-      const group = groups.get(key);
-      if (group) group.bar = null;
-      release(key);
-    },
-    [key],
-  );
-  return useCallback(
-    (node: HTMLElement | null) => {
-      el.current = node;
-      const group = groupFor(key);
-      group.bar = { el: node, opts: latest.current as unknown as TabSwipeOptions<string> };
-    },
-    [key],
-  );
-}
-
-export function useTabPosition(group: string): TabPosition {
-  return useSyncExternalStore(
-    useCallback(
-      (listener: () => void) => {
-        const entry = groupFor(group);
-        entry.listeners.add(listener);
-        return () => {
-          entry.listeners.delete(listener);
-          release(group);
-        };
-      },
-      [group],
-    ),
-    () => groups.get(group)?.position ?? null,
-    () => null,
-  );
+export function tabIds(id: string, value: string) {
+  return { tab: `${id}-tab-${value}`, panel: `${id}-panel` };
 }
 
 function ownedElsewhere(target: Element, root: Element): boolean {
@@ -132,37 +29,31 @@ function ownedElsewhere(target: Element, root: Element): boolean {
   return false;
 }
 
-function placeTab(group: Group, viewport: HTMLElement, kept: Map<string, number>, previous: string, value: string, swiped: boolean) {
-  const bar = group.bar?.el;
-  if (!bar?.isConnected || isRestoringScroll() || viewport.closest(OVERLAY)) return;
-  const root = document.documentElement;
-  const from = scrollBeforeUpdate();
-  kept.set(previous, from);
-  viewport.style.minHeight = "";
-  const box = bar.getBoundingClientRect();
-  const target = tabScrollTarget({
-    from,
-    barTop: box.top + scrollY,
-    barBottom: box.bottom + scrollY,
-    headerBottom: parseFloat(getComputedStyle(root).scrollPaddingTop) || 0,
-    kept: kept.get(value),
-    swiped,
-  });
-  const missing = target + root.clientHeight - root.scrollHeight;
-  if (missing > 0) viewport.style.minHeight = `${Math.ceil(viewport.offsetHeight + missing)}px`;
-  moveWithinPage(target);
+function startNewTabAtTop(panel: HTMLElement, tabId: string) {
+  if (isRestoringScroll() || panel.closest(OVERLAY)) return;
+  const bar = document.getElementById(tabId)?.closest('[role="tablist"]');
+  if (!bar) return;
+  moveWithinPage(
+    tabStartScroll({
+      from: scrollBeforeUpdate(),
+      barTop: bar.getBoundingClientRect().top + window.scrollY,
+      headerBottom: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0,
+    }),
+  );
 }
 
-export function tabIds(id: string, value: string) {
-  return { tab: `${id}-tab-${value}`, panel: `${id}-panel` };
+function settleBack(el: HTMLElement | null) {
+  if (!el) return;
+  const from = el.style.transform;
+  el.style.transform = "";
+  if (from && !prefersReducedMotion()) el.animate([{ transform: from }, { transform: "none" }], { duration: SETTLE_MS, easing: EASE });
 }
 
 export function TabPanel<T extends string>({
   id,
   tabs,
-  group,
   value,
-  enabled = true,
+  onChange,
   children,
   className,
   style,
@@ -170,112 +61,96 @@ export function TabPanel<T extends string>({
 }: {
   id: string;
   tabs: ReadonlyArray<T>;
-  group?: string;
   value: T;
-  enabled?: boolean;
+  onChange: (next: T) => void;
   children: (tab: T) => ReactNode;
-} & Omit<HTMLAttributes<HTMLDivElement>, "id" | "role" | "children">) {
-  const key = group ?? tabs.join("|");
+} & Omit<HTMLAttributes<HTMLDivElement>, "id" | "role" | "children" | "onChange">) {
   const index = Math.max(0, tabs.indexOf(value));
-  const live = useRef({ key, enabled, tabs, index });
+  const pager = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const live = useRef({ tabs, index, onChange });
+  const shown = useRef({ value, index });
+  const swipedToward = useRef(0);
   useLayoutEffect(() => {
-    live.current = { key, enabled, tabs, index };
+    live.current = { tabs, index, onChange };
   });
-  const [warm, setWarm] = useState(false);
-  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
-  const swiped = useRef(false);
-  const watchDrag = useCallback((_: EmblaCarouselType, event: TouchEvent | MouseEvent) => {
-    const bar = groups.get(live.current.key)?.bar;
-    if (!live.current.enabled || bar?.opts.enabled === false || live.current.tabs.length < 2 || !("touches" in event)) return false;
-    const touch = event.touches[0];
-    const root = event.currentTarget;
-    if (!touch || touch.clientX < EDGE || touch.clientX > innerWidth - EDGE) return false;
-    return !(event.target instanceof Element && root instanceof Element && ownedElsewhere(event.target, root));
-  }, []);
-  const [emblaRef, embla] = useEmblaCarousel({ startIndex: index, watchDrag, watchFocus: false, duration: 22 });
-  const attachViewport = useCallback(
-    (node: HTMLDivElement | null) => {
-      emblaRef(node);
-      setViewport(node);
-    },
-    [emblaRef],
-  );
+
+  useLayoutEffect(() => {
+    const before = shown.current;
+    if (before.value === value) return;
+    shown.current = { value, index };
+    const el = panel.current;
+    if (!el) return;
+    startNewTabAtTop(el, tabIds(id, value).tab);
+    const direction = swipedToward.current || Math.sign(index - before.index);
+    swipedToward.current = 0;
+    if (!direction || prefersReducedMotion()) return;
+    el.animate([{ transform: `translateX(${direction * 32}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], {
+      duration: ENTER_MS,
+      easing: EASE,
+    });
+  }, [value, index, id]);
 
   useEffect(() => {
-    if (!embla) return;
-    const entry = groupFor(key);
-    let following = false;
-    let moved = false;
-    const follow = () => {
-      moved = true;
-      if (following) publish(entry, embla.scrollProgress() * (live.current.tabs.length - 1));
+    const root = pager.current;
+    if (!root) return;
+    let drag: { x: number; y: number; at: number; axis: SwipeAxis; dx: number } | null = null;
+    const cancel = () => {
+      if (drag?.axis === "x") settleBack(panel.current);
+      drag = null;
     };
-    const down = () => {
-      following = true;
-      moved = false;
-      setWarm(true);
+    const start = (event: TouchEvent) => {
+      drag = null;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || !touch || live.current.tabs.length < 2) return;
+      if (touch.clientX < EDGE || touch.clientX > window.innerWidth - EDGE) return;
+      if (event.target instanceof Element && ownedElsewhere(event.target, root)) return;
+      drag = { x: touch.clientX, y: touch.clientY, at: event.timeStamp, axis: null, dx: 0 };
     };
-    const up = () => {
-      if (moved) swallowNextClick();
+    const move = (event: TouchEvent) => {
+      if (!drag) return;
+      const touch = event.touches[0];
+      if (event.touches.length !== 1 || !touch) return cancel();
+      const dx = touch.clientX - drag.x;
+      drag.axis ??= swipeAxis(dx, touch.clientY - drag.y);
+      if (drag.axis === "y") drag = null;
+      if (drag?.axis !== "x") return;
+      drag.dx = dx;
+      const el = panel.current;
+      if (el) el.style.transform = `translateX(${swipeOffset(dx, live.current.index, live.current.tabs.length)}px)`;
     };
-    const settle = () => {
-      following = false;
-      publish(entry, null);
+    const end = (event: TouchEvent) => {
+      const done = drag;
+      drag = null;
+      if (done?.axis !== "x") return;
+      swallowNextClick();
+      const { tabs: list, index: at, onChange: change } = live.current;
+      const next = swipeTarget({ dx: done.dx, ms: event.timeStamp - done.at, width: root.clientWidth, index: at, count: list.length });
+      const el = panel.current;
+      if (next === null) return settleBack(el);
+      swipedToward.current = next > at ? 1 : -1;
+      change(list[next]);
+      requestAnimationFrame(() => {
+        if (el?.isConnected) settleBack(el);
+      });
     };
-    const select = () => {
-      const next = embla.selectedScrollSnap();
-      const { tabs: list, index: shown } = live.current;
-      if (next === shown || !list[next]) return;
-      swiped.current = true;
-      setWarm(true);
-      groups.get(live.current.key)?.bar?.opts.onChange(list[next]);
-    };
-    embla.on("pointerDown", down).on("pointerUp", up).on("scroll", follow).on("settle", settle).on("select", select);
+    root.addEventListener("touchstart", start, { passive: true });
+    root.addEventListener("touchmove", move, { passive: true });
+    root.addEventListener("touchend", end);
+    root.addEventListener("touchcancel", cancel);
     return () => {
-      embla.off("pointerDown", down).off("pointerUp", up).off("scroll", follow).off("settle", settle).off("select", select);
-      publish(entry, null);
-      release(key);
+      root.removeEventListener("touchstart", start);
+      root.removeEventListener("touchmove", move);
+      root.removeEventListener("touchend", end);
+      root.removeEventListener("touchcancel", cancel);
     };
-  }, [embla, key]);
+  }, []);
 
-  const kept = useRef(new Map<string, number>());
-  const shownValue = useRef<string>(value);
-  useLayoutEffect(() => {
-    const previous = shownValue.current;
-    shownValue.current = value;
-    const fromSwipe = swiped.current;
-    swiped.current = false;
-    if (previous !== value) {
-      setWarm(true);
-      if (viewport) placeTab(groupFor(key), viewport, kept.current, previous, value, fromSwipe);
-    }
-    if (!embla || embla.selectedScrollSnap() === index) return;
-    const far = Math.abs(embla.selectedScrollSnap() - index) > 1;
-    embla.scrollTo(index, far || prefersReducedMotion());
-  }, [value, index, embla, viewport, key]);
-
+  const ids = tabIds(id, value);
   return (
-    <div ref={attachViewport} {...{ [PAGER]: "" }} style={VIEWPORT}>
-      <div style={TRACK}>
-        {tabs.map((tab, i) => {
-          const current = i === index;
-          const ids = tabIds(id, tab);
-          return (
-            <div
-              key={tab}
-              {...(current
-                ? { id: tabIds(id, value).panel, role: "tabpanel", "aria-labelledby": ids.tab }
-                : { "aria-hidden": true, inert: true })}
-              {...rest}
-              style={{ ...style, ...slide(i, current) }}
-              className={className}
-            >
-              <SlideActive.Provider value={current}>
-                {current || (warm && Math.abs(i - index) === 1) ? children(tab) : null}
-              </SlideActive.Provider>
-            </div>
-          );
-        })}
+    <div ref={pager} {...{ [PAGER]: "" }} style={PAGER_STYLE}>
+      <div key={value} ref={panel} id={ids.panel} role="tabpanel" aria-labelledby={ids.tab} {...rest} className={className} style={style}>
+        {children(value)}
       </div>
     </div>
   );

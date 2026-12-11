@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { tabMenu } from "@clube-do-jogo/domain";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { replaceUrlInPage } from "@/hooks/use-url-state";
 import {
   Bell,
   BookOpen,
@@ -68,8 +69,9 @@ export function useTabMenuSpecs({
   const router = useAppRouter();
   const pathname = usePathname();
   const go = (to: string) => {
-    if (to.split("?")[0] === window.location.pathname && !to.includes("modal=")) scrollToPageTop();
-    if (`${window.location.pathname}${window.location.search}` !== to) router.push(to, { scroll: false });
+    if (to.split(/[?#]/)[0] !== window.location.pathname) return router.push(to, { scroll: false });
+    scrollToPageTop();
+    replaceUrlInPage(to);
   };
 
   const spec = (section: Section, onPick: (key: string) => void) => () => {

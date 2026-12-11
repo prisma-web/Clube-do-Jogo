@@ -4,18 +4,8 @@ import { CloudOff, UsersRound } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
-
-function ClubSkeleton() {
-  return (
-    <div className="mx-auto min-h-[70svh] w-full max-w-2xl space-y-6" aria-label="Abrindo clube">
-      <Skeleton className="h-9 w-2/3" />
-      <Skeleton className="h-64 w-full rounded-card" />
-      <Skeleton className="h-11 w-full rounded-button" />
-      <Skeleton className="h-40 w-full rounded-card" />
-    </div>
-  );
-}
+import { ClubSkeleton } from "@/components/ui/route-skeletons";
+import { DelayedSkeleton } from "@/components/ui/skeleton";
 
 export default function ClubLayout({ children }: { children: React.ReactNode }) {
   const { club, loading, error, refresh } = useClub();

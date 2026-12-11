@@ -73,7 +73,7 @@ export const LibraryPage = personal(function LibraryPage() {
       ) : (
         <>
           <TabBar id="biblioteca" label={libraryLabels.tabs} value={tab} onChange={setTab} options={TAB_OPTIONS} className="flex w-full sm:max-w-md" />
-          <TabPanel id="biblioteca" tabs={LIBRARY_TABS} value={tab} className="min-h-[60svh] space-y-4">
+          <TabPanel id="biblioteca" tabs={LIBRARY_TABS} value={tab} onChange={setTab} className="min-h-[60svh] space-y-4">
             {(shown) =>
               shown === "jogos" ? <LibraryShelves /> : shown === "diario" ? <LibraryDiary /> : <LibraryLists onCreate={() => creatingList.show()} />
             }

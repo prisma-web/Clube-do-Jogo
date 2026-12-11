@@ -50,7 +50,7 @@ export default function ClubPage() {
         options={options}
         className="flex w-full sm:max-w-md [&_button]:px-1"
       />
-      <TabPanel id="clube" tabs={CLUB_TABS} value={tab} className="min-h-[70svh]">
+      <TabPanel id="clube" tabs={CLUB_TABS} value={tab} onChange={setTab} className="min-h-[70svh]">
         {(shown) =>
           shown === "agora" ? (
             <NowTab onOpenMembers={() => setTab("membros")} />
