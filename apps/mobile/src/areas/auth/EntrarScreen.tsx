@@ -160,7 +160,7 @@ export function EntrarScreen() {
   const shownError = error || sessionError || '';
   return (
     <AuthFrame title="Clube do Jogo" footer={<LegalFooter />}>
-      <Segmented label="Entrar ou criar conta" value={mode} options={MODES} onChange={switchMode} />
+      <Segmented block label="Entrar ou criar conta" value={mode} options={MODES} onChange={switchMode} />
       {shownError || message ? (
         <View className="mt-5">
           <Notice tone={shownError ? 'error' : 'success'}>
