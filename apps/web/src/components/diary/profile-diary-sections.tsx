@@ -1,9 +1,8 @@
 "use client";
 
 import { ChevronRight, CloudOff } from "lucide-react";
-import { loadedTail, profileSections, profileSubPath, shouldHideReview, type ProfileStats } from "@clube-do-jogo/domain";
+import { profileSections, profileSubPath, shouldHideReview } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GameCollection } from "@/components/game/game-card";
@@ -12,45 +11,21 @@ import { SectionHeader } from "@/components/ui/page";
 import { GameInfoLink } from "@/components/game/game-info-link";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
-import { demoDiary } from "@/lib/demo-registros";
-import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchProfileStats, type DiaryEntry, type DiaryPage, queryKeys } from "@clube-do-jogo/data";
+import { useClientSession, useProfileDiary, useProfileStats as useClientProfileStats } from "@clube-do-jogo/client";
+import type { DiaryEntry } from "@clube-do-jogo/data";
 import { formatRegistroDay } from "@clube-do-jogo/domain";
 import { ListCard, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { LogMarks, ReviewText } from "./parts";
-import { useAudienceKey, useProfileAudience } from "./profile-audience";
-import { personal, useDiary } from "./scope";
+import { useProfileAudience } from "./profile-audience";
+import { personal } from "./scope";
 
 export function useProfileStats(profileId: string | null) {
-  const { supabase, isDemo } = useDiary();
-  const audience = useProfileAudience();
-  const key = useAudienceKey();
-  return useStaleQuery<ProfileStats>(
-    key(queryKeys.diary.stats(profileId || "")),
-    () => (isDemo ? Promise.resolve({ user_id: profileId!, visible: false }) : fetchProfileStats(supabase, profileId!, audience)),
-    Boolean(profileId),
-  );
-}
-
-function keepOlderEntries(fresh: DiaryPage, current: DiaryPage | undefined): DiaryPage {
-  if (!current || !fresh.hasMore) return fresh;
-  const tail = loadedTail(fresh.entries, current.entries, (entry) => entry.id);
-  return tail.length ? { entries: [...fresh.entries, ...tail], hasMore: current.hasMore } : fresh;
+  return useClientProfileStats(profileId, useProfileAudience());
 }
 
 export function useDiaryLogs(profileId: string | null) {
-  const { supabase, isDemo } = useDiary();
-  const audience = useProfileAudience();
-  const key = useAudienceKey();
-  return useStaleQuery<DiaryPage>(
-    key(queryKeys.diary.logs(profileId || "")),
-    () =>
-      isDemo
-        ? Promise.resolve(demoDiary())
-        : fetchDiaryPage(supabase, profileId!, { limit: DIARY_PAGE_SIZE }, audience),
-    Boolean(profileId),
-    { isEmpty: (page) => page.entries.length === 0, merge: keepOlderEntries },
-  );
+  return useProfileDiary(profileId, useProfileAudience());
 }
 
 function ProfileSection({ title, href, children }: { title: string; href?: string | false; children: React.ReactNode }) {
@@ -74,7 +49,7 @@ function ProfileSection({ title, href, children }: { title: string; href?: strin
 }
 
 export function ReviewCards({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
-  const { userId } = useDiary();
+  const { userId } = useClientSession();
   const audience = useProfileAudience();
   return (
     <ul className="card divide-y divide-separator overflow-hidden">
@@ -113,7 +88,7 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
   const lists = useLists(profileId);
   const detail = useLogDetailUrl(diary.data?.entries);
 
-  const settled = (query: { data: unknown; status: string }) => query.data !== undefined || query.status === "error";
+  const settled = (query: { data: unknown; error: Error | null }) => query.data !== undefined || query.error !== null;
   if (!settled(diary) || !settled(lists)) return <Skeleton className="h-64 w-full rounded-card" />;
   const { games, reviews, lists: shared } = profileSections(diary.data?.entries || [], Boolean(diary.data?.hasMore), lists.data || []);
   const href = (page: "diario" | "resenhas" | "listas", hasMore: boolean) => linked && hasMore && profileSubPath(profileId, page);
@@ -156,7 +131,7 @@ export const ProfileSections = personal(function ProfileSections({ profileId, na
           icon={<CloudOff />}
           title="Não foi possível carregar tudo"
           action={
-            <Button variant="tinted" onClick={() => void Promise.all([diary.refresh(), lists.refresh()])}>
+            <Button variant="tinted" onClick={() => void Promise.all([diary.refetch(), lists.refetch()])}>
               Tentar de novo
             </Button>
           }

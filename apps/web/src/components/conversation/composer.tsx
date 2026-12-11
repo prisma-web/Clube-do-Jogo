@@ -21,11 +21,17 @@ import {
 } from "@clube-do-jogo/domain/mentions";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
+import { useTabSlideActive } from "@/components/ui/tab-swipe";
 import { useToast } from "@/components/ui/toast";
-import type { ClubMember } from "@/lib/club-members";
+import type { AvatarCrop } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
+export interface MentionCandidate {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  avatar_crop?: AvatarCrop | null;
+}
 
 const drafts = new Map<string, { text: string; picked: MentionPerson[] }>();
 
@@ -66,7 +72,8 @@ export function ComposerDock({
     };
   }, [anchor]);
 
-  const mounted = Boolean(box);
+  const shown = useTabSlideActive();
+  const mounted = Boolean(box) && shown;
   useLayoutEffect(() => {
     const element = dock.current;
     if (!element) return;
@@ -84,7 +91,7 @@ export function ComposerDock({
     };
   }, [mounted]);
 
-  if (!box) return null;
+  if (!box || !shown) return null;
   return createPortal(
     <div
       ref={dock}
@@ -112,7 +119,7 @@ export function Composer({
   focusSignal,
 }: {
   draftKey: string;
-  members: readonly Candidate[];
+  members: readonly MentionCandidate[];
   myId: string;
   replyTo: ThreadMessage | null;
   editing: ThreadMessage | null;
@@ -193,7 +200,7 @@ export function Composer({
   const pickerOpen = candidates.length > 0;
   const active = Math.min(activeIndex, Math.max(0, candidates.length - 1));
 
-  function pick(person: Candidate) {
+  function pick(person: MentionCandidate) {
     if (!query) return;
     const insert = `@${mentionName(person.name)} `;
     const next = text.slice(0, query.start) + insert + text.slice(caret);

@@ -119,7 +119,7 @@ function MeetingScreen({ meetingId }: { meetingId: string }) {
         <MeetingContent detail={detail} query={query} />
       ) : detail === null ? (
         notFound
-      ) : query.status === "error" ? (
+      ) : query.error ? (
         <EmptyState
           icon={<CloudOff />}
           title="Não foi possível carregar o encontro"
@@ -170,17 +170,13 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
     toast.show({
       message: rsvpAnsweredMessage(status),
       undo: () =>
-        void query.saveRsvp(
-          previous?.status ?? null,
-          previous?.reason ?? null,
-          status ? { status, reason: null, updated_at: "" } : null,
-        ),
+        void query.saveRsvp(previous?.status ?? null, previous?.reason ?? null),
     });
 
   const choose = async (status: RsvpStatus) => {
     const previous = detail.my_rsvp;
     if (previous?.status === status) return setReasonFor(status);
-    if (!(await query.saveRsvp(status, null, previous))) return;
+    if (!(await query.saveRsvp(status, null))) return;
     if (rsvpReasonSuggested(status)) {
       undoTo.current = { previous, status };
       setReasonFor(status);
@@ -267,7 +263,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
       <TabBar id="meeting-sections" label={meetingConversationLabels.sections} value={tab} onChange={setTab} options={MEETING_TABS} className="flex w-full" />
 
       <TabPanel id="meeting-sections" tabs={MEETING_TAB_VALUES} value={tab}>
-      {tab === "conversa" ? (
+      {(shown) => shown === "conversa" ? (
         <Conversation
           kind="meeting"
           threadId={meeting.id}
@@ -382,7 +378,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
                       size="sm"
                       onClick={async () => {
                         const previous = detail.my_rsvp;
-                        if (await query.saveRsvp(null, null, previous)) announce(null, previous);
+                        if (await query.saveRsvp(null, null)) announce(null, previous);
                       }}
                     >
                       Limpar
@@ -493,7 +489,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         status={reasonFor}
         initial={detail.my_rsvp?.reason || ""}
         onOpenChange={(open) => !open && closeReason()}
-        onSave={(status, reason) => query.saveRsvp(status, reason.trim() || null, detail.my_rsvp)}
+        onSave={(status, reason) => query.saveRsvp(status, reason.trim() || null)}
       />
       <Confirm
         open={completeOpen}

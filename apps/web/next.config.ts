@@ -62,7 +62,7 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data"],
+  transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
   env: {
     NEXT_PUBLIC_MEDIA_UPLOADS: mediaConfig() ? "1" : "",
   },

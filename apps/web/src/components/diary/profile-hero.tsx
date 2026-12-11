@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
-import { DEFAULT_SHOWCASE, NO_COVER, fetchProfileShowcase, saveProfileShowcase, type ProfileCover, type ProfileShowcase, queryKeys } from "@clube-do-jogo/data";
-import { coverEditorLabels, profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { profileKeys, useClientSession, useMyPlatforms, useOwnShowcaseActions, useProfileShowcase, writeQuery } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_SHOWCASE, type ProfileShowcase } from "@clube-do-jogo/data";
+import { profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { shareLink } from "@/lib/share-link";
 import type { ProfileWithGames } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { followPill, FollowPill } from "./follow-button";
 import { GenresSheet } from "./genres-sheet";
-import { PlatformsSheet, useMyPlatforms } from "./platforms-sheet";
+import { PlatformsSheet } from "./platforms-sheet";
 import { ProfileFinished, ProfileTastes } from "./profile-about";
 import { useProfileAudience } from "./profile-audience";
 import { BACKDROP_OVERHANG, IDENTITY_OVER_BAND, ProfileBackdrop } from "./profile-backdrop";
@@ -25,7 +26,7 @@ import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
 import { ProfileMenu } from "./profile-menu";
 import { ProfileNumbers } from "./profile-numbers";
 import { ProfileThemeSheet, useOwnProfileTheme } from "./profile-theme-sheet";
-import { personal, useDiary } from "./scope";
+import { personal } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
 const BAND =
@@ -93,7 +94,7 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
   identity: React.ReactNode;
   backHref: string;
 }) {
-  const { userId } = useDiary();
+  const { userId } = useClientSession();
   const shareProfile = useShareProfile(profileId, name);
   return (
     <ProfileFrame
@@ -136,14 +137,14 @@ export const ProfileHero = personal(function ProfileHero({
   backHref: string;
   onEditProfile?: () => void;
 }) {
-  const { supabase, userId, isDemo } = useDiary();
+  const session = useClientSession();
+  const { userId } = session;
+  const queryClient = useQueryClient();
   const toast = useToast();
   const stats = useProfileStats(profileId);
   const favorites = useFavorites(profileId);
-  const showcase = useStaleQuery<ProfileShowcase>(
-    queryKeys.profileShowcase(profileId),
-    () => (isDemo ? Promise.resolve(DEFAULT_SHOWCASE) : fetchProfileShowcase(supabase, profileId)),
-  );
+  const showcase = useProfileShowcase(profileId);
+  const showcaseActions = useOwnShowcaseActions();
   const [editingFavorites, setEditingFavorites] = useState(false);
   const [editingShowcase, setEditingShowcase] = useState(false);
   const [editingGenres, setEditingGenres] = useState(false);
@@ -164,7 +165,7 @@ export const ProfileHero = personal(function ProfileHero({
   const logs = useDiaryLogs(needsLibrary ? profileId : null);
   const played = [...(logs.data?.entries ?? []), ...library].map((entry) => entry.game);
   const loading =
-    stats.isInitialLoading || favorites.isInitialLoading || showcase.isInitialLoading || (needsLibrary && logs.isInitialLoading);
+    stats.isLoading || favorites.isLoading || showcase.isLoading || (needsLibrary && logs.isLoading);
   const games = profileCoverGames(
     showcase.data,
     [...entries.map((entry) => entry.game), ...(showcase.data?.games ?? [])],
@@ -175,19 +176,9 @@ export const ProfileHero = personal(function ProfileHero({
     return url ? [{ id: game.id, url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
   });
 
-  async function saveShowcase(next: ProfileCover, message: string) {
-    const previous = showcase.data ?? DEFAULT_SHOWCASE;
-    await saveProfileShowcase(supabase, userId!, next);
-    showcase.setData({ ...previous, ...next });
+  async function saveShowcase(write: () => Promise<void>) {
+    await write();
     setEditingShowcase(false);
-    toast.show({
-      message,
-      undo: () =>
-        void saveProfileShowcase(supabase, userId!, previous).then(
-          () => showcase.setData(previous),
-          () => toast.show({ message: coverEditorLabels.undoFailed, tone: "error" }),
-        ),
-    });
   }
 
   return (
@@ -276,7 +267,7 @@ export const ProfileHero = personal(function ProfileHero({
             onOpenChange={setEditingGenres}
             genres={genres}
             onSaved={(next) => {
-              showcase.setData({ ...(showcase.data ?? DEFAULT_SHOWCASE), genres: next });
+              writeQuery<ProfileShowcase>(queryClient, profileKeys.showcase(session, profileId), (current) => ({ ...(current ?? DEFAULT_SHOWCASE), genres: next }));
               setEditingGenres(false);
               toast.show({ message: profileLabels.genresSaved });
             }}
@@ -291,9 +282,9 @@ export const ProfileHero = personal(function ProfileHero({
             suggested={suggested}
             options={loading ? undefined : favorites.data && [...entries.map((entry) => entry.game), ...(entries.length ? [] : played)]}
             showcase={showcase.data}
-            read={async () => (await Promise.all([favorites.refresh(), showcase.refresh()])).every(Boolean)}
-            onSave={(next) => saveShowcase(next, coverEditorLabels.saved)}
-            onRestore={() => saveShowcase(NO_COVER, coverEditorLabels.restored)}
+            read={async () => (await Promise.all([favorites.refetch(), showcase.refetch()])).every((result) => !result.isError)}
+            onSave={(next) => saveShowcase(() => showcaseActions.saveCover(next))}
+            onRestore={() => saveShowcase(showcaseActions.restoreCover)}
           />
         </>
       )}

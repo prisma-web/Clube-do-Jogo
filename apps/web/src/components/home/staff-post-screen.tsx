@@ -1,5 +1,6 @@
 "use client";
 
+import { useStaffPost } from "@clube-do-jogo/client";
 import { ArrowUpRight, Newspaper } from "lucide-react";
 import { GameCover } from "@/components/game-cover";
 import { ButtonLink } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStaffPost } from "./use-explore";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
@@ -28,7 +28,7 @@ export function StaffPostScreen({ id }: { id: string }) {
   return (
     <Page>
       <PageHeader title="Novidade" back="/inicio" backLabel="Início" />
-      <QueryState query={query} skeleton={<PostSkeleton />} empty={missing}>
+      <QueryState query={query} skeleton={<PostSkeleton />} empty={missing} isEmpty={(post) => !post}>
         {(post) =>
           post && (
             <article className="space-y-4">

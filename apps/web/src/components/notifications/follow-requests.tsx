@@ -1,50 +1,13 @@
 "use client";
 
-import { answerFollowRequest, fetchFollowRequests, removeFollower, type FollowRequest, queryKeys, queryInvalidations } from "@clube-do-jogo/data";
-import { followerRemovedLabel, followRequestLabels } from "@clube-do-jogo/domain";
-import { personal, useDiary } from "@/components/diary/scope";
+import { useAnswerFollowRequest, useFollowRequests } from "@clube-do-jogo/client";
+import { followRequestLabels } from "@clube-do-jogo/domain";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
-import { refreshNotificationBadges } from "@/hooks/use-notification-badges";
-import { invalidateStaleQueries, useStaleQuery } from "@/hooks/use-stale-query";
-import { diaryErrorMessage } from "@/lib/diary";
 
-export function useFollowRequests(revision?: unknown) {
-  const { supabase, userId, isDemo } = useDiary();
-  return useStaleQuery<FollowRequest[]>(
-    queryKeys.diary.followRequests,
-    () => fetchFollowRequests(supabase),
-    Boolean(userId) && !isDemo,
-    { staleTime: 0, revision },
-  );
-}
-
-export const FollowRequests = personal(function FollowRequests({ revision, onAnswered }: { revision: unknown; onAnswered: () => void }) {
-  const { supabase } = useDiary();
-  const { show } = useToast();
-  const requests = useFollowRequests(revision);
-
-  async function answer(person: FollowRequest, accept: boolean) {
-    requests.setData((current) => (current ?? []).filter((item) => item.id !== person.id));
-    const settle = async (save: Promise<void>, message: string, undo?: () => void) => {
-      try {
-        await save;
-        show({ message, undo });
-      } catch (error) {
-        show({ message: diaryErrorMessage(error), tone: "error" });
-      }
-      queryInvalidations.afterFollowRequestAnswered().forEach(invalidateStaleQueries);
-      refreshNotificationBadges();
-      onAnswered();
-      void requests.refresh();
-    };
-    await (accept
-      ? settle(answerFollowRequest(supabase, person.id, true), followRequestLabels.accepted, () =>
-          void settle(removeFollower(supabase, person.id), followerRemovedLabel(person.name)),
-        )
-      : settle(answerFollowRequest(supabase, person.id, false), followRequestLabels.refused));
-  }
+export function FollowRequests() {
+  const requests = useFollowRequests();
+  const answer = useAnswerFollowRequest();
 
   if (!requests.data?.length) return null;
   return (
@@ -75,4 +38,4 @@ export const FollowRequests = personal(function FollowRequests({ revision, onAns
       </ul>
     </section>
   );
-});
+}

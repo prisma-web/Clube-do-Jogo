@@ -1,6 +1,6 @@
 "use client";
 
-import { queryKeys } from "@clube-do-jogo/data";
+import { useCyclePeriods, useGame, useGameRegistros } from "@clube-do-jogo/client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, CloudOff, Crown, NotebookPen } from "lucide-react";
 import {
@@ -15,11 +15,11 @@ import {
   type TimelineSegment,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
+import { useClub } from "@/components/club-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { personal } from "@/components/diary/scope";
 import { Stars } from "@/components/diary/stars";
 import { ImageGalleryDialog } from "@/components/game-gallery";
-import { useGameRegistros } from "@/components/registros/use-registros";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAppBack } from "@/components/ui/page";
@@ -28,17 +28,13 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
-import { fetchGame } from "@/lib/data";
 import { distanceToPageEnd, isRestoringScroll, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
-import { createClient } from "@/lib/supabase/client";
 import type { Game, LocalNote } from "@/lib/types";
 import { formatDayHeading } from "@/lib/when";
 import { NoteComposer, type NoteDraft } from "./note-composer";
 import { NoteEntry } from "./note-entry";
 import { NotesSyncPanel } from "./notes-sync-panel";
-import { useCyclePeriods } from "./use-cycle-periods";
 import { useGameNotes } from "./use-game-notes";
 
 const NEAR_END = 140;
@@ -157,12 +153,12 @@ export const GameNotesJournal = personal(function GameNotesJournal({ gameId }: {
 });
 
 function Journal({ gameId }: { gameId: string }) {
-  const { isDemo } = useApp();
   const state = useGameNotes(gameId);
   const { notes, sync } = state;
-  const periods = useCyclePeriods(gameId);
+  const { clubs } = useClub();
+  const periods = useCyclePeriods(gameId, clubs);
   const registros = useGameRegistros(gameId).data?.registros;
-  const gameQuery = useStaleQuery(queryKeys.game(gameId), () => fetchGame(createClient(), gameId, isDemo));
+  const gameQuery = useGame(gameId);
   const game = gameQuery.data;
   const [column, setColumn] = useState<HTMLElement | null>(null);
   const [dockHeight, setDockHeight] = useState(0);

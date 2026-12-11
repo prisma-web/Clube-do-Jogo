@@ -6,7 +6,8 @@ import Link from "@/components/app-link";
 import { useClub } from "@/components/club-provider";
 import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
-import { useStaleQuery } from "@/hooks/use-stale-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { keys, useClientSession, useClubMembers, writeQuery } from "@clube-do-jogo/client";
 import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
@@ -20,7 +21,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { demoClubMembers, manageClubMember, queryKeys, readClubMembers, type ClubMember, type ClubMemberAction } from "@clube-do-jogo/data";
+import { manageClubMember, type ClubMember, type ClubMemberAction } from "@clube-do-jogo/data";
 
 type Member = ClubMember;
 type Action = ClubMemberAction;
@@ -87,20 +88,15 @@ function MembersSkeleton() {
 
 export function MembersTab({ gameId }: { gameId?: string }) {
   const { club, refresh } = useClub();
-  const { user, isDemo, showError } = useApp();
+  const { user, showError } = useApp();
+  const session = useClientSession();
+  const queryClient = useQueryClient();
   const router = useAppRouter();
   const toast = useToast();
   const clubId = club?.id;
   const manager = club?.role === "owner" || club?.role === "admin";
   const [pending, setPending] = useState<{ member: Member; action: Action } | null>(null);
-  const query = useStaleQuery<Member[]>(
-    queryKeys.clubMembersByRole(manager),
-    async () => {
-      if (isDemo) return demoClubMembers(user?.id);
-      return readClubMembers(createClient(), clubId!, manager);
-    },
-    Boolean(clubId),
-  );
+  const query = useClubMembers(manager);
   const progress = useClassProgress(gameId);
   const progressByMember = useMemo(
     () => new Map(progress.data?.map((row) => [row.user_id, row])),
@@ -128,7 +124,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
       router.replace("/clubes");
       return;
     }
-    query.setData((current) =>
+    writeQuery<Member[]>(queryClient, keys.members(session, manager), (current) =>
       (current || [])
         .map((person) => {
           if (person.user_id !== member.user_id) {
@@ -142,7 +138,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
         .filter((person) => !(person.user_id === member.user_id && (action === "removed" || action === "unban"))),
     );
     refresh();
-    void query.refresh();
+    void query.refetch();
     if (!announce) return;
     if (action === "admin" || action === "member")
       toast.show({
@@ -183,18 +179,18 @@ export function MembersTab({ gameId }: { gameId?: string }) {
       </div>
 
       <div className="min-h-[40svh] space-y-6">
-        {query.status === "error" ? (
+        {query.error && !query.data ? (
           <EmptyState
             icon={<CloudOff />}
             title="Não foi possível carregar os membros"
             action={
-              <Button variant="tinted" onClick={() => void query.refresh()}>
+              <Button variant="tinted" onClick={() => void query.refetch()}>
                 Tentar novamente
               </Button>
             }
           />
         ) : (
-          <DelayedSkeleton loading={query.status === "loading" || (Boolean(gameId) && progress.status === "loading")} fallback={<MembersSkeleton />}>
+          <DelayedSkeleton loading={(query.data === undefined && !query.error) || (Boolean(gameId) && progress.data === undefined && !progress.error)} fallback={<MembersSkeleton />}>
             <div className="card overflow-hidden">
               <ul className="divide-y divide-separator">
                 {members.map((member) => {

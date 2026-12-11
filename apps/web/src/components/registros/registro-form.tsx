@@ -25,10 +25,8 @@ import {
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { gameHref } from "@/lib/sections";
-import { useMyPlatforms } from "@/components/diary/platforms-sheet";
 import { RatingInput, Stars } from "@/components/diary/stars";
-import { useFavorite } from "@/components/diary/use-favorite";
-import { useNoteTimes } from "@/components/notes/use-note-times";
+import { useFavorite, useMyPlatforms, useNoteTimes } from "@clube-do-jogo/client";
 import { Chip } from "@/components/ui/chip";
 import { Confirm } from "@/components/ui/confirm";
 import { Disclosure } from "@/components/ui/disclosure";

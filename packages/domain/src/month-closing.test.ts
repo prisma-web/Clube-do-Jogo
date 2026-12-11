@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dayKey, daysBetween, formatDayMonth, lastDayOfMonth, shiftDay } from './dates';
-import { demoClosedCycles, demoCommentsFor, demoGames, demoProfiles } from './demo';
+import { demoClosedCycles, demoClubCycles, demoCommentsFor, demoGames, demoProfiles } from './demo';
 import {
   buildClubShelf,
   buildMonthClosing,
@@ -200,6 +200,16 @@ test('the shelf lists every cycle in order and marks the closed ones', () => {
   ]);
   assert.equal(isClosedCycle(cycles, '2026-10'), true);
   assert.equal(isClosedCycle(cycles, '2026-11'), false);
+});
+
+test('the demo club has one active month and its two closed months, one game each', () => {
+  const cycles = demoClubCycles('2026-11');
+  assert.deepEqual(cycles.map(cycle => [cycle.month, cycle.status, cycle.game?.id]), [
+    ['2026-11', 'active', 'hades'],
+    ['2026-10', 'closed', 'outer-wilds'],
+    ['2026-09', 'closed', 'celeste'],
+  ]);
+  assert.deepEqual(buildClubShelf(cycles).filter(box => box.closed).map(box => box.game?.id), ['celeste', 'outer-wilds']);
 });
 
 test('demo mode has two closed months with their own story', () => {

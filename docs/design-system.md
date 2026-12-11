@@ -198,7 +198,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `Button`, `ButtonLink`, `buttonClass()` | `variant`: filled · tinted · gray · plain · destructive · glass; `size`: sm · md (44 pt) · lg; `block`, `loading`. |
 | `IconButton` | só ícone, `label` obrigatório; `size` sm/md (alvo sempre ≥ 44 pt). |
 | `Segmented` | controle que define um **valor** (ordem, filtro, tema, campo): `value`, `onChange`, `options`, `label`; `radiogroup`, pílula deslizante, setas escolhem. Não desliza. |
-| `TabBar` + `TabPanel` (`ui/segmented.tsx`, `ui/tab-swipe.tsx`) | controle que troca **vistas**: a mesma cara do `Segmented`, `tablist`/`tab` com `aria-controls`, setas/Home/End movem o foco e Enter/Espaço trocam. O conteúdo vai num `TabPanel` com o mesmo `id` e as mesmas `tabs`; deslizar o dedo para os lados troca de aba (ver Movimento). |
+| `TabBar` + `TabPanel` (`ui/segmented.tsx`, `ui/tab-swipe.tsx`) | controle que troca **vistas**: a mesma cara do `Segmented`, `tablist`/`tab` com `aria-controls`, setas/Home/End movem o foco e Enter/Espaço trocam. O conteúdo vai num `TabPanel` com o mesmo `id` e as mesmas `tabs`, como função da aba (`{(aba) => …}`), para que a vizinha apareça durante o arraste; deslizar o dedo para os lados troca de aba (ver Movimento). Algo que vive fora do painel (um dock em portal) lê `useTabSlideActive()` e só aparece no painel ativo. |
 | `SlidingIndicator` | indicador de barras (tab bar, sidebar, segmented): `find(root)`, `watch`. |
 | `ListSection`, `ListRow` | inset grouped. Linha: `leading`, `title`, `subtitle`, `trailing`, `href` ou `onClick`, `chevron`, `destructive`, `selected`. |
 | `Sheet` | `open`, `onOpenChange`, `title`, `description`, `trailing`; bottom sheet < 640 px, diálogo centralizado acima. |
@@ -206,7 +206,7 @@ Degradê só quando faz um trabalho, como a Apple usa:
 | `ToastProvider` / `useToast()` | `toast.show({ message, undo })` mostra "Desfazer"; ou `action: { label, onAction }`; `tone: "error"`; `busy` (operação em andamento, fecha com `dismiss(id)`). Fica acima do `AppProvider`: `showError`, `notify` e o "Salvando…" saem por ele. |
 | `EmptyState` | `icon`, `title`, `message`, `action`, `compact`. |
 | `Skeleton`, `ListSkeleton`, `DelayedSkeleton` | ver Anti-piscada. |
-| `QueryState` | renderiza loading / empty / error / pronto a partir de `useStaleQuery`. |
+| `QueryState` | renderiza loading / empty / error / pronto a partir de uma consulta do TanStack Query (`data`, `error`, `refetch`; `isEmpty` decide o vazio). |
 | `TitleMenu` | título com chevron que abre um seletor (`title`, `eyebrow`, `badge`, `large`). |
 | `Badge` | `count` (some com 0, "99+"), `dot`, `tone`: alert (vermelho sólido, AA) · accent · neutral. |
 | `Avatar`, `AvatarStack` | `AvatarStack people max size`. |
@@ -373,9 +373,15 @@ mesmo padrão apareça, de preferência no componente compartilhado.
   - **Buscar** (`/jogos`): Jogos (padrão), Tudo, Listas, Pessoas (`?em=`). Sem texto, navega com filtros;
     digitando, filtra a mesma tela.
   - **Biblioteca** (`/biblioteca`): o que é meu, privado. Abas Jogos (padrão), Diário (com os números do ano e a
-    retrospectiva) e Listas (`?aba=`); em Jogos, a situação (Todos, os seis status, Favoritos) em chips, busca e
-    Filtros. O "+" da barra superior faz o que a aba pede: adicionar jogo, registrar um jogo, criar lista.
-    `/biblioteca/<página>` redireciona para a aba (`libraryHrefForPath`).
+    retrospectiva) e Listas (`?aba=`). O "+" da barra superior faz o que a aba pede: adicionar jogo, registrar um
+    jogo, criar lista. `/biblioteca/<página>` redireciona para a aba (`libraryHrefForPath`).
+    - Jogos é uma prateleira de capas por situação, que rola de lado como as do Início: Jogando, Quero jogar,
+      Pausado, Abandonado, Favoritos, Finalizado, 100% (`libraryShelves`). Prateleira vazia não aparece; sem
+      nenhuma, o vazio com "Adicionar jogo". Cada uma mostra até 20 capas, com o cabeçalho "Jogando · 3" e
+      "Ver tudo". Acima delas, o botão discreto "Todos · N".
+    - Cabeçalho, "Ver tudo" e "Todos" abrem a lista inteira como uma página da Biblioteca (`?lista=jogando`,
+      `libraryListHref`; no app, uma tela empilhada), com Voltar, busca, Filtros e o menu de ordem e exibição.
+      Voltar devolve as prateleiras na mesma rolagem. Links antigos com `?status=` e `?favoritos=1` abrem a lista.
 - **Celular (< 900 px):** nas telas principais, barra superior com o título, o sino (badge; `/atividade`,
   Notificações) e a foto (`/conta`, Ajustes); na página do clube, também a engrenagem "Ajustes do clube". Tab bar
   flutuante de vidro com os quatro lugares. Na aba Clube o título é um `TitleMenu` que abre a sheet de clubes
@@ -537,8 +543,8 @@ Uma política para toda rota, aba, folha e lista, nos dois apps. Nenhuma tela de
 
 - **Web:** `lib/scroll-restoration.ts`. Para mover a página use `scrollToPageTop`, `scrollToPageEnd`,
   `revealElement` ou `moveWithinPage`; nunca `window.scrollTo`, `window.scrollBy` ou `scrollIntoView` na tela.
-  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useStaleQuery` com
-  `merge`), busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
+  Para Voltar achar o mesmo conteúdo, listas paginadas guardam as páginas carregadas (`useInfiniteQuery`),
+  busca e filtros moram na URL ou em estado persistente, e diálogos que reabrem ao voltar usam
   `useUrlDialog`. O "‹ Voltar" do app (`useAppBack`) só volta no histórico em entradas alcançadas dentro do app.
 - **App:** a pilha e as abas do Expo Router guardam a posição. `Screen` já sobe ao tocar na aba ativa; lista
   própria de uma aba recebe a ref de `useTabScrollToTop`. Lista reaproveitada para outro conteúdo leva `key`.
@@ -595,11 +601,11 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 | Cenário | Comportamento |
 |---|---|
 | Troca de aba/seção | conteúdo troca na hora; só o indicador desliza (borda da frente lidera, a de trás segue). |
-| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque): o painel segue o dedo a meia velocidade, resiste na primeira e na última aba, troca passados 30% da largura ou com um flick; a aba nova entra pelo lado do gesto com fade curto. Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas, menus e folhas por cima. Reduce Motion: dissolve. |
+| Deslizar entre abas | todo `TabBar` aceita o gesto (só toque), com Embla: o dedo arrasta o painel e a aba vizinha de verdade, o indicador do `TabBar` acompanha, e ao soltar o painel assenta na aba mais próxima ou na do flick. Começo vertical é da rolagem. Ficam de fora: `data-no-tab-swipe`, áreas que rolam para o lado, `touch-action: none` (alças, sliders), campos de texto, 20 px das bordas e outro `TabPanel` dentro. Toque numa aba vizinha desliza; mais longe, ou com Reduce Motion, troca na hora. |
 | Ícone da tab bar | a aba escolhida dá um pulinho (1 → 0,86 → 1, 240 ms) no `span` em volta do ícone, nunca no SVG; só na troca, nunca no primeiro paint; nada com Reduce Motion. |
 | Menus, popovers, listas | abrem com `--ease-out-expo` (160 ms no mouse, 240 ms no toque, a partir do gatilho) e fecham mais rápido com `--ease-out-soft`. |
 | Drill-down (lista → detalhe) | push lateral no celular (`.ui-push`, via `PageTransition`); instantâneo no desktop. |
-| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms. Desktop: fade + escala 0,96 → 1 em 260 ms, sai em 150 ms. |
+| Sheet | sobe em 400 ms com `--ease-sheet`; sai em 260 ms (mais rápido depois de um arraste forte). Arrastar para baixo (alça, cabeçalho ou conteúdo já no topo) segue o dedo e fecha com distância ou flick (Base UI Drawer). Desktop: fade + escala 0,96 → 1 em 260 ms, sai em 150 ms, sem arraste. |
 | Alerta | zoom de 1,05 → 1 em 240 ms, sem quique; sai com fade. |
 | Galeria de imagens | cada imagem volta para a própria miniatura, com o recorte e o raio dela; a faixa rola sem animação por trás do visor e a miniatura fica escondida enquanto a imagem está fora. Toque: `motionTokens.zoomOut`; arrastar para baixo: segue o dedo e continua com a velocidade dele, sem quique. Sem miniatura na tela (e no app): encolhe para 0,92 e some onde está. Reduce Motion: só o fade. |
 | Toast | entra em 300 ms, sai em 180 ms. |
@@ -613,10 +619,11 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
 
 0. **Estado do clube em cache:** a lista de clubes (`club-provider`) e os ciclos de cada clube (`app-provider`)
    ficam em memória e em sessionStorage, por conta; voltar de outra seção ao clube renderiza na hora.
-1. **SWR entre navegações:** `useStaleQuery` guarda o cache no módulo (sobrevive à navegação); `persist`
-   guarda também em sessionStorage; `keepPrevious` mantém os dados da chave anterior enquanto a nova carrega.
-2. **Estado explícito:** `status` = `loading` · `empty` (com `isEmpty`, só após resposta) · `error` · `ready`.
-   `QueryState` aplica o padrão; vazio nunca aparece carregando.
+1. **SWR entre navegações:** os hooks de `packages/client` usam o TanStack Query (o cache sobrevive à
+   navegação e vai para o sessionStorage por conta, conforme `PERSISTED_HEADS`); `placeholderData` mantém os
+   dados da chave anterior enquanto a nova carrega.
+2. **Estado explícito:** com dados, a tela os mostra (vazio via `isEmpty`, só após resposta); sem dados, erro
+   com "Tentar de novo" ou esqueleto. `QueryState` aplica o padrão; vazio nunca aparece carregando.
 3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 500 ms
    (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
    `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).

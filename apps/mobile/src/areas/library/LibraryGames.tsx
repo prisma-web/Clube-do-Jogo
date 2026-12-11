@@ -1,59 +1,57 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useFavoriteActions, useLibrary, useMyPlatforms } from '@clube-do-jogo/client';
 import type { DiaryGame } from '@clube-do-jogo/data';
 import {
   activeShelfFilters,
   countGames,
+  libraryHref,
   libraryLabels,
   EMPTY_SHELF_FILTERS,
   filterShelf,
   formatRating,
-  GAME_STATUSES,
   GAME_STATUS_LABELS,
+  LIBRARY_SHELF_PREVIEW,
+  libraryListCountLabel,
+  libraryListFilters,
+  libraryListHref,
+  libraryListOf,
+  libraryListTitle,
+  libraryShelves,
   SHELF_MIN_RATINGS,
   SHELF_ORDER_LABELS,
   shelfFacets,
-  type GameStatus,
   type LibraryEntry,
+  type LibraryList,
   type ShelfFilters,
   type ShelfOrder,
 } from '@clube-do-jogo/domain';
 import { platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { PlatformsSheet } from '@/areas/account/consoles';
+import { SectionsSkeleton, Shelf } from '@/areas/home/parts';
 import { useApp } from '@/boot/app-provider';
 import { GameCollection, GameDisplayMenu, type GameEntry } from '@/components/GameCollection';
+import { GameCard } from '@/components/GameCard';
 import { toRegistroGame } from '@/components/registro-store';
+import { go } from '@/lib/nav';
 import { useRatingScale } from '@/lib/rating-scale';
-import { Text } from '@/ui/base';
+import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { SearchField } from '@/ui/fields';
 import { Stars } from '@/ui/rating';
 import { RowSelect } from '@/ui/select';
-import { useTabState } from '@/ui/screen';
-import { Chip, ChipRow } from '@/ui/controls';
+import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { GamePicker } from './GamePicker';
 import { OrganizeFavorites } from './OrganizeFavorites';
 import { useShelfMove } from './use-shelf-move';
 
-type Section = GameStatus | 'all' | 'favorites';
-const SECTIONS: readonly Section[] = ['all', ...GAME_STATUSES, 'favorites'];
 type Narrowing = Omit<ShelfFilters, 'status' | 'favorites'>;
 const ORDERS = Object.entries(SHELF_ORDER_LABELS) as Array<[ShelfOrder, string]>;
 const platformNames = new Map<number, string>(platformCatalog.map((item) => [item.id, item.name]));
-
-function sectionOf(params: Record<string, string | undefined>): Section {
-  return params.favoritos === '1' ? 'favorites' : (GAME_STATUSES.find((status) => status === params.status) ?? 'all');
-}
-
-function shelfTarget(params: Record<string, string | undefined>): { favorites: boolean; status: GameStatus } {
-  const section = sectionOf(params);
-  return { favorites: section === 'favorites', status: section === 'all' || section === 'favorites' ? 'want' : section };
-}
 
 function initialNarrowing(params: Record<string, string | undefined>): Narrowing {
   const number = (key: string) => Number(params[key]) || null;
@@ -135,26 +133,84 @@ function CollectionSkeleton() {
   );
 }
 
-export function LibraryGames({ onAdd }: { onAdd: () => void }) {
+function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return <EmptyState icon="alert-circle" title="Não foi possível carregar" message={message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={onRetry} />} />;
+}
+
+function ShelfHeader({ list, count }: { list: LibraryList; count: number }) {
+  return (
+    <View className="flex-row items-center justify-between gap-3">
+      <Press feedback="none" label={libraryListCountLabel(list, count)} onPress={() => go(libraryListHref(list))} className="min-h-11 min-w-0 flex-row items-center gap-1">
+        <Text accessibilityRole="header" display numberOfLines={1} className="tabular text-title3 text-label">
+          {libraryListCountLabel(list, count)}
+        </Text>
+        <Icon name="chevron-right" size={20} color="label-3" />
+      </Press>
+      <Press feedback="none" label={`${libraryLabels.seeAll}: ${libraryListTitle(list)}`} onPress={() => go(libraryListHref(list))} className="min-h-11 shrink-0 justify-center">
+        <Text className="text-subhead text-accent-text">{libraryLabels.seeAll}</Text>
+      </Press>
+    </View>
+  );
+}
+
+export function LibraryShelves({ onAdd }: { onAdd: () => void }) {
+  const { userId, isDemo } = useApp();
+  const { shelves, everything, favoriteIds } = useLibrary();
+  if (!shelves.data) return shelves.error ? <LoadError message={shelves.error.message} onRetry={() => void shelves.refetch()} /> : <SectionsSkeleton />;
+  const rows = libraryShelves(everything, favoriteIds);
+  if (rows.length === 0) return <EmptyState icon="gamepad-2" title="Nenhum jogo ainda" action={<Button variant="tinted" icon="plus" title={libraryLabels.add.jogos} onPress={onAdd} />} />;
+  return (
+    <View className="gap-3">
+      <Press feedback="scale" label={libraryListCountLabel('all', everything.length)} onPress={() => go(libraryListHref('all'))} className="min-h-9 flex-row items-center gap-0.5 self-start rounded-button bg-fill-4 pl-3 pr-2">
+        <Text className="tabular text-subhead text-label-2">{libraryListCountLabel('all', everything.length)}</Text>
+        <Icon name="chevron-right" size={16} color="label-3" />
+      </Press>
+      {rows.map(({ list, entries }) => (
+        <View key={list}>
+          <ShelfHeader list={list} count={entries.length} />
+          <Shelf label={libraryListTitle(list)}>
+            {entries.slice(0, LIBRARY_SHELF_PREVIEW).map((entry) => (
+              <View key={entry.game.id} className="w-[6.25rem] pt-1">
+                <GameCard {...shelfEntry(entry)} showStatus={list === 'favorites'} signedIn={!!userId || isDemo} more={false} />
+              </View>
+            ))}
+          </Shelf>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function LibraryListPage() {
+  const params = useLocalSearchParams<Record<string, string>>();
+  const list = libraryListOf(params) ?? 'all';
+  const { shelves, favorites } = useLibrary();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <Screen
+        back={libraryHref()}
+        title={libraryListTitle(list)}
+        trailing={<IconButton icon="plus" label={libraryLabels.add.jogos} variant="tinted" onPress={() => setAdding(true)} />}
+        onRefresh={() => Promise.all([shelves.refetch(), favorites.refetch()])}
+      >
+        <LibraryFullList list={list} onAdd={() => setAdding(true)} />
+      </Screen>
+      <AddToShelfSheet list={list} open={adding} onClose={() => setAdding(false)} />
+    </>
+  );
+}
+
+function LibraryFullList({ list, onAdd }: { list: LibraryList; onAdd: () => void }) {
   const params = useLocalSearchParams<Record<string, string>>();
   const { userId, isDemo } = useApp();
-  const { shelves, favorites, entries, everything, favoriteIds } = useLibrary();
-  const [narrowing, setNarrowing] = useTabState<Narrowing>('filters', initialNarrowing(params));
+  const { shelves, favorites, everything, favoriteIds } = useLibrary();
+  const [narrowing, setNarrowing] = useState<Narrowing>(() => initialNarrowing(params));
   const [filtering, setFiltering] = useState(false);
   const [consolesOpen, setConsolesOpen] = useState(false);
   const [organizing, setOrganizing] = useState(false);
-  const section = sectionOf(params);
-  const filters: ShelfFilters = { ...narrowing, status: section === 'all' || section === 'favorites' ? null : section, favorites: section === 'favorites' };
+  const filters: ShelfFilters = { ...narrowing, ...libraryListFilters(list) };
   const patch = (next: Partial<Narrowing>) => setNarrowing({ ...narrowing, ...next });
-  const pick = (next: Section) => router.setParams({ status: next === 'all' || next === 'favorites' ? undefined : next, favoritos: next === 'favorites' ? '1' : undefined });
-
-  const counts = useMemo(() => {
-    const totals = new Map<GameStatus, number>();
-    for (const { status } of entries) totals.set(status, (totals.get(status) ?? 0) + 1);
-    return totals;
-  }, [entries]);
-  const sectionCount = (value: Section) => (value === 'all' ? everything.length : value === 'favorites' ? favoriteIds.size : (counts.get(value) ?? 0));
-  const sectionName = (value: Section) => (value === 'all' ? libraryLabels.all : value === 'favorites' ? libraryLabels.favorites : GAME_STATUS_LABELS[value]);
   const active = activeShelfFilters(filters);
   const narrowed = active > 0 || !!filters.text.trim();
   const clear = () => setNarrowing({ ...initialNarrowing({}), order: narrowing.order });
@@ -162,30 +218,27 @@ export function LibraryGames({ onAdd }: { onAdd: () => void }) {
 
   return (
     <>
-      <View className="gap-3">
-        <ChipRow label={libraryLabels.status}>
-          {SECTIONS.map((value) => (
-            <Chip key={value} role="radio" label={`${sectionName(value)}${shelves.data ? `  ${sectionCount(value)}` : ''}`} selected={value === section} onPress={() => pick(value)} />
-          ))}
-        </ChipRow>
+      <View className="gap-4">
         <View className="flex-row items-center gap-2">
           <SearchField value={filters.text} onChangeText={(text) => patch({ text })} placeholder="Buscar" accessibilityLabel="Buscar nos meus jogos" className="flex-1" />
           <IconButton icon="list-filter" label={active ? `Filtros (${active})` : 'Filtros'} variant={active ? 'tinted' : 'gray'} onPress={() => setFiltering(true)} />
           <GameDisplayMenu sort={{ value: filters.order, options: ORDERS, onChange: (order) => patch({ order }) }} />
         </View>
-      </View>
-      <View className="gap-4">
-        {shelves.data && (narrowed || filters.favorites) ? (
+        {shelves.data ? (
           <View className="min-h-9 flex-row items-center justify-between gap-3">
             <Text accessibilityLiveRegion="polite" className="tabular text-subhead text-label-2">
               {countGames(games.length)}
             </Text>
-            {narrowed ? <Button variant="plain" size="sm" title="Limpar filtros" onPress={clear} /> : <Button variant="plain" size="sm" title="Organizar" disabled={!favorites.data?.length} onPress={() => setOrganizing(true)} />}
+            {narrowed ? (
+              <Button variant="plain" size="sm" title="Limpar filtros" onPress={clear} />
+            ) : filters.favorites ? (
+              <Button variant="plain" size="sm" title="Organizar" disabled={!favorites.data?.length} onPress={() => setOrganizing(true)} />
+            ) : null}
           </View>
         ) : null}
         {!shelves.data ? (
           shelves.error ? (
-            <EmptyState icon="alert-circle" title="Não foi possível carregar" message={shelves.error.message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void shelves.refetch()} />} />
+            <LoadError message={shelves.error.message} onRetry={() => void shelves.refetch()} />
           ) : (
             <CollectionSkeleton />
           )
@@ -220,12 +273,12 @@ export function LibraryGames({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-export function AddToShelfSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const params = useLocalSearchParams<Record<string, string>>();
+export function AddToShelfSheet({ list, open, onClose }: { list: LibraryList; open: boolean; onClose: () => void }) {
   const { entries, favoriteIds } = useLibrary();
   const shelf = useShelfMove();
   const favoriteActions = useFavoriteActions();
-  const target = shelfTarget(params);
+  const filter = libraryListFilters(list);
+  const target = { favorites: filter.favorites, status: filter.status ?? 'want' };
   const taken = useMemo(() => (target.favorites ? favoriteIds : new Set(entries.filter((entry) => entry.status === target.status).map((entry) => entry.game.id))), [entries, favoriteIds, target.favorites, target.status]);
   return (
     <Sheet

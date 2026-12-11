@@ -53,9 +53,9 @@ import {
   saveQuickVotingRound,
   undoInRound,
   voteChoiceLabels,
+  voteBallot,
   votesHidden,
   votesLocked,
-  rankedVoteEffects,
   releaseChoice,
   quickVoteLean,
   usableImageUrl,
@@ -64,11 +64,10 @@ import {
   type QuickCardLayout,
   type QuickDeckDirection,
 } from "@clube-do-jogo/domain";
-import { apiRoutes, DataClient, queryKeys, voteLimitCap } from "@clube-do-jogo/data";
+import { apiRoutes, voteLimitCap } from "@clube-do-jogo/data";
+import { useRanking, useVoteActions, useVoteLedger } from "@clube-do-jogo/client";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
-import { createClient } from "@/lib/supabase/client";
-import { fetchRankingData } from "@/lib/data";
 import {
   localQuickVotingStore,
   onQuickVotingPrepare,
@@ -80,20 +79,14 @@ import {
   setQuickVotingPreparing,
 } from "@/lib/quick-voting";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
-import { fetchedForBallot, trackVote, useSettledVotes, useVoteLedger, voteBallot } from "@/lib/vote-ledger";
-import { sendVoteSideEffects } from "@/lib/vote-effects";
-import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
-import { isVoteLimitError } from "@/lib/club-errors";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { useApp } from "./app-provider";
 import { useClub } from "./club-provider";
 import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
-import { useQuietOptimistic } from "./ui/optimistic";
 import { useToast } from "./ui/toast";
 import { keepOpenOnToast } from "./ui/toast-swipe";
-import { useOpenSheetCount, useSheetOpen } from "./ui/sheet";
+import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
@@ -159,8 +152,6 @@ export function QuickVotingDeck() {
   const tab = useUrlParams().get("aba");
   const onVotingPage = isClubHome(usePathname()) && tab === "votacao";
   const clubId = onVotingPage ? routeClubId : null;
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const data = useMemo(() => new DataClient({ supabase, clubId }), [clubId, supabase]);
   const toast = useToast();
   const {
     user,
@@ -169,12 +160,11 @@ export function QuickVotingDeck() {
     selectedMonth: chosenMonth,
     isHistorical: chosenIsHistorical,
     activeCycle,
-    clubRevision,
     voteLimit,
+    showError,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
-  const optimistic = useQuietOptimistic();
   const voteMonth = shiftMonth(selectedMonth, 1);
   const dismissedKey = quickDeckRoundKey(clubId, voteMonth);
   const [storedRound, setRound] = useState(() => quickVotingRound(dismissedKey));
@@ -190,25 +180,17 @@ export function QuickVotingDeck() {
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
   const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
   const locked = votesLocked(privacy);
-  const rankingQuery = useStaleQuery(
-    queryKeys.ranking(selectedMonth, isHistorical, user?.id),
-    () =>
-      fetchedForBallot(ballot, () =>
-        fetchRankingData(
-          supabase,
-          selectedMonth,
-          user!.id,
-          isDemo,
-          isHistorical,
-          clubId,
-        ),
-      ),
-    enabled,
-    { revision: `${clubRevision}:${privacy.state}` },
+  const rankingQuery = useRanking(selectedMonth, false, enabled, { keepPrevious: false });
+  const actions = useVoteActions({
+    month: selectedMonth,
+    hidden: votesHidden(privacy),
+    me: { ...(profile || { id: user?.id ?? "", name: "Você", avatar_url: null }), reason: null, reasonText: null },
+  });
+  const { refetch } = rankingQuery;
+  const refreshRanking = useCallback(
+    () => (enabled ? refetch().then((result) => !result.isError) : Promise.resolve(false)),
+    [enabled, refetch],
   );
-  useSettledVotes(ballot, rankingQuery.data);
-
-  const refreshRanking = rankingQuery.refresh;
 
   const roundLoaded = useRef<string | null>(null);
   const [chromeReady, setChromeReady] = useState(false);
@@ -321,7 +303,7 @@ export function QuickVotingDeck() {
   const showing = !otherSheetOpen && (Boolean(card) || (deckUp && flights.length > 0));
   if (otherSheetOpen && arrived?.open) setArrival({ key: dismissedKey, open: false });
   if (showing !== deckUp) setDeckUp(showing);
-  if (arrived?.open && rankingQuery.data && !rankingQuery.isRefreshing && !privacyLoading && !showing && !finished && live.length === 0)
+  if (arrived?.open && rankingQuery.data && !rankingQuery.isRefetching && !privacyLoading && !showing && !finished && live.length === 0)
     setArrival({ key: dismissedKey, open: false });
   if (!candidate && artWaitOver) setArtWaitOver(false);
   const waitingForArt = Boolean(candidate) && !artReady && !deckUp;
@@ -460,6 +442,7 @@ export function QuickVotingDeck() {
   const stackRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [shown, setShown] = useState(card);
   if (visible && card && card !== shown) setShown(card);
   useBackDismiss(open, close);
@@ -476,32 +459,24 @@ export function QuickVotingDeck() {
     setReturning((current) => (current === gameId ? null : current));
     setRound((current) => answerInRound(roundForKey(current, dismissedKey), gameId));
     if (isDemo) return;
+    const item = rankingQuery.data?.find((row) => row.game.id === gameId);
+    if (!item) return;
     const usedBefore = usedVotes;
     const limitKey = dismissedKey;
-    const voter = { ...(profile || { id: user!.id, name: "Você", avatar_url: null }), reason, reasonText };
-    const context = rankedVoteEffects(rankingQuery.data || [], { gameId, choice }, voter, ACTIVE_RANKING_FORMULA, votesHidden(privacy));
-    void optimistic(
-      () => {},
-      () => {
-        setRound((current) => undoInRound(roundForKey(current, limitKey), gameId));
-        if (last) setFinished(false);
-        if (openNow.current) setReturning(gameId);
-      },
-      async () => {
-        const result = await trackVote(ballot, gameId, choice, () =>
-          data.castVote({ userId: user!.id, gameId, voteMonth, choice, reason, reasonText }, context),
-        );
-        if (isVoteLimitError(result.error)) {
-          setLearnedLimit({ key: limitKey, limit: learnedVoteLimit(voteLimitCap(result.error), usedBefore) });
-          void refreshRanking();
-        } else if (!result.error) {
-          sendVoteSideEffects(result.effects);
-          if (deckOpen.current) pendingRefresh.current = true;
-          else void refreshRanking();
-        }
-        return result;
-      },
-    );
+    void actions.quickVote(item, choice, reason, reasonText).then((result) => {
+      if (result.limitReached) {
+        setLearnedLimit({ key: limitKey, limit: learnedVoteLimit(voteLimitCap(result.error), usedBefore) });
+        void refreshRanking();
+      } else if (result.saved) {
+        if (deckOpen.current) pendingRefresh.current = true;
+        else void refreshRanking();
+      }
+      if (result.saved) return;
+      setRound((current) => undoInRound(roundForKey(current, limitKey), gameId));
+      if (last) setFinished(false);
+      if (openNow.current) setReturning(gameId);
+      showError(result.error);
+    });
   }
 
   function fly(item: RankingItem, direction: QuickDeckDirection) {
@@ -639,6 +614,7 @@ export function QuickVotingDeck() {
                 }}
               >
                 <motion.div
+                  ref={setSurface}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
@@ -733,13 +709,15 @@ export function QuickVotingDeck() {
           )}
         </AnimatePresence>
       </DialogPrimitive.Root>
-      <VoteReasonDialog
-        open={holding && visible}
-        onOpenChange={(next) => {
-          if (!next) release();
-        }}
-        onConfirm={confirmNo}
-      />
+      <SheetHost value={open ? surface : null}>
+        <VoteReasonDialog
+          open={holding && visible}
+          onOpenChange={(next) => {
+            if (!next) release();
+          }}
+          onConfirm={confirmNo}
+        />
+      </SheetHost>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { legacyCyclePath, libraryHref, libraryHrefForDiary, libraryHrefForPath } from '@clube-do-jogo/domain';
+import { legacyCyclePath, libraryHref, libraryHrefForDiary, libraryHrefForPath, libraryListOf, LIBRARY_PATH } from '@clube-do-jogo/domain';
 
 export const HOME_PATH = '/inicio';
 export const CURRENT_CLUB_PATH = '/clube';
@@ -33,6 +33,15 @@ function split(raw: string): { path: string; params: URLSearchParams } | null {
 
 const withQuery = (path: string, params: URLSearchParams) => (params.size ? `${path}?${params}` : path);
 
+export const LIBRARY_LIST_ROUTE = `${LIBRARY_PATH}/lista`;
+
+function libraryRoute(href: string): string {
+  const [path, query = ''] = href.split('?');
+  const params = new URLSearchParams(query);
+  if (path !== LIBRARY_PATH || params.has('aba') || !libraryListOf(Object.fromEntries(params))) return href;
+  return `${LIBRARY_LIST_ROUTE}?${params}`;
+}
+
 export function appPath(raw: string): string | null {
   const parts = split(raw);
   if (!parts) return null;
@@ -40,8 +49,9 @@ export function appPath(raw: string): string | null {
   if (path === '/') return HOME_PATH;
   if (path === '/meus-jogos' || path === '/seus-jogos') return libraryHref();
   const library = libraryHrefForPath(path, Object.fromEntries(params));
-  if (library) return library;
-  if (path === '/diario') return libraryHrefForDiary(Object.fromEntries(params));
+  if (library) return libraryRoute(library);
+  if (path === '/diario') return libraryRoute(libraryHrefForDiary(Object.fromEntries(params)));
+  if (path === LIBRARY_PATH) return libraryRoute(withQuery(path, params));
   if (path === '/configuracoes') return '/conta';
   if (path === '/atividade' && params.get('aba') === 'amigos') return '/inicio?ver=amigos';
   if (path === '/goty-2026' && (params.get('tab') === 'seu-goty' || params.get('aba') === 'seu-goty')) return '/goty-2026?aba=seu-goty';

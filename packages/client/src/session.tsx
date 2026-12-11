@@ -15,6 +15,7 @@ export interface ClientSession {
   sessionEpoch: number;
   dataClient: DataClient;
   supabase: () => DataSupabaseClient | null;
+  clubSupabase: (clubId: string) => DataSupabaseClient | null;
   newId: () => string;
   notify: { show: (toast: Toast) => void; dismiss: () => void };
 }

@@ -3,12 +3,14 @@ import { View } from 'react-native';
 import type { DiaryEntry } from '@clube-do-jogo/data';
 import {
   averageRatingNote,
+  collapsedTiles,
   formatAverageRating,
   isFinishedStatus,
   latestPerGame,
   profileGenreLabel,
   profileHighlights,
   profileLabels,
+  SHOW_LESS,
   showMoreLabel,
   type ProfileGenre,
   type ProfileStats,
@@ -20,10 +22,10 @@ import { Icon, Text } from '@/ui/base';
 import { Chip } from '@/ui/controls';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
+import { Skeleton } from '@/ui/feedback';
 import { ConsoleTiles } from '@/areas/account/consoles';
 
 const FINISHED_COVERS = 4;
-const CHIPS_SHOWN = 6;
 
 export function ProfileFinished({ stats, entries }: { stats: ProfileStats | undefined; entries: readonly DiaryEntry[] }) {
   const [scale] = useRatingScale();
@@ -61,25 +63,32 @@ export function ProfileFinished({ stats, entries }: { stats: ProfileStats | unde
   );
 }
 
-function Chips({ title, items }: { title: string; items: ReadonlyArray<{ key: string; label: string }> }) {
+export function FinishedSkeleton() {
+  return (
+    <View className="h-16 w-full self-center" style={{ maxWidth: 28 * REM }}>
+      <Skeleton className="size-full rounded-card" />
+    </View>
+  );
+}
+
+function Chips({ title, showLessLabel, items }: { title: string; showLessLabel: string; items: ReadonlyArray<{ key: string; label: string }> }) {
   const [open, setOpen] = useState(false);
   if (!items.length) return null;
-  const rest = items.length - CHIPS_SHOWN;
-  const shown = open || rest <= 1 ? items : items.slice(0, CHIPS_SHOWN);
+  const { count, toggle } = collapsedTiles(items.length, open);
   return (
     <View accessibilityLabel={title} className="min-w-0">
       <Text accessibilityRole="header" display className="text-title3 text-label">
         {title}
       </Text>
       <View className="mt-2.5 flex-row flex-wrap gap-2">
-        {shown.map((item) => (
+        {items.slice(0, count).map((item) => (
           <View key={item.key} className="h-9 justify-center rounded-button bg-fill-3 px-3.5">
             <Text className="text-subhead text-label">{item.label}</Text>
           </View>
         ))}
-        {shown.length < items.length ? (
-          <View accessibilityLabel={showMoreLabel(rest)}>
-            <Chip label={`+${rest}`} onPress={() => setOpen(true)} />
+        {toggle ? (
+          <View accessibilityLabel={toggle.kind === 'more' ? showMoreLabel(toggle.rest) : showLessLabel} accessibilityState={{ expanded: toggle.kind === 'less' }}>
+            <Chip label={toggle.kind === 'more' ? `+${toggle.rest}` : SHOW_LESS} onPress={() => setOpen(toggle.kind === 'more')} />
           </View>
         ) : null}
       </View>
@@ -91,7 +100,7 @@ export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileG
   if (!genres.length && !platforms.length) return null;
   return (
     <View className="gap-6">
-      <Chips title={profileLabels.genres} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
+      <Chips title={profileLabels.genres} showLessLabel={profileLabels.genresShowLess} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
       <ConsoleTiles platforms={platforms} title={profileLabels.consoles} />
     </View>
   );

@@ -7,9 +7,9 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton } from '@/ui/feedback';
-import { ListRow } from '@/ui/list';
-import { Avatar } from '@/ui/media';
+import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { Card, ListRow } from '@/ui/list';
+import { Avatar, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { Screen } from '@/ui/screen';
 import { MessageBubble, type BubbleActions } from './conversation/MessageBubble';
@@ -79,6 +79,63 @@ function ReadOnlyThread({ threadId, finishedGameIds }: { threadId: string; finis
   );
 }
 
+function ProgressRowsSkeleton() {
+  return (
+    <View>
+      {[0, 1, 2].map((index) => (
+        <View key={index} className="h-[3.875rem] flex-row items-center gap-3 px-4">
+          <Skeleton className="size-9 rounded-full" />
+          <View className="flex-1 gap-2">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3.5 w-1/4" />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function CycleSkeleton() {
+  const posterRadius = usePosterRadius();
+  return (
+    <View className="gap-6">
+      <Card>
+        <Skeleton className="aspect-[5/2] w-full rounded-none" />
+        <View className="gap-4 p-4">
+          <View className="flex-row gap-4">
+            <Skeleton className="-mt-14 aspect-[3/4] w-28 shrink-0 self-start" style={{ borderRadius: posterRadius }} />
+            <View className="min-w-0 flex-1">
+              <View className="h-5 justify-center">
+                <Skeleton className="h-3.5 w-1/2" />
+              </View>
+              <View className="mt-0.5 h-8 justify-center">
+                <Skeleton className="h-7 w-4/5" />
+              </View>
+              <View className="mt-1 h-5 justify-center">
+                <Skeleton className="h-3.5 w-2/3" />
+              </View>
+            </View>
+          </View>
+          <View className="h-11 flex-row items-center gap-1.5">
+            {[0, 1, 2].map((index) => (
+              <Skeleton key={index} className="size-9 rounded-full" />
+            ))}
+          </View>
+        </View>
+      </Card>
+      <Skeleton className="h-[280px] w-full rounded-card" />
+      <ClubCard label="Progresso final do clube">
+        <View className="h-[38px] justify-center px-4">
+          <Skeleton className="h-4 w-1/2" />
+        </View>
+        <View className="pb-1 pt-2">
+          <ProgressRowsSkeleton />
+        </View>
+      </ClubCard>
+    </View>
+  );
+}
+
 export function CyclePage({ month }: { month: string }) {
   const { club, isDemo, userId } = useApp();
   const { cycles, loaded } = useClubCycle();
@@ -90,11 +147,21 @@ export function CyclePage({ month }: { month: string }) {
   const progress = useClassProgress(open ? null : game?.id, month, true);
   const finished = game && progress.data?.some((row) => row.user_id === userId && row.status === 'finished') ? [game.id] : [];
 
+  const holding = useDelayedFlag(!loaded);
+
   useEffect(() => {
     if (open) go('/clube', { replace: true });
   }, [open]);
 
-  if (open || !loaded) return <Screen back={shelf}>{null}</Screen>;
+  if (open) return <Screen back={shelf}>{null}</Screen>;
+  if (!loaded || holding)
+    return (
+      <Screen back={shelf}>
+        <SkeletonHold shown={holding}>
+          <CycleSkeleton />
+        </SkeletonHold>
+      </Screen>
+    );
   if (!cycle || !game)
     return (
       <Screen title="Ciclo" back={shelf}>
@@ -116,6 +183,7 @@ export function CyclePage({ month }: { month: string }) {
           <ProgressCounts rows={progress.data} />
         </View>
         <View className="pb-1">
+          {!progress.data && !progress.error ? <ProgressRowsSkeleton /> : null}
           {(progress.data ?? []).map((row) => {
             const person = profileOf(row);
             return (

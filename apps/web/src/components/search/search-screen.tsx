@@ -63,10 +63,14 @@ export function SearchScreen() {
       </div>
       <TabBar id="buscar" label="Buscar em" value={kind} onChange={changeKind} options={KIND_OPTIONS} className="flex w-full sm:max-w-md" />
       <TabPanel id="buscar" tabs={SEARCH_KINDS} value={kind} className="min-h-[60svh] space-y-4">
-        {kind === "jogos" && <GamesResults search={search} onKind={openKind} />}
-        {kind === "tudo" && <AllResults search={search} onKind={openKind} />}
-        {kind === "listas" && <ListsResults search={search} />}
-        {kind === "pessoas" && <PeopleResults search={search} />}
+        {(shown) => (
+          <>
+            {shown === "jogos" && <GamesResults search={search} onKind={openKind} />}
+            {shown === "tudo" && <AllResults search={search} onKind={openKind} />}
+            {shown === "listas" && <ListsResults search={search} />}
+            {shown === "pessoas" && <PeopleResults search={search} />}
+          </>
+        )}
       </TabPanel>
     </Page>
   );

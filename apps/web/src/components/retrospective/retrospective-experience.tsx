@@ -6,7 +6,6 @@ import { CalendarClock, Compass, Globe, IdCard, Pause, Play, SkipBack, SkipForwa
 import {
   getRetrospectiveAvailability,
   retrospectiveScopeLabels,
-  type RetrospectiveYearData,
   resolveRetrospectiveComparison,
   type RetrospectiveView,
   parseRetrospectiveView,
@@ -26,7 +25,6 @@ import { Segmented, TabBar } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TabPanel } from '@/components/ui/tab-swipe';
 import { useRatingScale } from '@/hooks/use-rating-scale';
-import { useStaleQuery } from '@/hooks/use-stale-query';
 import { useStoredFlag } from '@/hooks/use-stored-flag';
 import { replaceUrlParams, useUrlQuery } from '@/hooks/use-url-state';
 import { RetrospectiveDetailPanel } from './retrospective-detail-panel';
@@ -35,7 +33,7 @@ import { RetrospectiveMap } from './retrospective-map';
 import { RetrospectiveOnboarding } from './retrospective-onboarding';
 import { RetrospectivePassport } from './retrospective-passport';
 import { revealElement } from '@/lib/scroll-restoration';
-import { queryKeys } from '@clube-do-jogo/data';
+import { useRetrospectiveYear } from '@clube-do-jogo/client';
 
 const viewTabs: Array<{ view: RetrospectiveView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { view: 'club', label: retrospectiveScopeLabels.club, icon: Globe },
@@ -90,19 +88,14 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
 }
 
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
-  const { user, authLoading, isDemo, dataClient, notify } = useApp();
+  const { user, authLoading, notify } = useApp();
   const [scale] = useRatingScale();
   const router = useAppRouter();
   const [params, setParams] = useUrlQuery();
   const year = initialYear;
   const availability = getRetrospectiveAvailability();
   const userId = user?.id ?? null;
-  const query = useStaleQuery<RetrospectiveYearData>(
-    queryKeys.retrospective(year, userId, isDemo),
-    () => dataClient.retrospective.readYear({ userId, year, isDemo }),
-    availability.active && !authLoading && userId !== null,
-    { staleTime: 120_000 },
-  );
+  const query = useRetrospectiveYear(year, availability.active && !authLoading);
   const [onboardingSeen, markOnboardingSeen] = useStoredFlag(RETROSPECTIVE_ONBOARDING_SEEN_KEY, true);
   const [helpOpen, setHelpOpen] = useState(false);
   const data = query.data;
@@ -210,9 +203,9 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
   if (!availability.active) {
     return <EmptyState icon={<CalendarClock />} title={retrospectiveCopy.closedTitle(availability.year)} message={retrospectiveCopy.closedMessage(availability)} />;
   }
-  if (authLoading || query.isInitialLoading || (!data && !query.error)) return <LoadingState />;
+  if (authLoading || query.isLoading || (!data && !query.error)) return <LoadingState />;
   if (!data) {
-    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refresh()}>{retrospectiveCopy.tryAgain}</Button>} />;
+    return <EmptyState icon={<TriangleAlert />} title={retrospectiveCopy.errorTitle} message={query.error?.message || retrospectiveCopy.errorFallback} action={<Button variant="tinted" onClick={() => void query.refetch()}>{retrospectiveCopy.tryAgain}</Button>} />;
   }
 
   const subtitle = retrospectiveSubtitle(view, personal);
@@ -243,28 +236,32 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
         <EmptyState icon={<Compass />} title={retrospectiveCopy.emptyTitle(data.year)} message={retrospectiveCopy.emptyMessage} />
       ) : (
         <TabPanel id="retrospective-modes" tabs={RETROSPECTIVE_VIEWS} value={view} className="space-y-5">
-          <KpiStrip data={data} personal={personal} view={view} scale={scale} onSelectStage={selectStage} />
-          {view === 'card' ? (
-            <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
-          ) : (
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
-              <section className="card min-w-0 p-4 sm:p-6">
-                <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
-                  {journeyActive ? (
-                    <div className="min-w-0 flex-1"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>
-                  ) : (
-                    <>
-                      <h2 className="text-headline text-label">{retrospectiveCopy.cyclesOnMap(stages.length)}</h2>
-                      <Button variant="tinted" size="sm" onClick={startJourney}><Play aria-hidden />{retrospectiveCopy.startJourney}</Button>
-                    </>
-                  )}
+          {(shown) => (
+            <>
+              <KpiStrip data={data} personal={personal} view={shown} scale={scale} onSelectStage={selectStage} />
+              {shown === 'card' ? (
+                <RetrospectivePassport data={data} personal={personal} scale={scale} onSelectMember={selectMember} />
+              ) : (
+                <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start">
+                  <section className="card min-w-0 p-4 sm:p-6">
+                    <div className="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
+                      {journeyActive ? (
+                        <div className="min-w-0 flex-1"><JourneyControls index={Math.max(0, selectedIndex)} total={stages.length} playing={journeyPlaying} onPrevious={() => stepJourney(-1)} onToggle={() => setJourneyPlaying(playing => !playing)} onNext={() => stepJourney(1)} onStop={stopJourney} /></div>
+                      ) : (
+                        <>
+                          <h2 className="text-headline text-label">{retrospectiveCopy.cyclesOnMap(stages.length)}</h2>
+                          <Button variant="tinted" size="sm" onClick={startJourney}><Play aria-hidden />{retrospectiveCopy.startJourney}</Button>
+                        </>
+                      )}
+                    </div>
+                    <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
+                  </section>
+                  <div ref={shown === view ? panelRef : undefined} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
+                    <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
+                  </div>
                 </div>
-                <RetrospectiveMap stages={stages} scope={scope} personal={personal} comparison={comparison} selectedMonth={selectedStage?.month ?? null} scale={scale} onSelect={pickFromMap} />
-              </section>
-              <div ref={panelRef} className="min-w-0 scroll-mt-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto xl:pr-1">
-                <RetrospectiveDetailPanel data={data} stage={selectedStage} scope={scope} personal={personal} comparison={comparison} scale={scale} onSelectStage={selectFromPanel} onSelectMember={selectMember} onOpenMember={openMember} onSelectCompare={selectCompare} />
-              </div>
-            </div>
+              )}
+            </>
           )}
         </TabPanel>
       )}

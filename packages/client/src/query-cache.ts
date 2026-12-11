@@ -29,9 +29,12 @@ const PERSISTED_HEADS: ReadonlySet<string> = new Set([
   'meetings',
   'retrospective',
   'club-appearance',
+  'notes-cycle-periods',
 ]);
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
+
+export const staleTimeOf = ({ staleTime }: { staleTime?: number }) => (staleTime === undefined ? {} : { staleTime });
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -173,6 +176,18 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
       unsubscribe();
     },
   };
+}
+
+export function writeQuery<T>(queryClient: QueryClient, queryKey: QueryKey, next: T | ((current: T | undefined) => T)): T | undefined {
+  const written = queryClient.setQueryData<T>(queryKey, next as T | ((current: T | undefined) => T | undefined));
+  void queryClient.cancelQueries({ queryKey, exact: true });
+  return written;
+}
+
+export function patchQuery<T>(queryClient: QueryClient, queryKey: QueryKey, update: (current: T) => T): boolean {
+  if (queryClient.getQueryData<T>(queryKey) === undefined) return false;
+  writeQuery<T>(queryClient, queryKey, (current) => update(current as T));
+  return true;
 }
 
 export interface QueryCacheKeeper {

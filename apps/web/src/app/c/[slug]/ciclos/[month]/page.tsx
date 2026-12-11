@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { CalendarX2 } from "lucide-react";
@@ -15,15 +15,12 @@ import { ProgressList, ProgressSummary, useClassProgress, useViewerFinishedGameI
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink, Page } from "@/components/ui/page";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { clubHomeHref, clubTabHref } from "@/lib/sections";
-import { createClient } from "@/lib/supabase/client";
-import { queryKeys } from "@clube-do-jogo/data";
+import { useClubMembers } from "@clube-do-jogo/client";
 
 export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
-  const { club, clubId } = useClub();
+  const { club } = useClub();
   const { cycles, isDemo } = useApp();
   const router = useAppRouter();
   const base = clubHomeHref(club!.slug);
@@ -33,13 +30,7 @@ export default function CyclePage() {
   const game = cycle?.game || null;
   const progress = useClassProgress(open ? null : game?.id, month);
   const finishedGameIds = useViewerFinishedGameIds(game?.id);
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
-  const members = useStaleQuery<ClubMember[]>(
-    queryKeys.clubMembers,
-    () => fetchClubMembers(supabase, clubId!),
-    Boolean(clubId) && !isDemo,
-    { staleTime: 5 * 60_000 },
-  );
+  const members = useClubMembers(false, { staleTime: 5 * 60_000 });
   useEffect(() => {
     if (open) router.replace(base);
   }, [base, open, router]);

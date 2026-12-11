@@ -3,6 +3,7 @@ import { BackHandler } from 'react-native';
 import { usePathname } from 'expo-router';
 import { dehydrate, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isPersistable } from '@clube-do-jogo/client';
+import { themedRenders } from './nav-counter';
 
 export const NAV_PERF = process.env.EXPO_PUBLIC_NAV_PERF === '1';
 
@@ -21,6 +22,9 @@ interface Run {
   renderMs: number;
   tabs: Record<string, number>;
   fetched: number;
+  animStart: number | null;
+  animEnd: number | null;
+  themedAtTap: number;
 }
 
 let run: Run | null = null;
@@ -42,12 +46,15 @@ function finish() {
     `[navperf] ${JSON.stringify({
       label: done.label,
       route: done.route === null ? null : round(done.route - done.tap),
+      animStart: done.animStart === null ? null : round(done.animStart - done.tap),
+      animEnd: done.animEnd === null ? null : round(done.animEnd - done.tap),
       settled: round(done.lastBusy - done.tap),
       longestBlock: round(done.longest),
       commits: done.commits,
       renderMs: round(done.renderMs),
       tabs: Object.fromEntries(Object.entries(done.tabs).map(([id, ms]) => [id, round(ms)])),
       fetched: done.fetched,
+      themedRenders: themedRenders() - done.themedAtTap,
       ...persist,
     })}`,
   );
@@ -82,7 +89,7 @@ export function markNav(label: string) {
   if (!NAV_PERF) return;
   finish();
   const t = now();
-  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0 };
+  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0, animStart: null, animEnd: null, themedAtTap: themedRenders() };
   lastTick = t;
   timer = setTimeout(tick, TICK);
 }
@@ -93,6 +100,15 @@ function routeShown() {
   requestAnimationFrame(() => {
     if (run === current && current.route === null) current.route = now();
   });
+}
+
+export function markTransition(phase: 'start' | 'end') {
+  const current = run;
+  if (!current) return;
+  const t = now();
+  if (phase === 'start') current.animStart ??= t;
+  else current.animEnd ??= t;
+  current.lastBusy = Math.max(current.lastBusy, t);
 }
 
 function onCommit(id: string, _phase: string, actualDuration: number) {

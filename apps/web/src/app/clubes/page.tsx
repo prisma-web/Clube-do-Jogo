@@ -3,22 +3,15 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, KeyRound, Plus } from "lucide-react";
-import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { CreateClubSheet, JoinClubSheet } from "@/components/club/club-sheets";
-import {
-  ClubShowcaseCard,
-  ClubShowcaseSkeleton,
-  type ClubCardSummary,
-} from "@/components/club/club-showcase-card";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { createClient } from "@/lib/supabase/client";
+import { ClubShowcaseCard, ClubShowcaseSkeleton } from "@/components/club/club-showcase-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
-import { queryKeys, readMyClubCards } from "@clube-do-jogo/data";
+import { useClubCards } from "@clube-do-jogo/client";
 
 
 function ClubListSkeleton() {
@@ -40,16 +33,7 @@ export default function ClubsRoute() {
 
 function ClubsPage() {
   const { clubs, refresh, error: loadError, loading } = useClub();
-  const { isDemo } = useApp();
-  const cards = useStaleQuery<ClubCardSummary[]>(
-    queryKeys.clubCards(clubs.map((club) => club.id)),
-    async () => {
-      if (isDemo) return [];
-      return readMyClubCards(createClient());
-    },
-    clubs.length > 0,
-    { persist: true, keepPrevious: true },
-  );
+  const cards = useClubCards();
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const router = useAppRouter();
   const wantsCode = useSearchParams().get("entrar") === "codigo";

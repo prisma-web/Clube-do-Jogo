@@ -100,7 +100,7 @@ export function PreferenceParticipantsDialog({
             }))}
           />
           <TabPanel id={`escolhas-${id}`} tabs={choiceValues} value={active} className="h-[min(40svh,20rem)] overflow-y-auto overscroll-contain">
-            <People people={profiles[active]} showReason={active === "would_not_play"} />
+            {(shown) => <People people={profiles[shown]} showReason={shown === "would_not_play"} />}
           </TabPanel>
         </div>
       </Sheet>

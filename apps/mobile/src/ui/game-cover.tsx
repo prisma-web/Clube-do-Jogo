@@ -1,14 +1,14 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { Platform, View, type FilterFunction, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
-import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, FeColorMatrix, FeGaussianBlur, Filter, G, Image as SvgImage, Line, LinearGradient, Mask, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, shouldContain } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SKELETON_FADE_MS } from '@clube-do-jogo/domain';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
-import { radialCenterY } from './paint';
+import { radialCenterY, svgColor } from './paint';
 
 export interface GameCoverEdition {
   title: string;
@@ -21,9 +21,9 @@ interface Size {
 }
 
 const REFLECTIONS = [
-  { above: true, strength: 0.32, reach: 70 },
-  { above: false, strength: 0.42, reach: 95 },
-  { above: false, strength: 0.6, reach: 40 },
+  { above: true, strength: 0.32, reach: 70, blur: 2.5 },
+  { above: false, strength: 0.42, reach: 95, blur: 5 },
+  { above: false, strength: 0.6, reach: 40, blur: 0.6 },
 ] as const;
 const FADE = [
   [0, 1],
@@ -32,7 +32,12 @@ const FADE = [
   [0.78, 0.1],
   [1, 0],
 ] as const;
+const SATURATE = 0.7;
+const BRIGHTNESS = 0.85;
+const BACKDROP_BLUR = 16;
+const VIEW_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
 const sheen = 'linear-gradient(to bottom, rgba(255,255,255,0.08), rgba(255,255,255,0) 18%)';
+const edges = 'inset 0 1px 0 rgba(255,255,255,0.4), inset 1px 0 0 rgba(255,255,255,0.1), inset -1px 0 0 rgba(0,0,0,0.28), inset 0 -1px 0 rgba(0,0,0,0.35)';
 const scrim = 'linear-gradient(to top, rgba(0,0,0,0.3), rgba(0,0,0,0) 50%, rgba(255,255,255,0.05))';
 const cleanId = (raw: string) => raw.replace(/[^a-zA-Z0-9]/g, '');
 const MEASURED_LIMIT = 600;
@@ -136,76 +141,103 @@ function Pack({ covers, label, size, ratio, onFail }: { covers: readonly string[
   );
 }
 
-function Reflection({ id, uri, spec, edge, box, size }: { id: string; uri: string; spec: (typeof REFLECTIONS)[number]; edge: number; box: { x: number; width: number; height: number }; size: Size }) {
-  const reach = (box.height * spec.reach) / 100;
-  const sign = spec.above ? -1 : 1;
-  const top = spec.above ? edge : edge - box.height;
+function Reflection({ id, uri, spec, top, size }: { id: string; uri: string; spec: (typeof REFLECTIONS)[number]; top: number; size: Size }) {
+  const { width, height } = size;
+  const edge = spec.above ? height : 0;
+  const reach = ((spec.above ? -height : height) * spec.reach) / 100;
+  const filter: FilterFunction[] | undefined = Platform.OS === 'android' ? [{ blur: spec.blur }, { saturate: SATURATE }, { brightness: BRIGHTNESS }] : undefined;
   return (
-    <>
-      <Defs>
-        <LinearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1={0} y1={edge} x2={0} y2={edge + sign * reach}>
-          {FADE.map(([offset, k]) => {
-            const v = Math.round(255 * spec.strength * k);
-            return <Stop key={offset} offset={offset} stopColor={`rgb(${v},${v},${v})`} />;
-          })}
-        </LinearGradient>
-        <Mask id={`${id}m`} maskUnits="userSpaceOnUse" x={0} y={0} width={size.width} height={size.height}>
-          <Rect x={0} y={0} width={size.width} height={size.height} fill={`url(#${id}g)`} />
-        </Mask>
-      </Defs>
-      <G mask={`url(#${id}m)`}>
-        <G transform={`translate(0 ${2 * edge}) scale(1 -1)`}>
-          <SvgImage href={{ uri }} x={box.x} y={top} width={box.width} height={box.height} preserveAspectRatio="none" />
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top, width, height, overflow: 'hidden', filter }}>
+      <Svg width={width} height={height}>
+        <Defs>
+          <LinearGradient id={`${id}g`} gradientUnits="userSpaceOnUse" x1={0} y1={edge} x2={0} y2={edge + reach}>
+            {FADE.map(([offset, k]) => {
+              const v = Math.round(255 * spec.strength * k);
+              return <Stop key={offset} offset={offset} stopColor={`rgb(${v},${v},${v})`} />;
+            })}
+          </LinearGradient>
+          <Mask id={`${id}m`} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+            <Rect width={width} height={height} fill={`url(#${id}g)`} />
+          </Mask>
+          {filter ? null : (
+            <Filter id={`${id}f`}>
+              <FeGaussianBlur stdDeviation={spec.blur} />
+              <FeColorMatrix type="saturate" values={String(SATURATE)} />
+              <FeColorMatrix type="matrix" values={`${BRIGHTNESS} 0 0 0 0 0 ${BRIGHTNESS} 0 0 0 0 0 ${BRIGHTNESS} 0 0 0 0 0 1 0`} />
+            </Filter>
+          )}
+        </Defs>
+        <G mask={`url(#${id}m)`}>
+          <G filter={filter ? undefined : `url(#${id}f)`}>
+            <G transform={`translate(0 ${height}) scale(1 -1)`}>
+              <SvgImage href={{ uri }} width={width} height={height} preserveAspectRatio="none" />
+            </G>
+          </G>
         </G>
-      </G>
-    </>
+      </Svg>
+    </View>
   );
+}
+
+function backdropColors(base: string) {
+  const { hex } = svgColor(base);
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const light = 0.3 * 0.06;
+  const alpha = 0.7 + light;
+  const rgb = (values: number[]) => `rgb(${values.map(Math.round).join(',')})`;
+  return {
+    center: rgb(channels.map((c) => (c * 0.7 + 255 * light) / alpha)),
+    centerAlpha: alpha,
+    rim: rgb(channels.map((c) => c * 0.55)),
+  };
 }
 
 function Contained({ uri, label, size, ratio, onError }: { uri: string; label: string; size: Size; ratio: number; onError: () => void }) {
   const id = cleanId(useId());
-  const base = useColor('bg-3');
+  const colors = backdropColors(useColor('bg-3'));
   const { width, height } = size;
-  const imageHeight = Math.min(height, width / ratio);
-  const imageWidth = imageHeight * ratio;
-  const box = { x: (width - imageWidth) / 2, width: imageWidth, height: imageHeight };
-  const top = (height - imageHeight) / 2;
-  const bottom = top + imageHeight + 2;
   if (!(width > 0 && height > 0)) return null;
+  const art = { width, height: width / ratio };
+  const top = (height - art.height) / 2;
+  const bottom = top + art.height;
+  const shadow = { x: -width * 0.04, width: width * 1.08, height: art.height * 0.22 };
+  const [above, ...below] = REFLECTIONS;
   return (
     <>
       <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
         <Defs>
-          <RadialGradient id={`${id}d`} cx={width / 2} cy={radialCenterY(height / 2, height)} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
-            <Stop offset={0} stopColor="black" stopOpacity={0.3} />
-            <Stop offset={1} stopColor="black" stopOpacity={0.45} />
-          </RadialGradient>
-          <RadialGradient id={`${id}l`} cx={width / 2} cy={radialCenterY(height / 2, height)} rx={width * 0.6} ry={height * 0.3} gradientUnits="userSpaceOnUse">
-            <Stop offset={0} stopColor="white" stopOpacity={0.06} />
-            <Stop offset={1} stopColor="white" stopOpacity={0} />
+          <RadialGradient id={`${id}b`} cx={width / 2} cy={radialCenterY(height / 2, height)} fx={width / 2} fy={radialCenterY(height / 2, height)} rx={width * 1.2} ry={height * 0.6} gradientUnits="userSpaceOnUse">
+            <Stop offset={0} stopColor={colors.center} stopOpacity={colors.centerAlpha} />
+            <Stop offset={1} stopColor={colors.rim} />
           </RadialGradient>
         </Defs>
-        <Rect width={width} height={height} fill={base} />
-        <Rect width={width} height={height} fill={`url(#${id}d)`} />
-        <Rect width={width} height={height} fill={`url(#${id}l)`} />
+        <Rect width={width} height={height} fill={`url(#${id}b)`} />
       </Svg>
-      <Image source={uri} blurRadius={16} contentFit="cover" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: 0.2, transform: [{ scale: 1.35 }] }} />
-      <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
-        {REFLECTIONS.map((spec, index) => (
-          <Reflection key={index} id={`${id}r${index}`} uri={uri} spec={spec} edge={spec.above ? top : bottom} box={box} size={size} />
-        ))}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity: 0.2, transform: [{ scale: 1.35 }], filter: VIEW_BLUR ? [{ blur: BACKDROP_BLUR }] : undefined }}>
+        <Image source={uri} blurRadius={VIEW_BLUR ? 0 : BACKDROP_BLUR} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+      </View>
+      <Reflection id={`${id}a`} uri={uri} spec={above} top={top - art.height} size={art} />
+      <View collapsable={false} accessibilityRole="image" accessibilityLabel={label} style={{ position: 'absolute', left: 0, top, ...art }}>
+        <Image source={uri} recyclingKey={uri} contentFit="fill" onError={onError} style={{ width: '100%', height: '100%' }} />
+      </View>
+      {below.map((spec, index) => (
+        <Reflection key={spec.blur} id={`${id}u${index}`} uri={uri} spec={spec} top={bottom + 2} size={art} />
+      ))}
+      <Svg width={shadow.width} height={shadow.height} style={{ position: 'absolute', left: shadow.x, top: bottom }}>
         <Defs>
-          <RadialGradient id={`${id}s`} cx={width / 2} cy={radialCenterY(bottom, height)} rx={imageWidth * 0.54} ry={imageHeight * 0.22} gradientUnits="userSpaceOnUse">
+          <RadialGradient id={`${id}n`} cx={shadow.width / 2} cy={0} fx={shadow.width / 2} fy={0} rx={shadow.width * 0.5} ry={shadow.height * 0.22} gradientUnits="userSpaceOnUse">
             <Stop offset={0} stopColor="black" stopOpacity={0.6} />
             <Stop offset={1} stopColor="black" stopOpacity={0} />
           </RadialGradient>
+          <RadialGradient id={`${id}w`} cx={shadow.width / 2} cy={0} fx={shadow.width / 2} fy={0} rx={shadow.width * 0.56} ry={shadow.height} gradientUnits="userSpaceOnUse">
+            <Stop offset={0} stopColor="black" stopOpacity={0.32} />
+            <Stop offset={1} stopColor="black" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
-        <Rect x={box.x - imageWidth * 0.04} y={bottom} width={imageWidth * 1.08} height={imageHeight * 0.22} fill={`url(#${id}s)`} />
+        <Rect width={shadow.width} height={shadow.height} fill={`url(#${id}w)`} />
+        <Rect width={shadow.width} height={shadow.height} fill={`url(#${id}n)`} />
       </Svg>
-      <View collapsable={false} accessibilityRole="image" accessibilityLabel={label} className="absolute" style={{ left: box.x, top, width: imageWidth, height: imageHeight }}>
-        <Image source={uri} recyclingKey={uri} contentFit="fill" onError={onError} style={{ width: '100%', height: '100%' }} />
-        <View pointerEvents="none" className="absolute inset-0 border-t-hairline" style={{ borderTopColor: 'rgba(255,255,255,0.4)', experimental_backgroundImage: sheen }} />
-      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top, ...art, boxShadow: edges, experimental_backgroundImage: sheen }} />
     </>
   );
 }

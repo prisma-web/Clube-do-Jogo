@@ -3,7 +3,6 @@
 import { createContext, useContext } from "react";
 import { audienceCode, parseAudience, PROFILE_AUDIENCES, type ProfileAudience } from "@clube-do-jogo/domain";
 import { useDiary } from "./scope";
-import { queryKeys } from "@clube-do-jogo/data";
 
 const AudienceContext = createContext<ProfileAudience | null>(null);
 
@@ -26,10 +25,5 @@ export function SharedView({ profileId, children }: { profileId: string; childre
 export const AUDIENCES = PROFILE_AUDIENCES;
 
 export { parseAudience };
-
-export function useAudienceKey() {
-  const audience = useProfileAudience();
-  return (rawKey: string) => (audience ? queryKeys.diary.preview(audience, rawKey) : rawKey);
-}
 
 export { audienceCode };

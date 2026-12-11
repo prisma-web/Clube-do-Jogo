@@ -1,8 +1,7 @@
 "use client";
 
 import { ListOrdered } from "lucide-react";
-import type { CommunityList } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useCommunityLists } from "@clube-do-jogo/client";
 import { ChipRow } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
@@ -10,27 +9,13 @@ import { CommunityLists, CommunityListsSkeleton } from "./community-results";
 import { FilterMenu } from "./filter-menu";
 import { knownFilterValue, SEARCH_GENRES, SEARCH_LIST_ORDERS, SEARCH_YEARS } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { PagedResults } from "./paged-results";
-import { usePagedQuery } from "./use-paged-query";
-import { queryKeys } from "@clube-do-jogo/data";
 
 export function ListsResults({ search }: { search: string }) {
-  const { dataClient, isDemo } = useApp();
   const params = useUrlParams();
   const genre = knownFilterValue(SEARCH_GENRES, params.get("genero"));
   const year = knownFilterValue(SEARCH_YEARS, params.get("ano"));
   const sort = params.get("ordem") === "size" ? "size" : "recent";
-  const query = usePagedQuery<CommunityList>(queryKeys.searchLists(search, genre, year, sort), async (offset) =>
-    isDemo
-      ? { items: [], hasMore: false }
-      : dataClient.explore.searchLists({
-          search,
-          genre: genre ? Number(genre) : undefined,
-          yearFrom: year ? Number(year) : undefined,
-          yearTo: year ? Number(year) : undefined,
-          sort,
-          offset,
-        }),
-  );
+  const query = useCommunityLists({ search, genre, year, sort });
   return (
     <>
       <ChipRow label="Filtros de listas">

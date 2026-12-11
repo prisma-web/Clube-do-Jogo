@@ -5,7 +5,8 @@ import { resolveCatalogGame } from "@/lib/game-resolution";
 import { uuidPattern } from "@clube/catalog-contracts";
 import type { Game } from "@/lib/types";
 import { readLocalCatalog } from "@/lib/local-catalog";
-import { CATALOG_GAME_COLUMNS, publicCatalogGame } from "@/lib/public-catalog";
+import { CATALOG_GAME_COLUMNS } from "@clube-do-jogo/data";
+import { publicCatalogGame } from "@/lib/public-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 

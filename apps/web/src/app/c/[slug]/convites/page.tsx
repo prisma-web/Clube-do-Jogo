@@ -16,21 +16,20 @@ import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
 import {
   canShare,
   copyText,
   inviteExpiryText,
   inviteUsesText,
-  listInvites,
   revokeInvite,
   shareInvite,
   type ClubInviteListItem,
 } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/when";
-import { queryKeys } from "@clube-do-jogo/data";
+import { keys, useClientSession, useInvites, useMemberInvitesSetting, writeQuery } from "@clube-do-jogo/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { canCreateInvite } from "@clube-do-jogo/domain/club-admin";
 import { inviteTitle } from "@clube-do-jogo/domain/invites";
 
@@ -52,33 +51,18 @@ function InvitesSkeleton() {
 
 export default function InvitesPage() {
   const { club, clubId } = useClub();
-  const { isAdmin, isDemo, user } = useApp();
+  const { isAdmin, user } = useApp();
+  const session = useClientSession();
+  const queryClient = useQueryClient();
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const base = `/c/${club!.slug}`;
   const [createOpen, setCreateOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ClubInviteListItem | null>(null);
 
-  const invites = useStaleQuery<ClubInviteListItem[]>(
-    queryKeys.invites,
-    () => (isDemo ? Promise.resolve([]) : listInvites(supabase, clubId!)),
-    Boolean(clubId),
-    { staleTime: 0, isEmpty: (items) => items.length === 0 },
-  );
-  const settings = useStaleQuery<{ member_invites: boolean } | null>(
-    queryKeys.inviteSetting,
-    async () => {
-      const { data, error } = await supabase
-        .from("club_settings")
-        .select("member_invites")
-        .eq("club_id", clubId!)
-        .maybeSingle();
-      if (error) throw error;
-      return data as { member_invites: boolean } | null;
-    },
-    Boolean(clubId) && !isAdmin && !isDemo,
-  );
-  const settled = !settings.isInitialLoading;
+  const invites = useInvites(clubId);
+  const settings = useMemberInvitesSetting(clubId, !isAdmin);
+  const settled = !settings.isLoading;
   const canInvite = isAdmin || (settled && canCreateInvite(isAdmin, settings.data?.member_invites));
 
   const copy = async (text: string, done: string) => {
@@ -87,14 +71,15 @@ export default function InvitesPage() {
   };
 
   const revoke = async (invite: ClubInviteListItem) => {
+    const key = keys.invites(session, clubId ?? "");
     const before = invites.data || [];
-    invites.setData((current) => (current || []).filter((item) => item.id !== invite.id));
+    writeQuery<ClubInviteListItem[]>(queryClient, key, (current) => (current || []).filter((item) => item.id !== invite.id));
     try {
       await revokeInvite(supabase, invite.id);
       createdInvites.delete(invite.id);
       toast.show({ message: "Convite revogado" });
     } catch (error) {
-      invites.setData(before);
+      writeQuery<ClubInviteListItem[]>(queryClient, key, before);
       toast.show({ message: errorText(error, "Não foi possível revogar o convite."), tone: "error" });
     }
   };
@@ -122,6 +107,7 @@ export default function InvitesPage() {
       <div className="min-h-[40svh]">
         <QueryState
           query={invites}
+          isEmpty={(items) => items.length === 0}
           skeleton={<InvitesSkeleton />}
           errorTitle="Não foi possível carregar os convites"
           empty={
@@ -205,7 +191,7 @@ export default function InvitesPage() {
           supabase={supabase}
           clubId={clubId}
           clubName={club!.name}
-          onCreated={() => void invites.refresh()}
+          onCreated={() => void invites.refetch()}
         />
       )}
       <Confirm

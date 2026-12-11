@@ -17,10 +17,12 @@ import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
-import { useGameMarks, useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
+import { useGameMarks } from "@clube-do-jogo/client";
+import { useGameMenu, type ExtraGameAction, type GameMenuSubject } from "./game-wheel";
 
 export interface GameEntry {
   game: DiaryGame;
+  listKey?: string;
   href?: string;
   coverOpensGame?: boolean;
   hideYear?: boolean;
@@ -239,7 +241,7 @@ export const GameCollection = personal(function GameCollection({
     <List className={cn(view === "list" ? rowsClass : gridClass, className)}>
       {shown.map((entry) => (
         <Item
-          key={entry.game.id}
+          key={entry.listKey ?? entry.game.id}
           entry={entry}
           status={marks.status.get(entry.game.id) ?? null}
           favorite={marks.favorites.has(entry.game.id)}

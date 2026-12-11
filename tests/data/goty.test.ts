@@ -7,6 +7,7 @@ test('GotyDataClient demo mode enforces bolao lock while keeping Seu GOTY indepe
   resetDemoGotyState();
   const client = new GotyDataClient(null);
   const scope = { userId: 'demo-user', isDemo: true };
+  await client.updateEventSettings({ ...scope, votingClosesAt: null });
 
   const initial = await client.readFullState(scope);
   assert.equal(initial.categories.length, 30);
@@ -63,6 +64,7 @@ test('GotyDataClient demo mode works without window.localStorage (React Native)'
     resetDemoGotyState();
     const client = new GotyDataClient(null);
     const scope = { userId: 'demo-user', isDemo: true };
+    await client.updateEventSettings({ ...scope, votingClosesAt: null });
     const initial = await client.readFullState(scope);
     const category = initial.categories[1];
     await client.saveBolaoVote({ ...scope, categoryId: category.id, nomineeId: category.nominees[0].id });

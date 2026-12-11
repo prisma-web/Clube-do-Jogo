@@ -15,7 +15,6 @@ import {
   type ThreadNotificationLevel,
 } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
-import { useClub } from "@/components/club-provider";
 import { useClubBadges } from "@/components/club-badges";
 import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -25,24 +24,19 @@ import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
-import { useStaleQuery } from "@/hooks/use-stale-query";
-import { fetchClubMembers, type ClubMember } from "@/lib/club-members";
 import { copyText } from "@/lib/invites";
 import { distanceToPageEnd, isRestoringScroll, moveWithinPage, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
-import { createClient } from "@/lib/supabase/client";
 import { formatDayHeading } from "@/lib/when";
 import { cn } from "@/lib/utils";
-import { Composer, ComposerDock } from "./composer";
+import { Composer, ComposerDock, type MentionCandidate } from "./composer";
 import { MessageBubble, type BubbleActions } from "./message-bubble";
 import { useThread } from "./use-thread";
-import { queryKeys } from "@clube-do-jogo/data";
+import { useClubMembers } from "@clube-do-jogo/client";
 
 const EmojiPicker = dynamic(() => import("./emoji-picker"), {
   ssr: false,
   loading: () => <Skeleton className="h-[420px] w-full rounded-card" />,
 });
-
-type Candidate = Pick<ClubMember, "id" | "name" | "avatar_url" | "avatar_crop">;
 
 const NEAR_END = 140;
 
@@ -131,27 +125,31 @@ export function Conversation({
   readOnlyNote?: string;
   startAtEnd?: boolean;
   header?: (menu: React.ReactNode) => React.ReactNode;
-  members?: readonly Candidate[];
+  members?: readonly MentionCandidate[];
   emptyMessage?: string;
   placeholder?: string;
   autoFocus?: boolean;
   viewerFinishedGameIds?: readonly string[];
 }) {
-  const { clubId } = useClub();
-  const { isAdmin, isDemo } = useApp();
+  const { isAdmin } = useApp();
   const badges = useClubBadges().data;
   const toast = useToast();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
   const thread = useThread(kind, threadId);
   const { state, myId } = thread;
   const now = useMinuteTick();
-  const membersQuery = useStaleQuery<ClubMember[]>(
-    queryKeys.clubMembers,
-    () => fetchClubMembers(supabase, clubId!),
-    Boolean(clubId) && !membersProp && !readOnly && !isDemo,
-    { staleTime: 5 * 60_000 },
+  const membersQuery = useClubMembers(false, { enabled: !membersProp && !readOnly, staleTime: 5 * 60_000 });
+  const clubMembers = membersQuery.data;
+  const fetchedMembers = useMemo<MentionCandidate[]>(
+    () =>
+      (clubMembers || []).map((member) => ({
+        id: member.user_id,
+        name: member.name,
+        avatar_url: member.avatar_url,
+        avatar_crop: member.avatar_crop,
+      })),
+    [clubMembers],
   );
-  const members = membersProp || membersQuery.data || [];
+  const members = membersProp || fetchedMembers;
 
   const [section, setSection] = useState<HTMLElement | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -302,14 +300,14 @@ export function Conversation({
 
       <div className="min-h-[45svh]">
         {!state ? (
-          thread.status === "error" ? (
+          thread.query.error ? (
             <EmptyState
               compact
               icon={<CloudOff />}
               title="Não foi possível carregar a conversa"
-              message={thread.error?.message}
+              message={thread.query.error.message}
               action={
-                <Button variant="tinted" size="sm" onClick={() => void thread.refresh()}>
+                <Button variant="tinted" size="sm" onClick={() => void thread.query.refetch()}>
                   Tentar de novo
                 </Button>
               }

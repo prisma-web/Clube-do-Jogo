@@ -14,10 +14,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Poster } from '@/components/ui/poster';
 import { DelayedSkeleton, Skeleton } from '@/components/ui/skeleton';
-import { useStaleQuery } from '@/hooks/use-stale-query';
-import { useApp } from './app-provider';
+import { useClubBadges as useSharedClubBadges } from '@clube-do-jogo/client';
 import { useClub } from './club-provider';
-import { queryKeys } from '@clube-do-jogo/data';
 
 const badgeTone: Readonly<Record<ClubBadgeKind, string>> = {
   finish_streak: 'var(--green)',
@@ -41,14 +39,7 @@ function MedalIcon({ kind }: { kind: ClubBadgeKind }) {
 }
 
 export function useClubBadges() {
-  const { user, isDemo, dataClient, authLoading, clubRevision } = useApp();
-  const { clubId } = useClub();
-  return useStaleQuery<ClubBadgesByMember>(
-    queryKeys.clubBadges(isDemo, user?.id, clubRevision),
-    () => dataClient.readClubBadges({ isDemo }),
-    !authLoading && (isDemo || Boolean(user && clubId)),
-    { staleTime: 300_000 },
-  );
+  return useSharedClubBadges(useClub().clubId);
 }
 
 export function BadgeMedal({ badges, userId }: { badges: ClubBadgesByMember | undefined; userId: string }) {
@@ -114,7 +105,7 @@ function BadgeCard({ badge }: { badge: ClubBadge }) {
 
 export function BadgeShelf({ userId, own }: { userId: string; own: boolean }) {
   const query = useClubBadges();
-  if (query.isInitialLoading) return own && <DelayedSkeleton loading fallback={<Skeleton className="h-24 w-full rounded-card" />} />;
+  if (query.isLoading) return own && <DelayedSkeleton loading fallback={<Skeleton className="h-24 w-full rounded-card" />} />;
   if (query.error) return null;
   const badges = query.data?.[userId] ?? [];
   if (!badges.length && !own) return null;

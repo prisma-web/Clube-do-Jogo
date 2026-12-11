@@ -1,5 +1,3 @@
-import { isTabPath } from '@/lib/nav-intent';
-
 export const TAB_ROUTES = ['inicio', 'clube', 'jogos', 'biblioteca'] as const;
 export type TabRoute = (typeof TAB_ROUTES)[number];
 
@@ -18,7 +16,10 @@ export function tabOfPath(path: string): TabRoute | null {
 }
 
 export function slidesBetween(from: string, to: string): boolean {
-  return isTabPath(from) && isTabPath(to);
+  const start = tabOfPath(from);
+  const end = tabOfPath(to);
+  if (!start || !end) return false;
+  return Math.abs(TAB_ROUTES.indexOf(start) - TAB_ROUTES.indexOf(end)) <= 1;
 }
 
 export function nextTabToWarm(current: TabRoute, mounted: ReadonlySet<string>): TabRoute | null {

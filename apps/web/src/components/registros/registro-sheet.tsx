@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { GAME_STATUS_LABELS, canWant } from "@clube-do-jogo/domain";
 import { GamePicker } from "@/components/diary/game-picker";
 import { personal } from "@/components/diary/scope";
-import { useDiaryActions } from "@/components/diary/use-diary-actions";
+import { useFavoriteActions, useGameRegistros, useRegistroActions } from "@clube-do-jogo/client";
 import { Button } from "@/components/ui/button";
 import { Poster } from "@/components/ui/poster";
 import { Sheet } from "@/components/ui/sheet";
@@ -15,7 +15,6 @@ import { RegistroFormFields } from "./registro-form";
 import { RegistroRow } from "./registro-row";
 import { closeRegistroSheet, openRegistroSheet, useRegistroSheet } from "./registro-store";
 import { useGameActions } from "./use-game-actions";
-import { useGameRegistros, useRegistroActions } from "./use-registros";
 
 function GameMoment({ game }: { game: DiaryGame }) {
   const registros = useGameRegistros(game.id);
@@ -66,7 +65,7 @@ export const RegistroSheet = personal(function RegistroSheet() {
   const pathname = usePathname();
   useEffect(() => closeRegistroSheet, [pathname]);
   const { saveForm, remove } = useRegistroActions();
-  const { setFavorite } = useDiaryActions();
+  const { setFavorite } = useFavoriteActions();
 
   const form = step.kind === "form" ? step : null;
   return (

@@ -51,15 +51,17 @@ export default function ClubPage() {
         className="flex w-full sm:max-w-md [&_button]:px-1"
       />
       <TabPanel id="clube" tabs={CLUB_TABS} value={tab} className="min-h-[70svh]">
-        {tab === "agora" ? (
-          <NowTab onOpenMembers={() => setTab("membros")} />
-        ) : tab === "votacao" ? (
-          <VotingTab />
-        ) : tab === "membros" ? (
-          <MembersTab gameId={activeCycle?.game?.id} />
-        ) : (
-          <ShelfTab />
-        )}
+        {(shown) =>
+          shown === "agora" ? (
+            <NowTab onOpenMembers={() => setTab("membros")} />
+          ) : shown === "votacao" ? (
+            <VotingTab />
+          ) : shown === "membros" ? (
+            <MembersTab gameId={activeCycle?.game?.id} />
+          ) : (
+            <ShelfTab />
+          )
+        }
       </TabPanel>
     </div>
   );

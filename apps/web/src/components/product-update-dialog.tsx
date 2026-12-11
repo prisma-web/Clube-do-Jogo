@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
-import * as Dialog from '@radix-ui/react-dialog';
-import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, X } from 'lucide-react';
 import {
@@ -19,8 +17,7 @@ import {
 import { markProductUpdateSeen } from '@/lib/product-update-release';
 import { cn } from '@/lib/utils';
 import { Button, IconButton } from './ui/button';
-import { SheetHandle } from './ui/sheet';
-import { useSheetMotion } from './ui/sheet-motion';
+import { SheetClose, SheetDescription, SheetFrame, SheetHandle, SheetTitle } from './ui/sheet';
 
 function alreadySeen(storageKey: string) {
   try {
@@ -102,113 +99,111 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
   }
 
   const close = useCallback(() => changeOpen(false), [changeOpen]);
-  const { forceMount, sheetRef, scrimRef, moves } = useSheetMotion(open, close);
-  useBackDismiss(open, close);
 
   function finishUpdate() {
     changeOpen(false);
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={changeOpen}>
-      <Dialog.Portal forceMount={forceMount}>
-        <Dialog.Overlay ref={scrimRef} data-moves={moves} className="ui-scrim fixed inset-0 z-[380] bg-[var(--scrim)]" />
-        <Dialog.Content ref={sheetRef} data-moves={moves} className={`ui-sheet fixed inset-x-0 bottom-0 z-[381] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg text-label shadow-[var(--glass-shadow-lg)] outline-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}>
-          <Dialog.Title className="sr-only">{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">Conheça as novidades desta versão do Clube do Jogo.</Dialog.Description>
+    <SheetFrame
+      open={open}
+      onClose={close}
+      layer={380}
+      className={`inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-sheet bg-bg sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[min(92dvh,820px)] ${withImages ? 'sm:w-[min(56rem,calc(100vw-2rem))]' : 'sm:w-[min(36rem,calc(100vw-2rem))]'} sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-sheet`}
+    >
+      <SheetTitle className="sr-only">{title}</SheetTitle>
+      <SheetDescription className="sr-only">Conheça as novidades desta versão do Clube do Jogo.</SheetDescription>
 
-          <SheetHandle />
-          <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
-            <div className="min-w-0 flex-1">
-              <strong className="block truncate text-headline text-label">{title}</strong>
-              <span className="block text-footnote text-label-2">Novidades da {version}</span>
-            </div>
-            <Dialog.Close asChild>
-              <IconButton label="Fechar novidades" size="sm">
-                <X />
-              </IconButton>
-            </Dialog.Close>
-          </header>
+      <SheetHandle />
+      <header className="flex min-h-14 shrink-0 items-center gap-3 px-4 sm:px-6">
+        <div className="min-w-0 flex-1">
+          <strong className="block truncate text-headline text-label">{title}</strong>
+          <span className="block text-footnote text-label-2">Novidades da {version}</span>
+        </div>
+        <SheetClose asChild>
+          <IconButton label="Fechar novidades" size="sm">
+            <X />
+          </IconButton>
+        </SheetClose>
+      </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={`${pageIndex}-${stepIndex}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.16 }}
-                className={cn('grid min-h-full', step?.image && 'lg:grid-cols-[1.12fr_.88fr]')}
-              >
-                {step?.image && (
-                  <div className="min-h-[240px] px-4 pb-1 pt-1 sm:min-h-[310px] sm:px-6 lg:min-h-[480px] lg:pb-4">
-                    <UpdateSnapshot image={step.image} />
-                  </div>
-                )}
-                {minor && (
-                  <div className="space-y-4 px-5 pb-6 pt-2 sm:px-8 sm:pt-4">
-                    <h2 className="text-headline text-label">{MINOR_CHANGES_TITLE}</h2>
-                    {minor.map(release => (
-                      <section key={release.version}>
-                        {minor.length > 1 && <h3 className="mb-1 text-footnote text-label-2">{release.version}</h3>}
-                        <ul className="list-disc space-y-1.5 pl-5 text-subhead text-label-2">
-                          {release.changes.map(change => <li key={change}>{change}</li>)}
-                        </ul>
-                      </section>
-                    ))}
-                  </div>
-                )}
-                {step && <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
-                  <span className="text-footnote font-medium text-accent-text">{step.eyebrow}</span>
-                  <h2 className="font-display mt-1.5 text-balance text-title1 text-label">{step.title}</h2>
-                  <p className="mt-3 text-body text-label-2">{step.body}</p>
-                  {step.highlights && (
-                    <ul className="mt-4 space-y-2">
-                      {step.highlights.map(highlight => (
-                        <li key={highlight} className="flex items-start gap-2.5 text-subhead text-label">
-                          <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-text" />
-                          <span>{highlight}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <footer className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 hairline-t sm:px-6">
-            <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${slides.length}`}>
-              {slides.map((slide, index) => (
-                <button
-                  key={`${pageIndex}-${index}`}
-                  type="button"
-                  onClick={() => setStepIndex(index)}
-                  aria-label={`Ir para o passo ${index + 1}: ${slide.version}, ${slide.label}`}
-                  aria-current={index === stepIndex ? 'step' : undefined}
-                  className={cn('hit h-2 rounded-full transition-[width,background-color] duration-200', index === stepIndex ? 'w-5 bg-accent' : 'w-2 bg-fill')}
-                />
-              ))}
-            </div>
-            {more && (
-              <Button variant="plain" className="mb-2 w-full" onClick={showMore}>
-                {more}
-              </Button>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={`${pageIndex}-${stepIndex}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className={cn('grid min-h-full', step?.image && 'lg:grid-cols-[1.12fr_.88fr]')}
+          >
+            {step?.image && (
+              <div className="min-h-[240px] px-4 pb-1 pt-1 sm:min-h-[310px] sm:px-6 lg:min-h-[480px] lg:pb-4">
+                <UpdateSnapshot image={step.image} />
+              </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <Button variant="gray" disabled={stepIndex === 0} onClick={() => setStepIndex(index => Math.max(0, index - 1))}>
-                Anterior
-              </Button>
-              {finalStep ? (
-                <Button onClick={finishUpdate}>Começar</Button>
-              ) : (
-                <Button onClick={() => setStepIndex(index => Math.min(slides.length - 1, index + 1))}>Próximo</Button>
+            {minor && (
+              <div className="space-y-4 px-5 pb-6 pt-2 sm:px-8 sm:pt-4">
+                <h2 className="text-headline text-label">{MINOR_CHANGES_TITLE}</h2>
+                {minor.map(release => (
+                  <section key={release.version}>
+                    {minor.length > 1 && <h3 className="mb-1 text-footnote text-label-2">{release.version}</h3>}
+                    <ul className="list-disc space-y-1.5 pl-5 text-subhead text-label-2">
+                      {release.changes.map(change => <li key={change}>{change}</li>)}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
+            {step && <div className={cn('flex flex-col px-5 pb-6 sm:px-8', step.image ? 'justify-center pt-4 lg:py-10' : 'min-h-[24rem] pt-2 sm:pt-4')}>
+              <span className="text-footnote font-medium text-accent-text">{step.eyebrow}</span>
+              <h2 className="font-display mt-1.5 text-balance text-title1 text-label">{step.title}</h2>
+              <p className="mt-3 text-body text-label-2">{step.body}</p>
+              {step.highlights && (
+                <ul className="mt-4 space-y-2">
+                  {step.highlights.map(highlight => (
+                    <li key={highlight} className="flex items-start gap-2.5 text-subhead text-label">
+                      <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-text" />
+                      <span>{highlight}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
-          </footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+            </div>}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      <footer className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 hairline-t sm:px-6">
+        <div className="mb-3 flex justify-center gap-1.5" role="group" aria-label={`Passo ${stepIndex + 1} de ${slides.length}`}>
+          {slides.map((slide, index) => (
+            <button
+              key={`${pageIndex}-${index}`}
+              type="button"
+              onClick={() => setStepIndex(index)}
+              aria-label={`Ir para o passo ${index + 1}: ${slide.version}, ${slide.label}`}
+              aria-current={index === stepIndex ? 'step' : undefined}
+              className={cn('hit h-2 rounded-full transition-[width,background-color] duration-200', index === stepIndex ? 'w-5 bg-accent' : 'w-2 bg-fill')}
+            />
+          ))}
+        </div>
+        {more && (
+          <Button variant="plain" className="mb-2 w-full" onClick={showMore}>
+            {more}
+          </Button>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="gray" disabled={stepIndex === 0} onClick={() => setStepIndex(index => Math.max(0, index - 1))}>
+            Anterior
+          </Button>
+          {finalStep ? (
+            <Button onClick={finishUpdate}>Começar</Button>
+          ) : (
+            <Button onClick={() => setStepIndex(index => Math.min(slides.length - 1, index + 1))}>Próximo</Button>
+          )}
+        </div>
+      </footer>
+    </SheetFrame>
   );
 }
 

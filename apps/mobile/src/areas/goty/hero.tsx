@@ -5,6 +5,7 @@ import { Card } from '@/ui/list';
 import { PersonAvatarStack } from '@/ui/people';
 import { useRatingStarColor } from '@/theme';
 import { NomineeArt } from './art';
+import { GotyNomineesSkeleton } from './skeletons';
 
 export function GotyHero({ event, state, userId, now, onOpenMain }: { event: GotyEventConfig; state?: GotyFullState; userId: string; now: Date; onOpenMain: () => void }) {
   const { main, chosen, winner, caption, guessers } = gotyHeroView(state, userId);
@@ -44,8 +45,10 @@ export function GotyHero({ event, state, userId, now, onOpenMain }: { event: Got
                 {caption}
               </Text>
             </Press>
-          ) : (
+          ) : state ? (
             <View style={{ aspectRatio: 6 / 1.62 }} />
+          ) : (
+            <GotyNomineesSkeleton />
           )}
         </View>
         <View className="mt-4 min-h-8 flex-row items-center gap-2">

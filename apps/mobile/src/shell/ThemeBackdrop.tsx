@@ -6,7 +6,7 @@ import { useColor } from '@/theme';
 import { cssPixels, ThemeSection, useThemeShape } from '@/theme/surfaces';
 import { themePatterns, type ThemePatternImage } from '@/theme/theme-patterns.generated';
 import { Paint } from '@/ui/paint';
-import { sectionOfPath } from './route';
+import { sectionOfPath } from './sections';
 import { GroveScene, HearthScene } from './scenes';
 
 export function SectionScope({ children }: { children: ReactNode }) {

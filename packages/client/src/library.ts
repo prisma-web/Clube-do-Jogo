@@ -3,6 +3,8 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
 import { audienceCode, genreLabels, libraryEntries, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
+import { demoDiary, demoShelves } from './demo-diary';
+import { demoFavoriteEntries } from './favorites';
 import { keys } from './keys';
 import { account, reader, useClientSession } from './session';
 
@@ -15,7 +17,7 @@ export function useShelves(enabled = true) {
   return useQuery<ShelfEntry[], Error>({
     queryKey: keys.shelves(session),
     enabled: enabled && session.ready && (!!session.userId || session.isDemo),
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchShelves(account(session), session.userId!)),
+    queryFn: () => (session.isDemo ? Promise.resolve(demoShelves()) : fetchShelves(account(session), session.userId!)),
   });
 }
 
@@ -24,7 +26,7 @@ export function useFavoriteGames(enabled = true) {
   return useQuery<FavoriteEntry[], Error>({
     queryKey: keys.favorites(session),
     enabled: enabled && session.ready && (!!session.userId || session.isDemo),
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchFavorites(account(session), session.userId!)),
+    queryFn: () => (session.isDemo ? Promise.resolve(demoFavoriteEntries()) : fetchFavorites(account(session), session.userId!)),
   });
 }
 
@@ -90,7 +92,7 @@ export function useDiaryLogs(userId: string | null) {
     queryKey: keys.logs(session, userId ?? ''),
     enabled: session.ready && !!userId,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => (session.isDemo ? Promise.resolve({ entries: [], hasMore: false }) : fetchDiaryPage(account(session), userId!, { offset: pageParam, limit: DIARY_PAGE_SIZE })),
+    queryFn: ({ pageParam }) => (session.isDemo ? Promise.resolve(userId === session.userId ? demoDiary() : { entries: [], hasMore: false }) : fetchDiaryPage(account(session), userId!, { offset: pageParam, limit: DIARY_PAGE_SIZE })),
     getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((sum, page) => sum + page.entries.length, 0) : undefined),
     select: (data) => {
       const seen = new Set<string>();

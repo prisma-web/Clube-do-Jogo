@@ -1,4 +1,4 @@
-import type { ClubComment, Game, GameProgress, Profile, ProgressStatus, RankingFormula, RankingItem } from './types';
+import type { ClubComment, ClubCycle, Game, GameProgress, Profile, ProgressStatus, RankingFormula, RankingItem } from './types';
 import { choiceParticipants, compareRankingItems, countChoices, legacyPlaytimePoints, rankingScore } from './ranking';
 import { monthKey, shiftMonth } from './dates';
 
@@ -96,10 +96,10 @@ export function demoRanking(formula: RankingFormula = 'preference'): RankingItem
     const voters = index % 2 === 0 ? demoProfiles.slice(0, voterCount) : demoProfiles.slice(1, voterCount + 1);
     const wouldNotPlay = index % 3 === 1 ? demoProfiles.slice(-Math.min(2, 1 + index % 2)) : [];
     const wouldPlay = voters.filter(person => !wouldNotPlay.some(other => other.id === person.id));
-    const neutral = index % 4 === 2 && wouldPlay.length > 1 ? wouldPlay.slice(-1) : [];
+    const neutral = index % 4 === 2 ? demoProfiles.slice(-1).filter(person => !voters.some(other => other.id === person.id) && !wouldNotPlay.some(other => other.id === person.id)) : [];
     const completedBy = demoProfiles.slice(index % 3, index % 3 + (index % 2));
     const choiceProfiles = {
-      would_play: wouldPlay.filter(person => !neutral.includes(person)),
+      would_play: wouldPlay,
       neutral,
       would_not_play: wouldNotPlay.map((person, reasonIndex) => ({ ...person, reason: reasonIndex % 2 ? 'cannot_run' as const : 'other' as const, reasonText: reasonIndex % 2 ? null : 'Não é o tipo de jogo que estou querendo jogar neste mês.' })),
     };
@@ -313,6 +313,22 @@ export function demoClosedCycles(currentMonth = monthKey()): DemoClosedCycle[] {
       comments: template.comments.map((comment, index) => demoClosedComment(template.gameId, month, `demo-closed-${month}-${index + 1}`, null, comment)),
     };
   });
+}
+
+export function demoClubCycles(currentMonth = demoMonths[0]): ClubCycle[] {
+  const gameOf = (gameId: string) => ({ ...(demoGames.find(game => game.id === gameId) ?? demoGames[0]) });
+  const active: ClubCycle = { month: currentMonth, game_id: demoGames[0].id, status: 'active', game: gameOf(demoGames[0].id) };
+  return [
+    active,
+    ...demoClosedCycles(currentMonth).map(past => ({
+      month: past.month,
+      game_id: past.gameId,
+      status: 'closed' as const,
+      started_at: past.startedAt,
+      closed_at: past.closedAt,
+      game: gameOf(past.gameId),
+    })),
+  ];
 }
 
 export function demoClosedCycle(month: string, gameId: string, currentMonth = monthKey()): DemoClosedCycle | null {

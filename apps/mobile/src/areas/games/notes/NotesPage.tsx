@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
-import { useGame, useGameRegistros } from '@clube-do-jogo/client';
+import { useCyclePeriods, useGame, useGameRegistros } from '@clube-do-jogo/client';
 import {
   buildTimeline,
   formatLocalClock,
@@ -53,7 +53,6 @@ import {
   useNotes,
   useNotesPendingQueue,
 } from './notes-sync';
-import { useCyclePeriods } from './use-cycle-periods';
 
 const NEAR_END = 140;
 const HIGHLIGHT_MS = 1600;
@@ -264,7 +263,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
   const { userId, isDemo, queryClient } = context;
   const game = useGame(gameId).data;
   const registros = useGameRegistros(gameId).data?.registros;
-  const periods = useCyclePeriods(gameId);
+  const periods = useCyclePeriods(gameId, context.clubs);
   const notesQuery = useNotes(gameId);
   const offline = useNotesOfflineCache(gameId, null, notesQuery);
   const deleteNote = useDeleteNote();

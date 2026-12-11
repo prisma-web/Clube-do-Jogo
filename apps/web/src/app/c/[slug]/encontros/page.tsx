@@ -97,6 +97,7 @@ export default function MeetingsPage() {
       <div className="min-h-[50svh]">
         <QueryState
           query={meetings}
+          isEmpty={(items) => items.length === 0}
           skeleton={<MeetingsSkeleton />}
           errorTitle="Não foi possível carregar os encontros"
           empty={
@@ -162,7 +163,7 @@ export default function MeetingsPage() {
         manager={isAdmin}
         gameTitle={activeCycle?.game?.title}
         onCreated={(meeting) => {
-          void meetings.refresh();
+          void meetings.refetch();
           toast.show({ message: meetingCreatedMessage(meeting.status) });
           router.push(`${base}/encontros/${meeting.id}`);
         }}

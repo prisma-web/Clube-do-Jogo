@@ -17,7 +17,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { Segmented } from '@/ui/controls';
 import { PageTabs } from '@/ui/page-tabs';
-import { ListSkeleton, QueryState, Skeleton } from '@/ui/feedback';
+import { QueryState } from '@/ui/feedback';
 import { Screen } from '@/ui/screen';
 import { usePrefetchCategories } from './art';
 import { GotyBolao } from './bolao';
@@ -25,6 +25,7 @@ import { GuessSheet, InspectSheet } from './bolao-sheets';
 import { GotyHero } from './hero';
 import { GameSheet, GotyPersonal, MemberSheet } from './personal';
 import { PickerSheet } from './picker-sheet';
+import { GotyPageSkeleton, GotySectionsSkeleton } from './skeletons';
 import { useNow } from './use-now';
 
 export type GotyTab = 'bolao' | 'seu-goty';
@@ -41,9 +42,10 @@ const PERSON_DIALOGS = new Set(['palpites', 'goty-membro']);
 
 export function GotyPage({ params }: { params: GotyLinkParams }) {
   const edition = useGotyEdition();
+  const personal = params.aba === 'seu-goty' || params.tab === 'seu-goty';
   return (
     <Screen back="/inicio">
-      <QueryState query={edition} skeleton={<Skeleton className="h-[27rem] w-full rounded-card" />} errorTitle={gotyCopy.openError}>
+      <QueryState query={edition} skeleton={<GotyPageSkeleton personal={personal} />} errorTitle={gotyCopy.openError}>
         {(event) => <GotyEdition event={event} params={params} />}
       </QueryState>
     </Screen>
@@ -107,7 +109,7 @@ function GotyEdition({ event, params }: { event: GotyEventConfig; params: GotyLi
   return (
     <View className="gap-5">
       <GotyHero event={state?.event ?? event} state={view} userId={userId} now={now} onOpenMain={() => openCategory(GOTY_MAIN_CATEGORY)} />
-      <QueryState query={{ data: view, error: query.error, refetch: query.refetch }} skeleton={<ListSkeleton rows={6} />} errorTitle={gotyCopy.loadError}>
+      <QueryState query={{ data: view, error: query.error, refetch: query.refetch }} skeleton={<GotySectionsSkeleton personal={tab === 'seu-goty'} />} errorTitle={gotyCopy.loadError}>
         {(shown) => (
           <>
             <PageTabs<GotyTab>
