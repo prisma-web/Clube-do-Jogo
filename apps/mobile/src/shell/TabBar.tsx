@@ -46,14 +46,24 @@ export function TabBar() {
   const barFill = token('tabbar-fill');
   const label = { ink: token('tab-active-ink'), font: fontFamily(token('tabbar-label-font')), size: cssPixels(token('tabbar-label-size')), weight: token('tabbar-label-weight') };
   const [width, setWidth] = useState(0);
-  const active = sectionOfPath(path);
+  const [leaving, setLeaving] = useState<{ key: AppSection; href: string; from: string } | null>(null);
+  if (leaving && leaving.from !== path) setLeaving(null);
+  const active = leaving && leaving.from === path ? leaving.key : sectionOfPath(path);
   const index = Math.max(0, TABS.findIndex((t) => t.key === active));
   const seg = width ? (width - 8 - 2 * (border?.width ?? 0)) / 4 : 0;
   const x = useSharedValue(index * seg);
   useEffect(() => {
     x.set(withSpring(index * seg, spring.snappy));
   }, [index, seg, x]);
+  useEffect(() => {
+    if (leaving) go(leaving.href);
+  }, [leaving]);
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const leave = (key: AppSection, href: string) => {
+    const at = TABS.findIndex((t) => t.key === key);
+    if (seg) x.set(withSpring(at * seg, spring.snappy));
+    setLeaving({ key, href, from: path });
+  };
   const badges = useNotificationBadges();
   const menus = tabMenus({ clubs, current: club, unread: badges.total, onLog: openRegistroPick });
   const hrefs: Record<AppSection, string> = {
@@ -83,7 +93,7 @@ export function TabBar() {
           </Animated.View>
         ) : null}
         {TABS.map((tab) => (
-          <Tab key={tab.key} tab={tab} on={tab.key === active} href={hrefs[tab.key]} menu={menus[tab.key]} here={path} look={label} />
+          <Tab key={tab.key} tab={tab} on={tab.key === active} href={hrefs[tab.key]} menu={menus[tab.key]} here={path} look={label} onLeave={leave} />
         ))}
       </View>
     </View>
@@ -97,7 +107,7 @@ interface TabLook {
   weight?: string;
 }
 
-function Tab({ tab, on, href, menu, here, look }: { tab: (typeof TABS)[number]; on: boolean; href: string; menu: () => QuickMenu | null; here: string; look: TabLook }) {
+function Tab({ tab, on, href, menu, here, look, onLeave }: { tab: (typeof TABS)[number]; on: boolean; href: string; menu: () => QuickMenu | null; here: string; look: TabLook; onLeave: (key: AppSection, href: string) => void }) {
   const ink = on ? (look.ink ?? 'accent-text') : 'label-2';
   const color = useColor(ink.startsWith('#') ? 'label' : ink);
   const text = { color: ink.startsWith('#') ? ink : color, ...(look.font ? { fontFamily: look.font } : null), ...(look.size ? { fontSize: look.size } : null), ...(look.weight === '600' ? { fontWeight: '600' as const } : null) };
@@ -113,7 +123,7 @@ function Tab({ tab, on, href, menu, here, look }: { tab: (typeof TABS)[number]; 
           label={tab.label}
           onPress={() => {
             frameMeasure();
-            if (here.split('?')[0] !== href.split('?')[0]) go(href);
+            if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
           }}
           className="h-full items-center justify-center gap-px"
         >

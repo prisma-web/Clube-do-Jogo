@@ -19,12 +19,15 @@ test('the pager slides only to a neighbouring main tab, never under a page that 
   assert.equal(slidesBetween('/clube', '/jogos/123'), false);
 });
 
-test('only the tabs next to the one on screen are prepared, right first', () => {
+test('the tabs are prepared one at a time, nearest first and right before left, until all are mounted', () => {
   assert.equal(nextTabToWarm('inicio', new Set(['inicio'])), 'clube');
-  assert.equal(nextTabToWarm('inicio', new Set(['inicio', 'clube'])), null);
+  assert.equal(nextTabToWarm('inicio', new Set(['inicio', 'clube'])), 'jogos', 'Buscar is ready before a tap from Início');
+  assert.equal(nextTabToWarm('inicio', new Set(['inicio', 'clube', 'jogos'])), 'biblioteca');
   assert.equal(nextTabToWarm('clube', new Set(['clube'])), 'jogos');
   assert.equal(nextTabToWarm('clube', new Set(['clube', 'jogos'])), 'inicio');
+  assert.equal(nextTabToWarm('clube', new Set(['clube', 'jogos', 'inicio'])), 'biblioteca');
   assert.equal(nextTabToWarm('biblioteca', new Set(['biblioteca'])), 'jogos');
+  assert.equal(nextTabToWarm('biblioteca', new Set(['biblioteca', 'jogos'])), 'clube');
   assert.equal(nextTabToWarm('jogos', new Set(TAB_ROUTES)), null);
 });
 

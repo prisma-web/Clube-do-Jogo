@@ -47,7 +47,7 @@ function tabPage({ route, children }: { route: { name: string }; children: React
   return <TabPage name={route.name}>{children}</TabPage>;
 }
 
-function useWarmNeighbours(path: string) {
+function useWarmTabs(path: string) {
   const ready = useSyncExternalStore(subscribe, readMounted);
   const current = tabOfPath(path);
   useEffect(() => {
@@ -78,7 +78,7 @@ function useSlide(path: string): boolean {
 export function TabPages() {
   const path = usePathname();
   const slide = useSlide(path);
-  useWarmNeighbours(path);
+  useWarmTabs(path);
   return (
     <TopTabs
       screenLayout={tabPage}
