@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TabRouter } from 'expo-router/build/react-navigation/routers/index.js';
-import { isTabRoute, onTabRetap, retapTab, tabOfPath, TAB_BACK_BEHAVIOR, TAB_HREFS, TAB_ROUTES } from '../../apps/mobile/src/shell/main-tabs';
+import { createTabReturns, isTabRoute, onTabRetap, retapTab, tabOfPath, TAB_BACK_BEHAVIOR, TAB_HREFS, TAB_ROUTES } from '../../apps/mobile/src/shell/main-tabs';
 
 test('every main tab has its own path and is found again from it', () => {
   for (const tab of TAB_ROUTES) assert.equal(tabOfPath(TAB_HREFS[tab]), tab);
@@ -47,4 +47,18 @@ test('tapping the tab already on screen reaches only that tab’s screens, until
   assert.deepEqual(calls, ['clube']);
   offHome();
   assert.equal(retapTab('inicio'), false);
+});
+
+test('a main tab is reopened where it was left, inner tab and filters included', () => {
+  const returns = createTabReturns();
+  assert.equal(returns.href('clube'), '/clube');
+  returns.visit('/clube', { aba: 'votacao' });
+  returns.visit('/jogos', { em: 'tudo', q: 'zelda breath' });
+  returns.visit('/jogos/123', { aba: 'notas' });
+  assert.equal(returns.href('clube'), '/clube?aba=votacao');
+  assert.equal(returns.href('jogos'), '/jogos?em=tudo&q=zelda%20breath', 'a page pushed over the tab does not replace it');
+  returns.visit('/clube', { aba: undefined });
+  assert.equal(returns.href('clube'), '/clube', 'back on the first inner tab, the bare path');
+  returns.clear();
+  assert.equal(returns.href('jogos'), '/jogos');
 });

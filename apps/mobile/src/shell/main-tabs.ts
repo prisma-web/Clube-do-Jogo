@@ -34,3 +34,26 @@ export function retapTab(tab: TabRoute): boolean {
   for (const handler of handlers) handler();
   return true;
 }
+
+type RouteParams = Readonly<Record<string, string | string[] | undefined>>;
+
+function queryOf(params: RouteParams): string {
+  return Object.entries(params)
+    .flatMap(([key, value]) => (Array.isArray(value) ? value : [value]).filter((item): item is string => !!item).map((item) => `${encodeURIComponent(key)}=${encodeURIComponent(item)}`))
+    .join('&');
+}
+
+export function createTabReturns() {
+  const queries = new Map<TabRoute, string>();
+  return {
+    visit(path: string, params: RouteParams) {
+      const tab = tabOfPath(path);
+      if (tab) queries.set(tab, queryOf(params));
+    },
+    href(tab: TabRoute): string {
+      const query = queries.get(tab);
+      return query ? `${TAB_HREFS[tab]}?${query}` : TAB_HREFS[tab];
+    },
+    clear: () => queries.clear(),
+  };
+}
