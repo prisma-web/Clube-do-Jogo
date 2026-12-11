@@ -4,22 +4,23 @@ import { scopeOf } from './session';
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
 
-const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), s.dataClient.clubId ?? 'none'] as const;
+const clubTag = (s: ClubScope) => s.dataClient.clubId ?? 'none';
+const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), clubTag(s)] as const;
 
 export const keys = {
   diary: (s: Scope) => ['diary', ...scopeOf(s)] as const,
   game: (s: Scope, gameId: string) => ['game', ...scopeOf(s), gameId] as const,
-  discovery: (s: Scope, source: string) => ['discovery', ...scopeOf(s), source] as const,
+  discovery: (s: ClubScope, source: string) => ['discovery', ...scopeOf(s), clubTag(s), source] as const,
   search: (s: Scope, query: string) => ['search', ...scopeOf(s), query] as const,
   catalogPending: (s: Scope, query: string) => ['catalog-pending', ...scopeOf(s), query] as const,
   registros: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'registros', gameId] as const,
   followedRegistros: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'followed-registros', gameId] as const,
   visibility: (s: Scope) => ['diary', ...scopeOf(s), 'visibility'] as const,
   favorite: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'favorite', gameId] as const,
-  catalog: (s: Scope) => ['catalog', ...scopeOf(s)] as const,
+  catalog: (s: ClubScope) => ['catalog', ...scopeOf(s), clubTag(s)] as const,
   noteTimes: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'note-times', gameId] as const,
   cyclePeriods: (s: Scope, gameId: string, clubIds: readonly string[]) => ['notes-cycle-periods', ...scopeOf(s), gameId, [...clubIds].sort().join(',')] as const,
-  noteSnapshots: (s: ClubScope, gameId: string, month: string) => ['note-snapshots', ...scopeOf(s), s.dataClient.clubId ?? 'none', gameId, month] as const,
+  noteSnapshots: (s: ClubScope, gameId: string, month: string) => ['note-snapshots', ...scopeOf(s), clubTag(s), gameId, month] as const,
   gameClubs: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'game-clubs', gameId] as const,
   mugshots: (s: Scope, gameId: string) => ['mugshots', ...scopeOf(s), gameId] as const,
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
@@ -57,6 +58,7 @@ export const keys = {
   follows: (s: Scope) => ['diary', ...scopeOf(s), 'follows'] as const,
   publicProfile: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'public-profile', userId] as const,
   followPeople: (s: Scope) => ['diary', ...scopeOf(s), 'people'] as const,
+  clubData: (s: Scope, clubId: string) => ['club', ...scopeOf(s), clubId] as const,
   clubCycles: (s: Scope, clubId: string) => ['club', ...scopeOf(s), clubId, 'cycles'] as const,
   clubBadges: (s: Scope, clubId: string) => ['club', ...scopeOf(s), clubId, 'badges'] as const,
   preferences: (s: Scope) => ['account', ...scopeOf(s), 'preferences'] as const,

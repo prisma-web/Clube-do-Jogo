@@ -145,9 +145,9 @@ function cloneNote(note: LocalNote): LocalNote {
 async function authenticatedClient(supabase: DataSupabaseClient, userId: string, operation: string) {
   const auth = supabase.auth;
   if (!auth) throw new DataError(operation, 'Configure o Supabase para acessar suas anotações.');
-  const { data, error } = await auth.getUser();
+  const { data, error } = await auth.getSession();
   if (error) throw error;
-  if (!data.user || data.user.id !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
+  if (!data.session || data.session.user.id !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
   return supabase;
 }
 

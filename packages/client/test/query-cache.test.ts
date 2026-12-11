@@ -14,6 +14,7 @@ import {
   persistQueries,
   persistsQuery,
   QUERY_TIMES,
+  selectPersisted,
   type CacheStorage,
 } from '../src/query-cache';
 import type { ClientSession } from '../src/session';
@@ -254,7 +255,7 @@ test('clearing the memory cache stops persisting first, so the stored copy survi
   assert.match(storage.items.get(persistedCacheKey('user-1')) ?? '', /g1/);
 });
 
-test('a club switch restores the member cache under the new epoch as stale', async (t) => {
+test('a new session epoch restores the member cache as stale', async (t) => {
   fakeTimers(t);
   const storage = memory();
   const { queryClient, keeper } = keeperFor(storage);
@@ -283,4 +284,69 @@ test('another member signing in removes the previous member copy; demo removes n
   assert.ok(storage.items.has(persistedCacheKey('user-1')));
   await keeper.start(session(3, 'user-2')).restored;
   assert.equal(storage.items.has(persistedCacheKey('user-1')), false);
+});
+
+test('club chat pages stay in memory only, the rest of the club is kept on disk', () => {
+  const s = session(1);
+  const client = new QueryClient();
+  client.setQueryData(keys.thread(s, 'cycle', 't1'), { messages: [{ id: 'm' }] });
+  client.setQueryData(keys.ranking(s, '2026-12', false), [{ id: 'g' }]);
+  const persisted = client.getQueryCache().getAll().filter((query) => persistsQuery(query, s)).map((query) => query.queryKey[4]);
+  assert.deepEqual(persisted, ['ranking']);
+});
+
+test('the stored copy keeps within its budget, newest data first, skipping what no longer fits', (t) => {
+  mock.timers.enable({ apis: ['Date'], now: 1_000 });
+  t.after(() => mock.timers.reset());
+  const s = session(1);
+  const client = new QueryClient();
+  const list = (size: number) => Array.from({ length: size - 1 }, (_, i) => i);
+  client.setQueryData(keys.game(s, 'old'), list(40));
+  mock.timers.tick(1);
+  client.setQueryData(keys.game(s, 'big'), list(80));
+  mock.timers.tick(1);
+  client.setQueryData(keys.game(s, 'new'), list(30));
+  const hashes = (ids: string[]) => new Set(ids.map((id) => client.getQueryCache().find({ queryKey: keys.game(s, id), exact: true })?.queryHash));
+  assert.deepEqual(selectPersisted(client.getQueryCache().getAll(), s, 100), hashes(['new', 'old']));
+  assert.deepEqual(selectPersisted(client.getQueryCache().getAll(), s, 120), hashes(['new', 'big']));
+  assert.deepEqual(selectPersisted(client.getQueryCache().getAll(), session(1, 'user-2'), 1_000), new Set());
+});
+
+test('a scheduled write waits for an idle moment; leaving the app writes at once', async (t) => {
+  fakeTimers(t);
+  const storage = memory();
+  const s = session(1);
+  const client = new QueryClient();
+  const idle: (() => void)[] = [];
+  let cancelled = 0;
+  const running = persistQueries({
+    queryClient: client,
+    storage,
+    scope: s,
+    buster: 'b',
+    idle: (run) => {
+      idle.push(run);
+      return () => void (cancelled += 1);
+    },
+  });
+  await running.restored;
+  client.setQueryData(keys.game(s, 'g1'), { id: 'g1' });
+  await saved();
+  assert.equal(idle.length, 1);
+  assert.equal(storage.items.size, 0, 'nothing written before the idle moment');
+  client.setQueryData(keys.game(s, 'g2'), { id: 'g2' });
+  await saved();
+  assert.equal(idle.length, 1, 'one idle write is waiting already');
+  idle[0]();
+  await settle();
+  assert.match(storage.items.get(persistedCacheKey('user-1')) ?? '', /g2/);
+
+  client.setQueryData(keys.game(s, 'g3'), { id: 'g3' });
+  await saved();
+  assert.equal(idle.length, 2);
+  running.flush();
+  await settle();
+  assert.equal(cancelled, 1, 'the flush replaces the idle write');
+  assert.match(storage.items.get(persistedCacheKey('user-1')) ?? '', /g3/);
+  running.stop();
 });

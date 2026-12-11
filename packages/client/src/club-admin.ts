@@ -142,7 +142,6 @@ export function useMeetings(clubId: string | null | undefined, options: { staleT
     queryKey: key,
     enabled: memberOrDemo(session) && !!clubId,
     queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
-    staleTime: 0,
     ...staleTimeOf(options),
   });
   const apply = (meetingId: string, status: RsvpStatus | null) =>

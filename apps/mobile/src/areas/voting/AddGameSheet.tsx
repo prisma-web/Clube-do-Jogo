@@ -30,7 +30,7 @@ export function AddGameSheet({ open, onClose, ranking, wouldPlayBlocked, onChoos
   const term = query.trim();
   const searched = term.length > 1;
   const results = searched ? withCustomGames(created.filter((game) => matchesSearch(game, term)), search.data ?? []) : [];
-  const waiting = searched && search.isFetching;
+  const waiting = search.waiting;
   const canAddCustom = searched && !search.error && !waiting && !isDemo && !!club;
   return (
     <>

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { useGotySearch } from '@clube-do-jogo/client';
+import { useDebouncedValue, useGotySearch } from '@clube-do-jogo/client';
 import { gameHref, gotyCopy, gotyGamePageId, openGameLabel, type GotyPersonalCategory, type GotyPersonalPick, type GotySearchGameResult } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Text } from '@/ui/base';
@@ -13,15 +13,6 @@ import { ListRow, ListSection } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
 
-function useDebounced(value: string, ms: number) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [ms, value]);
-  return settled;
-}
-
 export function PickerSheet({ category, current, currentCover, onClose, onPick, onClear }: { category: GotyPersonalCategory | null; current: GotyPersonalPick | null; currentCover: string | null; onClose: () => void; onPick: (game: GotySearchGameResult) => Promise<boolean>; onClear: () => void }) {
   const [query, setQuery] = useState('');
   const [allYears, setAllYears] = useState(false);
@@ -30,7 +21,7 @@ export function PickerSheet({ category, current, currentCover, onClose, onPick, 
   if (category && category !== shown) setShown(category);
   const sheetCategory = category ?? shown;
   const open = Boolean(category);
-  const debounced = useDebounced(query.trim(), 260);
+  const debounced = useDebouncedValue(query.trim(), 260);
   const results = useGotySearch({ query: debounced, includeAllYears: allYears, enabled: open });
   const loading = results.isFetching && !results.data;
   const items = results.data ?? [];
