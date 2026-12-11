@@ -8,6 +8,7 @@ import { isClubManager, type ClubMembership } from '@clube-do-jogo/data';
 import { CLUB_TABS, clubTabLabels, isClubTab, QUICK_VOTING_PARAM, QUICK_VOTING_START, type ClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { ClubScope } from '@/boot/club-scope';
+import { isSwitchingClub } from '@/state/club-session';
 import { go, goBack } from '@/lib/nav';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
@@ -43,10 +44,12 @@ export function ClubPage({ slug, back }: { slug?: string; back?: boolean }) {
 }
 
 function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
-  const { club, ready, error } = useApp();
+  const app = useApp();
+  const { club, ready, error } = app;
   const { top } = useSafeAreaInsets();
   const missing = !club || (!!slug && club.slug !== slug);
-  if (!ready || (error && missing)) {
+  const switching = isSwitchingClub(app, slug);
+  if (!ready || switching || (error && missing)) {
     return (
       <TabScreen
         label="Seções do clube"
@@ -54,7 +57,7 @@ function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
         onChange={() => undefined}
         heading={<Skeleton className="h-7 w-1/2" />}
         tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], content: null }))}
-        loading={error ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
+        loading={error && !switching ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
       />
     );
   }

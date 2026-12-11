@@ -53,6 +53,7 @@ interface SessionState {
   clubs: ClubMembership[];
   clubId: string | null;
   clubRole: ClubRole | null;
+  switchingClubId: string | null;
 }
 
 export interface AppContextValue extends SessionState {
@@ -102,6 +103,7 @@ function initialState(): SessionState {
     clubs: [],
     clubId: null,
     clubRole: null,
+    switchingClubId: null,
   };
 }
 
@@ -251,6 +253,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         if (!mounted || generation !== generationRef.current) return;
         setState({
           ready: true,
+          switchingClubId: null,
           userId: session.user.id,
           mfaChallenge: null,
           isDemo: false,
@@ -320,12 +323,19 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     if (!current.clubs.some(club => club.id === clubId)) throw new Error('Você não participa deste clube.');
     const userId = current.userId;
     const generation = ++generationRef.current;
-    const loaded = await loadClubSession(userId, clubId);
-    if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return;
+    setState(previous => ({ ...previous, switchingClubId: clubId }));
+    const settle = () => {
+      if (generation === generationRef.current) setState(previous => ({ ...previous, switchingClubId: null }));
+    };
+    const loaded = await loadClubSession(userId, clubId).catch((reason: unknown) => {
+      settle();
+      throw reason;
+    });
+    if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return settle();
     if (loaded.clubId) await nativeStorage.setItem(activeClubStorageKey(userId), loaded.clubId).catch(() => undefined);
-    if (generation !== generationRef.current || stateRef.current.userId !== userId) return;
+    if (generation !== generationRef.current || stateRef.current.userId !== userId) return settle();
     bumpSessionEpoch();
-    setState(previous => ({ ...previous, ready: true, error: null, ...loaded }));
+    setState(previous => ({ ...previous, ready: true, error: null, ...loaded, switchingClubId: null }));
   }, [bumpSessionEpoch, loadClubSession]);
 
   const resetSessionBoundary = useCallback(() => {
@@ -401,6 +411,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const selectedMonth = cycleState.activeMonth || cycleState.months[0] || monthKey();
     setState({
       ready: true,
+      switchingClubId: null,
       userId: 'demo-user',
       mfaChallenge: null,
       profile,

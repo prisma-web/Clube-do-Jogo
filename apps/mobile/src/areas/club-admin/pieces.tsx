@@ -80,9 +80,9 @@ export function useOpenNewClub() {
       void Promise.resolve(to()).catch(() => go(clubHomeHref(pending)));
     };
     if (arrived) {
-      open(async () => {
-        await selectClub(arrived.id);
+      open(() => {
         go('/clube');
+        return selectClub(arrived.id);
       });
       return;
     }

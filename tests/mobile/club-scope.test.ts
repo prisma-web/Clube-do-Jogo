@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { DEMO_CLUB, type ClubMembership } from '@clube-do-jogo/data';
 import { CLUB_OPEN_FAILED } from '@clube-do-jogo/domain';
-import { clubScopeTarget, demoClubSelection, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile/src/state/club-session';
+import { clubScopeTarget, demoClubSelection, isSwitchingClub, scopedClubSession, type ClubScopeLoad } from '../../apps/mobile/src/state/club-session';
 
 const membership = (id: string, slug: string, role: ClubMembership['role'] = 'member'): ClubMembership => ({ id, name: `Clube ${slug}`, slug, role, joinedAt: '2026-01-01' });
 const alpha = membership('club-a', 'alfa', 'owner');
@@ -83,4 +83,19 @@ test('the demo session belongs to the demo club, so its page opens on the app se
   const demo = demoClubSelection();
   assert.deepEqual(clubScopeTarget(demo, DEMO_CLUB.slug), { kind: 'root' });
   assert.deepEqual(demo.clubs.find((club) => club.id === demo.clubId), DEMO_CLUB);
+});
+
+test('changing club opens the club tab at the tap and shows its skeleton until the new club loads', () => {
+  assert.equal(isSwitchingClub({ switchingClubId: beta.id, club: alpha }), true);
+  assert.equal(isSwitchingClub({ switchingClubId: beta.id, club: beta }), false);
+  assert.equal(isSwitchingClub({ switchingClubId: null, club: alpha }), false);
+  assert.equal(isSwitchingClub({ switchingClubId: beta.id, club: alpha }, 'alfa'), false);
+  const src = join(import.meta.dirname, '../../apps/mobile/src');
+  for (const path of ['areas/club-admin/ClubsPage.tsx', 'areas/club-admin/pieces.tsx', 'areas/club/ClubSwitcher.tsx']) {
+    const code = readFileSync(join(src, path), 'utf8');
+    assert.doesNotMatch(code, /await selectClub\(|selectClub\([^)]*\)\.then\(/, path);
+    const lines = code.split('\n');
+    const call = lines.findIndex((line) => line.includes('selectClub('));
+    assert.match(lines[call - 1], /\bgo\(/, path);
+  }
 });
