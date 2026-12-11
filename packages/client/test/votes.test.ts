@@ -27,7 +27,7 @@ const leader = ranked(1, 2);
 const runnerUp = ranked(2, 1);
 const mine = applyMyVote(ranked(3, 0), me, 'would_play', 'preference');
 
-function setup({ reply = { status: 201 }, club = clubId as string | null }: { reply?: Reply; club?: string | null } = {}) {
+function setup({ reply = { status: 201 }, club = clubId as string | null, isDemo = false }: { reply?: Reply; club?: string | null; isDemo?: boolean } = {}) {
   const writes: { method: string; table: string }[] = [];
   const network: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -51,7 +51,7 @@ function setup({ reply = { status: 201 }, club = clubId as string | null }: { re
   const session: ClientSession = {
     ready: true,
     userId,
-    isDemo: false,
+    isDemo,
     sessionEpoch: 1,
     dataClient: createDataClient({ supabase, api, clubId: club }),
     supabase: () => supabase,
@@ -66,7 +66,7 @@ function setup({ reply = { status: 201 }, club = clubId as string | null }: { re
   const actions = voteActions(session, queryClient, { month, hidden: false, me });
   const cached = () => queryClient.getQueryData<RankingItem[]>(key);
   const ledger = () => voteLedger.get(voteBallot(club, userId, voteMonth));
-  return { actions, writes, pushes, shown, ranking, cached, ledger };
+  return { actions, writes, pushes, shown, ranking, cached, ledger, session };
 }
 
 async function until(done: () => boolean) {
@@ -134,4 +134,15 @@ test('undoing a removed vote writes it back without sending any push', async () 
   assert.deepEqual(writes[1], { method: 'POST', table: 'votes' });
   await until(() => cached()?.find((item) => item.game.id === mine.game.id)?.myChoice === 'would_play');
   assert.deepEqual(pushes.map((push) => push.path), ['/api/push/ranking-leader']);
+});
+
+test('a quick vote in the demo shows in the ranking at once, survives a refetch and reaches no server', async () => {
+  const { actions, writes, pushes, cached, session } = setup({ isDemo: true });
+  const result = await actions.quickVote(runnerUp, 'neutral');
+  assert.deepEqual(result, { saved: true, limitReached: false, error: null });
+  assert.equal(cached()?.find((row) => row.game.id === runnerUp.game.id)?.myChoice, 'neutral');
+  const reread = await session.dataClient.readRanking({ userId, isDemo: true, month, historical: false });
+  assert.equal(reread.find((row) => row.game.id === runnerUp.game.id)?.myChoice, 'neutral', 'a refetch keeps the vote');
+  assert.deepEqual(writes, []);
+  assert.deepEqual(pushes, []);
 });
