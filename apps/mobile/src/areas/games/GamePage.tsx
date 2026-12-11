@@ -155,7 +155,7 @@ export function GamePage({ id }: { id: string }) {
       <View className="px-4">
         <View className="-mt-16 flex-row items-end gap-4">
           <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="w-[6.5rem] shrink-0 self-start" style={{ elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
-            <Poster src={game.image_url} title={game.title} ratio={2 / 3} priority />
+            <Poster src={game.image_url} title={game.title} ratio={2 / 3} hero />
           </Press>
           <View className="min-w-0 flex-1 pb-0.5">
             <Text accessibilityRole="header" display className="text-title2">

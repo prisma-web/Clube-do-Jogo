@@ -89,6 +89,14 @@ test('an edition pack cover keeps the main published cover', () => {
   assert.equal(release.rows[0].payload.image_url, `${BASE}/covers/${'c'.repeat(64)}.webp`);
 });
 
+test('the published cover carries the stored aspect so apps know its shape before it loads', () => {
+  const cover = (stored: Record<string, number>) =>
+    buildRelease({ games: [record({ provenance: { cover: stored } })], manifest, mediaBase: BASE }).rows[0].payload.image_url;
+  assert.equal(cover({ width: 1920, height: 1080, storedWidth: 600, storedHeight: 338 }), `${BASE}/covers/${'c'.repeat(64)}.webp?ar=1.775`);
+  assert.equal(cover({ width: 600, height: 900 }), `${BASE}/covers/${'c'.repeat(64)}.webp?ar=0.667`);
+  assert.equal(cover({}), `${BASE}/covers/${'c'.repeat(64)}.webp`);
+});
+
 test('media missing from the publisher manifest refuses the release', () => {
   const release = buildRelease({
     games: [record({ screenshot_urls: [`/api/local-catalog/${HADES}/screenshots/${SHOT_B}`] }), record({ id: DRAFT, qid: 'Q2', image_url: `/api/local-catalog/${DRAFT}/cover`, screenshot_urls: [] })],

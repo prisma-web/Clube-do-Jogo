@@ -14,7 +14,7 @@ export function Avatar({ src, name, crop, size = 40 }: { src?: string | null; na
   return (
     <View className="shrink-0 items-center justify-center overflow-hidden rounded-full bg-fill-2" style={{ width: size, height: size }}>
       {show ? (
-        <Image source={url} accessibilityLabel={name || 'Avatar'} contentFit="cover" contentPosition={avatarContentPosition(crop)} onError={() => setFailed(url)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
+        <Image source={url} recyclingKey={url} cachePolicy="memory-disk" accessibilityLabel={name || 'Avatar'} contentFit="cover" contentPosition={avatarContentPosition(crop)} onError={() => setFailed(url)} style={{ width: size, height: size, transform: avatarNativeTransform(crop, size) }} />
       ) : (
         <Text className="font-semibold text-label-2" style={{ fontSize: Math.max(10, size * 0.32) }}>
           {initials(name)}

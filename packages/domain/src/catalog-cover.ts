@@ -13,6 +13,48 @@ export function coverOrientation(width?: number | null, height?: number | null):
 export const shouldContain = (width: number, height: number) =>
   width > 0 && height > 0 && width / height > 0.82;
 
+export type CoverFit = 'cover' | 'contain';
+export type CoverTier = 'thumb' | 'card' | 'hero';
+
+export const COVER_THUMB_MAX = 120;
+const MIN_ASPECT = 0.2;
+const MAX_ASPECT = 5;
+const CONTAIN_MIN = 0.82;
+const ASPECT_PARAM = /[?&]ar=(\d{1,2}(?:\.\d{1,4})?)(?=[&#]|$)/;
+
+export function coverAspectParam(width?: number | null, height?: number | null): string | null {
+  const w = Number(width), h = Number(height);
+  if (!(w > 0 && h > 0)) return null;
+  const aspect = Math.round((w / h) * 1000) / 1000;
+  return aspect >= MIN_ASPECT && aspect <= MAX_ASPECT ? String(aspect) : null;
+}
+
+export function coverAspect(src: unknown): number | null {
+  if (typeof src !== 'string') return null;
+  const match = ASPECT_PARAM.exec(src);
+  const aspect = match ? Number(match[1]) : NaN;
+  return aspect >= MIN_ASPECT && aspect <= MAX_ASPECT ? aspect : null;
+}
+
+export function withCoverAspect(url: string, aspect: string | null): string {
+  if (!aspect || ASPECT_PARAM.test(url)) return url;
+  const hash = url.indexOf('#');
+  const base = hash < 0 ? url : url.slice(0, hash);
+  const rest = hash < 0 ? '' : url.slice(hash);
+  return `${base}${base.includes('?') ? '&' : '?'}ar=${aspect}${rest}`;
+}
+
+export function coverFit(aspect: number | null | undefined, frame = 3 / 4): CoverFit | null {
+  const value = Number(aspect);
+  if (!(value > 0)) return null;
+  return value > Math.max(CONTAIN_MIN, frame * 1.1) ? 'contain' : 'cover';
+}
+
+export function coverTier(width: number | null | undefined, hero = false): CoverTier {
+  if (hero) return 'hero';
+  return Number(width) > 0 && Number(width) < COVER_THUMB_MAX ? 'thumb' : 'card';
+}
+
 const LOCAL_COVER = /^\/api\/local-catalog\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/cover(?:\?([^#]*))?$/i;
 
 export function localCoverUrl(

@@ -39,7 +39,7 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
   const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
   const avatar = useImageAvatar();
   useEffect(() => {
-    if (images.length) void Image.prefetch([...images], 'memory-disk');
+    if (images.length) void Image.prefetch([...images], 'disk');
   }, [images]);
   if (!images.length) return null;
   const single = images.length === 1;
