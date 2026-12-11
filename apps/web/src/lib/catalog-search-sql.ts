@@ -1,0 +1,65 @@
+import type { CatalogClient } from "@clube/catalog-contracts";
+import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { dayKey } from "@clube-do-jogo/domain/dates";
+import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
+import { normalizeSearch, normalizedRankSql, normalizedSql } from "@clube-do-jogo/domain/search";
+
+export type CatalogSearchOptions = NonNullable<Parameters<CatalogClient["search"]>[1]>;
+
+const RELEASE = releaseSql("p.payload");
+
+function orderFor(sort: CatalogSearchOptions["sort"]) {
+  if (sort === "rated") return "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC";
+  if (sort === "recent") return `${RELEASE.starts} DESC NULLS LAST,i.priority DESC`;
+  if (sort === "anticipated") return `${RELEASE.ends},i.priority DESC`;
+  return "i.priority DESC";
+}
+
+export function catalogSearchSql(query: string, options: CatalogSearchOptions = {}, today = new Date()) {
+  const values: unknown[] = [];
+  const param = (value: unknown, cast: string) => {
+    values.push(value);
+    return `$${values.length}::${cast}`;
+  };
+  const trimmed = query.trim();
+  const normalized = normalizeSearch(query);
+  const end = () => param(periodEnd(dayKey(today)), "text");
+  const filters = [
+    options.genre
+      ? `EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'genres') g WHERE g ILIKE ANY(${param(genrePatterns(options.genre).map((g) => `%${g}%`), "text[]")}))`
+      : "",
+    options.platform
+      ? `EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY(${param(platformCatalog.find((p) => p.name === options.platform)?.aliases || [options.platform], "text[]")}))`
+      : "",
+    options.year ? `(p.payload->>'release_year')::int=${param(options.year, "int")}` : "",
+    options.sort === "anticipated" ? `${RELEASE.ends}>${end()}` : "",
+    options.sort === "recent" && !normalized && !options.year ? `${RELEASE.ends}<=${end()}` : "",
+  ].filter(Boolean);
+
+  const limit = param(Math.floor(Math.min(40, Math.max(1, options.limit || 24))), "int");
+  const offset = param(Math.floor(Math.max(0, options.offset || 0)), "int");
+  const where = filters.map((filter) => ` AND ${filter}`).join("");
+  const order = `${orderFor(options.sort)},p.id LIMIT ${limit} OFFSET ${offset}`;
+  if (!trimmed) {
+    const text = `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
+    WHERE p.listed${where}
+    ORDER BY ${order}`;
+    return { text, values };
+  }
+  const raw = param(trimmed, "text");
+  const like = param(`%${query.replace(/[\\%_]/g, "\\$&")}%`, "text");
+  const rank = normalized
+    ? normalizedRankSql("n.nt", "n.na", "al", param(normalized, "text"), param(normalized.split(" "), "text[]"))
+    : "0";
+  const text = `WITH ext AS MATERIALIZED (SELECT e.game_id FROM external_game_ids e
+      WHERE (e.external_id=${raw} OR e.external_id=substr(${raw},strpos(${raw},':')+1))
+        AND (e.external_id=${raw} OR e.provider||':'||e.external_id=${raw})),
+    n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${normalizedSql("i.title")} AS nt,
+      ARRAY(SELECT ${normalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i),
+    r AS MATERIALIZED (SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
+      n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n)
+    SELECT p.payload FROM published_games p JOIN r i ON i.id=p.id
+    WHERE p.listed AND (i.rank IS NOT NULL OR i.external OR i.raw)${where}
+    ORDER BY CASE WHEN i.external THEN 0 ELSE COALESCE(i.rank,3) END,${order}`;
+  return { text, values };
+}

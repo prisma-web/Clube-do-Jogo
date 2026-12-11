@@ -86,6 +86,12 @@ export function describeServerError(value: unknown): { code: string; message: st
   return null;
 }
 
+const ABSENT_FUNCTION_CODES = new Set(['PGRST202', '42883']);
+
+export function isAbsentFunction(error: { code?: string } | null | undefined): boolean {
+  return Boolean(error?.code && ABSENT_FUNCTION_CODES.has(error.code));
+}
+
 export function dataErrorCode(value: unknown): string | undefined {
   if (value instanceof DataError) return value.code ?? describeServerError(value.cause)?.code;
   return describeServerError(value)?.code;

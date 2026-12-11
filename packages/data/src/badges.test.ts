@@ -7,9 +7,16 @@ type Step = [string, ...unknown[]];
 type Call = { table: string; chain: Step[] };
 type Result = { data?: unknown; error?: unknown };
 
-function recorder(results: Record<string, Result | ((chain: Step[]) => Result)>) {
+const ABSENT: Result = { error: { code: 'PGRST202', message: 'Could not find the function' } };
+
+function recorder(results: Record<string, Result | ((chain: Step[]) => Result)>, rpc: Result = ABSENT) {
   const calls: Call[] = [];
+  const rpcCalls: Array<[string, unknown]> = [];
   const supabase = {
+    rpc: async (name: string, args: unknown) => {
+      rpcCalls.push([name, args]);
+      return { data: rpc.data ?? null, error: rpc.error ?? null };
+    },
     from(table: string) {
       const call: Call = { table, chain: [] };
       calls.push(call);
@@ -32,7 +39,7 @@ function recorder(results: Record<string, Result | ((chain: Step[]) => Result)>)
       return query;
     },
   } as unknown as SupabaseClient;
-  return { client: createDataClient({ supabase, clubId: CLUB }), calls };
+  return { client: createDataClient({ supabase, clubId: CLUB }), calls, rpcCalls };
 }
 
 const CLUB = 'club-1';
@@ -102,7 +109,40 @@ test('demo mode computes badges without touching Supabase', async () => {
   assert.deepEqual(badges['demo-user'].map(badge => badge.kind), ['finish_streak', 'comment_of_month', 'first_finisher']);
 });
 
-test('live badges come from cycles and every page of frozen progress, live progress and reactions', async () => {
+const serverInput = {
+  cycles: [
+    { month: '2026-09', game_id: 'hades', status: 'closed', started_at: '2026-09-01T00:00:00+00:00', closed_at: '2026-09-30T00:00:00+00:00' },
+    { month: '2026-10', game_id: 'celeste', status: 'active', started_at: '2026-10-01T00:00:00+00:00', closed_at: null },
+  ],
+  games: [{ id: 'hades', title: 'Hades', image_url: 'https://img/hades.jpg' }, { id: 'celeste', title: 'Celeste', image_url: null }],
+  progressSnapshots: [
+    { cycle_month: '2026-09', game_id: 'hades', user_id: 'ana', status: 'finished', finished_at: '2026-09-04T00:00:00+00:00' },
+    { cycle_month: '2026-09', game_id: 'hades', user_id: 'bia', status: 'finished', finished_at: '2026-09-02T00:00:00+00:00' },
+  ],
+  liveProgress: [{ game_id: 'celeste', user_id: 'ana', status: 'finished', finished_at: '2026-10-03T00:00:00+00:00' }],
+  comments: [{ id: 'c-bia', user_id: 'bia', game_id: 'hades', club_month: '2026-09', created_at: '2026-09-05T00:00:00+00:00' }],
+  reactions: [
+    { comment_id: 'c-bia', user_id: 'u0', club_month: '2026-09' },
+    { comment_id: 'c-bia', user_id: 'u1', club_month: '2026-09' },
+  ],
+};
+
+test('live badges come from one server call when the database has it', async () => {
+  const { client, calls, rpcCalls } = recorder({}, { data: serverInput });
+  const badges = await client.readClubBadges({ isDemo: false });
+  assert.deepEqual(rpcCalls, [['club_badge_input', { target_club: CLUB }]]);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(badges.bia.map(badge => `${badge.kind}:${badge.game.title}`), ['first_finisher:Hades', 'comment_of_month:Hades']);
+  assert.deepEqual(badges.ana.map(badge => `${badge.kind}:${badge.game.title}`), ['first_finisher:Celeste']);
+});
+
+test('a failing server call is a data error, not a silent fallback', async () => {
+  const { client, calls } = recorder(liveRows, { error: { code: '57014', message: 'canceling statement' } });
+  await assert.rejects(client.readClubBadges({ isDemo: false }), DataError);
+  assert.deepEqual(calls, []);
+});
+
+test('before the server call exists, live badges come from cycles and every page of frozen progress, live progress and reactions', async () => {
   const { client, calls } = recorder(liveRows);
   const badges = await client.readClubBadges({ isDemo: false });
   assert.deepEqual(badges.bia.map(badge => `${badge.kind}:${badge.game.title}`), ['first_finisher:Hades', 'comment_of_month:Hades']);

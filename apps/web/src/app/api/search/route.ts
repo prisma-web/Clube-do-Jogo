@@ -9,9 +9,8 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   const db = await createClient();
-  const claims = await getRequestClaims(db);
   try {
-    const { items } = await readCatalogPage(q, {}, Boolean(claims));
+    const { items } = await readCatalogPage(q, {}, getRequestClaims(db).then(Boolean));
     return Response.json(items, {
       headers: { "Cache-Control": "private, no-store" },
     });
