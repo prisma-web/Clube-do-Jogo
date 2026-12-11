@@ -16,8 +16,8 @@ test('conversation preview shows the replied message quote inside a reply bubble
   const card = page.getByRole('region', { name: 'Conversa' });
   await expect(card).toBeVisible();
 
-  const replyItem = card.locator('li', { hasText: /As manoplas\. O alcance curto/ });
+  const replyItem = card.locator('li', { hasText: /Na segunda fase ele volta com a vida cheia/ });
   await expect(replyItem).toBeVisible();
-  await expect(replyItem).toContainText('Léo Rocha');
-  await expect(replyItem).toContainText(/Qual arma acabou virando a favorita de vocês/);
+  await expect(replyItem).toContainText('Caio Nunes');
+  await expect(replyItem).toContainText(/Cheguei ao chefe final pela primeira vez hoje/);
 });
