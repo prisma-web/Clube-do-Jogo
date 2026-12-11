@@ -66,6 +66,9 @@ export function useFollowActions() {
         if (!session.isDemo) after = (await saveFollow(account(session), id, follow)) ?? closed;
       } catch (error) {
         apply(before);
+        void queryClient.invalidateQueries({ queryKey: graphKey });
+        void queryClient.invalidateQueries({ queryKey: keys.stats(session, id) });
+        void queryClient.invalidateQueries({ queryKey: keys.stats(session, me) });
         session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
         return false;
       }

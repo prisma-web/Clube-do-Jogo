@@ -122,7 +122,7 @@ export function useNotificationActions() {
     if (notification.read_at || session.isDemo) return;
     setRead(new Set([notification.id]), new Date().toISOString());
     writeQuery<UnreadSummary>(queryClient, summaryKey, (summary) => adjustSummary(summary, [{ clubId: notification.club_id, delta: -1 }]));
-    void markNotificationsRead(account(session), [notification.id]).catch(refresh);
+    void markNotificationsRead(account(session), [notification.id]).then(refresh, refresh);
   };
 
   const markAll = async () => {
