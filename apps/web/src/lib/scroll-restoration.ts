@@ -303,5 +303,8 @@ export function revealElement(element: Element | null | undefined, block: Scroll
 
 export function holdPageScroll() {
   const y = window.scrollY;
-  queueMicrotask(() => moveWithinPage(y));
+  const path = renderedPath;
+  queueMicrotask(() => {
+    if (!pending && renderedPath === path && window.location.pathname === path) moveWithinPage(y);
+  });
 }

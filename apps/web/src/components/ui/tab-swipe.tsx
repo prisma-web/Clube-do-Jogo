@@ -25,8 +25,11 @@ const NO_TAB_SWIPE = "data-no-tab-swipe";
 const PAGER = "data-tab-pager";
 const EDGE = 20;
 const VIEWPORT: CSSProperties = { overflow: "clip", touchAction: "pan-y pinch-zoom" };
-const TRACK: CSSProperties = { display: "flex", alignItems: "flex-start" };
-const SLIDE: CSSProperties = { flex: "0 0 100%", minWidth: 0 };
+const TRACK: CSSProperties = { display: "flex", alignItems: "flex-start", position: "relative" };
+const slide = (index: number, current: boolean): CSSProperties =>
+  current
+    ? { flex: "0 0 100%", minWidth: 0, marginLeft: `${index * 100}%` }
+    : { position: "absolute", top: 0, left: `${index * 100}%`, width: "100%" };
 
 export interface TabSwipeOptions<T extends string> {
   tabs: ReadonlyArray<T>;
@@ -150,19 +153,6 @@ function placeTab(group: Group, viewport: HTMLElement, kept: Map<string, number>
   moveWithinPage(target);
 }
 
-function useActiveHeight(viewport: HTMLElement | null, active: HTMLElement | null) {
-  useLayoutEffect(() => {
-    if (!viewport || !active) return;
-    const fit = () => {
-      viewport.style.setProperty("height", `${active.offsetHeight}px`);
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(active);
-    return () => observer.disconnect();
-  }, [viewport, active]);
-}
-
 export function tabIds(id: string, value: string) {
   return { tab: `${id}-tab-${value}`, panel: `${id}-panel` };
 }
@@ -193,7 +183,6 @@ export function TabPanel<T extends string>({
   });
   const [warm, setWarm] = useState(false);
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
-  const [active, setActive] = useState<HTMLDivElement | null>(null);
   const swiped = useRef(false);
   const watchDrag = useCallback((_: EmblaCarouselType, event: TouchEvent | MouseEvent) => {
     const bar = groups.get(live.current.key)?.bar;
@@ -211,7 +200,6 @@ export function TabPanel<T extends string>({
     },
     [emblaRef],
   );
-  useActiveHeight(viewport, active);
 
   useEffect(() => {
     if (!embla) return;
@@ -275,12 +263,11 @@ export function TabPanel<T extends string>({
           return (
             <div
               key={tab}
-              ref={current ? setActive : undefined}
               {...(current
                 ? { id: tabIds(id, value).panel, role: "tabpanel", "aria-labelledby": ids.tab }
                 : { "aria-hidden": true, inert: true })}
               {...rest}
-              style={{ ...style, ...SLIDE }}
+              style={{ ...style, ...slide(i, current) }}
               className={className}
             >
               <SlideActive.Provider value={current}>
