@@ -14,7 +14,7 @@ the web (`apps/web`) and in the Expo app (`apps/mobile`). It follows what worked
    a label, a colour, a radius or a font. If the logic you need sits inside a web component, move it to a package
    first and make both apps call it.
 3. **Native mechanisms, never ports of web imitations.** Much of the web imitates the phone: sheets you drag, pages
-   that stack and slide, Back closing the topmost layer, the keyboard pushing a field into view, swiping between tabs,
+   that stack and slide, Back closing the topmost layer, the keyboard pushing a field into view, swiping between the tabs inside a page,
    remembering scroll, pull to refresh, `navigator.vibrate`. In the app these are the system's job (or a maintained
    native library's). Porting the web's imitation to the app is adapting an adaptation of the app itself; it is what
    makes a native app feel janky.
@@ -80,7 +80,7 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
-| Main tabs | A pager: Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles (see "Navigation and caching") | The owner asked for tabs that slide with the finger like Instagram or YouTube, with the neighbour already drawn during the transition; React Navigation's maintained tab view, no hand-made glue | JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
+| Main tabs | A pager changed only by tapping the bar (`swipeEnabled: false`): Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles (see "Navigation and caching") | The owner does not want a sideways swipe to change the main tabs; a tap still slides to the neighbour with the page already drawn | Swiping between main tabs (tried, the owner disliked it); JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
@@ -129,20 +129,17 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 
 - **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
   Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
-  and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). A swipe drags
-  the real neighbour page; a tap on the bar slides the pager the same way to a neighbouring tab and jumps straight
-  to a tab further away (`setPageWithoutAnimation` through `animationEnabled: false`), so no page in between flashes
-  past, like Instagram. A tap from a pushed page (game, profile) switches without sliding under the page that closes
-  (`slidesBetween` in `src/shell/tab-pager.ts`).
-- **Gesture handoff.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger
-  while it can still move that way; at its first or last page the main pager takes the drag. On Android
-  pager-view 10 resolves this natively (`ComposePagerView.resolveGesture` asks the deepest view under the finger
-  whether it can scroll in that direction). On iOS the inner pager does not bounce (`overdrag` off), so UIKit hands
-  the drag to the outer one at the edge; check it on an iPhone before an iOS release. No pager swipes while a hold
-  menu, popover, alert or sheet is open (`useAnyLayerOpen`): the finger belongs to that layer.
+  and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). Main tabs change
+  by tap, never by swipe (`swipeEnabled: false`): a tap on the bar slides the pager to a neighbouring tab and jumps
+  straight to a tab further away (`setPageWithoutAnimation` through `animationEnabled: false`), so no page in between
+  flashes past, like Instagram. A tap from a pushed page (game, profile) switches without sliding under the page that
+  closes (`slidesBetween` in `src/shell/tab-pager.ts`).
+- **Inner pagers swipe.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger,
+  also at its first or last page. No inner `TabScreen` pager swipes while a hold menu, popover, alert or sheet is
+  open (`useAnyLayerOpen`): the finger belongs to that layer.
 - **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
   Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmNeighbours` prefetches its neighbours
-  not yet mounted (`router.prefetch`), one at a time, so the page the finger pulls in is already drawn. Only
+  not yet mounted (`router.prefetch`), one at a time, so the page a tap slides in is already drawn. Only
   neighbours: mounting every tab at once blocked the JS thread for up to 0.4 s per tab right after sign-in. Visited tabs stay mounted for the session, and so do visited pages of a
   `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
 - **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
@@ -177,7 +174,7 @@ fetching, closed by 600 ms of quiet), `longestBlock`, the cost of one cache writ
 `persistKB`, `persisted`), and in dev builds React commits, render time and render time per main tab (`tabs`).
 Measure with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times
 slower. Tabs out of focus are not frozen: in dev they re-render 3–25 ms while a pushed page opens, and a freeze
-would blank the neighbour during a swipe.
+would blank the neighbour during the slide.
 
 ## Uniwind spike (December 2026)
 

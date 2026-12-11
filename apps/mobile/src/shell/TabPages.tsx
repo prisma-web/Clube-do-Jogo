@@ -3,7 +3,6 @@ import { Dimensions } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import TopTabs from 'expo-router/js-top-tabs';
 import { NavPerfScope } from '@/boot/nav-perf';
-import { useAnyLayerOpen } from '@/ui/presence';
 import { ErrorBoundary } from './PageFrame';
 import { nextTabToWarm, slidesBetween, TAB_BACK_BEHAVIOR, TAB_HREFS, tabOfPath, TAB_ROUTES } from './tab-pager';
 
@@ -75,7 +74,6 @@ function useSlide(path: string): boolean {
 export function TabPages() {
   const path = usePathname();
   const slide = useSlide(path);
-  const holding = useAnyLayerOpen();
   useWarmNeighbours(path);
   return (
     <TopTabs
@@ -83,7 +81,7 @@ export function TabPages() {
       backBehavior={TAB_BACK_BEHAVIOR}
       tabBar={() => null}
       initialLayout={{ width: Dimensions.get('window').width }}
-      screenOptions={{ lazy: true, swipeEnabled: !holding, animationEnabled: slide, sceneStyle: { backgroundColor: 'transparent' } }}
+      screenOptions={{ lazy: true, swipeEnabled: false, animationEnabled: slide, sceneStyle: { backgroundColor: 'transparent' } }}
     >
       {TAB_ROUTES.map((name) => (
         <TopTabs.Screen key={name} name={name} />
