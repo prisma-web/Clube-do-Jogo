@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import { CloudOff, TicketX } from "lucide-react";
+import { useInvitePreview } from "@clube-do-jogo/client";
 import { inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { useApp } from "@/components/app-provider";
 import { useOpenNewClub } from "@/components/club/club-sheets";
@@ -13,11 +14,9 @@ import { Notice } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useDelayedFlag } from "@/hooks/use-delayed-flag";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { errorText } from "@/lib/club-rpc";
-import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
+import { redeemInvite } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
-import { queryKeys } from "@clube-do-jogo/data";
 
 function safeDecode(value: string) {
   try {
@@ -51,14 +50,10 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const [error, setError] = useState("");
 
   const canLookUp = Boolean(input) && sessionKnown && (input!.kind === "token" || signedIn);
-  const query = useStaleQuery<ClubInvitePreview | null>(
-    queryKeys.invitePreview(input?.value, signedIn ? user!.id : null),
-    () => previewInvite(createClient(), input!.value),
-    canLookUp,
-    { staleTime: 0, isEmpty: (preview) => preview === null },
-  );
+  const query = useInvitePreview(input?.value ?? null, canLookUp);
   const preview = query.data;
-  const loading = Boolean(input) && preview === undefined && query.status !== "error" && (canLookUp || !sessionKnown);
+  const failed = preview === undefined && Boolean(query.error);
+  const loading = Boolean(input) && preview === undefined && !failed && (canLookUp || !sessionKnown);
   const skeletonVisible = useDelayedFlag(loading);
   const login = `/entrar?next=${encodeURIComponent(`/convite/${token}`)}`;
 
@@ -109,14 +104,14 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
             </div>
           ) : loading ? (
             <PreviewSkeleton visible={skeletonVisible} />
-          ) : query.status === "error" ? (
+          ) : failed ? (
             <EmptyState
               compact
               icon={<CloudOff />}
               title="Não foi possível abrir o convite"
               message={query.error?.message}
               action={
-                <Button variant="tinted" onClick={() => void query.refresh()}>
+                <Button variant="tinted" onClick={() => void query.refetch()}>
                   Tentar de novo
                 </Button>
               }

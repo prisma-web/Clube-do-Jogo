@@ -3,9 +3,8 @@
 import { DIARY_VISIBILITY_LABELS, followRequestLabels, libraryVisibilityLabels, privacyLabels, type DiaryVisibility } from "@clube-do-jogo/domain";
 import type { AccountPreferencesChange, LibraryVisibility } from "@clube-do-jogo/data";
 import { BlockedPeople } from "@/components/account-data-controls";
-import { keys, useClientSession, writeQuery } from "@clube-do-jogo/client";
+import { keys, useClientSession, useFollowRequests, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useFollowRequests } from "@/components/notifications/follow-requests";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { RowSelect } from "@/components/ui/select";
@@ -32,7 +31,7 @@ export default function PrivacySettings() {
     if (next.diary_visibility) writeQuery<DiaryVisibility>(queryClient, keys.visibility(session), next.diary_visibility);
     if (next.profile_locked !== undefined) {
       for (const queryKey of [keys.publicProfile(session, session.userId ?? ""), keys.follows(session)]) void queryClient.invalidateQueries({ queryKey });
-      void requests.refresh();
+      void requests.refetch();
     }
   }
 

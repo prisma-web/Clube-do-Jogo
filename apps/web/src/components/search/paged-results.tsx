@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { userErrorMessage } from "@/lib/user-errors";
 import { cn } from "@/lib/utils";
-import type { usePagedQuery } from "./use-paged-query";
 
 export function LoadFailure({ title, error, busy, retry }: { title: string; error: Error | null; busy: boolean; retry: () => unknown }) {
   return (
@@ -23,6 +22,18 @@ export function LoadFailure({ title, error, busy, retry }: { title: string; erro
   );
 }
 
+export interface PagedQuery<T> {
+  items: readonly T[] | undefined;
+  error: Error | null;
+  isFetching: boolean;
+  isPlaceholderData: boolean;
+  refetch: () => unknown;
+  hasNextPage?: boolean;
+  fetchNextPage?: () => unknown;
+  isFetchingNextPage?: boolean;
+  isFetchNextPageError?: boolean;
+}
+
 export function PagedResults<T extends { id: string }>({
   query,
   errorTitle,
@@ -30,15 +41,15 @@ export function PagedResults<T extends { id: string }>({
   empty,
   children,
 }: {
-  query: ReturnType<typeof usePagedQuery<T>>;
+  query: PagedQuery<T>;
   errorTitle: string;
   skeleton: React.ReactNode;
   empty: React.ReactNode;
   children: (items: readonly T[]) => React.ReactNode;
 }) {
-  const { items, isPlaceholder } = query;
-  if (query.status === "error")
-    return <LoadFailure title={errorTitle} error={query.error} busy={query.isRefreshing} retry={query.refresh} />;
+  const { items, isPlaceholderData: isPlaceholder } = query;
+  if (!items && query.error)
+    return <LoadFailure title={errorTitle} error={query.error} busy={query.isFetching} retry={query.refetch} />;
   if (!items || (isPlaceholder && !items.length)) return <DelayedSkeleton loading fallback={skeleton} />;
   if (!items.length) return <>{empty}</>;
   return (
@@ -46,13 +57,13 @@ export function PagedResults<T extends { id: string }>({
       <div aria-busy={isPlaceholder} className={cn("transition-opacity duration-200", isPlaceholder && "opacity-50")}>
         {children(items)}
       </div>
-      {query.loadMoreError && (
+      {query.isFetchNextPageError && (
         <p role="alert" className="tone-negative tone-text mt-6 text-center text-subhead">
-          {query.loadMoreError}
+          {userErrorMessage(query.error, "Não foi possível carregar mais.")}
         </p>
       )}
-      {query.hasMore && (
-        <Button variant="gray" block className="mt-8" loading={query.loadingMore} onClick={() => void query.loadMore()}>
+      {!isPlaceholder && query.hasNextPage && (
+        <Button variant="gray" block className="mt-8" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage?.()}>
           Carregar mais
         </Button>
       )}

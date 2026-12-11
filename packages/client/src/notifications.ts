@@ -15,6 +15,7 @@ import {
 } from '@clube-do-jogo/data';
 import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { patchQuery, writeQuery } from './query-cache';
 import { account, useClientSession, type ClientSession } from './session';
 
 const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
@@ -72,7 +73,9 @@ export function useNotificationsLive() {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const stop = watchNotifications(supabase, userId, () => {
         clearTimeout(timer);
-        timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: keys.notifications(scope) }), 150);
+        timer = setTimeout(() => {
+          for (const queryKey of [keys.notifications(scope), keys.followRequests(scope)]) void queryClient.invalidateQueries({ queryKey });
+        }, 150);
       });
       live.set(id, {
         count: 1,
@@ -112,13 +115,13 @@ export function useNotificationActions() {
   const listKey = keys.notificationList(session);
   const summaryKey = keys.notificationSummary(session);
   const setRead = (ids: ReadonlySet<string>, readAt: string | null) =>
-    queryClient.setQueryData<NotificationEntry[]>(listKey, (current) => (current ?? []).map((item) => (ids.has(item.id) ? { ...item, read_at: readAt } : item)));
+    patchQuery<NotificationEntry[]>(queryClient, listKey, (current) => current.map((item) => (ids.has(item.id) ? { ...item, read_at: readAt } : item)));
   const refresh = () => void queryClient.invalidateQueries({ queryKey: keys.notifications(session) });
 
   const markOpened = (notification: NotificationEntry) => {
     if (notification.read_at || session.isDemo) return;
     setRead(new Set([notification.id]), new Date().toISOString());
-    queryClient.setQueryData<UnreadSummary>(summaryKey, (summary) => adjustSummary(summary, [{ clubId: notification.club_id, delta: -1 }]));
+    writeQuery<UnreadSummary>(queryClient, summaryKey, (summary) => adjustSummary(summary, [{ clubId: notification.club_id, delta: -1 }]));
     void markNotificationsRead(account(session), [notification.id]).catch(refresh);
   };
 
@@ -128,10 +131,10 @@ export function useNotificationActions() {
     const ids = new Set(targets.map((item) => item.id));
     const summary = queryClient.getQueryData<UnreadSummary>(summaryKey);
     setRead(ids, new Date().toISOString());
-    queryClient.setQueryData<UnreadSummary>(summaryKey, EMPTY_SUMMARY);
+    writeQuery<UnreadSummary>(queryClient, summaryKey, EMPTY_SUMMARY);
     const restore = () => {
       setRead(ids, null);
-      queryClient.setQueryData<UnreadSummary>(summaryKey, summary ?? adjustSummary(undefined, targets.map((item) => ({ clubId: item.club_id, delta: 1 }))));
+      writeQuery<UnreadSummary>(queryClient, summaryKey, summary ?? adjustSummary(undefined, targets.map((item) => ({ clubId: item.club_id, delta: 1 }))));
     };
     try {
       await markNotificationsRead(account(session));
@@ -180,7 +183,7 @@ export function useAnswerFollowRequest() {
     void queryClient.invalidateQueries({ queryKey: keys.diary(session) });
   };
   return (person: FollowRequest, accept: boolean) => {
-    queryClient.setQueryData<FollowRequest[]>(requestsKey, (current) => (current ?? []).filter((item) => item.id !== person.id));
+    patchQuery<FollowRequest[]>(queryClient, requestsKey, (current) => current.filter((item) => item.id !== person.id));
     const supabase = account(session);
     return accept
       ? settle(answerFollowRequest(supabase, person.id, true), followRequestLabels.accepted, () => void settle(removeFollower(supabase, person.id), followerRemovedLabel(person.name)))

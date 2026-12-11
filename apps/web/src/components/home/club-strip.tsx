@@ -8,22 +8,21 @@ import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLastClub } from "@/hooks/use-last-club";
-import { useNotificationBadgeValues } from "@/hooks/use-notification-badges";
 import { nextMeeting } from "@/lib/meetings";
 import { clubHomeHref } from "@/lib/sections";
 import { formatEventDate } from "@/lib/when";
-import { useClubCards, useMeetings } from "@clube-do-jogo/client";
+import { useClubCards, useMeetings, useUnreadSummary } from "@clube-do-jogo/client";
 
 export function ClubStrip() {
   const { club: current, clubs, loading } = useClub();
   const club = useLastClub(current, clubs);
-  const badges = useNotificationBadgeValues();
+  const unreadSummary = useUnreadSummary();
   const cards = useClubCards();
   const meetings = useMeetings(club?.id, { staleTime: 120_000 });
   if (!club) return loading ? <Skeleton className="h-[4.25rem] w-full rounded-card" /> : null;
   const game = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game;
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
-  const unread = badges.byClub[club.id] || 0;
+  const unread = unreadSummary.data?.clubs[club.id] || 0;
   const detail = meeting?.starts_at ? `Encontro ${formatEventDate(meeting.starts_at)}` : game?.title;
   return (
     <div className="card relative flex h-[4.25rem] items-center gap-3 overflow-hidden pl-3 pr-3 transition-colors hover:bg-fill-4">

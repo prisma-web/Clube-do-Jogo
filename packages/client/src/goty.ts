@@ -27,6 +27,7 @@ import {
   type LatestWrite,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
+import { patchQuery } from './query-cache';
 import { useClientSession, type ClientSession } from './session';
 
 export function useGotyState(editionYear: number | undefined) {
@@ -96,7 +97,7 @@ export function createGotyActions({ queryClient, session, editionYear }: GotyAct
   const isDemo = session.isDemo;
   const goty = session.dataClient.goty;
   const read = () => queryClient.getQueryData<GotyFullState>(queryKey);
-  const update = (change: Change) => queryClient.setQueryData<GotyFullState>(queryKey, (current) => (current ? change(current) : current));
+  const update = (change: Change) => patchQuery<GotyFullState>(queryClient, queryKey, change);
   const fail = (error: unknown) => session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
   const refetch = () => void queryClient.invalidateQueries({ queryKey });
 

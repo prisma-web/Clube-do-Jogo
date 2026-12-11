@@ -1,6 +1,6 @@
 "use client";
 
-import { queryKeys, type GotyCardData } from "@clube-do-jogo/data";
+import { useGotyCard, useGotyEdition } from "@clube-do-jogo/client";
 import {
   GOTY_2026_OFFICIAL_CATEGORIES,
   GOTY_PATH,
@@ -11,23 +11,14 @@ import {
   gotyTiming,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
 import { ButtonLink } from "@/components/ui/button";
-import { useStaleQuery } from "@/hooks/use-stale-query";
 import { cn } from "@/lib/utils";
 import { NomineeArt } from "./goty-art";
-import { useGotyClient, useGotyEdition } from "./use-goty";
 
 export function GotyClubCard() {
-  const { user, isDemo } = useApp();
   const edition = useGotyEdition();
-  const goty = useGotyClient();
   const event = edition.data;
-  const data = useStaleQuery<GotyCardData>(
-    queryKeys.gotyCard(event?.edition_year),
-    () => goty.readCard({ userId: user!.id, isDemo, editionYear: event!.edition_year }),
-    Boolean(event && user),
-  );
+  const data = useGotyCard(event?.edition_year);
   if (!event) return null;
   const phase = gotyPhase(event);
   const total = GOTY_2026_OFFICIAL_CATEGORIES.length;

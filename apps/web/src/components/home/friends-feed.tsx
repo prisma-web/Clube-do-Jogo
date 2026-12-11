@@ -1,5 +1,6 @@
 "use client";
 
+import { useExploreFriends } from "@clube-do-jogo/client";
 import { UserRoundPlus, UsersRound } from "lucide-react";
 import { friendSections, friendsEmptyState } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
@@ -8,7 +9,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { QueryState } from "@/components/ui/query-state";
 import { FeedSections } from "./feed-sections";
 import { SectionsSkeleton } from "./sections";
-import { useExploreFriends } from "./use-explore";
 
 export function FriendsFeed() {
   const { user } = useApp();
