@@ -80,14 +80,14 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
-| Main tabs | A pager changed only by tapping the bar (`swipeEnabled: false`): Expo Router `TopTabs` (`expo-router/js-top-tabs`) on `react-native-tab-view` 4 and `react-native-pager-view` 10, lazy tabs warmed one by one after the current one settles, the bar answering at the press (see "Navigation and caching") | The owner does not want a sideways swipe to change the main tabs; a tap still slides to the neighbour with the page already drawn | Swiping between main tabs (tried, the owner disliked it); JS bottom tabs with `animation: 'none'` (the page "teleported"); a custom navigator on pager-view (the library already does it) |
+| Main tabs | Expo Router JS bottom tabs (`expo-router/js-tabs`), no animation, our bar at the root (`src/shell/MainTabs.tsx`); a tab mounts on first visit and freezes (`react-freeze`) when another tab is on screen, judged by the tab navigator's index (not `useIsFocused`, so the tab under a pushed page never blanks); the bar answers at the press; re-tapping the active tab calls `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top (see "Navigation and caching") | The owner wants an instant switch like Instagram and YouTube (Dec 2026); a pager kept all four tabs rendering on every data change | Pager tabs with warm-up (all four rendered together); swiping between main tabs (the owner disliked it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
 | Keyboard | `react-native-keyboard-controller` | Follows the system animation; lifts only a covered field | `KeyboardAvoidingView`, `keyboardDidShow` animations |
 | In-page tabs | `react-native-pager-view` 10 as `AnimatedPagerView`, its `onPageScroll` read by a Reanimated worklet (`usePagerPosition` in `src/ui/pager.tsx`, the pattern in pager-view's README); `Segmented` draws the indicator and lit label from that position on the UI thread | The finger drags real content, and the indicator follows the page offset in the same frame without waiting for React | Hand-made pagers; an indicator moved by `onPageSelected` and React state (40–400 ms late on the emulator, and wrong for 150–300 ms during fast swipes) |
 | Touch | Gesture Handler `Touchable` | Response does not wait for JS | `Pressable` |
-| Lists | FlashList 2 | Recycles and measures itself | `FlatList` |
+| Lists | FlashList 2: every data list is virtualized. `PageList` via `ScreenList`/`ListScreen` for stack pages or `ScreenTab.list: true` inside `TabScreen`; headers and filters go in `header`, sections become item rows (`getItemType`), card groups use `CardRow` (`src/ui/card-rows.tsx`); horizontal shelves use `HorizontalScroller` with `data`. Game cards (`GameCard`, `GameRow`) are memoized by content and subscribe only to their own status (`useShelfStatus`); the game menu's hooks live once in `GameMenuScope` at the root (and one in `ClubScope`). A `.map()` that renders JSX in `areas/` or `components/` fails lint (`lists/bounded-lists`, `eslint/bounded-lists.mjs`) unless it is small by design and wrapped in `bounded(items, MAX)` with a real named limit (domain, the `packages/data` query, or `src/ui/bounded.ts`); `eslint/bounded-lists-baseline.mjs` only ever goes down. Inner tabs mount the active page first and neighbours after the first idle callback | Recycles and measures itself; a long page no longer mounts every row, and one status change no longer re-renders every card | `FlatList`; progressive reveal of unvirtualized lists (`useRevealCount`, removed) |
 | Reorder | `react-native-sortables` | Off the JS thread, auto-scroll | — |
 | Animation | Reanimated 4 with the web's motion tokens | UI thread; respects reduced motion | `Animated`, `PanResponder` |
 | Animated props on Android | Reanimated static flag `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (`apps/mobile/package.json`, needs a native rebuild) | `transform` and `opacity` reach the native view without a shadow-tree commit per frame; Reanimated's documented fix for Fabric animation cost (`docs/animacoes.md`) | Per-frame commits of every animated view |
@@ -98,7 +98,7 @@ reason here, and remove the one it replaces.
 | Icons | Lucide on both | Same names, same drawing | Ionicons in the app |
 | Device prefs | MMKV | Synchronous: theme before first paint | AsyncStorage for prefs |
 | Data | `packages/data` `DataClient` + shared query hooks | One rule for both | Supabase calls from screens |
-| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min), used by the app and the web. The signed-in member's cache is persisted by key head with TanStack's `query-async-storage-persister`, written every 10 s at most and when the app goes to the background or the tab is hidden: to MMKV in the cache directory in the app, to sessionStorage on the web; sign-out and account switch drop it | A visited screen paints at once, also after a restart, a reload or a club switch; TanStack's persister handles restore, buster and storage-full retries; the write schedule is ours because TanStack's subscriber dehydrates on every cache event | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV; `persistQueryClientSubscribe`; the web's own `useStaleQuery` cache |
+| Query cache | `createQueryClient()` in `packages/client` (fresh 1 min, kept 30 min), used by the app and the web. The signed-in member's cache is persisted by key head with TanStack's `query-async-storage-persister`: to MMKV in the cache directory in the app, to sessionStorage on the web. Dropped on sign-in, sign-out, account switch and demo only; a club switch keeps the cache, because every key that reads the active club carries it (`packages/client/test/keys.test.ts` enforces this). Total budget of ~80k values, newest first, club chat threads never stored, size measured once per data change, writes in an idle callback at most every 10 s and at once on background | A visited screen paints at once, also after a restart, a reload or a club switch; TanStack's persister handles restore, buster and storage-full retries; the write schedule is ours because TanStack's subscriber dehydrates on every cache event | No cache between screens (every page waited for the network); a hand-written dehydrate to MMKV; `persistQueryClientSubscribe`; the web's own `useStaleQuery` cache |
 | Builds | Local Gradle/Xcode, serialized; no EAS or Expo cloud | No queue; reproducible | EAS cloud builds |
 | Versions | Expo SDK 58.1, RN 0.88.1, React 19.3.0 (pinned for web and app in the root `overrides`), Uniwind 1.14, Gesture Handler 3.3 (hook API), Reanimated 4.7, TrueSheet 4.2, FlashList 2.3, pager-view 10, keyboard-controller 1.22, MMKV 4.3 | One React for the whole workspace: `expo-doctor` passes with no allow-list | A doctor allow-list for two Reacts (removed with `scripts/mobile-dependency-gate.mjs`) |
 | Hold menus | Own wheel and list layers (`src/ui/hold-wheel.tsx`, `hold-list.tsx`), the web's geometry and constants, one pan gesture with `activateAfterLongPress` | Same look and drag-to-pick as the web; works under the finger without lifting | System context menu (other look, no wheel) |
@@ -114,13 +114,13 @@ reason here, and remove the one it replaces.
 | Image resizing | `expo-image-manipulator`: load bounded to the largest step, crop, resize, WebP, quality steps from the shared rule | Native decode and encode, no web page in the app; re-encoding drops EXIF | A hidden WebView canvas (removed) |
 | Social login | `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android); the returned callback goes to `/auth/callback`, the one PKCE exchange; while a session is open `+native-intent` hands the same deep link to the session instead of the router (`src/areas/auth/auth-session.ts`). Hermes has no WebCrypto, so `src/platform/web-crypto.ts` gives supabase-js `crypto.subtle.digest` and `getRandomValues` from `expo-crypto` before the client exists: PKCE uses S256, not `plain` | System sign-in sheet that returns to the app; one consumer per code | `Linking.openURL` to the external browser |
 | Loading placeholders | Kit `Skeleton`, `DelayedSkeleton`, `QueryState` on Reanimated; timings and the delay/minimum rule (`loaderStep`, 400 ms before showing, 500 ms minimum) in `packages/domain/src/loading.ts`, shared with the web's `useDelayedFlag` | The web's look is a plain opacity pulse, no shimmer; the delay/minimum rule is ours and no skeleton library carries it | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency, no delay rule) |
-| Game covers | Kit `Poster` and `GameCover` draw every cover through one `CoverArt`: expo-image, and covers wider than 0.82 (`shouldContain` in `packages/domain/src/catalog-cover.ts`, the web's rule) get the web's contained stage with reflections in react-native-svg; measured ratios are cached so a list never shows the cropped cover first | Same treatment as the web's `GameCover` on every screen | Cropping non-vertical covers like vertical ones |
+| Game covers | One image per cover, one stable tree from first frame to loaded. The shape comes from `?ar=` in the cover URL (`coverAspect`/`coverFit`/`coverTier` in `packages/domain/src/catalog-cover.ts`, written by `fileCatalogCoverUrl` and `scripts/cgdb/release.mjs`), or is measured on load for old URLs (cached per session). A wide cover is shown whole on a glass plate (gradient from the theme's bg-3), with a floor gradient under the art and a sheen plus hairline edges on top. No SVG images, blur or second decode, except one blurred backdrop on the game page poster (`hero`). Below 120px the app draws only the plate. The web's `GameCover` (`apps/web/src/styles/cover.css`) draws the same with one `<img>` and pseudo-elements | Same treatment on every screen, at the cost of one decode | Cropping non-vertical covers like vertical ones; two expo-images + three SVG images + blur per wide cover (froze lists on low-end phones) |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
 | URL | Expo's built-in `URL`/`URLSearchParams` (SDK 58 winter runtime) | Already global | `react-native-url-polyfill` |
 | Haptics | `expo-haptics` through `src/ui/haptics.ts`; Android uses `performAndroidHapticsAsync`, with an older constant where the API level lacks one | The system's haptic constants and the member's touch-feedback setting | Vibrator-based calls on Android |
 | Web toasts | `sonner` (`toast.custom`, one visible toast) with our classes and `styles/toast.css` for placement | Swipe, timers and live region from a library | A hand-made toast |
 | Web sheets | Base UI `Drawer` (`@base-ui/react` 1.9) under `Sheet` / `SheetFrame` in `components/ui/sheet.tsx`; our CSS animates its `data-starting-style` / `data-ending-style`; Back and Esc stay on `useBackDismiss` (the topmost sheet takes Esc before the layers under it); a Radix modal that opens sheets hosts them in its own DOM (`SheetHost`) | Spike at 390 px (10 Dec): drag to dismiss with velocity, inner scroll handing off to the drag at the top, horizontal rows keeping their gesture, a Radix menu and `Confirm` inside, typing, Esc, focus trap and Android `CloseWatcher` all passed; it is a full modal dialog (role, focus trap, scroll lock, outside press with `cancel()`, so `keepOpenOnToast` works) and a refused close (discard guard) springs back | `react-modal-sheet` 5.7: no dialog role, focus trap or Esc, so it needs Radix Dialog around it; in the spike that pairing crashed inside a Radix portal and, rendered inline, lost the menu item tap, the `Confirm` tap, typing and Esc. `vaul`: unmaintained. Our own drag physics (`sheet-motion.ts`, removed) |
-| Web in-page tabs | `embla-carousel-react` 8.6 under `TabPanel` (`components/ui/tab-swipe.tsx`); the panel takes `(tab) => content`, the neighbours mount at the first touch, the viewport takes the active panel's height, and the `TabBar` indicator follows the drag | The web counterpart of the app's pager-view: the finger drags real content, momentum and snap come from a maintained engine; scroll per tab stays ours (`tabScrollTarget`) | CSS scroll-snap (panels of different heights inside one page scroll), `swiper` (heavier), `keen-slider` (unmaintained), our own spring solver (removed) |
+| Web in-page tabs | Only the active panel renders (`TabPanel` in `components/ui/tab-swipe.tsx`, gesture rules in `tab-swipe-gesture.ts`); a swipe or tab change slides the new panel in (200 ms, skipped under reduced motion) and starts it at its top (`tabStartScroll`); the tab lives in the URL and changes replace the history entry (`use-url-state.ts` keeps only our own history-state fields so Next's `useSearchParams` stays in sync); the indicator animates on change, not with the finger. `loading.tsx` files are real skeletons (`components/ui/route-skeletons.tsx`), never the page itself; revisits are instant through `experimental.staleTimes.dynamic` | The web counterpart of the app's in-page pager, without hidden panels running queries | `embla-carousel-react` with mounted neighbours (snap offsets broke under a padded `relative` main, options re-init killed animations, hidden panels ran queries); `loading.tsx` re-exporting the page (every page mounted twice); CSS scroll-snap; `swiper`; `keen-slider`; our own spring solver |
 | Web emoji picker | `frimousse`, data from `emojibase-data` served by `app/emojibase` (the CSP only allows our origin), in Portuguese | Unstyled, small, follows every theme | `emoji-picker-react` (large, own look); the library's default CDN |
 | Web image viewer | `yet-another-react-lightbox` 3.33 with its Zoom plugin, inside our Radix `Dialog` (`components/image-viewer.tsx`); counter, caption, per-image action and thumbnail strip are our controls; `useBackDismiss` closes it with Back | Spike (Dec 2026) at 390 px and desktop: both candidates passed pinch, double tap, swipe, pull down to close, keyboard and focus return. YARL is React-controlled (the `?image=` URL state drives it), needs no image sizes, marks the dialog modal, honours reduced motion and ships monthly. Cost: it opens with a fade, not by flying from the thumbnail | `photoswipe` 5.4 (best opening zoom, but every image needs width and height up front, its UI is DOM outside React, no `aria-modal`, last release May 2024); the hand-made viewer (about 840 lines of gesture physics) |
 | Web drag-to-reorder | `@dnd-kit/core` 6.3 + `@dnd-kit/sortable` 10 (`components/ui/sortable.tsx`: `SortableList`, `SortableItem`, `Grip`): mouse after 4 px, touch after a 180 ms press (a flick on the grip still scrolls), auto-scroll, keyboard (↑ ↓ on a grip moves at once; Space picks up, arrows carry, Space drops, Esc cancels), announcements in Portuguese (`sortLabels`); one save per drop | Frozen, complete API with sensors, auto-scroll and screen-reader support. Move to `@dnd-kit/react` when it reaches 1.0 | `@dnd-kit/react` 0.x; `@atlaskit/pragmatic-drag-and-drop` (HTML5 drag, weak on touch); motion `Reorder` (no auto-scroll); the hand-made `useSortable` |
@@ -131,15 +131,14 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 "Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`, and for tabs in
 `outputs/app-abas-sem-atraso-2026-12-11/`.
 
-- **Main tabs are pages of a pager.** `(tabs)/_layout.tsx` renders `TabPages` (`src/shell/TabPages.tsx`): Expo
-  Router's `TopTabs` (`expo-router/js-top-tabs`, React Navigation's material top tabs) on `react-native-tab-view`
-  and `react-native-pager-view`, with our own bottom bar drawn at the root (`tabBar={() => null}`). Main tabs change
-  by tap, never by swipe (`swipeEnabled: false`): a tap on the bar slides the pager to a neighbouring tab and jumps
-  straight to a tab further away (`setPageWithoutAnimation` through `animationEnabled: false`), so no page in between
-  flashes past, like Instagram. A tap from a pushed page (game, profile) switches without sliding under the page that
-  closes (`slidesBetween` in `src/shell/tab-pager.ts`). The bar answers the tap itself: `TabBar` springs its
-  indicator and lights the tapped tab at the press, then calls `go()` from an effect, so the bar never waits for the
-  navigation to commit.
+- **Main tabs are mounted on first visit and frozen when away.** `(tabs)/_layout.tsx` renders `MainTabs`
+  (`src/shell/MainTabs.tsx`): Expo Router's JS bottom tabs (`expo-router/js-tabs`) with no animation and our own bar
+  drawn at the root. A tab mounts the first time it is shown and freezes (`react-freeze`) whenever another tab is on
+  screen, judged by the tab navigator's index, not `useIsFocused`, so the tab under a pushed page never blanks. No
+  warm-up: the first tap on an unvisited tab pays its mount cost (its skeleton shows), and every later switch is
+  instant. The bar answers the tap itself: `TabBar` springs its indicator and lights the tapped tab at the press,
+  then calls `go()` from an effect, so it never waits for the navigation to commit. Re-tapping the active tab calls
+  the `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top.
 - **Inner pagers swipe.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger,
   also at its first or last page. No inner `TabScreen` pager swipes while a hold menu, popover, alert or sheet is
   open (`useAnyLayerOpen`): the finger belongs to that layer.
@@ -151,39 +150,41 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   page never delays the slide. The pager follows a changed index in `useLayoutEffect` against a `target` ref, so a
   stale index from an earlier swipe never pulls it back. Never move an indicator from `onPageSelected` or React
   state. A `Segmented` with no pager keeps its own spring.
-- **Mounting.** Tabs are lazy (`lazy: true`): a tab is mounted the first time it is shown or when it is prepared.
-  Once the tab on screen has settled (0.7 s, then an idle callback), `useWarmTabs` prefetches the nearest tab not
-  yet mounted (`router.prefetch`, `nextTabToWarm`: right before left), and repeats after each mount until every
-  tab is mounted, so the page a tap opens is already drawn. One at a time: mounting every tab at once blocked the JS
-  thread for up to 0.4 s per tab right after sign-in. Every tab, not only neighbours: Buscar tapped from Início
-  before it was mounted started moving 280–350 ms after the bar, against 100–170 ms once mounted (emulator, 11 Dec).
-  Visited tabs stay mounted for the session, and so do visited pages of a `TabScreen`. Pushed pages are the native stack's: the page below stays mounted with its scroll.
+- **Mounting inside a tab.** Inner tabs mount the active page first and neighbours after the first idle callback;
+  visited pages of a `TabScreen` stay mounted. Pushed pages are the native stack's: the page below stays mounted with
+  its scroll.
+- **Search.** Every search input uses one primitive in `packages/client/src/search.ts` (`useDebouncedSearch`,
+  `debouncedSearch`, `useDebouncedValue`): a 300 ms cancellable wait inside the query function, the previous request
+  aborted, previous results kept while waiting.
 - **One query cache rule.** `createQueryClient()` in `packages/client/src/query-cache.ts`: data is fresh for
   1 minute (`QUERY_TIMES.staleTime`) and kept for 30 minutes after its last screen closes (`gcTime`). A screen
   always paints cached data at once and revalidates in the background (`QueryState` renders `data` whenever there
   is any); hooks set a longer `staleTime` only for data that changes slowly. Never gate a screen on `isFetching`.
 - **Persisted cache.** The signed-in member's queries are saved to MMKV (`clube-do-jogo.queries`, key per user)
   in the OS cache directory, which Android Auto Backup and iCloud skip and the OS may empty: it is a cache. TanStack's
-  persister and `persistQueryClientRestore` read and write it; `persistQueries` schedules the writes itself: at most
-  one every 10 s while queries change, and at once when the app leaves the foreground (`flush`). TanStack's own
-  subscriber dehydrates the whole cache on every cache event, which costs JS time on every fetch. Restore runs when
-  the session starts and after a club switch. Query keys carry the session epoch, so `rescope` rewrites the epoch,
-  drops entries of anyone else and marks every restored query invalidated: it paints at once and always refetches
-  when a screen mounts it. Only plain JSON data under the heads in `PERSISTED_HEADS` is written: no account
-  sessions, invites, billing, search, nor data that depends on the club without the club in its key (`discovery`).
-  The buster is the native version, build and update id (`src/boot/query-storage.ts`) plus
-  `PERSISTED_CACHE.version`: bump the version when a persisted query changes its data shape. Entries older than
-  3 days are discarded. Demo mode is never persisted.
+  persister and `persistQueryClientRestore` read and write it; `persistQueries` schedules the writes itself: in an
+  idle callback at most one every 10 s while queries change, and at once when the app leaves the foreground
+  (`flush`). TanStack's own subscriber dehydrates the whole cache on every cache event, which costs JS time on every
+  fetch. The cache is dropped on sign-in, sign-out, account switch and demo only; a club switch keeps it, because
+  every key that reads the active club carries it (`packages/client/test/keys.test.ts` enforces this). Query keys
+  carry the session epoch, so `rescope` rewrites the epoch, drops entries of anyone else and marks every restored
+  query invalidated: it paints at once and always refetches when a screen mounts it. Only plain JSON data under the
+  heads in `PERSISTED_HEADS` is written, newest first within a total budget of ~80k values (size measured once per
+  data change): no account sessions, invites, billing, search, club chat threads, nor data that depends on the club
+  without the club in its key (`discovery`). The buster is the native version, build and update id
+  (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes its
+  data shape. Entries older than 3 days are discarded. Demo mode is never persisted.
+- **Boot.** The member's last session (`src/boot/session-snapshot.ts`, MMKV, checked against member, format version
+  and 3 days) ends the splash before the network; memberships, stored club, profile and cycles load in parallel.
+  Switching to a club whose cycles are cached happens at the tap with no skeleton.
 - **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
-  `drop` (sign-in, club switch, demo) stops persisting before it clears memory, or the cleared cache would be
+  `drop` (sign-in, account switch, demo) stops persisting before it clears memory, or the cleared cache would be
   saved over the stored one; `forget` stops persisting and deletes every stored copy whenever no member is signed
   in by any path (sign-out, before its network calls; an expired or revoked session; MFA pending; no Supabase);
   `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
   the disk.
 
-Still open: a main tab's slide starts only after Expo Router's routing queue and tab-view's `PagerViewAdapter`
-effect have run (35–125 ms of JS on the emulator after the tap; the bar already moved); `VotingTab` re-renders on
-every focus change of the club tab (`useIsFocused`).
+Still open: `VotingTab` re-renders on every focus change of the club tab (`useIsFocused`).
 
 ### Measuring
 
@@ -199,7 +200,7 @@ time and render time per main tab (`tabs`). Measure with production JS (`npx exp
 (sched + atrace `view gfx input` for the app) and read the `Choreographer#doFrame` and `Record View#draw()` slices
 after the input event; the scripts and queries are in `outputs/app-polimento-2026-12-10/entrada-paginas/ferramentas/`.
 The emulator draws every frame in 33–66 ms at best: compare before and after on the same machine, never against a
-phone. Tabs out of focus are not frozen.
+phone. Main tabs out of view are frozen (`MainTabs`); inner pages of a `TabScreen` are not.
 
 ## Page entry
 
@@ -219,17 +220,18 @@ or an action. Banking apps and Instagram are the reference.
 - **Actions are optimistic:** vote, follow, favorite, add to a list or a vote, platforms, registros write the cache
   with `writeQuery`/`patchQuery` before the request, roll back and toast on failure. Only form submits, money,
   security and admin confirmations show a busy button.
-- **Changing club** (app) goes to the club tab at the tap; `selectClub` sets `switchingClubId` and `ClubPage` shows
-  its skeleton until the new club's session loads.
+- **Changing club** (app) goes to the club tab at the tap; `selectClub` sets `switchingClubId`, and `ClubPage` shows
+  its skeleton only when the new club's cycles are not cached.
 
 On the web the router decides when a tap commits. Next renders a dynamic route on the server, so without a
 loading boundary the old page stays until the server answers (our `proxy.ts` checks the session first). Hence:
 
-- **Every dynamic route has a `loading.tsx`, and the page is its own fallback.** Pages read only client state
-  (`useParams`, query hooks), so `loading.tsx` is `export { default } from "./page"`: at the tap the page renders from
-  the client caches with its own skeleton, the data fetch starts then, and the server's answer swaps in the same tree.
-  A server page (it redirects or reads `searchParams`) keeps that in `page.tsx` and moves its body into a client screen
-  that both files render (`NotificationsScreen`, `GotyScreen`, `StaffPostScreen`, `RetrospectiveExperience`).
+- **Every dynamic route has a `loading.tsx`, and it is a real skeleton**, never the page itself
+  (`components/ui/route-skeletons.tsx`): at the tap the skeleton renders at once, the data fetch starts then, and the
+  server's answer swaps in. Re-exporting the page mounted every page twice. A server page (it redirects or reads
+  `searchParams`) keeps that in `page.tsx` and moves its body into a client screen (`NotificationsScreen`,
+  `GotyScreen`, `StaffPostScreen`, `RetrospectiveExperience`). Revisits are instant through
+  `experimental.staleTimes.dynamic`.
 - **A folder with a page and child routes puts the page in a route group** (`jogos/[id]/(jogo)/`,
   `perfil/[id]/(perfil)/`, `c/[slug]/(clube)/`, `c/[slug]/encontros/(lista)/`): a prefetch stops at the first
   `loading.tsx`, so a `loading.tsx` beside the parent's page would become the fallback of every child route.
@@ -247,8 +249,8 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
 
 The app's native stack pushes synchronously (`go()` in `src/lib/nav.ts`); the slide waits only for the new page's
-first render, which the rules below keep short. Main tabs are prepared in the background one by one ("Mounting"
-above); a tap on a tab not yet prepared mounts it then and draws its skeleton (`TabPages`, `lazy: true`).
+first render, which the rules below keep short. A main tab mounts on its first visit and draws its skeleton
+then; later switches are instant (`MainTabs`, "Navigation and caching").
 
 ### Why pages were slow to start (app)
 
@@ -257,8 +259,9 @@ on 10 Dec 2026; numbers and traces in `outputs/app-polimento-2026-12-10/entrada-
 
 The native stack starts the slide only after the JS thread has rendered and committed the whole new page and the
 UI thread has drawn its first frame. Three things made that long; cover images and virtualization were not among
-them (expo-image decodes on Glide's own threads, after the slide had started, and the catalog's `t_cover_big`
-covers are already small; the game and profile pages hold about 30 and 50 texts).
+them at the time (expo-image decodes on Glide's own threads, after the slide had started, and the catalog's
+`t_cover_big` covers are already small; the game and profile pages hold about 30 and 50 texts). Lists were
+virtualized afterwards for other reasons (see Lists).
 
 1. **Every mounted tab re-rendered on every push, Back and tab switch.** `ThemeSection` (Ilha Pacífica's
    per-section tokens) followed the current path from above the stack, so each navigation changed it and every
@@ -273,7 +276,7 @@ covers are already small; the game and profile pages hold about 30 and 50 texts)
 Rules:
 
 - **A page owns its theme section.** `stackPage` gives each stack page the section of its own route
-  (`sectionOfRoute` in `src/shell/sections.ts`), `TabPages` gives each main tab its own, and only the tab bar follows
+  (`sectionOfRoute` in `src/shell/sections.ts`), `MainTabs` gives each main tab its own, and only the tab bar follows
   the path (`SectionScope`). Never put a context whose value follows the current path above the stack: everything
   mounted under it re-renders on every navigation.
 - **The first frame is what the slide shows:** hero, title, main actions, and short text right under them.
@@ -285,14 +288,12 @@ Rules:
 - **No full-width SVG art with masks, filters or embedded images in a page's first frame.** Small `Paint` gradients
   on buttons and cards are fine; a cover, backdrop or scene goes in `AfterEntry` or, better, is rasterized once and
   shown as an image.
-- **Long lists that are not virtualized reveal progressively:** `useRevealCount(total)` gives the first 12 at once
-  and 16 more per idle callback after entry (`GameCollection`). A list that can reach hundreds of rows belongs in
-  FlashList (`ScreenList`).
+- **Every data list is virtualized** (the Lists row in "Decisions"): a page never mounts hundreds of rows before
+  the slide, and a list outside FlashList is bounded by lint (`bounded-lists`).
 - **Measure a push before and after with the probe and a Perfetto trace**, never by feel on the emulator.
 
 Still open: the profile cover still costs a 275–340 ms frame on the emulator right after the page arrives (next:
-rasterize it once and cache it per profile, or drop the blur on Android); the `Contained` cover in
-`ui/game-cover.tsx` has the same SVG cost; opening a profile with its own theme re-themes the whole app
+rasterize it once and cache it per profile, or drop the blur on Android); opening a profile with its own theme re-themes the whole app
 (`usePaintTheme`), not measured because the demo has no profile themes.
 
 ## Uniwind spike (December 2026)
