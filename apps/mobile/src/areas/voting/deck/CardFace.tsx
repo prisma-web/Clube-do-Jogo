@@ -1,11 +1,12 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image, type ImageRef } from 'expo-image';
 import Svg, { Defs, LinearGradient, Polygon, RadialGradient, Stop } from 'react-native-svg';
-import { gameCardFacts, quickCardGenreHue, quickCardStyle, quickCardTitle, type GameCardFacts, type QuickCardLayout, type QuickCardTitleSize, type RankingItem } from '@clube-do-jogo/domain';
+import { gameCardFacts, quickCardFoilRecipe, quickCardGenreHue, quickCardStyle, quickCardTitle, type GameCardFacts, type QuickCardLayout, type QuickCardTitleSize, type RankingItem } from '@clube-do-jogo/domain';
 import { Icon, Text } from '@/ui/base';
-import { CardShell, CARD_RATIO, FoilLayer, FoilStack, Glare, Lettered, type CardTilt } from './CardSurface';
-import { enamel, genreHsl, nativeRecipe, type NativeLayer } from './paint';
+import { CardGlass, CardShell, Lettered } from './CardSurface';
+import { CARD_RATIO } from './geometry';
+import { enamel, genreHsl } from './paint';
 
 const TITLE_SIZE: Record<QuickCardTitleSize, number> = { s: 8.2, m: 7, l: 6, xl: 5.1 };
 const HEX = '15,0 85,0 100,50 85,100 15,100 0,50';
@@ -139,31 +140,7 @@ function Lettering({ item, facts, gold, hue, unit, onStage }: { item: RankingIte
   );
 }
 
-function FrameBand({ layers, width, height, unit, tilt }: { layers: readonly NativeLayer[]; width: number; height: number; unit: number; tilt: CardTilt | null }) {
-  const band = unit * 3.4;
-  const strips = [
-    { left: 0, top: 0, width, height: band },
-    { left: 0, top: height - band, width, height: band },
-    { left: 0, top: band, width: band, height: height - band * 2 },
-    { left: width - band, top: band, width: band, height: height - band * 2 },
-  ];
-  return (
-    <>
-      {layers.map((layer, index) => (
-        <View key={index} pointerEvents="none" style={[StyleSheet.absoluteFill, { mixBlendMode: layer.blend }]}>
-          {strips.map((strip) => (
-            <View key={`${strip.left}:${strip.top}`} style={[styles.strip, strip]}>
-              <FoilLayer layer={{ ...layer, blend: 'normal' }} width={width} height={height} tilt={tilt} hot={index === 0} offsetX={strip.left} offsetY={strip.top} />
-            </View>
-          ))}
-        </View>
-      ))}
-      <View pointerEvents="none" style={[styles.bandLine, { left: band, top: band, right: band, bottom: band, borderRadius: unit * 2.6 }]} />
-    </>
-  );
-}
-
-function Window({ cover, ratio, bleed, stage, unit }: { cover: ImageRef; ratio: number; bleed: boolean; stage: { y: number; width: number; height: number }; unit: number }) {
+function Window({ cover, ratio, bleed, stage, unit, onDisplay }: { cover: ImageRef; ratio: number; bleed: boolean; stage: { y: number; width: number; height: number }; unit: number; onDisplay: () => void }) {
   const room = stage.height * 0.95;
   const width = Math.min(stage.width, room * 0.84 * ratio);
   const height = width / ratio;
@@ -178,12 +155,12 @@ function Window({ cover, ratio, bleed, stage, unit }: { cover: ImageRef; ratio: 
         const fade = at < 1 / 3 ? 1 - at * 1.8 : 0.4 * (1 - (at - 1 / 3) * 1.5);
         return (
           <View key={index} style={[styles.reflectSlice, { top: height + index * slice, height: slice, opacity: 0.34 * fade }]}>
-            <Image source={cover} style={{ position: 'absolute', left: 0, width, height, top: -index * slice, transform: [{ scaleY: -1 }] }} contentFit="cover" transition={0} />
+            <Image source={cover} style={{ position: 'absolute', left: 0, width, height, top: -index * slice, transform: [{ scaleY: -1 }] }} contentFit="cover" transition={0} onDisplay={onDisplay} />
           </View>
         );
       })}
       <View style={[StyleSheet.absoluteFill, { borderRadius: radius, boxShadow: bleed ? `0 ${unit * 2.5}px ${unit * 6}px -${unit * 2}px rgba(0,0,0,0.8)` : `0 0 0 1px rgba(255,255,255,0.28), 0 ${unit * 2.5}px ${unit * 6}px -${unit * 1.5}px rgba(0,0,0,0.85)` }]} />
-      <Image source={cover} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} contentFit="cover" transition={0} />
+      <Image source={cover} style={[StyleSheet.absoluteFill, { borderRadius: radius }]} contentFit="cover" transition={0} onDisplay={onDisplay} />
       {bleed ? (
         <>
           <View style={[styles.bleedLine, { top: 0 }]} />
@@ -194,57 +171,86 @@ function Window({ cover, ratio, bleed, stage, unit }: { cover: ImageRef; ratio: 
   );
 }
 
-export const CardFace = memo(function CardFace({ item, cover, layout, ratio, width, tilt, foil = true }: {
+function useDrawn(expected: number, onDrawn: () => void) {
+  const [count, setCount] = useState(0);
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || count < expected + 1) return;
+    done.current = true;
+    onDrawn();
+  }, [count, expected, onDrawn]);
+  return () => setCount((value) => value + 1);
+}
+
+export const CardBase = memo(function CardBase({ item, cover, layout, width, onDrawn }: {
+  item: RankingItem;
+  cover: ImageRef | null;
+  layout: QuickCardLayout;
+  width: number;
+  onDrawn: () => void;
+}) {
+  const height = width * CARD_RATIO;
+  const unit = width / 100;
+  const style = quickCardStyle(item.game.id);
+  const mark = useDrawn(cover ? 1 : 0, onDrawn);
+  return (
+    <View onLayout={mark}>
+      <CardShell width={width} height={height} edge={null} rim={false}>
+        {!cover ? (
+          <>
+            <View style={[StyleSheet.absoluteFill, styles.blank, { experimental_backgroundImage: `radial-gradient(circle at 30% 20%, ${genreHsl(style.hue, 70, 45, 0.75)}, rgba(0,0,0,0) 70%), linear-gradient(165deg, ${genreHsl(style.hue, 40, 22)}, ${genreHsl(style.hue, 45, 8)})` }]}>
+              <Text maxFontSizeMultiplier={1} style={{ color: 'rgba(255,255,255,0.22)', fontSize: unit * 40, lineHeight: unit * 44, fontWeight: '900' }}>
+                {item.game.title.trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
+          </>
+        ) : layout === 'full' ? (
+          <>
+            <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: '40%' }} transition={0} onDisplay={mark} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
+          </>
+        ) : (
+          <>
+            <Image source={cover} style={[StyleSheet.absoluteFill, styles.backdrop]} contentFit="cover" blurRadius={unit * 5} transition={0} onDisplay={mark} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim]} />
+          </>
+        )}
+      </CardShell>
+    </View>
+  );
+});
+
+export const CardOver = memo(function CardOver({ item, cover, layout, ratio, width, onDrawn }: {
   item: RankingItem;
   cover: ImageRef | null;
   layout: QuickCardLayout;
   ratio: number | null;
   width: number;
-  tilt: CardTilt | null;
-  foil?: boolean;
+  onDrawn: () => void;
 }) {
   const height = width * CARD_RATIO;
   const unit = width / 100;
   const style = quickCardStyle(item.game.id);
-  const recipe = nativeRecipe(style.foil, style.seed);
+  const gold = quickCardFoilRecipe(style.foil, style.seed).gold;
   const facts = gameCardFacts(item.game);
   const [stage, setStage] = useState<{ y: number; width: number; height: number } | null>(null);
-  const framed = layout !== 'full' && !!cover;
+  const framed = layout !== 'full' && !!cover && !!ratio;
+  const mark = useDrawn(framed ? REFLECTION_SLICES + 2 : 0, onDrawn);
   const onStage = framed
     ? (event: LayoutChangeEvent) => {
         const next = event.nativeEvent.layout;
         setStage((current) => (current && current.y === next.y && current.height === next.height && current.width === next.width ? current : { y: next.y, width: next.width, height: next.height }));
+        mark();
       }
     : undefined;
-  const frame = recipe.frame.length && foil ? (layout === 'full' && cover ? <FrameBand layers={recipe.frame} width={width} height={height} unit={unit} tilt={tilt} /> : <FoilStack layers={recipe.frame} width={width} height={height} tilt={tilt} />) : null;
   return (
-    <CardShell width={width} height={height} edge={recipe.edge} tilt={tilt}>
-      {!cover ? (
-        <>
-          <View style={[StyleSheet.absoluteFill, styles.blank, { experimental_backgroundImage: `radial-gradient(circle at 30% 20%, ${genreHsl(style.hue, 70, 45, 0.75)}, rgba(0,0,0,0) 70%), linear-gradient(165deg, ${genreHsl(style.hue, 40, 22)}, ${genreHsl(style.hue, 45, 8)})` }]}>
-            <Text maxFontSizeMultiplier={1} style={{ color: 'rgba(255,255,255,0.22)', fontSize: unit * 40, lineHeight: unit * 44, fontWeight: '900' }}>
-              {item.game.title.trim().charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
-        </>
-      ) : layout === 'full' ? (
-        <>
-          <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ left: '50%', top: '40%' }} transition={0} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
-        </>
-      ) : (
-        <>
-          <Image source={cover} style={[StyleSheet.absoluteFill, styles.backdrop]} contentFit="cover" blurRadius={unit * 5} transition={0} />
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dim]} />
-        </>
-      )}
-      {foil ? <FoilStack layers={recipe.art} width={width} height={height} tilt={tilt} /> : null}
-      {frame}
-      {framed && stage && ratio ? <Window cover={cover} ratio={ratio} bleed={layout === 'bleed'} stage={stage} unit={unit} /> : null}
-      <Lettering item={item} facts={facts} gold={recipe.gold} hue={style.hue} unit={unit} onStage={onStage} />
-      {foil ? <Glare width={width} height={height} tilt={tilt} /> : null}
-    </CardShell>
+    <View onLayout={mark}>
+      <CardGlass width={width} height={height}>
+        {framed && stage ? <Window cover={cover} ratio={ratio} bleed={layout === 'bleed'} stage={stage} unit={unit} onDisplay={mark} /> : null}
+        <Lettering item={item} facts={facts} gold={gold} hue={style.hue} unit={unit} onStage={onStage} />
+      </CardGlass>
+    </View>
   );
 });
 
@@ -270,8 +276,6 @@ const styles = StyleSheet.create({
   coin: { borderRadius: 999, experimental_backgroundImage: 'linear-gradient(180deg, #ffffff 0%, #c3c9d4 52%, #eef1f6 100%)' },
   coinGold: { experimental_backgroundImage: 'linear-gradient(180deg, #fff6d2 0%, #d8a943 55%, #fbe7a6 100%)' },
   coinLabel: { color: '#14151c', fontWeight: '900' },
-  strip: { position: 'absolute', overflow: 'hidden' },
-  bandLine: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', boxShadow: '0 0 0 1px rgba(0,0,0,0.28)' },
   window: { position: 'absolute' },
   reflectSlice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   bleedLine: { position: 'absolute', left: 0, right: 0, height: 1, zIndex: 2, experimental_backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.7) 50%, rgba(255,255,255,0.05))' },

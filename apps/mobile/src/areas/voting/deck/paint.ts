@@ -1,15 +1,4 @@
-import {
-  QUICK_CARD_BACK,
-  QUICK_CARD_GLARE,
-  quickCardEnamel,
-  quickCardFoilRecipe,
-  type QuickCardBlend,
-  type QuickCardColor,
-  type QuickCardFoil,
-  type QuickCardFoilLayer,
-  type QuickCardPaint,
-  type QuickCardStop,
-} from '@clube-do-jogo/domain';
+import { QUICK_CARD_BACK, quickCardEnamel, type QuickCardBlend, type QuickCardColor, type QuickCardFoilLayer, type QuickCardPaint, type QuickCardStop } from '@clube-do-jogo/domain';
 
 export interface NativeLayer {
   readonly blend: QuickCardBlend;
@@ -24,13 +13,6 @@ export interface NativeLayer {
 export interface NativeImage {
   readonly image: string;
   readonly size?: string;
-}
-
-export interface NativeRecipe {
-  readonly art: readonly NativeLayer[];
-  readonly frame: readonly NativeLayer[];
-  readonly edge: NativeLayer;
-  readonly gold: boolean;
 }
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
@@ -103,7 +85,7 @@ function paintImages(paint: QuickCardPaint): NativeImage[] {
   }
 }
 
-export function nativeLayer(layer: QuickCardFoilLayer): NativeLayer {
+function nativeLayer(layer: QuickCardFoilLayer): NativeLayer {
   return {
     blend: layer.blend,
     images: layer.paints.flatMap(paintImages),
@@ -115,22 +97,6 @@ export function nativeLayer(layer: QuickCardFoilLayer): NativeLayer {
   };
 }
 
-const recipes = new Map<string, NativeRecipe>();
-
-export function nativeRecipe(foil: QuickCardFoil, seed: number): NativeRecipe {
-  const key = `${foil}:${seed}`;
-  let recipe = recipes.get(key);
-  if (!recipe) {
-    const source = quickCardFoilRecipe(foil, seed);
-    recipe = { art: source.art.map(nativeLayer), frame: source.frame.map(nativeLayer), edge: nativeLayer(source.edge), gold: source.gold };
-    recipes.set(key, recipe);
-  }
-  return recipe;
-}
-
-export const GLARE: readonly NativeLayer[] = QUICK_CARD_GLARE.map(nativeLayer);
-export const BACK_FOIL: readonly NativeLayer[] = QUICK_CARD_BACK.art.map(nativeLayer);
-export const BACK_SWEEP: NativeLayer = nativeLayer(QUICK_CARD_BACK.sweep);
 export const BACK_EDGE: NativeLayer = nativeLayer(QUICK_CARD_BACK.edge);
 
 export function enamel(hue: number, gold: boolean): { hi: string; lo: string } {

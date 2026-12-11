@@ -78,11 +78,5 @@ export function warmQuickDeck(cards: readonly RankingItem[]): Promise<unknown> {
   return Promise.all([preloadDeckChrome(), ...quickDeckEntranceArt(cards).map((item) => measureCover(cardCover(item)))]);
 }
 
-export const deckPreparing = box(false);
-
-export function useDeckPreparing(): boolean {
-  return useSyncExternalStore(deckPreparing.subscribe, deckPreparing.get, deckPreparing.get);
-}
-
 export const QUICK_DECK_BACK = cardBack;
 export const QUICK_DECK_MARK = cardMark;
