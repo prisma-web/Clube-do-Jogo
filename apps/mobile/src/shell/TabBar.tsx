@@ -17,7 +17,8 @@ import { useHoldList } from '@/ui/hold-list';
 import type { QuickMenu } from '@/ui/hold-press';
 import { Paint } from '@/ui/paint';
 import { BAR, BAR_GAP, BAR_MAX_WIDTH, useTyping } from './insets';
-import { sectionOfPath, useBarVisible } from './route';
+import { useBarVisible } from './route';
+import { sectionOfPath } from './sections';
 import { tabMenus } from './tab-menus';
 import { openRegistroPick } from './registro-pick';
 

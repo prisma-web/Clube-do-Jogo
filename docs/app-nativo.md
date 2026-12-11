@@ -172,12 +172,62 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 
 `EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one
 `[navperf]` line to logcat (`adb logcat -s ReactNativeJS`) with `route` (tap to the first frame after the path
-changed), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query was
-fetching, closed by 600 ms of quiet), `longestBlock`, the cost of one cache write at that moment (`persistMs`,
-`persistKB`, `persisted`), and in dev builds React commits, render time and render time per main tab (`tabs`).
-Measure with production JS (`npx expo start --dev-client --no-dev --minify`): dev builds are several times
-slower. Tabs out of focus are not frozen: in dev they re-render 3–25 ms while a pushed page opens, and a freeze
-would blank the neighbour during a swipe.
+changed), `animStart` and `animEnd` (tap to the native stack's `transitionStart` and `transitionEnd`, as the JS
+thread receives them), `settled` (tap to the last moment the JS thread was blocked for more than 50 ms or a query
+was fetching, closed by 600 ms of quiet), `longestBlock`, `themedRenders` (how many themed components rendered:
+calls to `useFill` and `useThemeTokens`, the count that exposes work done outside the page being opened), the cost
+of one cache write at that moment (`persistMs`, `persistKB`, `persisted`), and in dev builds React commits, render
+time and render time per main tab (`tabs`). Measure with production JS (`npx expo start --dev-client --no-dev
+--minify`): dev builds are several times slower. For where the UI thread spends a push, record a Perfetto trace
+(sched + atrace `view gfx input` for the app) and read the `Choreographer#doFrame` and `Record View#draw()` slices
+after the input event; the scripts and queries are in `outputs/app-polimento-2026-12-10/entrada-paginas/ferramentas/`.
+The emulator draws every frame in 33–66 ms at best: compare before and after on the same machine, never against a
+phone. Tabs out of focus are not frozen: a freeze would blank the neighbour during a swipe.
+
+## Page entry
+
+Why a pushed page (game, profile, club pages, lists) felt slow to start, and the rules that keep it fast. Measured
+on 10 Dec 2026; numbers and traces in `outputs/app-polimento-2026-12-10/entrada-paginas/`.
+
+The native stack starts the slide only after the JS thread has rendered and committed the whole new page and the
+UI thread has drawn its first frame. Three things made that long; cover images and virtualization were not among
+them (expo-image decodes on Glide's own threads, after the slide had started, and the catalog's `t_cover_big`
+covers are already small; the game and profile pages hold about 30 and 50 texts).
+
+1. **Every mounted tab re-rendered on every push, Back and tab switch.** `ThemeSection` (Ilha Pacífica's
+   per-section tokens) followed the current path from above the stack, so each navigation changed it and every
+   themed component of every mounted tab re-rendered before the new page started: 104–160 themed components per
+   navigation, 25–80 ms of JS on the emulator.
+2. **Art rasterized in the first frame.** On Android react-native-svg draws each `Svg` into a bitmap on the UI
+   thread the first time it is drawn, then uploads it as a texture. The profile cover (masks, Gaussian blur, colour
+   matrices) froze the first frame of the profile for 290–360 ms on the emulator, and the slide waited for it.
+3. **The whole page was built before the slide**, including sections below the fold (gallery, credits, mugshots,
+   club relations, the profile's diary and lists).
+
+Rules:
+
+- **A page owns its theme section.** `stackPage` gives each stack page the section of its own route
+  (`sectionOfRoute` in `src/shell/sections.ts`), `TabPages` gives each main tab its own, and only the tab bar follows
+  the path (`SectionScope`). Never put a context whose value follows the current path above the stack: everything
+  mounted under it re-renders on every navigation.
+- **The first frame is what the slide shows:** hero, title, main actions, and short text right under them.
+  Sections below the fold and heavy art go in `AfterEntry` (`src/ui/page-entry.tsx`). It mounts them when the
+  native transition ends (`transitionEnd` with `closing: false`, from react-native-screens' `onAppear`; 0.9 s
+  fallback) and fades them in. `usePageEntered()` gives the same signal to logic. Main tabs, sheets and anything
+  outside a stack page are always entered. `InteractionManager` no longer exists in React Native 0.88: use the
+  transition events.
+- **No full-width SVG art with masks, filters or embedded images in a page's first frame.** Small `Paint` gradients
+  on buttons and cards are fine; a cover, backdrop or scene goes in `AfterEntry` or, better, is rasterized once and
+  shown as an image.
+- **Long lists that are not virtualized reveal progressively:** `useRevealCount(total)` gives the first 12 at once
+  and 16 more per idle callback after entry (`GameCollection`). A list that can reach hundreds of rows belongs in
+  FlashList (`ScreenList`).
+- **Measure a push before and after with the probe and a Perfetto trace**, never by feel on the emulator.
+
+Still open: the profile cover still costs a 275–340 ms frame on the emulator right after the page arrives (next:
+rasterize it once and cache it per profile, or drop the blur on Android); the `Contained` cover in
+`ui/game-cover.tsx` has the same SVG cost; opening a profile with its own theme re-themes the whole app
+(`usePaintTheme`), not measured because the demo has no profile themes.
 
 ## Uniwind spike (December 2026)
 

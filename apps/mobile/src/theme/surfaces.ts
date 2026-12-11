@@ -1,5 +1,6 @@
 import { createContext, use } from 'react';
 import type { AppSection } from '@clube-do-jogo/domain';
+import { countThemedRender } from '@/boot/nav-counter';
 import { REM, useThemeId, type ThemeId } from './index';
 import { themeFonts, themeShapes, type GeneratedThemeId, type ThemeFontKey } from './theme-shapes.generated';
 
@@ -65,6 +66,7 @@ export function useThemeShape(): ThemeShape {
 }
 
 export function useFill(name: string): Fill | undefined {
+  countThemedRender();
   const shape = useThemeShape();
   const section = use(ThemeSection);
   const scoped = shape.sections && section ? shape.sections[section]?.[name] : undefined;
@@ -148,6 +150,7 @@ export function cssBorder(value: string | undefined): CssBorder | undefined {
 }
 
 export function useThemeTokens(): (name: string) => string | undefined {
+  countThemedRender();
   const shape = useThemeShape();
   const section = use(ThemeSection);
   const scoped = shape.sections && section ? shape.sections[section] : undefined;

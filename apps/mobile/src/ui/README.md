@@ -22,7 +22,9 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 - Theme material comes from the generated theme (`@/theme/surfaces`: `useFill`, `useThemeTokens`, `useThemeShape`,
   `nativeShadow`), never from a table typed in a piece. Gradients are drawn by `Paint` (react-native-svg), CSS shadows
   go through `nativeShadow` (outer on the view, inset on an overlay between the paint and the content). Ilha
-  Pacífica's per-section tokens follow the current path through `ThemeSection` (`SectionScope` in the root layout).
+  Pacífica's per-section tokens come from `ThemeSection`: each stack page and main tab provides the section of its
+  own route (`src/shell/PageFrame.tsx`, `src/shell/TabPages.tsx`); only the tab bar follows the current path
+  (`SectionScope`). See "Page entry" in `docs/app-nativo.md`.
 
 ## Pieces
 
@@ -56,6 +58,7 @@ web's token names (Uniwind); copy comes from `packages/domain` labels. `/dev/ui`
 | `like.tsx` | `LikeHeart`, `LikeButton` | Favourites |
 | `sheet.tsx` | `Sheet` on TrueSheet (title, trailing action, footer, `dirty`, `scrollKey`: back to the top when it changes; its scroll view is the `ScreenScroll` a `Sortable` inside drives), `useDiscardGuard`, `DiscardGuard`, `useInSheet` | Forms and pickers that slide up. Parts report changes with `useDiscardGuard(value)`; Back, drag and Cancelar then ask before discarding. A focused multiline field stays whole above the keyboard |
 | `screen.tsx` | `TopBar` (back chevron in the accent colour, Ilha Pacífica's scalloped edge from `topbar-scallop`), `Screen` (scroll, keyboard, refresh, hero), `MediaScreen` (a page that starts with art: `leading` and `trailing` buttons stay over it and a solid top bar with a hairline fades in behind them once the art scrolls away; profile and game page), `ScreenList` (FlashList), `useTabState` (filters of a tab page that survive its unmount; `TabScreen memory=` keeps them and the scroll offset for the session), `TabScreen` (segmented tabs with icons, `accessory` under them, `loading` = the content shown under the bar and tabs while the page loads, controlled by `value`/`onChange`, pages rendered next to the current one and kept once visited, each page its own scroll with `onRefresh` and `ScreenScroll`; at its first or last page a swipe goes on to the main tab pager; no swipe while a hold menu or sheet is open), `useScreenScroll` | The frame of every page |
+| `page-entry.tsx` | `AfterEntry` (children mount when the stack page's slide ends and fade in; `fallback`, `className`), `usePageEntered()`, `useRevealCount(total)` (first 12, then 16 per idle callback after entry) | Sections below the fold, heavy art and long non-virtualized lists of a pushed page ("Page entry" in `docs/app-nativo.md`) |
 | `page-tabs.tsx` | `PageTabs` (segmented tabs + a pager that sits inside a scrolling page, as tall as its page) | Tabs below other content of a page (GOTY) |
 | `presence.ts` | `anyLayerOpen()`, `useAnyLayerOpen()` | Whether a sheet, menu, popover, alert or hold menu is open (gates wait for it) |
 | `overlays.tsx`, `overlayStore.ts` | `menu`, `showPopover`, `confirm`, `choose`, `toast` (with undo), `OverlayHost`, `usePresence` | The top layer above sheets |

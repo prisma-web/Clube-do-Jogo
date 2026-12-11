@@ -11,6 +11,7 @@ import { useFrame } from '@/ui/measure';
 import { Poster } from '@/ui/media';
 import type { MenuEntry } from '@/ui/overlayStore';
 import { Card } from '@/ui/list';
+import { useRevealCount } from '@/ui/page-entry';
 import { GameCard, useGameSubject, type GameCardExtras } from './GameCard';
 import { statusIcons } from './game-icons';
 import { useGameMenu, withExtras, type GameMenuSubject } from './game-menu';
@@ -125,10 +126,12 @@ function GameRow({ entry, signedIn }: { entry: GameEntry; signedIn: boolean }) {
 export function GameCollection({ entries, signedIn, view: fixed }: { entries: readonly GameEntry[]; signedIn: boolean; view?: GameView }) {
   const [chosen] = useGameView();
   const view = fixed ?? chosen;
+  const revealed = useRevealCount(entries.length);
+  const shown = entries.slice(0, revealed);
   if (view === 'list')
     return (
       <Card>
-        {entries.map((entry, index) => (
+        {shown.map((entry, index) => (
           <View key={entry.listKey ?? entry.game.id}>
             {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
             <GameRow entry={entry} signedIn={signedIn} />
@@ -137,7 +140,7 @@ export function GameCollection({ entries, signedIn, view: fixed }: { entries: re
       </Card>
     );
   const rows: GameEntry[][] = [];
-  for (let i = 0; i < entries.length; i += 2) rows.push(entries.slice(i, i + 2));
+  for (let i = 0; i < shown.length; i += 2) rows.push(shown.slice(i, i + 2));
   return (
     <View className="gap-4">
       {rows.map((row) => (
