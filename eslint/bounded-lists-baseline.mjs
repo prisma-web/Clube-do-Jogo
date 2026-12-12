@@ -1,0 +1,17 @@
+export const BOUNDED_LISTS_BASELINE = {
+  "apps/mobile/src/areas/account/BlockedPeople.tsx": 1,
+  "apps/mobile/src/areas/account/security/Sessions.tsx": 1,
+  "apps/mobile/src/areas/club-admin/ClubsPage.tsx": 1,
+  "apps/mobile/src/areas/club-admin/MeetingPage.tsx": 1,
+  "apps/mobile/src/areas/club/ClubSwitcher.tsx": 2,
+  "apps/mobile/src/areas/games/GameSections.tsx": 1,
+  "apps/mobile/src/areas/games/notes/NotesPage.tsx": 2,
+  "apps/mobile/src/areas/games/notes/NotesSyncPanel.tsx": 3,
+  "apps/mobile/src/areas/goty/personal.tsx": 2,
+  "apps/mobile/src/areas/home/ProductUpdatesPage.tsx": 2,
+  "apps/mobile/src/areas/home/cards.tsx": 1,
+  "apps/mobile/src/areas/profile/CoverEditor.tsx": 1,
+  "apps/mobile/src/areas/voting/VoteParticipationSheet.tsx": 1,
+  "apps/mobile/src/components/add-to-list.tsx": 1,
+  "apps/mobile/src/components/add-to-vote.tsx": 1,
+};

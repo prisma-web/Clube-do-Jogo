@@ -3466,6 +3466,7 @@ export type Database = {
           recipient_user_id: string
         }[]
       }
+      club_badge_input: { Args: { target_club: string }; Returns: Json }
       club_capabilities: { Args: { target_club: string }; Returns: Json }
       club_meeting_detail: { Args: { target_meeting: string }; Returns: Json }
       club_meetings_overview: {
@@ -3475,6 +3476,17 @@ export type Database = {
       club_member_ids: {
         Args: { roles?: string[]; target_club: string }
         Returns: string[]
+      }
+      club_member_list: {
+        Args: { include_banned?: boolean; target_club: string }
+        Returns: {
+          avatar_crop: Json
+          avatar_url: string
+          name: string
+          role: string
+          status: string
+          user_id: string
+        }[]
       }
       club_ranking: {
         Args: { target_club: string; vote_month: string }
@@ -3901,6 +3913,13 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      project_catalog_games: {
+        Args: { payloads: Json }
+        Returns: {
+          catalog_id: string
+          game: Json
+        }[]
       }
       project_diary_progress: {
         Args: {

@@ -60,22 +60,24 @@ const visibleSkeletons = (page: Page) =>
   page.locator('[aria-busy="true"]').evaluateAll((nodes) => nodes.filter((node) => (node as HTMLElement).offsetParent !== null).length);
 
 const destinations = [
-  { name: 'a club page', href: '/c/clube-do-jogo/encontros', ready: (page: Page) => page.getByRole('heading', { name: 'Encontros' }) },
+  { name: 'a club page', href: '/c/clube-do-jogo/encontros', ready: (page: Page) => page.getByRole('button', { name: /^(Novo|Propor)$/ }) },
   { name: 'a server page', href: '/atividade', ready: (page: Page) => page.getByRole('heading', { name: 'Notificações' }) },
 ];
 
 for (const destination of destinations) {
-  test(`${destination.name} opens at the tap, before the server answers, and paints final on a revisit`, async ({ page }) => {
+  test(`${destination.name} shows its skeleton at the tap, mounts once when the server answers, and paints final on a revisit`, async ({ page }) => {
     await openClub(page);
     await prefetch(page, destination.href);
     const hold = await holdNavigation(page, destination.href);
 
     await navigate(page, destination.href);
     await expect(page).toHaveURL(new RegExp(`${destination.href}$`));
-    await expect(destination.ready(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Hades' })).toHaveCount(0);
+    await expect.poll(() => visibleSkeletons(page)).toBeGreaterThan(0);
     expect(hold.held()).toBe(1);
     await hold.release();
     await expect(destination.ready(page)).toBeVisible();
+    await expect.poll(() => visibleSkeletons(page)).toBe(0);
 
     await navigate(page, '/c/clube-do-jogo');
     await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
@@ -86,6 +88,7 @@ for (const destination of destinations) {
     await expect(page).toHaveURL(new RegExp(`${destination.href}$`));
     await expect(destination.ready(page)).toBeVisible();
     expect(await visibleSkeletons(page)).toBe(0);
+    expect(again.held()).toBe(0);
     await again.release();
   });
 }

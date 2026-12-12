@@ -12,6 +12,7 @@ import { toast } from '@/ui/overlayStore';
 import { Screen } from '@/ui/screen';
 import { MeetingCreateSheet } from './meeting-sheets';
 import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, Pill, RsvpPill } from './pieces';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function MeetingsSkeleton() {
   return (
@@ -22,7 +23,7 @@ function MeetingsSkeleton() {
             <Skeleton className="h-4 w-28" />
           </View>
           <Card className="overflow-hidden">
-            {Array.from({ length: rows }).map((_, index) => (
+            {bounded(Array.from({ length: rows }), FEW_MAX).map((_, index) => (
               <View key={index}>
                 {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
                 <View className="h-[92px] flex-row items-center gap-3 px-4">

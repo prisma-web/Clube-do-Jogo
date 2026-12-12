@@ -9,6 +9,7 @@ import { ListRow, ListSection } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { Sheet } from '@/ui/sheet';
 import { VOTE_CHOICE_OPTIONS } from './tone';
+import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 
 function reasonLine(person: VoteParticipant) {
   if (person.reason === 'other' && person.reasonText) return person.reasonText;
@@ -47,7 +48,7 @@ function Participants({ target, onClose }: { target: ParticipantsTarget; onClose
       <Segmented label="Escolha" value={active} onChange={setActive} options={VOTE_CHOICE_OPTIONS.map(({ value, label }) => ({ value, label: `${label} · ${profiles[value].length}` }))} />
       {people.length ? (
         <ListSection>
-          {people.map((person) => (
+          {bounded(people, CLUB_MEMBERS_MAX).map((person) => (
             <ListRow
               key={person.id}
               leading={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} size={40} />}

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useGameRegistros } from '@clube-do-jogo/client';
+import { useGameRegistros, useNoteTimes } from '@clube-do-jogo/client';
 import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
-import { useNotes } from '@/areas/games/notes/notes-sync';
 import { imageUrl } from '@/platform/config';
 import { notesHref, registrosHref } from '@/components/game-menu';
 import type { RegistroGame } from '@/components/registro-store';
@@ -23,7 +22,7 @@ export function registroGameOf(game: Game): RegistroGame {
 
 export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (status: GameStatus | null) => void }) {
   const mine = useGameRegistros(game.id).data;
-  const noteCount = useNotes(game.id).data?.length ?? 0;
+  const noteCount = useNoteTimes(game.id).data?.length ?? 0;
   const status = mine?.status;
   const report = useRef(onStatus);
   useEffect(() => {

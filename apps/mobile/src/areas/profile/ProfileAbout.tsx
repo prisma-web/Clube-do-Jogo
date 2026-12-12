@@ -4,6 +4,7 @@ import type { DiaryEntry } from '@clube-do-jogo/data';
 import {
   averageRatingNote,
   collapsedTiles,
+  FAVORITE_GENRES_MAX,
   formatAverageRating,
   isFinishedStatus,
   latestPerGame,
@@ -24,6 +25,7 @@ import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Skeleton } from '@/ui/feedback';
 import { ConsoleTiles } from '@/areas/account/consoles';
+import { bounded } from '@/ui/bounded';
 
 const FINISHED_COVERS = 4;
 
@@ -52,7 +54,7 @@ export function ProfileFinished({ stats, entries }: { stats: ProfileStats | unde
           ) : null}
         </View>
         <View className="shrink-0 flex-row">
-          {covers.map((entry, index) => (
+          {bounded(covers, FINISHED_COVERS).map((entry, index) => (
             <View key={entry.id} style={{ marginLeft: index ? -0.625 * REM : 0, zIndex: index }} className="rounded-[8px] border-2 border-bg-2">
               <Poster src={entry.game.image_url} title={entry.game.title} thumb width={2.25 * REM} />
             </View>
@@ -81,7 +83,7 @@ function Chips({ title, showLessLabel, items }: { title: string; showLessLabel: 
         {title}
       </Text>
       <View className="mt-2.5 flex-row flex-wrap gap-2">
-        {items.slice(0, count).map((item) => (
+        {bounded(items.slice(0, count), FAVORITE_GENRES_MAX).map((item) => (
           <View key={item.key} className="h-9 justify-center rounded-button bg-fill-3 px-3.5">
             <Text className="text-subhead text-label">{item.label}</Text>
           </View>

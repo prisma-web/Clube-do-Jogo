@@ -75,7 +75,10 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
     const back = (current: Ranking) => revertVote(current ?? [], game.id, previousRow);
     const next = forward(previous);
     write(forward);
-    if (isDemo) return true;
+    if (isDemo) {
+      await dataClient.setVote({ userId: userId ?? '', isDemo, month, gameId: game.id, choice, reason, reasonText: reasonText ?? undefined });
+      return true;
+    }
     try {
       const result = await save(game.id, choice, reason, reasonText, undo ? null : {
         previousChoice: previousRow?.myChoice ?? null,
@@ -108,7 +111,10 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
   }
 
   async function quickVote(item: RankingItem, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null): Promise<QuickVoteResult> {
-    if (isDemo) return { saved: true, limitReached: false, error: null };
+    if (isDemo) {
+      await apply(item.game, choice, reason, reasonText);
+      return { saved: true, limitReached: false, error: null };
+    }
     const context = rankedVoteEffects(read(), { gameId: item.game.id, choice }, voter(reason, reasonText), formula, hidden);
     try {
       const result = await save(item.game.id, choice, reason, reasonText, context);

@@ -1,18 +1,20 @@
-import { createContext, startTransition, use, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { createContext, memo, startTransition, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
+import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type PagerView from 'react-native-pager-view';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
+import { useTabRetap } from '@/shell/tab-retap';
 import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
 import { Segmented } from './controls';
+import { usePageEntered } from './page-entry';
 import { AnimatedPagerView, usePagerPosition } from './pager';
 import { useAnyLayerOpen } from './presence';
 
@@ -20,6 +22,8 @@ export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
 const MEDIA_BAR_FADE = [9 * REM, 14 * REM];
 const SCROLL_OFFSET = 'scroll-offset';
+const DRAW_DISTANCE = 320;
+const NEIGHBOUR_WAIT_MS = 600;
 
 export const ScreenScroll = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
 export const useScreenScroll = () => use(ScreenScroll);
@@ -141,13 +145,15 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
+  const typing = useRef<KeyboardAwareScrollViewRef>(null);
+  useTabRetap(() => (keyboard ? typing.current : scroller.current)?.scrollTo({ y: 0, animated: true }));
   const content = { paddingHorizontal: bleed ? 0 : 16, paddingTop: hero ? 0 : 12, paddingBottom: room, gap: 24 };
   const body = !scroll ? (
     <View className="flex-1" style={content}>
       {children}
     </View>
   ) : keyboard ? (
-    <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
+    <KeyboardAwareScrollView ref={typing} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
       {children}
     </KeyboardAwareScrollView>
   ) : (
@@ -186,13 +192,116 @@ export function MediaScreen({ leading, trailing, onRefresh, children }: { leadin
   );
 }
 
-export function ScreenList<T>({ contentContainerStyle, ref, header, ...props }: FlashListProps<T> & { ref?: Ref<FlashListRef<T>>; header?: HeaderProps }) {
+interface ListHost {
+  refresh?: ReactElement;
+  gap: number;
+  memory?: PageMemory;
+  active: boolean;
+}
+
+const ListHostContext = createContext<ListHost | null>(null);
+const ListScroller = createContext<AnimatedRef<Animated.ScrollView> | null>(null);
+
+function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref) ref.current = value;
+}
+
+function PageScroll({ ref, ...props }: ScrollViewProps & { ref?: Ref<Animated.ScrollView> }) {
+  const scroller = use(ListScroller);
+  const attach = useCallback(
+    (node: Animated.ScrollView | null) => {
+      scroller?.(node);
+      assignRef(ref, node);
+    },
+    [ref, scroller],
+  );
+  return <Animated.ScrollView {...props} ref={attach} />;
+}
+
+export type PageListProps<T> = Omit<FlashListProps<T>, 'ListHeaderComponent' | 'ListFooterComponent' | 'refreshControl' | 'renderScrollComponent' | 'contentContainerStyle'> & {
+  header?: ReactNode;
+  footer?: ReactNode;
+  gap?: number;
+  ref?: Ref<FlashListRef<T>>;
+};
+
+export function PageList<T>({ header, footer, gap, ref, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollEnd, onContentSizeChange, ...props }: PageListProps<T>) {
+  const host = use(ListHostContext);
   const room = useBottomRoom();
+  const scroller = useAnimatedRef<Animated.ScrollView>();
+  const list = useRef<FlashListRef<T> | null>(null);
+  const memory = host?.memory;
+  const resume = useRef((memory?.get(SCROLL_OFFSET) as number | undefined) ?? 0);
+  const space = gap ?? host?.gap ?? 24;
+  const attach = useCallback(
+    (node: FlashListRef<T> | null) => {
+      list.current = node;
+      assignRef(ref, node);
+    },
+    [ref],
+  );
+  const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory?.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
+  useTabRetap(() => {
+    if (host?.active === false) return;
+    resume.current = 0;
+    memory?.set(SCROLL_OFFSET, 0);
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  });
+  return (
+    <ListScroller value={scroller}>
+      <ScreenScroll value={host?.active === false ? null : scroller}>
+        <FlashList
+          ref={attach}
+          renderScrollComponent={PageScroll}
+          keyboardShouldPersistTaps="handled"
+          drawDistance={DRAW_DISTANCE}
+          refreshControl={host?.refresh}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room }}
+          ListHeaderComponent={header ? <View style={{ gap: space, paddingBottom: space }}>{header}</View> : null}
+          ListFooterComponent={footer ? <View style={{ gap: space, paddingTop: space }}>{footer}</View> : null}
+          onScrollBeginDrag={(event) => {
+            resume.current = 0;
+            onScrollBeginDrag?.(event);
+          }}
+          onScrollEndDrag={(event) => {
+            keep(event);
+            onScrollEndDrag?.(event);
+          }}
+          onMomentumScrollEnd={(event) => {
+            keep(event);
+            onMomentumScrollEnd?.(event);
+          }}
+          onContentSizeChange={(width, height) => {
+            const offset = resume.current;
+            if (offset) {
+              list.current?.scrollToOffset({ offset, animated: false });
+              if (height > offset) resume.current = 0;
+            }
+            onContentSizeChange?.(width, height);
+          }}
+          {...props}
+        />
+      </ScreenScroll>
+    </ListScroller>
+  );
+}
+
+export function ListScreen({ onRefresh, children, ...bar }: HeaderProps & { onRefresh?: () => Promise<unknown>; children: ReactNode }) {
+  const refresh = useRefresh(onRefresh);
   return (
     <View className="flex-1">
-      <TopBar {...header} />
-      <FlashList ref={ref} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, ...(contentContainerStyle as object) }} {...props} />
+      <TopBar {...bar} />
+      <ListHostContext value={{ refresh, gap: 24, active: true }}>{children}</ListHostContext>
     </View>
+  );
+}
+
+export function ScreenList<T>({ bar, onRefresh, ...props }: PageListProps<T> & { bar?: HeaderProps; onRefresh?: () => Promise<unknown> }) {
+  return (
+    <ListScreen {...bar} onRefresh={onRefresh}>
+      <PageList {...props} />
+    </ListScreen>
   );
 }
 
@@ -201,6 +310,7 @@ export interface ScreenTab<T extends string> {
   label: string;
   icon?: IconName;
   content: ReactNode;
+  list?: boolean;
   onRefresh?: () => Promise<unknown>;
 }
 
@@ -236,12 +346,26 @@ export function useTabState<T>(name: string, initial: T): [T, (next: T) => void]
   return [value, set];
 }
 
-function TabPage({ active, gap, memory, onRefresh, children }: { active: boolean; gap: number; memory: PageMemory; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
+interface TabPageProps {
+  active: boolean;
+  gap: number;
+  memory: PageMemory;
+  onRefresh?: () => Promise<unknown>;
+  children: ReactNode;
+}
+
+function ScrollTabPage({ active, gap, memory, onRefresh, children }: TabPageProps) {
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
   const resume = useRef((memory.get(SCROLL_OFFSET) as number | undefined) ?? 0);
   const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
+  useTabRetap(() => {
+    if (!active) return;
+    resume.current = 0;
+    memory.set(SCROLL_OFFSET, 0);
+    scroller.current?.scrollTo({ y: 0, animated: true });
+  });
   return (
     <Animated.ScrollView
       ref={scroller}
@@ -267,6 +391,33 @@ function TabPage({ active, gap, memory, onRefresh, children }: { active: boolean
   );
 }
 
+function ListTabPage({ active, gap, memory, onRefresh, children }: TabPageProps) {
+  const refresh = useRefresh(onRefresh);
+  const host = useMemo(() => ({ refresh, gap, memory, active }), [refresh, gap, memory, active]);
+  return (
+    <View className="flex-1">
+      <PageState value={memory}>
+        <ListHostContext value={host}>{children}</ListHostContext>
+      </PageState>
+    </View>
+  );
+}
+
+const TabPage = memo(function TabPage({ list, ...props }: TabPageProps & { list: boolean }) {
+  return list ? <ListTabPage {...props} /> : <ScrollTabPage {...props} />;
+});
+
+function useNeighboursReady(): boolean {
+  const entered = usePageEntered();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (ready || !entered) return undefined;
+    const idle = requestIdleCallback(() => setReady(true), { timeout: NEIGHBOUR_WAIT_MS });
+    return () => cancelIdleCallback(idle);
+  }, [entered, ready]);
+  return ready;
+}
+
 export function TabScreen<T extends string>({ tabs, value, onChange, label, accessory, gap = 24, memory, loading, ...header }: TabScreenProps<T>) {
   const [ownPages] = useState(() => new Map<string, PageMemory>());
   const pager = useRef<PagerView>(null);
@@ -275,6 +426,22 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
   const [visited, setVisited] = useState<ReadonlySet<T>>(() => new Set([value]));
   if (!visited.has(value)) setVisited(new Set([...visited, value]));
   const { position, onPageScroll } = usePagerPosition(index);
+  const neighbours = useNeighboursReady();
+  const latest = useRef(tabs);
+  useLayoutEffect(() => {
+    latest.current = tabs;
+  });
+  const refreshable = tabs.map((t) => (t.onRefresh ? t.value : '')).join(' ');
+  const refreshers = useMemo(
+    () =>
+      new Map(
+        refreshable
+          .split(' ')
+          .filter(Boolean)
+          .map((value) => [value, () => latest.current.find((t) => t.value === value)?.onRefresh?.() ?? Promise.resolve()] as const),
+      ),
+    [refreshable],
+  );
   const target = useRef(index);
   useLayoutEffect(() => {
     if (target.current === index) return;
@@ -312,11 +479,11 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
           }}
         >
           {tabs.map((t, i) =>
-            Math.abs(i - index) > 1 && !visited.has(t.value) ? (
+            i !== index && !visited.has(t.value) && !(neighbours && Math.abs(i - index) === 1) ? (
               <View key={t.value} collapsable={false} />
             ) : (
               <View key={t.value} collapsable={false}>
-                <TabPage active={i === index} gap={gap} memory={memory ? pageMemory(keptPages, `${memory}:${t.value}`) : pageMemory(ownPages, t.value)} onRefresh={t.onRefresh}>
+                <TabPage active={i === index} list={!!t.list} gap={gap} memory={memory ? pageMemory(keptPages, `${memory}:${t.value}`) : pageMemory(ownPages, t.value)} onRefresh={refreshers.get(t.value)}>
                   {t.content}
                 </TabPage>
               </View>

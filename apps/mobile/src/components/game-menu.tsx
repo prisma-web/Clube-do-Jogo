@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { imageUrl } from '@/platform/config';
 import { useFavoriteActions, useRegistroActions } from '@clube-do-jogo/client';
@@ -101,12 +101,26 @@ function gameMenu({ game, status, favorite }: GameMenuSubject, { registros, favo
   };
 }
 
-export function useGameMenu() {
+export type GameMenuOf = (subject: GameMenuSubject) => QuickMenu;
+
+function useGameMenu(): GameMenuOf {
   const tools = useMenuTools();
   const latest = useRef(tools);
   useEffect(() => {
     latest.current = tools;
   });
-  return (subject: GameMenuSubject) => gameMenu(subject, latest.current);
+  const [menuOf] = useState<GameMenuOf>(() => (subject: GameMenuSubject) => gameMenu(subject, latest.current));
+  return menuOf;
 }
 
+const MenuScope = createContext<GameMenuOf | null>(null);
+
+export function GameMenuScope({ children }: { children: ReactNode }) {
+  return <MenuScope value={useGameMenu()}>{children}</MenuScope>;
+}
+
+export function useScopedGameMenu(): GameMenuOf {
+  const menuOf = use(MenuScope);
+  if (!menuOf) throw new Error('useScopedGameMenu precisa estar dentro de GameMenuScope.');
+  return menuOf;
+}

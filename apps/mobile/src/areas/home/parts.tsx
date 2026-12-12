@@ -8,7 +8,6 @@ import { Icon, Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Bubble } from '@/ui/badges';
 import { Stars } from '@/ui/rating';
-import { HorizontalScroller } from '@/ui/scroller';
 
 export function ReviewText({ text, masked, clamp, className = '' }: { text: string; masked: boolean; clamp?: boolean; className?: string }) {
   const [revealed, setRevealed] = useState(false);
@@ -79,14 +78,6 @@ export function HomeSection({ title, href, children }: { title: string; href?: s
       )}
       {children}
     </View>
-  );
-}
-
-export function Shelf({ label, gap = 12, children }: { label: string; gap?: number; children: ReactNode }) {
-  return (
-    <HorizontalScroller label={label} gap={gap}>
-      {children}
-    </HorizontalScroller>
   );
 }
 

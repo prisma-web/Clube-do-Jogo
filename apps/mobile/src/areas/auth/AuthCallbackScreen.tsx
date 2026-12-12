@@ -11,6 +11,7 @@ import { Screen } from '@/ui/screen';
 import { useColor } from '@/theme';
 import { callbackStep, signedOutTarget } from './callback';
 import { rememberNext } from './links';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const pending = new Map<string, Promise<{ code?: string } | null>>();
 
@@ -61,7 +62,7 @@ export function AuthCallbackScreen() {
           </Text>
           <Text className="text-body text-label-2">{problem.detail}</Text>
           <View className="flex-row flex-wrap gap-x-6 gap-y-2">
-            {problem.actions.map((action) => (
+            {bounded(problem.actions, FEW_MAX).map((action) => (
               <Button key={action.href} title={action.label} variant="plain" onPress={() => go(action.href, { replace: true })} />
             ))}
           </View>

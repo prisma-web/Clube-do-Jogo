@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View } from 'react-native';
 import type { DiaryEntry } from '@clube-do-jogo/data';
 import { dayParts, GAME_STATUS_LABELS, gameHref, openGameLabel, registroDateLabel, todayISO, type GameLog } from '@clube-do-jogo/domain';
@@ -23,11 +24,11 @@ export function LogMarks({ log }: { log: Pick<GameLog, 'rating' | 'review'> }) {
   );
 }
 
-export function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: () => void }) {
+export const DiaryRow = memo(function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: (entry: DiaryEntry) => void }) {
   const { day, weekday } = dayParts(entry);
   return (
     <View className="flex-row items-center">
-      <Press feedback="row" label={`${entry.game.title}, ${registroDateLabel(entry, todayISO())}`} onPress={onOpen} className="min-h-[4.25rem] min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4 pr-1">
+      <Press feedback="row" label={`${entry.game.title}, ${registroDateLabel(entry, todayISO())}`} onPress={() => onOpen(entry)} className="min-h-[4.25rem] min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4 pr-1">
         <View className="w-9 shrink-0 items-center">
           <Text className={`tabular text-title2 font-semibold leading-6 ${weekday ? 'text-label' : 'text-label-4'}`}>{day}</Text>
           <Text className="text-caption text-label-2">{weekday}</Text>
@@ -55,20 +56,7 @@ export function DiaryRow({ entry, onOpen }: { entry: DiaryEntry; onOpen: () => v
       </View>
     </View>
   );
-}
-
-export function DiaryRows({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
-  return (
-    <Card>
-      {entries.map((entry, index) => (
-        <View key={entry.id}>
-          {index > 0 ? <View className="ml-4 h-hairline bg-separator" /> : null}
-          <DiaryRow entry={entry} onOpen={() => onOpen(entry)} />
-        </View>
-      ))}
-    </Card>
-  );
-}
+});
 
 export function MonthHeader({ label, total }: { label: string; total: number }) {
   return (

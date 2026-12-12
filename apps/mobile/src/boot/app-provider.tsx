@@ -16,7 +16,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryCacheKeeper, createQueryClient } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient, keys, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   bindSupabaseAppState,
@@ -31,7 +31,8 @@ import { createInitialSessionGate, shouldHydrateAuthSession, type AuthSessionSna
 import { clearPushSession, preparePushSignOut } from '@/state/push-session';
 import { publishIdentity } from '@/state/identity-scope';
 import { authMessage } from '@/state/auth-messages';
-import { queryCacheBuster, queryCacheStorage } from './query-storage';
+import { queryCacheBuster, queryCacheIdle, queryCacheStorage } from './query-storage';
+import { forgetSessionSnapshots, readSessionSnapshot, writeSessionSnapshot, type ClubSessionLoad } from './session-snapshot';
 import { activeClubStorageKey, demoClubSelection, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
 
 export interface MfaChallenge {
@@ -109,9 +110,12 @@ function initialState(): SessionState {
 
 export function AppProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [queryClient] = useState(createQueryClient);
-  const [cacheKeeper] = useState(() => createQueryCacheKeeper({ queryClient, storage: queryCacheStorage, buster: queryCacheBuster }));
+  const [cacheKeeper] = useState(() => createQueryCacheKeeper({ queryClient, storage: queryCacheStorage, buster: queryCacheBuster, idle: queryCacheIdle }));
   const dropQueries = cacheKeeper.drop;
-  const forgetStoredQueries = cacheKeeper.forget;
+  const forgetStoredQueries = useCallback(() => {
+    cacheKeeper.forget();
+    forgetSessionSnapshots(queryCacheStorage);
+  }, [cacheKeeper]);
   const dataClients = useRef(new Map<string, DataClient>());
   const dataClientFor = useCallback((clubId: string | null): DataClient => {
     const key = clubId || '';
@@ -136,27 +140,41 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
 
-  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string) => {
-    const [clubs, storedClubId] = await Promise.all([
-      readClubMemberships(getMobileSupabaseClient(), userId),
-      requestedClubId ? Promise.resolve(requestedClubId) : nativeStorage.getItem(activeClubStorageKey(userId)).catch(() => null),
-    ]);
+  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
+    const readScope = (clubId: string | null) => {
+      const client = dataClientFor(clubId);
+      return Promise.all([
+        client.readSessionProfile(userId, false),
+        clubId ? client.readCycles(false) : Promise.resolve(NO_CYCLES),
+        requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
+      ]);
+    };
+    const clubsRead = readClubMemberships(getMobileSupabaseClient(), userId);
+    void clubsRead.catch(() => undefined);
+    const storedClubId = requestedClubId ?? (await nativeStorage.getItem(activeClubStorageKey(userId)).catch(() => null));
+    const guessed = storedClubId ? readScope(storedClubId) : null;
+    void guessed?.catch(() => undefined);
+    const clubs = await clubsRead;
     const club = chooseActiveClub(clubs, storedClubId);
-    const client = dataClientFor(club?.id || null);
-    const [account, cycleState, storedMonth] = await Promise.all([
-      client.readSessionProfile(userId, false),
-      club ? client.readCycles(false) : Promise.resolve(NO_CYCLES),
-      requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(club?.id || null)).catch(() => null),
-    ]);
+    const clubId = club?.id || null;
+    const [account, cycleState, storedMonth] = guessed && clubId === storedClubId ? await guessed : await readScope(clubId);
     return {
       profile: account.profile,
       isAdmin: account.isAdmin,
       clubRole: account.clubRole,
       clubs,
-      clubId: club?.id || null,
+      clubId,
       ...resolveCycleSelection(club ? cycleState : null, storedMonth),
     };
   }, [dataClientFor]);
+
+  const rememberSession = useCallback((userId: string, loaded: ClubSessionLoad) => {
+    try {
+      writeSessionSnapshot(queryCacheStorage, userId, loaded);
+    } catch {
+      return;
+    }
+  }, []);
 
   useEffect(() => {
     publishIdentity({ userId: state.userId, isDemo: state.isDemo, sessionEpoch });
@@ -207,12 +225,57 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const stopRefresh = bindSupabaseAppState(supabase);
     let mounted = true;
     let hydrateRequest = 0;
+    let stopSeededRetry: (() => void) | null = null;
+    const clearSeededRetry = () => {
+      stopSeededRetry?.();
+      stopSeededRetry = null;
+    };
+    const applyLoaded = (userId: string, loaded: ClubSessionLoad, seeded: ClubSessionLoad | null) => {
+      rememberSession(userId, loaded);
+      setState(current => ({
+        ready: true,
+        switchingClubId: null,
+        userId,
+        mfaChallenge: null,
+        isDemo: false,
+        error: null,
+        ...loaded,
+        ...(seeded && current.clubId === loaded.clubId && current.selectedMonth !== seeded.selectedMonth && loaded.months.includes(current.selectedMonth)
+          ? { selectedMonth: current.selectedMonth }
+          : null),
+      }));
+    };
+    const retrySeededLoad = (userId: string, generation: number, seeded: ClubSessionLoad) => {
+      clearSeededRetry();
+      const attempt = () => {
+        clearSeededRetry();
+        loadClubSession(userId, null).then(
+          loaded => {
+            if (mounted && generation === generationRef.current) applyLoaded(userId, loaded, seeded);
+          },
+          () => {
+            if (mounted && generation === generationRef.current) retrySeededLoad(userId, generation, seeded);
+          },
+        );
+      };
+      const foreground = AppState.addEventListener('change', (status: AppStateStatus) => {
+        if (status === 'active') attempt();
+      });
+      const stopOnline = onlineManager.subscribe(online => {
+        if (online) attempt();
+      });
+      stopSeededRetry = () => {
+        foreground.remove();
+        stopOnline();
+      };
+    };
     const hydrate = async (session: Session | null) => {
       const request = ++hydrateRequest;
       const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
       if (!mounted || request !== hydrateRequest) return;
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
+      clearSeededRetry();
       dropQueries();
       if (!session || mfaPending) forgetStoredQueries();
       const nextEpoch = sessionEpochRef.current + 1;
@@ -235,10 +298,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         }));
         return;
       }
+      const userId = session.user.id;
+      const seeded = readSessionSnapshot(queryCacheStorage, userId);
       if (mounted) setState(current => ({
         ...current,
-        ready: false,
-        userId: session.user.id,
+        ready: Boolean(seeded),
+        userId,
         mfaChallenge: null,
         profile: null,
         isDemo: false,
@@ -247,21 +312,19 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         clubs: [],
         clubId: null,
         clubRole: null,
+        switchingClubId: null,
+        ...seeded,
       }));
       try {
-        const loaded = await loadClubSession(session.user.id, null);
+        const loaded = await loadClubSession(userId, null);
         if (!mounted || generation !== generationRef.current) return;
-        setState({
-          ready: true,
-          switchingClubId: null,
-          userId: session.user.id,
-          mfaChallenge: null,
-          isDemo: false,
-          error: null,
-          ...loaded,
-        });
+        applyLoaded(userId, loaded, seeded);
       } catch (error) {
         if (!mounted || generation !== generationRef.current) return;
+        if (seeded) {
+          retrySeededLoad(userId, generation, seeded);
+          return;
+        }
         setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível carregar sua conta.') }));
       }
     };
@@ -296,19 +359,33 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     });
     return () => {
       mounted = false;
+      clearSeededRetry();
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
       recheckRef.current = () => undefined;
       stopRefresh();
     };
-  }, [dropQueries, forgetStoredQueries, loadClubSession, supabase]);
+  }, [dropQueries, forgetStoredQueries, loadClubSession, rememberSession, supabase]);
 
   const setSelectedMonth = useCallback((month: string) => {
-    if (!stateRef.current.months.includes(month)) return;
-    setState(current => ({ ...current, selectedMonth: month, error: null }));
-    void nativeStorage.setItem(selectedMonthStorageKey(stateRef.current.clubId), month);
-  }, []);
+    const current = stateRef.current;
+    if (!current.months.includes(month)) return;
+    setState(previous => ({ ...previous, selectedMonth: month, error: null }));
+    void nativeStorage.setItem(selectedMonthStorageKey(current.clubId), month);
+    if (current.userId && !current.isDemo && current.ready) {
+      rememberSession(current.userId, {
+        profile: current.profile,
+        isAdmin: current.isAdmin,
+        clubRole: current.clubRole,
+        clubs: current.clubs,
+        clubId: current.clubId,
+        selectedMonth: month,
+        activeMonth: current.activeMonth,
+        months: current.months,
+      });
+    }
+  }, [rememberSession]);
 
   const bumpSessionEpoch = useCallback(() => {
     dropQueries();
@@ -317,32 +394,43 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     setSessionEpoch(nextEpoch);
   }, [dropQueries]);
 
+  const dropClubQueries = useCallback((userId: string, clubId: string | null) => {
+    if (!clubId) return;
+    queryClient.removeQueries({ queryKey: keys.clubData({ sessionEpoch: sessionEpochRef.current, userId, isDemo: false }, clubId) });
+  }, [queryClient]);
+
   const selectClub = useCallback(async (clubId: string) => {
     const current = stateRef.current;
     if (current.isDemo || !current.userId || current.clubId === clubId) return;
     if (!current.clubs.some(club => club.id === clubId)) throw new Error('Você não participa deste clube.');
     const userId = current.userId;
     const generation = ++generationRef.current;
-    setState(previous => ({ ...previous, switchingClubId: clubId }));
+    const scope = { sessionEpoch: sessionEpochRef.current, userId, isDemo: false, dataClient: dataClientFor(clubId) };
+    const cachedCycles = queryClient.getQueryData<CycleState>(keys.cycles(scope));
+    const target = current.clubs.find(club => club.id === clubId);
+    const before = { clubId: current.clubId, clubRole: current.clubRole, selectedMonth: current.selectedMonth, activeMonth: current.activeMonth, months: current.months };
+    setState(previous => (cachedCycles && target
+      ? { ...previous, clubId, clubRole: target.role, ...resolveCycleSelection(cachedCycles, null), switchingClubId: null }
+      : { ...previous, switchingClubId: clubId }));
     const settle = () => {
       if (generation === generationRef.current) setState(previous => ({ ...previous, switchingClubId: null }));
     };
     const loaded = await loadClubSession(userId, clubId).catch((reason: unknown) => {
-      settle();
+      if (generation === generationRef.current) setState(previous => ({ ...previous, ...before, switchingClubId: null }));
       throw reason;
     });
     if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return settle();
     if (loaded.clubId) await nativeStorage.setItem(activeClubStorageKey(userId), loaded.clubId).catch(() => undefined);
     if (generation !== generationRef.current || stateRef.current.userId !== userId) return settle();
-    bumpSessionEpoch();
+    rememberSession(userId, loaded);
     setState(previous => ({ ...previous, ready: true, error: null, ...loaded, switchingClubId: null }));
-  }, [bumpSessionEpoch, loadClubSession]);
+  }, [dataClientFor, loadClubSession, queryClient, rememberSession]);
 
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
     dropQueries();
     forgetStoredQueries();
-    dataClientFor(demoClubSelection().clubId).resetDemo();
+    resetDemoSession(dataClientFor(demoClubSelection().clubId));
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
     setSessionEpoch(nextEpoch);
@@ -382,6 +470,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       resetSessionBoundary();
       return;
     }
+    generationRef.current += 1;
     forgetStoredQueries();
     const pushResult = await preparePushSignOut().catch(() => ({ unlinked: false, reason: 'offline' as const }));
     if (!pushResult.unlinked && pushResult.reason !== 'stale' && pushResult.reason !== 'unassured') {
@@ -477,7 +566,8 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       options?.selectedMonth || stateRef.current.selectedMonth,
     );
     if (generation !== generationRef.current || stateRef.current.userId !== refreshedUserId || stateRef.current.isDemo) return;
-    if (loaded.clubId !== currentClubId) bumpSessionEpoch();
+    if (loaded.clubId !== currentClubId) dropClubQueries(refreshedUserId, currentClubId);
+    rememberSession(refreshedUserId, loaded);
     setState(current => ({
       ...current,
       ready: true,
@@ -485,7 +575,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       error: null,
       ...loaded,
     }));
-  }, [bumpSessionEpoch, dataClientFor, forgetStoredQueries, loadClubSession, resetSessionBoundary, supabase]);
+  }, [bumpSessionEpoch, dataClientFor, dropClubQueries, forgetStoredQueries, loadClubSession, rememberSession, resetSessionBoundary, supabase]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
   const recheckSession = useCallback(() => recheckRef.current(), []);

@@ -149,20 +149,20 @@ export function useAddToVoteActions(deps: AddToVoteDeps): AddToVoteActions | nul
   return useMemo(() => {
     if (!userId || isDemo) return null;
     const actions = addToVoteActions(userId, deps);
-    const refresh = () => {
-      void queryClient.invalidateQueries({ queryKey: ['club'] });
+    const refresh = (clubId: string) => {
+      for (const part of ['ranking', 'vote-participation']) void queryClient.invalidateQueries({ queryKey: [...keys.clubData(session, clubId), part] });
       void queryClient.invalidateQueries({ queryKey: keys.pendingVotes(session) });
     };
     return {
       readTarget: actions.readTarget,
       add: (clubId, gameId, voteMonth) =>
         actions.add(clubId, gameId, voteMonth).then((outcome) => {
-          if (outcome === 'added') refresh();
+          if (outcome === 'added') refresh(clubId);
           return outcome;
         }),
       remove: (clubId, gameId, voteMonth) =>
         actions.remove(clubId, gameId, voteMonth).then((result) => {
-          if (!result.error) refresh();
+          if (!result.error) refresh(clubId);
           return result;
         }),
     };

@@ -9,6 +9,7 @@ import { Icon, Press, Text } from '@/ui/base';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
+import { bounded, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 const diaryGame = (game: Game): DiaryGame => ({
   id: game.id,
@@ -22,7 +23,7 @@ const diaryGame = (game: Game): DiaryGame => ({
 function Rows({ games, taken, onToggle }: { games: readonly DiaryGame[]; taken: ReadonlySet<string>; onToggle: (game: DiaryGame, chosen: boolean) => void }) {
   return (
     <Card>
-      {games.map((game, index) => {
+      {bounded(games, SEARCH_RESULTS_MAX).map((game, index) => {
         const chosen = taken.has(game.id);
         return (
           <View key={game.id}>
@@ -95,7 +96,7 @@ export function GamePicker({ taken: cached, onPick, onRemove, suggestions }: { t
 
   return (
     <View className="gap-4 pb-2">
-      <SearchField value={text} onChangeText={setText} placeholder="Buscar jogo" accessibilityLabel="Buscar jogo" autoFocus autoCorrect={false} maxLength={120} loading={active && search.isFetching} />
+      <SearchField value={text} onChangeText={setText} placeholder="Buscar jogo" accessibilityLabel="Buscar jogo" autoFocus autoCorrect={false} maxLength={120} loading={search.waiting} />
       <View className="min-h-64">
         {!active ? (
           offered.length > 0 ? (
@@ -111,10 +112,10 @@ export function GamePicker({ taken: cached, onPick, onRemove, suggestions }: { t
         ) : search.error ? (
           <EmptyState icon="search-x" title="Busca indisponível" message={userErrorMessage(search.error, 'Tente de novo em instantes.')} />
         ) : results.length > 0 ? (
-          <View style={{ opacity: search.isFetching ? 0.6 : 1 }}>
+          <View style={{ opacity: search.waiting ? 0.6 : 1 }}>
             <Rows games={results} taken={taken} onToggle={(game, chosen) => void toggle(game, chosen)} />
           </View>
-        ) : search.data ? (
+        ) : search.data && !search.waiting ? (
           <EmptyState icon="search-x" title="Nenhum jogo encontrado" message={`Nada no catálogo para “${term}”.`} />
         ) : (
           <RowsSkeleton />

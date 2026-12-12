@@ -30,8 +30,12 @@ export async function readCatalogPage(dataClient: DataClient, session: Pick<Clie
   return { items: page.items.map(({ game }) => game), hasMore: page.hasMore };
 }
 
+const pagedCache = new WeakMap<InfiniteData<ExplorePage<{ id: string }>>, unknown[]>();
+
 export function pagedItems<T extends { id: string }>(data: InfiniteData<ExplorePage<T>> | undefined): T[] | undefined {
   if (!data) return undefined;
+  const known = pagedCache.get(data);
+  if (known) return known as T[];
   const seen = new Set<string>();
   const items: T[] = [];
   for (const page of data.pages)
@@ -40,7 +44,14 @@ export function pagedItems<T extends { id: string }>(data: InfiniteData<ExploreP
         seen.add(item.id);
         items.push(item);
       }
+  pagedCache.set(data, items);
   return items;
+}
+
+export type WithItems<R, T> = R & { readonly items: T[] | undefined };
+
+function withItems<R extends object, T>(result: R, items: T[] | undefined): WithItems<R, T> {
+  return new Proxy(result, { get: (target, key, receiver) => (key === 'items' ? items : Reflect.get(target, key, receiver)) }) as WithItems<R, T>;
 }
 
 function usePaged<T extends { id: string }>(queryKey: readonly unknown[], enabled: boolean, read: (offset: number) => Promise<ExplorePage<T>>) {
@@ -53,7 +64,7 @@ function usePaged<T extends { id: string }>(queryKey: readonly unknown[], enable
     placeholderData: (previous) => previous,
     staleTime: 60_000,
   });
-  return { ...query, items: pagedItems(query.data) };
+  return withItems(query, pagedItems(query.data));
 }
 
 export function useCatalogGames(filters: CatalogFilters) {

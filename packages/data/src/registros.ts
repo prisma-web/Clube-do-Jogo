@@ -40,6 +40,8 @@ export function fetchRegistros(supabase: DataSupabaseClient, { userId, gameId }:
   });
 }
 
+export const FOLLOWED_REGISTROS_LIMIT = 50;
+
 export function fetchFollowedRegistros(supabase: DataSupabaseClient, gameId: string): Promise<FollowedRegistro[]> {
   return withDataErrors('ler registros de quem você segue', 'Não foi possível carregar os registros de quem você segue.', async () => {
     const followees = await supabase.rpc('my_followee_ids');
@@ -48,7 +50,7 @@ export function fetchFollowedRegistros(supabase: DataSupabaseClient, gameId: str
     const logs = await supabase.from('game_logs')
       .select('id,user_id,status_after,played_on,rating,review,spoiler,created_at')
       .eq('game_id', gameId).in('user_id', followees.data).not('status_after', 'is', null)
-      .order('created_at', { ascending: false }).limit(50);
+      .order('created_at', { ascending: false }).limit(FOLLOWED_REGISTROS_LIMIT);
     if (logs.error) throw logs.error;
     const latest = new Map<string, FollowedRegistro['registro']>();
     for (const log of logs.data as FollowedRegistro['registro'][]) if (!latest.has(log.user_id)) latest.set(log.user_id, log);

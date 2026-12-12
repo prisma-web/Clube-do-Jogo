@@ -1,8 +1,9 @@
-import { shelfRatings, type DiaryGame, type DiaryPage, type ShelfEntry } from '@clube-do-jogo/data';
-import { compareEntries, type GameRegistros } from '@clube-do-jogo/domain';
+import { shelfRatings, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
+import { compareEntries, sortFavorites, type GameRegistros } from '@clube-do-jogo/domain';
 
 const NOTHING: GameRegistros = { status: null, registros: [] };
 const games = new Map<string, { game: DiaryGame | null; state: GameRegistros; at: string }>();
+const favorites = new Map<string, FavoriteEntry>();
 
 export function keepDemoRegistros(gameId: string, game: DiaryGame | null, state: GameRegistros) {
   games.set(gameId, { game: game ?? games.get(gameId)?.game ?? null, state, at: new Date().toISOString() });
@@ -25,4 +26,26 @@ export function demoShelves(): ShelfEntry[] {
 export function demoDiary(): DiaryPage {
   const entries = [...games.values()].flatMap(({ game, state }) => (game ? state.registros.map((registro) => ({ ...registro, game })) : []));
   return { entries: entries.sort(compareEntries), hasMore: false };
+}
+
+export function demoFavoriteEntries(): FavoriteEntry[] {
+  return sortFavorites([...favorites.values()]);
+}
+
+export function isDemoFavorite(gameId: string): boolean {
+  return favorites.has(gameId);
+}
+
+export function demoFavorite(gameId: string): FavoriteEntry | undefined {
+  return favorites.get(gameId);
+}
+
+export function keepDemoFavorites(entries: readonly FavoriteEntry[]) {
+  favorites.clear();
+  for (const entry of entries) favorites.set(entry.game.id, entry);
+}
+
+export function forgetDemoDiary() {
+  games.clear();
+  favorites.clear();
 }

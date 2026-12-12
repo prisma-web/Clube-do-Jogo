@@ -22,7 +22,7 @@ export type ClubGameAdminClient = Pick<AdminDataClient, 'previewClubGameChange' 
 export function clubGameAdmin({ client, session, queryClient, clubId, push }: { client: ClubGameAdminClient; session: ClientSession; queryClient: QueryClient; clubId: string; push: ClubGameDeps['push'] }) {
   const scope = { userId: session.userId ?? '', isDemo: session.isDemo };
   const refresh = (gameId?: string) => {
-    void queryClient.invalidateQueries({ queryKey: ['club'] });
+    void queryClient.invalidateQueries({ queryKey: keys.clubData(session, clubId) });
     void queryClient.invalidateQueries({ queryKey: keys.clubCards(session) });
     void queryClient.invalidateQueries({ queryKey: keys.pendingVotes(session) });
     if (gameId) void queryClient.invalidateQueries({ queryKey: keys.gameClubs(session, gameId) });

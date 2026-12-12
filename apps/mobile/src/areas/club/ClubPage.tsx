@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -86,16 +86,16 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   const tab: ClubTab = isClubTab(params.aba) ? params.aba : FALLBACK;
   const quickRequested = params[QUICK_VOTING_PARAM] === QUICK_VOTING_START;
 
-  const choose = (next: ClubTab) => router.setParams({ aba: next === FALLBACK ? undefined : next, [QUICK_VOTING_PARAM]: undefined });
   const reload = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: keys.club(session) })]);
+  const month = params.mes ?? null;
+  const voting = tab === 'votacao';
 
-  const content = (value: ClubTab) => {
-    if (value === 'agora') return <NowTab slug={slug} onOpenMembers={() => choose('membros')} conversation={<ConversationCard slug={slug} />} />;
-    if (value === 'votacao')
-      return <VotingTab active={tab === 'votacao'} slug={slug} quickRequested={quickRequested} onQuickHandled={() => router.setParams({ [QUICK_VOTING_PARAM]: undefined })} />;
-    if (value === 'membros') return <MembersTab slug={slug} />;
-    return <ShelfTab slug={slug} month={params.mes ?? null} />;
-  };
+  const now = useMemo(() => <NowTab slug={slug} onOpenMembers={() => router.setParams({ aba: 'membros', [QUICK_VOTING_PARAM]: undefined })} conversation={<ConversationCard slug={slug} />} />, [slug]);
+  const votes = useMemo(() => <VotingTab active={voting} slug={slug} quickRequested={quickRequested} onQuickHandled={() => router.setParams({ [QUICK_VOTING_PARAM]: undefined })} />, [voting, slug, quickRequested]);
+  const members = useMemo(() => <MembersTab slug={slug} />, [slug]);
+  const shelf = useMemo(() => <ShelfTab slug={slug} month={month} />, [slug, month]);
+  const content: Record<ClubTab, ReactNode> = { agora: now, votacao: votes, membros: members, estante: shelf };
+  const choose = (next: ClubTab) => router.setParams({ aba: next === FALLBACK ? undefined : next, [QUICK_VOTING_PARAM]: undefined });
 
   return (
     <View className="flex-1">
@@ -117,7 +117,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
           </View>
         }
         trailing={isClubManager(clubRole) ? <IconButton icon="settings-2" label="Ajustes do clube" variant="plain" onPress={() => go(`/c/${slug}/configuracoes`)} /> : null}
-        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], onRefresh: reload, content: content(value) }))}
+        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], list: value !== 'agora', onRefresh: reload, content: content[value] }))}
       />
       <ClubSwitcherSheet open={switcher} onClose={() => setSwitcher(false)} tab={tab} />
     </View>

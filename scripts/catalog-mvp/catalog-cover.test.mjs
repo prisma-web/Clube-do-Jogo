@@ -66,6 +66,10 @@ test("file catalog: editions are local, hashed and at least two; cover URL carri
   assert.equal(parseLocalCover(fileCatalogCoverUrl({ id, provenance: { cover: { width: 446, height: 223 } } }, 1)).contain, true);
   assert.equal(parseLocalCover(fileCatalogCoverUrl({ id, provenance: { cover: { width: 1200, height: 600, storedWidth: 600, storedHeight: 900 } } }, 1)).contain, false);
   assert.equal(parseLocalCover(fileCatalogCoverUrl({ id, provenance: { cover: {} } }, 1)).contain, false);
+  assert.equal(fileCatalogCoverUrl({ id, provenance: { cover: { width: 446, height: 223 } } }, 1), `/api/local-catalog/${id}/cover?v=1&fit=contain&ar=2`);
+  assert.equal(fileCatalogCoverUrl({ id, provenance: { cover: { width: 1200, height: 600, storedWidth: 600, storedHeight: 900 } } }, 1), `/api/local-catalog/${id}/cover?v=1&ar=0.667`);
+  assert.equal(fileCatalogCoverUrl({ id, provenance: { cover: {} } }, 1), `/api/local-catalog/${id}/cover?v=1`);
+  assert.doesNotMatch(fileCatalogCoverUrl(record, 4), /ar=/, "an edition pack has no single shape");
 
   const directory = await mkdtemp(join(tmpdir(), "catalog-editions-"));
   try {

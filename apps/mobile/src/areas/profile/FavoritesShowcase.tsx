@@ -1,12 +1,13 @@
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import type { DiaryGame } from '@clube-do-jogo/data';
-import { openGameLabel, profileLabels } from '@clube-do-jogo/domain';
+import { FAVORITE_SLOTS, openGameLabel, profileLabels } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { REM } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { gamePath } from './parts';
+import { bounded } from '@/ui/bounded';
 
 const FAN_MAX = 3;
 const GAP = 0.75 * REM;
@@ -54,7 +55,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
     return (
       <View accessibilityLabel={profileLabels.favorites}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16, marginBottom: 16 - DEPTH_ROOM }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: DEPTH_ROOM, minWidth: screen, justifyContent: 'center' }}>
-          {games.map((game, index) => (
+          {bounded(games, FAVORITE_SLOTS).map((game, index) => (
             <View key={game.id} style={{ marginLeft: index ? -0.875 * REM : 0, zIndex: index }}>
               <Card game={game} width={width} titled={false} />
             </View>
@@ -66,7 +67,7 @@ export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   const gap = count > 1 ? Math.min(GAP, (room - count * width) / (count - 1)) : 0;
   return (
     <View accessibilityLabel={profileLabels.favorites} className="flex-row justify-center pb-2 pt-1">
-      {games.map((game, index) => (
+      {bounded(games, FAVORITE_SLOTS).map((game, index) => (
         <View key={game.id} style={{ marginLeft: index ? gap : 0, transform: fan(index, count), transformOrigin: 'bottom' }}>
           <Card game={game} width={width} titled={count <= 2} />
         </View>

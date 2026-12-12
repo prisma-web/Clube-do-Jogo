@@ -9,6 +9,7 @@ import { Card, SectionHeader } from '@/ui/list';
 import { Sheet } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ConsoleIcon } from './ConsoleIcon';
+import { bounded, PLATFORM_CATALOG_MAX } from '@/ui/bounded';
 
 function matches(item: (typeof platformCatalog)[number], term: string) {
   return !term || [item.name, item.abbreviation, ...item.aliases].some((name) => name.toLocaleLowerCase('pt-BR').includes(term));
@@ -30,7 +31,7 @@ export function PlatformsSheet({ open, onClose }: { open: boolean; onClose: () =
         {ordering ? <PlatformOrder platforms={mine} /> : null}
         {ordering ? <SectionHeader title={consoleLabels.allTitle} /> : null}
         <Card className="min-h-[352px] overflow-hidden">
-          {visible.map((item, index) => {
+          {bounded(visible, PLATFORM_CATALOG_MAX).map((item, index) => {
             const has = owned.has(item.id);
             return (
               <View key={item.id}>

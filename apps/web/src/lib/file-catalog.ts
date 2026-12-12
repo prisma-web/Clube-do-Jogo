@@ -18,6 +18,7 @@ import {
   soonestReleaseFirst,
   type ReleaseRecord,
 } from "@clube-do-jogo/domain/release-date";
+import { coverAspectParam } from "@clube-do-jogo/domain/catalog-cover";
 import { searchRank } from "@clube-do-jogo/domain/search";
 import { dayKey } from "@clube-do-jogo/domain/dates";
 
@@ -150,9 +151,11 @@ export function fileCatalogCoverUrl(
   const cover = provenance?.cover, file = provenance?.coverFile;
   const width = Number(file?.width || cover?.storedWidth || cover?.width);
   const height = Number(file?.height || cover?.storedHeight || cover?.height);
+  const aspect = coverAspectParam(width, height);
   if (editions) query.set("editions", String(editions));
   else if (width > 0 && height > 0 && width / height > 0.82)
     query.set("fit", "contain");
+  if (aspect && !editions) query.set("ar", aspect);
   return `/api/local-catalog/${record.id}/cover?${query}`;
 }
 

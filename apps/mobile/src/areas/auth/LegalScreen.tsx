@@ -6,6 +6,7 @@ import { Press, Text } from '@/ui/base';
 import { EmptyState } from '@/ui/feedback';
 import { Screen } from '@/ui/screen';
 import { Notice } from '@/ui/form';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 export function LegalScreen({ page }: { page: string }) {
   const { userId, isDemo } = useApp();
@@ -23,7 +24,7 @@ export function LegalScreen({ page }: { page: string }) {
       <Text accessibilityRole="header" display className="text-large-title text-label">
         {document.title}
       </Text>
-      {document.sections.map(([title, body]) => (
+      {bounded(document.sections, FEW_MAX).map(([title, body]) => (
         <View key={title} className="gap-2">
           <Text accessibilityRole="header" className="text-title3 text-label">
             {title}
@@ -32,7 +33,7 @@ export function LegalScreen({ page }: { page: string }) {
         </View>
       ))}
       <View className="mt-4 flex-row flex-wrap gap-x-5 border-t-hairline border-separator pt-4">
-        {otherLegalPages(page).map((other) => (
+        {bounded(otherLegalPages(page), FEW_MAX).map((other) => (
           <Press key={other.page} feedback="none" label={other.title} onPress={() => go(`/legal/${other.page}`, { replace: true })} className="min-h-11 justify-center">
             <Text className="text-footnote text-label-2">{other.title}</Text>
           </Press>

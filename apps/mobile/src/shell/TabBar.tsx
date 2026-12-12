@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
-import { usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clubHomeHref, type AppSection } from '@clube-do-jogo/domain';
 import { useNotificationBadges } from '@clube-do-jogo/client';
 import { useApp } from '@/boot/app-provider';
-import { go } from '@/lib/nav';
+import { go, resolvePath } from '@/lib/nav';
 import { useColor, useRadius } from '@/theme';
 import { spring } from '@/theme/motion';
 import { cssBorder, cssPixels, fontFamily, nativeShadow, useFill, useThemeTokens } from '@/theme/surfaces';
@@ -17,6 +17,7 @@ import { useHoldList } from '@/ui/hold-list';
 import type { QuickMenu } from '@/ui/hold-press';
 import { Paint } from '@/ui/paint';
 import { BAR, BAR_GAP, BAR_MAX_WIDTH, useTyping } from './insets';
+import { createTabReturns, retapTab, tabOfPath } from './main-tabs';
 import { useBarVisible } from './route';
 import { sectionOfPath } from './sections';
 import { tabMenus } from './tab-menus';
@@ -33,7 +34,12 @@ export function TabBar() {
   const visible = useBarVisible();
   const typing = useTyping();
   const path = usePathname();
-  const { clubs, club } = useApp();
+  const params = useGlobalSearchParams();
+  const { clubs, club, userId, isDemo } = useApp();
+  const [returns] = useState(createTabReturns);
+  const owner = isDemo ? 'demo' : userId;
+  useEffect(() => returns.clear(), [returns, owner]);
+  useEffect(() => returns.visit(path, params), [returns, path, params]);
   const insets = useSafeAreaInsets();
   const radius = useRadius('button');
   const bg = useColor('bg').slice(0, 7);
@@ -62,7 +68,8 @@ export function TabBar() {
   const leave = (key: AppSection, href: string) => {
     const at = TABS.findIndex((t) => t.key === key);
     if (seg) x.set(withSpring(at * seg, spring.snappy));
-    setLeaving({ key, href, from: path });
+    const tab = tabOfPath(resolvePath(href));
+    setLeaving({ key, href: tab ? returns.href(tab) : href, from: path });
   };
   const badges = useNotificationBadges();
   const menus = tabMenus({ clubs, current: club, unread: badges.total, onLog: openRegistroPick });
@@ -123,7 +130,9 @@ function Tab({ tab, on, href, menu, here, look, onLeave }: { tab: (typeof TABS)[
           label={tab.label}
           onPress={() => {
             frameMeasure();
-            if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
+            const target = tabOfPath(resolvePath(href));
+            if (target && target === tabOfPath(here)) retapTab(target);
+            else if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
           }}
           className="h-full items-center justify-center gap-px"
         >

@@ -1,7 +1,8 @@
 import { View } from 'react-native';
-import { activityGroupLabel, countGames, formatAgo, GAME_STATUS_LABELS, gameHref, listPath, type CommunityList, type CommunityLog, type FriendActivityItem } from '@clube-do-jogo/domain';
+import { ACTIVITY_GROUP_MAX, activityGroupLabel, countGames, formatAgo, GAME_STATUS_LABELS, gameHref, listPath, type CommunityList, type CommunityLog, type FriendActivityItem } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
+import { bounded } from '@/ui/bounded';
 import { Disclosure } from '@/ui/disclosure';
 import { Avatar, Poster } from '@/ui/media';
 import { LogMarks, ReviewText } from './parts';
@@ -95,7 +96,7 @@ function RegistroGroup({ group }: { group: Group }) {
       }
     >
       <View className="-mx-1">
-        {group.items.map(({ id, game, log }) => (
+        {bounded(group.items, ACTIVITY_GROUP_MAX).map(({ id, game, log }) => (
           <Press key={id} feedback="row" label={game.title} onPress={() => go(gameHref(game.id))} className="min-h-[3.75rem] flex-row items-center gap-3 rounded-control px-1">
             <Poster src={game.image_url} title={game.title} thumb width={40} />
             <View className="min-w-0 flex-1">

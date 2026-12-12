@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useClassProgress, useThread } from '@clube-do-jogo/client';
 import { spoilerVisibility, threadDayGroups, type ThreadMessage } from '@clube-do-jogo/domain';
@@ -11,7 +11,8 @@ import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedbac
 import { Card, ListRow } from '@/ui/list';
 import { Avatar, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
-import { Screen } from '@/ui/screen';
+import { ListScreen, PageList, Screen } from '@/ui/screen';
+import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 import { MessageBubble, type BubbleActions } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
 import { CycleHero } from './CycleHero';
@@ -20,64 +21,102 @@ import { ClubCard } from './ClubCard';
 import { ProgressCounts, ProgressLabel, profileOf } from './ProgressBits';
 import { useClubCycle } from './use-club-cycle';
 
-function ReadOnlyThread({ threadId, finishedGameIds }: { threadId: string; finishedGameIds: readonly string[] }) {
+type ThreadItem = { type: 'day'; key: string; at: string } | { type: 'message'; key: string; message: ThreadMessage; first: boolean };
+
+function threadItems(messages: readonly ThreadMessage[]): ThreadItem[] {
+  return threadDayGroups(messages).flatMap(({ items, newDay }): ThreadItem[] => [
+    ...(newDay ? [{ type: 'day' as const, key: `day:${items[0].id}`, at: items[0].created_at }] : []),
+    ...items.map((message, index): ThreadItem => ({ type: 'message', key: message.id, message, first: index === 0 })),
+  ]);
+}
+
+const threadKey = (item: ThreadItem) => item.key;
+const threadType = (item: ThreadItem) => item.type;
+const NO_THREAD: ThreadItem[] = [];
+
+function DayDivider({ at }: { at: string }) {
+  return (
+    <View className="my-3 items-center">
+      <View className="rounded-button bg-fill-3 px-3 py-1">
+        <Text className="text-caption font-medium text-label-2">{formatDayHeading(at)}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ReadOnlyThread({ threadId, finishedGameIds, header }: { threadId: string; finishedGameIds: readonly string[]; header: ReactNode }) {
   const { userId, profile } = useApp();
   const myId = userId ?? '';
   const thread = useThread('cycle', threadId, { id: myId, name: profile?.name || 'Você', avatar_url: profile?.avatar_url ?? null, avatar_crop: profile?.avatar_crop ?? null });
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
-  const viewer = { userId: myId || null, finishedGameIds: new Set(finishedGameIds) };
+  const finishedKey = finishedGameIds.join(' ');
+  const viewer = useMemo(() => ({ userId: myId || null, finishedGameIds: new Set(finishedKey ? finishedKey.split(' ') : []) }), [myId, finishedKey]);
   const state = thread.state;
-  const actions: BubbleActions = {
-    onOpen: () => {},
-    onReact: () => {},
-    onJump: () => {},
-    onReveal: (id) => setRevealed((current) => new Set(current).add(id)),
-  };
-  const spoiler = (message: ThreadMessage) =>
-    revealed.has(message.id)
-      ? message.spoiler
-        ? 'revealed'
-        : 'plain'
-      : spoilerVisibility({ spoiler: message.spoiler ? { hint: message.spoiler_hint ?? null } : null, user_id: message.user_id, game_id: message.game_id ?? '' }, viewer);
-  if (!state) {
-    if (thread.query.isError)
-      return <EmptyState icon="cloud-off" title="Não foi possível carregar a conversa" action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />} />;
-    return (
+  const messages = state?.messages;
+  const items = useMemo(() => threadItems(messages ?? []), [messages]);
+  const actions = useMemo<BubbleActions>(
+    () => ({
+      onOpen: () => {},
+      onReact: () => {},
+      onJump: () => {},
+      onReveal: (id) => setRevealed((current) => new Set(current).add(id)),
+    }),
+    [],
+  );
+  const render = useCallback(
+    ({ item }: { item: ThreadItem }) => {
+      if (item.type === 'day') return <DayDivider at={item.at} />;
+      const { message } = item;
+      const spoiler = revealed.has(message.id)
+        ? message.spoiler
+          ? 'revealed'
+          : 'plain'
+        : spoilerVisibility({ spoiler: message.spoiler ? { hint: message.spoiler_hint ?? null } : null, user_id: message.user_id, game_id: message.game_id ?? '' }, viewer);
+      return <MessageBubble message={message} myId={myId} first={item.first} canWrite={false} highlighted={false} spoiler={spoiler} actions={actions} />;
+    },
+    [revealed, viewer, myId, actions],
+  );
+  let empty: ReactElement;
+  if (state) empty = <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message="Ninguém escreveu na conversa deste ciclo." />;
+  else if (thread.query.isError) empty = <EmptyState icon="cloud-off" title="Não foi possível carregar a conversa" action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />} />;
+  else
+    empty = (
       <View className="gap-3">
         <Skeleton className="h-11 w-2/3 rounded-card" />
         <Skeleton className="h-11 w-1/2 rounded-card" />
       </View>
     );
-  }
-  if (!state.messages.length) return <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message="Ninguém escreveu na conversa deste ciclo." />;
   return (
-    <View accessibilityLabel="Mensagens">
-      {state.nextBefore ? (
-        <View className="mb-3 items-center">
-          <Button variant="gray" size="sm" title="Ver mensagens anteriores" loading={thread.loadingOlder} onPress={() => void thread.loadOlder()} />
-        </View>
-      ) : null}
-      {threadDayGroups(state.messages).map(({ items, newDay }) => (
-        <View key={items[0].id}>
-          {newDay ? (
-            <View className="my-3 items-center">
-              <View className="rounded-button bg-fill-3 px-3 py-1">
-                <Text className="text-caption font-medium text-label-2">{formatDayHeading(items[0].created_at)}</Text>
-              </View>
+    <PageList
+      data={items}
+      renderItem={render}
+      keyExtractor={threadKey}
+      getItemType={threadType}
+      extraData={revealed}
+      header={
+        <>
+          {header}
+          {state?.nextBefore ? (
+            <View className="items-center">
+              <Button variant="gray" size="sm" title="Ver mensagens anteriores" loading={thread.loadingOlder} onPress={() => void thread.loadOlder()} />
             </View>
           ) : null}
-          {items.map((message, index) => (
-            <MessageBubble key={message.id} message={message} myId={myId} first={index === 0} canWrite={false} highlighted={false} spoiler={spoiler(message)} actions={actions} />
-          ))}
-        </View>
-      ))}
-      <View className="mt-4 flex-row items-center justify-center gap-2">
-        <Icon name="lock" size={16} color="label-2" />
-        <Text className="text-footnote text-label-2">Ciclo encerrado: a conversa fica só para leitura.</Text>
-      </View>
-    </View>
+        </>
+      }
+      ListEmptyComponent={empty}
+      footer={
+        items.length ? (
+          <View className="flex-row items-center justify-center gap-2">
+            <Icon name="lock" size={16} color="label-2" />
+            <Text className="text-footnote text-label-2">Ciclo encerrado: a conversa fica só para leitura.</Text>
+          </View>
+        ) : null
+      }
+    />
   );
 }
+
+const renderNothing = () => null;
 
 function ProgressRowsSkeleton() {
   return (
@@ -174,8 +213,8 @@ export function CyclePage({ month }: { month: string }) {
       </Screen>
     );
   const threadId = cycleThreadId(cycle, isDemo);
-  return (
-    <Screen title={game.title} back={shelf}>
+  const top = (
+    <>
       <CycleHero game={game} cycle={cycle} past rows={progress.data} />
       <MonthClosingPost month={month} slug={slug} />
       <ClubCard label="Progresso final do clube">
@@ -184,7 +223,7 @@ export function CyclePage({ month }: { month: string }) {
         </View>
         <View className="pb-1">
           {!progress.data && !progress.error ? <ProgressRowsSkeleton /> : null}
-          {(progress.data ?? []).map((row) => {
+          {bounded(progress.data ?? [], CLUB_MEMBERS_MAX).map((row) => {
             const person = profileOf(row);
             return (
               <ListRow
@@ -200,9 +239,15 @@ export function CyclePage({ month }: { month: string }) {
           })}
         </View>
       </ClubCard>
-      <View accessibilityLabel="Conversa do ciclo">
-        {threadId ? <ReadOnlyThread threadId={threadId} finishedGameIds={finished} /> : <Text className="py-4 text-subhead text-label-2">Este ciclo não teve conversa.</Text>}
-      </View>
-    </Screen>
+    </>
+  );
+  return (
+    <ListScreen title={game.title} back={shelf}>
+      {threadId ? (
+        <ReadOnlyThread threadId={threadId} finishedGameIds={finished} header={top} />
+      ) : (
+        <PageList data={NO_THREAD} renderItem={renderNothing} header={top} ListEmptyComponent={<Text className="py-4 text-subhead text-label-2">Este ciclo não teve conversa.</Text>} />
+      )}
+    </ListScreen>
   );
 }

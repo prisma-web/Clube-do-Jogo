@@ -1,14 +1,14 @@
 "use client";
 
 import type { AnchorHTMLAttributes } from "react";
+import { replaceUrlInPage } from "@/hooks/use-url-state";
 import { revealElement } from "@/lib/scroll-restoration";
 
 export function scrollToSection(id: string, { focus = false }: { focus?: boolean } = {}) {
   const target = document.getElementById(id);
   if (!target) return false;
   revealElement(target);
-  if (window.location.hash !== `#${id}`)
-    window.history.replaceState(window.history.state, "", `#${id}`);
+  replaceUrlInPage(`#${id}`);
   if (focus) {
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     target.focus({ preventScroll: true });

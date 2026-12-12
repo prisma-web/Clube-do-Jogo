@@ -1,9 +1,10 @@
 import { View } from 'react-native';
 import type { DiaryGame, ListSummary } from '@clube-do-jogo/data';
-import { countGames, DIARY_VISIBILITY_LABELS, listLabels, listPath, type DiaryVisibility } from '@clube-do-jogo/domain';
+import { countGames, DIARY_VISIBILITY_LABELS, PROFILE_RECENT, listLabels, listPath, type DiaryVisibility } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Skeleton } from '@/ui/feedback';
+import { bounded } from '@/ui/bounded';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 
@@ -81,10 +82,10 @@ export function ListCardSkeleton() {
   );
 }
 
-export function ListGrid({ lists }: { lists: readonly ListSummary[] }) {
+export function RecentLists({ lists }: { lists: readonly ListSummary[] }) {
   return (
     <View className="gap-3">
-      {lists.map((list) => (
+      {bounded(lists, PROFILE_RECENT.lists).map((list) => (
         <ListCard key={list.id} list={list} />
       ))}
     </View>

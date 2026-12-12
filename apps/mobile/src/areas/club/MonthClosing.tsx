@@ -24,6 +24,7 @@ import { Button } from '@/ui/button';
 import { Card } from '@/ui/list';
 import { Skeleton } from '@/ui/feedback';
 import { Avatar, Poster } from '@/ui/media';
+import { bounded, CLUB_MEMBERS_MAX, MONTH_DAYS_MAX } from '@/ui/bounded';
 
 const milestoneIcon: Readonly<Record<MonthStoryMilestoneKind, IconName>> = {
   first_finish: 'flag',
@@ -60,7 +61,7 @@ export function MonthClosingPost({ month, slug }: { month: string; slug: string 
       </Text>
       {closing.finishers.length > 0 ? (
         <View accessibilityLabel="Notas de quem terminou" className="mt-3 flex-row flex-wrap gap-x-4 gap-y-2">
-          {closing.finishers.map((finisher) => (
+          {bounded(closing.finishers, CLUB_MEMBERS_MAX).map((finisher) => (
             <View key={finisher.profile.id} className="flex-row items-center gap-1.5">
               <Avatar src={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} size={24} />
               <Text className="text-footnote font-semibold tabular text-label-2">
@@ -107,7 +108,7 @@ export function MonthBackCover({ closing, slug }: { closing: MonthClosing; slug:
           </View>
           {closing.finishers.length > 0 ? (
             <View accessibilityLabel="Quem terminou" className="mt-3 flex-row">
-              {closing.finishers.map((finisher, index) => (
+              {bounded(closing.finishers, CLUB_MEMBERS_MAX).map((finisher, index) => (
                 <View key={finisher.profile.id} className="size-7 overflow-hidden rounded-full" style={{ marginLeft: index ? -8 : 0 }}>
                   <Avatar src={finisher.profile.avatar_url} crop={finisher.profile.avatar_crop} name={finisher.profile.name} size={28} />
                   <View pointerEvents="none" className="absolute inset-0 rounded-full" style={{ borderWidth: 2, borderColor: ring }} />
@@ -197,17 +198,17 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
         {width ? (
           <>
             <Svg width={width} height={CHART_HEIGHT}>
-              {story.days.map((day, index) =>
+              {bounded(story.days, MONTH_DAYS_MAX).map((day, index) =>
                 day.comments > 0 ? <Rect key={day.day} x={x(index) - barWidth / 2} y={base - barHeight(day.comments)} width={barWidth} height={barHeight(day.comments)} rx={2} fill={accent} fillOpacity={0.45} /> : null,
               )}
-              {grouped.map(([dayIndex]) => (
+              {bounded(grouped, MONTH_DAYS_MAX).map(([dayIndex]) => (
                 <Line key={dayIndex} x1={x(dayIndex)} x2={x(dayIndex)} y1={MARK_ROOM - 4} y2={base} stroke={mark} strokeOpacity={0.5} strokeDasharray="3 3" />
               ))}
-              <Polyline points={story.days.map((day, index) => `${x(index)},${playingY(day.playing)}`).join(' ')} fill="none" stroke={green} strokeWidth={2.5} strokeLinejoin="round" />
+              <Polyline points={bounded(story.days, MONTH_DAYS_MAX).map((day, index) => `${x(index)},${playingY(day.playing)}`).join(' ')} fill="none" stroke={green} strokeWidth={2.5} strokeLinejoin="round" />
             </Svg>
-            {grouped.map(([dayIndex, items]) => (
+            {bounded(grouped, MONTH_DAYS_MAX).map(([dayIndex, items]) => (
               <View key={dayIndex} pointerEvents="none" className="absolute top-0 flex-row gap-0.5" style={{ left: x(dayIndex), transform: [{ translateX: '-50%' }] }}>
-                {items.map((item) => (
+                {bounded(items, CLUB_MEMBERS_MAX).map((item) => (
                   <Icon key={item.kind} name={milestoneIcon[item.kind]} size={14} color="label-2" />
                 ))}
               </View>
@@ -220,7 +221,7 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
         <Text className="text-footnote tabular text-label-3">{story.lastDayLabel}</Text>
       </View>
       <View className="mt-3">
-        {story.milestones.map((milestone) => (
+        {bounded(story.milestones, CLUB_MEMBERS_MAX).map((milestone) => (
           <View key={milestone.kind} className="flex-row items-start gap-3 border-t-hairline border-separator py-2.5">
             <Text className="w-12 shrink-0 pt-0.5 text-footnote tabular text-label-3">{milestone.dayLabel}</Text>
             {milestone.profile ? (

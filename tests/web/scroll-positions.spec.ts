@@ -254,15 +254,19 @@ for (const [name, device] of Object.entries(devices)) {
     });
 
     if (name === 'phone')
-      test('a tab reached by swiping starts at its beginning, and the first one keeps its place', async ({ page }) => {
-        await open(page, '/goty-2026', '[role="tab"]', 0);
-        const before = await scrollTo(page, 1800);
-        await swipe(page, -1);
+      test('a tab reached by swiping starts at its beginning, with the bar under the header, both ways', async ({ page }) => {
+        await open(page, '/goty-2026', '[role="tab"]');
         const bar = page.getByRole('tablist').first();
         const belowHeader = await page.evaluate(() => Math.round(parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)));
-        await expect.poll(() => bar.evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(belowHeader);
+        const barTop = () => bar.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+        await scrollTo(page, 1800);
+        await swipe(page, -1);
+        await expect(bar.getByRole('tab', { selected: true })).toHaveText(/Seu GOTY/);
+        await expect.poll(barTop).toBe(belowHeader);
+        await scrollTo(page, 1800);
         await swipe(page, 1);
-        await expect.poll(() => scrollY(page)).toBe(before);
+        await expect(bar.getByRole('tab', { selected: true })).toHaveText(/Bolão/);
+        await expect.poll(barTop).toBe(belowHeader);
       });
 
     test('a menu keeps the page where it is, also when its button is under the bars', async ({ page }) => {

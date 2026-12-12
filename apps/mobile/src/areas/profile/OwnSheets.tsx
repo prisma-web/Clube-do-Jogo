@@ -43,6 +43,7 @@ import { Sortable, SortableGrip } from '@/ui/sortable';
 import { ThemeColors } from '@/components/ThemeSelector';
 import { AvatarCropSheet } from '@/components/ImageCropEditor';
 import { pickImage, prepareImage, uploadImage, type PreparedImage } from '@/components/image-upload';
+import { bounded, FEW_MAX, SEARCH_RESULTS_MAX } from '@/ui/bounded';
 
 export type OwnSheet = 'identity' | 'favorites' | 'cover' | 'genres' | 'platforms' | 'theme';
 
@@ -236,7 +237,7 @@ function ThemePicker({ current }: { current: ThemeId | null }) {
     <View className="gap-3">
       <Text className="px-1 pt-1 text-subhead text-label-2">{profileLabels.themeHint}</Text>
       <Card>
-        {options.map((option, index) => {
+        {bounded(options, FEW_MAX).map((option, index) => {
           const selected = option.id === current;
           return (
             <Press
@@ -268,10 +269,10 @@ function GamePicker({ taken, onPick, onRemove }: { taken: ReadonlySet<string>; o
   const results = useGameSearch(query);
   return (
     <View className="gap-3">
-      <SearchField value={query} onChangeText={setQuery} placeholder={profileLabels.searchGame} loading={results.isFetching} autoFocus />
+      <SearchField value={query} onChangeText={setQuery} placeholder={profileLabels.searchGame} loading={results.waiting} autoFocus />
       {results.data?.length ? (
         <Card>
-          {results.data.map((game, index) => {
+          {bounded(results.data, SEARCH_RESULTS_MAX).map((game, index) => {
             const picked = taken.has(game.id);
             const row: DiaryGame = { id: game.id, title: game.title, image_url: game.image_url, release_year: game.release_year ?? null, platforms: game.platforms ?? null, custom_club_id: game.custom_club_id ?? null };
             return (

@@ -1,8 +1,5 @@
-"use client";
+import { DetailPageSkeleton } from "@/components/ui/route-skeletons";
 
-import { useParams } from "next/navigation";
-import { StaffPostScreen } from "@/components/home/staff-post-screen";
-
-export default function StaffPostLoading() {
-  return <StaffPostScreen id={useParams<{ id: string }>().id} />;
+export default function Loading() {
+  return <DetailPageSkeleton label="Carregando a novidade" title="Novidade" />;
 }

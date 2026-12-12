@@ -62,6 +62,7 @@ import { ProfileSections, ProfileSectionsSkeleton } from './ProfileSections';
 import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
 import { PhotoViewer } from '../games/ImageViewer';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 
 function Numbers({ profileId, stats, linked }: { profileId: string; stats: ProfileStats | undefined; linked: boolean }) {
@@ -69,7 +70,7 @@ function Numbers({ profileId, stats, linked }: { profileId: string; stats: Profi
   if (!stats.visible) return null;
   return (
     <View accessibilityLabel={profileLabels.followers} className="mt-2 flex-row self-center" style={{ width: 15 * REM }}>
-      {profileNumbers(stats).map(({ key, value, label }) => {
+      {bounded(profileNumbers(stats), FEW_MAX).map(({ key, value, label }) => {
         const content = (
           <>
             <Text className="tabular text-title3 leading-6 text-label">{value}</Text>

@@ -8,12 +8,14 @@ import type { Game } from "./types";
 export async function readCatalogPage(
   query: string,
   options: NonNullable<Parameters<CatalogClient["search"]>[1]>,
-  signedIn: boolean,
+  signedIn: boolean | Promise<boolean>,
 ): Promise<ExplorePage<Game>> {
-  const found = await catalog.search(query, options);
-  const games = await projectCatalogGames(found);
+  const [{ found, games }, member] = await Promise.all([
+    catalog.search(query, options).then(async (found) => ({ found, games: await projectCatalogGames(found) })),
+    signedIn,
+  ]);
   return {
-    items: signedIn ? games : games.map(publicCatalogGame),
+    items: member ? games : games.map(publicCatalogGame),
     hasMore: options.limit !== undefined && found.length === options.limit,
   };
 }

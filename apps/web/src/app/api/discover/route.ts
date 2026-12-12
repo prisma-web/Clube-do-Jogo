@@ -80,9 +80,7 @@ export async function GET(request: Request) {
   );
   try {
     const supabase = await createClient();
-    const claims = await getRequestClaims(supabase);
-    if (!claims && !catalogSources.has(source))
-      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    const requestClaims = getRequestClaims(supabase);
 
     if (catalogSources.has(source)) {
       const page = await readCatalogPage(
@@ -97,7 +95,7 @@ export async function GET(request: Request) {
             : undefined,
           year,
         },
-        Boolean(claims),
+        requestClaims.then(Boolean),
       );
       return NextResponse.json({
         items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
@@ -105,6 +103,7 @@ export async function GET(request: Request) {
       });
     }
 
+    const claims = await requestClaims;
     if (!claims)
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     const clubId = searchParams.get("club_id");

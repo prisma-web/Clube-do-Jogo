@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { View, type ViewStyle } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
-import { keys, useClientSession, useGameMarks } from '@clube-do-jogo/client';
-import { GAME_STATUS_LABELS, gameHref, openGameLabel, type GameRegistros } from '@clube-do-jogo/domain';
+import { cachedGameMarks, useClientSession, useShelfStatus } from '@clube-do-jogo/client';
+import { GAME_STATUS_LABELS, gameHref, openGameLabel } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { useRadius } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
@@ -11,29 +11,16 @@ import { holdList } from '@/ui/hold-list';
 import { useHoldWheel } from '@/ui/hold-wheel';
 import { useFrame } from '@/ui/measure';
 import { Poster } from '@/ui/media';
+import { Stars } from '@/ui/rating';
 import { statusIcons } from './game-icons';
-import { useGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
+import { useScopedGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
+import { sameCardProps } from './card-props';
 import type { RegistroGame } from './registro-store';
-
-export function useGameSubject(game: RegistroGame, signedIn = true) {
-  const session = useClientSession();
-  const queryClient = useQueryClient();
-  const marks = useGameMarks(signedIn);
-  const registros = queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id));
-  const status = registros ? registros.status : (marks.status.get(game.id) ?? null);
-  return {
-    status,
-    subject: (): GameMenuSubject => ({
-      game,
-      status: queryClient.getQueryData<GameRegistros>(keys.registros(session, game.id))?.status ?? marks.status.get(game.id) ?? null,
-      favorite: queryClient.getQueryData<boolean>(keys.favorite(session, game.id)) ?? marks.favorites.has(game.id),
-    }),
-  };
-}
 
 export interface GameCardExtras {
   meta?: string | null;
   aside?: ReactNode;
+  rating?: number | null;
   note?: string | null;
   rank?: number;
   showStatus?: boolean;
@@ -41,11 +28,22 @@ export interface GameCardExtras {
   href?: string;
 }
 
-export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus = true, extra, href, more = true }: { game: RegistroGame; signedIn: boolean; more?: boolean } & GameCardExtras) {
-  const baseMenu = useGameMenu();
-  const menu = (subject: GameMenuSubject) => withExtras(baseMenu(subject), extra);
-  const { status: known, subject } = useGameSubject(game, signedIn);
-  const wheel = useHoldWheel(() => (signedIn ? menu(subject()) : null), { anchor: 'pointer', enabled: signedIn });
+export function useGameCardMenu(game: RegistroGame, signedIn: boolean, extra?: readonly GameExtra[]) {
+  const session = useClientSession();
+  const queryClient = useQueryClient();
+  const menuOf = useScopedGameMenu();
+  const status = useShelfStatus(game.id, signedIn);
+  const menu = () => withExtras(menuOf({ game, ...cachedGameMarks(queryClient, session, game.id) } satisfies GameMenuSubject), extra);
+  const wheel = useHoldWheel(() => (signedIn ? menu() : null), { anchor: 'pointer', enabled: signedIn });
+  return { status, menu, wheel };
+}
+
+const POSTER_FRAME: ViewStyle = { overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } };
+
+export type GameCardProps = { game: RegistroGame; signedIn: boolean; more?: boolean } & GameCardExtras;
+
+function CardBody({ game, signedIn, meta, aside, rating, note, rank, showStatus = true, extra, href, more = true }: GameCardProps) {
+  const { status: known, menu, wheel } = useGameCardMenu(game, signedIn, extra);
   const { ref: moreRef, onLayout: moreLayout, measure: moreMeasure, get: moreGet } = useFrame();
   const card = useRadius('card');
   const radius = Math.max(0, Math.min(12, card - 6));
@@ -54,7 +52,7 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
     <View className="min-w-0 flex-1">
       <GestureDetector gesture={wheel}>
         <Press feedback="scale" label={openGameLabel(game.title)} onPress={() => go(href ?? gameHref(game.id))}>
-          <View style={{ borderRadius: radius, overflow: 'hidden', elevation: 6, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 11, shadowOffset: { width: 0, height: 10 } }}>
+          <View style={[POSTER_FRAME, { borderRadius: radius }]}>
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>
           <View className={more ? 'pr-8 pt-2' : 'pt-2'}>
@@ -69,6 +67,7 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
               ) : meta === undefined && game.release_year ? (
                 <Text className="tabular text-caption text-label-2">{game.release_year}</Text>
               ) : null}
+              {rating ? <Stars rating={rating} size="sm" /> : null}
               {aside}
             </View>
             {note ? (
@@ -99,8 +98,9 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
             label={`Ações rápidas de ${game.title}`}
             onPress={() => {
               moreMeasure();
-              const f = moreGet();
-              if (f) holdList.openFrom(menu(subject()), f);
+              const frame = moreGet();
+              const open = menu();
+              if (frame && open) holdList.openFrom(open, frame);
             }}
             className="size-7 items-center justify-center rounded-full"
           >
@@ -112,19 +112,4 @@ export function GameCard({ game, signedIn, meta, aside, note, rank, showStatus =
   );
 }
 
-export function GameGrid({ games, signedIn }: { games: readonly RegistroGame[]; signedIn: boolean }) {
-  const rows: RegistroGame[][] = [];
-  for (let i = 0; i < games.length; i += 2) rows.push(games.slice(i, i + 2));
-  return (
-    <View className="gap-4">
-      {rows.map((row) => (
-        <View key={row[0].id} className="flex-row gap-3">
-          {row.map((g) => (
-            <GameCard key={g.id} game={g} signedIn={signedIn} />
-          ))}
-          {row.length === 1 ? <View className="flex-1" /> : null}
-        </View>
-      ))}
-    </View>
-  );
-}
+export const GameCard = memo(CardBody, sameCardProps);

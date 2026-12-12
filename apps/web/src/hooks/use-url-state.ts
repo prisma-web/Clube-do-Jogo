@@ -38,17 +38,38 @@ function patchUrl(patch: UrlPatch) {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+const NEXT_ROUTER_STATE_KEYS = ['__NA', '__PRIVATE_NEXTJS_INTERNALS_TREE', '_N'];
+
+function appHistoryState(): Record<string, unknown> {
+  const state: Record<string, unknown> = { ...(window.history.state as Record<string, unknown> | null) };
+  for (const key of NEXT_ROUTER_STATE_KEYS) delete state[key];
+  return state;
+}
+
+function currentHref() {
+  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
 function pushUrl(patch: UrlPatch, state: Record<string, unknown> = {}) {
   const next = patchUrl(patch);
-  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
-  window.history.pushState({ ...window.history.state, ...state }, '', next);
+  if (next === currentHref()) return;
+  window.history.pushState({ ...appHistoryState(), ...state }, '', next);
   emitUrlChange();
 }
 
 function replaceUrl(patch: UrlPatch) {
   const next = patchUrl(patch);
-  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
-  window.history.replaceState(window.history.state, '', next);
+  if (next === currentHref()) return;
+  window.history.replaceState(appHistoryState(), '', next);
+  emitUrlChange();
+}
+
+export function replaceUrlInPage(href: string) {
+  const url = new URL(href, window.location.href);
+  if (url.pathname !== window.location.pathname) throw new Error(`replaceUrlInPage only changes the query of ${window.location.pathname}, not ${url.pathname}`);
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  if (next === currentHref()) return;
+  window.history.replaceState(appHistoryState(), '', next);
   emitUrlChange();
 }
 

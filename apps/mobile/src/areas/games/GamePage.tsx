@@ -9,6 +9,8 @@ import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { bounded } from '@/ui/bounded';
+import { FOLLOWED_REGISTROS_LIMIT } from '@clube-do-jogo/data';
 import { ListSection, ListTitle } from '@/ui/list';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
@@ -155,7 +157,7 @@ export function GamePage({ id }: { id: string }) {
       <View className="px-4">
         <View className="-mt-16 flex-row items-end gap-4">
           <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="w-[6.5rem] shrink-0 self-start" style={{ elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
-            <Poster src={game.image_url} title={game.title} ratio={2 / 3} priority />
+            <Poster src={game.image_url} title={game.title} ratio={2 / 3} hero />
           </Press>
           <View className="min-w-0 flex-1 pb-0.5">
             <Text accessibilityRole="header" display className="text-title2">
@@ -199,7 +201,7 @@ export function GamePage({ id }: { id: string }) {
         <View className="mt-6 gap-8">
           {signedIn && followedQuery.data?.length ? (
             <ListSection title={registroLabels.followed}>
-              {followedQuery.data.map((followed) => (
+              {bounded(followedQuery.data, FOLLOWED_REGISTROS_LIMIT).map((followed) => (
                 <FollowedRegistroRow key={followed.registro.id} followed={followed} />
               ))}
             </ListSection>

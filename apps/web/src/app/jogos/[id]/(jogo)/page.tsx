@@ -215,6 +215,7 @@ function GamePage() {
               src={game.image_url ?? undefined}
               alt={`Capa de ${game.title}`}
               loading="eager"
+              hero
               className="aspect-[2/3] w-full object-cover"
             />
           </ZoomableImage>

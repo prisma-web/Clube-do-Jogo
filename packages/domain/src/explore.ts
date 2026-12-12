@@ -140,6 +140,8 @@ export type HomeSection =
 
 export const HOME_REVIEWS = 4;
 export const HOME_PEOPLE = 5;
+export const HOME_ROWS_MAX = 12;
+export const ACTIVITY_GROUP_MAX = 50;
 
 export const homeSectionTitles = {
   recent: 'Lançamentos',

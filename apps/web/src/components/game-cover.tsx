@@ -1,11 +1,12 @@
 "use client";
-import { useState, type ImgHTMLAttributes } from "react";
+import { useState, type CSSProperties, type ImgHTMLAttributes } from "react";
 import {
   MAX_EDITIONS,
   MIN_EDITIONS,
+  coverAspect,
+  coverFit,
   editionCoverUrls,
   parseLocalCover,
-  shouldContain,
 } from "@clube-do-jogo/domain";
 import { markImageArrival, settleImageArrival } from "@/lib/image-arrival";
 import { GameCoverPack } from "./game-cover-pack";
@@ -14,14 +15,10 @@ export type GameCoverEdition = { title: string; cover: string };
 
 type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
   editions?: readonly GameCoverEdition[] | null;
+  hero?: boolean;
 };
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
-
-function reflection(strength: number, reach: number, floor: boolean) {
-  const a = (k: number) => `rgb(0 0 0 / ${(strength * k).toFixed(3)})`;
-  const mask = `linear-gradient(${floor ? "to top" : "to bottom"}, ${a(1)} 0%, ${a(0.62)} ${reach * 0.22}%, ${a(0.32)} ${reach * 0.5}%, ${a(0.1)} ${reach * 0.78}%, transparent ${reach}%)`;
-  return { maskImage: mask, WebkitMaskImage: mask };
-}
+type AspectStyle = CSSProperties & { "--cover-aspect"?: number };
 
 export function GameCover({
   src,
@@ -31,10 +28,11 @@ export function GameCover({
   onError,
   style,
   editions,
+  hero,
   ...props
 }: GameCoverProps) {
   const [failedSource, setFailedSource] = useState<Source>();
-  const [containedSource, setContainedSource] = useState<{ src: Source; late: boolean }>();
+  const [measured, setMeasured] = useState<{ src: Source; aspect: number }>();
   const [failedPack, setFailedPack] = useState<string>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
@@ -90,91 +88,47 @@ export function GameCover({
         </span>
       </div>
     );
-  const callerContains = /(?:^|\s)object-contain(?:\s|$)/.test(className || "");
-  const measured = containedSource?.src === src;
-  const contained = !callerContains && (hints?.contain || measured);
-  const measure = (image: HTMLImageElement, late: boolean) => {
-    if (
-      !callerContains &&
-      !contained &&
-      shouldContain(image.naturalWidth, image.naturalHeight)
-    )
-      setContainedSource({ src, late });
+  const bare = /(?:^|\s)object-contain(?:\s|$)/.test(className || "");
+  const hinted = coverAspect(src);
+  const aspect = hinted ?? (measured?.src === src ? measured.aspect : null);
+  const fit = bare ? "bare" : (coverFit(aspect) ?? "pending");
+  const late = fit === "contain" && hinted === null;
+  const measure = (image: HTMLImageElement) => {
+    if (aspect === null && image.naturalWidth && image.naturalHeight)
+      setMeasured({ src, aspect: image.naturalWidth / image.naturalHeight });
   };
-  const image = (
-    <img
-      {...props}
-      ref={(node) => {
-        markImageArrival(node);
-        if (node?.complete && node.naturalWidth) measure(node, false);
-      }}
-      src={src}
-      alt={alt}
-      className={
-        contained
-          ? "relative z-[1] block h-auto w-full object-contain"
-          : className
-      }
-      loading={props.loading || "lazy"}
-      decoding={props.decoding || "async"}
-      style={contained ? undefined : style}
-      onLoad={(event) => {
-        measure(event.currentTarget, settleImageArrival(event.currentTarget));
-        onLoad?.(event);
-      }}
-      onError={(event) => {
-        setFailedSource(src);
-        onError?.(event);
-      }}
-    />
-  );
-  if (!contained) return image;
-  const art = { backgroundImage: `url("${String(src).replace(/"/g, "%22")}")`, backgroundSize: "100% auto" } as const;
-  const copy = "pointer-events-none absolute inset-x-0 h-full -scale-y-100 saturate-[0.7] brightness-[0.85]";
+  const frameStyle: AspectStyle | undefined =
+    fit === "contain" && aspect ? { ...style, "--cover-aspect": aspect } : style;
   return (
-    <div
-      data-cover="contained"
-      className={`relative isolate flex items-center justify-center overflow-hidden ${measured && containedSource?.late ? "ui-arrive" : ""} ${className || ""}`}
-      style={{
-        background:
-          "radial-gradient(120% 60% at 50% 50%, color-mix(in srgb, var(--bg-3) 70%, rgb(255 255 255 / 0.06)), color-mix(in srgb, var(--bg-3) 55%, rgb(0 0 0)) 100%)",
-        ...style,
-      }}
+    <span
+      data-cover={fit}
+      className={`ui-cover ${late ? "ui-arrive" : ""} ${className || ""}`}
+      style={frameStyle}
     >
       <img
-          src={src}
-          alt=""
-          aria-hidden="true"
-          loading={props.loading || "lazy"}
-          decoding="async"
-          className="pointer-events-none absolute inset-0 size-full scale-[1.35] object-cover opacity-20 blur-[16px]"
-        />
-      <span className="relative block w-full">
-        <span
-          aria-hidden="true"
-          className={`${copy} bottom-full blur-[2.5px]`}
-          style={{ ...art, ...reflection(0.32, 70, false), backgroundPosition: "50% 0%" }}
-        />
-        {image}
-        <span
-          aria-hidden="true"
-          className={`${copy} top-[calc(100%+2px)] blur-[5px]`}
-          style={{ ...art, ...reflection(0.42, 95, true), backgroundPosition: "50% 100%" }}
-        />
-        <span
-          aria-hidden="true"
-          className={`${copy} top-[calc(100%+2px)] blur-[0.6px]`}
-          style={{ ...art, ...reflection(0.6, 40, true), backgroundPosition: "50% 100%" }}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-[-4%] top-full z-[1] h-[22%] bg-[radial-gradient(50%_22%_at_50%_0%,rgb(0_0_0/0.6),transparent),radial-gradient(56%_100%_at_50%_0%,rgb(0_0_0/0.32),transparent)]"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[2] shadow-[inset_0_1px_0_rgb(255_255_255/0.4),inset_1px_0_0_rgb(255_255_255/0.1),inset_-1px_0_0_rgb(0_0_0/0.28),inset_0_-1px_0_rgb(0_0_0/0.35)] bg-[linear-gradient(to_bottom,rgb(255_255_255/0.08),transparent_18%)]"
-        />
-      </span>
-    </div>
+        {...props}
+        ref={(node) => {
+          markImageArrival(node);
+          if (node?.complete) measure(node);
+        }}
+        src={src}
+        alt={alt}
+        className="ui-cover-art"
+        loading={props.loading || "lazy"}
+        decoding={props.decoding || "async"}
+        onLoad={(event) => {
+          settleImageArrival(event.currentTarget);
+          measure(event.currentTarget);
+          onLoad?.(event);
+        }}
+        onError={(event) => {
+          setFailedSource(src);
+          onError?.(event);
+        }}
+      />
+      {hero && fit === "contain" ? (
+        <img src={src} alt="" aria-hidden="true" decoding="async" className="ui-cover-backdrop" />
+      ) : null}
+    </span>
   );
 }

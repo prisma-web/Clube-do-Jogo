@@ -9,6 +9,7 @@ import {
 import * as React from 'react';
 import { randomUUID } from 'expo-crypto';
 import type { LocalNote } from '@clube-do-jogo/domain';
+import { keys } from '@clube-do-jogo/client';
 import {
   createNotesClient,
   isNoteImageRejection,
@@ -108,7 +109,11 @@ function requireUser(userId: string | null) {
 
 
 function notesKey(context: DiscussionContext, gameId: string, snapshotMonth: string | null) {
-  return ['notes', context.sessionEpoch, context.userId, context.isDemo, gameId, snapshotMonth] as const;
+  return ['notes', context.sessionEpoch, context.userId, context.isDemo, gameId, snapshotMonth, snapshotMonth ? (context.clubId ?? 'none') : null] as const;
+}
+
+function countChanged(context: DiscussionContext, gameId: string) {
+  void context.queryClient.invalidateQueries({ queryKey: keys.noteTimes(context, gameId), exact: true });
 }
 
 
@@ -164,9 +169,10 @@ export function useDeleteNote(): UseMutationResult<void, Error, NoteDeleteVariab
     onError: (_error, _input, mutationContext) => {
       if (context.isSessionCurrent(epoch) && mutationContext) context.queryClient.setQueryData(mutationContext.key, mutationContext.previous);
     },
-    onSettled: (_data, _error, _input, mutationContext) => {
+    onSettled: (_data, _error, input, mutationContext) => {
       if (!context.isSessionCurrent(epoch) || !mutationContext) return;
       void context.queryClient.invalidateQueries({ queryKey: mutationContext.key });
+      countChanged(context, input.gameId);
     },
   });
 }
@@ -353,6 +359,7 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
         store.setQueue(dequeueNote(store.getSnapshot().queue, noteId));
         store.setConflicts(clearConflict(store.getSnapshot().conflicts, noteId));
         void refetchNotesAfterWrite(context.queryClient, notesKey(context, gameId, null));
+        countChanged(context, gameId);
       } catch (error) {
         if (!context.isSessionCurrent(epoch)) return;
         if (error instanceof NotesConflictError) {

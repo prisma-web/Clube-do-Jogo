@@ -20,6 +20,7 @@ import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { toast } from '@/ui/overlayStore';
 import { MemberPicker } from './shared';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const COLUMNS = 3;
 const GAP = 10;
@@ -61,14 +62,14 @@ function PassportPreview({ model, card }: { model: ReturnType<typeof buildRetros
         <View className="min-h-0 flex-1 justify-center py-3" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           {cover ? (
             <View className="flex-row flex-wrap" style={{ gap: GAP }}>
-              {model.covers.map((item) => (
+              {bounded(model.covers, FEW_MAX).map((item) => (
                 <Poster key={item.title} src={item.url} title={item.title} width={cover} radius={10} />
               ))}
             </View>
           ) : null}
         </View>
         <View className="flex-row flex-wrap justify-between gap-x-1.5 gap-y-2">
-          {model.stats.map((stat) => (
+          {bounded(model.stats, FEW_MAX).map((stat) => (
             <View key={stat.label}>
               <Text className="tabular text-headline text-label">{stat.value}</Text>
               <Text className="text-caption2 text-label-2">{stat.label}</Text>

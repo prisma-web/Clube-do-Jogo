@@ -1,3 +1,4 @@
+import { coverAspect, withCoverAspect } from "@clube-do-jogo/domain/catalog-cover";
 import { projectRecord } from "../../apps/web/src/lib/file-catalog.ts";
 
 export const CGDB_SCHEMA = "cgdb";
@@ -80,8 +81,10 @@ export function buildRelease({ games, manifest, mediaBase }) {
     let image_url = game.image_url;
     if (image_url) {
       if (localCoverId(image_url) !== id) problems.push(`${label}: capa fora do formato local: ${image_url}`);
+      const aspect = coverAspect(image_url);
       image_url = mediaUrl(mediaBase, media.cover);
       if (!image_url) problems.push(`${label}: capa sem objeto publicado no manifesto`);
+      else image_url = withCoverAspect(image_url, aspect ? String(aspect) : null);
     }
     const screenshot_urls = [];
     for (const url of game.screenshot_urls) {

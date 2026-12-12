@@ -30,6 +30,7 @@ import { timing } from '@/theme/motion';
 import { useRadius, useRatingStarColor } from '@/theme';
 import { EmptySlot, GameInfoButton, NomineeArt, usePrefetchCategories, VerdictMark } from './art';
 import { useBolao, useMotionOff } from './bolao';
+import { bounded, FEW_MAX, GOTY_CATEGORIES_MAX } from '@/ui/bounded';
 
 function NomineeChoice({ nominee, chosen, isWinner, dimmed, open, onChoose }: { nominee: GotyNominee; chosen: boolean; isWinner: boolean; dimmed: boolean; open: boolean; onChoose: () => void }) {
   const off = useMotionOff();
@@ -155,7 +156,7 @@ export function GuessSheet({ state, userId, phase, slug, onSlug, onClose, onSele
             </View>
           ) : null}
           <View accessibilityRole="radiogroup" accessibilityLabel={current.name_pt} className="mt-4 flex-row flex-wrap justify-between" style={{ rowGap: 20 }}>
-            {current.nominees.map((nominee) => {
+            {bounded(current.nominees, FEW_MAX).map((nominee) => {
               const chosen = nominee.id === chosenId;
               const isWinner = nominee.id === current.winner_nominee_id;
               return <NomineeChoice key={nominee.id} nominee={nominee} chosen={chosen} isWinner={isWinner} dimmed={Boolean(winner) && !isWinner && !chosen} open={open} onChoose={() => choose(nominee.id)} />;
@@ -192,7 +193,7 @@ export function InspectSheet({ personId, state, onClose }: { personId: string | 
             />
           </View>
           <ListSection>
-            {ordered.map((category) => {
+            {bounded(ordered, GOTY_CATEGORIES_MAX).map((category) => {
               const pick = gotyNomineeOf(category, picks.get(category.id));
               const winner = gotyWinnerOf(category);
               const pickGameId = gotyGamePageId(pick?.game_id);

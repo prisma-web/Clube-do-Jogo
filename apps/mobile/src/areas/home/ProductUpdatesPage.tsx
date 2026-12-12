@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import PagerView from 'react-native-pager-view';
-import { Image } from 'expo-image';
+import { Image, type ImageContentPosition } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MINOR_CHANGES_TITLE, moreProductUpdatesLabel, productUpdateSlides, productUpdateTitle, shouldShowProductUpdate, type ProductUpdateDigest, type ProductUpdateSlide } from '@clube-do-jogo/domain';
 import { go, goBack } from '@/lib/nav';
@@ -14,60 +15,89 @@ import { useProductUpdateDigest } from './product-updates';
 
 export const PRODUCT_UPDATES_PATH = '/novidades';
 
+type SlideRow =
+  | { kind: 'image'; key: string; src: string | null; alt: string; position: ImageContentPosition }
+  | { kind: 'minor-title'; key: string }
+  | { kind: 'version'; key: string; version: string; first: boolean }
+  | { kind: 'change'; key: string; text: string }
+  | { kind: 'step'; key: string; eyebrow: string; title: string; body: string }
+  | { kind: 'highlight'; key: string; text: string; first: boolean };
+
+function slideRows({ step, minor }: ProductUpdateSlide): SlideRow[] {
+  const rows: SlideRow[] = [];
+  if (step?.image) rows.push({ kind: 'image', key: 'image', src: imageUrl(step.image.src), alt: step.image.alt, position: step.image.position ?? 'center' });
+  if (minor) {
+    rows.push({ kind: 'minor-title', key: 'minor' });
+    minor.forEach((release, at) => {
+      if (minor.length > 1) rows.push({ kind: 'version', key: `version:${release.version}`, version: release.version, first: at === 0 });
+      release.changes.forEach((text, index) => rows.push({ kind: 'change', key: `change:${release.version}:${index}`, text }));
+    });
+  }
+  if (step) {
+    rows.push({ kind: 'step', key: 'step', eyebrow: step.eyebrow, title: step.title, body: step.body });
+    step.highlights?.forEach((text, index) => rows.push({ kind: 'highlight', key: `highlight:${index}`, text, first: index === 0 }));
+  }
+  return rows;
+}
+
+const rowKey = (row: SlideRow) => row.key;
+const rowType = (row: SlideRow) => row.kind;
+
+function SlideRowView({ row }: { row: SlideRow }) {
+  switch (row.kind) {
+    case 'image':
+      return (
+        <View className="mb-4 min-h-[240px] overflow-hidden rounded-card border-hairline border-separator bg-fill-3">
+          <Image source={row.src ?? undefined} accessibilityLabel={row.alt} contentFit="cover" contentPosition={row.position} style={{ width: '100%', aspectRatio: 4 / 3 }} />
+        </View>
+      );
+    case 'minor-title':
+      return (
+        <Text accessibilityRole="header" className="mb-4 text-headline text-label">
+          {MINOR_CHANGES_TITLE}
+        </Text>
+      );
+    case 'version':
+      return <Text className={`mb-2.5 text-footnote text-label-2 ${row.first ? '' : 'mt-4'}`}>{row.version}</Text>;
+    case 'change':
+      return (
+        <View className="mb-1.5 flex-row gap-2 pl-1">
+          <Text className="text-subhead text-label-2">•</Text>
+          <Text className="min-w-0 flex-1 text-subhead text-label-2">{row.text}</Text>
+        </View>
+      );
+    case 'step':
+      return (
+        <View>
+          <Text className="text-footnote font-medium text-accent-text">{row.eyebrow}</Text>
+          <Text accessibilityRole="header" display className="mt-1.5 text-title1 text-label">
+            {row.title}
+          </Text>
+          <Text className="mt-3 text-body text-label-2">{row.body}</Text>
+        </View>
+      );
+    case 'highlight':
+      return (
+        <View className={`flex-row items-start gap-2.5 ${row.first ? 'mt-4' : 'mt-2'}`}>
+          <View className="mt-0.5">
+            <Icon name="check-circle-2" size={16} color="accent-text" />
+          </View>
+          <Text className="min-w-0 flex-1 text-subhead text-label">{row.text}</Text>
+        </View>
+      );
+  }
+}
+
+const renderRow = ({ item }: { item: SlideRow }) => <SlideRowView row={item} />;
+
 function Slide({ slide }: { slide: ProductUpdateSlide }) {
-  const { step, minor } = slide;
+  const { step } = slide;
   useEffect(() => {
     const src = imageUrl(step?.image?.src);
     if (src) void Image.prefetch(src);
   }, [step]);
-  return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 16 }}>
-      {step?.image ? (
-        <View className="min-h-[240px] overflow-hidden rounded-card border-hairline border-separator bg-fill-3">
-          <Image source={imageUrl(step.image.src) ?? undefined} accessibilityLabel={step.image.alt} contentFit="cover" contentPosition={step.image.position ?? 'center'} style={{ width: '100%', aspectRatio: 4 / 3 }} />
-        </View>
-      ) : null}
-      {minor ? (
-        <View className="gap-4">
-          <Text accessibilityRole="header" className="text-headline text-label">
-            {MINOR_CHANGES_TITLE}
-          </Text>
-          {minor.map((release) => (
-            <View key={release.version} className="gap-1.5">
-              {minor.length > 1 ? <Text className="mb-1 text-footnote text-label-2">{release.version}</Text> : null}
-              {release.changes.map((change) => (
-                <View key={change} className="flex-row gap-2 pl-1">
-                  <Text className="text-subhead text-label-2">•</Text>
-                  <Text className="min-w-0 flex-1 text-subhead text-label-2">{change}</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {step ? (
-        <View>
-          <Text className="text-footnote font-medium text-accent-text">{step.eyebrow}</Text>
-          <Text accessibilityRole="header" display className="mt-1.5 text-title1 text-label">
-            {step.title}
-          </Text>
-          <Text className="mt-3 text-body text-label-2">{step.body}</Text>
-          {step.highlights ? (
-            <View className="mt-4 gap-2">
-              {step.highlights.map((highlight) => (
-                <View key={highlight} className="flex-row items-start gap-2.5">
-                  <View className="mt-0.5">
-                    <Icon name="check-circle-2" size={16} color="accent-text" />
-                  </View>
-                  <Text className="min-w-0 flex-1 text-subhead text-label">{highlight}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </ScrollView>
-  );
+  const rows = useMemo(() => slideRows(slide), [slide]);
+  return <FlashList data={rows} renderItem={renderRow} keyExtractor={rowKey} getItemType={rowType} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 }} />;
 }
 
 function Steps({ digest, onFinish }: { digest: ProductUpdateDigest; onFinish: () => void }) {

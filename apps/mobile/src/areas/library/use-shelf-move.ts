@@ -22,7 +22,7 @@ export function useShelfMove() {
         toast({ message: alreadyPlayedLabel(game.title) });
         return null;
       }
-      if (plan.kind === 'want') return (await registros.setWant(game.id, true, { quiet: true })) ? () => registros.setWant(game.id, false, { quiet: true }) : null;
+      if (plan.kind === 'want') return (await registros.setWant(game, true, { quiet: true })) ? () => registros.setWant(game, false, { quiet: true }) : null;
       let options: SaveOptions = { quiet: true };
       const saved = new Promise<boolean>((resolve) => {
         options = {
@@ -34,7 +34,7 @@ export function useShelfMove() {
           },
         };
       });
-      const undo = plan.kind === 'act' ? await registros.act(game.id, plan.action, { ...options, ...(plan.status && { status: plan.status }) }) : registros.saveForm(game.id, plan.form, before, options);
+      const undo = plan.kind === 'act' ? await registros.act(game, plan.action, { ...options, ...(plan.status && { status: plan.status }) }) : registros.saveForm(game, plan.form, before, options);
       return (await saved) ? undo : null;
     }
     const report = (error: unknown) => void toast({ message: diaryErrorMessage(error), tone: 'error' });
@@ -54,7 +54,7 @@ export function useShelfMove() {
         }
         const { status, registros: all } = await registros.load(game.id);
         const latest = latestRegistro(all);
-        if (status === 'want' || !latest) return registros.setWant(game.id, false);
+        if (status === 'want' || !latest) return registros.setWant(game, false);
         await edit(toRegistroGame(game), latest);
         return false;
       },

@@ -67,6 +67,7 @@ import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { Slider } from '@/ui/slider';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { CUT, PORTRAIT, ProfileBackdrop, useBackdropBand, useCoverSamples, type BackdropLive } from './ProfileBackdrop';
+import { bounded } from '@/ui/bounded';
 
 const GRIP_REACH = 24;
 const GRIP = 1.5 * REM;
@@ -314,7 +315,7 @@ function Stage({
         {enabled ? (
           <GestureDetector gesture={gesture}>
             <View collapsable={false} style={{ position: 'absolute', left: 0, top: 0, width, height }}>
-              {panels.map((panel, index) => (
+              {bounded(panels, COVER_GAMES_MAX).map((panel, index) => (
                 <View
                   key={panel.id}
                   accessible
@@ -331,7 +332,7 @@ function Stage({
                   style={{ position: 'absolute', top: 0, left: index * slot, width: slot, height }}
                 />
               ))}
-              {band.leans.map((_, index) => (
+              {bounded(band.leans, COVER_GAMES_MAX).map((_, index) => (
                 <Grip key={index} band={band} index={index} live={live} onCuts={onCuts} />
               ))}
             </View>

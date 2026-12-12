@@ -2,15 +2,10 @@ import { useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { addFavorite, fetchIsFavorite, removeFavorite, saveFavoriteArrangement, type DiaryGame, type FavoriteEntry, type FavoritePlace } from '@clube-do-jogo/data';
 import { arrangeFavoriteEntries, diaryErrorMessage, favoriteChanges, profileLabels, sortFavorites } from '@clube-do-jogo/domain';
+import { demoFavorite, demoFavoriteEntries, isDemoFavorite, keepDemoFavorites } from './demo-diary';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
 import { account, useClientSession, type ClientSession } from './session';
-
-const demoFavorites = new Map<string, FavoriteEntry>();
-
-export function demoFavoriteEntries(): FavoriteEntry[] {
-  return sortFavorites([...demoFavorites.values()]);
-}
 
 export type FavoriteGame = Pick<DiaryGame, 'id' | 'title'> & Partial<Omit<DiaryGame, 'id' | 'title'>>;
 
@@ -19,21 +14,17 @@ export function useFavorite(gameId: string) {
   return useQuery<boolean, Error>({
     queryKey: keys.favorite(session, gameId),
     enabled: session.ready && (!!session.userId || session.isDemo) && !!gameId,
-    queryFn: () => (session.isDemo ? Promise.resolve(demoFavorites.has(gameId)) : fetchIsFavorite(account(session), session.userId!, gameId)),
+    queryFn: () => (session.isDemo ? Promise.resolve(isDemoFavorite(gameId)) : fetchIsFavorite(account(session), session.userId!, gameId)),
   });
 }
 
 export function favoriteActions(session: ClientSession, queryClient: QueryClient) {
   const listKey = keys.favorites(session);
   const mark = (id: string, favorite: boolean) => writeQuery<boolean>(queryClient, keys.favorite(session, id), favorite);
-  const keepDemo = (entries: readonly FavoriteEntry[]) => {
-    demoFavorites.clear();
-    for (const entry of entries) demoFavorites.set(entry.game.id, entry);
-  };
   const report = (error: unknown) => session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
 
   async function setFavorite(game: FavoriteGame, favorite: boolean, { quiet, restored }: { quiet?: boolean; restored?: FavoritePlace | null } = {}): Promise<boolean> {
-    let removed: FavoriteEntry | undefined = demoFavorites.get(game.id);
+    let removed: FavoriteEntry | undefined = demoFavorite(game.id);
     let place: FavoritePlace | null = null;
     const shown: DiaryGame = { ...game, image_url: game.image_url ?? null };
     const listed = (entries: readonly FavoriteEntry[], on: boolean, entry?: FavoriteEntry) => {
@@ -47,7 +38,7 @@ export function favoriteActions(session: ClientSession, queryClient: QueryClient
     });
     try {
       if (session.isDemo) {
-        keepDemo(listed(demoFavoriteEntries(), favorite, removed));
+        keepDemoFavorites(listed(demoFavoriteEntries(), favorite, removed));
         place = favorite ? null : (removed ?? null);
       } else if (favorite) await addFavorite(account(session), session.userId!, game.id, restored);
       else place = await removeFavorite(account(session), session.userId!, game.id);
@@ -80,7 +71,7 @@ export function favoriteActions(session: ClientSession, queryClient: QueryClient
     for (const id of changes.added) mark(id, true);
     for (const id of changes.removed) mark(id, false);
     try {
-      if (session.isDemo) keepDemo(arranged(demoFavoriteEntries()));
+      if (session.isDemo) keepDemoFavorites(arranged(demoFavoriteEntries()));
       else await saveFavoriteArrangement(account(session), session.userId!, changes);
     } catch (error) {
       patchQuery<FavoriteEntry[]>(queryClient, listKey, () => [...previous]);

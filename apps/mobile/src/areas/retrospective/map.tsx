@@ -17,6 +17,7 @@ import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
 import { useScreenScroll } from '@/ui/screen';
 import { DottedLine, ProgressRing, RoundCover } from './shared';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const MEDALLION = 60;
 const ROW_GAP = 12;
@@ -116,7 +117,7 @@ export function RetrospectiveMap({ stages, scope, personal, comparison, selected
         </View>
       </View>
       <View style={{ gap: ROW_GAP }}>
-        {nodes.map((node, index) => (
+        {bounded(nodes, FEW_MAX).map((node, index) => (
           <TrailRow key={node.stage.month} node={node} index={index} last={index === nodes.length - 1} selected={node.stage.month === selectedMonth} follow={follow} scope={scope} onSelect={onSelect} />
         ))}
       </View>

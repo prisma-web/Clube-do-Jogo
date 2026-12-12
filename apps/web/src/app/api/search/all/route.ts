@@ -22,9 +22,8 @@ export async function GET(request: Request) {
   if (!isSearchableQuery(search))
     return json({ error: "Busque entre 2 e 120 caracteres." }, { status: 400 });
   const db = await createClient();
-  const claims = await getRequestClaims(db);
   const [games, lists, people] = await Promise.all([
-    readCatalogPage(search, { limit: GAMES }, Boolean(claims)).catch(() => null),
+    readCatalogPage(search, { limit: GAMES }, getRequestClaims(db).then(Boolean)).catch(() => null),
     orEmpty("listas", searchLists(db, { search, limit: OTHERS })),
     orEmpty("pessoas", searchPeople(db, { search, limit: OTHERS })),
   ]);

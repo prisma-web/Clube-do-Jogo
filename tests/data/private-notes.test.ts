@@ -157,7 +157,10 @@ function fakeSupabase(userId: string, seed: Record<string, FakeRow[]> = {}) {
   const channels: FakeChannel[] = [];
   let currentUserId = userId;
   const supabase = {
-    auth: { getUser: async () => ({ data: { user: { id: currentUserId } }, error: null }) },
+    auth: {
+      getUser: async () => ({ data: { user: { id: currentUserId } }, error: null }),
+      getSession: async () => ({ data: { session: { user: { id: currentUserId } } }, error: null }),
+    },
     from(table: string) {
       return new FakeQuery(table, rows, calls);
     },

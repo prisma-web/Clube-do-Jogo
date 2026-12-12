@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient } from '@tanstack/react-query';
 import { createDataClient, type DataSupabaseClient, type DiaryGame, type FavoriteEntry } from '@clube-do-jogo/data';
-import { demoFavoriteEntries, favoriteActions } from '../src/favorites';
+import { demoFavoriteEntries } from '../src/demo-diary';
+import { favoriteActions } from '../src/favorites';
 import { keys } from '../src/keys';
 import type { ClientSession, Toast } from '../src/session';
 

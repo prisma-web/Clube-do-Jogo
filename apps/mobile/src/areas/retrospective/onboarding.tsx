@@ -6,6 +6,7 @@ import { timing } from '@/theme/motion';
 import { Icon, Text, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Sheet } from '@/ui/sheet';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const stepIcons: Record<RetrospectiveOnboardingStep['id'], IconName> = {
   map: 'map',
@@ -44,7 +45,7 @@ function OnboardingSteps({ onDone }: { onDone: () => void }) {
       </View>
       <View className="mt-5 flex-row items-center justify-between gap-3">
         <View accessibilityRole="image" accessibilityLabel={retrospectiveCopy.onboardingStepLabel(position.index, steps.length)} className="flex-row items-center gap-1.5">
-          {steps.map((item, index) => (
+          {bounded(steps, FEW_MAX).map((item, index) => (
             <Dot key={item.id} active={index === position.index} />
           ))}
         </View>

@@ -13,6 +13,7 @@ import { useColor } from '@/theme';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Avatar } from '@/ui/media';
 import { useTones, type Tone } from '../voting/tone';
+import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 
 const MAX_FACES = 7;
 
@@ -40,7 +41,7 @@ export function ClubFaces({ rows, onOpen }: { rows: readonly GameProgress[]; onO
   const faces = (
     <View className="min-h-11 flex-row items-center gap-2">
       <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-        {shown.map((row) => {
+        {bounded(shown, CLUB_MEMBERS_MAX).map((row) => {
           const mark = faceMark[row.status];
           const profile = profileOf(row);
           return (
@@ -81,7 +82,7 @@ export function ProgressCounts({ rows }: { rows: readonly GameProgress[] | undef
   if (!items) return <Text className="text-footnote text-label-2">{CLUB_PROGRESS_EMPTY}</Text>;
   return (
     <View className="flex-row flex-wrap gap-x-5 gap-y-1">
-      {items
+      {bounded(items, FEW_MAX)
         .filter((item) => item.value !== 0)
         .map((item) => (
           <View key={item.label}>

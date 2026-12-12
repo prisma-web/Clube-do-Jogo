@@ -4,7 +4,7 @@ import { useListActions, useListDetail } from '@clube-do-jogo/client';
 import type { ListDetail, ListEntry } from '@clube-do-jogo/data';
 import { countGames, LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel, listPath } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
-import { GameCollection, GameDisplayMenu, GameRowBody, type GameEntry } from '@/components/GameCollection';
+import { GameCollectionList, GameDisplayMenu, GameRowBody, type GameEntry } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
 import { getMobileSiteUrl } from '@/platform';
@@ -15,7 +15,7 @@ import { TextArea } from '@/ui/fields';
 import { Card } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
-import { Screen } from '@/ui/screen';
+import { ListScreen, Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { Sortable, SortableGrip } from '@/ui/sortable';
 import { FollowButton } from '@/components/FollowButton';
@@ -90,7 +90,7 @@ function EditRows({ detail, onRemove, onReorder }: { detail: ListDetail; onRemov
   );
 }
 
-function Detail({ detail }: { detail: ListDetail }) {
+function Detail({ detail, back, onRefresh }: { detail: ListDetail; back: string; onRefresh: () => Promise<unknown> }) {
   const { list, owner, items } = detail;
   const { userId } = useApp();
   const actions = useListActions();
@@ -102,17 +102,21 @@ function Detail({ detail }: { detail: ListDetail }) {
   const editMode = own && ordering && items.length > 0;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
   const byId = useMemo(() => new Map(items.map((item) => [item.game.id, item])), [items]);
-  const entries = items.map<GameEntry>((entry, index) => ({
-    game: toRegistroGame(entry.game),
-    note: entry.note,
-    rank: list.ranked ? index + 1 : undefined,
-    extra: own
-      ? [
-          { key: 'note', label: entry.note ? listLabels.editNote : listLabels.addNote, short: listLabels.noteShort, icon: 'sticky-note', onPick: () => setNoteFor(entry) },
-          { key: 'remove-item', label: listLabels.removeItem, short: listLabels.removeItemShort, icon: 'trash-2', onPick: () => void actions.removeListItem(list, entry) },
-        ]
-      : undefined,
-  }));
+  const entries = useMemo(
+    () =>
+      items.map<GameEntry>((entry, index) => ({
+        game: toRegistroGame(entry.game),
+        note: entry.note,
+        rank: list.ranked ? index + 1 : undefined,
+        extra: own
+          ? [
+              { key: 'note', label: entry.note ? listLabels.editNote : listLabels.addNote, short: listLabels.noteShort, icon: 'sticky-note', onPick: () => setNoteFor(entry) },
+              { key: 'remove-item', label: listLabels.removeItem, short: listLabels.removeItemShort, icon: 'trash-2', onPick: () => void actions.removeListItem(list, entry) },
+            ]
+          : undefined,
+      })),
+    [items, list, own, actions],
+  );
 
   const share = async () => {
     const site = getMobileSiteUrl() ?? 'https://clubedojogo.prismasoft.net';
@@ -125,8 +129,8 @@ function Detail({ detail }: { detail: ListDetail }) {
     if (yes && (await actions.removeList(list))) go(LISTS_HREF, { replace: true });
   };
 
-  return (
-    <View className="gap-5">
+  const header = (
+    <>
       <View className="min-w-0">
         <View className="min-w-0 flex-row items-start justify-between gap-3">
           <Text accessibilityRole="header" display className="min-w-0 flex-1 text-title1">
@@ -190,19 +194,27 @@ function Detail({ detail }: { detail: ListDetail }) {
         </View>
         {!editMode && items.length > 0 ? <GameDisplayMenu /> : null}
       </View>
+      {editMode ? <EditRows detail={detail} onRemove={(entry) => void actions.removeListItem(list, entry)} onReorder={(next) => void actions.setListOrder(list, next, items)} /> : null}
+    </>
+  );
 
-      {items.length > 0 ? (
-        editMode ? (
-          <EditRows detail={detail} onRemove={(entry) => void actions.removeListItem(list, entry)} onReorder={(next) => void actions.setListOrder(list, next, items)} />
-        ) : (
-          <GameCollection entries={entries} signedIn={!!userId} />
-        )
-      ) : (
-        <Card>
-          <EmptyState title={listLabels.empty} message={own ? listLabels.emptyOwn : listLabels.emptyOther} />
-        </Card>
-      )}
-
+  return (
+    <>
+      <ListScreen back={back} onRefresh={onRefresh}>
+        <GameCollectionList
+          entries={editMode ? [] : entries}
+          signedIn={!!userId}
+          header={header}
+          gap={20}
+          empty={
+            items.length ? null : (
+              <Card>
+                <EmptyState title={listLabels.empty} message={own ? listLabels.emptyOwn : listLabels.emptyOther} />
+              </Card>
+            )
+          }
+        />
+      </ListScreen>
       {own ? (
         <Sheet open={adding} onClose={() => setAdding(false)} title={listLabels.addSheet} description={list.title} size="full">
           <GamePicker
@@ -217,7 +229,7 @@ function Detail({ detail }: { detail: ListDetail }) {
       ) : null}
       {own ? <ListEditorSheet open={editing} onClose={() => setEditing(false)} list={list} /> : null}
       {own ? <NoteSheet entry={noteFor} onClose={() => setNoteFor(null)} onSave={(entry, note) => void actions.setListItemNote(list, entry, note)} /> : null}
-    </View>
+    </>
   );
 }
 
@@ -225,12 +237,12 @@ export function ListPage({ listId }: { listId: string }) {
   const { userId } = useApp();
   const query = useListDetail(listId);
   const own = !!userId && query.data?.list.owner_id === userId;
+  const back = own ? LISTS_HREF : COMMUNITY_LISTS_HREF;
+  if (query.data) return <Detail detail={query.data} back={back} onRefresh={() => query.refetch()} />;
   return (
-    <Screen back={own ? LISTS_HREF : COMMUNITY_LISTS_HREF} onRefresh={() => query.refetch()}>
+    <Screen back={back} onRefresh={() => query.refetch()}>
       {query.data === null ? (
         <EmptyState icon="list-x" title={listLabels.notFound} message={listLabels.notFoundMessage} action={<Button variant="tinted" title={listLabels.seeLists} onPress={() => go(COMMUNITY_LISTS_HREF)} />} />
-      ) : query.data ? (
-        <Detail detail={query.data} />
       ) : query.error ? (
         <EmptyState icon="alert-circle" title={listLabels.loadFailed} message={query.error.message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void query.refetch()} />} />
       ) : (

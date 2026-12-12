@@ -6,6 +6,7 @@ import { Button } from '@/ui/button';
 import { TextArea } from '@/ui/fields';
 import { ListRow, ListSection } from '@/ui/list';
 import { Sheet } from '@/ui/sheet';
+import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const REASON_ICONS: Record<VoteReason, IconName> = {
   played_before: 'rotate-ccw',
@@ -30,7 +31,7 @@ function ReasonForm({ initialReason, initialText, onConfirm }: { initialReason?:
   return (
     <View className="gap-4 px-4 pb-4 pt-1">
       <ListSection footer="O clube vê o motivo ao abrir as escolhas do jogo.">
-        {voteReasonOrder.map((value) => (
+        {bounded(voteReasonOrder, FEW_MAX).map((value) => (
           <ListRow
             key={value}
             leading={<Icon name={REASON_ICONS[value]} size={20} />}

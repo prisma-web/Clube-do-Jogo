@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { DataClient } from '@clube-do-jogo/data';
+import { GameMenuScope } from '@/components/game-menu';
 import { nativeStorage } from '@/platform';
 import { clubScopeTarget, resolveCycleSelection, scopedClubSession, selectedMonthStorageKey, type ClubScopeLoad } from '@/state/club-session';
 import { AppValueProvider, useAppInternal, type AppContextValue } from './app-provider';
@@ -45,7 +46,9 @@ export function ClubScope({ slug, children }: { slug: string; children: ReactNod
     : root;
   return (
     <AppValueProvider value={value}>
-      <ClientSessionBridge>{children}</ClientSessionBridge>
+      <ClientSessionBridge>
+        <GameMenuScope>{children}</GameMenuScope>
+      </ClientSessionBridge>
     </AppValueProvider>
   );
 }

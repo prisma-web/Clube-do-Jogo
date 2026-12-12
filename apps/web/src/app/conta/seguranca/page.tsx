@@ -29,6 +29,7 @@ import { Notice } from "@/components/ui/form";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { TextField } from "@/components/ui/text-field";
+import { replaceUrlInPage } from "@/hooks/use-url-state";
 
 const sessionDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
 
@@ -79,7 +80,7 @@ export default function Security() {
     const url = new URL(window.location.href);
     url.searchParams.delete("senha");
     url.searchParams.delete("email");
-    window.history.replaceState(window.history.state, "", url);
+    replaceUrlInPage(url.href);
   }, []);
   useEffect(() => {
     let active = true;

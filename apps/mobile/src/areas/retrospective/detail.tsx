@@ -32,6 +32,7 @@ import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { AnimatedBar, MemberPicker, SectionTitle, StatGrid, StatTile, useRetrospectiveNav } from './shared';
 import { CompareSection } from './compare';
+import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 
 const voteBarTone: Record<VoteChoice, string> = {
   would_play: 'bg-sys-green',
@@ -62,7 +63,7 @@ function HighlightsSection({ data, scale, onSelectStage }: { data: Retrospective
   return (
     <Panel>
       <SectionTitle>{retrospectiveCopy.highlights}</SectionTitle>
-      {data.highlights.map((highlight) => {
+      {bounded(data.highlights, FEW_MAX).map((highlight) => {
         const text = retrospectiveHighlightText(highlight, stagesByMonth.get(highlight.month), scale);
         return (
           <View key={highlight.kind} className="-mx-2 flex-row items-center gap-1">
@@ -101,7 +102,7 @@ function CriteriaLeadersSection({ data, scale, onSelectStage }: { data: Retrospe
     <Panel>
       <SectionTitle>{retrospectiveCopy.criteriaLeaders}</SectionTitle>
       <View className="gap-2">
-        {data.criteriaLeaders.map((leader, index) => (
+        {bounded(data.criteriaLeaders, FEW_MAX).map((leader, index) => (
           <Press key={leader.criterion} feedback="none" label={`${ratingCriterionLabels[leader.criterion]}: ${leader.gameTitle}`} onPress={() => onSelectStage(leader.month)} className="w-full py-1.5">
             <View className="flex-row items-baseline justify-between gap-3">
               <Text numberOfLines={1} className="min-w-0 shrink text-footnote text-label-2">
@@ -259,7 +260,7 @@ function VoteBlock({ stage }: { stage: RetrospectiveStage }) {
         </Text>
       ) : (
         <View className="gap-2">
-          {choices.map((choice, index) => (
+          {bounded(choices, FEW_MAX).map((choice, index) => (
             <View key={choice}>
               <View className="flex-row items-baseline justify-between">
                 <Text className="text-footnote font-semibold text-label">{voteChoiceLabels[choice]}</Text>
@@ -289,7 +290,7 @@ function PlayersBlock({ stage, scale, onOpenMember }: { stage: RetrospectiveStag
       </View>
       {players.length ? (
         <View className="flex-row flex-wrap gap-x-5">
-          {players.map((member) => (
+          {bounded(players, CLUB_MEMBERS_MAX).map((member) => (
             <Press key={member.profile.id} feedback="none" label={retrospectiveCopy.viewJourneyOf(retrospectiveMemberName(member.profile))} onPress={() => onOpenMember(member.profile.id)} className="min-h-11 flex-row items-center gap-2 rounded-button">
               <Avatar src={member.profile.avatar_url} crop={member.profile.avatar_crop} name={member.profile.name} size={28} />
               <Text numberOfLines={1} className="max-w-24 text-subhead text-label">
@@ -334,7 +335,7 @@ function CriteriaBlock({ stage, personalDetails, personalName, scale }: { stage:
             </View>
           ) : null}
           <View className="gap-2.5">
-            {retrospectiveRatingCriteria.map((criterion, index) => {
+            {bounded(retrospectiveRatingCriteria, FEW_MAX).map((criterion, index) => {
               const club = stage.criteriaAverages[criterion];
               const mine = personalDetails?.[criterion] ?? undefined;
               return (
@@ -432,7 +433,7 @@ function PersonalStageBlock({ stage, personal, comparison, scale }: { stage: Ret
           {personal.isSelf ? retrospectiveCopy.yourPassage : retrospectiveCopy.passageOf(name)}
         </Text>
       </View>
-      {rows.map((row, index) => (
+      {bounded(rows, FEW_MAX).map((row, index) => (
         <PassageRow key={row.key} label={row.label} last={index === rows.length - 1}>
           {row.value}
         </PassageRow>
