@@ -38,6 +38,7 @@ import { Disclosure } from '@/ui/disclosure';
 import { SearchField } from '@/ui/fields';
 import { Card, ListRow, ListSection, ListTitle } from '@/ui/list';
 import { PlacementMedal } from '@/ui/medal';
+import { AfterEntry } from '@/ui/page-entry';
 import { Avatar, Poster } from '@/ui/media';
 import { confirm } from '@/ui/overlayStore';
 import { RowSelect } from '@/ui/select';
@@ -347,6 +348,18 @@ export function GotyBolao({ state, userId, isDemo, phase, audienceFilter, action
     </View>
   );
   const sourceUrl = state.event.source_url;
+  const sections = GOTY_SECTIONS.flatMap((section) => {
+    const categories = ordered.filter((category) => category.section === section.id);
+    if (!categories.length) return [];
+    const answered = categories.filter((category) => mine.has(category.id)).length;
+    return [
+      <ListSection key={section.id} title={section.label} aside={<Text className="tabular text-footnote text-label-3">{`${answered}/${categories.length}`}</Text>}>
+        {bounded(categories, GOTY_CATEGORIES_MAX).map((category) => (
+          <CategoryRow key={category.id} category={category} chosenId={mine.get(category.id) ?? null} onOpen={() => onOpenCategory(category.slug)} />
+        ))}
+      </ListSection>,
+    ];
+  });
   return (
     <View className="gap-6">
       <Progress
@@ -362,28 +375,20 @@ export function GotyBolao({ state, userId, isDemo, phase, audienceFilter, action
         }}
       />
       {phase === 'results' ? ranking : null}
-      {GOTY_SECTIONS.map((section) => {
-        const categories = ordered.filter((category) => category.section === section.id);
-        if (!categories.length) return null;
-        const answered = categories.filter((category) => mine.has(category.id)).length;
-        return (
-          <ListSection key={section.id} title={section.label} aside={<Text className="tabular text-footnote text-label-3">{`${answered}/${categories.length}`}</Text>}>
-            {bounded(categories, GOTY_CATEGORIES_MAX).map((category) => (
-              <CategoryRow key={category.id} category={category} chosenId={mine.get(category.id) ?? null} onOpen={() => onOpenCategory(category.slug)} />
-            ))}
-          </ListSection>
-        );
-      })}
-      {phase !== 'results' ? ranking : null}
-      {sourceUrl ? (
-        <Text className="px-4 text-footnote text-label-3">
-          {gotyCopy.sourcePrefix}{' '}
-          <Text accessibilityRole="link" className="font-medium text-accent-text" onPress={() => void Linking.openURL(sourceUrl)}>
-            {gotyCopy.ceremonyHost}
+      {sections.slice(0, 1)}
+      {sections.length > 1 ? <AfterEntry className="gap-6">{sections.slice(1)}</AfterEntry> : null}
+      <AfterEntry className="gap-6">
+        {phase !== 'results' ? ranking : null}
+        {sourceUrl ? (
+          <Text className="px-4 text-footnote text-label-3">
+            {gotyCopy.sourcePrefix}{' '}
+            <Text accessibilityRole="link" className="font-medium text-accent-text" onPress={() => void Linking.openURL(sourceUrl)}>
+              {gotyCopy.ceremonyHost}
+            </Text>
+            .
           </Text>
-          .
-        </Text>
-      ) : null}
+        ) : null}
+      </AfterEntry>
       {state.canManage ? <Admin state={state} announced={announced} actions={actions} isDemo={isDemo} /> : null}
     </View>
   );

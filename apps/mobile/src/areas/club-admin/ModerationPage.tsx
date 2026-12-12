@@ -23,6 +23,7 @@ import { TextArea } from '@/ui/fields';
 import { Card, SectionHeader } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { Select } from '@/ui/select';
+import { AfterEntry } from '@/ui/page-entry';
 import { Screen } from '@/ui/screen';
 import { bounded } from '@/ui/bounded';
 import { writer } from './pieces';
@@ -146,6 +147,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
         </DelayedSkeleton>
       </View>
       {admin && data?.events.length ? (
+        <AfterEntry>
         <View>
           <SectionHeader title="Histórico administrativo" />
           <Card className="mt-2 overflow-hidden">
@@ -157,6 +159,7 @@ export function ModerationPage({ club }: { club: ClubMembership }) {
             ))}
           </Card>
         </View>
+        </AfterEntry>
       ) : null}
     </Screen>
   );

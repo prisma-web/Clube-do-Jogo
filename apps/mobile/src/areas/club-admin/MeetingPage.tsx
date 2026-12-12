@@ -31,6 +31,7 @@ import { Notice } from '@/ui/form';
 import { Card, ListSection } from '@/ui/list';
 import { Avatar } from '@/ui/media';
 import { confirm, dismissToast, toast } from '@/ui/overlayStore';
+import { AfterEntry } from '@/ui/page-entry';
 import { PersonAvatarStack } from '@/ui/people';
 import { Screen } from '@/ui/screen';
 import { MeetingTabs } from '../club/MeetingTabs';
@@ -396,7 +397,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
       ) : null}
 
       {polling ? (
-        <>
+        <AfterEntry className="gap-6">
           {optionList('time', 'Datas e horários', 'Nenhuma data sugerida ainda.', 'Sugerir data')}
           {optionList('place', meeting.mode === 'online' ? 'Onde' : 'Lugares', 'Nenhum lugar sugerido ainda.', 'Sugerir lugar')}
           {can('decide') ? (
@@ -405,10 +406,14 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
               <Text className="px-4 text-center text-footnote text-label-2">O encontro fica marcado e todo o clube é avisado.</Text>
             </View>
           ) : null}
-        </>
+        </AfterEntry>
       ) : null}
 
-      {showsAttendance(detail) ? <Attendance detail={detail} myId={myId} /> : null}
+      {showsAttendance(detail) ? (
+        <AfterEntry>
+          <Attendance detail={detail} myId={myId} />
+        </AfterEntry>
+      ) : null}
 
       <MeetingEditSheet
         open={editOpen}

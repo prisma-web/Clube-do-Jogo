@@ -25,6 +25,7 @@ import { Chip, ChipRow } from '@/ui/controls';
 import { Disclosure } from '@/ui/disclosure';
 import { Card, ListRow, ListSection, ListTitle } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
+import { AfterEntry } from '@/ui/page-entry';
 import { PersonAvatarStack } from '@/ui/people';
 import { Sheet } from '@/ui/sheet';
 import { useRatingStarColor } from '@/theme';
@@ -124,7 +125,9 @@ export function GotyPersonal({ state, everyone, userId, audienceFilter, category
           </Grid>
         </View>
       </View>
+      <AfterEntry>
       <Wall state={state} everyone={everyone} userId={userId} audienceFilter={audienceFilter} cover={cover} myPicks={myPicks} category={category} onCategory={onCategory} onChoose={choose && main ? () => choose(main) : undefined} onOpenGame={onOpenGame} onOpenMember={onOpenMember} />
+      </AfterEntry>
     </View>
   );
 }
