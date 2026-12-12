@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { spring, timing } from '@/theme/motion';
 import { useColors, useDark, useRadius } from '@/theme';
 import { haptic, Icon, Press, Text, type IconName } from './base';
 import { pageAt, thumbOffset } from './pager-position';
+
+const TAP_HOLD_MS = 1200;
 
 export function Chip({ label, icon, selected, onPress, disabled, role, size = 'md' }: { label: string; icon?: IconName; selected?: boolean; onPress?: () => void; disabled?: boolean; role?: 'tab' | 'radio' | 'button'; size?: 'sm' | 'md' }) {
   return (
@@ -62,8 +64,27 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
   useEffect(() => {
     if (!position) moveTo(index);
   });
-  const at = position ?? chosen;
-  const thumb = useAnimatedStyle(() => (position ? { opacity: 1, transform: [{ translateX: thumbOffset(position.get(), count, seg) }] } : { opacity: placed.get(), transform: [{ translateX: x.get() }] }));
+  const tapped = useSharedValue(-1);
+  const tapX = useSharedValue(0);
+  useAnimatedReaction(
+    () => (position && tapped.get() >= 0 ? Math.abs(position.get() - tapped.get()) < 0.02 : false),
+    (arrived) => {
+      if (arrived) tapped.set(-1);
+    },
+  );
+  useEffect(() => {
+    if (!position) return undefined;
+    const release = setTimeout(() => tapped.set(-1), TAP_HOLD_MS);
+    return () => clearTimeout(release);
+  }, [index, position, tapped]);
+  const tap = (next: number) => {
+    if (!position || !seg) return;
+    tapX.set(tapped.get() >= 0 ? tapX.get() : thumbOffset(position.get(), count, seg));
+    tapX.set(withSpring(next * seg, spring.snappy));
+    tapped.set(next);
+  };
+  const at = useDerivedValue(() => (position ? (tapped.get() >= 0 ? tapped.get() : position.get()) : chosen.get()));
+  const thumb = useAnimatedStyle(() => (position ? { opacity: 1, transform: [{ translateX: tapped.get() >= 0 ? tapX.get() : thumbOffset(position.get(), count, seg) }] } : { opacity: placed.get(), transform: [{ translateX: x.get() }] }));
   const dark = useDark();
   const radius = Math.max(0, useRadius('button') - 2);
   return (
@@ -103,6 +124,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             if (pageAt(at.get(), count) === i) return;
             haptic.tick();
             if (!position) moveTo(i);
+            else tap(i);
             onChange(o.value);
           }}
         />

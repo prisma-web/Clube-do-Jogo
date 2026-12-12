@@ -6,7 +6,7 @@ import { goBack } from '@/lib/nav';
 import { ThemeSection } from '@/theme/surfaces';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
-import { PageBody, PageEntry } from '@/ui/page-entry';
+import { createStageQueue, PageBody, PageEntry, PageStages } from '@/ui/page-entry';
 import { sectionOfRoute } from './sections';
 import { ThemeBackdrop } from './ThemeBackdrop';
 
@@ -90,15 +90,21 @@ function Page({ name, navigation, children }: { name: string; navigation: Transi
   const root = name === TABS_ROUTE;
   const entered = useEntered(navigation, root);
   const body = useBody(navigation, root);
+  const [stages] = useState(createStageQueue);
+  useEffect(() => {
+    if (entered) stages.open();
+  }, [entered, stages]);
   useTransitionProbe(navigation);
   return (
     <ThemeSection value={sectionOfRoute(name)}>
       <PageEntry value={entered}>
         <PageBody value={body}>
-          <View className="flex-1">
-            <ThemeBackdrop live={focused} />
-            <ErrorBoundary>{children}</ErrorBoundary>
-          </View>
+          <PageStages value={stages}>
+            <View className="flex-1">
+              <ThemeBackdrop live={focused} />
+              <ErrorBoundary>{children}</ErrorBoundary>
+            </View>
+          </PageStages>
         </PageBody>
       </PageEntry>
     </ThemeSection>
