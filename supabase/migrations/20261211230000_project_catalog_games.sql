@@ -7,7 +7,7 @@ DECLARE
  item jsonb;
  current_game jsonb;
 BEGIN
- FOR item IN SELECT value FROM jsonb_array_elements(payloads) LOOP
+ FOR item IN SELECT value FROM jsonb_array_elements(payloads) ORDER BY value->>'id' LOOP
   SELECT to_jsonb(g) INTO current_game
   FROM public.catalog_game_links l
   JOIN public.games g ON g.id = l.game_id

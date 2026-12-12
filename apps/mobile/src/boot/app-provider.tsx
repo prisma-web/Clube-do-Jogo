@@ -140,7 +140,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
 
-  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string, knownClubs?: ClubMembership[]): Promise<ClubSessionLoad> => {
+  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
     const readScope = (clubId: string | null) => {
       const client = dataClientFor(clubId);
       return Promise.all([
@@ -149,7 +149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
-    const clubsRead = knownClubs ? Promise.resolve(knownClubs) : readClubMemberships(getMobileSupabaseClient(), userId);
+    const clubsRead = readClubMemberships(getMobileSupabaseClient(), userId);
     void clubsRead.catch(() => undefined);
     const storedClubId = requestedClubId ?? (await nativeStorage.getItem(activeClubStorageKey(userId)).catch(() => null));
     const guessed = storedClubId ? readScope(storedClubId) : null;
@@ -225,12 +225,57 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const stopRefresh = bindSupabaseAppState(supabase);
     let mounted = true;
     let hydrateRequest = 0;
+    let stopSeededRetry: (() => void) | null = null;
+    const clearSeededRetry = () => {
+      stopSeededRetry?.();
+      stopSeededRetry = null;
+    };
+    const applyLoaded = (userId: string, loaded: ClubSessionLoad, seeded: ClubSessionLoad | null) => {
+      rememberSession(userId, loaded);
+      setState(current => ({
+        ready: true,
+        switchingClubId: null,
+        userId,
+        mfaChallenge: null,
+        isDemo: false,
+        error: null,
+        ...loaded,
+        ...(seeded && current.clubId === loaded.clubId && current.selectedMonth !== seeded.selectedMonth && loaded.months.includes(current.selectedMonth)
+          ? { selectedMonth: current.selectedMonth }
+          : null),
+      }));
+    };
+    const retrySeededLoad = (userId: string, generation: number, seeded: ClubSessionLoad) => {
+      clearSeededRetry();
+      const attempt = () => {
+        clearSeededRetry();
+        loadClubSession(userId, null).then(
+          loaded => {
+            if (mounted && generation === generationRef.current) applyLoaded(userId, loaded, seeded);
+          },
+          () => {
+            if (mounted && generation === generationRef.current) retrySeededLoad(userId, generation, seeded);
+          },
+        );
+      };
+      const foreground = AppState.addEventListener('change', (status: AppStateStatus) => {
+        if (status === 'active') attempt();
+      });
+      const stopOnline = onlineManager.subscribe(online => {
+        if (online) attempt();
+      });
+      stopSeededRetry = () => {
+        foreground.remove();
+        stopOnline();
+      };
+    };
     const hydrate = async (session: Session | null) => {
       const request = ++hydrateRequest;
       const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
       if (!mounted || request !== hydrateRequest) return;
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
+      clearSeededRetry();
       dropQueries();
       if (!session || mfaPending) forgetStoredQueries();
       const nextEpoch = sessionEpochRef.current + 1;
@@ -273,22 +318,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       try {
         const loaded = await loadClubSession(userId, null);
         if (!mounted || generation !== generationRef.current) return;
-        rememberSession(userId, loaded);
-        setState(current => ({
-          ready: true,
-          switchingClubId: null,
-          userId,
-          mfaChallenge: null,
-          isDemo: false,
-          error: null,
-          ...loaded,
-          ...(seeded && current.clubId === loaded.clubId && current.selectedMonth !== seeded.selectedMonth && loaded.months.includes(current.selectedMonth)
-            ? { selectedMonth: current.selectedMonth }
-            : null),
-        }));
+        applyLoaded(userId, loaded, seeded);
       } catch (error) {
         if (!mounted || generation !== generationRef.current) return;
-        if (seeded) return;
+        if (seeded) {
+          retrySeededLoad(userId, generation, seeded);
+          return;
+        }
         setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível carregar sua conta.') }));
       }
     };
@@ -323,6 +359,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     });
     return () => {
       mounted = false;
+      clearSeededRetry();
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
@@ -378,7 +415,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const settle = () => {
       if (generation === generationRef.current) setState(previous => ({ ...previous, switchingClubId: null }));
     };
-    const loaded = await loadClubSession(userId, clubId, undefined, current.clubs).catch((reason: unknown) => {
+    const loaded = await loadClubSession(userId, clubId).catch((reason: unknown) => {
       if (generation === generationRef.current) setState(previous => ({ ...previous, ...before, switchingClubId: null }));
       throw reason;
     });
