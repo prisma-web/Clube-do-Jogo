@@ -27,6 +27,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
+import { AfterEntry } from '@/ui/page-entry';
 import { Notice } from '@/ui/form';
 import { Card } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
@@ -121,8 +122,11 @@ function CriteriaLeadersSection({ data, scale, onSelectStage }: { data: Retrospe
 export function ClubOverview({ data, scale, onSelectStage }: { data: RetrospectiveYearData; scale: RatingScale; onSelectStage: (month: string) => void }) {
   return (
     <View className="gap-4">
-      <HighlightsSection data={data} scale={scale} onSelectStage={onSelectStage} />
-      <CriteriaLeadersSection data={data} scale={scale} onSelectStage={onSelectStage} />
+      <AfterEntry className="gap-4">
+        <HighlightsSection data={data} scale={scale} onSelectStage={onSelectStage} />
+        <CriteriaLeadersSection data={data} scale={scale} onSelectStage={onSelectStage} />
+      </AfterEntry>
+      <AfterEntry>
       <Panel>
         <SectionTitle>{retrospectiveCopy.credits}</SectionTitle>
         <StatGrid>
@@ -134,6 +138,7 @@ export function ClubOverview({ data, scale, onSelectStage }: { data: Retrospecti
           ]}
         </StatGrid>
       </Panel>
+      </AfterEntry>
     </View>
   );
 }
@@ -174,7 +179,10 @@ export function PersonalOverview({ data, personal, comparison, scale, onSelectSt
         <SectionTitle>{retrospectiveCopy.journeyOf}</SectionTitle>
         <MemberPicker members={data.members} selectedId={personal.profile.id} onSelect={onSelectMember} label={retrospectiveCopy.journeyOf} />
       </Panel>
-      <CompareSection data={data} personal={personal} comparison={comparison} scale={scale} onSelectCompare={onSelectCompare} onSelectStage={onSelectStage} onOpenAffinity={onOpenAffinity} onOpenAffinities={onOpenAffinities} />
+      <AfterEntry>
+        <CompareSection data={data} personal={personal} comparison={comparison} scale={scale} onSelectCompare={onSelectCompare} onSelectStage={onSelectStage} onOpenAffinity={onOpenAffinity} onOpenAffinities={onOpenAffinities} />
+      </AfterEntry>
+      <AfterEntry className="gap-4">
       <Panel>
         <SectionTitle>{retrospectiveCopy.yearSummary}</SectionTitle>
         <StatGrid>
@@ -219,7 +227,10 @@ export function PersonalOverview({ data, personal, comparison, scale, onSelectSt
           </Panel>
         </Press>
       ) : null}
-      <PrivateSection personal={personal} />
+      </AfterEntry>
+      <AfterEntry>
+        <PrivateSection personal={personal} />
+      </AfterEntry>
     </View>
   );
 }

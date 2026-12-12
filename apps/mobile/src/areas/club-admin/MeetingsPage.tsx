@@ -9,6 +9,7 @@ import { Button } from '@/ui/button';
 import { EmptyState, QueryState, Skeleton } from '@/ui/feedback';
 import { Card, ListSection } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
+import { AfterEntry } from '@/ui/page-entry';
 import { Screen } from '@/ui/screen';
 import { MeetingCreateSheet } from './meeting-sheets';
 import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, Pill, RsvpPill } from './pieces';
@@ -115,7 +116,9 @@ export function MeetingsPage({ club }: { club: ClubMembership }) {
                 </Card>
               ) : null}
               {past.length > 0 ? (
-                <ListSection title="Anteriores">{past.map((meeting) => row(meeting, <MeetingStatusPill status={meeting.status} />))}</ListSection>
+                <AfterEntry>
+                  <ListSection title="Anteriores">{past.map((meeting) => row(meeting, <MeetingStatusPill status={meeting.status} />))}</ListSection>
+                </AfterEntry>
               ) : null}
             </View>
           );

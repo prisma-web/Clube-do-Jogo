@@ -1,0 +1,9 @@
+{
+  "minor": [
+    "No app, as páginas começam a deslizar mais cedo depois do toque.",
+    "No app, trocar de aba pela barra de baixo é imediato.",
+    "No app, as abas dentro das páginas respondem já no toque.",
+    "No app, a barra de baixo continua na aba de onde você abriu a página.",
+    "No app, páginas longas mostram primeiro o topo e montam o resto em partes, sem travar o deslize."
+  ]
+}

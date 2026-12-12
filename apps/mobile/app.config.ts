@@ -82,6 +82,7 @@ const config: ExpoConfig = {
     ['expo-dev-client', { addGeneratedScheme: !isDistributed }],
     './plugins/withReleaseSigning',
     './plugins/withNetworkTimeouts',
+    './plugins/withQuickSlide',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
     ['expo-notifications', { icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#f5f5f7', enableBackgroundRemoteNotifications: false }],
