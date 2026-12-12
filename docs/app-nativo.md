@@ -62,6 +62,7 @@ and the app on an emulator) in every theme the change touches.
 | Feature | Web | App | Why |
 | --- | --- | --- | --- |
 | Sheets, page stack, Back, keyboard, in-page tabs | imitated in DOM/CSS | system mechanisms | principle 3 |
+| Bottom bar on a page opened from a tab (game, list, profile) | lights the page's section | keeps the tab it was opened from lit | native tab bars push inside the current tab; moving the indicator before the page slid in read as lag |
 | Offline notes queue | none | durable queue with conflict UI (`formal-verify-pending-notes-mobile`) | the phone loses connection |
 | Push | Web Push | native push | platform |
 | Buying club premium | checkout in the page | Only the sideloaded Android APK (`EXPO_PUBLIC_DISTRIBUTION` unset or `apk`) sells premium, opening the checkout in the browser. Play builds (`play`) and every iOS build show only the plan state as "Plano do clube": no offers, prices, purchase history, renewal prompts or pointers to paying on the site | store rules on digital goods and on steering to outside payment |
@@ -137,7 +138,9 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   screen, judged by the tab navigator's index, not `useIsFocused`, so the tab under a pushed page never blanks. No
   warm-up: the first tap on an unvisited tab pays its mount cost (its skeleton shows), and every later switch is
   instant. The bar answers the tap itself: `TabBar` springs its indicator and lights the tapped tab at the press,
-  then calls `go()` from an effect, so it never waits for the navigation to commit. Re-tapping the active tab calls
+  and `goTab()` (`src/lib/nav.ts`) dispatches a `JUMP_TO` on the tab navigator (after a `POP_TO_TOP` when a page is
+  pushed) in the same handler, without Expo Router's routing queue. On a pushed page the bar keeps the tab the page
+  was opened from lit, as native tab bars do; it never jumps to the pushed page's section. Re-tapping the active tab calls
   the `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top.
 - **Inner pagers swipe.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger,
   also at its first or last page. No inner `TabScreen` pager swipes while a hold menu, popover, alert or sheet is
@@ -145,8 +148,9 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 - **An inner pager's tabs follow the page, not React.** Every inner pager (`TabScreen`, `PageTabs`, Buscar's
   `JogosPage`) is an `AnimatedPagerView` with `usePagerPosition`, and its `Segmented` gets that `position`: the
   indicator sits at `thumbOffset(position)` and a label lights when `pageAt(position)` reaches it, i.e. at the
-  halfway point of a swipe (`src/ui/pager-position.ts`), all on the UI thread. A tap on a segment calls
-  `setPage` at once; the page state (`onChange`, filters) changes inside `startTransition`, so rendering the new
+  halfway point of a swipe (`src/ui/pager-position.ts`), all on the UI thread. A tap on a segment moves the
+  indicator with the control's own spring and lights the label at the press, then hands back to the pager position
+  once the pager arrives (1.2 s fallback); it also calls `setPage` at once; the page state (`onChange`, filters) changes inside `startTransition`, so rendering the new
   page never delays the slide. The pager follows a changed index in `useLayoutEffect` against a `target` ref, so a
   stale index from an earlier swipe never pulls it back. Never move an indicator from `onPageSelected` or React
   state. A `Segmented` with no pager keeps its own spring.
@@ -269,8 +273,13 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   checks that the URL and the destination appear before it, and that a revisit paints with no skeleton. It runs on a
   production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
 
-The app's native stack pushes synchronously (`go()` in `src/lib/nav.ts`); the slide waits only for the new page's
-first render, which is only its frame (above). A notification tap navigates at once too: the destination page shows
+The app pushes in the tap's own handler: `go()` (`src/lib/nav.ts`) resolves the path with React Navigation's link
+builder and dispatches a `PUSH` on the root stack through the navigation container (`NavBridge`, mounted in the root
+layout). Expo Router's `router.push` goes through a routing queue that processes it one render and one effect
+later (60–90 ms on the emulator); anything the direct path cannot map (nested state, `replace`, a query on a main
+tab) still goes through `router`. The slide waits only for the new page's first render, which is only its frame
+(above), and `plugins/withQuickSlide.js` gives the slide a decelerating 250 ms curve instead of react-native-screens'
+ease-in-out (which moved 15% in its first 50 ms), so the page visibly moves from its first frames. A notification tap navigates at once too: the destination page shows
 "not found" itself, so the bridge no longer checks that the game or profile exists before `go()`. A main tab mounts on its first visit and draws its skeleton
 then; later switches are instant (`MainTabs`, "Navigation and caching").
 
@@ -304,12 +313,15 @@ Rules:
 - **The first frame is what the slide shows:** hero, title, main actions, and short text right under them.
   Sections below the fold and heavy art go in `AfterEntry` (`src/ui/page-entry.tsx`). It mounts them when the
   native transition ends (`transitionEnd` with `closing: false`, from react-native-screens' `onAppear`; 0.9 s
-  fallback) and fades them in. `usePageEntered()` gives the same signal to logic. Main tabs, sheets and anything
+  fallback) and fades them in. Several `AfterEntry` blocks on one page mount one per frame, in tree order (the
+  page's `PageStages` queue), so a long page splits its tail into chunks and no single frame builds all of it.
+  `usePageEntered()` gives the same signal to logic. Main tabs, sheets and anything
   outside a stack page are always entered. `InteractionManager` no longer exists in React Native 0.88: use the
   transition events.
 - **No full-width SVG art with masks, filters or embedded images in a page's first frame.** Small `Paint` gradients
   on buttons and cards are fine; a cover, backdrop or scene goes in `AfterEntry` or, better, is rasterized once and
-  shown as an image.
+  shown as an image. The theme pattern behind every page is such an image: `npm run themes:generate` rasterizes
+  `apps/web/public/patterns/*.svg` into PNG tiles that `ThemeBackdrop` repeats natively.
 - **Every data list is virtualized** (the Lists row in "Decisions"): a page never mounts hundreds of rows before
   the slide, and a list outside FlashList is bounded by lint (`bounded-lists`).
 - **Measure a push before and after with the probe and a Perfetto trace**, never by feel on the emulator.
