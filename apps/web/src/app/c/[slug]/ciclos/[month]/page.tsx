@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { CalendarX2 } from "lucide-react";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -22,7 +22,7 @@ export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
   const { club } = useClub();
   const { cycles, isDemo } = useApp();
-  const router = useAppRouter();
+  const nav = useNav();
   const base = clubHomeHref(club!.slug);
   const shelf = clubTabHref(club!.slug, "estante");
   const cycle = cycles.find((item) => item.month === month) || null;
@@ -32,8 +32,8 @@ export default function CyclePage() {
   const finishedGameIds = useViewerFinishedGameIds(game?.id);
   const members = useClubMembers(false, { staleTime: 5 * 60_000 });
   useEffect(() => {
-    if (open) router.replace(base);
-  }, [base, open, router]);
+    if (open) nav.replace(base);
+  }, [base, open, nav]);
 
   if (open) return <div className="min-h-[70svh]" />;
   if (!cycle || !game)

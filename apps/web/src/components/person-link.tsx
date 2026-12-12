@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import { personPreview, usePrefetchPerson } from "@clube-do-jogo/client";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -27,6 +28,19 @@ function useProfileHref(userId: string) {
   return profilePath(userId, user?.id);
 }
 
+export function usePersonWarmup() {
+  const prefetch = usePrefetchPerson();
+  return (person: PersonRef) => {
+    const known = personPreview(person.id);
+    prefetch({
+      id: person.id,
+      name: person.name ?? known?.name ?? null,
+      avatar_url: person.avatar_url === undefined ? (known?.avatar_url ?? null) : person.avatar_url,
+      avatar_crop: person.avatar_crop === undefined ? (known?.avatar_crop ?? null) : person.avatar_crop,
+    });
+  };
+}
+
 function stop(event: MouseEvent) {
   event.stopPropagation();
 }
@@ -38,14 +52,20 @@ export function PersonLink({
   children,
   className,
   onClick,
+  onPointerDown,
   ...props
 }: LinkProps & { person: PersonRef; children?: ReactNode }) {
   const href = useProfileHref(person.id);
+  const warm = usePersonWarmup();
   return (
     <Link
       href={href}
       aria-label={children ? undefined : profileLabel(person.name)}
       title={person.name || undefined}
+      onPointerDown={(event) => {
+        warm(person);
+        onPointerDown?.(event);
+      }}
       onClick={(event) => {
         stop(event);
         onClick?.(event);
@@ -70,9 +90,11 @@ export function PersonAvatar({
   decorative?: boolean;
 }) {
   const href = useProfileHref(person.id);
+  const warm = usePersonWarmup();
   return (
     <Link
       href={href}
+      onPointerDown={() => warm(person)}
       onClick={stop}
       aria-label={decorative ? undefined : profileLabel(person.name)}
       aria-hidden={decorative || undefined}

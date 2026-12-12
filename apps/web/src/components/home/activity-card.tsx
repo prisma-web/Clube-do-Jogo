@@ -5,7 +5,8 @@ import { activityGroupLabel, GAME_STATUS_LABELS, toggleId, type FriendActivityIt
 import Link from "@/components/app-link";
 import { CoverStrip } from "@/components/diary/lists";
 import { LogMarks, ReviewText, profileHref } from "@/components/diary/parts";
-import { gameHref } from "@/lib/sections";
+import { GameLink } from "@/components/game/game-link";
+import { usePersonWarmup } from "@/components/person-link";
 import { GameRowBody } from "@/components/game/game-card";
 import { Avatar } from "@/components/ui/avatar";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -18,10 +19,11 @@ type ListItem = Extract<FriendActivityItem, { kind: "list" }>;
 type LogItem = Extract<FriendActivityItem, { kind: "log" }>;
 
 function Byline({ item, verb }: { item: FriendActivityItem; verb: string }) {
+  const warm = usePersonWarmup();
   return (
     <p className="flex min-w-0 items-baseline gap-1.5 text-subhead text-label-2">
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <Link href={profileHref(item.user.id)} className="font-semibold text-label">
+        <Link href={profileHref(item.user.id)} onPointerDown={() => warm(item.user)} className="font-semibold text-label">
           {item.user.name}
         </Link>{" "}
         {verb}
@@ -81,7 +83,7 @@ function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["
       <ul className="-mx-1">
         {group.items.map(({ id, game, log }) => (
           <li key={id}>
-            <Link href={gameHref(game.id)} className="flex min-h-[3.75rem] items-center gap-3 rounded-control px-1 transition-colors hover:bg-fill-4">
+            <GameLink game={game} className="flex min-h-[3.75rem] items-center gap-3 rounded-control px-1 transition-colors hover:bg-fill-4">
               <GameRowBody
                 game={game}
                 hideYear
@@ -92,7 +94,7 @@ function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["
                   </>
                 }
               />
-            </Link>
+            </GameLink>
           </li>
         ))}
       </ul>
@@ -102,8 +104,9 @@ function RegistroGroup({ id, group }: { id: string; group: NonNullable<LogItem["
 }
 
 export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; viewerId: string | null }) {
+  const warm = usePersonWarmup();
   const avatar = (
-    <Link href={profileHref(item.user.id)} aria-hidden tabIndex={-1} className="shrink-0">
+    <Link href={profileHref(item.user.id)} onPointerDown={() => warm(item.user)} aria-hidden tabIndex={-1} className="shrink-0">
       <Avatar src={item.user.avatar_url} crop={item.user.avatar_crop} name={item.user.name} className="size-10" />
     </Link>
   );
@@ -135,10 +138,10 @@ export function ActivityCard({ item, viewerId }: { item: FriendActivityItem; vie
         <Byline item={item} verb={log.review ? "resenhou" : "registrou"} />
         <div className="mt-1.5 flex min-w-0 gap-3">
           <div className="min-w-0 flex-1">
-            <Link href={gameHref(game.id)} className="block text-headline text-label [overflow-wrap:anywhere]">
+            <GameLink game={game} className="block text-headline text-label [overflow-wrap:anywhere]">
               {game.title}
               {game.release_year ? <span className="tabular ml-1.5 text-footnote font-normal text-label-2">{game.release_year}</span> : null}
-            </Link>
+            </GameLink>
             <span className="mt-1 flex min-h-[1.125rem] flex-wrap items-center gap-x-2 gap-y-0.5">
               <LogMarks log={{ ...log, review: null }} />
               {log.status_after && <span className="text-footnote text-label-2">{GAME_STATUS_LABELS[log.status_after]}</span>}

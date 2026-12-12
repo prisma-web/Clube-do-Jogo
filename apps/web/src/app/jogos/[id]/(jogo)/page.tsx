@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -52,6 +52,7 @@ import { RegistroActions } from "@/components/registros/registro-actions";
 import { FollowedRegistroRow, RegistroRow } from "@/components/registros/registro-row";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import { userErrorMessage } from "@/lib/user-errors";
+import { gameGridClass, GameHeading, gamePosterClass } from "@/components/game/game-heading";
 import { GameSkeleton } from "./skeleton";
 
 function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
@@ -80,7 +81,7 @@ function GamePage() {
   const { userId } = session;
   const queryClient = useQueryClient();
   const { clubs } = useClub();
-  const router = useAppRouter();
+  const nav = useNav();
   const goBack = useAppBack("/jogos");
   const toast = useToast();
   const { edit } = useGameActions();
@@ -107,8 +108,8 @@ function GamePage() {
   const [customDeleteOpen, setCustomDeleteOpen] = useState(false);
 
   useEffect(() => {
-    if (game?.merged_into) router.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
-  }, [game?.merged_into, router]);
+    if (game?.merged_into) nav.replace(`/jogos/${encodeURIComponent(game.merged_into)}`);
+  }, [game?.merged_into, nav]);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
 
@@ -139,7 +140,7 @@ function GamePage() {
     );
   const mine = mineQuery.data ?? (mineQuery.error ? { status: null, registros: [] } : undefined);
   const mineReady = !signedIn || isPreview || (mine !== undefined && (followedQuery.data !== undefined || followedQuery.error !== null));
-  if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton />} />;
+  if (game === undefined || !mineReady) return <DelayedSkeleton loading fallback={<GameSkeleton known={game} />} />;
   if (!game || !diaryGame) return <EmptyState icon={<Gamepad2 />} title="Jogo não encontrado" />;
 
   const trailer = youtubeEmbedUrl(game.trailer_url);
@@ -202,29 +203,29 @@ function GamePage() {
         }
       />
 
-      <div className="relative mx-auto max-w-3xl min-[900px]:grid min-[900px]:max-w-5xl min-[900px]:grid-cols-[16.5rem_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_auto_auto_1fr] min-[900px]:gap-x-10 min-[900px]:px-4 min-[900px]:[grid-template-areas:'poster_title'_'poster_main'_'actions_main'_'summary_main'_'._main']">
-        <header className="relative -mt-16 flex items-end gap-4 sm:-mt-20 min-[900px]:contents">
-          <ZoomableImage
-            source="game-cover"
-            src={game.image_url === "/game-placeholder.svg" ? null : game.image_url}
-            label="Ampliar capa"
-            title={`capa de ${game.title}`}
-            className="w-[6.5rem] shrink-0 self-start overflow-hidden rounded-[calc(var(--r-card)-4px)] shadow-[0_10px_30px_rgb(0_0_0/0.45)] ring-1 ring-[rgb(255_255_255/0.08)] sm:w-32 min-[900px]:relative min-[900px]:-mt-32 min-[900px]:!w-full min-[900px]:[grid-area:poster]"
-          >
-            <GameCover
-              src={game.image_url ?? undefined}
-              alt={`Capa de ${game.title}`}
-              loading="eager"
-              hero
-              className="aspect-[2/3] w-full object-cover"
-            />
-          </ZoomableImage>
-          <div className="min-w-0 flex-1 pb-0.5 min-[900px]:self-end min-[900px]:pb-0 min-[900px]:[grid-area:title]">
-            <h1 className="font-display text-title2 text-label [overflow-wrap:anywhere] sm:text-title1 min-[900px]:text-large-title">
-              {game.title}
-            </h1>
-            <CustomGameBadge game={game} className="mt-1.5" />
-            <p className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-subhead text-label-2">
+      <div className={gameGridClass}>
+        <GameHeading
+          title={game.title}
+          poster={
+            <ZoomableImage
+              source="game-cover"
+              src={game.image_url === "/game-placeholder.svg" ? null : game.image_url}
+              label="Ampliar capa"
+              title={`capa de ${game.title}`}
+              className={gamePosterClass}
+            >
+              <GameCover
+                src={game.image_url ?? undefined}
+                alt={`Capa de ${game.title}`}
+                loading="eager"
+                hero
+                className="aspect-[2/3] w-full object-cover"
+              />
+            </ZoomableImage>
+          }
+          badge={<CustomGameBadge game={game} className="mt-1.5" />}
+          meta={
+            <>
               {facts.length > 0 && <span className="tabular">{facts.join(" · ")}</span>}
               {ratingValue !== null && (
                 <>
@@ -232,22 +233,22 @@ function GamePage() {
                   <AverageRating value={ratingValue} />
                 </>
               )}
-            </p>
-            {personalUi && (
-              <p className="min-h-5 text-subhead font-semibold text-label">{mine?.status && GAME_STATUS_LABELS[mine.status]}</p>
-            )}
-          </div>
-        </header>
+            </>
+          }
+          status={
+            personalUi && <p className="min-h-5 text-subhead font-semibold text-label">{mine?.status && GAME_STATUS_LABELS[mine.status]}</p>
+          }
+        />
 
         {personalUi && mine && (
-          <div className="mt-4 space-y-2.5 min-[900px]:self-start min-[900px]:[grid-area:actions]">
+          <div data-reveal className="mt-4 space-y-2.5 min-[900px]:self-start min-[900px]:[grid-area:actions]">
             <RegistroActions game={diaryGame} registros={mine} className="min-[900px]:gap-1.5 min-[900px]:[&>button]:text-footnote" />
             <GameTiles game={diaryGame} status={mine.status} onAddToList={() => setListOpen(true)} />
           </div>
         )}
 
         {!signedIn && (
-          <div className="mt-5 min-[900px]:mt-4 min-[900px]:self-start min-[900px]:[grid-area:actions]">
+          <div data-reveal className="mt-5 min-[900px]:mt-4 min-[900px]:self-start min-[900px]:[grid-area:actions]">
             <ButtonLink href={signIn} block>
               <LogIn aria-hidden />
               Entrar para registrar
@@ -259,7 +260,7 @@ function GamePage() {
         )}
 
         {personalUi && latest && (
-          <section aria-labelledby="seus-registros" className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]">
+          <section data-reveal aria-labelledby="seus-registros" className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]">
             <Link href={registrosHref(game.id)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
               <h2 id="seus-registros" className="list-title">
                 {registroLabels.section}
@@ -272,7 +273,7 @@ function GamePage() {
           </section>
         )}
 
-        <div className="mt-6 min-w-0 space-y-8 min-[900px]:mt-4 min-[900px]:[grid-area:main]">
+        <div data-reveal className="mt-6 min-w-0 space-y-8 min-[900px]:mt-4 min-[900px]:[grid-area:main]">
           {personalUi && Boolean(followedQuery.data?.length) && (
             <ListSection title={registroLabels.followed}>
               {followedQuery.data?.map((followed) => <FollowedRegistroRow key={followed.registro.id} followed={followed} />)}

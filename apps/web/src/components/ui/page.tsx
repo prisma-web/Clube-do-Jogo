@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { hasAppBack } from "@/lib/scroll-restoration";
 import { isMainScreen } from "@/lib/sections";
 import { cn } from "@/lib/utils";
@@ -28,9 +30,13 @@ export function Page({
 
 export function useAppBack(fallbackHref: string) {
   const router = useAppRouter();
+  const nav = useNav();
+  useEffect(() => {
+    if (!hasAppBack()) nav.prefetch(fallbackHref);
+  }, [fallbackHref, nav]);
   return () => {
     if (hasAppBack()) router.back();
-    else router.replace(fallbackHref);
+    else nav.replace(fallbackHref);
   };
 }
 

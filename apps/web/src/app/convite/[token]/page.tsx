@@ -29,7 +29,7 @@ function safeDecode(value: string) {
 
 function PreviewSkeleton({ visible }: { visible: boolean }) {
   return (
-    <div className={visible ? "flex flex-col items-center" : "invisible flex flex-col items-center"} aria-hidden>
+    <div className={visible ? "flex flex-col items-center" : "invisible flex flex-col items-center"} data-skeleton={visible ? "shown" : "waiting"} aria-hidden>
       <Skeleton className="size-20 rounded-[30%]" />
       <Skeleton className="mt-5 h-4 w-44" />
       <Skeleton className="mt-2 h-8 w-56" />

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { tabMenu } from "@clube-do-jogo/domain";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { replaceUrlInPage } from "@/hooks/use-url-state";
 import {
   Bell,
@@ -66,16 +66,20 @@ export function useTabMenuSpecs({
   current: Club | null;
   unread: number;
 }): MenuSpecs {
-  const router = useAppRouter();
+  const nav = useNav();
   const pathname = usePathname();
   const go = (to: string) => {
-    if (to.split(/[?#]/)[0] !== window.location.pathname) return router.push(to, { scroll: false });
+    if (to.split(/[?#]/)[0] !== window.location.pathname) return nav.push(to);
     scrollToPageTop();
     replaceUrlInPage(to);
   };
 
   const spec = (section: Section, onPick: (key: string) => void) => () => {
     const menu = tabMenu(section, { clubs, currentClubId: current?.id ?? null, unread });
+    for (const { key } of menu?.items ?? []) {
+      if (clubs.some((club) => club.slug === key)) nav.prefetch(clubHref(key, pathname));
+      else if (key.startsWith("/")) nav.prefetch(key);
+    }
     return menu && { title: menu.title, items: menu.items.map((item): QuickItem => ({ ...item, icon: itemIcon(item.key, clubs) })), onPick };
   };
 
@@ -96,7 +100,7 @@ export function useTabMenus(specs: MenuSpecs, key: "ArrowUp" | "menu") {
 }
 
 export function useTabRetap() {
-  const router = useAppRouter();
+  const nav = useNav();
   const pathname = usePathname();
 
   return (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -109,6 +113,6 @@ export function useTabRetap() {
     }
     event.preventDefault();
     returnToPage(root);
-    router.push(root, { scroll: false });
+    nav.push(root);
   };
 }

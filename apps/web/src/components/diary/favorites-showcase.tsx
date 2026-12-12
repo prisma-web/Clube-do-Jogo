@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "@/components/app-link";
+import { GameLink } from "@/components/game/game-link";
 import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { profileLabels } from "@clube-do-jogo/domain";
-import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
 const FAN_MAX = 3;
@@ -37,7 +36,7 @@ const card =
 
 function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
   return (
-    <Link href={gameHref(game.id)} className={cn("block", coverRadius)} title={game.title} aria-label={game.title} draggable={false}>
+    <GameLink game={game} className={cn("block", coverRadius)} title={game.title} aria-label={game.title} draggable={false}>
       <Poster
         src={game.image_url}
         title={game.title}
@@ -51,7 +50,7 @@ function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
           <span className="tabular mt-0.5 block text-caption text-label-2 sm:text-footnote">{game.release_year}</span>
         )}
       </span>
-    </Link>
+    </GameLink>
   );
 }
 

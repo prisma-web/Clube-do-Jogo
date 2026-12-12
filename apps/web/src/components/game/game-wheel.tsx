@@ -13,7 +13,7 @@ import { AddToVoteLayer, useAddToVote } from "@/components/game/add-to-vote";
 import { RegistroSheet } from "@/components/registros/registro-sheet";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import type { QuickMenu } from "@/components/ui/hold-press";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { useFavoriteActions, useRegistroActions } from "@clube-do-jogo/client";
 import type { DiaryGame } from "@/lib/diary";
 
@@ -82,18 +82,18 @@ function useMenuTools() {
   const actions = useFavoriteActions();
   const registros = useRegistroActions();
   const { run, want } = useGameActions();
-  const router = useAppRouter();
+  const nav = useNav();
   const { clubs } = useClub();
   const { showError } = useApp();
   const addToVote = useAddToVote();
-  return { actions, registros, run, want, router, clubs, showError, addToVote };
+  return { actions, registros, run, want, nav, clubs, showError, addToVote };
 }
 
 function gameMenu(
   { game, status, favorite, extra = [] }: GameMenuSubject,
-  { actions, registros, run, want, router, clubs, showError, addToVote }: ReturnType<typeof useMenuTools>,
+  { actions, registros, run, want, nav, clubs, showError, addToVote }: ReturnType<typeof useMenuTools>,
 ): QuickMenu {
-  router.prefetch(registrosHref(game.id));
+  nav.prefetch(registrosHref(game.id));
   const registroMenu = (state: GameRegistros): QuickMenu => {
     const { title, items, actions: choices } = registroMenuSpec(state);
     const wanted = state.status === "want";
@@ -110,7 +110,7 @@ function gameMenu(
         const action = choices.find(({ id }) => id === key);
         if (action) void run(game, action);
         else if (key === "want") void want(game, !wanted);
-        else router.push(registrosHref(game.id));
+        else nav.push(registrosHref(game.id));
       },
     };
   };
