@@ -3,6 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { BOUNDED_LISTS_BASELINE } from "./eslint/bounded-lists-baseline.mjs";
 import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
+import { navTargetsPlugin } from "./eslint/nav-targets.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
 
 const SOURCE_EXT = "{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
@@ -181,6 +182,16 @@ const boundedListsConfigs = [
   },
 ];
 
+const navTargetsConfigs = [
+  {
+    files: [`apps/web/src/app/**/*.${SOURCE_EXT}`, `apps/web/src/components/**/*.${SOURCE_EXT}`, `apps/web/src/lib/**/*.${SOURCE_EXT}`],
+    plugins: { nav: navTargetsPlugin },
+    rules: {
+      "nav/no-dynamic-push": "error",
+    },
+  },
+];
+
 const noUnnecessaryCommentsConfigs = [
   {
     files: [ALL_SOURCE_FILES],
@@ -269,6 +280,7 @@ const eslintConfig = defineConfig([
   },
   ...boundaryConfigs,
   ...boundedListsConfigs,
+  ...navTargetsConfigs,
   ...noUnnecessaryCommentsConfigs,
   globalIgnores([
     "**/.next/**",
