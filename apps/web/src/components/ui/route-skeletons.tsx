@@ -245,24 +245,6 @@ export function NotesPageSkeleton() {
   );
 }
 
-export function ProfileHeaderSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Carregando o perfil" className="mx-auto w-full max-w-3xl space-y-6">
-      <div className="flex flex-col items-center">
-        <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
-        <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />
-        <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
-        <Skeleton className="mt-2 h-4 w-56 max-w-full" />
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton key={index} className="aspect-[3/4] w-full" />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function RetrospectiveSkeleton() {
   return (
     <div aria-busy="true" aria-label="Carregando a retrospectiva" className="mx-auto max-w-6xl space-y-5">

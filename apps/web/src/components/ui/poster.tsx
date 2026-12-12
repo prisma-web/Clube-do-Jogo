@@ -1,7 +1,10 @@
+"use client";
+
 import type { ComponentProps } from "react";
 import { openGameLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { GameCover } from "@/components/game-cover";
+import { useGameWarmup } from "@/components/game/game-link";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
@@ -11,10 +14,15 @@ export type CoverLinkProps = Omit<ComponentProps<typeof Link>, "href" | "aria-la
   hidden?: boolean;
 };
 
-export function CoverLink({ gameId, title, hidden, className, ...props }: CoverLinkProps) {
+export function CoverLink({ gameId, title, hidden, className, image, onPointerDown, ...props }: CoverLinkProps & { image?: string | null }) {
+  const warm = useGameWarmup();
   return (
     <Link
       {...props}
+      onPointerDown={(event) => {
+        warm({ id: gameId, title, image_url: image });
+        onPointerDown?.(event);
+      }}
       href={gameHref(gameId)}
       aria-label={openGameLabel(title)}
       draggable={false}
@@ -65,7 +73,7 @@ export function Poster({
   );
   if (gameId)
     return (
-      <CoverLink {...linkProps} gameId={gameId} title={title} hidden={hiddenLink} className={cn(frame, empty && "grid place-items-center")}>
+      <CoverLink {...linkProps} gameId={gameId} image={cover} title={title} hidden={hiddenLink} className={cn(frame, empty && "grid place-items-center")}>
         {image}
       </CoverLink>
     );

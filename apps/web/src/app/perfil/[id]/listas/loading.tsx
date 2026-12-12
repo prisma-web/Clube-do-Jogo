@@ -1,5 +1,10 @@
+import { RouteSkeleton } from "@/components/ui/skeleton";
 import { CardGridPageSkeleton } from "@/components/ui/route-skeletons";
 
 export default function Loading() {
-  return <CardGridPageSkeleton label="Carregando listas" title="Listas" />;
+  return (
+    <RouteSkeleton>
+      <CardGridPageSkeleton label="Carregando listas" title="Listas" />
+    </RouteSkeleton>
+  );
 }

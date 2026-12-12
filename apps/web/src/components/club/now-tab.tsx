@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { projectedProgress, withProjectedProgress, type GameStatus } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
   const { user, activeCycle, isAdmin, isDemo } = useApp();
-  const router = useAppRouter();
+  const nav = useNav();
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);
   const base = `/c/${club!.slug}`;
@@ -84,7 +84,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
             toast.show({
               message: created.status === "proposed" ? "Proposta enviada aos administradores" : "Encontro criado",
             });
-            router.push(`${base}/encontros/${created.id}`);
+            nav.push(`${base}/encontros/${created.id}`);
           }}
         />
       )}

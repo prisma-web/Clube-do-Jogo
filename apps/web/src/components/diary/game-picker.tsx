@@ -52,7 +52,7 @@ function Rows({
 
 function RowsSkeleton() {
   return (
-    <div className="card divide-y divide-separator overflow-hidden" aria-busy="true" aria-label="Buscando jogos">
+    <div className="card divide-y divide-separator overflow-hidden" aria-busy="true" data-skeleton="shown" aria-label="Buscando jogos">
       {[0, 1, 2, 3].map((index) => (
         <div key={index} className="flex min-h-[67px] items-center gap-3 px-4 py-[6px]">
           <Skeleton className="aspect-[3/4] w-[40px] rounded-[8px]" />

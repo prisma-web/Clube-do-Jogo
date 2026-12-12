@@ -1,5 +1,10 @@
+import { RouteSkeleton } from "@/components/ui/skeleton";
 import { ListPageSkeleton } from "@/components/ui/route-skeletons";
 
 export default function Loading() {
-  return <ListPageSkeleton label="Carregando encontros" title="Encontros" rows={3} />;
+  return (
+    <RouteSkeleton>
+      <ListPageSkeleton label="Carregando encontros" title="Encontros" rows={3} />
+    </RouteSkeleton>
+  );
 }

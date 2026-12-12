@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { largestImageUrl } from "@clube-do-jogo/domain";
 import { profileKeys, useClientSession, useProfileWithGames, usePublicProfile, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,11 +17,12 @@ import { Button } from "./ui/button";
 import { EmptyState } from "./ui/empty-state";
 import { Notice } from "./ui/form";
 import { Sheet } from "./ui/sheet";
-import { DelayedSkeleton, Skeleton } from "./ui/skeleton";
+import { DelayedSkeleton } from "./ui/skeleton";
 import { TextField } from "./ui/text-field";
-import { FavoritesShowcaseSkeleton } from "./diary/favorites-showcase";
 import { ProfileSections } from "./diary/profile-diary-sections";
-import { ClosedProfileHero, ProfileHero } from "./diary/profile-hero";
+import { ClosedProfileHero, ProfileHero, useProfileHeroReady } from "./diary/profile-hero";
+import { profileAvatarClass, ProfileIdentity } from "./diary/profile-identity";
+import { ProfileSkeleton } from "./diary/profile-skeleton";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
@@ -70,13 +71,17 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const data = query.data;
+  const heroReady = useProfileHeroReady(profileId);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const reveal = revealed === profileId || closed || heroReady;
+  if (data && reveal && revealed !== profileId) setRevealed(profileId);
   const editDialog = useUrlDialog("edit-profile", { item: profileId });
-  const router = useAppRouter();
+  const nav = useNav();
   const pathname = usePathname();
   const preview = Boolean(audience);
-  const leavePreview = () => router.replace(pathname);
+  const leavePreview = () => nav.replace(pathname);
   const changeAudience = (next: ProfileAudience) =>
-    router.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
+    nav.replace(`${pathname}?visao=visitante&como=${audienceCode(next)}`, { scroll: false });
   const banner = audience && <ProfilePreviewBanner audience={audience} onChange={changeAudience} onLeave={leavePreview} />;
   const initializedEdit = useRef(false);
   const localPhoto = framing?.file ? framing.url : null;
@@ -171,8 +176,8 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
     }
   }
 
-  if (!data)
-    return query.error ? (
+  if (!data || (data.profile && !reveal))
+    return query.error && !data ? (
       <EmptyState
         icon={<CloudOff />}
         title={profileLabels.loadFailedTitle}
@@ -184,7 +189,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         }
       />
     ) : (
-      <DelayedSkeleton loading fallback={<ProfileSkeleton />} />
+      <DelayedSkeleton loading fallback={<ProfileSkeleton known={data?.profile} />} />
     );
   if (!data.profile)
     return (
@@ -195,32 +200,34 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
   const photo = person.avatar_url === brokenPhoto ? null : person.avatar_url;
   const displayName = profileDisplayName(person.name);
   const identity = (
-    <header className="flex flex-col items-center text-center">
-      <ZoomableImage
-        source="profile-photo"
-        src={photo}
-        largeSrc={photo && largestImageUrl(photo)}
-        label={zoomPhotoLabel(displayName)}
-        title={photoTitle(displayName)}
-        className="flex rounded-full"
-      >
-        <Avatar
-          src={person.avatar_url}
-          crop={person.avatar_crop}
-          name={person.name}
-          onImageError={setBrokenPhoto}
-          className="size-[5.5rem] text-title2 ring-4 ring-[var(--bg)] sm:size-28"
-        />
-      </ZoomableImage>
-      <h1 className="font-display mt-2 max-w-full text-title2 text-label [overflow-wrap:anywhere] sm:text-large-title">
-        {displayName}
-      </h1>
-      {person.bio && (
-        <p className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
-          {person.bio}
-        </p>
-      )}
-    </header>
+    <ProfileIdentity
+      avatar={
+        <ZoomableImage
+          source="profile-photo"
+          src={photo}
+          largeSrc={photo && largestImageUrl(photo)}
+          label={zoomPhotoLabel(displayName)}
+          title={photoTitle(displayName)}
+          className="flex rounded-full"
+        >
+          <Avatar
+            src={person.avatar_url}
+            crop={person.avatar_crop}
+            name={person.name}
+            onImageError={setBrokenPhoto}
+            className={profileAvatarClass}
+          />
+        </ZoomableImage>
+      }
+      name={displayName}
+      bio={
+        person.bio && (
+          <p data-reveal className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
+            {person.bio}
+          </p>
+        )
+      }
+    />
   );
   const backHref = own ? "/conta" : "/inicio";
   if (closed)
@@ -244,9 +251,11 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         identity={identity}
       />
 
-      <SharedView profileId={profileId}>
-        <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
-      </SharedView>
+      <div data-reveal>
+        <SharedView profileId={profileId}>
+          <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
+        </SharedView>
+      </div>
 
       {own && (
         <Sheet
@@ -360,20 +369,6 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
           onSave={(crop) => void saveFraming(crop)}
         />
       )}
-    </div>
-  );
-}
-
-export function ProfileSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-3xl space-y-6" aria-label={profileLabels.loadingProfile}>
-      <div className="flex flex-col items-center">
-        <Skeleton className="-mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] w-[calc(100%+2rem)] rounded-none sm:-mx-8 sm:h-56 sm:w-[calc(100%+4rem)] min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64 min-[900px]:w-full min-[900px]:rounded-t-card" />
-        <Skeleton className="-mt-11 size-[5.5rem] rounded-full ring-4 ring-[var(--bg)] sm:-mt-14 sm:size-28" />
-        <Skeleton className="mt-3 h-7 w-44 sm:h-8 sm:w-52" />
-        <Skeleton className="mt-2 h-4 w-56 max-w-full" />
-      </div>
-      <FavoritesShowcaseSkeleton />
     </div>
   );
 }

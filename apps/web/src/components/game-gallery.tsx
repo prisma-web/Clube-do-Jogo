@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useAppRouter } from '@/hooks/use-app-router';
+import { useNav } from '@/hooks/use-nav-target';
 import { Check, NotebookPen, UserRound } from 'lucide-react';
 import { useUrlDialog } from '@/hooks/use-url-state';
 import { useApp } from './app-provider';
@@ -21,13 +21,13 @@ export function avatarUrlFor(url: string): string | null {
 
 export function GameGallery({ gameId, title, images }: { gameId: string; title: string; images: string[] }) {
   const gallery = useUrlDialog('gallery', { source: 'game-media' });
-  const router = useAppRouter();
+  const nav = useNav();
   const { user, profile, updateProfile, notify } = useApp();
   const writeAbout = (index: number) => {
     const imageUrl = images[index];
     if (!imageUrl) return;
     startNoteWith(gameId, { imageUrl, scene: index + 1 });
-    router.replace(`/jogos/${gameId}/anotacoes`);
+    nav.replace(`/jogos/${gameId}/anotacoes`);
   };
   const [avatarTarget, setAvatarTarget] = useState<string | null>(null);
   const [updatingAvatar, setUpdatingAvatar] = useState(false);

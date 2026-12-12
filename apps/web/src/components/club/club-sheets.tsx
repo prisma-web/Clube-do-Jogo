@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNavTarget } from "@/hooks/use-nav-target";
 import { INVITE_CODE_FORMAT_ERROR, inviteCodeFieldValue, inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { CLUB_NAME_MAX, CLUB_NAME_MIN, clubCreatedMessage, clubNameError, clubSlug, normalizeClubName } from "@clube-do-jogo/domain/club-admin";
 import { createClub } from "@clube-do-jogo/data";
@@ -22,19 +22,19 @@ import { InvitePreview, inviteBlockText } from "./invite-preview";
 
 export function useOpenNewClub() {
   const { clubs, refresh } = useClub();
-  const router = useAppRouter();
   const [pending, setPending] = useState<string | null>(null);
+  const { go: openPending } = useNavTarget(pending ? clubHomeHref(pending) : null);
   const arrived = Boolean(pending && clubs.some((club) => club.slug === pending));
   useEffect(() => {
     if (!pending) return;
     const go = () => {
       setPending(null);
-      router.push(clubHomeHref(pending));
+      openPending();
     };
     if (arrived) return go();
     const timer = window.setTimeout(go, 4000);
     return () => window.clearTimeout(timer);
-  }, [arrived, pending, router]);
+  }, [arrived, openPending, pending]);
   return {
     opening: Boolean(pending),
     open: (slug: string) => {

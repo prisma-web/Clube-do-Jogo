@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { Check, KeyRound, Plus } from "lucide-react";
 import { clubRoleLabels } from "@clube-do-jogo/domain";
 import { useClub } from "./club-provider";
@@ -32,15 +32,15 @@ export function ClubSwitcherSheet({
   badges: Record<string, number>;
 }) {
   const { clubs, club } = useClub();
-  const router = useAppRouter();
+  const nav = useNav();
   const pathname = usePathname();
   const [flow, setFlow] = useState<"create" | "join" | null>(null);
   useEffect(() => {
-    if (open) for (const item of clubs) router.prefetch(clubHref(item.slug, pathname));
-  }, [clubs, open, pathname, router]);
+    if (open) for (const item of clubs) nav.prefetch(clubHref(item.slug, pathname));
+  }, [clubs, nav, open, pathname]);
   const go = (href: string) => {
     onOpenChange(false);
-    router.push(href, { scroll: false });
+    nav.push(href);
   };
   const start = (next: "create" | "join") => {
     onOpenChange(false);

@@ -11,7 +11,7 @@ import { BackLink, Page, PageHeader } from "@/components/ui/page";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { LibraryDiary } from "./library-diary";
 import { LibraryFullList, LibraryShelves } from "./library-games";
@@ -40,7 +40,7 @@ export function LibraryAddButton() {
 }
 
 export const LibraryPage = personal(function LibraryPage() {
-  const router = useAppRouter();
+  const nav = useNav();
   const [tab, setTab] = useLibraryTab();
   const creatingList = useUrlDialog("nova-lista");
   const params = useUrlParams();
@@ -49,7 +49,7 @@ export const LibraryPage = personal(function LibraryPage() {
   const openSaved = () => {
     const to = saved.current;
     saved.current = null;
-    if (to) router.push(to);
+    if (to) nav.push(to);
   };
   return (
     <Page width="lg" className="space-y-4">
@@ -85,6 +85,7 @@ export const LibraryPage = personal(function LibraryPage() {
         onOpenChange={(open) => (open ? creatingList.show() : creatingList.closeThen(() => queueMicrotask(openSaved)))}
         onSaved={(list) => {
           saved.current = listPath(list.id);
+          nav.prefetch(saved.current);
         }}
       />
     </Page>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { profileLabel, profilePath } from "@/components/person-link";
+import { profileLabel, profilePath, usePersonWarmup } from "@/components/person-link";
 import { useUrlDialog, useUrlText } from "@/hooks/use-url-state";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -115,9 +115,10 @@ function Detail({ detail }: { detail: ListDetail }) {
   const { list, owner, items } = detail;
   const { userId } = useClientSession();
   const actions = useListActions();
-  const router = useAppRouter();
+  const nav = useNav();
   const { show } = useToast();
   const own = list.owner_id === userId;
+  const warm = usePersonWarmup();
   const [orderParam, setOrderParam] = useUrlText("ordem");
   const ordering = orderParam === REORDERING;
   const setOrdering = (next: boolean) => setOrderParam(next ? REORDERING : "");
@@ -201,6 +202,7 @@ function Detail({ detail }: { detail: ListDetail }) {
           {owner && (
             <Link
               href={profilePath(owner.id, userId)}
+              onPointerDown={() => warm(owner)}
               aria-label={own ? undefined : profileLabel(owner.name)}
               className="inline-flex min-w-0 items-center gap-2 text-subhead text-label"
             >
@@ -322,7 +324,7 @@ function Detail({ detail }: { detail: ListDetail }) {
         confirmLabel={listLabels.deleteConfirm}
         destructive
         onConfirm={async () => {
-          if (await actions.removeList(list)) router.replace(LISTS_HREF);
+          if (await actions.removeList(list)) nav.replace(LISTS_HREF);
         }}
       />
     </div>

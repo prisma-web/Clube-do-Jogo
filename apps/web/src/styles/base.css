@@ -358,15 +358,18 @@ img[data-arrival="late"],
 .ui-skeleton {
   animation: ui-fade-in 160ms ease-out 400ms both, ui-skeleton-pulse 1.6s ease-in-out 560ms infinite;
 }
-[aria-busy="true"] .ui-skeleton {
+[data-skeleton="shown"] .ui-skeleton {
   animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton { animation: ui-fade-in 160ms ease-out 400ms both; }
-  [aria-busy="true"] .ui-skeleton { animation: none; }
+  [data-skeleton="shown"] .ui-skeleton { animation: none; }
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
   animation: ui-fade-in 160ms ease-out 400ms both;
+}
+:root[data-reduce-motion="true"] [data-skeleton="shown"] .ui-skeleton {
+  animation: none;
 }
 @supports (overflow-clip-margin: 2rem) {
   main :is(ul, ol):not(.overflow-x-auto, .flex:not(.flex-col), [data-from-end]) > li {
