@@ -1,16 +1,17 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useIsFocused } from 'expo-router';
-import { markTransition, NAV_PERF } from '@/boot/nav-perf';
+import { markBody, markTransition, NAV_PERF } from '@/boot/nav-perf';
 import { goBack } from '@/lib/nav';
 import { ThemeSection } from '@/theme/surfaces';
 import { Button } from '@/ui/button';
 import { EmptyState } from '@/ui/feedback';
-import { PageEntry } from '@/ui/page-entry';
+import { PageBody, PageEntry } from '@/ui/page-entry';
 import { sectionOfRoute } from './sections';
 import { ThemeBackdrop } from './ThemeBackdrop';
 
 const ENTRY_FALLBACK_MS = 900;
+const BODY_FALLBACK_MS = 150;
 const TABS_ROUTE = '(tabs)';
 
 interface Transition {
@@ -50,17 +51,55 @@ function useEntered(navigation: Transitions, immediate: boolean): boolean {
   return entered;
 }
 
+type BodyMode = 'start' | 'end' | 'now';
+
+const PROBE_MODES: readonly BodyMode[] = ['start', 'end', 'now'];
+let probeTurn = 0;
+
+function pickBodyMode(immediate: boolean): BodyMode {
+  if (immediate) return 'now';
+  if (!NAV_PERF) return 'start';
+  const mode = PROBE_MODES[probeTurn++ % PROBE_MODES.length] ?? 'start';
+  markBody('mode', mode);
+  return mode;
+}
+
+function useBody(navigation: Transitions, immediate: boolean): boolean {
+  const [mode] = useState(() => pickBodyMode(immediate));
+  const [ready, setReady] = useState(mode === 'now');
+  useEffect(() => {
+    if (ready) return undefined;
+    const show = () => setReady(true);
+    const off = navigation.addListener(mode === 'start' ? 'transitionStart' : 'transitionEnd', (event) => {
+      if (!event.data?.closing) show();
+    });
+    const fallback = setTimeout(show, mode === 'start' ? BODY_FALLBACK_MS : ENTRY_FALLBACK_MS);
+    return () => {
+      off();
+      clearTimeout(fallback);
+    };
+  }, [mode, ready, navigation]);
+  useEffect(() => {
+    if (ready && NAV_PERF) markBody('mounted');
+  }, [ready]);
+  return ready;
+}
+
 function Page({ name, navigation, children }: { name: string; navigation: Transitions; children: ReactNode }) {
   const focused = useIsFocused();
-  const entered = useEntered(navigation, name === TABS_ROUTE);
+  const root = name === TABS_ROUTE;
+  const entered = useEntered(navigation, root);
+  const body = useBody(navigation, root);
   useTransitionProbe(navigation);
   return (
     <ThemeSection value={sectionOfRoute(name)}>
       <PageEntry value={entered}>
-        <View className="flex-1">
-          <ThemeBackdrop live={focused} />
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </View>
+        <PageBody value={body}>
+          <View className="flex-1">
+            <ThemeBackdrop live={focused} />
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </View>
+        </PageBody>
       </PageEntry>
     </ThemeSection>
   );

@@ -19,6 +19,7 @@ import {
 import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { haptic, Icon, Press, Text } from '@/ui/base';
+import { BodyGate } from '@/ui/page-entry';
 import { Button } from '@/ui/button';
 import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
@@ -238,67 +239,69 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
     <View className="flex-1">
       {header(menu)}
       <View className="flex-1">
-        {!state ? (
-          thread.query.isError ? (
-            <EmptyState
-              icon="cloud-off"
-              title="Não foi possível carregar a conversa"
-              message={thread.query.error?.message}
-              action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />}
-            />
+        <BodyGate>
+          {!state ? (
+            thread.query.isError ? (
+              <EmptyState
+                icon="cloud-off"
+                title="Não foi possível carregar a conversa"
+                message={thread.query.error?.message}
+                action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />}
+              />
+            ) : (
+              <ConversationSkeleton shown={holding} />
+            )
+          ) : state.messages.length === 0 ? (
+            <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message={readOnly ? undefined : emptyMessage} />
           ) : (
-            <ConversationSkeleton shown={holding} />
-          )
-        ) : state.messages.length === 0 ? (
-          <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message={readOnly ? undefined : emptyMessage} />
-        ) : (
-          <FlashList
-            ref={list}
-            data={rows}
-            keyExtractor={(row) => row.key}
-            getItemType={(row) => row.type}
-            renderScrollComponent={renderScroll}
-            maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2, autoscrollToTopThreshold: 0 }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
-            onScroll={onScroll}
-            scrollEventThrottle={32}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }}
-            accessibilityLabel="Mensagens"
-            ListHeaderComponent={
-              state.nextBefore ? (
-                <View className="mb-3 items-center">
-                  <Button variant="gray" size="sm" title="Ver mensagens anteriores" loading={thread.loadingOlder} onPress={() => void thread.loadOlder()} />
-                </View>
-              ) : null
-            }
-            renderItem={({ item }) =>
-              item.type === 'day' ? (
-                <View className="my-3 items-center">
-                  <View className="rounded-button bg-fill-3 px-3 py-1">
-                    <Text className="text-caption font-medium text-label-2">{item.label}</Text>
+            <FlashList
+              ref={list}
+              data={rows}
+              keyExtractor={(row) => row.key}
+              getItemType={(row) => row.type}
+              renderScrollComponent={renderScroll}
+              maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2, autoscrollToTopThreshold: 0 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              onScroll={onScroll}
+              scrollEventThrottle={32}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }}
+              accessibilityLabel="Mensagens"
+              ListHeaderComponent={
+                state.nextBefore ? (
+                  <View className="mb-3 items-center">
+                    <Button variant="gray" size="sm" title="Ver mensagens anteriores" loading={thread.loadingOlder} onPress={() => void thread.loadOlder()} />
                   </View>
-                </View>
-              ) : (
-                <MessageBubble
-                  message={item.message}
-                  myId={myId}
-                  first={item.first}
-                  canWrite={canWrite}
-                  highlighted={highlighted === item.message.id}
-                  spoiler={
-                    revealed.has(item.message.id)
-                      ? item.message.spoiler
-                        ? 'revealed'
-                        : 'plain'
-                      : spoilerVisibility({ spoiler: item.message.spoiler ? { hint: item.message.spoiler_hint ?? null } : null, user_id: item.message.user_id, game_id: item.message.game_id ?? '' }, viewer)
-                  }
-                  actions={actions}
-                />
-              )
-            }
-          />
-        )}
+                ) : null
+              }
+              renderItem={({ item }) =>
+                item.type === 'day' ? (
+                  <View className="my-3 items-center">
+                    <View className="rounded-button bg-fill-3 px-3 py-1">
+                      <Text className="text-caption font-medium text-label-2">{item.label}</Text>
+                    </View>
+                  </View>
+                ) : (
+                  <MessageBubble
+                    message={item.message}
+                    myId={myId}
+                    first={item.first}
+                    canWrite={canWrite}
+                    highlighted={highlighted === item.message.id}
+                    spoiler={
+                      revealed.has(item.message.id)
+                        ? item.message.spoiler
+                          ? 'revealed'
+                          : 'plain'
+                        : spoilerVisibility({ spoiler: item.message.spoiler ? { hint: item.message.spoiler_hint ?? null } : null, user_id: item.message.user_id, game_id: item.message.game_id ?? '' }, viewer)
+                    }
+                    actions={actions}
+                  />
+                )
+              }
+            />
+          )}
+        </BodyGate>
         {unseen > 0 ? (
           <View pointerEvents="box-none" className="absolute inset-x-0 bottom-2 items-center">
             <Press

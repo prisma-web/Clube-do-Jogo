@@ -14,7 +14,7 @@ import { REM, useColor } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
 import { Segmented } from './controls';
-import { usePageEntered } from './page-entry';
+import { BodyGate, usePageBody, usePageEntered } from './page-entry';
 import { AnimatedPagerView, usePagerPosition } from './pager';
 import { useAnyLayerOpen } from './presence';
 
@@ -148,18 +148,19 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   const typing = useRef<KeyboardAwareScrollViewRef>(null);
   useTabRetap(() => (keyboard ? typing.current : scroller.current)?.scrollTo({ y: 0, animated: true }));
   const content = { paddingHorizontal: bleed ? 0 : 16, paddingTop: hero ? 0 : 12, paddingBottom: room, gap: 24 };
+  const gated = <BodyGate>{children}</BodyGate>;
   const body = !scroll ? (
     <View className="flex-1" style={content}>
-      {children}
+      {gated}
     </View>
   ) : keyboard ? (
     <KeyboardAwareScrollView ref={typing} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
-      {children}
+      {gated}
     </KeyboardAwareScrollView>
   ) : (
     <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
       {hero}
-      <ScreenScroll value={scroller}>{children}</ScreenScroll>
+      <ScreenScroll value={scroller}>{gated}</ScreenScroll>
     </Animated.ScrollView>
   );
   return (
@@ -170,7 +171,7 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   );
 }
 
-export function MediaScreen({ leading, trailing, onRefresh, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; children: ReactNode }) {
+export function MediaScreen({ leading, trailing, onRefresh, frame, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; frame?: ReactNode; children: ReactNode }) {
   const { top } = useSafeAreaInsets();
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh, top);
@@ -181,7 +182,8 @@ export function MediaScreen({ leading, trailing, onRefresh, children }: { leadin
   return (
     <View className="flex-1">
       <Animated.ScrollView onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
-        {children}
+        {frame}
+        <BodyGate>{children}</BodyGate>
       </Animated.ScrollView>
       <Animated.View pointerEvents="none" className="border-b-hairline border-separator bg-bg" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight }, barFill]} />
       <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
@@ -292,7 +294,9 @@ export function ListScreen({ onRefresh, children, ...bar }: HeaderProps & { onRe
   return (
     <View className="flex-1">
       <TopBar {...bar} />
-      <ListHostContext value={{ refresh, gap: 24, active: true }}>{children}</ListHostContext>
+      <ListHostContext value={{ refresh, gap: 24, active: true }}>
+        <BodyGate>{children}</BodyGate>
+      </ListHostContext>
     </View>
   );
 }
@@ -427,6 +431,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
   if (!visited.has(value)) setVisited(new Set([...visited, value]));
   const { position, onPageScroll } = usePagerPosition(index);
   const neighbours = useNeighboursReady();
+  const body = usePageBody();
   const latest = useRef(tabs);
   useLayoutEffect(() => {
     latest.current = tabs;
@@ -463,8 +468,10 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
         {accessory}
       </View>
       {loading !== undefined ? (
-        <View className="flex-1 px-4 pt-3">{loading}</View>
-      ) : (
+        <View className="flex-1 px-4 pt-3">
+          <BodyGate>{loading}</BodyGate>
+        </View>
+      ) : !body ? null : (
         <AnimatedPagerView
           ref={pager}
           style={{ flex: 1 }}

@@ -24,6 +24,8 @@ interface Run {
   fetched: number;
   animStart: number | null;
   animEnd: number | null;
+  body: number | null;
+  bodyMode: string | null;
   themedAtTap: number;
 }
 
@@ -48,6 +50,8 @@ function finish() {
       route: done.route === null ? null : round(done.route - done.tap),
       animStart: done.animStart === null ? null : round(done.animStart - done.tap),
       animEnd: done.animEnd === null ? null : round(done.animEnd - done.tap),
+      bodyMode: done.bodyMode,
+      body: done.body === null ? null : round(done.body - done.tap),
       settled: round(done.lastBusy - done.tap),
       longestBlock: round(done.longest),
       commits: done.commits,
@@ -89,7 +93,7 @@ export function markNav(label: string) {
   if (!NAV_PERF) return;
   finish();
   const t = now();
-  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0, animStart: null, animEnd: null, themedAtTap: themedRenders() };
+  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0, animStart: null, animEnd: null, body: null, bodyMode: null, themedAtTap: themedRenders() };
   lastTick = t;
   timer = setTimeout(tick, TICK);
 }
@@ -109,6 +113,13 @@ export function markTransition(phase: 'start' | 'end') {
   if (phase === 'start') current.animStart ??= t;
   else current.animEnd ??= t;
   current.lastBusy = Math.max(current.lastBusy, t);
+}
+
+export function markBody(phase: 'mode' | 'mounted', mode?: string) {
+  const current = run;
+  if (!current) return;
+  if (phase === 'mode') current.bodyMode ??= mode ?? null;
+  else current.body ??= now();
 }
 
 function onCommit(id: string, _phase: string, actualDuration: number) {
