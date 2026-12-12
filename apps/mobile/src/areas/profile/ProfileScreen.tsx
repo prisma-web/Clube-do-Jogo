@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  personPreview,
   useMyPlatforms,
   usePersonLibrary,
   useProfileCard,
@@ -44,7 +45,7 @@ import { imageUrl } from '@/platform/config';
 import { REM, useColor, usePaintTheme } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { Arrival, EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
 import { AfterEntry } from '@/ui/page-entry';
 import { MediaScreen } from '@/ui/screen';
@@ -139,6 +140,7 @@ function Frame({
   numbers,
   backHref,
   onRefresh,
+  late = false,
   children,
 }: {
   backdrop: (height: number) => ReactNode;
@@ -148,28 +150,51 @@ function Frame({
   numbers: ReactNode;
   backHref: string;
   onRefresh?: () => Promise<unknown>;
+  late?: boolean;
   children: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
   const { band, height: backdropHeight } = useBackdropBand();
   return (
-    <MediaScreen onRefresh={onRefresh} leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />} trailing={<View className="flex-row gap-3">{actions}</View>}>
-      {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
-      <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
-      <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
-        {identity}
-        {numbers}
-        {children}
-      </View>
+    <MediaScreen
+      onRefresh={onRefresh}
+      leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />}
+      trailing={<View className="flex-row gap-3">{actions}</View>}
+      frame={
+        <Arrival late={late}>
+          {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
+          <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
+          <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
+            {identity}
+            {numbers}
+          </View>
+        </Arrival>
+      }
+    >
+      <View className="px-4">{children}</View>
     </MediaScreen>
   );
 }
 
-function ProfileSkeleton({ shown, backHref }: { shown: boolean; backHref: string }) {
+function ProfileBodySkeleton() {
+  return (
+    <>
+      <View className="mt-3 gap-4">
+        <FavoritesShowcaseSkeleton />
+        <FinishedSkeleton />
+      </View>
+      <View className="mt-8">
+        <ProfileSectionsSkeleton />
+      </View>
+    </>
+  );
+}
+
+function ProfileSkeleton({ hold, backHref }: { hold: (skeleton: ReactNode) => ReactNode; backHref: string }) {
   const { band } = useBackdropBand();
   return (
     <MediaScreen leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />}>
-      <SkeletonHold shown={shown}>
+      {hold(
         <View accessibilityLabel={profileLabels.loadingProfile}>
           <View style={{ height: band }} className="bg-fill-3 opacity-60" />
           <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
@@ -187,16 +212,10 @@ function ProfileSkeleton({ shown, backHref }: { shown: boolean; backHref: string
             <View className="mt-2 self-center" style={{ height: 3.25 * REM, width: 15 * REM }}>
               <Skeleton className="size-full" />
             </View>
-            <View className="mt-3 gap-4">
-              <FavoritesShowcaseSkeleton />
-              <FinishedSkeleton />
-            </View>
-            <View className="mt-8">
-              <ProfileSectionsSkeleton />
-            </View>
+            <ProfileBodySkeleton />
           </View>
-        </View>
-      </SkeletonHold>
+        </View>,
+      )}
     </MediaScreen>
   );
 }
@@ -237,9 +256,21 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const backHref = own ? '/conta' : '/inicio';
 
   const loadingProfile = person === undefined && !loadError;
-  const holding = useDelayedFlag(loadingProfile);
+  const reveal = useReveal(loadingProfile);
+  const [tapped] = useState(() => (loadingProfile ? personPreview(profileId) : null));
+  const frameLate = reveal.late && !tapped;
 
-  if (loadingProfile || holding) return <ProfileSkeleton shown={holding} backHref={own ? '/conta' : '/inicio'} />;
+  if (reveal.holding && tapped) {
+    const previewName = profileDisplayName(tapped.name);
+    return (
+      <>
+        <Frame backHref={backHref} identity={<Identity person={{ avatar_url: tapped.avatar_url, avatar_crop: tapped.avatar_crop ?? null, bio: null }} name={previewName} />} numbers={<Numbers profileId={profileId} stats={undefined} linked={false} />} backdrop={() => null} actions={null}>
+          {reveal.hold(<ProfileBodySkeleton />)}
+        </Frame>
+      </>
+    );
+  }
+  if (reveal.holding) return <ProfileSkeleton hold={reveal.hold} backHref={backHref} />;
   if (person === undefined)
     return loadError ? (
       <Centered>
@@ -263,6 +294,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   if (closed)
     return (
       <Frame
+        late={frameLate}
         banner={banner}
         backHref={backHref}
         identity={identity}
@@ -326,6 +358,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   return (
     <>
       <Frame
+        late={frameLate}
         banner={banner}
         backHref={backHref}
         identity={identity}
@@ -348,18 +381,20 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         actions={actions}
         onRefresh={refresh}
       >
-        <View className="mt-3 gap-4">
-          {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
-          {stats.data === undefined && !stats.error ? <FinishedSkeleton /> : <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />}
-        </View>
-        <View className="mt-8">
-          <ProfileTastes genres={showcase.data?.genres ?? []} platforms={platforms} />
-        </View>
-        <AfterEntry>
-          <View className="mt-8">
-            <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+        <Arrival late={reveal.late}>
+          <View className="mt-3 gap-4">
+            {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
+            {stats.data === undefined && !stats.error ? <FinishedSkeleton /> : <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />}
           </View>
-        </AfterEntry>
+          <View className="mt-8">
+            <ProfileTastes genres={showcase.data?.genres ?? []} platforms={platforms} />
+          </View>
+          <AfterEntry>
+            <View className="mt-8">
+              <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
+            </View>
+          </AfterEntry>
+        </Arrival>
       </Frame>
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
       {mine ? <OwnSheets open={sheet} onClose={() => setSheet(null)} profileId={profileId} person={person} genres={showcase.data?.genres ?? []} theme={resolveTheme(card.data?.profile_theme) ?? null} /> : null}

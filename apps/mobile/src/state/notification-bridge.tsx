@@ -12,9 +12,9 @@ import { findClubBySlug } from '@clube-do-jogo/data';
 import { go } from '@/lib/nav';
 import { HOME_PATH } from '@/lib/nav-intent';
 import {
+  parsePushDestination,
   PushNavigationCoordinator,
   pushDestinationClubSlug,
-  resolvePushDestination,
 } from '@/platform/push-navigation';
 import { useAppInternal } from '@/boot/app-provider';
 import { registerPushSignOutHandler } from './push-session';
@@ -27,7 +27,7 @@ export type PushNotificationsValue = PushNotificationsSnapshot & {
 const PushNotificationsContext = React.createContext<PushNotificationsValue | null>(null);
 
 export function NotificationBridge({ children }: { children: React.ReactNode }): React.ReactElement {
-  const { ready, userId, mfaChallenge, isDemo, sessionEpoch, dataClient, clubs, clubId, selectClub } = useAppInternal();
+  const { ready, userId, mfaChallenge, isDemo, sessionEpoch, clubs, clubId, selectClub } = useAppInternal();
   const boundaryReady = ready && !mfaChallenge;
   const boundaryUserId = userId ?? mfaChallenge?.userId ?? null;
   const adapter = useMemo(() => createExpoNotificationsAdapter(), []);
@@ -102,17 +102,8 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
         return;
       }
     }
-    void resolvePushDestination(resolution.response.data.url, {
-      game: async id => Boolean(await dataClient.readGame({ userId, isDemo: false, gameId: id })),
-      profile: async id => Boolean(await dataClient.readProfile(id, false)),
-    }).then(intent => {
-      if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
-      go(intent);
-    }).catch(() => {
-      if (!navigation.consume(resolution, currentBoundaryRef.current)) return;
-      go(HOME_PATH);
-    });
-  }, [boundaryReady, boundaryUserId, clubId, clubs, dataClient, isDemo, navigation, responseVersion, selectClub, sessionEpoch, userId]);
+    if (navigation.consume(resolution, currentBoundaryRef.current)) go(parsePushDestination(resolution.response.data.url) ?? HOME_PATH);
+  }, [boundaryReady, boundaryUserId, clubId, clubs, isDemo, navigation, responseVersion, selectClub, sessionEpoch, userId]);
 
   const requestPermission = useCallback(
     () => isDemo ? Promise.resolve() : controller.requestPermission(),

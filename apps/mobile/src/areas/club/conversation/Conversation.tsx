@@ -21,7 +21,7 @@ import { useApp } from '@/boot/app-provider';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { BodyGate } from '@/ui/page-entry';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { ListRow, ListSection } from '@/ui/list';
 import { confirm, toast, type MenuItems } from '@/ui/overlayStore';
 import { Sheet } from '@/ui/sheet';
@@ -42,9 +42,8 @@ function useMinuteTick() {
   return now;
 }
 
-function ConversationSkeleton({ shown }: { shown: boolean }) {
+function ConversationSkeleton() {
   return (
-    <SkeletonHold shown={shown}>
     <View accessibilityLabel="Carregando a conversa" className="flex-1 justify-end gap-4 px-4 pb-3 pt-2">
       {(
         [
@@ -60,7 +59,6 @@ function ConversationSkeleton({ shown }: { shown: boolean }) {
         </View>
       ))}
     </View>
-    </SkeletonHold>
   );
 }
 
@@ -231,7 +229,8 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
   };
 
   const canWrite = !readOnly && !!threadId;
-  const holding = useDelayedFlag(!state && !thread.query.isError);
+  const pending = !state && !thread.query.isError;
+  const { holding, hold } = useReveal(pending);
   const menu = state ? threadMenu(state.level, state.levelCustom, state.clubDefault, (level) => void thread.setLevel(level)) : null;
   const renderScroll = (props: ScrollViewProps) => <KeyboardChatScrollView {...props} offset={bottom} keyboardLiftBehavior="whenAtEnd" />;
 
@@ -240,17 +239,15 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
       {header(menu)}
       <View className="flex-1">
         <BodyGate>
-          {!state ? (
-            thread.query.isError ? (
-              <EmptyState
-                icon="cloud-off"
-                title="Não foi possível carregar a conversa"
-                message={thread.query.error?.message}
-                action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />}
-              />
-            ) : (
-              <ConversationSkeleton shown={holding} />
-            )
+          {holding ? (
+            hold(<ConversationSkeleton />)
+          ) : !state ? (
+            <EmptyState
+              icon="cloud-off"
+              title="Não foi possível carregar a conversa"
+              message={thread.query.error?.message}
+              action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void thread.query.refetch()} />}
+            />
           ) : state.messages.length === 0 ? (
             <EmptyState icon="message-circle" title="Nenhuma mensagem ainda" message={readOnly ? undefined : emptyMessage} />
           ) : (

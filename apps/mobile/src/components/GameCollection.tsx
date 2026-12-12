@@ -1,8 +1,7 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { GAME_STATUS_LABELS, gameHref, openGameLabel } from '@clube-do-jogo/domain';
-import { go } from '@/lib/nav';
+import { GAME_STATUS_LABELS, openGameLabel } from '@clube-do-jogo/domain';
 import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
 import { bounded } from '@/ui/bounded';
@@ -18,6 +17,7 @@ import { sameCardProps } from './card-props';
 import { GameCard, useGameCardMenu } from './GameCard';
 import { statusIcons } from './game-icons';
 import { collectionItems, type CollectionItem, type GameEntry, type GameView } from './collection-items';
+import { useGameLink } from './links';
 
 export { collectionItems, type CollectionItem, type GameEntry, type GameView };
 
@@ -81,10 +81,11 @@ function GameRowView({ signedIn, ...entry }: GameRowProps) {
   const { status: known, menu, wheel } = useGameCardMenu(game, signedIn, extra);
   const { ref, onLayout, measure, get } = useFrame();
   const status = signedIn && showStatus ? known : null;
+  const link = useGameLink();
   return (
     <View className="flex-row items-center">
       <GestureDetector gesture={wheel}>
-        <Press feedback="row" label={openGameLabel(game.title)} onPress={() => go(href ?? gameHref(game.id))} className="min-h-[67px] min-w-0 flex-1 flex-row items-center gap-3 py-1.5 pl-4 pr-12">
+        <Press feedback="row" label={openGameLabel(game.title)} {...link(game, href)} className="min-h-[67px] min-w-0 flex-1 flex-row items-center gap-3 py-1.5 pl-4 pr-12">
           <GameRowBody
             {...entry}
             aside={

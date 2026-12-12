@@ -1,15 +1,10 @@
-import { appPath, HOME_PATH } from '../lib/nav-intent';
+import { appPath } from '../lib/nav-intent';
 import type { NativeNotificationResponse } from './push-controller';
 
 export type PushNavIntent = string;
 
 const DEFAULT_ACTION = 'expo.modules.notifications.actions.DEFAULT';
 const CLUB_LINK = /^\/c\/([a-z0-9][a-z0-9-]{2,63})(\/.*)?$/;
-
-export type PushDestinationExists = {
-  game(id: string): Promise<boolean>;
-  profile(id: string): Promise<boolean>;
-};
 
 function safeDecode(value: string): string | null {
   let id: string;
@@ -34,16 +29,6 @@ export function parsePushDestination(rawUrl: unknown): PushNavIntent | null {
 export function pushDestinationClubSlug(rawUrl: unknown): string | null {
   if (parsePushDestination(rawUrl) === null) return null;
   return (rawUrl as string).match(CLUB_LINK)?.[1] ?? null;
-}
-
-export async function resolvePushDestination(rawUrl: unknown, exists: PushDestinationExists): Promise<PushNavIntent> {
-  const path = parsePushDestination(rawUrl);
-  if (!path) return HOME_PATH;
-  const match = path.match(/^\/(jogos|perfil)\/([^/?]+)$/);
-  if (!match) return path;
-  const id = safeDecode(match[2])!;
-  const found = match[1] === 'jogos' ? await exists.game(id) : await exists.profile(id);
-  return found ? path : HOME_PATH;
 }
 
 export function notificationResponseKey(value: NativeNotificationResponse) {

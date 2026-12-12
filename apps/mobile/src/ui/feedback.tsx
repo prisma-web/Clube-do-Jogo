@@ -88,12 +88,13 @@ export function Arrival({ late, children }: { late: boolean; children: ReactNode
 export function useReveal(loading: boolean, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS) {
   const shown = useDelayedFlag(loading, delay, minVisible);
   const [late] = useState(loading);
-  return { holding: loading || shown, shown, late };
+  const hold = (skeleton: ReactNode) => <SkeletonHold shown={shown}>{skeleton}</SkeletonHold>;
+  return { holding: loading || shown, shown, late, hold };
 }
 
 export function Reveal({ loading, skeleton, children, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS }: { loading: boolean; skeleton: ReactNode; children?: ReactNode | (() => ReactNode); delay?: number; minVisible?: number }) {
-  const { holding, shown, late } = useReveal(loading, delay, minVisible);
-  if (holding) return <SkeletonHold shown={shown}>{skeleton}</SkeletonHold>;
+  const { holding, late, hold } = useReveal(loading, delay, minVisible);
+  if (holding) return hold(skeleton);
   return <Arrival late={late}>{typeof children === 'function' ? children() : children}</Arrival>;
 }
 
@@ -123,8 +124,8 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 export function QueryState<T>({ query, skeleton, empty, isEmpty, errorTitle = 'Não foi possível carregar', children }: { query: { data: T | undefined; error: Error | null; refetch: () => unknown }; skeleton?: ReactNode; empty?: ReactNode; isEmpty?: (data: T) => boolean; errorTitle?: string; children: (data: T) => ReactNode }) {
-  const { holding, shown, late } = useReveal(query.data === undefined && !query.error);
-  if (holding) return <SkeletonHold shown={shown}>{skeleton ?? <ListSkeleton />}</SkeletonHold>;
+  const { holding, late, hold } = useReveal(query.data === undefined && !query.error);
+  if (holding) return hold(skeleton ?? <ListSkeleton />);
   if (query.data !== undefined) return <Arrival late={late}>{empty && isEmpty?.(query.data) ? empty : children(query.data)}</Arrival>;
   return <EmptyState icon="alert-circle" title={errorTitle} message={query.error?.message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void query.refetch()} />} />;
 }

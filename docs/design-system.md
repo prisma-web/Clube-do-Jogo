@@ -624,7 +624,7 @@ de um dedo que soltou (`motionTokens.release`, `RELEASE_SPRING`), sempre sem qui
    dados da chave anterior enquanto a nova carrega.
 2. **Estado explícito:** com dados, a tela os mostra (vazio via `isEmpty`, só após resposta); sem dados, erro
    com "Tentar de novo" ou esqueleto. `QueryState` aplica o padrão; vazio nunca aparece carregando.
-3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 500 ms
+3. **Skeleton com atraso:** nenhum loader nos primeiros 400 ms de uma espera, e o que aparece fica ≥ 300 ms
    (`LOADER_DELAY_MS`/`LOADER_MIN_MS` em `hooks/use-delayed-flag.ts`, padrões de `DelayedSkeleton` e
    `useDelayedFlag`); todo `.ui-skeleton` solto fica invisível nos primeiros 400 ms (espaço reservado).
    Nunca pintar um valor padrão, um vazio ou um "Nenhum…" antes de saber: segure o espaço do layout final.
