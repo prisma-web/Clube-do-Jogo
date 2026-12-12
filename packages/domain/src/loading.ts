@@ -1,5 +1,5 @@
 export const LOADER_DELAY_MS = 400;
-export const LOADER_MIN_MS = 500;
+export const LOADER_MIN_MS = 300;
 export const SKELETON_FADE_MS = 160;
 export const SKELETON_PULSE_MS = 1600;
 export const SKELETON_PULSE_OPACITY = 0.55;

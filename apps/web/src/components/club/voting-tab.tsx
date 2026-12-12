@@ -2,7 +2,6 @@
 import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "@/components/app-link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
@@ -44,7 +43,7 @@ import { PreferenceParticipantsDialog } from "@/components/preference-participan
 import { PlacementMedal } from "@/components/placement-medal";
 import { RevealedVote, VoteButtons } from "@/components/vote-buttons";
 import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
-import { gameHref } from "@/lib/sections";
+import { GameLink } from "@/components/game/game-link";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
@@ -156,9 +155,9 @@ function RankingRow({
             />
             <div className="flex min-w-0 items-start gap-1">
               <div className="min-w-0 flex-1">
-                <Link href={gameHref(item.game.id)} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
+                <GameLink game={item.game} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
                   {item.game.title}
-                </Link>
+                </GameLink>
                 {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
                 <div className="flex h-9 items-center gap-3">
                   {secret ? (

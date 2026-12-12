@@ -7,7 +7,7 @@ import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { Card, ListRow } from '@/ui/list';
 import { Avatar, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
@@ -186,7 +186,7 @@ export function CyclePage({ month }: { month: string }) {
   const progress = useClassProgress(open ? null : game?.id, month, true);
   const finished = game && progress.data?.some((row) => row.user_id === userId && row.status === 'finished') ? [game.id] : [];
 
-  const holding = useDelayedFlag(!loaded);
+  const { holding, hold } = useReveal(!loaded);
 
   useEffect(() => {
     if (open) go('/clube', { replace: true });
@@ -196,9 +196,7 @@ export function CyclePage({ month }: { month: string }) {
   if (!loaded || holding)
     return (
       <Screen back={shelf}>
-        <SkeletonHold shown={holding}>
-          <CycleSkeleton />
-        </SkeletonHold>
+        {hold(<CycleSkeleton />)}
       </Screen>
     );
   if (!cycle || !game)

@@ -1,5 +1,10 @@
+import { RouteSkeleton } from "@/components/ui/skeleton";
 import { PeoplePageSkeleton } from "@/components/ui/route-skeletons";
 
 export default function Loading() {
-  return <PeoplePageSkeleton label="Carregando pessoas" title="Seguindo" />;
+  return (
+    <RouteSkeleton>
+      <PeoplePageSkeleton label="Carregando pessoas" title="Seguindo" />
+    </RouteSkeleton>
+  );
 }

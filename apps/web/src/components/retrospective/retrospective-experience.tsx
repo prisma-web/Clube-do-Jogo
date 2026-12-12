@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAppRouter } from '@/hooks/use-app-router';
+import { useNav } from '@/hooks/use-nav-target';
 import { CalendarClock, Compass, Globe, IdCard, Pause, Play, SkipBack, SkipForward, TriangleAlert, UserRound, X } from 'lucide-react';
 import {
   getRetrospectiveAvailability,
@@ -90,7 +90,7 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
   const { user, authLoading, notify } = useApp();
   const [scale] = useRatingScale();
-  const router = useAppRouter();
+  const nav = useNav();
   const [params, setParams] = useUrlQuery();
   const year = initialYear;
   const availability = getRetrospectiveAvailability();
@@ -197,7 +197,7 @@ export function RetrospectiveExperience({ initialYear }: { initialYear: number }
 
   function changeYear(next: number) {
     if (next === year) return;
-    router.push(`${window.location.pathname.replace(/\/retrospectiva(?:\/\d{4})?$/, '')}/retrospectiva/${next}${window.location.search}`);
+    nav.push(`${window.location.pathname.replace(/\/retrospectiva(?:\/\d{4})?$/, '')}/retrospectiva/${next}${window.location.search}`);
   }
 
   if (!availability.active) {

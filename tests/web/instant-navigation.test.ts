@@ -107,3 +107,114 @@ test('a game page opens at the tap with its own skeleton or its cached data', as
   expect(hold.held()).toBe(1);
   await hold.release();
 });
+
+type Frame = { t: number; path: string; skeletons: number; text: number; title: boolean };
+type Probe = { frames: Frame[]; shifts: { t: number; value: number }[]; click: number };
+type ProbeWindow = Window & { __probe: Probe };
+
+async function startProbe(page: Page, title: string) {
+  await page.evaluate((expected) => {
+    const probe: Probe = { frames: [], shifts: [], click: 0 };
+    (window as unknown as ProbeWindow).__probe = probe;
+    document.addEventListener('click', () => (probe.click = performance.now()), { capture: true, once: true });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) if (probe.click) probe.shifts.push({ t: entry.startTime - probe.click, value: (entry as PerformanceEntry & { value: number }).value });
+    }).observe({ type: 'layout-shift' });
+    const visible = (node: Element) => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && Number(getComputedStyle(node).opacity) > 0.05;
+    const loop = () => {
+      const main = document.querySelector('main') ?? document.body;
+      probe.frames.push({
+        t: performance.now(),
+        path: location.pathname,
+        skeletons: [...document.querySelectorAll('.ui-skeleton')].filter(visible).length,
+        text: main.innerText.trim().length,
+        title: [...document.querySelectorAll('h1')].some((node) => node.textContent?.trim() === expected && node.checkVisibility({ visibilityProperty: true })),
+      });
+      if (!probe.click || performance.now() - probe.click < 3_000) requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }, title);
+}
+
+async function readProbe(page: Page) {
+  await page.waitForTimeout(3_200);
+  const { frames, shifts, click } = await page.evaluate(() => (window as unknown as ProbeWindow).__probe);
+  return { frames: frames.filter((frame) => frame.t >= click).map((frame) => ({ ...frame, t: frame.t - click })), shifts };
+}
+
+async function delayNavigation(page: Page, href: string, ms: number) {
+  await page.route(
+    (url) => url.pathname === href,
+    async (route) => {
+      const request = route.request();
+      if (!isRsc(request, href) || isPrefetch(request)) return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.fallback();
+    },
+  );
+}
+
+async function throttle(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 2e6, uploadThroughput: 1e5 });
+}
+
+function assertSmooth({ frames, shifts }: Awaited<ReturnType<typeof readProbe>>, href: string) {
+  const arrived = frames.find((frame) => frame.path === href);
+  expect(arrived, 'the address changed').toBeTruthy();
+  expect(arrived!.t).toBeLessThan(120);
+  const shift = shifts.filter((entry) => entry.t > arrived!.t + 50).reduce((sum, entry) => sum + entry.value, 0);
+  let since: number | null = null;
+  for (const frame of frames) {
+    if (frame.skeletons && since === null) since = frame.t;
+    if (!frame.skeletons && since !== null) {
+      expect(frame.t - since, 'a skeleton stays at least 300 ms').toBeGreaterThan(280);
+      expect(frame.title || frame.text > 0, 'no blank frame after the skeleton').toBe(true);
+      since = null;
+    }
+  }
+  expect(since, 'the skeleton leaves').toBeNull();
+  expect(shift, 'cumulative layout shift').toBeLessThan(0.02);
+}
+
+for (const delay of [60, 550, 1_300]) {
+  test(`a tapped game card opens at once and settles cleanly after ${delay} ms`, async ({ page }) => {
+    await openClub(page);
+    await page.goto('/jogos?em=jogos');
+    await closeQuickVoting(page);
+    const card = page.locator('main li a[href^="/jogos/"]:has(span)').first();
+    await expect(card).toBeVisible();
+    const href = (await card.getAttribute('href'))!;
+    const title = (await card.locator('span.text-footnote, span.text-subhead').first().innerText()).trim();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    await delayNavigation(page, href, delay);
+    await throttle(page);
+    await startProbe(page, title);
+    await card.click();
+    const probe = await readProbe(page);
+    assertSmooth(probe, href);
+    const shown = probe.frames.find((frame) => frame.title);
+    expect(shown?.t, 'the tapped title is on the first frame').toBeLessThan(150);
+  });
+
+  test(`a tapped person opens at once and settles cleanly after ${delay} ms`, async ({ page }) => {
+    await openClub(page);
+    await page.goto('/c/clube-do-jogo?aba=membros');
+    await closeQuickVoting(page);
+    const person = page.locator('main a[href^="/perfil/"]').filter({ hasText: /\S/ }).first();
+    await expect(person).toBeVisible();
+    const href = (await person.getAttribute('href'))!;
+    const name = (await person.innerText()).trim().split('\n')[0].replace(' (você)', '').trim();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    await delayNavigation(page, href, delay);
+    await throttle(page);
+    await startProbe(page, name);
+    await person.click();
+    const probe = await readProbe(page);
+    assertSmooth(probe, href);
+    const shown = probe.frames.find((frame) => frame.title);
+    expect(shown?.t, 'the tapped name is on the first frame').toBeLessThan(150);
+  });
+}

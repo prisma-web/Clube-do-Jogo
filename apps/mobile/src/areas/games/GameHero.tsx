@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
+import { SKELETON_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
@@ -31,7 +31,6 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   const shot = thumbnail && !failed.includes(thumbnail) ? thumbnail : null;
   const coverUrl = imageUrl(cover);
   const art = coverUrl && !failed.includes(coverUrl) ? coverUrl : null;
-  const source = shot ?? art;
   const fail = (uri: string) => setFailed((list) => (list.includes(uri) ? list : [...list, uri]));
   const h = heroHeight(width, height, top);
   const shotWidth = Math.max(width, (h * 16) / 9);
@@ -44,22 +43,25 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
 
   return (
     <View style={{ height: h }} className="overflow-hidden">
-      {source ? (
-        <Image
-          source={source}
-          accessible={false}
-          contentFit="cover"
-          contentPosition={source === shot ? 'center' : { top: '28%', left: '50%' }}
-          blurRadius={source === shot ? 0 : 5}
-          priority="high"
-          onLoad={(e) => source === shot && e.source.width <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && fail(source)}
-          onError={() => fail(source)}
-          style={source === shot ? { position: 'absolute', top: 0, bottom: 0, left: (width - shotWidth) / 2, width: shotWidth } : { position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }}
-        />
+      {art ? (
+        <Image source={art} accessible={false} contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
       ) : (
         <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(160deg, hsl(${hue}, 35%, 26%), hsl(${hue}, 20%, 10%))` }} />
       )}
-      {source && source !== shot ? <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.38)' }} /> : null}
+      {art ? <View style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.38)' }} /> : null}
+      {shot ? (
+        <Image
+          source={shot}
+          accessible={false}
+          contentFit="cover"
+          contentPosition="center"
+          priority="high"
+          transition={SKELETON_FADE_MS}
+          onLoad={(e) => e.source.width <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && fail(shot)}
+          onError={() => fail(shot)}
+          style={{ position: 'absolute', top: 0, bottom: 0, left: (width - shotWidth) / 2, width: shotWidth }}
+        />
+      ) : null}
       <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0) 40%, ${bg}00 55%, ${bg})` }} />
       {id && !unavailable ? (
         <View className="absolute inset-x-0 items-center" style={{ top: top + (h - top) * 0.46 - 22 }}>

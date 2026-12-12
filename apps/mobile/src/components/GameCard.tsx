@@ -3,8 +3,7 @@ import { View, type ViewStyle } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useQueryClient } from '@tanstack/react-query';
 import { cachedGameMarks, useClientSession, useShelfStatus } from '@clube-do-jogo/client';
-import { GAME_STATUS_LABELS, gameHref, openGameLabel } from '@clube-do-jogo/domain';
-import { go } from '@/lib/nav';
+import { GAME_STATUS_LABELS, openGameLabel } from '@clube-do-jogo/domain';
 import { useRadius } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { holdList } from '@/ui/hold-list';
@@ -15,6 +14,7 @@ import { Stars } from '@/ui/rating';
 import { statusIcons } from './game-icons';
 import { useScopedGameMenu, withExtras, type GameExtra, type GameMenuSubject } from './game-menu';
 import { sameCardProps } from './card-props';
+import { useGameLink } from './links';
 import type { RegistroGame } from './registro-store';
 
 export interface GameCardExtras {
@@ -48,10 +48,11 @@ function CardBody({ game, signedIn, meta, aside, rating, note, rank, showStatus 
   const card = useRadius('card');
   const radius = Math.max(0, Math.min(12, card - 6));
   const status = signedIn && showStatus ? known : null;
+  const link = useGameLink();
   return (
     <View className="min-w-0 flex-1">
       <GestureDetector gesture={wheel}>
-        <Press feedback="scale" label={openGameLabel(game.title)} onPress={() => go(href ?? gameHref(game.id))}>
+        <Press feedback="scale" label={openGameLabel(game.title)} {...link(game, href)}>
           <View style={[POSTER_FRAME, { borderRadius: radius }]}>
             <Poster src={game.image_url} title={game.title} ratio={264 / 374} radius={radius} className="w-full" />
           </View>

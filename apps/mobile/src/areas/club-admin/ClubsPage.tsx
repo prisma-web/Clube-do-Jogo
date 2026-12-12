@@ -32,7 +32,7 @@ import { go } from '@/lib/nav';
 import { Counts } from '@/ui/badges';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, Reveal, Skeleton } from '@/ui/feedback';
 import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { Card, ListRow, ListSection } from '@/ui/list';
@@ -350,30 +350,36 @@ export function ClubsPage() {
     selectClub(club.id).catch((reason: unknown) => toast({ message: errorText(reason, CLUB_OPEN_FAILED), tone: 'error' }));
   };
   const loading = !ready;
-  const holding = useDelayedFlag(loading);
   return (
     <Screen title="Clubes" onRefresh={() => Promise.all([refresh(), cards.refetch(), looks.refetch()])}>
       <View accessibilityLabel="Seus clubes" className="min-h-[7.5rem]">
         {error && !clubs.length ? (
           <EmptyState icon="cloud-off" title="Não foi possível carregar seus clubes" action={<Button variant="tinted" size="sm" title="Tentar novamente" onPress={() => void refresh()} />} />
-        ) : loading || holding ? (
-          <SkeletonHold shown={holding}>
-            <View className="gap-4">
-              <ClubShowcaseSkeleton />
-              <ClubShowcaseSkeleton />
-            </View>
-          </SkeletonHold>
-        ) : clubs.length ? (
-          <View className="gap-4">
-            {clubs.map((club) => (
-              <ClubShowcaseCard key={club.id} club={club} look={looks.data?.[club.id]} summary={summaries.get(club.id) || (cards.isLoading ? undefined : null)} onOpen={() => void open(club)} />
-            ))}
-          </View>
         ) : (
-          <Card className="px-4 py-5">
-            <Text className="text-headline text-label">Você ainda não está em um clube</Text>
-            <Text className="mt-1 text-subhead text-label-2">Crie o seu, entre com o código de um amigo ou abra um link de convite. A biblioteca pessoal funciona mesmo sem clube.</Text>
-          </Card>
+          <Reveal
+            loading={loading}
+            skeleton={
+              <View className="gap-4">
+                <ClubShowcaseSkeleton />
+                <ClubShowcaseSkeleton />
+              </View>
+            }
+          >
+            {() =>
+              clubs.length ? (
+                <View className="gap-4">
+                  {clubs.map((club) => (
+                    <ClubShowcaseCard key={club.id} club={club} look={looks.data?.[club.id]} summary={summaries.get(club.id) || (cards.isLoading ? undefined : null)} onOpen={() => void open(club)} />
+                  ))}
+                </View>
+              ) : (
+                <Card className="px-4 py-5">
+                  <Text className="text-headline text-label">Você ainda não está em um clube</Text>
+                  <Text className="mt-1 text-subhead text-label-2">Crie o seu, entre com o código de um amigo ou abra um link de convite. A biblioteca pessoal funciona mesmo sem clube.</Text>
+                </Card>
+              )
+            }
+          </Reveal>
         )}
       </View>
       <ListSection>

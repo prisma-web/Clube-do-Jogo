@@ -1,20 +1,23 @@
 import { useEffect, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchGameClubRelations, type GameClubRelation, type GameSearchQuery } from '@clube-do-jogo/data';
 import { gameNeedsMedia, type DiscoverItem, type DiscoverSource, type Game, type GameMugshot } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { writeQuery } from './query-cache';
 import { useDebouncedSearch } from './search';
-import { account, useClientSession } from './session';
+import { account, useClientSession, type ClientSession } from './session';
 
-export function useGame(gameId: string) {
-  const session = useClientSession();
-  return useQuery<Game | null, Error>({
+export function gameQuery(session: ClientSession, gameId: string) {
+  return queryOptions<Game | null, Error>({
     queryKey: keys.game(session, gameId),
     enabled: session.ready && !!gameId,
     queryFn: () => session.dataClient.readGame({ gameId, userId: session.userId ?? '', isDemo: session.isDemo }),
     staleTime: 60_000,
   });
+}
+
+export function useGame(gameId: string) {
+  return useQuery(gameQuery(useClientSession(), gameId));
 }
 
 const mediaRequested = new Set<string>();

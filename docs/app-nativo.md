@@ -113,7 +113,7 @@ reason here, and remove the one it replaces.
 | Discard guard | `useDiscardGuard(value)` inside a `Sheet`, like the web's; the sheet stops being dismissible while a part is dirty and asks on Back, drag and Cancelar | The web's rule: only what the member typed asks | A `dirty` flag computed by each form |
 | Image resizing | `expo-image-manipulator`: load bounded to the largest step, crop, resize, WebP, quality steps from the shared rule | Native decode and encode, no web page in the app; re-encoding drops EXIF | A hidden WebView canvas (removed) |
 | Social login | `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android); the returned callback goes to `/auth/callback`, the one PKCE exchange; while a session is open `+native-intent` hands the same deep link to the session instead of the router (`src/areas/auth/auth-session.ts`). Hermes has no WebCrypto, so `src/platform/web-crypto.ts` gives supabase-js `crypto.subtle.digest` and `getRandomValues` from `expo-crypto` before the client exists: PKCE uses S256, not `plain` | System sign-in sheet that returns to the app; one consumer per code | `Linking.openURL` to the external browser |
-| Loading placeholders | Kit `Skeleton`, `DelayedSkeleton`, `QueryState` on Reanimated; timings and the delay/minimum rule (`loaderStep`, 400 ms before showing, 500 ms minimum) in `packages/domain/src/loading.ts`, shared with the web's `useDelayedFlag` | The web's look is a plain opacity pulse, no shimmer; the delay/minimum rule is ours and no skeleton library carries it | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency, no delay rule) |
+| Loading placeholders | Kit `Skeleton`, `DelayedSkeleton`, `QueryState` on Reanimated; timings and the delay/minimum rule (`loaderStep`, 400 ms before showing, 300 ms minimum, one 160 ms fade for late content) in `packages/domain/src/loading.ts`, shared with the web's `useDelayedFlag` | The web's look is a plain opacity pulse, no shimmer; the delay/minimum rule is ours and no skeleton library carries it | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency, no delay rule) |
 | Game covers | One image per cover, one stable tree from first frame to loaded. The shape comes from `?ar=` in the cover URL (`coverAspect`/`coverFit`/`coverTier` in `packages/domain/src/catalog-cover.ts`, written by `fileCatalogCoverUrl` and `scripts/cgdb/release.mjs`), or is measured on load for old URLs (cached per session). A wide cover is shown whole on a glass plate (gradient from the theme's bg-3), with a floor gradient under the art and a sheen plus hairline edges on top. No SVG images, blur or second decode, except one blurred backdrop on the game page poster (`hero`). Below 120px the app draws only the plate. The web's `GameCover` (`apps/web/src/styles/cover.css`) draws the same with one `<img>` and pseudo-elements | Same treatment on every screen, at the cost of one decode | Cropping non-vertical covers like vertical ones; two expo-images + three SVG images + blur per wide cover (froze lists on low-end phones) |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
 | URL | Expo's built-in `URL`/`URLSearchParams` (SDK 58 winter runtime) | Already global | `react-native-url-polyfill` |
@@ -216,11 +216,28 @@ or an action. Banking apps and Instagram are the reference.
 - **The tap commits.** The destination appears at once: its header and chrome, and the page in its final layout.
   Nothing waits for data before it changes: no `await` before `go()` / `router.push`, no fetch before a sheet opens,
   no request before a tab switches. The previous page never stays on screen while the next one loads.
+- **Frame first, body right after (app).** The first commit of a pushed page is only its frame: the top bar, the
+  segmented control, the back and share buttons and, on the game and profile pages, the top block drawn from what
+  the tapped card already knew. The native stack starts the slide right after that commit; the body (everything
+  inside `Screen`, `MediaScreen`, `ListScreen`/`ScreenList`, `TabScreen` and the conversation) mounts at
+  `transitionStart` (`PageBody` in `src/shell/PageFrame.tsx`, `BodyGate` in `src/ui/page-entry.tsx`, 150 ms
+  fallback). A page built from those primitives gets this for free; a page with its own layout wraps its body in
+  `BodyGate`.
+- **The tapped item is the preview.** A card or row that opens a game or a profile goes through `useGameLink()` /
+  `usePersonLink()` (`src/components/links.ts`): touch-down records the item (`writeGamePreview`,
+  `writePersonPreview` in `packages/client/src/preview.ts`) and prefetches its query, the normal press navigates.
+  Navigating on touch-down is never allowed (it breaks scrolling and swipes). The destination draws its top block
+  from the preview in the same geometry as the final page, so nothing moves when the full data arrives.
 - **Missing data:** the content area is reserved and stays blank for the first 400 ms, then shows a skeleton shaped
   like the final content (same header, tabs and card sizes, so nothing moves when it arrives), which then stays at
-  least 500 ms (`loaderStep` in `packages/domain/src/loading.ts`). The skeleton is the page's own (`QueryState`,
-  `DelayedSkeleton`), never a second copy written for the loading state.
-- **Cached data paints final** on the first frame, with no skeleton (one query cache rule above).
+  least 300 ms (`loaderStep` in `packages/domain/src/loading.ts`). Content that arrives after the page was shown
+  appears in one 160 ms fade (`SKELETON_FADE_MS`), whether or not the skeleton had appeared; content ready when the
+  body mounts appears without a fade. One primitive does it everywhere: `Reveal`, `useReveal` (with `hold()` and
+  `Arrival`) or `QueryState` in `src/ui/feedback.tsx`; lint forbids `SkeletonHold` and `useDelayedFlag` in
+  `areas/**` and `components/**`. The skeleton is the page's own, never a second copy written for the loading state.
+  Blocks may load in parts, as long as a later block never pushes an earlier visible one: reserve its space or put
+  it below everything already shown.
+- **Cached data paints final** as soon as the body mounts, with no skeleton (one query cache rule above).
 - **Actions are optimistic:** vote, follow, favorite, add to a list or a vote, platforms, registros write the cache
   with `writeQuery`/`patchQuery` before the request, roll back and toast on failure. Only form submits, money,
   security and admin confirmations show a busy button.
@@ -253,7 +270,8 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
 
 The app's native stack pushes synchronously (`go()` in `src/lib/nav.ts`); the slide waits only for the new page's
-first render, which the rules below keep short. A main tab mounts on its first visit and draws its skeleton
+first render, which is only its frame (above). A notification tap navigates at once too: the destination page shows
+"not found" itself, so the bridge no longer checks that the game or profile exists before `go()`. A main tab mounts on its first visit and draws its skeleton
 then; later switches are instant (`MainTabs`, "Navigation and caching").
 
 ### Why pages were slow to start (app)

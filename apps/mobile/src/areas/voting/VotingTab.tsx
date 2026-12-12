@@ -38,7 +38,7 @@ import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Chip, Segmented } from '@/ui/controls';
-import { EmptyState, Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Card } from '@/ui/list';
@@ -173,9 +173,8 @@ interface RowHandlers {
 const rankingKey = (entry: RankingEntry) => entry.key;
 const rankingType = (entry: RankingEntry) => entry.type;
 
-function RankingSkeleton({ shown }: { shown: boolean }) {
+function RankingSkeleton() {
   return (
-    <SkeletonHold shown={shown}>
     <View accessibilityLabel="Carregando ranking" className="gap-6">
       {[0, 1, 2].map((i) => (
         <View key={i}>
@@ -190,7 +189,6 @@ function RankingSkeleton({ shown }: { shown: boolean }) {
         </View>
       ))}
     </View>
-    </SkeletonHold>
   );
 }
 
@@ -205,7 +203,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const locked = !historical && votesLocked(privacy);
   const rankingQuery = useRanking(month, historical, !noCycleYet);
   const rankingLoading = !noCycleYet && !(rankingQuery.error && !rankingQuery.data) && (rankingQuery.data === undefined || privacyQuery.isLoading);
-  const rankingHolding = useDelayedFlag(rankingLoading);
+  const { holding: rankingHolding, hold: holdRanking } = useReveal(rankingLoading);
   const ranking = useMemo(() => rankingQuery.data ?? [], [rankingQuery.data]);
   const me = { ...(profile ?? { id: userId ?? '', name: 'Você', avatar_url: null }), reason: null, reasonText: null };
   const actions = useVoteActions({ month, hidden: secretHidden, me });
@@ -400,8 +398,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     );
   } else if (rankingQuery.error && !rankingQuery.data) {
     body = <EmptyState icon="trophy" title="Não foi possível carregar o ranking" action={<Button variant="tinted" title="Tentar novamente" onPress={() => void rankingQuery.refetch()} />} />;
-  } else if (rankingLoading || rankingHolding) {
-    body = <RankingSkeleton shown={rankingHolding} />;
+  } else if (rankingHolding) {
+    body = holdRanking(<RankingSkeleton />);
   } else if (!ranking.length) {
     body = (
       <EmptyState

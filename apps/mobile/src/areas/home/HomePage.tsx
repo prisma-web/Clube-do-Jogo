@@ -6,7 +6,7 @@ import { everyoneSections, friendSections, friendsEmptyState } from '@clube-do-j
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Button } from '@/ui/button';
-import { EmptyState, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { EmptyState, useReveal } from '@/ui/feedback';
 import { ListScreen, Screen, TabScreen } from '@/ui/screen';
 import { ClubStrip, GotyAnonCard, GotyCard, PendingVotesCard, useGotyLast } from './cards';
 import { FeedList } from './feed';
@@ -22,26 +22,17 @@ function FeedError({ error, retry }: { error: Error | null; retry: () => unknown
   return <EmptyState icon="alert-circle" title="Não foi possível carregar" message={error?.message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void retry()} />} />;
 }
 
-function Loading({ shown }: { shown: boolean }) {
-  return (
-    <SkeletonHold shown={shown}>
-      <SectionsSkeleton />
-    </SkeletonHold>
-  );
-}
-
 function EveryoneFeed({ top, waiting = false }: { top?: ReactNode; waiting?: boolean }) {
   const { userId } = useApp();
   const home = useExploreHome();
   const gotyLast = useGotyLast();
-  const held = useDelayedFlag(waiting);
   const loading = home.data === undefined && !home.error;
-  const holding = useDelayedFlag(loading || waiting);
-  const blocked = waiting || held;
+  const { holding: blocked } = useReveal(waiting);
+  const skeleton = useReveal(loading || waiting);
   const sections = useMemo(() => (home.data && !blocked ? everyoneSections(home.data, Boolean(userId)) : []), [home.data, blocked, userId]);
   const goty = blocked ? null : userId ? <GotyCard /> : <GotyAnonCard />;
   const lead = gotyLast ? null : goty;
-  const empty = blocked || loading ? <Loading shown={holding} /> : home.data ? undefined : <FeedError error={home.error} retry={home.refetch} />;
+  const empty = blocked || loading ? skeleton.hold(<SectionsSkeleton />) : home.data ? undefined : <FeedError error={home.error} retry={home.refetch} />;
   return (
     <FeedList
       sections={sections}
@@ -64,10 +55,10 @@ function FriendsFeed() {
   const { userId } = useApp();
   const query = useExploreFriends();
   const loading = query.data === undefined && !query.error;
-  const holding = useDelayedFlag(loading);
+  const skeleton = useReveal(loading);
   const sections = useMemo(() => (query.data ? friendSections(query.data) : []), [query.data]);
   let empty: ReactElement | undefined;
-  if (loading) empty = <Loading shown={holding} />;
+  if (loading) empty = <>{skeleton.hold(<SectionsSkeleton />)}</>;
   else if (!query.data) empty = <FeedError error={query.error} retry={query.refetch} />;
   else if (!sections.length) {
     const copy = friendsEmptyState(Boolean(query.data.friends));

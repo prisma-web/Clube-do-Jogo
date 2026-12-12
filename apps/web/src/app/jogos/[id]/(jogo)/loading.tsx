@@ -1,9 +1,10 @@
+import { RouteSkeleton } from "@/components/ui/skeleton";
 import { GameSkeleton } from "./skeleton";
 
 export default function Loading() {
   return (
-    <div aria-busy="true">
+    <RouteSkeleton>
       <GameSkeleton />
-    </div>
+    </RouteSkeleton>
   );
 }

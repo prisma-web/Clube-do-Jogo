@@ -7,7 +7,7 @@ import type { RegistroGame } from '@/components/registro-store';
 import { go } from '@/lib/nav';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { Skeleton, SkeletonHold, useDelayedFlag } from '@/ui/feedback';
+import { Reveal, Skeleton } from '@/ui/feedback';
 import { Card, ListRow, SectionHeader } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { FollowButton } from '@/components/FollowButton';
@@ -177,8 +177,7 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
   );
 }
 
-export function RowsSkeleton({ count, kind, joined = false }: { count: number; kind: 'lists' | 'people'; joined?: boolean }) {
-  const holding = useDelayedFlag(true);
+function SkeletonRows({ count, kind, joined }: { count: number; kind: 'lists' | 'people'; joined: boolean }) {
   const lists = kind === 'lists';
   const row = (
     <View className="h-16 flex-row items-center gap-3 px-4">
@@ -186,24 +185,26 @@ export function RowsSkeleton({ count, kind, joined = false }: { count: number; k
       <Skeleton className="h-4 w-2/5" />
     </View>
   );
-  return (
-    <SkeletonHold shown={holding}>
-      {joined ? (
-        <Card>
-          {Array.from({ length: count }, (_, i) => (
-            <View key={i}>
-              {i ? <View className="ml-4 h-hairline bg-separator" /> : null}
-              {row}
-            </View>
-          ))}
-        </Card>
-      ) : (
-        Array.from({ length: count }, (_, i) => (
-          <View key={i} className={lists ? 'mb-3' : 'mb-2'}>
-            <Card>{row}</Card>
-          </View>
-        ))
-      )}
-    </SkeletonHold>
+  return joined ? (
+    <Card>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i}>
+          {i ? <View className="ml-4 h-hairline bg-separator" /> : null}
+          {row}
+        </View>
+      ))}
+    </Card>
+  ) : (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} className={lists ? 'mb-3' : 'mb-2'}>
+          <Card>{row}</Card>
+        </View>
+      ))}
+    </>
   );
+}
+
+export function RowsSkeleton({ count, kind, joined = false }: { count: number; kind: 'lists' | 'people'; joined?: boolean }) {
+  return <Reveal loading skeleton={<SkeletonRows count={count} kind={kind} joined={joined} />} />;
 }

@@ -1,8 +1,9 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useCallback, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
 const SHELF_FADE = 32;
+const SHELF_DRAW_DISTANCE = 900;
 
 interface BaseProps {
   label?: string;
@@ -27,6 +28,7 @@ export type HorizontalScrollerProps<T> = ChildrenProps | DataProps<T>;
 
 export function HorizontalScroller<T>(props: HorizontalScrollerProps<T>): ReactElement {
   const { label, className = '-mx-4 grow-0', contentClassName = 'px-4 pb-1', gap = 12 } = props;
+  const Separator = useCallback(() => <View style={{ width: gap }} />, [gap]);
   if (props.data) {
     return (
       <FlashList
@@ -37,7 +39,8 @@ export function HorizontalScroller<T>(props: HorizontalScrollerProps<T>): ReactE
         keyExtractor={props.keyExtractor}
         showsHorizontalScrollIndicator={false}
         fadingEdgeLength={SHELF_FADE}
-        ItemSeparatorComponent={() => <View style={{ width: gap }} />}
+        ItemSeparatorComponent={Separator}
+        drawDistance={SHELF_DRAW_DISTANCE}
         className={className}
         contentContainerClassName={contentClassName}
       />

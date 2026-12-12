@@ -8,7 +8,7 @@ import { useApp } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useClubMembers, writeQuery } from "@clube-do-jogo/client";
-import { PersonAvatar, PersonLink, profilePath } from "@/components/person-link";
+import { PersonAvatar, PersonLink, profilePath, usePersonWarmup } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Stars } from "@/components/diary/stars";
 import { clubMemberRoleTags, progressRank } from "@clube-do-jogo/domain";
@@ -89,6 +89,7 @@ function MembersSkeleton() {
 export function MembersTab({ gameId }: { gameId?: string }) {
   const { club, refresh } = useClub();
   const { user, showError } = useApp();
+  const warm = usePersonWarmup();
   const session = useClientSession();
   const queryClient = useQueryClient();
   const router = useAppRouter();
@@ -206,6 +207,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
                     <li key={member.user_id} className="flex min-h-[3.75rem] items-center">
                       <Link
                         href={profilePath(member.user_id, user?.id)}
+                        onPointerDown={() => warm({ ...member, id: member.user_id })}
                         className="flex min-h-[3.75rem] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-4 transition-colors hover:bg-fill-4 active:bg-fill-3"
                       >
                         <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} />

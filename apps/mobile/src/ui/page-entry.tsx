@@ -3,9 +3,18 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { SKELETON_FADE_MS } from '@clube-do-jogo/domain';
 
 export const PageEntry = createContext(true);
+export const PageBody = createContext(true);
 
 export function usePageEntered(): boolean {
   return use(PageEntry);
+}
+
+export function usePageBody(): boolean {
+  return use(PageBody);
+}
+
+export function BodyGate({ children }: { children: ReactNode }) {
+  return usePageBody() ? children : null;
 }
 
 export function AfterEntry({ children, fallback = null, className }: { children: ReactNode; fallback?: ReactNode; className?: string }) {

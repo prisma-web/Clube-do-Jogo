@@ -3,6 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { BOUNDED_LISTS_BASELINE } from "./eslint/bounded-lists-baseline.mjs";
 import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
+import { navTargetsPlugin } from "./eslint/nav-targets.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
 
 const SOURCE_EXT = "{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
@@ -14,12 +15,15 @@ function escapesRoot(depth, rest = "") {
 }
 
 function perDepth(root, buildPatterns, fileName = `*.${SOURCE_EXT}`) {
-  return Array.from({ length: MAX_DEPTH + 1 }, (_, depth) => ({
-    files: [`${root}/${"*/".repeat(depth)}${fileName}`],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: buildPatterns(depth) }],
-    },
-  }));
+  return Array.from({ length: MAX_DEPTH + 1 }, (_, depth) => {
+    const restrictions = buildPatterns(depth);
+    return {
+      files: [`${root}/${"*/".repeat(depth)}${fileName}`],
+      rules: {
+        "no-restricted-imports": ["error", Array.isArray(restrictions) ? { patterns: restrictions } : restrictions],
+      },
+    };
+  });
 }
 
 function domainImports(depth, { tests = false } = {}) {
@@ -96,6 +100,19 @@ const TABLE_ACCESS_PREDATING_RULE = [
 
 const webImportsApps = "The web must not import apps/. Move shared code to packages/domain or packages/data.";
 
+function appBoundaryPatterns(app, depth) {
+  return [
+    {
+      regex: escapesRoot(depth, "web/"),
+      message: `${app} must not import apps/web. Move shared code to packages/domain, packages/data or packages/client and import it by name.`,
+    },
+    {
+      regex: escapesRoot(depth + 1, "packages/"),
+      message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data, @clube-do-jogo/client), not by path.",
+    },
+  ];
+}
+
 const boundaryConfigs = [
   ...perDepth("packages/domain", (depth) => domainImports(depth)),
   ...perDepth("packages/domain", (depth) => domainImports(depth, { tests: true }), "*.test.ts"),
@@ -103,16 +120,19 @@ const boundaryConfigs = [
   ...perDepth("packages/data", (depth) => dataImports(depth, { tests: true }), "*.test.ts"),
 
   ...["apps/mobile"].flatMap((app) => [
-    ...perDepth(app, (depth) => [
-      {
-        regex: escapesRoot(depth, "web/"),
-        message: `${app} must not import apps/web. Move shared code to packages/domain, packages/data or packages/client and import it by name.`,
-      },
-      {
-        regex: escapesRoot(depth + 1, "packages/"),
-        message: "Import shared packages by name (@clube-do-jogo/domain, @clube-do-jogo/data, @clube-do-jogo/client), not by path.",
-      },
-    ]),
+    ...perDepth(app, (depth) => appBoundaryPatterns(app, depth)),
+    ...["areas", "components"].flatMap((folder) =>
+      perDepth(`${app}/src/${folder}`, (depth) => ({
+        patterns: appBoundaryPatterns(app, depth + 2),
+        paths: [
+          {
+            name: "@/ui/feedback",
+            importNames: ["SkeletonHold", "useDelayedFlag"],
+            message: "Loading states go through one primitive so content reveals the same way everywhere: use Reveal, useReveal (with Arrival) or QueryState from @/ui/feedback instead of SkeletonHold and useDelayedFlag.",
+          },
+        ],
+      })),
+    ),
     {
       files: [`${app}/**/*.${SOURCE_EXT}`],
       ignores: TABLE_ACCESS_PREDATING_RULE,
@@ -177,6 +197,16 @@ const boundedListsConfigs = [
     plugins: { lists: boundedListsPlugin },
     rules: {
       "lists/bounded-lists": ["error", { baseline: BOUNDED_LISTS_BASELINE }],
+    },
+  },
+];
+
+const navTargetsConfigs = [
+  {
+    files: [`apps/web/src/app/**/*.${SOURCE_EXT}`, `apps/web/src/components/**/*.${SOURCE_EXT}`, `apps/web/src/lib/**/*.${SOURCE_EXT}`],
+    plugins: { nav: navTargetsPlugin },
+    rules: {
+      "nav/no-dynamic-push": "error",
     },
   },
 ];
@@ -269,6 +299,7 @@ const eslintConfig = defineConfig([
   },
   ...boundaryConfigs,
   ...boundedListsConfigs,
+  ...navTargetsConfigs,
   ...noUnnecessaryCommentsConfigs,
   globalIgnores([
     "**/.next/**",

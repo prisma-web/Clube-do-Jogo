@@ -62,7 +62,7 @@ export function Lines({ loading, rows, children }: { loading: boolean; rows: num
   const visible = useDelayedFlag(loading);
   if (!loading && !visible) return <>{children}</>;
   return (
-    <div className={cn("space-y-3 px-4 pb-4", !visible && "invisible")} aria-hidden>
+    <div className={cn("space-y-3 px-4 pb-4", !visible && "invisible")} data-skeleton={visible ? "shown" : "waiting"} aria-hidden>
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="flex h-10 items-center gap-3">
           <Skeleton className="size-9 rounded-full" />

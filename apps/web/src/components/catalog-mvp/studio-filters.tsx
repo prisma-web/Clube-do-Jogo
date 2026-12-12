@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import styles from "./studio.module.css";
 
 type Option = readonly [value: string, label: string];
@@ -18,13 +18,13 @@ export function StudioFilters({
   query: string;
   fields: FilterField[];
 }) {
-  const router = useAppRouter();
+  const nav = useNav();
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = new URLSearchParams();
     for (const [key, value] of new FormData(event.currentTarget))
       if (typeof value === "string" && value.trim()) query.set(key, value.trim());
-    router.push(query.size ? `/mvp/games?${query}` : "/mvp/games");
+    nav.push(query.size ? `/mvp/games?${query}` : "/mvp/games");
   };
   return (
     <form

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNav } from "@/hooks/use-nav-target";
 import { CalendarDays, ChevronRight, Plus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useApp } from "@/components/app-provider";
@@ -61,7 +61,7 @@ function planningTrailing(meeting: ClubMeetingSummary) {
 export default function MeetingsPage() {
   const { club, clubId } = useClub();
   const { isAdmin, activeCycle } = useApp();
-  const router = useAppRouter();
+  const nav = useNav();
   const toast = useToast();
   const meetings = useMeetings();
   const [createOpen, setCreateOpen] = useState(false);
@@ -165,7 +165,7 @@ export default function MeetingsPage() {
         onCreated={(meeting) => {
           void meetings.refetch();
           toast.show({ message: meetingCreatedMessage(meeting.status) });
-          router.push(`${base}/encontros/${meeting.id}`);
+          nav.push(`${base}/encontros/${meeting.id}`);
         }}
       />
     </Page>

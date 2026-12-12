@@ -6,12 +6,13 @@ import { GAME_STATUS_LABELS, openGameShortLabel, type GameStatus } from "@clube-
 import Link from "@/components/app-link";
 import { statusIcons } from "@/components/diary/game-icons";
 import { personal, useDiary } from "@/components/diary/scope";
+import { useGameWarmup } from "@/components/game/game-link";
 import { holdList } from "@/components/ui/hold-list";
 import { holdTriggerClass, type QuickMenu } from "@/components/ui/hold-press";
 import { Poster } from "@/components/ui/poster";
 import { useQuickMenu } from "@/components/ui/quick-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAppRouter } from "@/hooks/use-app-router";
+import { useNavTarget } from "@/hooks/use-nav-target";
 import { useGameView, type GameView } from "@/hooks/use-game-view";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryGame } from "@clube-do-jogo/data";
@@ -49,28 +50,33 @@ type ItemProps = {
 
 function useItem({ entry, status, favorite, menu }: ItemProps) {
   const { game } = entry;
-  const router = useAppRouter();
+  const page = useNavTarget(gameHref(game.id), { eager: false });
   const actions: readonly ExtraGameAction[] | undefined = entry.href
     ? [
         ...(entry.actions ?? []),
-        { key: "open-game", label: openGameShortLabel, icon: <Info aria-hidden strokeWidth={2.1} />, onPick: () => router.push(gameHref(game.id)) },
+        { key: "open-game", label: openGameShortLabel, icon: <Info aria-hidden strokeWidth={2.1} />, onPick: page.go },
       ]
     : entry.actions;
   const spec = () => {
     if (!menu) return null;
-    if (entry.href) router.prefetch(gameHref(game.id));
+    if (entry.href) page.prefetch();
     return menu({ game, status, favorite, extra: actions });
   };
   const options = { hold: "wheel", anchor: "pointer", key: "menu" } as const;
   const quick = useQuickMenu(spec, options);
   const coverQuick = useQuickMenu(spec, options);
   const hold = menu ? { ...quick, "aria-keyshortcuts": "Shift+F10" } : undefined;
+  const warm = useGameWarmup();
   return {
     coverHold: menu ? { ...coverQuick, "aria-keyshortcuts": "Shift+F10" } : undefined,
     link: {
       href: entry.href ?? gameHref(game.id),
       draggable: false,
       ...hold,
+      onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+        if (!entry.href) warm(game);
+        hold?.onPointerDown?.(event);
+      },
     },
     more: (className: string) =>
       menu && (

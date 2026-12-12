@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
+import { useLists } from "./lists";
 import { followPill, FollowPill } from "./follow-button";
 import { GenresSheet } from "./genres-sheet";
 import { PlatformsSheet } from "./platforms-sheet";
@@ -64,9 +65,11 @@ function ProfileFrame({
       </div>
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
-        <ProfileNumbers profileId={profileId} linked={linked} />
+        <div data-reveal>
+          <ProfileNumbers profileId={profileId} linked={linked} />
+        </div>
       </div>
-      {children}
+      <div data-reveal>{children}</div>
     </div>
   );
 }
@@ -117,6 +120,17 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
     </ProfileFrame>
   );
 });
+
+export function useProfileHeroReady(profileId: string) {
+  const pending = [
+    useProfileStats(profileId).isLoading,
+    useFavorites(profileId).isLoading,
+    useProfileShowcase(profileId).isLoading,
+    useDiaryLogs(profileId).isLoading,
+    useLists(profileId).isLoading,
+  ];
+  return !pending.some(Boolean);
+}
 
 export const ProfileHero = personal(function ProfileHero({
   profileId,

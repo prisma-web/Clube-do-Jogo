@@ -14,7 +14,7 @@ import { useGameRegistros, useNoteTimes } from "@clube-do-jogo/client";
 import { Avatar } from "@/components/ui/avatar";
 import { Poster } from "@/components/ui/poster";
 import type { DiaryGame } from "@clube-do-jogo/data";
-import { gameHref } from "@/lib/sections";
+import { GameLink } from "@/components/game/game-link";
 import type { ClubCycle, Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -173,8 +173,8 @@ export function CycleHero({
     >
       {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} />}
       {art && (
-        <Link
-          href={gameHref(game.id)}
+        <GameLink
+          game={game}
           aria-hidden
           tabIndex={-1}
           draggable={false}
@@ -186,7 +186,7 @@ export function CycleHero({
             onError={() => setBrokenArt(art)}
             className="absolute inset-0 size-full object-cover"
           />
-        </Link>
+        </GameLink>
       )}
       <div className="relative space-y-4 p-4 sm:p-6">
         <div className="flex gap-4 sm:gap-6">
@@ -199,9 +199,9 @@ export function CycleHero({
           <div className="min-w-0 flex-1">
             <p className="text-subhead text-label-2">{name}</p>
             <Heading className="font-display mt-0.5 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">
-              <Link href={gameHref(game.id)} className="hover:underline hover:decoration-2 hover:underline-offset-4">
+              <GameLink game={game} className="hover:underline hover:decoration-2 hover:underline-offset-4">
                 {game.title}
-              </Link>
+              </GameLink>
             </Heading>
             <CustomGameBadge game={game} className="mt-2" />
             {timing && <p className="tabular mt-1 text-subhead font-medium text-label">{timing}</p>}
