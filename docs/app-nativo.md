@@ -320,8 +320,9 @@ Rules:
   transition events.
 - **No full-width SVG art with masks, filters or embedded images in a page's first frame.** Small `Paint` gradients
   on buttons and cards are fine; a cover, backdrop or scene goes in `AfterEntry` or, better, is rasterized once and
-  shown as an image. The theme pattern behind every page is such an image: `npm run themes:generate` rasterizes
-  `apps/web/public/patterns/*.svg` into PNG tiles that `ThemeBackdrop` repeats natively.
+  shown as an image. Not the theme pattern behind every page: a repeating `Image` (`resizeMode="repeat"`) was
+  tried for it and dropped, because Android builds a full-screen bitmap per page off the main thread, so the
+  pattern appeared after the slide (and in a release build not at all).
 - **Every data list is virtualized** (the Lists row in "Decisions"): a page never mounts hundreds of rows before
   the slide, and a list outside FlashList is bounded by lint (`bounded-lists`).
 - **Measure a push before and after with the probe and a Perfetto trace**, never by feel on the emulator.
