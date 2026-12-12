@@ -169,7 +169,7 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
           cachePolicy="memory-disk"
           accessibilityLabel={`Capa de ${title}`}
           contentFit={contain ? 'contain' : 'cover'}
-          transition={known === null ? 0 : 120}
+          transition={known !== null && tier === 'hero' ? 120 : 0}
           priority={priority ? 'high' : 'normal'}
           onLoad={(e) => {
             if (known !== null) return;
