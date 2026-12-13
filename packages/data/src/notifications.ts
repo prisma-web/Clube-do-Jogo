@@ -1,6 +1,6 @@
 import { notificationCenterLabels, type UserNotification } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
-import { withNotificationImages, type NotificationEntry } from './notification-images';
+import { withNotificationDetails, type NotificationEntry } from './notification-details';
 import { createSupabaseDataPort, type DataPort, type RealtimePort } from './port';
 import type { DataSupabaseClient } from './supabase';
 
@@ -19,7 +19,7 @@ export function fetchNotifications(supabase: DataSupabaseClient, limit = NOTIFIC
       .order('created_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
-    return withNotificationImages(supabase, (data || []) as UserNotification[]);
+    return withNotificationDetails(supabase, (data || []) as UserNotification[]);
   });
 }
 
