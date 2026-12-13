@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { writeFileSync, readFileSync } from 'node:fs';
+import { closeSync, fchmodSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
 
@@ -14,6 +14,7 @@ const PUSH_TABLES = [
 const NEON_ONLY_FUNCTIONS = [
   'public.ensure_profile(uuid,text,text)', 'public.delete_user_account_data(uuid)', 'private.api_caller()',
 ];
+const TARGET_MANAGED_TABLES = ['private.deleted_accounts'];
 const SUPABASE_HOST = /(^|\.)(supabase\.(co|com|net|in)|pooler\.supabase\.com)$/i;
 const BATCH_ROWS = 1000;
 
@@ -80,13 +81,30 @@ function endpoint(url) {
   };
 }
 
-async function connect(url, readOnly) {
+async function connect(url, prepare) {
   const client = new pg.Client({ connectionString: url, application_name: 'supabase-to-neon' });
   await client.connect();
-  await client.query("SET statement_timeout = 0; SET TIME ZONE 'UTC'; SET intervalstyle = 'postgres'; SET bytea_output = 'hex'; SET extra_float_digits = 1");
-  await client.query(readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
-  return client;
+  try {
+    await client.query("SET statement_timeout = 0; SET TIME ZONE 'UTC'; SET intervalstyle = 'postgres'; SET bytea_output = 'hex'; SET extra_float_digits = 1");
+    await prepare(client);
+    return client;
+  } catch (error) {
+    await client.end().catch(() => undefined);
+    throw error;
+  }
 }
+
+const openSource = (url) => connect(url, async (client) => {
+  const { rows: [role] } = await client.query(
+    'SELECT current_user::text AS name, rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user');
+  if (!role?.bypass) {
+    throw new Refusal(`The source role ${role?.name ?? 'unknown'} is subject to row-level security: connect as a superuser or a BYPASSRLS role so every row is read.`);
+  }
+  await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await client.query('SET LOCAL row_security = off');
+});
+
+const openTarget = (url, write) => connect(url, (client) => client.query(write ? 'BEGIN' : 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'));
 
 const qualified = (table) => table.split('.').map((part) => `"${part.replaceAll('"', '""')}"`).join('.');
 
@@ -157,7 +175,8 @@ function difference(left, right, ignore = () => false) {
 async function readiness(target) {
   const { rows: [state] } = await target.query(
     `SELECT to_regclass('auth.users') IS NULL AS detached,
-            to_regprocedure('public.ensure_profile(uuid,text,text)') IS NOT NULL AS lifecycle,
+            to_regprocedure('public.ensure_profile(uuid,text,text)') IS NOT NULL
+              AND to_regclass('private.deleted_accounts') IS NOT NULL AS lifecycle,
             to_regnamespace('supabase_migrations') IS NULL AND to_regclass('storage.objects') IS NULL AS not_supabase`);
   return state;
 }
@@ -255,9 +274,103 @@ async function copyTable(source, target, plan) {
 
 async function sequences(db) {
   const { rows } = await db.query(
-    `SELECT schemaname || '.' || sequencename AS name, last_value::text AS last_value
-     FROM pg_sequences WHERE schemaname = ANY ($1) ORDER BY 1`, [APP_SCHEMAS]);
+    `SELECT n.nspname || '.' || c.relname AS name, s.seqincrement::text AS increment,
+            (SELECT tn.nspname || '.' || t.relname FROM pg_depend d JOIN pg_class t ON t.oid = d.refobjid
+               JOIN pg_namespace tn ON tn.oid = t.relnamespace
+             WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.refclassid = 'pg_class'::regclass
+               AND d.deptype IN ('a', 'i') LIMIT 1) AS owner_table,
+            (SELECT a.attname::text FROM pg_depend d JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+             WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.refclassid = 'pg_class'::regclass
+               AND d.deptype IN ('a', 'i') LIMIT 1) AS owner_column
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_sequence s ON s.seqrelid = c.oid
+     WHERE c.relkind = 'S' AND n.nspname = ANY ($1) ORDER BY 1`, [APP_SCHEMAS]);
   return rows;
+}
+
+async function sequenceState(db, name) {
+  const { rows: [row] } = await db.query(`SELECT last_value::text AS last_value, is_called FROM ${qualified(name)}`);
+  return { last: BigInt(row.last_value), called: row.is_called };
+}
+
+async function restartSequences(source, target, list) {
+  const restarted = [];
+  for (const seq of list) {
+    const state = await sequenceState(source, seq.name);
+    const increment = BigInt(seq.increment);
+    let next = state.called ? state.last + increment : state.last;
+    let ceiling = null;
+    if (seq.owner_table) {
+      const { rows: [row] } = await target.query(
+        `SELECT max(${qualified(seq.owner_column)})::text AS top FROM ONLY ${qualified(seq.owner_table)}`);
+      ceiling = row.top === null ? null : BigInt(row.top);
+      if (ceiling !== null && increment > 0n && ceiling + 1n > next) next = ceiling + 1n;
+    }
+    await target.query(`ALTER SEQUENCE ${qualified(seq.name)} RESTART WITH ${next}`);
+    restarted.push({ ...seq, next, ceiling, increment });
+  }
+  return restarted;
+}
+
+async function sequenceMismatches(target, restarted) {
+  const mismatches = [];
+  for (const seq of restarted) {
+    const state = await sequenceState(target, seq.name);
+    if (state.last !== seq.next || state.called) mismatches.push(`sequence ${seq.name}: expected next ${seq.next}, found ${state.last}${state.called ? ' (called)' : ''}`);
+    if (seq.ceiling !== null && seq.increment > 0n && seq.next <= seq.ceiling) {
+      mismatches.push(`sequence ${seq.name}: next ${seq.next} collides with ${seq.owner_table}.${seq.owner_column} = ${seq.ceiling}`);
+    }
+  }
+  return mismatches;
+}
+
+async function externalReferences(target, list) {
+  const { rows } = await target.query(
+    `SELECT DISTINCT cn.nspname || '.' || ct.relname AS child, pn.nspname || '.' || pt.relname AS parent
+     FROM pg_constraint c
+     JOIN pg_class ct ON ct.oid = c.conrelid JOIN pg_namespace cn ON cn.oid = ct.relnamespace
+     JOIN pg_class pt ON pt.oid = c.confrelid JOIN pg_namespace pn ON pn.oid = pt.relnamespace
+     WHERE c.contype = 'f' AND pn.nspname || '.' || pt.relname = ANY ($1) AND NOT (cn.nspname || '.' || ct.relname = ANY ($1))
+     ORDER BY 1, 2`, [list]);
+  return rows.map((row) => `${row.child} -> ${row.parent}`);
+}
+
+async function softDeletedUsers(source) {
+  const exists = (await source.query("SELECT to_regclass('auth.users') IS NOT NULL AS ok")).rows[0].ok;
+  if (!exists) return [];
+  const { rows } = await source.query(
+    `SELECT u.id::text AS id, (to_jsonb(u)->>'deleted_at') AS deleted_at
+     FROM auth.users u JOIN public.profiles p ON p.id = u.id
+     WHERE (to_jsonb(u)->>'deleted_at') IS NOT NULL ORDER BY u.id::text`);
+  return rows;
+}
+
+async function markSoftDeleted(target, list) {
+  if (!list.length) return;
+  const payload = JSON.stringify(list);
+  await target.query(
+    `UPDATE public.profiles p SET deleted_at = d.deleted_at
+     FROM jsonb_to_recordset($1::jsonb) d(id uuid, deleted_at timestamptz) WHERE p.id = d.id`, [payload]);
+  await target.query(
+    `INSERT INTO private.deleted_accounts (user_id, deleted_at)
+     SELECT d.id, d.deleted_at FROM jsonb_to_recordset($1::jsonb) d(id uuid, deleted_at timestamptz)
+     ON CONFLICT (user_id) DO NOTHING`, [payload]);
+}
+
+async function softDeleteMismatches(target, list) {
+  const { rows: [state] } = await target.query(
+    `SELECT coalesce((SELECT array_agg(p.id::text ORDER BY p.id::text) FROM public.profiles p WHERE p.deleted_at IS NOT NULL), '{}') AS profiles,
+            coalesce((SELECT array_agg(d.user_id::text ORDER BY d.user_id::text) FROM private.deleted_accounts d), '{}') AS tombstones,
+            (SELECT count(*)::int FROM public.profiles p JOIN jsonb_to_recordset($1::jsonb) d(id uuid, deleted_at timestamptz)
+               ON d.id = p.id AND d.deleted_at = p.deleted_at) AS matching`, [JSON.stringify(list)]);
+  const expected = list.map((row) => row.id).sort();
+  const mismatches = [];
+  if (JSON.stringify(state.profiles) !== JSON.stringify(expected) || state.matching !== list.length) {
+    mismatches.push(`profiles.deleted_at: expected ${expected.length} soft-deleted accounts, found ${state.profiles.length} (${state.matching} matching)`);
+  }
+  if (JSON.stringify(state.tombstones) !== JSON.stringify(expected)) {
+    mismatches.push(`private.deleted_accounts: expected ${expected.length} accounts, found ${state.tombstones.length}`);
+  }
+  return mismatches;
 }
 
 async function orphans(db, list) {
@@ -328,47 +441,72 @@ function identitiesFile(list, path) {
     ].join(', ')});`).join('\n') + '\n';
 }
 
+function writePrivate(path, text) {
+  const fd = openSync(path, 'w', 0o600);
+  try {
+    fchmodSync(fd, 0o600);
+    writeSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function publishIdentities(exported, opts) {
+  if (!exported) return;
+  if (opts.identitiesOut) writePrivate(opts.identitiesOut, identitiesFile(exported.list, opts.identitiesOut));
+  if (opts.showEmails) for (const i of exported.list) console.log(`${i.user_id}\t${i.email_norm}`);
+}
+
 async function run(opts) {
   const started = Date.now();
   refuseEndpoints(opts);
-  const source = await connect(opts.source, true);
-  const target = await connect(opts.target, !opts.execute);
   const report = { mode: opts.execute ? 'execute' : 'dry-run' };
+  const source = await openSource(opts.source);
+  let target = null;
   try {
+    target = await openTarget(opts.target, opts.execute);
     refuseTarget(await readiness(target));
     const sourceTables = await tables(source);
     const plan = await schemaPlan(source, target, sourceTables, opts);
     const copyList = plan.copies.map((entry) => entry.table);
+    const truncateList = [...copyList, ...TARGET_MANAGED_TABLES];
     report.skipped = sourceTables.filter((table) => opts.skip.has(table));
     report.schema = { problems: plan.problems, drift: plan.drift, extraTargetTables: plan.extraTargetTables };
     report.sourceRows = await counts(source, copyList);
-    const targetRows = await counts(target, copyList);
+    const targetRows = await counts(target, truncateList);
     report.nonEmptyTarget = Object.entries(targetRows).filter(([, n]) => n > 0).map(([table]) => table);
-    if (opts.identitiesOut || opts.showEmails) {
-      const { list, withoutEmail } = await identities(source, opts);
-      report.identities = { exported: list.length, overridden: list.filter((i) => i.overridden).length, withoutEmail };
-      if (opts.identitiesOut) writeFileSync(opts.identitiesOut, identitiesFile(list, opts.identitiesOut), { mode: 0o600 });
-      if (opts.showEmails) for (const i of list) console.log(`${i.user_id}\t${i.email_norm}`);
+    const softDeleted = copyList.includes('public.profiles') ? await softDeletedUsers(source) : [];
+    report.softDeleted = softDeleted.length;
+    const sourceSequences = (await sequences(source)).filter((seq) => !seq.owner_table || copyList.includes(seq.owner_table));
+    const targetSequences = new Set((await sequences(target)).map((seq) => seq.name));
+    const exported = opts.identitiesOut || opts.showEmails ? await identities(source, opts) : null;
+    if (exported) {
+      report.identities = { exported: exported.list.length, overridden: exported.list.filter((i) => i.overridden).length, withoutEmail: exported.withoutEmail };
     }
-    if (plan.problems.length) throw new Refusal(`Schema mismatch:\n  ${plan.problems.join('\n  ')}`);
+    const missingSequences = sourceSequences.filter((seq) => !targetSequences.has(seq.name)).map((seq) => `${seq.name}: missing in target`);
+    if (plan.problems.length || missingSequences.length) throw new Refusal(`Schema mismatch:\n  ${[...plan.problems, ...missingSequences].join('\n  ')}`);
     if (Object.keys(plan.drift).length && !opts.allowDrift) {
       throw new Refusal(`Schema drift (pass --allow-schema-drift to accept):\n${JSON.stringify(plan.drift, null, 2)}`);
     }
-    if (!opts.execute) return report;
+    if (opts.truncate) {
+      const outside = await externalReferences(target, truncateList);
+      if (outside.length) {
+        throw new Refusal(`Tables outside the copy reference tables --truncate-target would empty (copy them too or empty them first):\n  ${outside.join('\n  ')}`);
+      }
+    }
+    if (!opts.execute) {
+      publishIdentities(exported, opts);
+      return report;
+    }
     if (report.nonEmptyTarget.length && !opts.truncate) {
       throw new Refusal(`Target tables already hold rows (pass --truncate-target on a Neon rehearsal): ${report.nonEmptyTarget.join(', ')}`);
     }
     await target.query('SET LOCAL session_replication_role = replica');
-    if (opts.truncate && copyList.length) await target.query(`TRUNCATE ${copyList.map(qualified).join(', ')} CASCADE`);
+    if (opts.truncate) await target.query(`TRUNCATE ${truncateList.map(qualified).join(', ')}`);
     report.copied = {};
     for (const entry of plan.copies) report.copied[entry.table] = await copyTable(source, target, entry);
-    const sourceSequences = await sequences(source);
-    const targetSequences = new Set((await sequences(target)).map((s) => s.name));
-    for (const seq of sourceSequences) {
-      if (!targetSequences.has(seq.name)) throw new Refusal(`Sequence ${seq.name} is missing in target`);
-      if (seq.last_value === null) await target.query(`ALTER SEQUENCE ${qualified(seq.name)} RESTART`);
-      else await target.query('SELECT setval($1::regclass, $2::bigint, true)', [qualified(seq.name), seq.last_value]);
-    }
+    await markSoftDeleted(target, softDeleted);
+    const restarted = await restartSequences(source, target, sourceSequences);
     await target.query('SET LOCAL session_replication_role = origin');
     const mismatches = [];
     report.checksums = {};
@@ -377,11 +515,8 @@ async function run(opts) {
       report.checksums[entry.table] = { rows: from.rows, sum: from.sum };
       if (from.rows !== to.rows || from.sum !== to.sum) mismatches.push(`${entry.table}: ${from.rows}/${from.sum} -> ${to.rows}/${to.sum}`);
     }
-    const afterSequences = new Map((await sequences(target)).map((s) => [s.name, s.last_value]));
-    for (const seq of sourceSequences) {
-      if (afterSequences.get(seq.name) !== seq.last_value) mismatches.push(`sequence ${seq.name}: ${seq.last_value} -> ${afterSequences.get(seq.name)}`);
-    }
-    report.sequences = sourceSequences.length;
+    mismatches.push(...await sequenceMismatches(target, restarted), ...await softDeleteMismatches(target, softDeleted));
+    report.sequences = restarted.length;
     const broken = await orphans(target, copyList);
     if (mismatches.length || broken.length) {
       await target.query('ROLLBACK');
@@ -391,16 +526,16 @@ async function run(opts) {
     }
     await target.query('COMMIT');
     report.committed = true;
+    publishIdentities(exported, opts);
     return report;
   } finally {
     report.elapsedMs = Date.now() - started;
     if (opts.report) writeFileSync(opts.report, `${JSON.stringify(report, null, 2)}\n`);
     await source.query('ROLLBACK').catch(() => undefined);
-    await target.query('ROLLBACK').catch(() => undefined);
-    await Promise.all([source.end(), target.end()]);
+    await target?.query('ROLLBACK').catch(() => undefined);
+    await Promise.all([source.end(), target?.end()]);
   }
 }
-
 try {
   const opts = options();
   const report = await run(opts);

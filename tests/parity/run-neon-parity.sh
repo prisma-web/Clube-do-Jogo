@@ -65,7 +65,7 @@ db neon_plain < "$ROOT/infra/neon-app/001_neon_auth_compat.sql" > /dev/null
 db neon_plain < "$ROOT/infra/neon-app/001_neon_auth_compat.sql" > /dev/null
 
 cd "$ROOT"
-[[ $# -gt 0 ]] || set -- tests/parity/neon-data-api.test.ts tests/parity/supabase-to-neon.test.ts
+[[ $# -gt 0 ]] || set -- tests/parity/neon-data-api.test.ts tests/parity/neon-lifecycle.test.ts tests/parity/supabase-to-neon.test.ts
 NEON_PARITY_SOURCE_URL="$(db_url postgres)" \
 NEON_PARITY_APP_URL="$(db_url neon_app)" \
 NEON_PARITY_COPY_URL="$(db_url neon_copy)" \

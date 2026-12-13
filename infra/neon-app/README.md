@@ -10,7 +10,11 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
 Cada arquivo é idempotente e pode ser reaplicado. Rode cada um numa conexão nova de `psql`, porque o
 `001` muda o `search_path` do banco.
 
-1. Ligue a Data API no projeto (instala `pg_session_jwt`) e registre a JWKS do `apps/cf-api`.
+1. Ligue a Data API no projeto (instala `pg_session_jwt`) e registre a JWKS do `apps/cf-api`. A Data API
+   hospedada do Neon valida o JWT ES256 externo contra essa JWKS no proxy, antes do Postgres, e entrega as claims
+   verificadas ao `pg_session_jwt` por dentro: o proxy abre a conexão com a sua própria `pg_session_jwt.jwk`
+   (GUC de contexto `backend`, que a sessão não altera) e chama `auth.jwt_session_init` com um token que ele
+   mesmo assina. Por isso a chave EC do `cf-api` não aparece em `pg_session_jwt.jwk`.
 2. `001_neon_auth_compat.sql`: papéis `anon`, `authenticated`, `service_role` (e concessão a
    `authenticator`, `pgrst_authenticator`, `anonymous` e ao dono quando existem), schema `extensions`
    com `uuid-ossp` e `pgcrypto`, privilégios padrão iguais aos do Supabase, publicação
@@ -22,28 +26,37 @@ Cada arquivo é idempotente e pode ser reaplicado. Rode cada um numa conexão no
    cópia apaga essas linhas.
 4. `002_detach_auth_users_fks.sql`: reancora em `public.profiles(id)` toda FK que apontava para
    `auth.users` (mesmas ações `ON DELETE`/`ON UPDATE`), reescreve `apply_log`, `log_from_status` e
-   `trending_signals` para ler `public.profiles`, troca `session_assured()` e `list_own_sessions()`,
+   `trending_signals` para ler `public.profiles`, cria `profiles.deleted_at` e `private.deleted_accounts`,
+   troca `session_assured()` e `list_own_sessions()`,
    falha se sobrar função, view ou policy lendo `auth.users`, `auth.sessions` ou `auth.mfa_factors`
    e por fim remove essas três tabelas.
-5. `003_neon_profile_lifecycle.sql`: `profiles.deleted_at`, `ensure_profile` e
-   `delete_user_account_data`.
+5. `003_neon_profile_lifecycle.sql`: `ensure_profile`, `delete_user_account_data` e o filtro de contas
+   excluídas em `public_profile`, `can_view_profile`, `follow_user` e `trending_signals`. O filtro é um ajuste
+   textual na definição atual de cada função: reaplique o `003` depois de qualquer migração que recrie uma
+   delas. Se a definição mudar a ponto de o trecho esperado não aparecer uma vez só, o `003` falha em vez de
+   seguir sem o filtro.
 
 Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 
 ## Decisões
 
 - **`auth.jwt()` e `auth.uid()`**: se o `pg_session_jwt` já traz essas funções (versões recentes),
-  ficam as dele. Se não traz, o `001` cria versões que leem `auth.session()`, nunca o GUC
-  `request.jwt.claims`, que qualquer sessão pode alterar. Sem a extensão (teste local, PostgREST
-  puro) o `001` lê `request.jwt.claims`. A escolha acontece na aplicação do arquivo: reaplique o
-  `001` depois de ligar a Data API.
+  ficam as dele. Se não traz, o `001` cria versões que leem `auth.session()`. Com a extensão instalada
+  (`pg_extension`), nada do `001` lê o GUC `request.jwt.claims`, que qualquer sessão pode alterar: sem
+  `pg_session_jwt.jwk` configurada, `auth.jwt()` devolve `{}`, `auth.role()` devolve `anon` e
+  `session_assured()` devolve `false`, mesmo que o `auth.session()` da extensão caia no GUC. Só sem a extensão
+  (teste local, PostgREST puro) o `001` lê `request.jwt.claims`. A escolha acontece na aplicação do arquivo:
+  reaplique o `001` depois de ligar a Data API.
 - **`auth.role()`**: `service_role` quando o papel da requisição é `service_role`, ou quando quem
   chama não é `anon`/`authenticated` e o JWT diz `service_role`. Um `authenticated` com claim
   `service_role` continua `authenticated`. Fora disso, `authenticated` quando há `auth.uid()`, senão
   `anon`.
-- **`session_assured()`**: com login só Google não há TOTP próprio nem `auth.sessions`. Basta um
-  `sub` UUID válido e um `sid` (ou `session_id`) no JWT verificado. A revogação mora no D1 `ops`:
-  o access token dura 15 minutos.
+- **`session_assured()`**: com login só Google não há TOTP próprio nem `auth.sessions`. Exige um
+  `sub` UUID válido e um `sid` (ou `session_id`) no JWT verificado, a JWK configurada quando o
+  `pg_session_jwt` está instalado, e que a conta não esteja em `private.deleted_accounts` nem tenha
+  `profiles.deleted_at`. A revogação mora no D1 `ops` e o access token dura 15 minutos, mas um token emitido
+  antes da exclusão perde o acesso no mesmo instante: a policy restritiva `session_assurance` de cada tabela
+  e as RPCs param de aceitá-lo.
 - **`list_own_sessions()`**: devolve só a sessão atual, montada do JWT (`sid`, `iat`), até o app
   listar sessões pelo `apps/cf-api`.
 - **FKs**: reancorar em `profiles` mantém a integridade e o efeito cascata que a exclusão de
@@ -51,15 +64,22 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 - **`ensure_profile(p_user_id, p_display_name, p_avatar_url)`**: chamada pelo `service_role` no
   primeiro login Google, ou pela própria pessoa com sessão válida. Cria o perfil como o antigo
   gatilho `handle_new_user` (nome padrão `Membro`, avatar validado, e-mail do JWT quando é a própria
-  pessoa) e nunca altera um perfil existente. Recusa um perfil anonimizado.
-- **`delete_user_account_data(p_user_id)`**: só `service_role` ou o dono do banco. Recusa quem ainda
-  é dono ativo de clube com outros membros ativos. Referências `NO ACTION` viram `NULL` quando a
+  pessoa) e nunca altera um perfil existente. Recusa (`Account deleted`) um id de `private.deleted_accounts`
+  ou um perfil anonimizado, para qualquer chamador. Um primeiro login Google traz um id novo e passa.
+- **`delete_user_account_data(p_user_id)`**: só `service_role` ou o dono do banco. Primeiro trava, em
+  ordem de id, os clubes em que a pessoa é dona ativa (o mesmo `clubs FOR UPDATE` de `redeem_club_invite` e
+  `accept_club_invite`), e só então confere os membros: recusa quem ainda é dono ativo de clube com outros
+  membros ativos. Um resgate de convite em andamento termina antes e faz a exclusão recusar; um resgate que
+  chega depois encontra o clube arquivado, porque a exclusão arquiva os clubes que ficariam sem dono. Grava o id
+  em `private.deleted_accounts` (em todo resultado, inclusive `absent`) e esvazia `private.explore_cache`. Referências `NO ACTION` viram `NULL` quando a
   coluna aceita, senão a linha sai (convites enviados, denúncias feitas, pedido de exclusão). Sem
   histórico de auditoria `RESTRICT` (`role_events.changed_by`, `club_cycle_events.performed_by`),
   apaga o perfil e o cascata leva o resto. Com histórico, apaga todos os dados da pessoa, mantém o
   perfil como `Conta excluída` com `deleted_at` e confere que nada mais aponta para ela.
+- **Contas excluídas na leitura**: `public_profile` devolve `NULL`, `can_view_profile` devolve `false` e
+  `follow_user` recusa um perfil com `deleted_at`.
 - **`trending_signals`**: elegíveis são perfis com `created_at` anterior ao corte, sem
-  `deleted_at` e sem perfil trancado. Perfis anteriores a `migration_monthly_club.sql` têm
+  `deleted_at`, fora de `private.deleted_accounts` e sem perfil trancado. Perfis anteriores a `migration_monthly_club.sql` têm
   `created_at` igual à data daquela migração, não à do cadastro, o que só os torna mais novos.
 
 ## Funções com prefixo `is_`
@@ -84,25 +104,34 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
   --identities-out ops-identities.sql --email-map email-map.json --report report.json
 ```
 
-- Lê a origem numa transação `REPEATABLE READ READ ONLY` e escreve o destino numa transação só, com
+- Antes de abrir o destino, exige que o papel da origem seja superusuário ou tenha `BYPASSRLS` (o `postgres`
+  do Supabase tem) e lê a origem numa transação `REPEATABLE READ READ ONLY` com `row_security = off`: um
+  papel sujeito a RLS falharia em vez de copiar só as linhas que enxerga. Escreve o destino numa transação só, com
   `session_replication_role = replica` (gatilhos e FKs desligados durante a carga; tabelas derivadas
   como `private.club_vote_tallies` vêm prontas da origem).
 - Copia todas as tabelas de `public` e `private`, menos `request_limits`,
   `anonymous_request_limits` e `private.explore_cache`. `--skip-push` deixa para trás também a fila
   e as inscrições de push do Postgres; `--skip schema.tabela` deixa qualquer outra.
+- Contas com `auth.users.deleted_at` na origem chegam com `profiles.deleted_at` igual e em
+  `private.deleted_accounts`, conferidos pelo id antes do `COMMIT`.
+- `--truncate-target` esvazia as tabelas copiadas e `private.deleted_accounts`, sem `CASCADE`. Recusa antes de
+  gravar quando uma tabela fora dessa lista (outro schema, ou uma tabela de `--skip`) tem FK para alguma delas.
 - Recusa: destino igual à origem, destino com cara de Supabase (host `*.supabase.co`, schema
   `supabase_migrations` ou `storage.objects`), destino sem o `002`/`003` aplicados, schema com
   colunas diferentes, diferença de funções, policies, gatilhos ou grants (aceite com
   `--allow-schema-drift`) e destino com linhas sem `--truncate-target`. Um Neon recém-provisionado
   já tem as linhas de referência das migrações, então o ensaio usa `--truncate-target`.
+- Reinicia cada sequência copiada com `ALTER SEQUENCE ... RESTART WITH`, dentro da transação: o próximo valor é o
+  da origem ou o maior id copiado mais um, o que for maior. Sequências de tabelas puladas ficam como estão.
 - Antes do `COMMIT` confere contagem e checksum (`md5` de cada linha em `jsonb`) de todas as tabelas
-  copiadas, o valor de cada sequência e linhas órfãs em toda FK. Qualquer diferença desfaz a
+  copiadas, o próximo valor de cada sequência e linhas órfãs em toda FK. Qualquer diferença desfaz a
   transação e sai com código 1. Recusas saem com código 2.
 - `--identities-out` gera o seed do D1 `ops` (`INSERT OR IGNORE INTO auth_identities`, `.sql`, ou
   `.json`) com `legacy_link_allowed = 1` e o e-mail normalizado como em `apps/cf-api`
   (`trim().toLowerCase()`). Ficam de fora contas apagadas, anônimas e sem e-mail (estas listadas por
   id no relatório). `--email-map` aceita um JSON `{ "<user_id ou e-mail atual>": "<e-mail Google>" }`.
-  E-mails só aparecem na saída com `--show-emails`; o arquivo é gravado com modo `600`.
+  E-mails só aparecem na saída com `--show-emails`. O arquivo só é gravado depois de todas as recusas (no
+  `--execute`, depois do `COMMIT`) e fica com modo `600`, mesmo que já existisse com outro modo.
 
 ## Testes
 
@@ -110,4 +139,6 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
 dois bancos Neon (`pg_session_jwt` simulado em `tests/parity/pg_session_jwt/`, com o contrato de
 `auth.session()`, `auth.user_id()`, `auth.uid()` e `auth.jwt()` em modo JWK), aplica `001..003` (e
 de novo, para provar a idempotência) e roda `tests/parity/*.test.ts` com tokens emitidos pelo próprio
-`apps/cf-api/src/auth/tokens.ts`.
+`apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim;
+`neon-lifecycle.test.ts` confirma cada passo em conexões separadas (sessão anterior à exclusão, corrida entre
+exclusão do dono e resgate de convite) e roda depois dele.

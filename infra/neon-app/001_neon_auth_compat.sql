@@ -76,24 +76,27 @@ END $$;
 
 DO $$
 DECLARE
-  verified boolean := to_regprocedure('auth.session()') IS NOT NULL;
+  extension boolean := EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_session_jwt');
+  keyed text := CASE WHEN extension
+                     THEN $sql$coalesce(current_setting('pg_session_jwt.jwk', true), '') <> ''$sql$ ELSE 'true' END;
   claims_body text;
   uid_body text;
-  role_body text := $body$
+  role_body text;
+BEGIN
+  role_body := format($body$
     SELECT CASE
       WHEN r.caller = 'service_role' THEN 'service_role'
       WHEN r.caller NOT IN ('anon', 'anonymous', 'authenticated') AND auth.jwt()->>'role' = 'service_role' THEN 'service_role'
-      WHEN auth.uid() IS NOT NULL THEN 'authenticated'
+      WHEN auth.uid() IS NOT NULL AND %s THEN 'authenticated'
       ELSE 'anon'
     END
     FROM (SELECT coalesce(nullif(current_setting('role', true), 'none'), session_user::text) AS caller) r
-  $body$;
-BEGIN
-  IF verified THEN
-    claims_body := $body$
-      SELECT CASE WHEN jsonb_typeof(s.claims) = 'object' THEN s.claims ELSE '{}'::jsonb END
+  $body$, keyed);
+  IF extension THEN
+    claims_body := format($body$
+      SELECT CASE WHEN %s AND jsonb_typeof(s.claims) = 'object' THEN s.claims ELSE '{}'::jsonb END
       FROM (SELECT auth.session() AS claims) s
-    $body$;
+    $body$, keyed);
     uid_body := $body$
       SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
       FROM (SELECT auth.jwt()->>'sub' AS sub) s

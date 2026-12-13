@@ -49,7 +49,10 @@ export function session(db: pg.Client, keys: Issuer) {
   }
 
   async function asUser(person: Person) {
-    const jwt = await token(person);
+    await asJwt(await token(person));
+  }
+
+  async function asJwt(jwt: string) {
     const verified = await verifyAccessToken(keys.env, jwt, Date.now());
     if (!verified) throw new Error('cf-api rejected its own token');
     await reset();
@@ -117,5 +120,5 @@ export function session(db: pg.Client, keys: Issuer) {
     });
   }
 
-  return { token, begin, reset, asUser, asAnon, asService, asOwner, attempt, call, failure, rows, asRootDo, resetLimits };
+  return { token, begin, reset, asUser, asJwt, asAnon, asService, asOwner, attempt, call, failure, rows, asRootDo, resetLimits };
 }

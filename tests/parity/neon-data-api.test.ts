@@ -108,6 +108,21 @@ test('the fallback build of 001 reads request.jwt.claims when pg_session_jwt is 
   }
 });
 
+test('with pg_session_jwt installed but no JWK, a forged request.jwt.claims never becomes a session', async () => {
+  const bare = new pg.Client({ connectionString: URLS.app });
+  await bare.connect();
+  try {
+    await bare.query('BEGIN');
+    await bare.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.A.id, sid: 's', role: 'authenticated' })]);
+    await bare.query('SET LOCAL ROLE authenticated');
+    const [state] = (await bare.query('SELECT auth.role() AS role, session_assured() AS assured, (SELECT count(*)::int FROM profiles) AS seen')).rows;
+    assert.deepEqual(state, { role: 'anon', assured: false, seen: 0 });
+  } finally {
+    await bare.query('ROLLBACK');
+    await bare.end();
+  }
+});
+
 test('ensure_profile creates the profile once, for the service role or the signed-in person only', async () => {
   await asService();
   for (const key of ['A', 'B', 'C', 'D', 'F'] as const) {
@@ -123,7 +138,7 @@ test('ensure_profile creates the profile once, for the service role or the signe
   assert.deepEqual(await call('ensure_profile($1, $2)', [U.E.id, 'De novo']), { id: U.E.id, created: false });
 
   await asOwner();
-  const people = await rows('SELECT p.id, p.name, p.email, p.avatar_url, r.role FROM profiles p LEFT JOIN user_roles r ON r.user_id = p.id ORDER BY p.id');
+  const people = await rows('SELECT p.id, p.name, p.email, p.avatar_url, r.role FROM profiles p LEFT JOIN user_roles r ON r.user_id = p.id WHERE p.id = ANY ($1) ORDER BY p.id', [Object.values(U).map((u) => u.id)]);
   assert.deepEqual(people.map((p) => [p.name, p.email, p.avatar_url, p.role]), [
     ['Pessoa A', null, 'https://cdn.test/a.png', 'member'],
     ['Pessoa B', null, 'https://cdn.test/a.png', 'member'],

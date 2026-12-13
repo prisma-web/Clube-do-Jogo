@@ -754,8 +754,8 @@ Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo
       `source scripts/sql-steps.sh && apply_sql_steps . psql -X -q -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL"` (os
       seeds de ciclo que ele insere saem no `--truncate-target`), depois `002_detach_auth_users_fks.sql` e
       `003_neon_profile_lifecycle.sql`, cada arquivo numa conexão nova de `psql -v ON_ERROR_STOP=1`.
-- [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, usuário somente leitura)
-      e `TARGET_DATABASE_URL` (branch de ensaio). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
+- [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, papel `postgres` ou outro
+      com `BYPASSRLS`; o script recusa um papel sujeito a RLS) e `TARGET_DATABASE_URL` (branch de ensaio). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
 - [ ] Rode `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql
       --email-map email-map.json --report report.json`. Confira `committed: true` e `elapsedMs` abaixo de 60 000.
 - [ ] Carregue o seed no D1 de ensaio com `npx wrangler d1 execute OPS_DB --file ops-identities.sql` (em

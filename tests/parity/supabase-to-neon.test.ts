@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
@@ -94,6 +94,17 @@ const counts = async (db: pg.Client, tables: string[]) => {
 
 let club = '';
 
+const softDeleted = async (db: pg.Client) =>
+  (await db.query('SELECT id::text AS id FROM public.profiles WHERE deleted_at IS NOT NULL ORDER BY id::text')).rows.map((r) => r.id as string);
+
+const asRole = (url: string, user: string) => {
+  const parsed = new URL(url);
+  parsed.username = user;
+  return parsed.toString();
+};
+
+const GUARDED = ['public.profiles', 'public.games', 'public.votes', 'public.favorite_games', 'public.club_memberships'];
+
 before(async () => {
   await Promise.all([source.connect(), target.connect()]);
   await target.query('CREATE SEQUENCE IF NOT EXISTS private.parity_counter');
@@ -165,7 +176,11 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
     const [a, b] = await Promise.all([source.query(checksum), target.query(checksum)]);
     assert.equal(b.rows[0].sum, a.rows[0].sum, table);
   }
-  assert.equal((await target.query("SELECT last_value::int AS v FROM private.parity_counter")).rows[0].v, 41);
+  assert.equal(statSync(sql).mode & 0o777, 0o600);
+  assert.equal(result.softDeleted, 1);
+  assert.deepEqual(await softDeleted(target), [DELETED.id]);
+  assert.deepEqual((await target.query('SELECT user_id::text AS id FROM private.deleted_accounts')).rows.map((r) => r.id), [DELETED.id]);
+  assert.deepEqual((await target.query('SELECT last_value::int AS v, is_called FROM private.parity_counter')).rows[0], { v: 42, is_called: false });
   assert.equal((await target.query("SELECT nextval('private.parity_counter')::int AS v")).rows[0].v, 42);
   assert.equal((await target.query("SELECT to_regclass('auth.users') AS t")).rows[0].t, null);
 
@@ -229,6 +244,141 @@ test('a copy that does not match the source fails verification and rolls the tar
   } finally {
     await target.query('DROP TRIGGER parity_corrupt ON public.games');
     await target.query('DROP FUNCTION public.parity_corrupt()');
+  }
+});
+
+test('a source role subject to RLS is refused before the target is touched, and the snapshot refuses filtered reads', async () => {
+  await source.query(`CREATE ROLE parity_reader LOGIN NOBYPASSRLS;
+    GRANT USAGE ON SCHEMA public, private, auth, extensions TO parity_reader;
+    GRANT SELECT ON ALL TABLES IN SCHEMA public, private, auth TO parity_reader;
+    GRANT SELECT ON ALL SEQUENCES IN SCHEMA public, private TO parity_reader;
+    GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO parity_reader`);
+  const reader = new pg.Client({ connectionString: asRole(URLS.source, 'parity_reader') });
+  try {
+    const before = await counts(target, GUARDED);
+    assert.ok(before['public.profiles'] > 0);
+    const out = join(URLS.work, 'reader-identities.sql');
+    const run = migrate(['--execute', '--truncate-target', '--identities-out', out], { SOURCE_DATABASE_URL: asRole(URLS.source, 'parity_reader') });
+    assert.equal(run.status, 2, run.stderr);
+    assert.match(run.stderr, /parity_reader is subject to row-level security/);
+    assert.deepEqual(await counts(target, GUARDED), before);
+    assert.equal(existsSync(out), false);
+
+    await reader.connect();
+    await reader.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await reader.query('SET LOCAL row_security = off');
+    await assert.rejects(reader.query('SELECT count(*) FROM public.profiles'), /row-level security/);
+  } finally {
+    await reader.end().catch(() => undefined);
+    await source.query('DROP OWNED BY parity_reader; DROP ROLE parity_reader');
+  }
+});
+
+test('a soft-deleted Supabase account stays deleted on Neon and leaves identities and trending', async () => {
+  const duda = PEOPLE[3];
+  const trending = async () => (await target.query<{ v: Array<{ game_id: string }> }>('SELECT trending_signals(30, 7, 1, 0) AS v'))
+    .rows[0].v.map((x) => x.game_id);
+  assert.ok((await trending()).includes(GAMES[2]), 'the plain copy counts Duda in trending');
+  await source.query("UPDATE auth.users SET deleted_at = now() - interval '1 day' WHERE id = $1", [duda.id]);
+  try {
+    const sql = join(URLS.work, 'soft-identities.sql');
+    const report = join(URLS.work, 'soft-report.json');
+    const run = migrate(['--execute', '--truncate-target', '--identities-out', sql, '--report', report]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(JSON.parse(readFileSync(report, 'utf8')).softDeleted, 2);
+    const expected = [DELETED.id, duda.id].sort();
+    assert.deepEqual(await softDeleted(target), expected);
+    assert.deepEqual((await target.query('SELECT user_id::text AS id FROM private.deleted_accounts ORDER BY 1')).rows.map((r) => r.id), expected);
+    const epoch = 'SELECT extract(epoch FROM deleted_at)::text AS at FROM';
+    assert.equal((await target.query(`${epoch} public.profiles WHERE id = $1`, [duda.id])).rows[0].at,
+      (await source.query(`${epoch} auth.users WHERE id = $1`, [duda.id])).rows[0].at);
+    const identities = readFileSync(sql, 'utf8');
+    assert.ok(!identities.includes(duda.id) && !identities.includes('duda@gmail.com'));
+    assert.ok(identities.includes(PEOPLE[1].id));
+    const games = await trending();
+    assert.ok(games.includes(GAMES[1]));
+    assert.ok(!games.includes(GAMES[2]), 'activity of a soft-deleted account leaves trending');
+  } finally {
+    await source.query('UPDATE auth.users SET deleted_at = NULL WHERE id = $1', [duda.id]);
+  }
+});
+
+test('--truncate-target refuses when a table it would not copy references one it would empty', async () => {
+  await target.query('CREATE SCHEMA parity_external');
+  await target.query('CREATE TABLE parity_external.keep_me (person uuid REFERENCES public.profiles(id))');
+  await target.query('INSERT INTO parity_external.keep_me VALUES ($1)', [PEOPLE[0].id]);
+  try {
+    const before = await counts(target, [...GUARDED, 'parity_external.keep_me']);
+    const external = migrate(['--execute', '--truncate-target']);
+    assert.equal(external.status, 2, external.stderr);
+    assert.match(external.stderr, /parity_external\.keep_me -> public\.profiles/);
+    assert.deepEqual(await counts(target, [...GUARDED, 'parity_external.keep_me']), before);
+  } finally {
+    await target.query('DROP SCHEMA parity_external CASCADE');
+  }
+  const before = await counts(target, GUARDED);
+  assert.equal(before['public.favorite_games'], 3);
+  const skipped = migrate(['--execute', '--truncate-target', '--skip', 'public.favorite_games']);
+  assert.equal(skipped.status, 2, skipped.stderr);
+  assert.match(skipped.stderr, /public\.favorite_games -> public\.profiles/);
+  assert.deepEqual(await counts(target, GUARDED), before);
+});
+
+test('--identities-out is written only after every guard passes, always with mode 600', async () => {
+  const file = join(URLS.work, 'identities-existing.sql');
+  writeFileSync(file, 'sentinel\n');
+  chmodSync(file, 0o644);
+  const refused = migrate(['--execute', '--identities-out', file]);
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /already hold rows/);
+  assert.equal(readFileSync(file, 'utf8'), 'sentinel\n');
+  assert.equal(statSync(file).mode & 0o777, 0o644);
+  const run = migrate(['--execute', '--truncate-target', '--identities-out', file]);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.match(readFileSync(file, 'utf8'), /^INSERT OR IGNORE INTO auth_identities/);
+});
+
+test('sequences restart inside the copy transaction: a rollback keeps them and a commit clears every copied id', async () => {
+  const ddl = `CREATE TABLE private.parity_serial (id serial PRIMARY KEY, label text NOT NULL);
+    CREATE TABLE private.parity_identity (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, label text NOT NULL)`;
+  const drop = 'DROP TABLE IF EXISTS private.parity_serial, private.parity_identity';
+  const ids = async (table: string) => (await target.query(`SELECT id, label FROM ${table} ORDER BY id`)).rows.map((r) => [r.id, r.label]);
+  await Promise.all([source.query(ddl), target.query(ddl)]);
+  try {
+    for (const table of ['private.parity_serial', 'private.parity_identity']) {
+      await source.query(`INSERT INTO ${table} (label) VALUES ('a')`);
+      await target.query(`INSERT INTO ${table} (label) VALUES ('x'), ('y')`);
+    }
+    await target.query(`CREATE FUNCTION private.parity_mangle() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN NEW.label := NEW.label || '!'; RETURN NEW; END $$`);
+    for (const table of ['private.parity_serial', 'private.parity_identity']) {
+      await target.query(`CREATE TRIGGER parity_mangle BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION private.parity_mangle()`);
+      await target.query(`ALTER TABLE ${table} ENABLE ALWAYS TRIGGER parity_mangle`);
+    }
+    const failed = migrate(['--execute', '--truncate-target', '--allow-schema-drift']);
+    assert.equal(failed.status, 1, failed.stderr);
+    assert.match(failed.stderr, /Verification failed, target rolled back:[\s\S]*private\.parity_identity: [\s\S]*private\.parity_serial: /);
+    for (const table of ['private.parity_serial', 'private.parity_identity']) {
+      await target.query(`DROP TRIGGER parity_mangle ON ${table}`);
+      assert.deepEqual(await ids(table), [[1, 'x'], [2, 'y']], table);
+      assert.equal((await target.query(`INSERT INTO ${table} (label) VALUES ('z') RETURNING id`)).rows[0].id, 3, `${table} keeps its sequence`);
+    }
+    await target.query('DROP FUNCTION private.parity_mangle()');
+
+    await source.query('INSERT INTO private.parity_serial (id, label) VALUES (2, $1)', ['b']);
+    await source.query('INSERT INTO private.parity_identity (id, label) OVERRIDING SYSTEM VALUE VALUES (2, $1)', ['b']);
+    const report = join(URLS.work, 'sequence-report.json');
+    const run = migrate(['--execute', '--truncate-target', '--report', report]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(JSON.parse(readFileSync(report, 'utf8')).sequences, 3);
+    for (const table of ['private.parity_serial', 'private.parity_identity']) {
+      assert.deepEqual(await ids(table), [[1, 'a'], [2, 'b']], table);
+      assert.equal((await target.query(`INSERT INTO ${table} (label) VALUES ('c') RETURNING id`)).rows[0].id, 3, `${table} continues after the copied ids`);
+    }
+  } finally {
+    await target.query('DROP FUNCTION IF EXISTS private.parity_mangle() CASCADE');
+    await Promise.all([source.query(drop), target.query(drop)]);
   }
 });
 

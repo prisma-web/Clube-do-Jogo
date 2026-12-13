@@ -1,5 +1,3 @@
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
-
 CREATE OR REPLACE FUNCTION private.api_caller()
  RETURNS text
  LANGUAGE sql
@@ -25,6 +23,9 @@ BEGIN
  IF caller IN ('anon', 'anonymous') THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
  IF caller = 'authenticated' AND (auth.uid() IS DISTINCT FROM p_user_id OR NOT session_assured()) THEN
   RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+ END IF;
+ IF EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = p_user_id) THEN
+  RAISE EXCEPTION 'Account deleted' USING ERRCODE = '42501';
  END IF;
  SELECT * INTO existing FROM profiles WHERE id = p_user_id;
  IF FOUND THEN
@@ -63,6 +64,11 @@ BEGIN
  IF caller IN ('anon', 'anonymous', 'authenticated') THEN
   RAISE EXCEPTION 'Service role required' USING ERRCODE = '42501';
  END IF;
+ PERFORM c.id FROM clubs c JOIN club_memberships m ON m.club_id = c.id
+ WHERE m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active'
+ ORDER BY c.id FOR UPDATE OF c;
+ INSERT INTO private.deleted_accounts (user_id) VALUES (p_user_id) ON CONFLICT (user_id) DO NOTHING;
+ IF to_regclass('private.explore_cache') IS NOT NULL THEN DELETE FROM private.explore_cache; END IF;
  PERFORM 1 FROM profiles WHERE id = p_user_id FOR UPDATE;
  IF NOT FOUND THEN RETURN jsonb_build_object('user_id', p_user_id, 'outcome', 'absent'); END IF;
 
@@ -74,6 +80,9 @@ BEGIN
  IF owned IS NOT NULL THEN
   RAISE EXCEPTION 'Transfer club ownership before deleting the account: %', owned USING ERRCODE = 'P0001';
  END IF;
+ UPDATE clubs c SET archived_at = now()
+ FROM club_memberships m
+ WHERE m.club_id = c.id AND m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active' AND c.archived_at IS NULL;
 
  FOR fk IN
   SELECT c.conrelid::regclass AS owner, a.attname AS col, a.attnotnull AS required, c.confdeltype AS action
@@ -138,3 +147,26 @@ END $function$;
 
 REVOKE ALL ON FUNCTION public.delete_user_account_data(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.delete_user_account_data(uuid) TO service_role;
+
+DO $$
+DECLARE
+  patch record;
+  body text;
+BEGIN
+  FOR patch IN
+    SELECT * FROM (VALUES
+      ('public.public_profile(uuid)', 'WHERE p.id = target_user;', 'WHERE p.id = target_user AND p.deleted_at IS NULL;'),
+      ('public.can_view_profile(uuid)', 'FROM profiles p WHERE p.id = target_user)', 'FROM profiles p WHERE p.id = target_user AND p.deleted_at IS NULL)'),
+      ('public.follow_user(uuid)', 'FROM profiles p WHERE p.id = target_user)', 'FROM profiles p WHERE p.id = target_user AND p.deleted_at IS NULL)'),
+      ('public.trending_signals(integer,numeric,integer,integer,integer)', $old$AND (to_jsonb(u)->>'deleted_at') IS NULL$old$,
+       $new$AND (to_jsonb(u)->>'deleted_at') IS NULL AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = u.id)$new$)
+    ) v(fn, old, new)
+  LOOP
+    body := pg_get_functiondef(patch.fn::regprocedure);
+    CONTINUE WHEN position(patch.new IN body) > 0;
+    IF cardinality(string_to_array(body, patch.old)) <> 2 THEN
+      RAISE EXCEPTION 'Cannot hide deleted accounts in %: expected one "%"', patch.fn, patch.old;
+    END IF;
+    EXECUTE replace(body, patch.old, patch.new);
+  END LOOP;
+END $$;

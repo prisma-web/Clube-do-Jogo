@@ -42,6 +42,15 @@ BEGIN
   END LOOP;
 END $$;
 
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS private.deleted_accounts (
+  user_id uuid PRIMARY KEY,
+  deleted_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE private.deleted_accounts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.deleted_accounts FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.session_assured()
  RETURNS boolean
  LANGUAGE sql
@@ -49,7 +58,11 @@ CREATE OR REPLACE FUNCTION public.session_assured()
  SET search_path TO 'public'
 AS $function$
  SELECT auth.uid() IS NOT NULL
-  AND coalesce(nullif(auth.jwt()->>'sid', ''), nullif(auth.jwt()->>'session_id', '')) IS NOT NULL;
+  AND coalesce(nullif(auth.jwt()->>'sid', ''), nullif(auth.jwt()->>'session_id', '')) IS NOT NULL
+  AND (NOT EXISTS (SELECT 1 FROM pg_extension e WHERE e.extname = 'pg_session_jwt')
+       OR coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '')
+  AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = auth.uid())
+  AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.deleted_at IS NOT NULL);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.list_own_sessions()
