@@ -28,6 +28,7 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
+import { useWebNoteImageUrls } from "@/lib/note-images";
 import { replaceUrlParams, useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
 import { distanceToPageEnd, isRestoringScroll, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
 import type { Game, LocalNote } from "@/lib/types";
@@ -90,11 +91,13 @@ function Timeline({
   pendingIds,
   editingId,
   highlightedId,
+  imageUrls,
   onOpenImage,
   onEdit,
   onDelete,
 }: {
   segments: TimelineSegment<LocalNote>[];
+  imageUrls: ReadonlyMap<string, string>;
   pendingIds?: Set<string>;
   editingId?: string | null;
   highlightedId?: string | null;
@@ -118,6 +121,7 @@ function Timeline({
                 pending={pendingIds?.has(note.id)}
                 editing={editingId === note.id}
                 highlighted={highlightedId === note.id}
+                imageUrls={imageUrls}
                 onOpenImage={onOpenImage}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -173,7 +177,8 @@ function Journal({ gameId }: { gameId: string }) {
     [hidden, notes],
   );
   const segments = useMemo(() => buildTimeline(visibleNotes || [], periods, registros), [periods, registros, visibleNotes]);
-  const gallerySet = useMemo(() => noteImages(visibleNotes || []), [visibleNotes]);
+  const imageUrls = useWebNoteImageUrls(visibleNotes || []);
+  const gallerySet = useMemo(() => noteImages(visibleNotes || [], imageUrls), [imageUrls, visibleNotes]);
   const { images } = gallerySet;
   const captions = useMemo(
     () =>
@@ -219,7 +224,7 @@ function Journal({ gameId }: { gameId: string }) {
     async (draft: NoteDraft, editingNote: LocalNote | null) => {
       const now = new Date().toISOString();
       const note: LocalNote = editingNote
-        ? { ...editingNote, body: draft.body, imageDataUrl: draft.imageDataUrl, updatedAt: now }
+        ? { ...editingNote, body: draft.body, imageDataUrl: draft.imageDataUrl, imageKey: draft.imageKey, updatedAt: now }
         : {
             id: crypto.randomUUID(),
             userId,
@@ -364,6 +369,7 @@ function Journal({ gameId }: { gameId: string }) {
               pendingIds={sync.unsentIds}
               editingId={editing?.id}
               highlightedId={highlightedId}
+              imageUrls={imageUrls}
               onOpenImage={openImage}
               onEdit={setEditing}
               onDelete={deleteWithUndo}

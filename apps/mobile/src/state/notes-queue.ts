@@ -58,6 +58,7 @@ export function withoutImage(entry: PendingLocalNote): PendingLocalNote | null {
   if (!entry.note.body.trim()) return null;
   const { rejectedReason: _rejected, ...rest } = entry;
   const { imageDataUrl: _image, ...note } = entry.note;
+  delete note.imageKey;
   return { ...rest, note, generation: entry.generation + 1, lastError: undefined };
 }
 
@@ -92,7 +93,8 @@ function isLocalNoteLike(value: unknown): value is LocalNote {
   const note = value as Partial<LocalNote>;
   return typeof note.id === 'string' && typeof note.userId === 'string' && typeof note.gameId === 'string'
     && typeof note.body === 'string' && typeof note.createdAt === 'string' && typeof note.updatedAt === 'string'
-    && (note.imageDataUrl === undefined || typeof note.imageDataUrl === 'string');
+    && (note.imageDataUrl === undefined || typeof note.imageDataUrl === 'string')
+    && (note.imageKey === undefined || typeof note.imageKey === 'string');
 }
 
 function recoverPendingLocalNote(value: unknown): PendingLocalNote | null {

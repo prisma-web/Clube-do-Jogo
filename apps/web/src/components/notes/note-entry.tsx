@@ -7,7 +7,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { LocalNote } from "@/lib/types";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
-import { NOTE_THUMB_FALLBACK_RATIO, noteThumbRatio } from "@clube-do-jogo/domain";
+import { NOTE_THUMB_FALLBACK_RATIO, noteImageSource, noteThumbRatio } from "@clube-do-jogo/domain";
 
 const thumbLooks = new Map<string, { ratio: number; color?: string }>();
 
@@ -26,7 +26,7 @@ function averageColor(image: HTMLImageElement) {
   }
 }
 
-function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen?: (note: LocalNote) => void }) {
+function NoteThumb({ note, src, onOpen }: { note: LocalNote; src: string; onOpen?: (note: LocalNote) => void }) {
   const key = `${note.id}:${note.updatedAt}`;
   const [look, setLook] = useState(() => thumbLooks.get(key));
   return (
@@ -38,7 +38,7 @@ function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen?: (note: LocalNot
       style={{ aspectRatio: look?.ratio ?? NOTE_THUMB_FALLBACK_RATIO, backgroundColor: look?.color }}
     >
       <img
-        src={note.imageDataUrl}
+        src={src}
         alt=""
         decoding="async"
         onLoad={(event) => {
@@ -59,6 +59,7 @@ export const NoteEntry = memo(function NoteEntry({
   pending,
   editing,
   highlighted,
+  imageUrls,
   onOpenImage,
   onEdit,
   onDelete,
@@ -67,11 +68,13 @@ export const NoteEntry = memo(function NoteEntry({
   pending?: boolean;
   editing?: boolean;
   highlighted?: boolean;
+  imageUrls?: ReadonlyMap<string, string>;
   onOpenImage?: (note: LocalNote) => void;
   onEdit?: (note: LocalNote) => void;
   onDelete?: (note: LocalNote) => void;
 }) {
   const edited = note.updatedAt !== note.createdAt;
+  const image = noteImageSource(note, imageUrls);
   return (
     <article
       id={`note-${note.id}`}
@@ -121,7 +124,7 @@ export const NoteEntry = memo(function NoteEntry({
           {note.body}
         </p>
       )}
-      {note.imageDataUrl && <NoteThumb key={note.updatedAt} note={note} onOpen={onOpenImage} />}
+      {image && <NoteThumb key={note.updatedAt} note={note} src={image} onOpen={onOpenImage} />}
     </article>
   );
 });

@@ -8,17 +8,19 @@ import {
 } from '@tanstack/react-query';
 import * as React from 'react';
 import { randomUUID } from 'expo-crypto';
-import type { LocalNote } from '@clube-do-jogo/domain';
-import { keys } from '@clube-do-jogo/client';
+import { isNoteImageKey, type LocalNote, type NoteImageFields } from '@clube-do-jogo/domain';
+import { keys, useNoteImageUrls } from '@clube-do-jogo/client';
 import {
   createNotesClient,
   isNoteImageRejection,
   NotesConflictError,
+  offloadNoteImage,
   type NoteDeleteInput,
   type NotesClient,
 } from '@clube-do-jogo/data';
 import { useAppInternal } from '@/boot/app-provider';
 import { getMobileClubSupabaseClient, nativeStorage } from '@/platform';
+import { getMobileApiTransport } from '@/platform/api-transport';
 import {
   clearConflict,
   createPendingNotesStore,
@@ -54,6 +56,7 @@ export interface NoteDraft {
   target?: NoteDraftTarget;
   body: string;
   imageDataUrl?: string;
+  imageKey?: string;
   updatedAt: string;
 }
 
@@ -187,12 +190,14 @@ function parseDraft(value: string | null): NoteDraft {
   if (!value) return { ...EMPTY_DRAFT };
   try {
     const parsed = JSON.parse(value) as Partial<NoteDraft>;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.body !== 'string' || (parsed.imageDataUrl !== undefined && typeof parsed.imageDataUrl !== 'string')) return { ...EMPTY_DRAFT };
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.body !== 'string' || (parsed.imageDataUrl !== undefined && typeof parsed.imageDataUrl !== 'string')
+      || (parsed.imageKey !== undefined && !isNoteImageKey(parsed.imageKey))) return { ...EMPTY_DRAFT };
     return {
       target: parsed.target && typeof parsed.target.id === 'string' && typeof parsed.target.createdAt === 'string'
         && (parsed.target.kind === 'new' || (parsed.target.kind === 'edit' && typeof parsed.target.expectedUpdatedAt === 'string')) ? parsed.target : undefined,
       body: parsed.body,
       imageDataUrl: parsed.imageDataUrl,
+      ...(parsed.imageKey ? { imageKey: parsed.imageKey } : {}),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
   } catch {
@@ -246,7 +251,7 @@ export function useNoteDraft(gameId: string): NoteDraftState {
     setLoadedKey(key);
     setErrorKey(key);
     setError(null);
-    const operation = enqueueDraftWrite(key, () => next.body || next.imageDataUrl
+    const operation = enqueueDraftWrite(key, () => next.body || next.imageDataUrl || next.imageKey
       ? nativeStorage.setItem(key, JSON.stringify(next))
       : nativeStorage.removeItem(key));
     void operation.catch(reason => {
@@ -350,10 +355,11 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
       if (!entry || entry.rejectedReason || !store.flushGate.begin(noteId)) return;
       try {
         const resolvedUserId = requireUser(context.userId);
+        const note = await offloadNoteImage(entry.note, context.isDemo ? null : getMobileApiTransport());
         if (entry.origin === 'update') {
-          await client.update({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
+          await client.update({ userId: resolvedUserId, isDemo: context.isDemo, note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
         } else {
-          await client.create({ userId: resolvedUserId, isDemo: context.isDemo, note: entry.note });
+          await client.create({ userId: resolvedUserId, isDemo: context.isDemo, note });
         }
         if (!context.isSessionCurrent(epoch)) return;
         store.setQueue(dequeueNote(store.getSnapshot().queue, noteId));
@@ -474,4 +480,9 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     resolveAcceptDeletion,
     retryAll,
   };
+}
+
+export function useMobileNoteImageUrls(notes: readonly NoteImageFields[]) {
+  const { isDemo } = useAppInternal();
+  return useNoteImageUrls(isDemo ? null : getMobileApiTransport(), notes);
 }

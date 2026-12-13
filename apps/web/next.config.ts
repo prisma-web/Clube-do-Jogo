@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 import { localPreviewRefusal } from "./src/lib/local-preview";
-import { mediaConfig, mediaOrigins } from "./src/lib/media-config";
+import { mediaConfig, mediaOrigins, mediaPrivateConfig, privateMediaOrigins } from "./src/lib/media-config";
 
 const localPreview =
   process.env.LOCAL_PREVIEW_BUILD === "1" || process.env.NEXT_PUBLIC_LOCAL_PREVIEW_BUILD === "1";
@@ -36,6 +36,7 @@ const imageSources = [
   "https://raw.githubusercontent.com",
   originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
   ...mediaOrigins(),
+  ...privateMediaOrigins(),
   ...(localPreview ? [authOrigin] : []),
   ...(process.env.NEXT_PUBLIC_SUPABASE_URL
     ? []
@@ -65,6 +66,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
   env: {
     NEXT_PUBLIC_MEDIA_UPLOADS: mediaConfig() ? "1" : "",
+    NEXT_PUBLIC_NOTE_UPLOADS: mediaPrivateConfig() ? "1" : "",
   },
   images: {
     remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),

@@ -20,6 +20,8 @@ import {
   type NoteWriteResult,
 } from "@/lib/notes-sync";
 import { createClient } from "@/lib/supabase/client";
+import { offloadNoteImage } from "@clube-do-jogo/data";
+import { noteImageApi, noteUploadsEnabled } from "@/lib/note-images";
 import type { LocalNote } from "@/lib/types";
 import { toUserError, UserFacingError, userErrorMessage } from "@/lib/user-errors";
 
@@ -185,7 +187,9 @@ export function useGameNotes(gameId: string) {
       async () => {
         try {
           if (isDemo) return await saveNote(note);
-          outcome = await writeNote({ userId, gameId }, note, existing, { remote });
+          const stored = await offloadNoteImage(note, noteUploadsEnabled() ? noteImageApi : null);
+          outcome = await writeNote({ userId, gameId }, stored, existing, { remote });
+          if (stored !== note) setNotes((current) => upsertNote(current, stored));
         } catch (error) {
           throw error instanceof NotesWriteError
             ? new UserFacingError(error.message)

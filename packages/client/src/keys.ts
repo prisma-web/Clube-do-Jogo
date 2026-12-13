@@ -18,6 +18,7 @@ export const keys = {
   visibility: (s: Scope) => ['diary', ...scopeOf(s), 'visibility'] as const,
   favorite: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'favorite', gameId] as const,
   catalog: (s: ClubScope) => ['catalog', ...scopeOf(s), clubTag(s)] as const,
+  noteImageUrls: (s: Scope, imageKeys: readonly string[]) => ['note-image-urls', ...scopeOf(s), ...imageKeys] as const,
   noteTimes: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'note-times', gameId] as const,
   cyclePeriods: (s: Scope, gameId: string, clubIds: readonly string[]) => ['notes-cycle-periods', ...scopeOf(s), gameId, [...clubIds].sort().join(',')] as const,
   noteSnapshots: (s: ClubScope, gameId: string, month: string) => ['note-snapshots', ...scopeOf(s), clubTag(s), gameId, month] as const,

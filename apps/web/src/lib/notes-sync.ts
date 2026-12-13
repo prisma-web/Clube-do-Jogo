@@ -1,4 +1,4 @@
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { noteImageColumns, writeNoteImageColumns, type DataSupabaseClient } from "@clube-do-jogo/data";
 import {
   buildNotesSyncResult,
   noteFingerprint,
@@ -790,6 +790,7 @@ interface GameNoteRow {
   game_id: string;
   body: string;
   image_data_url: string | null;
+  image_key?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -801,18 +802,19 @@ function fromGameNoteRow(row: GameNoteRow): LocalNote {
     gameId: row.game_id,
     body: row.body,
     imageDataUrl: row.image_data_url || undefined,
+    ...(row.image_key ? { imageKey: row.image_key } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-function toGameNoteRow(note: LocalNote): GameNoteRow {
+function toGameNoteRow(note: LocalNote) {
   return {
     id: note.id,
     user_id: note.userId,
     game_id: note.gameId,
     body: note.body,
-    image_data_url: note.imageDataUrl || null,
+    ...noteImageColumns(note, "insert"),
     created_at: note.createdAt,
     updated_at: note.updatedAt,
   };
@@ -893,7 +895,7 @@ function throwIfSupabaseWriteError(error: SupabaseErrorLike | null) {
 const NOTE_LIST_COLUMNS = "id,user_id,game_id,body,created_at,updated_at";
 const FULL_ROWS_CHUNK = 40;
 
-type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url">;
+type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url" | "image_key">;
 
 async function confirmedLocalNotes(
   localStore: NotesLocalStore,
@@ -951,6 +953,7 @@ export function createSupabaseNotesRemote(
           const candidate = fromGameNoteRow({
             ...row,
             image_data_url: local.note.imageDataUrl || null,
+            image_key: local.note.imageKey || null,
           });
           if (noteFingerprint(candidate) === local.baselineHash) {
             notes.set(row.id, candidate);
@@ -996,20 +999,21 @@ export function createSupabaseNotesRemote(
       return fromGameNoteRow(data as GameNoteRow);
     },
     async update(note, expectedRemoteUpdatedAt) {
-      const changes = {
-        body: note.body,
-        image_data_url: note.imageDataUrl || null,
-        created_at: note.createdAt,
-        updated_at: note.updatedAt,
-      };
-      const { data, error } = await supabase
-        .from("game_notes")
-        .update(changes)
-        .eq("id", note.id)
-        .eq("user_id", note.userId)
-        .eq("game_id", note.gameId)
-        .eq("updated_at", expectedRemoteUpdatedAt)
-        .select("*");
+      const { data, error } = await writeNoteImageColumns(noteImageColumns(note, "update"), (columns) =>
+        supabase
+          .from("game_notes")
+          .update({
+            body: note.body,
+            ...columns,
+            created_at: note.createdAt,
+            updated_at: note.updatedAt,
+          })
+          .eq("id", note.id)
+          .eq("user_id", note.userId)
+          .eq("game_id", note.gameId)
+          .eq("updated_at", expectedRemoteUpdatedAt)
+          .select("*"),
+      );
       throwIfSupabaseWriteError(error);
       const rows = (data || []) as GameNoteRow[];
       return rows[0] ? fromGameNoteRow(rows[0]) : null;

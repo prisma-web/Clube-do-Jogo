@@ -1,10 +1,26 @@
-import { useQuery } from '@tanstack/react-query';
-import { createNotesClient, fetchCyclePeriods, fetchGameNoteTimes, type NoteTime } from '@clube-do-jogo/data';
-import type { LocalNote, NoteCyclePeriod } from '@clube-do-jogo/domain';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { createNotesClient, fetchCyclePeriods, fetchGameNoteTimes, readNoteImageUrls, type ApiTransport, type NoteTime } from '@clube-do-jogo/data';
+import { noteImageKeys, type LocalNote, type NoteCyclePeriod, type NoteImageFields } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { account, useClientSession } from './session';
 
 const NO_PERIODS: NoteCyclePeriod[] = [];
+const NO_URLS: ReadonlyMap<string, string> = new Map();
+const NOTE_IMAGE_URLS_REFRESH_MS = 30 * 60_000;
+
+export function useNoteImageUrls(api: ApiTransport | null, notes: readonly NoteImageFields[]): ReadonlyMap<string, string> {
+  const session = useClientSession();
+  const imageKeys = noteImageKeys(notes);
+  const query = useQuery<ReadonlyMap<string, string>, Error>({
+    queryKey: keys.noteImageUrls(session, imageKeys),
+    enabled: session.ready && !session.isDemo && !!session.userId && !!api && imageKeys.length > 0,
+    queryFn: () => readNoteImageUrls(api!, imageKeys),
+    staleTime: NOTE_IMAGE_URLS_REFRESH_MS,
+    refetchInterval: NOTE_IMAGE_URLS_REFRESH_MS,
+    placeholderData: keepPreviousData,
+  });
+  return query.data ?? NO_URLS;
+}
 
 export function useNoteTimes(gameId: string) {
   const session = useClientSession();

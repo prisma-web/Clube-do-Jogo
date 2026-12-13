@@ -14,7 +14,8 @@ const FOLD_DELAY_MS = 350;
 export interface NoteComposerProps {
   inputRef: Ref<TextInputInstance>;
   body: string;
-  imageDataUrl?: string;
+  image?: string;
+  attached: boolean;
   scenePreview?: string;
   preparing: boolean;
   imageError: string;
@@ -30,7 +31,8 @@ export interface NoteComposerProps {
 export function NoteComposer({
   inputRef,
   body,
-  imageDataUrl,
+  image,
+  attached,
   scenePreview,
   preparing,
   imageError,
@@ -51,10 +53,10 @@ export function NoteComposer({
   const fold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(fold.current), []);
 
-  const preview = imageDataUrl || (preparing ? scenePreview : undefined);
-  const canSave = Boolean(body.trim() || imageDataUrl) && !preparing && !disabled;
-  const open = focused || Boolean(body || imageDataUrl || preparing || imageError || editing);
-  const attachLabel = imageDataUrl ? notesJournalLabels.replaceImage : notesJournalLabels.attachImage;
+  const preview = image || (preparing ? scenePreview : undefined);
+  const canSave = Boolean(body.trim() || attached) && !preparing && !disabled;
+  const open = focused || Boolean(body || attached || preparing || imageError || editing);
+  const attachLabel = attached ? notesJournalLabels.replaceImage : notesJournalLabels.attachImage;
   const attach = <IconButton icon="image-plus" label={attachLabel} variant="plain" disabled={disabled || preparing} onPress={onPickImage} />;
 
   return (
@@ -75,11 +77,11 @@ export function NoteComposer({
               <View className="shrink-0">
                 <Image
                   source={{ uri: preview }}
-                  accessibilityLabel={imageDataUrl ? notesJournalLabels.attachedImage : notesJournalLabels.sceneImage}
+                  accessibilityLabel={attached ? notesJournalLabels.attachedImage : notesJournalLabels.sceneImage}
                   contentFit="cover"
-                  style={{ height: 64, width: 96, borderRadius: 10, opacity: imageDataUrl ? 1 : 0.7 }}
+                  style={{ height: 64, width: 96, borderRadius: 10, opacity: attached ? 1 : 0.7 }}
                 />
-                {imageDataUrl ? (
+                {attached ? (
                   <Press label={notesJournalLabels.removeImage} onPress={onRemoveImage} hitSlop={8} className="absolute -right-2 -top-2 size-6 items-center justify-center rounded-full bg-raised">
                     <Icon name="x" size={14} />
                   </Press>

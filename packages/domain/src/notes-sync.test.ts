@@ -44,6 +44,7 @@ test('fingerprint changes with every field that a sync must notice', () => {
     note('note-1', { gameId: 'game-b' }),
     note('note-1', { body: 'Zerei o segundo chefe' }),
     note('note-1', { imageDataUrl: 'data:image/png;base64,AAAA' }),
+    note('note-1', { imageKey: `notes/user-a/${'a'.repeat(64)}.webp` }),
     note('note-1', { createdAt: '2026-09-02T10:00:00.000Z' }),
     note('note-1', { updatedAt: '2026-09-02T10:00:00.000Z' }),
   ];

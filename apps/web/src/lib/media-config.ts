@@ -14,6 +14,7 @@ export interface MediaConfig extends MediaS3Config {
 export const CATALOG_MEDIA_PREFIX = "catalog";
 
 const loopback = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const bucketName = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 
 export function mediaUrl(value: string | undefined): string | null {
   if (!value) return null;
@@ -34,7 +35,7 @@ export function mediaConfig(env: Env = process.env): MediaConfig | null {
   const accessKeyId = env.MEDIA_S3_ACCESS_KEY_ID?.trim();
   const secretAccessKey = env.MEDIA_S3_SECRET_ACCESS_KEY?.trim();
   if (!endpoint || !publicUrl || !bucket || !accessKeyId || !secretAccessKey) return null;
-  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) return null;
+  if (!bucketName.test(bucket)) return null;
   return { endpoint, region: env.MEDIA_S3_REGION?.trim() || "auto", accessKeyId, secretAccessKey, bucket, publicUrl };
 }
 
@@ -49,4 +50,20 @@ export function mediaOrigins(env: Env = process.env): string[] {
     .filter((value): value is string => Boolean(value))
     .map((value) => new URL(value).origin);
   return [...new Set(origins)];
+}
+
+
+export function mediaPrivateConfig(env: Env = process.env): MediaS3Config | null {
+  const endpoint = mediaUrl(env.MEDIA_S3_ENDPOINT);
+  const bucket = env.MEDIA_PRIVATE_BUCKET?.trim();
+  const accessKeyId = (env.MEDIA_PRIVATE_ACCESS_KEY_ID || env.MEDIA_S3_ACCESS_KEY_ID)?.trim();
+  const secretAccessKey = (env.MEDIA_PRIVATE_SECRET_ACCESS_KEY || env.MEDIA_S3_SECRET_ACCESS_KEY)?.trim();
+  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey || !bucketName.test(bucket)) return null;
+  if (bucket === env.MEDIA_PUBLIC_BUCKET?.trim()) return null;
+  return { endpoint, region: env.MEDIA_S3_REGION?.trim() || "auto", accessKeyId, secretAccessKey, bucket };
+}
+
+export function privateMediaOrigins(env: Env = process.env): string[] {
+  const config = mediaPrivateConfig(env);
+  return config ? [new URL(config.endpoint).origin] : [];
 }

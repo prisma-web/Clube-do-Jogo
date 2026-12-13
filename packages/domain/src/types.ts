@@ -186,6 +186,7 @@ export interface LocalNote {
   gameId: string;
   body: string;
   imageDataUrl?: string;
+  imageKey?: string;
   createdAt: string;
   updatedAt: string;
 }

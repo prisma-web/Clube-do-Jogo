@@ -62,6 +62,7 @@ function canonicalNote(note: LocalNote) {
     note.imageDataUrl ?? null,
     normalizedTimestamp(note.createdAt),
     normalizedTimestamp(note.updatedAt),
+    ...(note.imageKey ? [note.imageKey] : []),
   ]);
 }
 

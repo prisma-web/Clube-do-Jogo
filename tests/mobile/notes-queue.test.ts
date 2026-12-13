@@ -13,6 +13,7 @@ import {
   parseQueue,
   serializeQueue,
   summarize,
+  withoutImage,
   type PendingLocalNote,
 } from '../../apps/mobile/src/state/notes-queue';
 
@@ -205,4 +206,18 @@ test('fila corrompida no aparelho rejeita a carga e deixa a fila vazia', async (
   const store = createPendingNotesStore(memoryStorage('{"não é": "lista"}'));
   await assert.rejects(store.load(), /corrompida/);
   assert.equal(store.getSnapshot().queue.size, 0);
+});
+
+test('a pending note with a private image key survives a restart, and sending without image drops the key', () => {
+  const keyed: PendingLocalNote = { ...pending('note-k', 'com imagem'), note: { ...pending('note-k', 'com imagem').note, imageKey: `notes/user-1/${'a'.repeat(64)}.webp` } };
+  const restored = parseQueue(serializeQueue(enqueue(createQueue(), keyed)));
+  assert.equal(restored.unrecoverableCount, 0);
+  assert.deepEqual(restored.queue.get('note-k'), keyed);
+  const bare = withoutImage(keyed);
+  assert.ok(bare);
+  assert.equal('imageKey' in bare.note, false);
+  assert.equal(bare.note.body, 'com imagem');
+  const broken = parseQueue(JSON.stringify([{ ...keyed, note: { ...keyed.note, imageKey: 42 } }]));
+  assert.equal(broken.queue.has('note-k'), false);
+  assert.equal(broken.unrecoverableCount, 1);
 });

@@ -15,11 +15,18 @@ subseção R2).
 | `MEDIA_PUBLIC_BUCKET` | `clubedojogo-public` | |
 | `MEDIA_PUBLIC_URL` | `https://clubedojogo-img.<domínio>` | origem pública; entra no CSP e em `images.remotePatterns` |
 | `CATALOG_MEDIA_PUBLIC_URL` | (vazia) | padrão `MEDIA_PUBLIC_URL/catalog` |
+| `MEDIA_PRIVATE_BUCKET` | `clubedojogo-private` | bucket sem acesso público: imagens de anotação e backups |
+| `MEDIA_PRIVATE_ACCESS_KEY_ID`, `MEDIA_PRIVATE_SECRET_ACCESS_KEY` | | opcionais; sem elas valem as `MEDIA_S3_*` |
 
 Sem qualquer uma das cinco primeiras, o envio de arquivos fica desligado: avatares continuam como
 links e fotos de clube como data URL (o comportamento anterior, e o do `next dev` local). O build lê a
 configuração (`next.config.ts` define `NEXT_PUBLIC_MEDIA_UPLOADS`), então as variáveis precisam existir
 antes do build.
+
+O bucket privado usa `MEDIA_S3_ENDPOINT` e `MEDIA_S3_REGION` e não depende de `MEDIA_PUBLIC_*`. Sem
+`MEDIA_PRIVATE_BUCKET` (ou sem endpoint e chaves), as rotas de anotação respondem 404 e as imagens continuam como
+data URL no banco. Com ele, o build define `NEXT_PUBLIC_NOTE_UPLOADS=1` e acrescenta a origem do endpoint ao
+`img-src` do CSP, porque as URLs assinadas apontam para ela. Ele nunca pode ser o bucket público.
 
 ## Chaves no bucket
 
@@ -32,6 +39,13 @@ Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
 | `catalog/screenshots/<sha256>.webp` | galeria: o mesmo script |
 | `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
 | `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
+
+No bucket privado, com `Cache-Control: private, max-age=31536000, immutable`:
+
+| Chave | Quem grava |
+|---|---|
+| `notes/<id da conta>/<sha256>.<webp\|jpg\|png\|gif>` | `POST /api/media/note` e `scripts/media/migrate-note-images.mjs` |
+| `backups/postgres/<AAAA-MM-DD>/clube-<AAAAMMDDTHHMMSSZ>.dump.enc` | `.github/workflows/db-backup.yml` |
 
 Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um próximo passo).
 
@@ -55,6 +69,24 @@ Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um pr�
 - Banco: `20261130090000_club_picture_files.sql` (`club_pictures.image_url`). Avatares não precisaram
   de migração.
 
+### Imagens de anotação (bucket privado)
+
+- `game_notes.image_key` e `cycle_note_snapshots.image_key` (`20261214020000_note_image_keys.sql`): a chave só
+  vale na pasta do autor (`notes/<user_id>/`), com o formato acima, e nunca junto de `image_data_url`. O
+  fechamento de ciclo copia a chave. Quando um app antigo grava uma data URL numa nota com chave, a chave sai.
+- `POST /api/media/note` (conta logada; bytes da imagem): confere tipo pelos bytes, até 1.600 px e 1.125 KB
+  (GIF até 1 MB, qualquer tamanho), grava por SHA-256 com `HEAD` antes e responde `{ key, url }`.
+- `POST /api/notes/image-urls` (`{ keys }`, até 100): só chaves da própria conta (anotações e snapshots são
+  privados por RLS); chave de outra conta dá 403, chave malformada 400. Responde `{ urls, expiresAt }` com
+  `Cache-Control: private, no-store`. Cada URL é assinada no início da hora corrente e vale 2 horas, então
+  dentro da hora a mesma imagem tem a mesma URL e o navegador reaproveita o arquivo.
+- Ao salvar, web (`use-game-notes.ts`) e app (`notes-sync.ts`, ao enviar a fila) passam a data URL por
+  `offloadNoteImage` (`packages/data/src/media.ts`): envia os bytes e troca por `imageKey`. Se o envio
+  falhar (sem bucket, offline, erro), a nota segue com a data URL de antes. As telas resolvem as chaves com
+  `useNoteImageUrls` (`packages/client`), que relê a cada 30 minutos.
+- Antes da migração chegar ao banco, uma edição de texto que mande `image_key: null` e receba `PGRST204`
+  repete sem a coluna (`writeNoteImageColumns`).
+
 ## Scripts
 
 - `npm run catalog:publish-media [-- --execute]`: publica a mídia do CGDB (`.local/catalog-mvp`).
@@ -63,6 +95,15 @@ Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um pr�
   release usa para reescrever as URLs `/api/local-catalog/...`.
 - `npm run media:migrate-avatars [-- --execute]`: copia avatares externos para o bucket e imprime os
   `UPDATE`s protegidos pelo link antigo. Simulação por padrão. Passo do dia do deploy (runbook).
+- `npm run media:migrate-notes [-- --execute]`: move as data URLs de `game_notes` e `cycle_note_snapshots`
+  para o bucket privado e grava `image_key` com `image_data_url = NULL`, só se a linha ainda tem a mesma data
+  URL. Lê o banco por `NOTE_IMAGES_DB_URL` (ou `SUPABASE_DB_URL`); `--local` usa o stack local. Simulação por
+  padrão; idempotente.
+- `npm run db:backup` e `npm run db:restore-backup`: o backup diário (`scripts/backup/`). `pg_dump -Fc
+  --no-owner --no-acl` de `BACKUP_DB_URL`, cifrado com AES-256-GCM (chave derivada de `BACKUP_ENCRYPTION_KEY`
+  por scrypt, sal e IV aleatórios, cabeçalho `CDJBAK01` autenticado), enviado ao bucket privado e podado depois
+  de `BACKUP_RETENTION_DAYS` (30). A restauração confere a autenticação antes de entregar o arquivo ao
+  `pg_restore`. Passo a passo no runbook (passo 4, "R2 privado").
 
 ## Testar localmente
 
@@ -80,13 +121,16 @@ Supabase local.
   rodando, com as imagens servidas pelo endereço do Supabase na tailnet.
 - Testes de unidade: `tests/api/media.test.ts` (configuração, leitura de tipo e tamanho, assinatura) e
   `tests/sql/club-picture-files.test.ts`.
+- Anotações e backup: `tests/api/note-media.test.ts` e `note-media-off.test.ts` (rotas), `tests/data/note-image-keys.test.ts`,
+  `npm run test:backup` (cifra, poda, cliente S3) e, num Postgres descartável,
+  `npm run test:sql -- tests/sql/note-image-keys.test.ts tests/sql/note-image-migration.test.ts tests/sql/db-backup.test.ts`
+  (o último faz `pg_dump`, cifra, envia a um S3 falso, baixa, decifra e restaura com `pg_restore`; precisa de
+  `pg_dump` e `pg_restore` 17 ou mais no `PATH`).
 
 O Storage local não confere `x-amz-content-sha256`; o R2 confere.
 
 ## Fora do escopo por enquanto
 
-- Imagens da conversa do clube e das anotações: continuam como data URL no banco. O destino é um
-  bucket privado com URLs assinadas (`presign`).
-- Backup diário em bucket privado do R2.
-- Limpeza de avatares e fotos de clube substituídos.
-- O app nativo (Expo) ainda não envia fotos.
+- Imagens da conversa do clube: continuam como data URL no banco. O destino é o mesmo bucket privado.
+- Recusar `image_data_url` novas, depois que os apps que ainda as gravam (3.8.1) saírem de uso.
+- Limpeza de avatares, fotos de clube e imagens de anotação substituídos.
