@@ -21,7 +21,7 @@ export default {
   scheduled: async (controller, env) => {
     const job = jobs[controller.cron];
     if (!job) throw new Error(`no job for cron "${controller.cron}"`);
-    const result = await job(env, Date.now());
+    const result = await job(env, Date.now);
     console.log(JSON.stringify({ cron: controller.cron, result }));
   },
 } satisfies ExportedHandler<Env>;

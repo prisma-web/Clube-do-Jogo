@@ -36,14 +36,14 @@ the secret is unset.
 | `POST /v1/push/subscribe` | member | `{ endpoint, keys: { p256dh, auth } }`. Accepts only FCM, Mozilla, Windows and Apple push hosts over plain `https` (no IP, port or credentials), a P-256 `p256dh` and a 16-byte `auth`. Another member's endpoint answers `409` unless the browser presents the same keys |
 | `DELETE /v1/push/subscribe` | member | `{ endpoint }` disables the caller's subscription |
 | `GET /v1/push/subscribe/status?endpoint=` | member | `{ subscribed, count, owned }` |
-| `POST /v1/push/native-installations` | member | `{ installationId, expoPushToken, projectId, platform, appVersion? }` → `{ installation, rotated, transferred }`. An Expo token has one active installation: registering it under a new `installationId` disables the member's older one. It moves from another account only when both `installationId` and `expoPushToken` match (the same phone, signed into a new account); the token alone answers `409` |
+| `POST /v1/push/native-installations` | member | `{ installationId, expoPushToken, projectId, platform, appVersion? }` → `{ installation, rotated, transferred }`. An Expo token has one active installation: registering it under a new `installationId` disables the member's older one and moves its queued, in-flight and sent deliveries to the new one, so each event still reaches that token once. It moves from another account only when both `installationId` and `expoPushToken` match (the same phone, signed into a new account); the token alone answers `409` |
 | `DELETE /v1/push/native-installations` | member | `{ installationId, expoPushToken }` → `{ unlinked }` |
-| `POST /v1/push/enqueue` | `PUSH_ENQUEUE_SECRET` | `{ eventKey, userIds, message: { title, body, url, tag }, state?: { key, value } }` → `{ queued, changed }`. One outbox row per active subscription and installation, deduplicated by `eventKey`. With `state`, queues only when `value` differs from the stored one, and keys the event by the new sequence |
-| `POST /v1/push/reminders` | `PUSH_ENQUEUE_SECRET` | `{ meetingId, clubId, userIds, remindAt, title, body, url }` → `{ scheduled }`. Keeps one reminder per member and meeting: a new `remindAt` cancels the member's earlier unsent reminder and its queued deliveries |
-| `DELETE /v1/push/reminders/:meetingId` | `PUSH_ENQUEUE_SECRET` | Cancels the unsent reminders and marks their pending and in-flight deliveries `canceled` → `{ canceled, dropped }` |
+| `POST /v1/push/enqueue` | `PUSH_ENQUEUE_SECRET` | `{ eventKey, userIds, message: { title, body, url, tag }, state?: { key, value } }` → `{ queued, changed }`. One outbox row per active subscription and installation, unique per `(eventKey, channel, target)`. With `state`, queues only when `value` differs from the stored one, and keys the event by the new sequence |
+| `POST /v1/push/reminders` | `PUSH_ENQUEUE_SECRET` | `{ meetingId, clubId, userIds, remindAt, title, body, url, kind? }` → `{ scheduled }`. `kind` is `default` when omitted, or a `MeetingReminderKind` from `@clube-do-jogo/domain/meetings` (`rsvp_7d`, `rsvp_3d`, `rsvp_1d`, `maybe_2d`, `going_3h`). Keeps one unsent reminder per member, meeting and kind: a new `remindAt` cancels that kind's earlier unsent reminder and the queued deliveries of its earlier ones, and leaves other kinds and other events about the meeting alone. Repeating a `remindAt` already sent changes nothing |
+| `DELETE /v1/push/reminders/:meetingId?clubId=&userId=&kind=` | `PUSH_ENQUEUE_SECRET` | Cancels the meeting's unsent reminders, narrowed by any of the optional filters, and marks their pending and in-flight deliveries `canceled` → `{ canceled, dropped }` |
 | `POST /v1/push/worker` | `PUSH_WORKER_SECRET` | Runs one delivery tick, the same as the five-minute cron |
 
-Member routes refuse a body over 16 KiB and service routes one over 128 KiB with `413`, before parsing it.
+Member routes refuse a body over 16 KiB and service routes, `/worker` included, one over 128 KiB with `413`, before parsing it.
 
 The recipients' push preferences and blocks live in Postgres, so the caller of `enqueue` and `reminders` filters
 `userIds` before it calls.
@@ -58,7 +58,7 @@ read; push receipts are not.
 | --- | --- |
 | `*/5 * * * *` | `runPushTick`: turns up to 50 due reminders into outbox rows, then leases up to 10 due deliveries for 2 minutes and sends them. It reads and writes only D1 `ops` and makes no outbound request when nothing is due, so Postgres stays asleep. 10 Web Push requests plus one Expo request stay under the Free plan's 50 subrequests |
 | `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries and finished reminders older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
-| `0 6 * * *` | `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name |
+| `0 6 * * *` | `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
 
 A delivery that fails with a network error, HTTP 429 or 5xx, or Expo `MessageRateExceeded` is retried after 1 min,
 5 min, 30 min and 2 h, then marked `dead`. Web Push `404` or `410`, Expo `DeviceNotRegistered` and an endpoint that
@@ -67,8 +67,11 @@ Expo error marks it `failed`.
 
 Delivery is at least once. A tick leases each row for 2 minutes, and a later tick claims a row whose lease ran out,
 so a send that outlives its lease can reach the device twice. A tick settles a row, and disables a gone target, only
-while it still holds that row's lease. A late answer to a lapsed lease therefore never overwrites the tick that
-reclaimed the row, never revives a canceled row and never disables a target that another tick reached.
+while it still holds that row's lease, and disables the target only before the lease runs out and only if its
+`version` is the one the tick read when it claimed the row. Every registration, re-enable and disable bumps
+`version`. A late answer therefore never overwrites the tick that reclaimed the row, never revives a canceled row,
+and never disables a target that was re-registered, even in the same millisecond, or whose lease lapsed. The tick's
+counts report only rows it settled.
 
 ## Local
 

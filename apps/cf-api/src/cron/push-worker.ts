@@ -22,6 +22,7 @@ type ClaimedRow = {
   attempts: number;
   max_attempts: number;
   active: number;
+  target_version: number | null;
   endpoint: string | null;
   p256dh: string | null;
   auth: string | null;
@@ -36,8 +37,8 @@ function materializeReminders(db: D1Database, now: number, channels: readonly Ch
   const inserts = channels.map((channel) =>
     db
       .prepare(
-        `INSERT OR IGNORE INTO push_outbox (id, dedupe_key, channel, user_id, target_id, payload_json, next_attempt_at, created_at, updated_at)
-         SELECT ${NEW_ID}, 'meeting:' || r.meeting_id || ':' || r.remind_at || ':${channel}:' || t.id, '${channel}', r.user_id, t.id,
+        `INSERT OR IGNORE INTO push_outbox (id, event_key, channel, user_id, target_id, reminder_id, payload_json, next_attempt_at, created_at, updated_at)
+         SELECT ${NEW_ID}, 'reminder:' || r.id, '${channel}', r.user_id, t.id, r.id,
            json_object('title', r.title, 'body', r.body, 'url', r.url, 'tag', 'club:' || r.club_id || ':meeting:' || r.meeting_id),
            ?1, ?1, ?1
          FROM meeting_reminders r JOIN ${TARGET_TABLES[channel]} t ON t.user_id = r.user_id AND t.disabled_at IS NULL
@@ -76,6 +77,7 @@ function claimStatements(db: D1Database, now: number, token: string, limit: numb
       .prepare(
         `SELECT o.id, o.channel, o.user_id, o.target_id, o.payload_json, o.attempts, o.max_attempts,
            s.endpoint, s.p256dh, s.auth, n.expo_push_token,
+           CASE o.channel WHEN 'web' THEN s.version ELSE n.version END AS target_version,
            CASE o.channel
              WHEN 'web' THEN s.id IS NOT NULL AND s.disabled_at IS NULL AND s.user_id = o.user_id
              ELSE n.id IS NOT NULL AND n.disabled_at IS NULL AND n.user_id = o.user_id
@@ -90,35 +92,43 @@ function claimStatements(db: D1Database, now: number, token: string, limit: numb
   ];
 }
 
-const TARGET_ADDRESS = { web: "endpoint", expo: "expo_push_token" } as const satisfies Record<Channel, string>;
+type Tally = Exclude<keyof TickResult, "reminders" | "claimed">;
+
+const LEASE_HELD = "status = 'leased' AND lease_token = ?2 AND lease_until > ?3";
 
 function disableGoneTarget(db: D1Database, row: ClaimedRow, token: string, now: number): D1PreparedStatement {
   return db
     .prepare(
-      `UPDATE ${TARGET_TABLES[row.channel]} SET disabled_at = ?3, updated_at = ?3
-       WHERE id = ?1 AND user_id = ?2 AND ${TARGET_ADDRESS[row.channel]} IS ?4 AND disabled_at IS NULL
-         AND EXISTS (SELECT 1 FROM push_outbox WHERE id = ?5 AND status = 'leased' AND lease_token = ?6)`,
+      `UPDATE ${TARGET_TABLES[row.channel]} SET disabled_at = ?3, updated_at = ?3, version = version + 1
+       WHERE id = ?4 AND user_id = ?5 AND version = ?6 AND disabled_at IS NULL
+         AND EXISTS (SELECT 1 FROM push_outbox WHERE id = ?1 AND ${LEASE_HELD})`,
     )
-    .bind(row.target_id, row.user_id, now, row.channel === "web" ? row.endpoint : row.expo_push_token, row.id, token);
+    .bind(row.id, token, now, row.target_id, row.user_id, row.target_version);
 }
 
-function finish(db: D1Database, row: ClaimedRow, outcome: DeliveryOutcome, token: string, now: number): D1PreparedStatement[] {
-  const owned = "WHERE id = ?1 AND status = 'leased' AND lease_token = ?2";
+function finish(db: D1Database, row: ClaimedRow, outcome: DeliveryOutcome, token: string, now: number): { tally: Tally; statements: D1PreparedStatement[] } {
+  const owned = "WHERE id = ?1 AND status = 'leased' AND lease_token = ?2 RETURNING id";
   const release = "lease_until = NULL, lease_token = NULL, updated_at = ?3";
   if (outcome.kind === "sent") {
-    return [db.prepare(`UPDATE push_outbox SET status = 'sent', sent_at = ?3, last_error = NULL, ${release} ${owned}`).bind(row.id, token, now)];
+    return {
+      tally: "sent",
+      statements: [db.prepare(`UPDATE push_outbox SET status = 'sent', sent_at = ?3, last_error = NULL, ${release} ${owned}`).bind(row.id, token, now)],
+    };
   }
   if (outcome.kind === "retry" && row.attempts < row.max_attempts) {
     const delay = RETRY_DELAYS_MS[Math.min(row.attempts, RETRY_DELAYS_MS.length) - 1];
-    return [
-      db
-        .prepare(`UPDATE push_outbox SET status = 'pending', next_attempt_at = ?3 + ?4, last_error = ?5, ${release} ${owned}`)
-        .bind(row.id, token, now, delay, outcome.error),
-    ];
+    return {
+      tally: "retried",
+      statements: [
+        db
+          .prepare(`UPDATE push_outbox SET status = 'pending', next_attempt_at = ?3 + ?4, last_error = ?5, ${release} ${owned}`)
+          .bind(row.id, token, now, delay, outcome.error),
+      ],
+    };
   }
   const status = outcome.kind === "failed" ? "failed" : "dead";
   const settle = db.prepare(`UPDATE push_outbox SET status = '${status}', last_error = ?4, ${release} ${owned}`).bind(row.id, token, now, outcome.error);
-  return outcome.kind === "gone" ? [disableGoneTarget(db, row, token, now), settle] : [settle];
+  return { tally: status, statements: outcome.kind === "gone" ? [disableGoneTarget(db, row, token, now), settle] : [settle] };
 }
 
 async function deliver(env: Env, deps: PushWorkerDeps, rows: ClaimedRow[], now: number): Promise<DeliveryOutcome[]> {
@@ -147,8 +157,9 @@ async function deliver(env: Env, deps: PushWorkerDeps, rows: ClaimedRow[], now: 
   return outcomes;
 }
 
-export async function runPushTick(env: Env, deps: PushWorkerDeps, now: number): Promise<TickResult> {
+export async function runPushTick(env: Env, deps: PushWorkerDeps, clock: () => number): Promise<TickResult> {
   const db = env.OPS_DB;
+  const now = clock();
   const token = crypto.randomUUID();
   const channels: readonly Channel[] = vapidKeys(env) ? ["web", "expo"] : ["expo"];
   const results = await db.batch([
@@ -161,12 +172,13 @@ export async function runPushTick(env: Env, deps: PushWorkerDeps, now: number): 
   if (!rows.length) return tally;
 
   const outcomes = await deliver(env, deps, rows, now);
-  await db.batch(rows.flatMap((row, index) => finish(db, row, outcomes[index], token, now)));
-  outcomes.forEach((outcome, index) => {
-    if (outcome.kind === "sent") tally.sent += 1;
-    else if (outcome.kind === "retry" && rows[index].attempts < rows[index].max_attempts) tally.retried += 1;
-    else if (outcome.kind === "failed") tally.failed += 1;
-    else tally.dead += 1;
-  });
+  const finishedAt = clock();
+  const settlements = rows.map((row, index) => finish(db, row, outcomes[index], token, finishedAt));
+  const settled = await db.batch(settlements.flatMap(({ statements }) => statements));
+  let position = 0;
+  for (const { tally: kind, statements } of settlements) {
+    position += statements.length;
+    if (settled[position - 1].results.length) tally[kind] += 1;
+  }
   return tally;
 }

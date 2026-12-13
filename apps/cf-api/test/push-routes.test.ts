@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
+import { meetingReminderSchedule } from "@clube-do-jogo/domain/meetings";
 import { createHarness, EXPO_PROJECT_ID, PUSH_ENQUEUE_SECRET, PUSH_WORKER_SECRET } from "./harness";
 import { receiver } from "./web-push-receiver";
 
@@ -288,7 +289,7 @@ describe("POST /v1/push/enqueue", () => {
     h.advance(1000);
     assert.deepEqual(await (await asService(h, "POST", "/v1/push/enqueue", leader("hades"))).json(), { queued: 3, changed: true });
     assert.deepEqual(rows(h, "SELECT value_text, sequence FROM push_state"), [{ value_text: "hades", sequence: 3 }]);
-    assert.equal(rows(h, "SELECT DISTINCT substr(dedupe_key, 1, instr(dedupe_key, ':web') - 1) AS k FROM push_outbox WHERE channel = 'web'").length, 3);
+    assert.equal(rows(h, "SELECT DISTINCT event_key AS k FROM push_outbox WHERE channel = 'web'").length, 3);
   });
 
   it("queues only for the call that changed push_state when two calls land in the same millisecond", async () => {
@@ -350,6 +351,33 @@ describe("/v1/push/reminders", () => {
     assert.deepEqual(rows(h, "SELECT DISTINCT remind_at FROM meeting_reminders WHERE canceled_at IS NULL"), [{ remind_at: Date.parse(later) }]);
   });
 
+  it("keeps one reminder per kind the domain schedules, and replaces or cancels each kind on its own", async () => {
+    const h = createHarness();
+    const starts = Date.parse("2026-12-23T12:00:00Z");
+    const schedule = meetingReminderSchedule({ status: "scheduled", starts_at: new Date(starts).toISOString() }, null, new Date(h.now()));
+    assert.deepEqual(schedule.map(({ kind }) => kind), ["rsvp_7d", "rsvp_3d", "rsvp_1d"]);
+    for (const { kind, dueAt } of schedule) {
+      assert.deepEqual(await (await asService(h, "POST", "/v1/push/reminders", { ...reminder, kind, remindAt: dueAt.toISOString() })).json(), { scheduled: 2 });
+    }
+    const active = () => rows(h, "SELECT DISTINCT kind, remind_at FROM meeting_reminders WHERE canceled_at IS NULL ORDER BY remind_at");
+    assert.deepEqual(active(), schedule.map(({ kind, dueAt }) => ({ kind, remind_at: dueAt.getTime() })));
+
+    const moved = starts - 3 * 24 * 60 * 60_000 + 60 * 60_000;
+    await asService(h, "POST", "/v1/push/reminders", { ...reminder, kind: "rsvp_3d", remindAt: new Date(moved).toISOString() });
+    assert.deepEqual(active().map(({ kind, remind_at }) => [kind, remind_at === moved]), [["rsvp_7d", false], ["rsvp_3d", true], ["rsvp_1d", false]]);
+
+    assert.deepEqual(await (await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?kind=rsvp_1d&userId=${ANA}`)).json(), { canceled: 1, dropped: 0 });
+    assert.deepEqual(await (await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?kind=rsvp_1d`)).json(), { canceled: 1, dropped: 0 });
+    assert.deepEqual(active().map(({ kind }) => kind), ["rsvp_7d", "rsvp_3d"]);
+    assert.deepEqual(await (await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?clubId=other-club`)).json(), { canceled: 0, dropped: 0 });
+    assert.deepEqual(await (await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?clubId=${CLUB}`)).json(), { canceled: 4, dropped: 0 });
+
+    assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, kind: "rsvp_2h" })).status, 400);
+    assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, kind: 7 })).status, 400);
+    assert.equal((await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?kind=rsvp_2h`)).status, 400);
+    assert.equal((await asService(h, "DELETE", `/v1/push/reminders/${MEETING}?userId=a%20b`)).status, 400);
+  });
+
   it("rejects a remindAt that is not a real calendar date", async () => {
     const h = createHarness();
     for (const remindAt of ["2027-02-30T12:00:00Z", "2027-04-31T12:00:00Z", "2027-13-01T12:00:00Z", "2027-02-28T25:00:00Z", "2027-02-28"]) {
@@ -383,6 +411,8 @@ describe("request body limits", () => {
     assert.equal(subscribe.status, 413);
     const install = await asUser(h, ANA, "POST", "/v1/push/native-installations", { ...installation(), padding: "x".repeat(17 * 1024) });
     assert.equal(install.status, 413);
+    const worker = await asService(h, "POST", "/v1/push/worker", { padding: "x".repeat(128 * 1024) }, PUSH_WORKER_SECRET);
+    assert.equal(worker.status, 413);
     assert.equal(rows(h, "SELECT id FROM push_subscriptions").length + rows(h, "SELECT id FROM native_push_installations").length, 0);
   });
 });

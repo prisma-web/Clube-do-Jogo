@@ -1,3 +1,4 @@
+import { MEETING_REMINDER_RULES } from "@clube-do-jogo/domain/meetings";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { runPushTick } from "../cron/push-worker";
@@ -9,6 +10,7 @@ import { EXPO_PUSH_TOKEN } from "../push/expo-push";
 import { parsePushMessage, type Fetcher } from "../push/message";
 import {
   cancelReminders,
+  DEFAULT_REMINDER_KIND,
   disableSubscription,
   enqueuePush,
   registerInstallation,
@@ -30,6 +32,8 @@ const REMINDER_PAST_TOLERANCE_MS = 60_000;
 const MEMBER_BODY_BYTES = 16 * 1024;
 const SERVICE_BODY_BYTES = 128 * 1024;
 const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
+const REMINDER_KINDS: ReadonlySet<string> = new Set([DEFAULT_REMINDER_KIND, ...MEETING_REMINDER_RULES.map((rule) => rule.kind)]);
 
 type Body = Record<string, unknown>;
 
@@ -79,6 +83,11 @@ function installationFields(body: Body) {
   const expoPushToken = text(body.expoPushToken);
   if (installationId.length < 8 || installationId.length > 200 || !EXPO_PUSH_TOKEN.test(expoPushToken)) return null;
   return { installationId, expoPushToken };
+}
+
+function reminderKind(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" && REMINDER_KINDS.has(value) ? value : null;
 }
 
 function pushState(value: unknown): EnqueueInput["state"] | null | undefined {
@@ -168,19 +177,23 @@ export function pushRoutes({ fetch, now }: PushDeps) {
     const recipients = userIds(body.userIds);
     const remindAt = instant(text(body.remindAt));
     const message = parsePushMessage({ title: body.title, body: body.body, url: body.url });
-    if (!ID.test(meetingId) || !ID.test(clubId) || !recipients || !message || remindAt === null) return invalid(c);
+    const kind = body.kind === undefined ? DEFAULT_REMINDER_KIND : reminderKind(body.kind);
+    if (!ID.test(meetingId) || !ID.test(clubId) || !recipients || !message || remindAt === null || !kind) return invalid(c);
     if (remindAt < now() - REMINDER_PAST_TOLERANCE_MS) return c.json({ error: "remind_at_in_past" }, 400);
-    const scheduled = await scheduleReminders(c.env.OPS_DB, { meetingId, clubId, userIds: recipients, remindAt, message }, now());
+    const scheduled = await scheduleReminders(c.env.OPS_DB, { meetingId, clubId, kind, userIds: recipients, remindAt, message }, now());
     return c.json({ scheduled });
   });
 
   push.delete("/reminders/:meetingId", ...service, async (c) => {
     const meetingId = c.req.param("meetingId");
-    if (!ID.test(meetingId)) return invalid(c);
-    return c.json(await cancelReminders(c.env.OPS_DB, meetingId, now()));
+    const clubId = c.req.query("clubId");
+    const userId = c.req.query("userId");
+    const kind = reminderKind(c.req.query("kind"));
+    if (!ID.test(meetingId) || kind === null || [clubId, userId].some((id) => id !== undefined && !ID.test(id))) return invalid(c);
+    return c.json(await cancelReminders(c.env.OPS_DB, { meetingId, clubId, userId, kind }, now()));
   });
 
-  push.post("/worker", requireSecret("PUSH_WORKER_SECRET"), async (c) => c.json(await runPushTick(c.env, { fetch }, now())));
+  push.post("/worker", requireSecret("PUSH_WORKER_SECRET"), capBody(SERVICE_BODY_BYTES), async (c) => c.json(await runPushTick(c.env, { fetch }, now)));
 
   return push;
 }

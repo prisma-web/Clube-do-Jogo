@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { LEASE_MS, MAX_DELIVERIES_PER_TICK, RETRY_DELAYS_MS, runPushTick } from "../src/cron/push-worker";
 import { cronJobs } from "../src/cron/schedule";
 import { EXPO_PUSH_URL } from "../src/push/expo-push";
-import { cancelReminders, enqueuePush, purgePushHistory, scheduleReminders } from "../src/push/store";
+import { cancelReminders, enqueuePush, purgePushHistory, registerInstallation, scheduleReminders, upsertSubscription } from "../src/push/store";
 import { createHarness, type OutboundCall } from "./harness";
 import { decryptWithNode, receiver } from "./web-push-receiver";
 
@@ -40,7 +40,7 @@ function addInstallation(h: Harness, userId: string, token = ANA_TOKEN) {
 const enqueue = (h: Harness, eventKey: string, userIds: string[], channels: ("web" | "expo")[] = ["web", "expo"]) =>
   enqueuePush(h.env.OPS_DB, { eventKey, message, userIds, channels }, h.now());
 
-const tick = (h: Harness, maxDeliveries?: number) => runPushTick(h.env, { fetch: h.fetch, maxDeliveries }, h.now());
+const tick = (h: Harness, maxDeliveries?: number) => runPushTick(h.env, { fetch: h.fetch, maxDeliveries }, h.now);
 
 function expoReplies(h: Harness, ticket: (token: string) => unknown) {
   h.outbound.respond = (call: OutboundCall) => {
@@ -56,7 +56,7 @@ describe("push worker tick", () => {
     addWebSubscription(h, ANA);
     await scheduleReminders(
       h.env.OPS_DB,
-      { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now() + 60_000, message },
+      { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now() + 60_000, message },
       h.now(),
     );
     const before = h.roundTrips.count;
@@ -71,7 +71,7 @@ describe("push worker tick", () => {
     addInstallation(h, ANA);
     expoReplies(h, () => ({ status: "ok", id: "ticket-1" }));
     const reminder = { title: "Reunião amanhã", body: "Às 20h no Discord", url: "/c/clube/reunioes" };
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA, BRUNO], remindAt: h.now() + 60_000, message: reminder }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA, BRUNO], remindAt: h.now() + 60_000, message: reminder }, h.now());
     h.advance(60_000);
 
     assert.deepEqual(await tick(h), { reminders: 2, claimed: 2, sent: 2, retried: 0, failed: 0, dead: 0 });
@@ -101,7 +101,7 @@ describe("push worker tick", () => {
   it("drops a reminder's queued deliveries when the meeting is canceled", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
     h.outbound.respond = () => new Response(null, { status: 503 });
     await tick(h);
     const response = await h.request(`/v1/push/reminders/${MEETING}`, { method: "DELETE", headers: { authorization: `Bearer ${h.env.PUSH_ENQUEUE_SECRET}` } });
@@ -115,7 +115,7 @@ describe("push worker tick", () => {
   it("never sends a reminder canceled while its delivery is leased, even when that attempt fails transiently", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
     let release: (response: Response) => void = () => {};
     const stalledResponse = new Promise<Response>((resolve) => (release = resolve));
     h.outbound.respond = () => stalledResponse;
@@ -125,7 +125,7 @@ describe("push worker tick", () => {
     const response = await h.request(`/v1/push/reminders/${MEETING}`, { method: "DELETE", headers: { authorization: `Bearer ${h.env.PUSH_ENQUEUE_SECRET}` } });
     assert.deepEqual(await response.json(), { canceled: 0, dropped: 1 });
     release(new Response(null, { status: 503 }));
-    await stalled;
+    assert.deepEqual(await stalled, { reminders: 1, claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(rows(h, "SELECT status, lease_token FROM push_outbox"), [{ status: "canceled", lease_token: null }]);
 
     h.advance(LEASE_MS + RETRY_DELAYS_MS[0]);
@@ -138,12 +138,12 @@ describe("push worker tick", () => {
   it("drops the earlier reminder's queued retry when the meeting is rescheduled", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
     h.outbound.respond = () => new Response(null, { status: 503 });
     assert.equal((await tick(h)).retried, 1);
 
     const later = h.now() + 60 * 60_000;
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: later, message }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: later, message }, h.now());
     h.outbound.respond = () => new Response(null, { status: 201 });
     h.advance(RETRY_DELAYS_MS[0]);
     assert.equal((await tick(h)).claimed, 0);
@@ -341,10 +341,10 @@ describe("hourly cleanup indexes", () => {
   it("purges canceled deliveries with the rest of the history", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
     h.outbound.respond = () => new Response(null, { status: 503 });
     await tick(h);
-    assert.deepEqual(await cancelReminders(h.env.OPS_DB, MEETING, h.now()), { canceled: 0, dropped: 1 });
+    assert.deepEqual(await cancelReminders(h.env.OPS_DB, { meetingId: MEETING }, h.now()), { canceled: 0, dropped: 1 });
     h.advance(7 * 24 * 60 * 60_000);
     await purgePushHistory(h.env.OPS_DB, h.now());
     assert.equal(rows(h, "SELECT id FROM push_outbox").length + rows(h, "SELECT id FROM meeting_reminders").length, 0);
@@ -379,17 +379,17 @@ describe("cron triggers", () => {
   it("skips the trending refresh when TRENDING_CRON_URL is unset and calls it with its secret when set", async () => {
     const h = createHarness();
     const trending = cronJobs(h.fetch)["0 6 * * *"];
-    assert.equal(await trending(h.env, h.now()), "skipped");
+    assert.equal(await trending(h.env, h.now), "skipped");
     assert.equal(h.outbound.calls.length, 0);
 
     Object.assign(h.env, { TRENDING_CRON_URL: "https://clubedojogo.test/api/explore/trending", TRENDING_CRON_SECRET: "cron-secret" });
     h.outbound.respond = () => new Response(null, { status: 200 });
-    assert.equal(await trending(h.env, h.now()), "refreshed");
+    assert.equal(await trending(h.env, h.now), "refreshed");
     assert.equal(h.outbound.calls[0].url, "https://clubedojogo.test/api/explore/trending");
     assert.deepEqual(h.outbound.calls[0].init.headers, { authorization: "Bearer cron-secret" });
 
     h.outbound.respond = () => new Response(null, { status: 500 });
-    await assert.rejects(trending(h.env, h.now()), /HTTP 500/);
+    await assert.rejects(trending(h.env, h.now), /HTTP 500/);
   });
 
   it("refuses a trending URL on a loopback, private or credentialed host without calling it", async () => {
@@ -404,12 +404,207 @@ describe("cron triggers", () => {
       "https://10.0.0.8/trending",
       "https://printer.local/trending",
       "https://api.internal/trending",
+      "https://localhost./trending",
+      "https://api.internal./trending",
+      "https://printer.local./trending",
+      "https://clubedojogo.localhost../trending",
       "https://user:pass@clubedojogo.test/trending",
       "https://clubedojogo.test:8443/trending",
     ]) {
       Object.assign(h.env, { TRENDING_CRON_URL: url, TRENDING_CRON_SECRET: "cron-secret" });
-      await assert.rejects(trending(h.env, h.now()), /TRENDING_CRON_URL/, url);
+      await assert.rejects(trending(h.env, h.now), /TRENDING_CRON_URL/, url);
     }
     assert.equal(h.outbound.calls.length, 0);
+  });
+});
+
+function stallFirstCall(h: Harness, then: () => Response = () => new Response(null, { status: 201 })) {
+  let release: (response: Response) => void = () => {};
+  const stalledResponse = new Promise<Response>((resolve) => (release = resolve));
+  h.outbound.respond = () => (h.outbound.calls.length === 1 ? stalledResponse : then());
+  return {
+    release,
+    reached: async () => {
+      while (!h.outbound.calls.length) await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
+}
+
+const goneReply = (channel: "web" | "expo") =>
+  channel === "web" ? new Response(null, { status: 410 }) : Response.json({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] });
+
+const expoOk = () => Response.json({ data: [{ status: "ok", id: "t" }] });
+
+const reinstall = (h: Harness, installationId: string, token = ANA_TOKEN) =>
+  registerInstallation(h.env.OPS_DB, { userId: ANA, installationId, expoPushToken: token, platform: "ios", appVersion: null }, h.now());
+
+const expoTokensSent = (h: Harness) =>
+  h.outbound.calls.filter((call) => call.url === EXPO_PUSH_URL).flatMap((call) => (JSON.parse(String(call.init.body)) as { to: string }[]).map(({ to }) => to));
+
+describe("a gone reply from a stale delivery", () => {
+  for (const channel of ["web", "expo"] as const) {
+    const table = channel === "web" ? "push_subscriptions" : "native_push_installations";
+
+    it(`keeps a ${channel} target the member re-registered while the older delivery was in flight`, async () => {
+      const h = createHarness();
+      const endpoint = `https://fcm.googleapis.com/fcm/send/${ANA}`;
+      if (channel === "web") addWebSubscription(h, ANA, endpoint);
+      else await reinstall(h, "installation-ana-1");
+      await enqueue(h, "club:1:game", [ANA], [channel]);
+      const stall = stallFirstCall(h);
+      const stalled = tick(h);
+      await stall.reached();
+
+      h.advance(100);
+      if (channel === "web") {
+        const fresh = receiver().subscription;
+        await upsertSubscription(h.env.OPS_DB, { userId: ANA, endpoint, p256dh: fresh.p256dh, auth: fresh.auth, userAgent: null }, h.now());
+      } else await reinstall(h, "installation-ana-1");
+      stall.release(goneReply(channel));
+      assert.equal((await stalled).dead, 1);
+
+      assert.deepEqual(rows(h, `SELECT disabled_at, version FROM ${table}`), [{ disabled_at: null, version: 2 }]);
+      assert.deepEqual(await enqueue(h, "club:1:next", [ANA], [channel]), { queued: 1, changed: true });
+    });
+
+    it(`keeps a ${channel} target when the gone reply arrives after the lease expired and no tick reclaimed it`, async () => {
+      const h = createHarness();
+      if (channel === "web") addWebSubscription(h, ANA);
+      else addInstallation(h, ANA);
+      await enqueue(h, "club:1:game", [ANA], [channel]);
+      const stall = stallFirstCall(h);
+      const stalled = tick(h);
+      await stall.reached();
+
+      h.advance(LEASE_MS);
+      stall.release(goneReply(channel));
+      await stalled;
+
+      assert.deepEqual(rows(h, `SELECT disabled_at, version FROM ${table}`), [{ disabled_at: null, version: 1 }]);
+      assert.deepEqual(await enqueue(h, "club:1:next", [ANA], [channel]), { queued: 1, changed: true });
+    });
+  }
+});
+
+describe("an Expo token re-registered by the same member under a new installation id", () => {
+  it("still delivers what was queued for the previous installation", async () => {
+    const h = createHarness();
+    await reinstall(h, "installation-ana-1");
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    await reinstall(h, "installation-ana-2");
+    h.outbound.respond = expoOk;
+
+    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
+  });
+
+  it("sends an event once when it is enqueued again while the previous installation's delivery is in flight", async () => {
+    const h = createHarness();
+    await reinstall(h, "installation-ana-1");
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    const stall = stallFirstCall(h, expoOk);
+    const stalled = tick(h);
+    await stall.reached();
+
+    await reinstall(h, "installation-ana-2");
+    assert.deepEqual(await enqueue(h, "club:1:game", [ANA], ["expo"]), { queued: 0, changed: true });
+    assert.equal((await tick(h)).claimed, 0);
+    stall.release(expoOk());
+    assert.equal((await stalled).sent, 1);
+
+    h.advance(LEASE_MS);
+    assert.equal((await tick(h)).claimed, 0);
+    assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
+  });
+
+  it("sends an event once when the new installation already had its own delivery for it", async () => {
+    const h = createHarness();
+    const otherToken = "ExpoPushToken[ana-other-0123456789]";
+    await reinstall(h, "installation-ana-1");
+    await reinstall(h, "installation-ana-2", otherToken);
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    await reinstall(h, "installation-ana-2");
+    h.outbound.respond = expoOk;
+
+    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
+    assert.deepEqual(rows(h, "SELECT status FROM push_outbox ORDER BY status"), [{ status: "canceled" }, { status: "sent" }]);
+  });
+
+  it("drops the new installation's queued copy of an event the previous installation is already delivering", async () => {
+    const h = createHarness();
+    const otherToken = "ExpoPushToken[ana-other-0123456789]";
+    await reinstall(h, "installation-ana-1");
+    await reinstall(h, "installation-ana-2", otherToken);
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    h.sqlite
+      .prepare("UPDATE push_outbox SET next_attempt_at = next_attempt_at + 1 WHERE target_id = (SELECT id FROM native_push_installations WHERE installation_id = 'installation-ana-2')")
+      .run();
+    const stall = stallFirstCall(h, expoOk);
+    const stalled = tick(h, 1);
+    await stall.reached();
+
+    await reinstall(h, "installation-ana-2");
+    stall.release(expoOk());
+    assert.equal((await stalled).sent, 1);
+    h.advance(LEASE_MS);
+    assert.equal((await tick(h)).claimed, 0);
+    assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
+  });
+});
+
+describe("rescheduling a meeting reminder", () => {
+  const schedule = (h: Harness, remindAt: number, kind = "default") =>
+    scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind, userIds: [ANA], remindAt, message }, h.now());
+
+  it("cancels only that reminder's deliveries and never another event about the same meeting", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    await schedule(h, h.now());
+    await enqueue(h, `meeting:${MEETING}:changed`, [ANA], ["web"]);
+    h.outbound.respond = () => new Response(null, { status: 503 });
+    assert.equal((await tick(h)).retried, 2);
+
+    assert.equal(await schedule(h, h.now() + 5 * 60_000), 1);
+    assert.deepEqual(rows(h, "SELECT event_key, status FROM push_outbox ORDER BY event_key"), [
+      { event_key: `meeting:${MEETING}:changed`, status: "pending" },
+      { event_key: rows(h, "SELECT 'reminder:' || id AS k FROM meeting_reminders WHERE sent_at IS NOT NULL")[0].k, status: "canceled" },
+    ]);
+  });
+
+  it("ignores a repeat of a time already sent and keeps the reminder that replaced it", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    const first = h.now();
+    const later = h.now() + 5 * 60_000;
+    await schedule(h, first);
+    assert.equal((await tick(h)).sent, 1);
+    assert.equal(await schedule(h, later), 1);
+
+    assert.equal(await schedule(h, first), 0);
+    assert.deepEqual(rows(h, "SELECT remind_at, sent_at IS NOT NULL AS sent, canceled_at FROM meeting_reminders ORDER BY remind_at"), [
+      { remind_at: first, sent: 1, canceled_at: null },
+      { remind_at: later, sent: 0, canceled_at: null },
+    ]);
+    h.advance(later - h.now());
+    assert.deepEqual(await tick(h), { reminders: 1, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+  });
+
+  it("replaces only the reminder of the same kind", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    await schedule(h, h.now(), "rsvp_7d");
+    await schedule(h, h.now(), "rsvp_3d");
+    h.outbound.respond = () => new Response(null, { status: 503 });
+    assert.equal((await tick(h)).retried, 2);
+
+    assert.equal(await schedule(h, h.now() + 60_000, "rsvp_3d"), 1);
+    assert.deepEqual(
+      rows(h, "SELECT r.kind, o.status FROM push_outbox o JOIN meeting_reminders r ON r.id = o.reminder_id ORDER BY r.kind"),
+      [
+        { kind: "rsvp_3d", status: "canceled" },
+        { kind: "rsvp_7d", status: "pending" },
+      ],
+    );
   });
 });

@@ -109,7 +109,13 @@ What changes against the Vercel worker above:
 - Push receipts are not polled. `DeviceNotRegistered` is acted on when Expo returns it in the ticket.
 - An Expo token keeps one active installation. It moves to another account only when the installation id and the
   token both match; the Vercel RPC moves it on either. A token active on another account under a different
-  installation id answers `409`.
+  installation id answers `409`. A member who registers the same token under a new installation id keeps the
+  queued deliveries: they move to the new installation, and one event never reaches the token twice.
+- A gone answer disables a subscription or installation only while the tick still holds its lease and the target
+  keeps the `version` read at claim, so a stale answer never disables a target re-registered meanwhile.
+- Meeting reminders keep the domain's kinds (`MeetingReminderKind`): one unsent reminder per member, meeting and
+  kind, as in the Postgres `meeting_reminders` table, so `rsvp_7d`, `rsvp_3d` and `rsvp_1d` stay active together.
+  Rescheduling or canceling a kind touches only that kind's reminders and their deliveries.
 - Recipient filtering (`push_enabled`, blocks, club membership) stays with the caller, which reads Postgres when an
   event happens, not on the tick.
 
