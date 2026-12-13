@@ -148,6 +148,17 @@ function deckParam() {
   return new URL(window.location.href).searchParams.get(QUICK_VOTING_PARAM);
 }
 
+function recordDeckCard(id: string) {
+  const url = new URL(window.location.href);
+  const current = url.searchParams.get(QUICK_VOTING_PARAM);
+  if (!current || current === QUICK_VOTING_START) {
+    replaceUrlParams({ [QUICK_VOTING_PARAM]: id });
+    return;
+  }
+  url.searchParams.set(QUICK_VOTING_PARAM, id);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 export function QuickVotingDeck() {
   const { clubId: routeClubId } = useClub();
   const tab = useUrlParams().get("aba");
@@ -424,7 +435,7 @@ export function QuickVotingDeck() {
     return () => setQuickVotingOpen(false);
   }, [open]);
   useEffect(() => {
-    if (onVotingPage && visible && cardId && engaged) replaceUrlParams({ [QUICK_VOTING_PARAM]: cardId });
+    if (onVotingPage && visible && cardId && engaged) recordDeckCard(cardId);
   }, [cardId, engaged, onVotingPage, visible]);
   useEffect(() => {
     if (!visible && arrived && roundLoaded.current === dismissedKey && deckParam()) replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
@@ -452,6 +463,7 @@ export function QuickVotingDeck() {
   const holding = Boolean(card && held === card.game.id);
   if (held && !holding) setHeld(null);
   const stack = card ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
+  const dealing = Boolean(opening && !opening.reduced);
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
     const last = live.length <= 1;
@@ -642,7 +654,13 @@ export function QuickVotingDeck() {
                     <>
                       <div className="grid w-full flex-1 place-items-center px-6 py-4">
                         <div className="relative aspect-[63/88]" style={{ width: CARD_WIDTH }}>
-                          <div ref={stackRef} className="absolute inset-0" style={opening && !opening.reduced ? { visibility: "hidden" } : undefined}>
+                          <div
+                            ref={stackRef}
+                            className="absolute inset-0"
+                            style={dealing ? { opacity: 0, willChange: "opacity" } : undefined}
+                            aria-hidden={dealing || undefined}
+                            inert={dealing}
+                          >
                           {[
                             ...flights.map((entry, index) => (
                               <DeckCard
@@ -762,6 +780,7 @@ function DeckCard({
   const { game } = item;
   const top = depth === 0;
   const flying = depth < 0;
+  const promoted = depth <= 1;
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
   const still = prefersReducedMotion();
   const rotate = useTransform(values.x, quickDeckCardRotation);
@@ -823,8 +842,8 @@ function DeckCard({
         style={{ x: values.x, y: values.y, rotate, opacity: values.fade, transformOrigin: "50% 100%" }}
         className={cn("relative h-full touch-none select-none", top && "cursor-grab active:cursor-grabbing")}
       >
-        <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className="relative h-full will-change-transform">
-          <QuickCardFront game={game} {...art} tilt={top || flying ? tilt : undefined} />
+        <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className={cn("relative h-full", promoted && "will-change-transform")}>
+          <QuickCardFront game={game} {...art} tilt={promoted ? tilt : undefined} />
           <motion.div
             aria-hidden
             initial={false}
@@ -842,7 +861,7 @@ function DeckCard({
           style={{ borderRadius: "4.6% / 3.293%" }}
           className="absolute inset-0 z-[5] outline-none [-webkit-touch-callout:none] focus-visible:shadow-[inset_0_0_0_3px_var(--accent)]"
         />
-        {(top || flying) && (
+        {promoted && (
           <>
             <Stamp label={voteChoiceLabels.would_play} tone="tone-positive" opacity={leanYes} className="left-5 top-14 -rotate-[14deg]" />
             <Stamp label={voteChoiceLabels.would_not_play} tone="tone-negative" opacity={leanNo} className="right-5 top-20 rotate-[14deg]" />

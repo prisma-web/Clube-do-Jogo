@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { memo, useMemo, type CSSProperties, type ReactNode } from "react";
 import { motion, useTransform, type MotionValue } from "motion/react";
 import { Gamepad2 } from "lucide-react";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@clube-do-jogo/domain";
 import type { Game } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { BACK_EDGE, BACK_FOIL, BACK_SWEEP, GLARE_LAYERS, enamel, foilRecipe, type FoilLayer } from "./foils";
+import { BACK_EDGE, BACK_FOIL, BACK_SWEEP, enamel, foilRecipe, foilSheen, type FoilLayer } from "./foils";
 import { CARD_BACK_ART, CARD_BACK_MARK } from "./card-back-art";
 
 export type CardTilt = {
@@ -22,60 +22,44 @@ export type CardTilt = {
   readonly mag: MotionValue<number>;
 };
 
-function layerStyle(spec: FoilLayer): CSSProperties {
-  return {
-    background: spec.background || undefined,
-    mixBlendMode: spec.blend as CSSProperties["mixBlendMode"],
-    backgroundBlendMode: spec.backgroundBlend,
-  };
-}
-
-function Moving({ spec, tilt, className }: { spec: FoilLayer; tilt?: CardTilt; className: string }) {
-  if (!tilt) return <div aria-hidden className={cn(className, "qc-still")} style={{ ...layerStyle(spec), opacity: spec.o0 }} />;
-  return <LiveLayer spec={spec} tilt={tilt} className={className} />;
-}
-
-function LiveLayer({ spec, tilt, className }: { spec: FoilLayer; tilt: CardTilt; className: string }) {
-  const x = useTransform(tilt.nx, (v) => `${(spec.mx * v).toFixed(2)}%`);
-  const y = useTransform(tilt.ny, (v) => `${(spec.my * v).toFixed(2)}%`);
-  const opacity = useTransform(tilt.mag, (m) => spec.o0 + (spec.o1 - spec.o0) * m);
+function Still({ spec, className }: { spec: FoilLayer; className: string }) {
   return (
-    <motion.div
+    <div
       aria-hidden
       className={className}
       style={{
-        ...layerStyle(spec),
-        x,
-        y,
-        opacity,
+        background: spec.background || undefined,
+        mixBlendMode: spec.blend as CSSProperties["mixBlendMode"],
+        backgroundBlendMode: spec.backgroundBlend,
+        opacity: spec.o0,
       }}
     />
   );
 }
 
-function Shell({ edge, tilt, className, children }: {
-  edge: FoilLayer;
-  tilt?: CardTilt;
-  className?: string;
-  children: ReactNode;
-}) {
+const SHEEN = { mx: 18, my: 14, rest: 0.14 } as const;
+
+function Sheen({ background, tilt }: { background: string; tilt: CardTilt }) {
+  const x = useTransform(tilt.nx, (v) => `${(SHEEN.mx * v).toFixed(2)}%`);
+  const y = useTransform(tilt.ny, (v) => `${(SHEEN.my * v).toFixed(2)}%`);
+  const opacity = useTransform(tilt.mag, (m) => SHEEN.rest + (1 - SHEEN.rest) * m);
+  return <motion.div aria-hidden className="qc-sheen" style={{ background, x, y, opacity }} />;
+}
+
+function Shell({ edge, className, children }: { edge: FoilLayer; className?: string; children: ReactNode }) {
   return (
     <div className={cn("qc", className)}>
       <div className="qc-ring" aria-hidden>
-        <Moving spec={edge} tilt={tilt} className="qc-layer" />
+        <Still spec={edge} className="qc-layer" />
       </div>
       {children}
     </div>
   );
 }
 
-function Glare({ tilt }: { tilt?: CardTilt }) {
-  return GLARE_LAYERS.map((spec) => <Moving key={spec.className} spec={spec} tilt={tilt} className={cn("qc-fx", spec.className)} />);
-}
-
 type CardGame = Pick<Game, "id" | "title" | "genres" | "platforms" | "release_year" | "duration_hours">;
 
-export function QuickCardFront({
+export const QuickCardFront = memo(function QuickCardFront({
   game,
   cover,
   layout,
@@ -88,8 +72,15 @@ export function QuickCardFront({
   ratio: number | null;
   tilt?: CardTilt;
 }) {
-  const { seed, foil: foilKind, hue } = quickCardStyle(game.id);
-  const foil = foilRecipe(foilKind, seed);
+  const { foil, foilKind, hue, sheen } = useMemo(() => {
+    const style = quickCardStyle(game.id);
+    return {
+      foil: foilRecipe(style.foil, style.seed),
+      foilKind: style.foil,
+      hue: style.hue,
+      sheen: foilSheen(style.foil, style.seed),
+    };
+  }, [game.id]);
   const facts = gameCardFacts(game);
   const title = quickCardTitle(game.title);
   const gem = enamel(hue, foil.gold);
@@ -138,20 +129,20 @@ export function QuickCardFront({
       <span />
     );
   const art = foil.art.map((spec, index) => (
-    <Moving key={`art${index}`} spec={spec} tilt={tilt} className={cn("qc-fx", index === 0 && "qc-hot")} />
+    <Still key={`art${index}`} spec={spec} className={cn("qc-fx", index === 0 && "qc-hot")} />
   ));
   const frame =
     foil.frame && layout === "full" ? (
       <>
         {foil.frame.map((spec, index) => (
           <div key={`band${index}`} aria-hidden className={cn("qc-band", index === 0 && "qc-hot")} style={{ mixBlendMode: spec.blend as CSSProperties["mixBlendMode"] }}>
-            <Moving spec={{ ...spec, blend: "normal" }} tilt={tilt} className="qc-layer" />
+            <Still spec={{ ...spec, blend: "normal" }} className="qc-layer" />
           </div>
         ))}
         <div aria-hidden className="qc-bandline" />
       </>
     ) : foil.frame ? (
-      foil.frame.map((spec, index) => <Moving key={`under${index}`} spec={spec} tilt={tilt} className={cn("qc-fx qc-under", index === 0 && "qc-hot")} />)
+      foil.frame.map((spec, index) => <Still key={`under${index}`} spec={spec} className={cn("qc-fx qc-under", index === 0 && "qc-hot")} />)
     ) : null;
 
   let face: ReactNode;
@@ -205,25 +196,25 @@ export function QuickCardFront({
   }
 
   return (
-    <Shell edge={foil.edge} tilt={tilt} className={cn(foil.gold && "qc-gold")}>
+    <Shell edge={foil.edge} className={cn(foil.gold && "qc-gold")}>
       <div className="qc-face" data-layout={layout} data-foil={foilKind}>
         {face}
-        <Glare tilt={tilt} />
+        {tilt && <Sheen background={sheen} tilt={tilt} />}
         <div aria-hidden className="qc-rim" />
       </div>
     </Shell>
   );
-}
+});
 
-export function QuickCardBack({ tilt }: { tilt?: CardTilt }) {
+export function QuickCardBack() {
   return (
-    <Shell edge={BACK_EDGE} tilt={tilt}>
+    <Shell edge={BACK_EDGE}>
       <div className="qc-face qc-back" aria-hidden>
         <div className="qc-back-art" style={{ backgroundImage: CARD_BACK_ART }} />
         <div className="qc-back-halo" />
         <div className="qc-back-frame" />
         {BACK_FOIL.map((spec, index) => (
-          <Moving key={index} spec={spec} tilt={tilt} className={cn("qc-fx", index === 0 && "qc-hot")} />
+          <Still key={index} spec={spec} className={cn("qc-fx", index === 0 && "qc-hot")} />
         ))}
         <div className="qc-back-mark" style={{ backgroundImage: CARD_BACK_MARK }} />
         <div className="qc-back-word">
@@ -236,8 +227,7 @@ export function QuickCardBack({ tilt }: { tilt?: CardTilt }) {
             <b key={color} style={{ color }} />
           ))}
         </div>
-        <Moving spec={BACK_SWEEP} tilt={tilt} className="qc-fx qc-sweep" />
-        <Glare tilt={tilt} />
+        <Still spec={BACK_SWEEP} className="qc-fx qc-sweep" />
         <div className="qc-rim" />
       </div>
     </Shell>
