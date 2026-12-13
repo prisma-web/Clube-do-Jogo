@@ -11,6 +11,7 @@ import Animated, {
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSequence,
   withSpring,
   withTiming,
@@ -81,7 +82,7 @@ import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } f
 import { CARD_RATIO, deckCardWidth } from './geometry';
 import { makeBurst } from './particles';
 import { Finale } from './Finale';
-import { DECK_BEATS, DECK_STYLE, DECK_TIMELINE } from './style';
+import { DECK_BEATS, DECK_FINALE, DECK_STYLE, DECK_TIMELINE } from './style';
 import { TiltSensor, useTiltValues } from './tilt';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -720,8 +721,8 @@ export function QuickVotingDeck() {
   const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: mark.get() }] }));
   useEffect(() => {
     if (!finished) return;
-    haptic.done();
-    if (!reduced) mark.set(withSequence(withTiming(0.2, { duration: 0 }), withSpring(1, MARK_SPRING)));
+    if (reduced) haptic.done();
+    if (!reduced) mark.set(withSequence(withTiming(0.2, { duration: 0 }), withDelay(DECK_FINALE.impactAt, withSpring(1, MARK_SPRING))));
   }, [finished, mark, reduced]);
   const headerStyle = useAnimatedStyle(() => {
     if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };

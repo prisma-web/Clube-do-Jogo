@@ -20,6 +20,22 @@ export function composeOrder<T extends { game: { id: string } }>(
   return null;
 }
 
+export function within<T>(pending: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(null), Math.max(0, ms));
+    pending.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 const RETRY_BASE_MS = 1000;
 const RETRY_MAX_MS = 30_000;
 

@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { BlendMode, Canvas, FilterMode, MipmapMode, Picture, Skia } from '@shopify/react-native-skia';
+import { Canvas, FilterMode, MipmapMode, Picture, Skia } from '@shopify/react-native-skia';
 import { Easing, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptic } from '@/ui/base';
 import type { BackSprite } from './card-ink';
-import { phase } from './entrance';
-import { placeConfetti, placePops, tossedCard } from './finale-motion';
-import type { Burst } from './particles';
-import { DECK_FINALE } from './style';
+import { impactTime, phase } from './entrance';
+import { tossedCard } from './finale-motion';
+import { placeDust, placeStreaks, placeWisps } from './particle-motion';
+import { drawFlash, drawGlow, drawRing, drawShock, drawSwarm, type Burst } from './particles';
+import { DECK_FINALE, DECK_FINALE_BEATS } from './style';
 
-const tick = () => haptic.tick();
+const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
 
 export function Finale({ burst, back, width, height, cardWidth, cardHeight, markX, markY }: {
   burst: Burst;
@@ -37,39 +38,50 @@ export function Finale({ burst, back, width, height, cardWidth, cardHeight, mark
   useAnimatedReaction(
     () => clock.get(),
     (now, before) => {
-      for (const pop of DECK_FINALE.pops) {
-        if (pop.at > 0 && (before ?? 0) < pop.at && now >= pop.at) scheduleOnRN(tick);
+      for (const beat of DECK_FINALE_BEATS) {
+        if ((before ?? 0) < beat.at && now >= beat.at) scheduleOnRN(beatHaptic, beat.haptic);
       }
     },
   );
 
   const picture = useDerivedValue(() => {
-    const t = clock.get();
+    const f = DECK_FINALE;
+    const t = impactTime(clock.get(), f.impactAt, f.hold);
     const canvas = tools.recorder.beginRecording(tools.bounds);
-    const ring = phase(t, 0, DECK_FINALE.ringLife);
-    if (ring > 0 && ring < 1) {
-      burst.ring.setAlphaf(1 - ring);
-      burst.ring.setStrokeWidth(2 + 10 * (1 - ring));
-      canvas.drawCircle(markX, markY, width * (0.08 + 0.45 * (1 - (1 - ring) * (1 - ring))), burst.ring);
+    const unit = width * 0.62;
+    const hit = t >= f.impactAt ? 1 - phase(t, f.impactAt, f.kickLife) : 0;
+    if (hit > 0) canvas.translate(Math.sin(t * 0.19) * hit * hit * f.kick, Math.cos(t * 0.27) * hit * hit * f.kick);
+    if (t < f.impactAt) {
+      const built = phase(t, 0, f.impactAt);
+      drawGlow(canvas, burst, markX, markY, unit * (0.3 + 0.5 * built), built * built * f.glow);
+      drawRing(canvas, burst, markX, markY, unit * (1.4 - 1.25 * built * built), 1.5 + 6 * built, built * f.ring);
+      placeWisps(burst.finale.wisps.xforms, t, 0, f.impactAt, markX, markY, unit * 1.3, f.wispSize);
+      drawSwarm(canvas, burst, burst.finale.wisps);
+    } else {
+      drawFlash(canvas, burst, phase(t, f.impactAt, f.flashLife), f.flash);
+      placeDust(burst.finale.dust.xforms, t, f.impactAt, f.dustLife, markX, markY, unit, height * 0.2, f.dustSize);
+      drawSwarm(canvas, burst, burst.finale.dust);
+      drawShock(canvas, burst, markX, markY, unit, phase(t, f.impactAt, f.ringLife), f.ring);
+      placeStreaks(burst.finale.streaks.xforms, t, f.impactAt, f.streakLife, markX, markY, unit, f.streakSize);
+      drawSwarm(canvas, burst, burst.finale.streaks);
+      const settled = phase(t, f.settleAt, f.settleLife);
+      if (settled > 0 && settled < 1) drawRing(canvas, burst, markX, markY, unit * (0.18 + 0.5 * settled), 2, (1 - settled) * f.settle);
     }
     if (back) {
       back.paint.setAlphaf(1);
-      for (let i = 0; i < DECK_FINALE.cards; i++) {
-        const card = tossedCard(i, t, width, height);
+      const reach = (Math.hypot(back.room.width, back.room.height) * f.cardScale) / 2;
+      for (let i = 0; i < f.cards; i++) {
+        const card = tossedCard(i, t, width, height, markY, reach);
         if (!card.shown) continue;
         canvas.save();
         canvas.translate(card.x, card.y);
         canvas.rotate((card.turn * 180) / Math.PI, 0, 0);
-        canvas.scale(DECK_FINALE.cardScale, DECK_FINALE.cardScale);
+        canvas.scale(f.cardScale, f.cardScale);
         canvas.translate(-cardWidth / 2, -cardHeight / 2);
         canvas.drawImageRectOptions(back.image, back.source, back.room, FilterMode.Linear, MipmapMode.None, back.paint);
         canvas.restore();
       }
     }
-    placeConfetti(burst.confetti.xforms, t, width, height);
-    canvas.drawAtlas(burst.atlas, burst.confetti.sources, burst.confetti.xforms, burst.paint, BlendMode.Modulate, burst.confetti.colors);
-    placePops(burst.pops.xforms, t, width, height, markX, markY);
-    canvas.drawAtlas(burst.atlas, burst.pops.sources, burst.pops.xforms, burst.paint, BlendMode.Modulate, burst.pops.colors);
     return tools.recorder.finishRecordingAsPicture();
   }, [tools, burst, back, width, height, cardWidth, cardHeight, markX, markY]);
 
