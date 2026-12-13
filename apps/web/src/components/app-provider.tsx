@@ -2,6 +2,7 @@
 
 import {
   acknowledgeRewardGrant,
+  clearPendingVoteEffects,
   createDataClient,
   CYCLE_SELECT,
   DEMO_VOTE_LIMIT,
@@ -435,6 +436,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const next = session?.user ?? null;
         const nextId = next?.id ?? null;
         if (knownIdentity.current !== undefined && knownIdentity.current !== nextId) {
+          clearPendingVoteEffects();
           dropQueries(queryClient);
           setSessionEpoch((epoch) => epoch + 1);
         }
@@ -614,6 +616,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : `${notes.unsynced} anotações ainda não enviadas continuam salvas neste aparelho até serem sincronizadas.`,
         );
     }
+    clearPendingVoteEffects();
     dropQueries(queryClient);
     if (isDemo) resetDemoSession(dataClient);
     setSessionEpoch((epoch) => epoch + 1);

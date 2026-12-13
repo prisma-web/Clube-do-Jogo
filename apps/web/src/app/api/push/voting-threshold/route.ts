@@ -1,3 +1,5 @@
+import { uuidPattern } from "@clube/catalog-contracts";
+import { MAX_THRESHOLD_GAMES } from "@clube-do-jogo/data";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -13,11 +15,21 @@ type RequestBody = {
   action?: unknown;
   voteMonth?: unknown;
   gameId?: unknown;
+  gameIds?: unknown;
 };
 type ThresholdRecipient = {
   recipient_user_id: string;
   notification_sequence: number;
 };
+
+function savedGameIds({ gameId, gameIds = [] }: RequestBody): string[] | null {
+  if (!Array.isArray(gameIds) || gameIds.length > MAX_THRESHOLD_GAMES) return null;
+  const sent: unknown[] = gameId === undefined ? gameIds : [gameId, ...gameIds];
+  if (!sent.every((id) => typeof id === "string" && uuidPattern.test(id))) return null;
+  const ids = new Set((sent as string[]).map((id) => id.toLowerCase()));
+  if (!ids.size || ids.size > MAX_THRESHOLD_GAMES) return null;
+  return [...ids];
+}
 
 function validMonth(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -61,27 +73,39 @@ export async function POST(request: Request) {
     return NextResponse.json({ changed: Boolean(data) });
   }
 
-  const gameId = typeof body.gameId === "string" ? body.gameId : "";
-  if (action !== "vote-saved" || !gameId)
+  const gameIds = savedGameIds(body);
+  if (action !== "vote-saved" || !gameIds)
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });
 
-  const { data: votes, error: votesError } = await admin
-    .from("votes")
-    .select("user_id, created_at")
-    .eq("club_id", club.id)
-    .eq("vote_month", voteMonth)
-    .eq("game_id", gameId)
-    .order("created_at", { ascending: true })
-    .limit(1);
-  if (votesError)
-    return databaseErrorResponse(
-      votesError,
-      "Não foi possível validar o jogo.",
-    );
-  if (!votes?.length || votes[0].user_id !== user.id)
-    return NextResponse.json({ sent: 0, changed: false });
+  const remaining = new Set(gameIds);
+  let broughtFirst = false;
+  while (remaining.size && !broughtFirst) {
+    const { data: votes, error: votesError } = await admin
+      .from("votes")
+      .select("game_id, user_id")
+      .eq("club_id", club.id)
+      .eq("vote_month", voteMonth)
+      .in("game_id", [...remaining])
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+    if (votesError)
+      return databaseErrorResponse(
+        votesError,
+        "Não foi possível validar o jogo.",
+      );
+    const unresolved = remaining.size;
+    for (const vote of votes ?? []) {
+      if (!remaining.delete(vote.game_id)) continue;
+      if (vote.user_id === user.id) {
+        broughtFirst = true;
+        break;
+      }
+    }
+    if (remaining.size === unresolved) break;
+  }
+  if (!broughtFirst) return NextResponse.json({ sent: 0, changed: false });
 
   const { data: recipients, error: recipientsError } = await admin.rpc(
     "claim_vote_threshold_notifications",

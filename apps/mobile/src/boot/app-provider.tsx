@@ -7,6 +7,7 @@ import * as Network from 'expo-network';
 import type { Session } from '@supabase/supabase-js';
 import {
   chooseActiveClub,
+  clearPendingVoteEffects,
   createDataClient,
   readClubMemberships,
   readSessionAssurance,
@@ -276,6 +277,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
       const generation = ++generationRef.current;
       clearSeededRetry();
+      clearPendingVoteEffects();
       dropQueries();
       if (!session || mfaPending) forgetStoredQueries();
       const nextEpoch = sessionEpochRef.current + 1;
@@ -428,6 +430,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
+    clearPendingVoteEffects();
     dropQueries();
     forgetStoredQueries();
     resetDemoSession(dataClientFor(demoClubSelection().clubId));
