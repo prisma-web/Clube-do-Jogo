@@ -39,6 +39,8 @@
     "catalog:batch": "node --max-old-space-size=256 scripts/catalog-mvp/batch.mjs",
     "custom-games:export": "node scripts/custom-games/export.mjs",
     "custom-games:merge": "node scripts/custom-games/merge.mjs",
+    "media:catalog-variants": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media/catalog-variants.mjs",
+    "test:media-scripts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/media/*.test.mjs",
     "media:migrate-avatars": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media/migrate-avatars.mjs",
     "media:migrate-notes": "tsx scripts/media/migrate-note-images.mjs",
     "db:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/pg-backup-r2.mjs",

@@ -1,9 +1,9 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Line } from 'react-native-svg';
-import { retrospectiveCopy, retrospectiveMemberName, retrospectiveShortMonth, type Profile, type RetrospectiveStageTone } from '@clube-do-jogo/domain';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { motionStagger, retrospectiveCopy, retrospectiveMemberName, retrospectiveShortMonth, type Profile, type RetrospectiveStageTone } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import { timing } from '@/theme/motion';
@@ -11,12 +11,11 @@ import { Icon, Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
 import { Avatar, Poster } from '@/ui/media';
 import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
+import { TrackFill } from '@/ui/track-fill';
 
 export const RetrospectiveNav = createContext<{ openGame: (gameId: string) => void }>({ openGame: () => undefined });
 
 export const useRetrospectiveNav = () => use(RetrospectiveNav);
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const toneColor: Record<RetrospectiveStageTone, string> = {
   finished: 'sys-green',
@@ -24,23 +23,50 @@ const toneColor: Record<RetrospectiveStageTone, string> = {
   skipped: 'label-3',
 };
 
-export function ProgressRing({ ratio, tone, size, strokeWidth = 4 }: { ratio: number; tone: RetrospectiveStageTone; size: number; strokeWidth?: number }) {
+export function ProgressRing({ ratio, tone, size, strokeWidth = 4, delay = 0 }: { ratio: number; tone: RetrospectiveStageTone; size: number; strokeWidth?: number; delay?: number }) {
   const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
+  const half = size / 2;
   const clamped = Math.max(0, Math.min(1, ratio));
   const progress = useSharedValue(0);
   const track = useColor('fill-2');
   const stroke = useColor(toneColor[tone]);
   useEffect(() => {
-    progress.set(withTiming(clamped, timing.glide));
-  }, [clamped, progress]);
-  const props = useAnimatedProps(() => ({ strokeDasharray: `${circumference * progress.get()} ${circumference}` }));
+    progress.set(withDelay(delay, withTiming(clamped, timing.glide)));
+  }, [clamped, delay, progress]);
+  const first = useAnimatedStyle(() => {
+    const p = progress.get();
+    return { opacity: p > 0 ? 1 : 0, transform: [{ rotate: `${Math.min(p, 0.5) * 360}deg` }] };
+  });
+  const second = useAnimatedStyle(() => {
+    const p = progress.get();
+    return { opacity: p >= 0.5 ? 1 : 0, transform: [{ rotate: `${(Math.max(p, 0.5) - 0.5) * 360}deg` }] };
+  });
+  const start = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
+  const arc = (from: number, to: number) => `M${half},${from} A${radius},${radius} 0 0 0 ${half},${to}`;
   return (
-    <View pointerEvents="none" className="absolute inset-0" style={{ transform: [{ rotate: '-90deg' }] }}>
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={track} strokeWidth={strokeWidth} />
-        {clamped > 0 ? <AnimatedCircle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" animatedProps={props} /> : null}
+    <View pointerEvents="none" className="absolute inset-0">
+      <Svg width={size} height={size}>
+        <Circle cx={half} cy={half} r={radius} fill="none" stroke={track} strokeWidth={strokeWidth} />
       </Svg>
+      {clamped > 0 ? (
+        <>
+          <View style={{ position: 'absolute', left: half, top: 0, width: half, height: size, overflow: 'hidden' }}>
+            <Animated.View style={[{ position: 'absolute', left: -half, top: 0, width: size, height: size }, first]}>
+              <Svg width={size} height={size}>
+                <Path d={arc(half - radius, half + radius)} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" />
+              </Svg>
+            </Animated.View>
+          </View>
+          <View style={{ position: 'absolute', left: 0, top: 0, width: half, height: size, overflow: 'hidden' }}>
+            <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, second]}>
+              <Svg width={size} height={size}>
+                <Path d={arc(half + radius, half - radius)} fill="none" stroke={stroke} strokeWidth={strokeWidth} strokeLinecap="round" />
+              </Svg>
+            </Animated.View>
+          </View>
+          <Animated.View style={[{ position: 'absolute', left: half - strokeWidth / 2, top: half - radius - strokeWidth / 2, width: strokeWidth, height: strokeWidth, borderRadius: strokeWidth / 2, backgroundColor: stroke }, start]} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -111,17 +137,12 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
 }
 
 export function AnimatedBar({ percent, tone, index = 0 }: { percent: number; tone: string; index?: number }) {
-  const width = useSharedValue(0);
-  const target = Math.max(0, Math.min(100, percent));
+  const ratio = useSharedValue(0);
+  const target = Math.max(0, Math.min(100, percent)) / 100;
   useEffect(() => {
-    width.set(withDelay(Math.min(index, 12) * 50, withTiming(target, timing.open)));
-  }, [index, target, width]);
-  const style = useAnimatedStyle(() => ({ width: `${width.get()}%` }));
-  return (
-    <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill-2">
-      <Animated.View className={`h-full rounded-full ${tone}`} style={style} />
-    </View>
-  );
+    ratio.set(withDelay(motionStagger(index), withTiming(target, timing.open)));
+  }, [index, target, ratio]);
+  return <TrackFill ratio={ratio} className="mt-1 h-1.5 rounded-full bg-fill-2" fillClassName={`rounded-full ${tone}`} />;
 }
 
 export function GameRowButton({ month, gameId, title, coverUrl, onPress, children }: { month: string; gameId: string; title: string; coverUrl: string | null; onPress: () => void; children?: ReactNode }) {
@@ -151,7 +172,7 @@ export function RoundCover({ src, size, dim }: { src: string | null | undefined;
   const url = imageUrl(src);
   return (
     <View className="overflow-hidden rounded-full bg-fill-3" style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }}>
-      {url && !failed ? <Image source={url} contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
+      {url && !failed ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useIsFocused } from 'expo-router';
-import { markBody, markTransition, NAV_PERF } from '@/boot/nav-perf';
+import { markBody, markDestination, markTransition, NAV_PERF, useDestinationMark } from '@/boot/nav-perf';
 import { goBack } from '@/lib/nav';
 import { ThemeSection } from '@/theme/surfaces';
 import { Button } from '@/ui/button';
@@ -58,8 +58,7 @@ const PROBE_MODES: readonly BodyMode[] = ['start', 'end', 'now'];
 let probeTurn = 0;
 
 function pickBodyMode(immediate: boolean): BodyMode {
-  if (immediate) return 'now';
-  if (!NAV_PERF) return 'start';
+  if (immediate || !NAV_PERF) return 'now';
   const mode = PROBE_MODES[probeTurn++ % PROBE_MODES.length] ?? 'start';
   markBody('mode', mode);
   return mode;
@@ -96,12 +95,13 @@ function Page({ name, navigation, children }: { name: string; navigation: Transi
     if (entered) stages.open();
   }, [entered, stages]);
   useTransitionProbe(navigation);
+  useDestinationMark(!root);
   return (
     <ThemeSection value={sectionOfRoute(name)}>
       <PageEntry value={entered}>
         <PageBody value={body}>
           <PageStages value={stages}>
-            <View className="flex-1">
+            <View className="flex-1" onLayout={NAV_PERF && !root ? () => markDestination('layout') : undefined}>
               {OVERLAY_ROUTES.has(name) ? null : <ThemeBackdrop live={focused} />}
               <ErrorBoundary>{children}</ErrorBoundary>
             </View>

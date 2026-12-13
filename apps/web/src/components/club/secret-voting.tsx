@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { DataError } from "@clube-do-jogo/data";
 import { secretVotingLabels, type VotePrivacy } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { Button } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { Notice } from "@/components/ui/form";
@@ -22,7 +22,7 @@ export function SecretVotingBanner({
   state: VotePrivacy["state"];
   onChanged: (next: VotePrivacy) => void;
 }) {
-  const { dataClient, isAdmin, showError } = useApp();
+  const { dataClient, isAdmin, showError } = useAppPick("dataClient", "isAdmin", "showError");
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);

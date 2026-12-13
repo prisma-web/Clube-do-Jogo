@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { apiRoutes, fetchBlockedPeople, requestAccountDeletion, saveBlock, type BlockedPerson } from "@clube-do-jogo/data";
 import { ACCOUNT_MESSAGES, unblockedMessage } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { exportLocalNotes } from "@/lib/local-notes";
 import { apiFetch } from "@/lib/api-client";
 import { Download, NotebookPen } from "lucide-react";
@@ -48,7 +48,7 @@ function useAccountExport(onMessage: (message: string, tone?: "error") => void) 
 }
 
 export function BlockedPeople() {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   const toast = useToast();
   const [blocked, setBlocked] = useState<BlockedPerson[]>([]);
   useEffect(() => {
@@ -105,7 +105,7 @@ export function BlockedPeople() {
 }
 
 export function AccountDataControls() {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);

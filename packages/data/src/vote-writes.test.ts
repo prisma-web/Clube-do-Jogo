@@ -39,72 +39,53 @@ function filters(url: URL): string[] {
   return [...url.searchParams.entries()].map(([name, value]) => `${name}=${value}`).sort();
 }
 
-test('removing a vote sends the same request, with the same row filters, as the web did inline', async () => {
-  const legacy = recordingSupabase({ status: 204 });
-  await legacy.supabase.from('votes').delete().eq('user_id', userId).eq('game_id', 'hades').eq('vote_month', voteMonth);
-  const shared = recordingSupabase({ status: 204 });
-  const result = await new DataClient({ supabase: shared.supabase, clubId }).removeVote({ userId, gameId: 'hades', voteMonth });
+function rpcBody(gameId: string, choice: string | null, reason: string | null = null, reasonText: string | null = null) {
+  return { target_club: clubId, target_vote_month: voteMonth, target_game: gameId, target_choice: choice, target_reason: reason, target_reason_text: reasonText };
+}
 
-  assert.equal(result.error, null);
-  assert.equal(shared.requests.length, 1);
-  assert.equal(shared.requests[0].method, 'DELETE');
-  assert.equal(shared.requests[0].url.pathname, legacy.requests[0].url.pathname);
-  assert.deepEqual(filters(shared.requests[0].url), filters(legacy.requests[0].url));
-  assert.deepEqual(filters(shared.requests[0].url), [
-    `club_id=eq.${clubId}`,
-    'game_id=eq.hades',
-    `user_id=eq.${userId}`,
-    `vote_month=eq.${voteMonth}`,
+test('saving and removing a vote is one cast_vote call carrying the club, game, month and choice', async () => {
+  const { supabase, requests } = recordingSupabase({ status: 200, body: null }, false);
+  const data = new DataClient({ supabase, clubId });
+  await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'would_not_play', reason: 'other', reasonText: '  Não curto o gênero ' });
+  await data.removeVote({ userId, gameId: 'hades', voteMonth });
+  assert.deepEqual(requests.map(request => [request.method, request.url.pathname, request.body]), [
+    ['POST', '/rest/v1/rpc/cast_vote', rpcBody('hades', 'would_not_play', 'other', 'Não curto o gênero')],
+    ['POST', '/rest/v1/rpc/cast_vote', rpcBody('hades', null)],
   ]);
 });
 
-test('saving a vote sends the same upsert as the web did inline: one row per club, member, game and vote month', async () => {
-  const legacy = recordingSupabase();
-  await legacy.supabase.from('votes').upsert(
-    { club_id: clubId, user_id: userId, game_id: 'hades', vote_month: voteMonth, choice: 'would_not_play', reason: 'other', reason_text: 'Não curto o gênero' },
-    { onConflict: VOTE_CONFLICT_KEY },
-  );
-  const shared = recordingSupabase();
-  await new DataClient({ supabase: shared.supabase, clubId }).castVote({
-    userId,
-    gameId: 'hades',
-    voteMonth,
-    choice: 'would_not_play',
-    reason: 'other',
-    reasonText: '  Não curto o gênero ',
-  });
-
-  const [sent] = shared.requests;
-  assert.equal(sent.method, 'POST');
-  assert.deepEqual(filters(sent.url), filters(legacy.requests[0].url));
-  assert.equal(sent.url.searchParams.get('on_conflict'), 'club_id,user_id,game_id,vote_month');
-  assert.deepEqual(sent.body, legacy.requests[0].body);
-});
-
-test('vote writes carry the club themselves, even on a client that does not add it', async () => {
-  const { supabase, requests } = recordingSupabase({ status: 201 }, false);
-  const data = new DataClient({ supabase, clubId });
-  await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'would_play' });
-  await data.removeVote({ userId, gameId: 'hades', voteMonth });
-  const [saved, removed] = requests;
-  assert.equal((saved.body as { club_id?: string }).club_id, clubId);
-  assert.equal(saved.url.searchParams.get('on_conflict'), 'club_id,user_id,game_id,vote_month');
-  assert.equal(removed.method, 'DELETE');
-  assert.equal(removed.url.searchParams.get('club_id'), `eq.${clubId}`);
-});
-
 test('Jogaria and Neutro never carry a reason', async () => {
-  const { supabase, requests } = recordingSupabase();
+  const { supabase, requests } = recordingSupabase({ status: 200, body: null });
   const data = new DataClient({ supabase, clubId });
   await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'would_play', reason: 'too_long', reasonText: 'x' });
   await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'neutral', reason: 'too_long' });
-  assert.deepEqual(
-    requests.map(request => request.body),
-    [
-      { club_id: clubId, user_id: userId, game_id: 'hades', vote_month: voteMonth, choice: 'would_play', reason: null, reason_text: null },
-      { club_id: clubId, user_id: userId, game_id: 'hades', vote_month: voteMonth, choice: 'neutral', reason: null, reason_text: null },
-    ],
-  );
+  assert.deepEqual(requests.map(request => request.body), [rpcBody('hades', 'would_play'), rpcBody('hades', 'neutral')]);
+});
+
+test('while cast_vote is missing on the server, votes use the same upsert and delete the web did inline', async () => {
+  const requests: RecordedRequest[] = [];
+  const network: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    requests.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
+    if (url.pathname.endsWith('/rpc/cast_vote'))
+      return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function', details: null, hint: null }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    return new Response(null, { status: 201 });
+  };
+  const supabase: DataSupabaseClient = createClient<Database>('https://project.supabase.co', 'anon-key', {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: network },
+  });
+  const data = new DataClient({ supabase, clubId });
+  const saved = await data.castVote({ userId, gameId: 'hades', voteMonth, choice: 'would_not_play', reason: 'other', reasonText: '  Não curto o gênero ' });
+  const removed = await data.removeVote({ userId, gameId: 'hades', voteMonth });
+  assert.equal(saved.error, null);
+  assert.equal(removed.error, null);
+  const [, upsert, , deletion] = requests;
+  assert.equal(upsert.url.pathname, '/rest/v1/votes');
+  assert.equal(upsert.url.searchParams.get('on_conflict'), VOTE_CONFLICT_KEY);
+  assert.deepEqual(upsert.body, { club_id: clubId, user_id: userId, game_id: 'hades', vote_month: voteMonth, choice: 'would_not_play', reason: 'other', reason_text: 'Não curto o gênero' });
+  assert.equal(deletion.method, 'DELETE');
+  assert.deepEqual(filters(deletion.url), [`club_id=eq.${clubId}`, 'game_id=eq.hades', `user_id=eq.${userId}`, `vote_month=eq.${voteMonth}`]);
 });
 
 test('a saved first vote returns its push intents; its undo returns none', async () => {

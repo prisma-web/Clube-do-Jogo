@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useClub } from "@/components/club-provider";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { keys, patchQuery, useClientSession, useClubModeration } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -31,7 +31,7 @@ type Data = ClubModerationData;
 
 export default function Moderation() {
   const { club } = useClub();
-  const { user, showError } = useApp();
+  const { user, showError } = useAppPick("user", "showError");
   const toast = useToast();
   const [reason, setReason] = useState("");
   const [target, setTarget] = useState("");

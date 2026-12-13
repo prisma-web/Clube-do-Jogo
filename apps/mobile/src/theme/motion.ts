@@ -1,23 +1,25 @@
-import { Easing, type WithSpringConfig, type WithTimingConfig } from 'react-native-reanimated';
+import { Easing, type EasingFunction, type EasingFunctionFactory, type WithSpringConfig } from 'react-native-reanimated';
+import { MOTION_EASINGS, MOTION_SPRINGS, MOTION_TIMINGS, type MotionEasing, type MotionSpringName, type MotionTimingName } from '@clube-do-jogo/domain';
 
-export const easeOutExpo = Easing.bezier(0.16, 1, 0.3, 1);
-export const easeOutSoft = Easing.bezier(0.22, 1, 0.36, 1);
-export const easeSheet = Easing.bezier(0.32, 0.72, 0, 1);
+const curve = (name: MotionEasing): EasingFunctionFactory => {
+  const [x1, y1, x2, y2] = MOTION_EASINGS[name];
+  return Easing.bezier(x1, y1, x2, y2);
+};
 
-export const timing = {
-  open: { duration: 240, easing: easeOutExpo },
-  fade: { duration: 200, easing: Easing.out(Easing.quad) },
-  disclose: { duration: 300, easing: easeOutExpo },
-  discloseOut: { duration: 200, easing: easeOutSoft },
-  zoom: { duration: 340, easing: easeSheet },
-  zoomOut: { duration: 300, easing: easeOutSoft },
-  push: { duration: 160, easing: easeOutExpo },
-  glide: { duration: 460, easing: easeOutExpo },
-  quick: { duration: 120, easing: Easing.out(Easing.quad) },
-} satisfies Record<string, WithTimingConfig>;
+export const easing = {
+  outExpo: curve('outExpo'),
+  outSoft: curve('outSoft'),
+  sheet: curve('sheet'),
+  outQuad: Easing.out(Easing.quad),
+  linear: Easing.linear,
+} satisfies Record<MotionEasing, EasingFunction | EasingFunctionFactory>;
 
-export const spring = {
-  release: { duration: 320, dampingRatio: 1 },
-  snappy: { duration: 300, dampingRatio: 0.85 },
-  bouncy: { duration: 500, dampingRatio: 0.7 },
-} satisfies Record<string, WithSpringConfig>;
+export const easeOutExpo = easing.outExpo;
+export const easeOutSoft = easing.outSoft;
+export const easeSheet = easing.sheet;
+
+export const timing = Object.fromEntries(
+  Object.entries(MOTION_TIMINGS).map(([name, value]) => [name, { duration: value.duration, easing: easing[value.easing] }]),
+) as Record<MotionTimingName, { duration: number; easing: EasingFunction | EasingFunctionFactory }>;
+
+export const spring = Object.fromEntries(Object.entries(MOTION_SPRINGS).map(([name, value]) => [name, { ...value }])) as Record<MotionSpringName, WithSpringConfig>;

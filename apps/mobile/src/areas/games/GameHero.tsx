@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SKELETON_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
+import { IMAGE_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
@@ -66,7 +66,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   return (
     <View style={{ height: h }} className="overflow-hidden">
       {art ? (
-        <Image source={art} accessible={false} contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
+        <Image source={art} accessible={false} cachePolicy="memory-disk" contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
       ) : (
         <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(160deg, hsl(${hue}, 35%, 26%), hsl(${hue}, 20%, 10%))` }} />
       )}
@@ -75,10 +75,11 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
         <Image
           source={shot}
           accessible={false}
+          cachePolicy="memory-disk"
           contentFit="cover"
           contentPosition="center"
           priority="high"
-          transition={SKELETON_FADE_MS}
+          transition={IMAGE_FADE_MS}
           onLoad={(e) => e.source.width <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && fail(shot)}
           onError={() => fail(shot)}
           style={{ position: 'absolute', top: 0, bottom: 0, left: (width - shotWidth) / 2, width: shotWidth }}

@@ -11,7 +11,7 @@ import {
   buildRetrospectivePassportModel,
   retrospectiveCopy,
 } from '@clube-do-jogo/domain';
-import { useApp } from '@/components/app-provider';
+import { useAppPick } from '@/components/app-provider';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
@@ -262,7 +262,7 @@ function PassportPreview({ model }: { model: RetrospectivePassportModel }) {
 }
 
 export function RetrospectivePassport({ data, personal, scale, onSelectMember }: RetrospectivePassportProps) {
-  const { notify } = useApp();
+  const { notify } = useAppPick("notify");
   const [subject, setSubject] = useState<RetrospectivePassportSubject>(personal ? 'member' : 'club');
   const [showRating, setShowRating] = useState(true);
   const [busy, setBusy] = useState<'download' | 'share' | null>(null);

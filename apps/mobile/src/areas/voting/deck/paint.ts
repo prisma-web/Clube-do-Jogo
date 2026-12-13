@@ -1,19 +1,4 @@
-import { QUICK_CARD_BACK, quickCardEnamel, type QuickCardBlend, type QuickCardColor, type QuickCardFoilLayer, type QuickCardPaint, type QuickCardStop } from '@clube-do-jogo/domain';
-
-export interface NativeLayer {
-  readonly blend: QuickCardBlend;
-  readonly images: readonly NativeImage[];
-  readonly paintBlend?: QuickCardBlend;
-  readonly mx: number;
-  readonly my: number;
-  readonly o0: number;
-  readonly o1: number;
-}
-
-export interface NativeImage {
-  readonly image: string;
-  readonly size?: string;
-}
+import { quickCardEnamel, type QuickCardColor } from '@clube-do-jogo/domain';
 
 function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   const hue = (((h % 360) + 360) % 360) / 360;
@@ -45,59 +30,6 @@ export function nativeColor(color: QuickCardColor): string {
   const alpha = parts[3] === undefined ? 1 : parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
   return `rgba(${parseFloat(parts[0])}, ${parseFloat(parts[1])}, ${parseFloat(parts[2])}, ${alpha})`;
 }
-
-function flatStops(stops: readonly QuickCardStop[], shift = 0): string[] {
-  const out: string[] = [];
-  for (const stop of stops) {
-    const color = nativeColor(stop.color);
-    out.push(`${color} ${Number((stop.at + shift).toFixed(3))}%`);
-    if (stop.to !== undefined) out.push(`${color} ${Number((stop.to + shift).toFixed(3))}%`);
-  }
-  return out;
-}
-
-function repeatedStops(stops: readonly QuickCardStop[]): string {
-  const last = stops[stops.length - 1];
-  const period = last.to ?? last.at;
-  if (!(period > 0)) return flatStops(stops).join(', ');
-  const out: string[] = [];
-  for (let shift = 0; shift < 100; shift += period) out.push(...flatStops(stops, shift));
-  return out.join(', ');
-}
-
-function paintImages(paint: QuickCardPaint): NativeImage[] {
-  switch (paint.kind) {
-    case 'bands':
-      return [{ image: `linear-gradient(${paint.angle}deg, ${repeatedStops(paint.stops)})` }];
-    case 'linear':
-      return [{ image: `linear-gradient(${paint.angle}deg, ${flatStops(paint.stops).join(', ')})` }];
-    case 'glow':
-      return [{ image: `radial-gradient(circle at 50% 50%, ${flatStops(paint.stops).join(', ')})` }];
-    case 'spots':
-      return paint.spots.map((spot) => ({ image: `radial-gradient(ellipse ${spot.w}% ${spot.h}% at ${spot.x}% ${spot.y}%, ${nativeColor(spot.color)}, rgba(0, 0, 0, 0))` }));
-    case 'stars': {
-      const color = nativeColor(paint.color);
-      return paint.stars.map((star) => ({
-        image: `radial-gradient(circle at ${star.x}% ${star.y}%, ${color} 0px, ${color} ${star.r}px, rgba(0, 0, 0, 0) ${Number((star.r * 2.2).toFixed(2))}px)`,
-        size: `${star.tileW}% ${star.tileH}%`,
-      }));
-    }
-  }
-}
-
-function nativeLayer(layer: QuickCardFoilLayer): NativeLayer {
-  return {
-    blend: layer.blend,
-    images: layer.paints.flatMap(paintImages),
-    paintBlend: layer.paintBlend,
-    mx: layer.mx,
-    my: layer.my,
-    o0: layer.o0,
-    o1: layer.o1,
-  };
-}
-
-export const BACK_EDGE: NativeLayer = nativeLayer(QUICK_CARD_BACK.edge);
 
 export function enamel(hue: number, gold: boolean): { hi: string; lo: string } {
   const colors = quickCardEnamel(hue, gold);

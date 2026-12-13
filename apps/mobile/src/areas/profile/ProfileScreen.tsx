@@ -45,7 +45,7 @@ import { imageUrl } from '@/platform/config';
 import { REM, useColor, usePaintTheme } from '@/theme';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { Arrival, EmptyState, Skeleton, useReveal } from '@/ui/feedback';
+import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { Avatar } from '@/ui/media';
 import { AfterEntry } from '@/ui/page-entry';
 import { MediaScreen } from '@/ui/screen';
@@ -140,7 +140,6 @@ function Frame({
   numbers,
   backHref,
   onRefresh,
-  late = false,
   children,
 }: {
   backdrop: (height: number) => ReactNode;
@@ -150,7 +149,6 @@ function Frame({
   numbers: ReactNode;
   backHref: string;
   onRefresh?: () => Promise<unknown>;
-  late?: boolean;
   children: ReactNode;
 }) {
   const { top } = useSafeAreaInsets();
@@ -161,14 +159,14 @@ function Frame({
       leading={<OverMedia icon="chevron-left" label="Voltar" onPress={() => goBack(backHref)} />}
       trailing={<View className="flex-row gap-3">{actions}</View>}
       frame={
-        <Arrival late={late}>
+        <>
           {banner ? <View style={{ paddingTop: top + 3.5 * REM, paddingHorizontal: 16 }}>{banner}</View> : null}
           <View style={{ height: banner ? band - top : band }}>{backdrop(banner ? backdropHeight - top : backdropHeight)}</View>
           <View className="px-4" style={{ marginTop: -2.75 * REM - 4 }}>
             {identity}
             {numbers}
           </View>
-        </Arrival>
+        </>
       }
     >
       <View className="px-4">{children}</View>
@@ -258,7 +256,6 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const loadingProfile = person === undefined && !loadError;
   const reveal = useReveal(loadingProfile);
   const [tapped] = useState(() => (loadingProfile ? personPreview(profileId) : null));
-  const frameLate = reveal.late && !tapped;
 
   if (reveal.holding && tapped) {
     const previewName = profileDisplayName(tapped.name);
@@ -294,7 +291,6 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   if (closed)
     return (
       <Frame
-        late={frameLate}
         banner={banner}
         backHref={backHref}
         identity={identity}
@@ -358,7 +354,6 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   return (
     <>
       <Frame
-        late={frameLate}
         banner={banner}
         backHref={backHref}
         identity={identity}
@@ -381,7 +376,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         actions={actions}
         onRefresh={refresh}
       >
-        <Arrival late={reveal.late}>
+        <>
           <View className="mt-3 gap-4">
             {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
             {stats.data === undefined && !stats.error ? <FinishedSkeleton /> : <ProfileFinished stats={stats.data} entries={heroDiary.data?.entries ?? []} />}
@@ -394,7 +389,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
               <ProfileSections profileId={profileId} diary={diary} lists={lists} linked={!audience} onOpen={detail.show} masked={masked} onRetry={() => void Promise.all([diary.refetch(), lists.refetch()])} />
             </View>
           </AfterEntry>
-        </Arrival>
+        </>
       </Frame>
       <LogDetailSheet entry={detail.entry} onClose={detail.close} author={name} />
       {mine ? <OwnSheets open={sheet} onClose={() => setSheet(null)} profileId={profileId} person={person} genres={showcase.data?.genres ?? []} theme={resolveTheme(card.data?.profile_theme) ?? null} /> : null}

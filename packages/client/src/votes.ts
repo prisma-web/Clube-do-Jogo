@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { voteEffectsGeneration, type VoteEffectsContext } from '@clube-do-jogo/data';
 import {
+  applyVoteOutcome,
   clubErrorMessage,
   createVoteLedgerStore,
   isVoteLimitError,
@@ -86,7 +87,9 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
         ranking: { previous, next, hidden },
       });
       if (result.error) throw result.error;
-      if (hidden) void queryClient.invalidateQueries({ queryKey: key });
+      const outcome = result.outcome;
+      if (outcome) write(current => applyVoteOutcome(current ?? [], outcome, formula));
+      if (hidden && (!outcome || choice === null)) void queryClient.invalidateQueries({ queryKey: key });
       return true;
     } catch (error) {
       write(back);

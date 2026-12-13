@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
-import { resolveTheme } from "@clube-do-jogo/domain/themes";
-import { OWN_PROFILE, PROFILE_THEME_COOKIE, profileInPath } from "@/lib/profile-theme";
 import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
-
-const PROFILE_THEME_WAIT_MS = 800;
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
   const target = catalogRewrite(request.method, request.nextUrl, visitor);
@@ -181,14 +177,6 @@ export async function proxy(request: NextRequest) {
           .forEach((cookie) => redirect.cookies.set(cookie));
         return redirect;
       }
-    }
-    const profile = request.method === "GET" && request.headers.get("accept")?.includes("text/html") ? profileInPath(path) : null;
-    const owner = profile === OWN_PROFILE ? verified?.claims?.sub : profile;
-    if (profile && owner) {
-      const { data: card } = await db.rpc("public_profile", { target_user: owner }).abortSignal(AbortSignal.timeout(PROFILE_THEME_WAIT_MS));
-      const theme = resolveTheme((card as { profile_theme?: string | null } | null)?.profile_theme);
-      if (theme) response.cookies.set(PROFILE_THEME_COOKIE, `${profile}.${theme}`, { path: "/perfil", maxAge: 60, sameSite: "lax" });
-      else if (request.cookies.has(PROFILE_THEME_COOKIE)) response.cookies.delete({ name: PROFILE_THEME_COOKIE, path: "/perfil" });
     }
   }
   return isApi ? catalogResponse(request, response, false) : response;

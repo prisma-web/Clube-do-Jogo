@@ -3,7 +3,7 @@
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { personPreview, usePrefetchPerson } from "@clube-do-jogo/client";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { Avatar } from "@/components/ui/avatar";
 import type { AvatarCrop } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,7 @@ export function profileLabel(name?: string | null) {
 }
 
 function useProfileHref(userId: string) {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   return profilePath(userId, user?.id);
 }
 

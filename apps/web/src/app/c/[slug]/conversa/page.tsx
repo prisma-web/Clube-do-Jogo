@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { MessageCircle } from "lucide-react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Conversation } from "@/components/conversation/conversation";
 import { useViewerFinishedGameIds } from "@/components/progress-list";
@@ -13,7 +13,7 @@ import { formatCycle } from "@/lib/utils";
 
 export default function ConversationPage() {
   const { club } = useClub();
-  const { activeCycle, cycles, isDemo } = useApp();
+  const { activeCycle, cycles, isDemo } = useAppPick("activeCycle", "cycles", "isDemo");
   const write = useSearchParams().get("escrever") === "1";
   const hub = `/c/${club!.slug}`;
   const threadId = activeCycle?.id || (isDemo && activeCycle ? `demo-${activeCycle.month}` : null);

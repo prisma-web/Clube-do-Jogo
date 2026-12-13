@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RankingItem } from './types';
+import { answerInRound, quickVotingRound, undoInRound } from './quick-voting';
+import { votingProgress } from './voting-progress';
 import {
+  ballotProgress,
   createVoteLedgerStore,
   emptyVoteLedger,
   quickDeckCards,
+  quickDeckPosition,
   trackVote,
   voteBallot,
   voteFailed,
@@ -133,4 +137,64 @@ test('covering keeps votes still in flight and returns the same ledger when noth
   const ledger = voteStarted(voteSaved(voteStarted(emptyVoteLedger, 'a', 'neutral'), 'a', 'neutral', 1), 'b', 'would_play');
   assert.equal(voteLedgerCovered(ledger, 0), ledger);
   assert.deepEqual([...voteLedgerCovered(ledger, 1).keys()], ['b']);
+});
+
+const month = Array.from({ length: 20 }, (_, i) => item(`g${String(i + 1).padStart(2, '0')}`, `2026-12-${String(i + 1).padStart(2, '0')}`, i < 3));
+
+test('the deck header counts the whole ballot: with 17 pending of 20 it walks 4 de 20, 5 de 20… and never grows while voting', () => {
+  let ledger = emptyVoteLedger;
+  let round = quickVotingRound('club:2026-12');
+  const seen: string[] = [];
+  for (let vote = 0; vote < 17; vote++) {
+    const cards = quickDeckCards(month, ledger, { reviewed: round.reviewed });
+    assert.ok(cards.length <= 8, 'the drawn list stays short');
+    const { position, total } = quickDeckPosition(ballotProgress(month, ledger, round.reviewed));
+    seen.push(`${position} de ${total}`);
+    const top = cards[0].game.id;
+    round = answerInRound(round, top);
+    ledger = voteStarted(ledger, top, 'neutral');
+    if (vote % 2 === 0) ledger = voteSaved(ledger, top, 'neutral', vote + 1);
+  }
+  assert.deepEqual(seen.slice(0, 3), ['4 de 20', '5 de 20', '6 de 20']);
+  assert.equal(seen.at(-1), '20 de 20');
+  assert.ok(seen.every(label => label.endsWith('de 20')));
+  assert.deepEqual(quickDeckCards(month, ledger, { reviewed: round.reviewed }), []);
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, ledger)), { position: 20, total: 20 });
+});
+
+test('the deck header follows the cards answered in this round even when no vote reaches the ledger, and an undo moves it back', () => {
+  const first = quickVotingRound('club:2026-12');
+  const answered = answerInRound(answerInRound(first, 'g04'), 'g05');
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, answered.reviewed)), { position: 6, total: 20 });
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, answerInRound(answered, 'g01').reviewed)), { position: 6, total: 20 });
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, undoInRound(answered, 'g05').reviewed)), { position: 5, total: 20 });
+  assert.deepEqual(ballotProgress(month, emptyVoteLedger, new Set(['elsewhere'])), ballotProgress(month));
+});
+
+test('the Votação progress counts votes in flight and saved ones before the ranking confirms them', () => {
+  assert.deepEqual(votingProgress(month), { total: 20, voted: 3, pending: 17 });
+  const saving = voteStarted(emptyVoteLedger, 'g10', 'would_play');
+  assert.deepEqual(ballotProgress(month, saving), { total: 20, voted: 4, pending: 16 });
+  const saved = voteSaved(voteStarted(saving, 'g11', 'neutral'), 'g11', 'neutral', 1);
+  assert.deepEqual(ballotProgress(month, saved), { total: 20, voted: 5, pending: 15 });
+});
+
+test('a failed vote gives its game back to the pending count and moves the header back one place', () => {
+  const failed = voteFailed(voteStarted(emptyVoteLedger, 'g10', 'neutral'), 'g10');
+  assert.deepEqual(ballotProgress(month, failed), ballotProgress(month));
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, voteStarted(emptyVoteLedger, 'g10', 'neutral'))), { position: 5, total: 20 });
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, failed)), { position: 4, total: 20 });
+});
+
+test('removing a vote counts that game as pending while the removal saves, then follows the ranking', () => {
+  const removing = voteStarted(emptyVoteLedger, 'g01', null);
+  assert.deepEqual(ballotProgress(month, removing), { total: 20, voted: 2, pending: 18 });
+  const removed = voteSaved(removing, 'g01', null, 1);
+  const refreshed = month.map(entry => (entry.game.id === 'g01' ? { ...entry, votedByMe: false } : entry));
+  assert.deepEqual(ballotProgress(refreshed, removed), { total: 20, voted: 2, pending: 18 });
+});
+
+test('a ledger entry for a game outside the ballot does not change the count', () => {
+  const elsewhere = voteSaved(voteStarted(emptyVoteLedger, 'other', 'neutral'), 'other', 'neutral', 1);
+  assert.deepEqual(ballotProgress(month, elsewhere), ballotProgress(month));
 });

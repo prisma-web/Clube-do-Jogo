@@ -1,6 +1,6 @@
 "use client";
 
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { useClubPicture } from "@/components/club/club-art";
 import { ClubMark } from "@/components/club/club-mark";
@@ -19,7 +19,7 @@ const options = CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value] }
 
 export default function ClubPage() {
   const { club } = useClub();
-  const { activeCycle } = useApp();
+  const { activeCycle } = useAppPick("activeCycle");
   const [tab, setTab] = useClubTab();
   const picture = useClubPicture(club);
 

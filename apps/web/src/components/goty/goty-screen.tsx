@@ -13,7 +13,7 @@ import {
   type GotyAudience,
   type GotyEventConfig,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { BackLink, Page } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
@@ -48,7 +48,7 @@ export function GotyScreen() {
 }
 
 function GotyEdition({ event }: { event: GotyEventConfig }) {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   const [tab, setTab] = useTabParam<Tab>("aba", TABS, "bolao");
   const userId = user!.id;
   const editionYear = event.edition_year;

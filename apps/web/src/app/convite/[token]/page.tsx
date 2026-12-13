@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { CloudOff, TicketX } from "lucide-react";
 import { useInvitePreview } from "@clube-do-jogo/client";
 import { inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useOpenNewClub } from "@/components/club/club-sheets";
 import { InvitePreview, inviteBlockText } from "@/components/club/invite-preview";
 import { BrandMark } from "@/components/ui/auth-frame";
@@ -14,7 +14,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { errorText } from "@/lib/club-rpc";
 import { redeemInvite } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/client";
@@ -27,9 +26,9 @@ function safeDecode(value: string) {
   }
 }
 
-function PreviewSkeleton({ visible }: { visible: boolean }) {
+function PreviewSkeleton() {
   return (
-    <div className={visible ? "flex flex-col items-center" : "invisible flex flex-col items-center"} data-skeleton={visible ? "shown" : "waiting"} aria-hidden>
+    <div className="flex flex-col items-center" data-skeleton="shown" aria-hidden>
       <Skeleton className="size-20 rounded-[30%]" />
       <Skeleton className="mt-5 h-4 w-44" />
       <Skeleton className="mt-2 h-8 w-56" />
@@ -43,7 +42,7 @@ function PreviewSkeleton({ visible }: { visible: boolean }) {
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const input = parseInviteInput(safeDecode(token));
-  const { user, isDemo, sessionKnown } = useApp();
+  const { user, isDemo, sessionKnown } = useAppPick("user", "isDemo", "sessionKnown");
   const toast = useToast();
   const newClub = useOpenNewClub();
   const signedIn = Boolean(user) && !isDemo;
@@ -55,7 +54,6 @@ export default function InvitePage() {
   const preview = query.data;
   const failed = preview === undefined && Boolean(query.error);
   const loading = Boolean(input) && preview === undefined && !failed && (canLookUp || !sessionKnown);
-  const skeletonVisible = useDelayedFlag(loading);
   const login = `/entrar?next=${encodeURIComponent(`/convite/${token}`)}`;
 
   async function join() {
@@ -104,7 +102,7 @@ export default function InvitePage() {
               )}
             </div>
           ) : loading ? (
-            <PreviewSkeleton visible={skeletonVisible} />
+            <PreviewSkeleton />
           ) : failed ? (
             <EmptyState
               compact

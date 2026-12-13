@@ -20,3 +20,11 @@ export function bootProfileTheme(profile: string | null): ThemeId | null {
   const boot = window.__profileTheme;
   return boot && boot.profile === profile ? boot.theme : null;
 }
+
+export const PROFILE_THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+
+export function profileThemeCookie(profile: string, theme: ThemeId | null): string {
+  return theme
+    ? `${PROFILE_THEME_COOKIE}=${profile}.${theme}; path=/perfil; max-age=${PROFILE_THEME_COOKIE_MAX_AGE}; samesite=lax`
+    : `${PROFILE_THEME_COOKIE}=; path=/perfil; max-age=0; samesite=lax`;
+}

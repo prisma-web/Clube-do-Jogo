@@ -1,25 +1,34 @@
-export interface RawHeader {
-  width: number;
-  height: number;
-  offset: number;
-}
-
-export const RAW_HEADER_MAX = 24;
-
-export function parseRawHeader(bytes: Uint8Array): RawHeader | null {
-  const bar = bytes.indexOf(124);
-  if (bar < 0) return null;
-  const [w, h] = String.fromCharCode(...bytes.subarray(0, bar))
-    .split(':')
-    .map(Number);
-  if (!Number.isInteger(w) || !Number.isInteger(h) || w <= 0 || h <= 0) return null;
-  return { width: w, height: h, offset: bar + 1 };
-}
-
 export function spriteKey(gameId: string, width: number): string {
   return `${gameId}@${Math.round(width * 10)}`;
 }
 
-export function nextToCapture<T>(items: readonly T[], idOf: (item: T) => string, settled: (item: T) => boolean, taken: (id: string) => boolean): T | null {
-  return items.find((item) => settled(item) && !taken(idOf(item))) ?? null;
+export function composeOrder<T extends { game: { id: string } }>(
+  wants: readonly { items: readonly T[]; width: number }[],
+  keyOf: (item: T, width: number) => string,
+  done: (key: string) => boolean,
+  due: (key: string) => boolean,
+): { item: T; width: number } | null {
+  const depth = Math.max(0, ...wants.map((want) => want.items.length));
+  for (let at = 0; at < depth; at++) {
+    for (const want of wants) {
+      const item = want.items[at];
+      if (!item || want.width <= 0) continue;
+      const key = keyOf(item, want.width);
+      if (!done(key) && due(key)) return { item, width: want.width };
+    }
+  }
+  return null;
+}
+
+const RETRY_BASE_MS = 1000;
+const RETRY_MAX_MS = 30_000;
+
+export function nextRetry(tries: number): number {
+  return Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 3 ** Math.max(0, tries - 1));
+}
+
+export function spritesToEvict(keys: readonly string[], pinned: ReadonlySet<string>, used: ReadonlyMap<string, number>, keep: number): string[] {
+  const loose = keys.filter((key) => !pinned.has(key)).sort((a, b) => (used.get(a) ?? 0) - (used.get(b) ?? 0));
+  const extra = keys.length - keep;
+  return extra > 0 ? loose.slice(0, extra) : [];
 }

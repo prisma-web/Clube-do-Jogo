@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Crop, ImagePlus, Trash2 } from "lucide-react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import type { Club } from "@/components/club-context";
 import { ImageCropEditor } from "@/components/image-crop-editor";
 import { cropImageFile, encodeImage } from "@/components/notes/note-image";
@@ -47,7 +47,7 @@ export function CustomGameSheet({
   game?: Game | null;
   onSaved: (game: Game) => void;
 }) {
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeInDown, FadeOutDown, useSharedValue, withTiming } from 'react-native-reanimated';
 import { retrospectiveCopy, RETROSPECTIVE_JOURNEY_STEP_MS, type RetrospectiveStage } from '@clube-do-jogo/domain';
 import { timing } from '@/theme/motion';
 import { Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
 import { Glass } from '@/ui/glass';
 import { Poster } from '@/ui/media';
+import { TrackFill } from '@/ui/track-fill';
 
 export function useJourney(stages: readonly RetrospectiveStage[], selectedMonth: string | null, select: (month: string | null) => void) {
   const [active, setActive] = useState(false);
@@ -56,12 +57,7 @@ function StepProgress({ playing, restartKey }: { playing: boolean; restartKey: s
     progress.set(0);
     if (playing) progress.set(withTiming(1, { duration: RETROSPECTIVE_JOURNEY_STEP_MS, easing: Easing.linear }));
   }, [playing, restartKey, progress]);
-  const style = useAnimatedStyle(() => ({ width: `${progress.get() * 100}%` }));
-  return (
-    <View className="h-1 overflow-hidden rounded-full bg-fill-2">
-      <Animated.View className="h-full rounded-full bg-accent" style={style} />
-    </View>
-  );
+  return <TrackFill ratio={progress} className="h-1 rounded-full bg-fill-2" fillClassName="rounded-full bg-accent" />;
 }
 
 export function JourneyDock({ journey, stage, total, bottom, onOpen }: { journey: ReturnType<typeof useJourney>; stage: RetrospectiveStage | null; total: number; bottom: number; onOpen: () => void }) {

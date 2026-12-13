@@ -14,7 +14,7 @@ import {
   type ThreadMessage,
   type ThreadNotificationLevel,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClubBadges } from "@/components/club-badges";
 import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
@@ -131,7 +131,7 @@ export function Conversation({
   autoFocus?: boolean;
   viewerFinishedGameIds?: readonly string[];
 }) {
-  const { isAdmin } = useApp();
+  const { isAdmin } = useAppPick("isAdmin");
   const badges = useClubBadges().data;
   const toast = useToast();
   const thread = useThread(kind, threadId);

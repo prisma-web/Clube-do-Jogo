@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { CATALOG_MEDIA_PREFIX, catalogMediaPublicUrl, mediaConfig } from "../../apps/web/src/lib/media-config.ts";
 import { createMediaS3Client } from "../../apps/web/src/lib/media-s3.ts";
+import { putVariants, variantKey, variantWidths } from "../media/catalog-variants-lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values: args } = parseArgs({
@@ -57,7 +58,7 @@ const catalog = JSON.parse(await readFile(resolve(args.dir, "catalog.json"), "ut
 const games = (catalog.games || []).slice(0, args.limit ? Number(args.limit) : undefined);
 const tasks = games.flatMap((game) => mediaFiles(game).map((entry) => ({ ...entry, game: game.id })));
 
-const report = { files: tasks.length, bytes: 0, present: 0, presentBytes: 0, uploaded: 0, uploadedBytes: 0, missingLocal: 0, wouldUpload: 0, wouldUploadBytes: 0, failed: 0, sizeMismatch: 0 };
+const report = { files: tasks.length, bytes: 0, present: 0, presentBytes: 0, uploaded: 0, uploadedBytes: 0, missingLocal: 0, wouldUpload: 0, wouldUploadBytes: 0, failed: 0, sizeMismatch: 0, variantsMissing: 0 };
 const byKind = {};
 const manifest = {};
 const failures = [];
@@ -84,6 +85,10 @@ async function publish(task) {
   try {
     const head = await client.head(key);
     if (head) {
+      const missing = [];
+      for (const width of variantWidths(key)) if (!(await client.head(variantKey(key, width)))) missing.push(width);
+      if (missing.length && args.execute) await putVariants(client, key, body, { missing });
+      else if (missing.length) report.variantsMissing++;
       report.present++;
       report.presentBytes += body.length;
       if (head.size !== body.length) report.sizeMismatch++;
@@ -95,6 +100,7 @@ async function publish(task) {
       return;
     }
     await client.put(key, body, { contentType: "image/webp", sha256: hash });
+    await putVariants(client, key, body);
     report.uploaded++;
     report.uploadedBytes += body.length;
   } catch (error) {

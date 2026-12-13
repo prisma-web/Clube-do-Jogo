@@ -6,7 +6,7 @@ import { CLUB_PROGRESS_EMPTY, CLUB_PROGRESS_LABELS, progressCountItems, progress
 import { useClassProgress as useSharedClassProgress } from "@clube-do-jogo/client";
 import type { Profile, ProgressStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { Stars } from "./diary/stars";
 import { PersonAvatar, PersonLink } from "./person-link";
 import { Button } from "./ui/button";
@@ -27,7 +27,7 @@ export interface ClassProgressRow {
 }
 
 export function useViewerFinishedGameIds(gameId: string | null | undefined): string[] {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const progress = useClassProgress(gameId);
   return useMemo(
     () => (gameId && progress.data?.some((row) => row.user_id === user?.id && row.status === "finished") ? [gameId] : []),
@@ -86,7 +86,7 @@ export function ProgressList({
   snapshotMonth?: string;
   expected?: number;
 }) {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const query = useClassProgress(gameId, snapshotMonth);
   if (query.error && !query.data)
     return (

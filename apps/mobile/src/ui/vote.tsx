@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { voteChoiceAriaLabel, voteChoiceLabels, voteLimitReachedHint, type VoteChoice } from '@clube-do-jogo/domain';
 import { hexMix, useColors, useDark, useThemeId, type ThemeId } from '@/theme';
-import { haptic, Press, Text, type IconName } from './base';
+import { feedback, Press, Text, type IconName } from './base';
 import { iconNamed } from './icons.gen';
 
 const options = [
@@ -54,7 +54,7 @@ export function VoteButtons({
   const [red, gray, green, label, label2, card, separator] = useColors(['sys-red', 'sys-gray', 'sys-green', 'label', 'label-2', 'surface-card', 'separator'] as const);
   const tones = { 'sys-red': red, 'sys-gray': gray, 'sys-green': green };
   const pick = (choice: VoteChoice) => {
-    haptic.tick();
+    feedback('voteCast');
     onChange(choice);
   };
   if (deck)

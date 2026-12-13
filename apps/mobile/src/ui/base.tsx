@@ -4,11 +4,11 @@ import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
 import { withUniwind } from 'uniwind';
 import { useColor, useTint } from '@/theme';
 import { fontFamily, useThemeTokens } from '@/theme/surfaces';
-import { haptic } from './haptics';
+import { feedback, haptic } from './haptics';
 import { iconNamed, type IconName } from './icons.gen';
 import { openMenu, type MenuItems } from './overlayStore';
 
-export { haptic };
+export { feedback, haptic };
 export type { IconName };
 
 export const MAX_FONT_SCALE = 1.3;

@@ -6,7 +6,7 @@ import { getSelectableThemes } from '@/lib/themes';
 import { COSMIC_AMBIENCE_EVENT, COSMIC_AMBIENCE_VOLUME_EVENT, getCosmicAmbienceVolume, isCosmicAmbienceEnabled, setCosmicAmbienceEnabled, setCosmicAmbienceVolume } from '@/lib/cosmic-ambience';
 import { COSMIC_SOUND_EVENT, isCosmicSoundEnabled, playCosmicSignal, setCosmicSoundEnabled } from '@/lib/cosmic-sound';
 import { cn } from '@/lib/utils';
-import { useApp } from './app-provider';
+import { useAppPick } from './app-provider';
 import { ListRow, ListSection } from './ui/list';
 import { Switch } from './ui/switch';
 
@@ -21,7 +21,7 @@ export function ThemeColors({ colors, className }: { colors: readonly string[]; 
 }
 
 export function ThemeSelector() {
-  const { theme, setTheme, unlockedThemeIds } = useApp();
+  const { theme, setTheme, unlockedThemeIds } = useAppPick("theme", "setTheme", "unlockedThemeIds");
   const selectableThemes = getSelectableThemes(unlockedThemeIds);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [ambienceEnabled, setAmbienceEnabled] = useState(false);
