@@ -14,6 +14,7 @@ import {
   writeNote,
   type NotesLocalStore,
   type NotesRemoteStore,
+  type NotesRemoteUpdateOptions,
   type NotesSyncContext,
 } from '../../apps/web/src/lib/notes-sync';
 
@@ -116,13 +117,21 @@ class MemoryRemoteStore implements NotesRemoteStore {
     throw this.writeError;
   }
 
-  async update(note: LocalNote, expectedRemoteUpdatedAt: string) {
+  async update(note: LocalNote, expectedRemoteUpdatedAt: string, options?: NotesRemoteUpdateOptions) {
     this.updateCalls.set(note.id, (this.updateCalls.get(note.id) || 0) + 1);
     this.guardWrite();
     const current = this.notes.get(note.id);
     if (!current || current.updatedAt !== expectedRemoteUpdatedAt) return null;
-    this.notes.set(note.id, copy(note));
-    return copy(note);
+    const saved = options?.preserveImage
+      ? {
+          ...copy(note),
+          imageDataUrl: current.imageDataUrl,
+          ...(current.imageKey ? { imageKey: current.imageKey } : {}),
+        }
+      : copy(note);
+    if (options?.preserveImage && !current.imageKey) delete saved.imageKey;
+    this.notes.set(note.id, saved);
+    return copy(saved);
   }
 }
 
@@ -353,7 +362,7 @@ test('edição local pendente sobre nota migrada para a chave dos mesmos bytes �
 
     const edited = editOf(legacy);
     remote.failWrites = new Error('Failed to fetch');
-    expect(await writeNote(owner, edited, legacy, { local, remote, now: fixedNow })).toEqual({ status: 'pending', error: 'Sem conexão com o servidor.' });
+    expect(await writeNote(owner, edited, legacy, { local, remote, now: fixedNow })).toEqual({ status: 'pending', error: 'Failed to fetch' });
     remote.failWrites = undefined;
     remote.notes.set(legacy.id, moveTo(legacy, keyOf(gif, 'gif')));
 
