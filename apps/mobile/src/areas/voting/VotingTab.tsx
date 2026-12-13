@@ -54,6 +54,7 @@ import { PageList, useTabState } from '@/ui/screen';
 import { CustomGameBadge } from '@/areas/games/GameSections';
 import { PersonAvatarStack } from '@/ui/people';
 import { useCardStudio } from './deck/card-store';
+import { DeckWarmup } from './deck/DeckCanvas';
 import { deckCardWidth } from './deck/geometry';
 import { localQuickVotingStore, quickDeckOpen } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
@@ -280,6 +281,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const [deckWant] = useState(() => box(false));
   const deckWanted = deckWant.useValue();
   const deckTurn = useGateTurn('voting-deck', deckWanted && active);
+  const [deckTapped, setDeckTapped] = useState(false);
   const deckOpened = useRef(false);
   const releaseDeck = useRef(() => {});
   const present = useRef(false);
@@ -290,6 +292,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
       if (!deckOpened.current) return;
       deckOpened.current = false;
       deckWant.set(false);
+      setDeckTapped(false);
     };
     arrive.current = () => {
       if (!active) {
@@ -320,6 +323,10 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     deckOpened.current = false;
     deckWant.set(false);
   }, [deckWant, openQuick]);
+  const tapDeck = () => {
+    setDeckTapped(true);
+    launchDeck();
+  };
   useEffect(() => {
     if (deckTurn) launchDeck();
   }, [deckTurn, launchDeck]);
@@ -478,7 +485,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
               </View>
             </View>
-            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={deckWanted && !deckTurn} onPress={launchDeck} />
+            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={deckWanted && !deckTurn && !deckTapped} onPress={tapDeck} />
           </Card>
         ) : null
       ) : null}
@@ -522,6 +529,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
         ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
         footer={!body && hiddenGames > 0 ? <Button variant="gray" block title={`Mostrar mais (${hiddenGames})`} onPress={() => setLimit(limit + PAGE_SIZE)} /> : null}
       />
+      {active && !deckOpen && deckArt.length ? <DeckWarmup items={deckArt} width={deckCardWidth(viewport)} /> : null}
       <AddGameSheet open={adding && !locked} onClose={() => setAdding(false)} ranking={ranking} wouldPlayBlocked={wouldPlayBlocked} onChoose={chooseSearch} />
       <ParticipantsSheet target={participants} onClose={() => setParticipants(null)} />
       {isAdmin && !isDemo && !historical && !noCycleYet ? <VoteParticipationSheet open={participationOpen} onClose={() => setParticipationOpen(false)} /> : null}

@@ -1,14 +1,17 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { Canvas, Picture, processTransform, Skia, type SkColor } from '@shopify/react-native-skia';
-import { Easing, useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import type { RankingItem } from '@clube-do-jogo/domain';
 import { drawBackCard, drawCard, type BackSprite, type CardSprite } from './card-ink';
+import { cardStore } from './card-store';
 import { cardPose, cardTilt, clampUnit, frontShowing, flipPose, phase, pileSteps, stackDim, stackSteps } from './entrance';
 import { cardRadius } from './geometry';
 import { drawHalo, drawSparks, type Burst } from './particles';
 import { DECK_STYLE, DECK_TIMELINE as E } from './style';
 import type { Tilt } from './tilt';
 
+const WARM_STEP_MS = 150;
 const dealEasing = Easing.bezierFn(0.18, 0.9, 0.28, 1.04);
 const fanEasing = Easing.bezierFn(0.3, 1.25, 0.5, 1);
 const fadeEasing = Easing.bezierFn(0, 0, 0.58, 1);
@@ -145,6 +148,43 @@ export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; 
       <Picture picture={picture} />
     </Canvas>
   );
+}
+
+export function DeckWarmup({ items, width }: { items: readonly RankingItem[]; width: number }) {
+  const scene = useSharedValue<DeckScene>(EMPTY_SCENE);
+  const ids = items.map((item) => item.game.id).join('\n');
+  useEffect(() => {
+    const drawn = new Set<CardSprite | BackSprite>();
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const next = () => {
+      pending = null;
+      const back = cardStore.back(width);
+      if (back && !drawn.has(back)) {
+        drawn.add(back);
+        scene.set({ ...EMPTY_SCENE, back });
+        schedule();
+        return;
+      }
+      for (const id of ids ? ids.split('\n') : []) {
+        const sprite = cardStore.sprite(id, width);
+        if (!sprite || drawn.has(sprite)) continue;
+        drawn.add(sprite);
+        scene.set({ ...EMPTY_SCENE, warm: [sprite] });
+        schedule();
+        return;
+      }
+    };
+    const schedule = () => {
+      pending ??= setTimeout(next, WARM_STEP_MS);
+    };
+    const off = cardStore.subscribe(schedule);
+    schedule();
+    return () => {
+      off();
+      if (pending) clearTimeout(pending);
+    };
+  }, [ids, scene, width]);
+  return <SpriteWarmer scene={scene} width={width} />;
 }
 
 const styles = StyleSheet.create({
