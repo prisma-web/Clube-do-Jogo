@@ -173,7 +173,10 @@ step('repair: rebinds the one meeting from the 2026-11 cycle to the active 2026-
 
   const started = await openNextCycle();
   await asRoot();
-  await db.query('UPDATE club_meetings SET cycle_id = $2 WHERE id = $1', [REPAIRED, w.CYCLE]);
+  await db.query("UPDATE club_meetings SET cycle_id = $2, status = 'cancelled' WHERE id = $1", [REPAIRED, w.CYCLE]);
+  await db.query(repair);
+  assert.equal((await stored(REPAIRED)).cycle_id, w.CYCLE, 'a cancelled meeting: untouched');
+  await db.query("UPDATE club_meetings SET status = 'planning' WHERE id = $1", [REPAIRED]);
   await db.query(repair);
   assert.deepEqual(await stored(REPAIRED), { cycle_id: started.cycle_id, awaiting_next_cycle: false, title: 'Encontro de Chrono Trigger', label: 'Encontro de Chrono Trigger' });
 
