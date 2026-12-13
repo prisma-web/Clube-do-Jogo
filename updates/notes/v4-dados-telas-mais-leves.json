@@ -1,0 +1,8 @@
+{
+  "minor": [
+    "Votar salva o voto em um passo só e já mostra a contagem atualizada.",
+    "O Explorar e o feed de amigos abrem mais rápido.",
+    "Os cartões de jogos mostram status e favoritos sem carregar a biblioteca inteira.",
+    "Uma conexão travada deixa de prender a tela: o pedido desiste depois de 15 segundos."
+  ]
+}
