@@ -4,6 +4,7 @@ import { authRoutes, type AuthDeps } from "./auth/routes";
 import { signingKeys } from "./auth/tokens";
 import type { AppEnv } from "./env";
 import { clientIp, edgeLimit } from "./middleware/rate-limit";
+import { catalogCacheRoutes } from "./routes/catalog-cache";
 import { pushRoutes, type PushDeps } from "./routes/push";
 import { realtimeRoutes, realtimeSocket, type RealtimeDeps } from "./routes/realtime";
 import { realtimeWriteRoutes } from "./routes/realtime-writes";
@@ -29,6 +30,7 @@ export function createApp(deps: AppDeps) {
     return c.json(jwks);
   });
   app.route("/v1/auth", authRoutes(deps));
+  app.route("/v1/catalog", catalogCacheRoutes(deps));
   app.route("/v1/push", pushRoutes(deps));
   app.route("/v1/realtime/writes", realtimeWriteRoutes(deps));
   app.route("/v1/realtime", realtimeRoutes(deps));

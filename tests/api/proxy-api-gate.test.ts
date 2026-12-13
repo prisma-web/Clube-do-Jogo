@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 test('signed-in catalog reads check the session without spending a rate-limit write', async () => {
-  for (const path of ['/api/search?q=hades', '/api/search/all', '/api/discover', '/api/explore', `/api/games/${GAME}`, '/api/platforms/search', '/api/goty/search-games', '/api/catalog/requests']) {
+  for (const path of ['/api/search?q=hades', '/api/search/all', '/api/discover', '/api/explore', `/api/games/${GAME}`, '/api/platforms/search', '/api/goty/search-games', '/api/catalog/requests', `/api/catalog/games/${GAME}`]) {
     gates.length = 0;
     const response = await call('GET', path);
     assert.equal(response.status, 200, path);
