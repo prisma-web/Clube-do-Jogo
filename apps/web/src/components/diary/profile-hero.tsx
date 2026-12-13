@@ -5,7 +5,7 @@ import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags
 import { profileKeys, useClientSession, useMyPlatforms, useOwnShowcaseActions, useProfileShowcase, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_SHOWCASE, type ProfileShowcase } from "@clube-do-jogo/data";
-import { profileLabels, profileShareTitle, automaticCover, backdropFraming, backdropIntensity, profileCoverFollowsFavorites, profileCoverGames, profileCoverTone, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
+import { profileLabels, profileShareTitle, automaticCover, coverLights, coverPalette, coverPanels, coverStyle, profileCoverFollowsFavorites, profileCoverGames, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
@@ -104,13 +104,7 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
       profileId={profileId}
       backHref={backHref}
       backdrop={
-        <ProfileBackdrop
-          panels={[]}
-          seed={profileId}
-          tone={profileCoverTone(undefined)}
-          intensity={backdropIntensity(undefined)}
-          className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
-        />
+        <ProfileBackdrop panels={[]} seed={profileId} className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")} />
       }
       actions={userId && profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />}
       identity={identity}
@@ -185,10 +179,8 @@ export const ProfileHero = personal(function ProfileHero({
     [...entries.map((entry) => entry.game), ...(showcase.data?.games ?? [])],
     automaticCover(entries, played),
   );
-  const panels = games.flatMap((game) => {
-    const url = game.image_url?.trim();
-    return url ? [{ id: game.id, url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
-  });
+  const style = coverStyle(showcase.data);
+  const panels = coverPanels(games, style, showcase.data?.framing, coverLights(showcase.data?.framing));
 
   async function saveShowcase(write: () => Promise<void>) {
     await write();
@@ -207,8 +199,8 @@ export const ProfileHero = personal(function ProfileHero({
               panels={panels}
               seed={profileId}
               cuts={showcase.data?.cuts}
-              tone={profileCoverTone(showcase.data)}
-              intensity={backdropIntensity(showcase.data?.intensity)}
+              whole={style.whole}
+              palette={coverPalette(showcase.data?.theme)}
               className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
             />
           )}
