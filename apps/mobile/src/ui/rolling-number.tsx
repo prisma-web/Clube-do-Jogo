@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { ROLL_MS, rollDirection, rollSlots, rollState, type RollDirection, type RollState } from '@clube-do-jogo/domain';
+import { initialRoll, rememberRoll, ROLL_MS, rollDirection, rollSlots, rollState, type RollDirection, type RollState } from '@clube-do-jogo/domain';
 import { easeOutExpo } from '@/theme/motion';
 import { MAX_FONT_SCALE, Text } from './base';
 import { useCalm } from './feedback';
@@ -45,9 +45,10 @@ function Column({ strip, direction, ...look }: Look & { strip: readonly string[]
 
 export function RollingNumber({ value, id, format = String, ...look }: Look & { value: number; id?: string | number; format?: (value: number) => string }) {
   const calm = useCalm();
-  const [state, setState] = useState<RollState>(() => ({ id, value, from: null, run: 0 }));
+  const [state, setState] = useState<RollState>(() => initialRoll(id, value));
   const next = rollState(state, id, value);
   if (next !== state) setState(next);
+  useEffect(() => rememberRoll(id, value), [id, value]);
   const text = format(value);
   if (calm || next.from === null) return <Digit char={text} {...look} />;
   const direction = rollDirection(next.from, value);

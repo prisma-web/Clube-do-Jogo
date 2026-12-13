@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { rollDirection, rollSlots, rollState, type RollState } from "@clube-do-jogo/domain";
+import { useEffect, useState, type CSSProperties } from "react";
+import { initialRoll, rememberRoll, rollDirection, rollSlots, rollState, type RollState } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 
 export function RollingNumber({
@@ -15,9 +15,10 @@ export function RollingNumber({
   format?: (value: number) => string;
   className?: string;
 }) {
-  const [state, setState] = useState<RollState>(() => ({ id, value, from: null, run: 0 }));
+  const [state, setState] = useState<RollState>(() => initialRoll(id, value));
   const next = rollState(state, id, value);
   if (next !== state) setState(next);
+  useEffect(() => rememberRoll(id, value), [id, value]);
   const text = format(value);
   if (next.from === null) return <span className={cn("tabular", className)}>{text}</span>;
   const direction = rollDirection(next.from, value);

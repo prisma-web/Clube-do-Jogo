@@ -149,7 +149,7 @@ const RankingRow = memo(function RankingRow({ item, custom, showPoints, historic
                 </View>
               ) : (
                 <>
-                  {showPoints ? <Points id={item.game.id} value={item.totalPoints} className="text-subhead font-semibold" /> : null}
+                  {showPoints ? <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold" /> : null}
                   <Press feedback="none" label={`${item.votesCount} ${item.votesCount === 1 ? 'voto' : 'votos'}. Ver quem votou`} onPress={() => onSeeVotes(busiest())} className="h-7 min-w-7 justify-center">
                     <PersonAvatarStack people={item.voters} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
                   </Press>

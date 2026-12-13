@@ -158,7 +158,7 @@ function RankingRow({
                     </span>
                   ) : (
                     <>
-                      {showPoints && <Points id={item.game.id} value={item.totalPoints} className="text-subhead font-semibold text-label" />}
+                      {showPoints && <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold text-label" />}
                       <button
                         type="button"
                         onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}

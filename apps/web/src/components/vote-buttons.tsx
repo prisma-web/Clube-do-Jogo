@@ -86,7 +86,7 @@ export function VoteButtons({
                 blocked && "opacity-70",
               )}
             >
-              {count === undefined ? option.label : <RollingNumber id={id} value={count} />}
+              {count === undefined ? option.label : <RollingNumber id={id && `${id}:${option.value}`} value={count} />}
             </span>
           </button>
         );

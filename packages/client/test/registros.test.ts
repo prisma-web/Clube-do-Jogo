@@ -11,6 +11,7 @@ import type { ClientSession, Toast } from '../src/session';
 
 const outerWilds: DiaryGame = { id: 'outer-wilds', title: 'Outer Wilds', image_url: null };
 const celeste: DiaryGame = { id: 'celeste', title: 'Celeste', image_url: null };
+const demoCycleGame: DiaryGame = { id: 'hades', title: 'Hades', image_url: null };
 
 function log(id: string, gameId: string, playedOn: string): GameLog {
   return {
@@ -224,5 +225,7 @@ test('“Já joguei” and finishing the club game announce an achievement; fini
   const other = await save(outerWilds, 'finish', playing(outerWilds));
   assert.equal(other.message, registroMessages.saved);
   assert.equal(other.achievement, undefined);
+  client.removeQueries({ queryKey: keys.cycles(demo) });
+  assert.equal((await save(demoCycleGame, 'finish', playing(demoCycleGame))).message, achievementLabels.club);
   client.clear();
 });

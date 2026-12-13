@@ -40,8 +40,21 @@ export interface RollState {
   run: number;
 }
 
+const onScreen = new Map<string | number, number>();
+
+export function rememberRoll(id: string | number | undefined, value: number): (() => void) | undefined {
+  if (id === undefined) return undefined;
+  onScreen.set(id, value);
+  return () => void onScreen.delete(id);
+}
+
+export function initialRoll(id: string | number | undefined, value: number, run = 0): RollState {
+  const before = id === undefined ? undefined : onScreen.get(id);
+  return { id, value, from: before === undefined || before === value ? null : before, run };
+}
+
 export function rollState(current: RollState, id: string | number | undefined, value: number): RollState {
-  if (current.id !== id) return { id, value, from: null, run: current.run + 1 };
+  if (current.id !== id) return initialRoll(id, value, current.run + 1);
   if (current.value === value) return current;
   return { id, value, from: current.value, run: current.run + 1 };
 }

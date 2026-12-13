@@ -225,12 +225,13 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
   }
 
   async function clubGame(gameId: string, ask: boolean): Promise<boolean> {
-    const cycles = queryClient.getQueryData<CycleState>(keys.cycles(session));
+    const load = <T,>(queryKey: QueryKey, queryFn: () => Promise<T>) =>
+      queryClient.getQueryData<T>(queryKey) ?? (ask ? queryClient.fetchQuery({ queryKey, queryFn }).catch(() => undefined) : undefined);
+    const cycles = session.dataClient.clubId || session.isDemo ? await load<CycleState>(keys.cycles(session), () => session.dataClient.readCycles(session.isDemo)) : undefined;
     if (cycles?.cycles.some((cycle) => cycle.status === 'active' && cycle.game_id === gameId)) return true;
-    const relations = () => fetchGameClubRelations(account(session), gameId);
-    const known = queryClient.getQueryData<GameClubRelation[]>(keys.gameClubs(session, gameId));
-    const found = known ?? (ask && !session.isDemo ? await queryClient.fetchQuery({ queryKey: keys.gameClubs(session, gameId), queryFn: relations }).catch(() => []) : []);
-    return found.some((relation) => relation.kind === 'current');
+    if (session.isDemo) return false;
+    const relations = await load<GameClubRelation[]>(keys.gameClubs(session, gameId), () => fetchGameClubRelations(account(session), gameId));
+    return !!relations?.some((relation) => relation.kind === 'current');
   }
 
   function change(game: RegistroGameRef, before: GameRegistros, next: GameRegistros, send: () => Promise<RegistroResult>, message: string, { onFail, onSaved, quiet }: SaveOptions = {}, candidate: 'played' | 'finished' | null = null): Undo {

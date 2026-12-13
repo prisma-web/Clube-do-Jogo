@@ -113,7 +113,7 @@ export function VoteButtons({
               </Text>
             ) : (
               <View className={blocked ? 'opacity-70' : ''}>
-                <RollingNumber id={id} value={count} color={ink} className={`text-subhead ${active ? 'font-semibold' : ''}`} />
+                <RollingNumber id={id && `${id}:${option.value}`} value={count} color={ink} className={`text-subhead ${active ? 'font-semibold' : ''}`} />
               </View>
             )}
           </Press>
