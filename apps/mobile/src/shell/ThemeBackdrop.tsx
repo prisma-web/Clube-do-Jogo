@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { SvgXml } from 'react-native-svg';
 import { useColor } from '@/theme';
@@ -31,6 +31,7 @@ export function ThemeBackdrop({ live }: { live: boolean }) {
   const { image, size, opacity } = shape.pattern;
   const xml = image && image in themePatterns && opacity > 0 ? patternXml(image as ThemePatternImage, size) : null;
   const ambient = shape.paints['theme-ambient'];
+  const screen = useWindowDimensions();
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: bg }]}>
       {shape.scene === 'luminous-grove' ? <GroveScene live={live} /> : null}
@@ -40,7 +41,7 @@ export function ThemeBackdrop({ live }: { live: boolean }) {
           <SvgXml xml={xml} width="100%" height="100%" />
         </View>
       ) : null}
-      {ambient && !shape.scene ? <Paint fill={ambient} /> : null}
+      {ambient && !shape.scene ? <Paint fill={ambient} size={{ width: screen.width, height: screen.height }} /> : null}
     </View>
   );
 }

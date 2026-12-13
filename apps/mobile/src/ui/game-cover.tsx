@@ -3,7 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, Polygon } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, SKELETON_FADE_MS, type CoverTier } from '@clube-do-jogo/domain';
+import { coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, IMAGE_FADE_MS, type CoverTier } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
@@ -148,7 +148,7 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
     opacity.set(cover && (coverAspect(cover) ?? measured.get(cover)) ? 1 : 0);
   }, [cover, opacity]);
   useLayoutEffect(() => {
-    if (late && late.uri === cover) opacity.set(withTiming(1, { duration: SKELETON_FADE_MS }));
+    if (late && late.uri === cover) opacity.set(withTiming(1, { duration: IMAGE_FADE_MS }));
   }, [late, cover, opacity]);
   if (!cover || failed === cover) return <Unavailable title={title} />;
   const aspect = known ?? (late?.uri === cover ? late.aspect : null);

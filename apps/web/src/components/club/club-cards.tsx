@@ -19,7 +19,6 @@ import { PersonAvatar } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
 import { nextMeeting } from "@/lib/meetings";
 import { formatRelative } from "@/lib/when";
 import { cn } from "@/lib/utils";
@@ -59,10 +58,9 @@ export function ClubCard({
 }
 
 export function Lines({ loading, rows, children }: { loading: boolean; rows: number; children: React.ReactNode }) {
-  const visible = useDelayedFlag(loading);
-  if (!loading && !visible) return <>{children}</>;
+  if (!loading) return <>{children}</>;
   return (
-    <div className={cn("space-y-3 px-4 pb-4", !visible && "invisible")} data-skeleton={visible ? "shown" : "waiting"} aria-hidden>
+    <div className="space-y-3 px-4 pb-4" data-skeleton="shown" aria-hidden>
       {Array.from({ length: rows }).map((_, index) => (
         <div key={index} className="flex h-10 items-center gap-3">
           <Skeleton className="size-9 rounded-full" />

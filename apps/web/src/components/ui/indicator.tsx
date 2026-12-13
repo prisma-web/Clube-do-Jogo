@@ -59,10 +59,12 @@ export function SlidingIndicator({
   find,
   watch,
   className,
+  instant = false,
 }: {
   find: (root: HTMLElement) => HTMLElement | null;
   watch: unknown;
   className?: string;
+  instant?: boolean;
 }) {
   const self = useRef<HTMLSpanElement>(null);
   const target = useRef<Box | null>(null);
@@ -112,10 +114,10 @@ export function SlidingIndicator({
       const box = boxWithin(el, root);
       if (box.l !== known.l || box.t !== known.t || box.r !== known.r || box.b !== known.b) place(false);
     });
-    place(true);
+    place(!instant);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [watch]);
+  }, [watch, instant]);
 
   return (
     <span

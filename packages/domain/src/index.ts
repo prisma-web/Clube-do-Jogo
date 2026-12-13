@@ -83,6 +83,7 @@ export * from './user-errors';
 export * from './club-errors';
 export * from './catalog-cover';
 export * from './loading';
+export * from './tab-press';
 export * from './club-art';
 export * from './vote-targets';
 export * from './console-icons';

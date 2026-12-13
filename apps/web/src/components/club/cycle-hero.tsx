@@ -183,6 +183,9 @@ export function CycleHero({
           <img
             src={art}
             alt=""
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
             onError={() => setBrokenArt(art)}
             className="absolute inset-0 size-full object-cover"
           />
@@ -191,6 +194,7 @@ export function CycleHero({
       <div className="relative space-y-4 p-4 sm:p-6">
         <div className="flex gap-4 sm:gap-6">
           <Poster
+            eager
             src={game.image_url}
             title={game.title}
             gameId={game.id}

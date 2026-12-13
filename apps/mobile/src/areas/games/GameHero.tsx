@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SKELETON_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
+import { IMAGE_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
@@ -78,7 +78,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
           contentFit="cover"
           contentPosition="center"
           priority="high"
-          transition={SKELETON_FADE_MS}
+          transition={IMAGE_FADE_MS}
           onLoad={(e) => e.source.width <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && fail(shot)}
           onError={() => fail(shot)}
           style={{ position: 'absolute', top: 0, bottom: 0, left: (width - shotWidth) / 2, width: shotWidth }}

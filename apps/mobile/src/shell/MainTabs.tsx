@@ -2,25 +2,31 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Freeze } from 'react-freeze';
 import Tabs from 'expo-router/js-tabs';
 import { useNavigationState } from 'expo-router/react-navigation';
-import { NavPerfScope } from '@/boot/nav-perf';
+import { NavPerfScope, useDestinationMark } from '@/boot/nav-perf';
 import { ThemeSection } from '@/theme/surfaces';
 import { isTabRoute, TAB_BACK_BEHAVIOR, TAB_ROUTES } from './main-tabs';
 import { ErrorBoundary } from './PageFrame';
 import { sectionOfPath } from './sections';
+import { freezeStep, TAB_FREEZE_IDLE_MS, useTabPrepared } from './tab-activity';
 import { CurrentTab } from './tab-retap';
 
-function useFrozen(focused: boolean): boolean {
-  const [settled, setSettled] = useState(focused);
+function useIdleFreeze(awake: boolean): boolean {
+  const [frozen, setFrozen] = useState(!awake);
+  const step = freezeStep({ awake, frozen });
+  if (step === 'thaw') setFrozen(false);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(focused), 0);
-    return () => clearTimeout(timer);
-  }, [focused]);
-  return !focused && !settled;
+    if (step !== 'freeze-when-idle') return undefined;
+    const idle = requestIdleCallback(() => setFrozen(true), { timeout: TAB_FREEZE_IDLE_MS });
+    return () => cancelIdleCallback(idle);
+  }, [step]);
+  return frozen && !awake;
 }
 
 function TabPage({ name, children }: { name: string; children: ReactNode }) {
   const shown = useNavigationState((state) => state.routes[state.index]?.name === name);
-  const frozen = useFrozen(shown);
+  const prepared = useTabPrepared(name);
+  const frozen = useIdleFreeze(shown || prepared);
+  useDestinationMark(shown);
   return (
     <ThemeSection value={sectionOfPath(`/${name}`)}>
       <CurrentTab value={isTabRoute(name) ? name : null}>
@@ -43,6 +49,7 @@ export function MainTabs() {
     <Tabs
       screenLayout={tabPage}
       backBehavior={TAB_BACK_BEHAVIOR}
+      detachInactiveScreens={false}
       tabBar={() => null}
       screenOptions={{ headerShown: false, animation: 'none', sceneStyle: { backgroundColor: 'transparent' } }}
     >
