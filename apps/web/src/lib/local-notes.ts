@@ -21,6 +21,7 @@ export interface NoteSyncMetadata {
   state: NoteSyncState;
   localHash?: string;
   baselineHash?: string;
+  baselineSemanticHash?: string;
   baselineUpdatedAt?: string;
   attemptedAt?: string;
   confirmedAt?: string;

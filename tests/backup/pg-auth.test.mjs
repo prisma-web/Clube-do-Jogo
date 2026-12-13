@@ -19,13 +19,41 @@ test("omitted port, database and user, IPv6 hosts and query overrides fall back 
   assert.equal(pgCredentials("postgresql://h/db?user=me&password=s3cret").dbname, "postgresql://h/db?user=me");
 });
 
-test("a URL without a password is passed through and needs no file", async () => {
+test("a query password keeps literal plus signs like libpq and leaves other params intact", () => {
+  const literal = pgCredentials("postgresql://u@h:5432/db?sslmode=require&password=a+b%2Bc&application_name=clube+backup");
+  assert.equal(literal.password, "a+b+c");
+  assert.equal(literal.dbname, "postgresql://u@h:5432/db?sslmode=require&application_name=clube+backup");
+  assert.equal(literal.pgpass, "h:5432:db:u:a+b+c\n");
+});
+
+test("a URL without a password still strips PGPASSWORD and backup URLs from the child environment", async () => {
   assert.deepEqual(pgCredentials("postgresql://u@h:5432/db"), { dbname: "postgresql://u@h:5432/db", password: null, pgpass: null });
   assert.equal(pgPassword(undefined), null);
   assert.equal(pgPassword("not a url"), null);
   assert.throws(() => pgCredentials("postgresql://u:a%0Ab@h/db"), /quebra de linha/);
-  const seen = await withPgAuth("postgresql://u@h/db", async (dbname, env) => ({ dbname, file: env.PGPASSFILE }));
-  assert.deepEqual(seen, { dbname: "postgresql://u@h/db", file: process.env.PGPASSFILE });
+  process.env.PGPASSWORD = "inherited-secret";
+  process.env.BACKUP_DB_URL = "postgresql://u:secret@h/db";
+  process.env.RESTORE_DB_URL = "postgresql://u:secret@h/db";
+  try {
+    const seen = await withPgAuth("postgresql://u@h/db", async (dbname, env) => ({
+      dbname,
+      file: env.PGPASSFILE,
+      hasPgPassword: "PGPASSWORD" in env,
+      hasBackupUrl: "BACKUP_DB_URL" in env,
+      hasRestoreUrl: "RESTORE_DB_URL" in env,
+    }));
+    assert.deepEqual(seen, {
+      dbname: "postgresql://u@h/db",
+      file: process.env.PGPASSFILE,
+      hasPgPassword: false,
+      hasBackupUrl: false,
+      hasRestoreUrl: false,
+    });
+  } finally {
+    delete process.env.PGPASSWORD;
+    delete process.env.BACKUP_DB_URL;
+    delete process.env.RESTORE_DB_URL;
+  }
 });
 
 test("the pgpass file is 0600 in a 0700 folder, replaces PGPASSWORD and is gone afterwards", async () => {

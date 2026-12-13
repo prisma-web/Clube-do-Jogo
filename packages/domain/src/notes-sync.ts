@@ -1,4 +1,4 @@
-import { sameNoteImage } from './note-image';
+import { noteImageKeyFromDataUrl, sameNoteImage } from './note-image';
 import type { LocalNote } from './types';
 
 export type NoteConflictKind =
@@ -67,8 +67,7 @@ function canonicalNote(note: LocalNote) {
   ]);
 }
 
-export function noteFingerprint(note: LocalNote) {
-  const input = canonicalNote(note);
+function hashNoteString(input: string) {
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
   for (let index = 0; index < input.length; index += 1) {
@@ -77,6 +76,30 @@ export function noteFingerprint(note: LocalNote) {
     second = Math.imul(second ^ code, 0x85ebca6b);
   }
   return `v1:${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0).toString(16).padStart(8, '0')}:${input.length}`;
+}
+
+export function noteFingerprint(note: LocalNote) {
+  return hashNoteString(canonicalNote(note));
+}
+
+function semanticImage(note: LocalNote) {
+  if (note.imageKey) return note.imageKey;
+  if (!note.imageDataUrl) return null;
+  return noteImageKeyFromDataUrl(note.userId, note.imageDataUrl) ?? note.imageDataUrl;
+}
+
+export function noteSemanticFingerprint(note: LocalNote) {
+  return hashNoteString(
+    JSON.stringify([
+      note.id,
+      note.userId,
+      note.gameId,
+      note.body,
+      semanticImage(note),
+      normalizedTimestamp(note.createdAt),
+      normalizedTimestamp(note.updatedAt),
+    ]),
+  );
 }
 
 export function alignNoteImage(note: LocalNote, reference: LocalNote): LocalNote {

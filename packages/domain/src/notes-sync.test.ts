@@ -6,6 +6,7 @@ import {
   buildNotesSyncResult,
   noteConflictResolutions,
   noteFingerprint,
+  noteSemanticFingerprint,
   notesMatch,
   toNoteConflict,
   type NoteSyncOutcome,
@@ -66,6 +67,10 @@ test('a note moved from its data URL to the key of the same bytes still matches;
   const moved = note('note-1', { userId, imageKey: noteImageKeyFromDataUrl(userId, gif)! });
   assert.equal(notesMatch(legacy, moved), true);
   assert.equal(notesMatch(moved, legacy), true);
+  assert.equal(noteSemanticFingerprint(legacy), noteSemanticFingerprint(moved));
+  assert.notEqual(noteSemanticFingerprint(note('note-1', { userId })), noteSemanticFingerprint(moved));
+  assert.notEqual(noteSemanticFingerprint(note('note-1', { userId, imageDataUrl: png })), noteSemanticFingerprint(moved));
+  assert.equal(noteImageKeyFromDataUrl(userId, gif.slice(0, -1)), null);
   assert.equal(noteFingerprint(alignNoteImage(moved, legacy)), noteFingerprint(legacy));
   assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: png }), moved), false);
   assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: gif, body: 'outra' }), moved), false);

@@ -191,6 +191,7 @@ test('when the bucket is off, the upload fails or answers a foreign key, the not
 test('data URLs decode to the exact bytes and refuse anything else', () => {
   assert.equal(noteImageBytes(PNG)?.type, 'image/png');
   assert.equal(noteImageBytes(PNG)?.bytes.length, 70);
+  assert.equal(noteImageBytes(PNG.slice(0, -1)), null);
   assert.equal(noteImageBytes('data:image/svg+xml;base64,AAAA'), null);
   assert.equal(noteImageBytes('https://example.com/x.png'), null);
 });

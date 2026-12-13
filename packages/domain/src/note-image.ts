@@ -64,15 +64,16 @@ export function noteImageKeys(notes: readonly NoteImageFields[]): string[] {
   return [...new Set(notes.flatMap(note => (note.imageKey && !note.imageDataUrl ? [note.imageKey] : [])))].sort();
 }
 
-const NOTE_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/]*)={0,2}$/;
+const NOTE_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/]*={0,2})$/;
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function base64Bytes(text: string): Uint8Array {
-  const bytes = new Uint8Array(Math.floor((text.length * 6) / 8));
+  const clean = text.replace(/=+$/, '');
+  const bytes = new Uint8Array(Math.floor((clean.length * 6) / 8));
   let bits = 0;
   let buffer = 0;
   let index = 0;
-  for (const char of text) {
+  for (const char of clean) {
     buffer = ((buffer << 6) | BASE64.indexOf(char)) & 0xffffff;
     bits += 6;
     if (bits >= 8) {
@@ -85,7 +86,7 @@ function base64Bytes(text: string): Uint8Array {
 
 export function noteImageKeyFromDataUrl(userId: string, dataUrl: string): string | null {
   const match = NOTE_DATA_URL.exec(dataUrl);
-  if (!match) return null;
+  if (!match || !match[1] || match[1].length % 4 !== 0) return null;
   const bytes = base64Bytes(match[1]);
   const type = noteImageBytesType(bytes);
   if (!type) return null;

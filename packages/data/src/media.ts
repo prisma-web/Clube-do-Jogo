@@ -22,11 +22,15 @@ const NOTE_DATA_URL = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/
 
 export function noteImageBytes(dataUrl: string): { bytes: Uint8Array<ArrayBuffer>; type: NoteImageType } | null {
   const match = NOTE_DATA_URL.exec(dataUrl);
-  if (!match) return null;
-  const binary = atob(match[2]);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
-  return { bytes, type: match[1] as NoteImageType };
+  if (!match || !match[2] || match[2].length % 4 !== 0) return null;
+  try {
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return { bytes, type: match[1] as NoteImageType };
+  } catch {
+    return null;
+  }
 }
 
 export async function uploadNoteImage(transport: ApiTransport, body: Blob | Uint8Array<ArrayBuffer>, type: NoteImageType): Promise<NoteImageResponse> {

@@ -3,6 +3,7 @@ import {
   alignNoteImage,
   buildNotesSyncResult,
   noteFingerprint,
+  noteSemanticFingerprint,
   notesMatch,
   toNoteConflict,
   type NoteSyncOutcome,
@@ -10,6 +11,7 @@ import {
   type NotesSyncItem,
   type NotesSyncResult,
 } from "@clube-do-jogo/domain/notes-sync";
+import { sameNoteImage } from "@clube-do-jogo/domain";
 import type { LocalNote } from "./types";
 import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
@@ -137,6 +139,7 @@ async function markConfirmed(
     state: "synced",
     localHash: noteFingerprint(note),
     baselineHash: noteFingerprint(alignNoteImage(confirmedRemote, note)),
+    baselineSemanticHash: noteSemanticFingerprint(confirmedRemote),
     baselineUpdatedAt: confirmedRemote.updatedAt,
     attemptedAt: now,
     confirmedAt: now,
@@ -215,6 +218,7 @@ async function persistConflict(
     state: "conflict",
     localHash: noteFingerprint(local),
     baselineHash: previous?.baselineHash,
+    baselineSemanticHash: previous?.baselineSemanticHash,
     baselineUpdatedAt: previous?.baselineUpdatedAt,
     attemptedAt: now,
     confirmedAt: previous?.confirmedAt,
@@ -365,10 +369,15 @@ async function syncOne(
 
     const remoteHash = noteFingerprint(alignNoteImage(remote, local));
     if (localHash === remoteHash) {
-      await markConfirmed(stores.local, local, remote, stores.now);
+      const synced =
+        remote.imageKey && !local.imageKey && sameNoteImage(local, remote)
+          ? remote
+          : local;
+      if (synced !== local) await stores.local.saveNote(synced);
+      await markConfirmed(stores.local, synced, remote, stores.now);
       return {
-        note: local,
-        item: { noteId: local.id, status: "synced", source },
+        note: synced,
+        item: { noteId: synced.id, status: "synced", source },
       };
     }
 
@@ -388,8 +397,12 @@ async function syncOne(
       };
     }
 
-    const localChanged = localHash !== metadata.baselineHash;
-    const remoteChanged = remoteHash !== metadata.baselineHash;
+    const localChanged = metadata.baselineSemanticHash
+      ? noteSemanticFingerprint(local) !== metadata.baselineSemanticHash
+      : localHash !== metadata.baselineHash;
+    const remoteChanged = metadata.baselineSemanticHash
+      ? noteSemanticFingerprint(remote) !== metadata.baselineSemanticHash
+      : remoteHash !== metadata.baselineHash;
 
     if (!localChanged && remoteChanged) {
       await stores.local.saveNote(remote);
@@ -401,15 +414,20 @@ async function syncOne(
     }
 
     if (localChanged && !remoteChanged) {
-      const deferred = await deferWrite(local, metadata, stores, source);
+      const nextLocal =
+        remote.imageKey && !local.imageKey && sameNoteImage(local, remote)
+          ? alignNoteImage(local, remote)
+          : local;
+      const deferred = await deferWrite(nextLocal, metadata, stores, source);
       if (deferred) return deferred;
-      await markPending(stores.local, local, metadata, stores.now);
-      const updated = await stores.remote.update(local, remote.updatedAt);
+      await markPending(stores.local, nextLocal, metadata, stores.now);
+      const updated = await stores.remote.update(nextLocal, remote.updatedAt);
       if (updated) {
-        await markConfirmed(stores.local, local, updated, stores.now);
+        if (nextLocal !== local) await stores.local.saveNote(nextLocal);
+        await markConfirmed(stores.local, nextLocal, updated, stores.now);
         return {
-          note: local,
-          item: { noteId: local.id, status: "synced", source },
+          note: nextLocal,
+          item: { noteId: nextLocal.id, status: "synced", source },
         };
       }
 

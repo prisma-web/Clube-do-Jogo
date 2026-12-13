@@ -329,12 +329,38 @@ test('edição local pendente sobre nota migrada para a chave dos mesmos bytes �
     if (expected === 'synced') {
       expect(result.conflicts).toEqual([]);
       expect(result.summary.synced).toBe(1);
-      expect(remote.notes.get(legacy.id)).toEqual(localEdit);
+      expect(remote.notes.get(legacy.id)).toEqual(moveTo(localEdit, movedKey));
+      expect((await local.listNotes(owner))[0]).toEqual(moveTo(localEdit, movedKey));
       expect((await local.getMetadata(owner.userId, legacy.id))?.state).toBe('synced');
     } else {
       expect(result.conflicts[0]).toMatchObject({ kind: 'both-changed', local: localEdit });
       expect(remote.notes.get(legacy.id)?.imageKey).toBe(movedKey);
     }
+  }
+
+  for (const [label, editOf] of [
+    ['remove', (base: LocalNote) => {
+      const next: LocalNote = { ...base, updatedAt: '2026-09-05T10:00:00.000Z' };
+      delete next.imageDataUrl;
+      return next;
+    }],
+    ['replace', (base: LocalNote) => ({ ...base, imageDataUrl: `data:image/png;base64,${png}`, updatedAt: '2026-09-05T10:00:00.000Z' })],
+  ] as const) {
+    const legacy = makeNote(`moved-${label}`, { userId: owner.userId, imageDataUrl: `data:image/gif;base64,${gif}` });
+    const local = new MemoryLocalStore([legacy]);
+    const remote = new MemoryRemoteStore([legacy]);
+    await syncNotes(owner, { local, remote, now: fixedNow });
+
+    const edited = editOf(legacy);
+    remote.failWrites = new Error('Failed to fetch');
+    expect(await writeNote(owner, edited, legacy, { local, remote, now: fixedNow })).toEqual({ status: 'pending', error: 'Sem conexão com o servidor.' });
+    remote.failWrites = undefined;
+    remote.notes.set(legacy.id, moveTo(legacy, keyOf(gif, 'gif')));
+
+    const result = await syncNotes(owner, { local, remote, now: fixedNow });
+    expect(result.conflicts).toEqual([]);
+    expect(result.summary.synced).toBe(1);
+    expect(remote.notes.get(legacy.id)).toEqual(edited);
   }
 });
 
