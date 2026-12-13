@@ -49,7 +49,7 @@ export function s3Storage(
           Key: key,
           Body: body,
           ContentType: mime,
-          CacheControl: "public, max-age=0, must-revalidate",
+          CacheControl: "public, max-age=31536000, immutable",
           Metadata: metadata,
         }),
         { abortSignal: AbortSignal.timeout(60000) },
