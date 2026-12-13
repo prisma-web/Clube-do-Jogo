@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
-import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { GestureDetector, useManualGesture } from 'react-native-gesture-handler';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { Platform, RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps } from 'react-native';
+import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { PULL_MARK, pullDotLight, pullProgress } from '@clube-do-jogo/domain';
 import { spring, timing } from '@/theme/motion';
 import { haptic } from './haptics';
@@ -9,6 +10,28 @@ import { BrandMark } from './brand-mark';
 import { useCalm } from './feedback';
 
 const UNFIRED_MS = 700;
+const CLAIMS_PULL = Platform.OS === 'android';
+
+export interface Refresh {
+  control: ReactElement<RefreshControlProps> | undefined;
+  refreshing: boolean;
+  start: () => void;
+}
+
+export function useRefresh(onRefresh?: () => Promise<unknown>): Refresh | undefined {
+  const [refreshing, setRefreshing] = useState(false);
+  if (!onRefresh) return undefined;
+  const start = () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    void onRefresh().finally(() => setRefreshing(false));
+  };
+  return {
+    refreshing,
+    start,
+    control: CLAIMS_PULL ? undefined : <RefreshControl refreshing={refreshing} tintColor="transparent" onRefresh={start} />,
+  };
+}
 
 export function useRestingOffset() {
   const offset = useSharedValue(0);
@@ -23,7 +46,8 @@ function useDotStyle(pull: SharedValue<number>, press: SharedValue<number>, inde
   }));
 }
 
-export function PullMark({ refreshing, offset, top = 0, children }: { refreshing: boolean; offset: SharedValue<number>; top?: number; children: ReactNode }) {
+export function PullMark({ refresh, offset, top = 0, children }: { refresh: Refresh; offset: SharedValue<number>; top?: number; children: ReactNode }) {
+  const { refreshing, start } = refresh;
   const calm = useCalm();
   const pull = useSharedValue(0);
   const press = useSharedValue(1);
@@ -31,6 +55,7 @@ export function PullMark({ refreshing, offset, top = 0, children }: { refreshing
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const tracking = useSharedValue(false);
+  const claimed = useSharedValue(false);
 
   useEffect(() => {
     if (refreshing) {
@@ -48,26 +73,43 @@ export function PullMark({ refreshing, offset, top = 0, children }: { refreshing
     'worklet';
     if (!tracking.get()) return;
     tracking.set(false);
+    const fired = claimed.get() && pull.get() >= 1;
+    claimed.set(false);
     if (busy.get() || pull.get() === 0) return;
+    if (fired) scheduleOnRN(start);
     pull.set(pull.get() >= 1 ? withDelay(UNFIRED_MS, withTiming(0, timing.fade)) : withTiming(0, timing.fade));
   };
 
-  const watch = useManualGesture({
+  const watch = usePanGesture({
+    manualActivation: true,
     onTouchesDown: (event) => {
       if (event.numberOfTouches > 1) return;
       const touch = event.allTouches[0];
-      tracking.set(!busy.get() && offset.get() <= 0.5);
+      tracking.set(!busy.get());
+      claimed.set(false);
       startX.set(touch.absoluteX);
       startY.set(touch.absoluteY);
     },
     onTouchesMove: (event) => {
       if (!tracking.get() || busy.get()) return;
       const touch = event.allTouches[0];
+      if (!claimed.get() && offset.get() > 0.5) {
+        startY.set(touch.absoluteY);
+        return;
+      }
       const dx = Math.abs(touch.absoluteX - startX.get());
       const dy = touch.absoluteY - startY.get();
-      if (pull.get() === 0 && dx > PULL_MARK.slop && dx > dy) {
-        tracking.set(false);
-        return;
+      if (!claimed.get()) {
+        if ((dx > PULL_MARK.slop && dx > dy) || dy < -PULL_MARK.claim) {
+          tracking.set(false);
+          pull.set(0);
+          if (CLAIMS_PULL) GestureStateManager.fail(event.handlerTag);
+          return;
+        }
+        if (CLAIMS_PULL && dy > PULL_MARK.claim && dy > dx) {
+          claimed.set(true);
+          GestureStateManager.activate(event.handlerTag);
+        }
       }
       pull.set(pullProgress(dy));
     },

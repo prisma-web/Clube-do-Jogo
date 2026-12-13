@@ -1,5 +1,6 @@
 export const PULL_MARK = {
   slop: 8,
+  claim: 4,
   distance: 128,
   size: 40,
   travel: 56,
