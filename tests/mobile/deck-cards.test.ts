@@ -4,10 +4,11 @@ import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle,
 import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
 import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { placeConfetti, placePops, tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
 import { placeParticles } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
-import { DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
+import { DECK_FINALE, DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
 
 const near = (actual: number, expected: number, message?: string) => assert.ok(Math.abs(actual - expected) < 1e-6, message ?? `${actual} ≠ ${expected}`);
 const box = { x: 0, y: 0, width: 200, height: 100 };
@@ -225,4 +226,16 @@ test('the particle burst is silent before the charge and after it ends, and move
   placeParticles(xforms, QUICK_DECK_ENTRANCE.burstAt + 80, 300, 420);
   assert.equal(placed.length, xforms.length);
   assert.ok(placed.every((scale) => scale > 0));
+});
+
+test('the end of the deck leaves nothing on screen once its time is over', () => {
+  const sizes: number[] = [];
+  const xforms = Array.from({ length: 24 }, () => ({ set: (scos: number, ssin: number) => void sizes.push(Math.hypot(scos, ssin)) }));
+  placePops(xforms, DECK_FINALE.life, 400, 900, 200, 400);
+  placeConfetti(xforms, DECK_FINALE.life, 400, 900);
+  assert.ok(sizes.every((size) => size === 0));
+  for (let i = 0; i < DECK_FINALE.cards; i++) assert.equal(tossedCard(i, DECK_FINALE.life, 400, 900).shown, false);
+  sizes.length = 0;
+  placePops(xforms, 200, 400, 900, 200, 400);
+  assert.ok(sizes.some((size) => size > 0));
 });

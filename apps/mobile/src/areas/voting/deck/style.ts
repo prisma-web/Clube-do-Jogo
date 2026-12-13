@@ -26,6 +26,27 @@ export const DECK_TIMELINE = {
   buttonsAt: 1980,
 } as const;
 
+export const DECK_FINALE = {
+  life: 2600,
+  ringLife: 620,
+  pops: [
+    { at: 0, x: null, y: null, reach: 0.62 },
+    { at: 320, x: 0.2, y: 0.24, reach: 0.42 },
+    { at: 620, x: 0.8, y: 0.3, reach: 0.42 },
+    { at: 940, x: 0.5, y: 0.7, reach: 0.5 },
+  ],
+  popCount: 112,
+  popSize: 17,
+  popLife: 900,
+  confettiCount: 70,
+  confettiSize: 18,
+  confettiFall: 1500,
+  cards: 6,
+  cardScale: 0.2,
+  cardStagger: 110,
+  cardFlight: 1500,
+} as const;
+
 export const DECK_BEATS = [
   { at: 80, haptic: 'tick' },
   { at: 300, haptic: 'tick' },

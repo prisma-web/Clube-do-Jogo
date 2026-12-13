@@ -1,11 +1,19 @@
 import { BlendMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRSXform } from '@shopify/react-native-skia';
 import { phase } from './entrance';
 import { placeParticles, PARTICLE_CELL as CELL } from './particle-motion';
-import { DECK_STYLE, DECK_TIMELINE as E } from './style';
+import { DECK_FINALE, DECK_STYLE, DECK_TIMELINE as E } from './style';
 
 const STAR = 'M32 0C35 23 41 29 64 32C41 35 35 41 32 64C29 41 23 35 0 32C23 29 29 23 32 0Z';
 
+interface Swarm {
+  sources: SkRect[];
+  xforms: SkRSXform[];
+  colors: SkColor[];
+}
+
 export interface Burst {
+  pops: Swarm;
+  confetti: Swarm;
   atlas: SkImage;
   sources: SkRect[];
   xforms: SkRSXform[];
@@ -16,7 +24,7 @@ export interface Burst {
 }
 
 function atlasImage(): SkImage | null {
-  const surface = Skia.Surface.Make(CELL * 2, CELL);
+  const surface = Skia.Surface.Make(CELL * 3, CELL);
   if (!surface) return null;
   const canvas = surface.getCanvas();
   const dot = Skia.Paint();
@@ -30,7 +38,9 @@ function atlasImage(): SkImage | null {
   if (star) {
     canvas.translate(CELL, 0);
     canvas.drawPath(star, ink);
+    canvas.translate(-CELL, 0);
   }
+  canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(CELL * 2 + CELL * 0.22, CELL * 0.06, CELL * 0.56, CELL * 0.88), 7, 7), ink);
   const image = surface.makeImageSnapshot();
   surface.dispose();
   return image;
@@ -41,6 +51,11 @@ export function makeBurst(accent: string): Burst | null {
   if (!atlas) return null;
   const palette = [accent, '#ffffff', '#ffd66b', accent, '#7fe7ff'];
   const count = DECK_STYLE.particles.count;
+  const swarm = (size: number, cell: (i: number) => number): Swarm => ({
+    sources: Array.from({ length: size }, (_, i) => Skia.XYWHRect(cell(i) * CELL, 0, CELL, CELL)),
+    xforms: Array.from({ length: size }, () => Skia.RSXform(0, 0, 0, 0)),
+    colors: Array.from({ length: size }, (_, i) => Skia.Color(palette[i % palette.length])),
+  });
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
   const glow = Skia.Paint();
@@ -55,9 +70,9 @@ export function makeBurst(accent: string): Burst | null {
   ring.setColor(tone);
   return {
     atlas,
-    sources: Array.from({ length: count }, (_, i) => Skia.XYWHRect(i % 3 === 0 ? CELL : 0, 0, CELL, CELL)),
-    xforms: Array.from({ length: count }, () => Skia.RSXform(0, 0, 0, 0)),
-    colors: Array.from({ length: count }, (_, i) => Skia.Color(palette[i % palette.length])),
+    ...swarm(count, (i) => (i % 3 === 0 ? 1 : 0)),
+    pops: swarm(DECK_FINALE.popCount, (i) => (i % 3 === 0 ? 1 : 0)),
+    confetti: swarm(DECK_FINALE.confettiCount, () => 2),
     paint,
     glow,
     ring,

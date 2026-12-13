@@ -80,6 +80,7 @@ import { DeckCanvas, EMPTY_SCENE, SpriteWarmer, type CardMotion, type DeckScene 
 import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } from './entrance';
 import { CARD_RATIO, deckCardWidth } from './geometry';
 import { makeBurst } from './particles';
+import { Finale } from './Finale';
 import { DECK_BEATS, DECK_STYLE, DECK_TIMELINE } from './style';
 import { TiltSensor, useTiltValues } from './tilt';
 import { bounded, FEW_MAX } from '@/ui/bounded';
@@ -135,6 +136,8 @@ function resetMotion(m: CardMotion, depth: number, from: { x: number; y: number 
 
 const QUICK_DECK_VEIL = 0.84;
 const BLOCKED_OPACITY = 0.42;
+const DONE_WIDTH = 384;
+const MARK_SPRING = { duration: 700, dampingRatio: 0.42 } as const;
 
 const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
 
@@ -711,6 +714,15 @@ export function QuickVotingDeck() {
   const canvasSize = frame ? { top: 0, width: frame.width, height: frame.height } : null;
   const origin = stageBox ? { x: stageBox.x + (stageBox.width - width) / 2, y: stageBox.y + (stageBox.height - height) / 2 } : null;
   const tilting = focused && foreground && !reduced && showing && !dealing && !deck.held && !finished;
+  const [doneBox, setDoneBox] = useState<number | null>(null);
+  const [markBox, setMarkBox] = useState<{ x: number; y: number } | null>(null);
+  const mark = useSharedValue(1);
+  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: mark.get() }] }));
+  useEffect(() => {
+    if (!finished) return;
+    haptic.done();
+    if (!reduced) mark.set(withSequence(withTiming(0.2, { duration: 0 }), withSpring(1, MARK_SPRING)));
+  }, [finished, mark, reduced]);
   const headerStyle = useAnimatedStyle(() => {
     if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };
     const t = clock.get();
@@ -745,8 +757,16 @@ export function QuickVotingDeck() {
         </Text>
       </Animated.View>
       {finished ? (
-        <View accessibilityLiveRegion="polite" style={styles.done}>
-          <Icon name="circle-check" size={64} strokeWidth={1.5} color="sys-green" />
+        <View accessibilityLiveRegion="polite" style={styles.done} onLayout={(event) => setDoneBox(event.nativeEvent.layout.y)}>
+          <Animated.View
+            style={markStyle}
+            onLayout={(event) => {
+              const { x: left, y: top, width: side } = event.nativeEvent.layout;
+              setMarkBox({ x: left + side / 2, y: top + side / 2 });
+            }}
+          >
+            <Icon name="circle-check" size={64} strokeWidth={1.5} color="sys-green" />
+          </Animated.View>
           <Text className="text-center text-title2 font-semibold">{votingProgressLabels.allVotedTitle}</Text>
           <Text className="text-center text-subhead text-label-2">{votingProgressLabels.allVotedMessage}</Text>
           <View className="mt-4 min-w-40">
@@ -819,6 +839,9 @@ export function QuickVotingDeck() {
           </View>
         </>
       )}
+      {finished && burst && frame && doneBox !== null && markBox ? (
+        <Finale burst={burst} back={cardStore.back(width)} width={frame.width} height={frame.height} cardWidth={width} cardHeight={height} markX={(frame.width - Math.min(frame.width, DONE_WIDTH)) / 2 + markBox.x} markY={doneBox + markBox.y} />
+      ) : null}
       {dealing ? <Press feedback="none" label="Pular abertura do baralho" onPress={skipOpening} style={StyleSheet.absoluteFill} /> : null}
       <SpriteWarmer scene={scene} width={width} />
       {tilting ? <TiltSensor tilt={tilt} /> : null}
@@ -848,5 +871,5 @@ const styles = StyleSheet.create({
   stampYes: { left: 20, top: 56, transform: [{ rotate: '-14deg' }] },
   stampNo: { right: 20, top: 80, transform: [{ rotate: '14deg' }] },
   stampMid: { alignSelf: 'center', top: '38%', transform: [{ rotate: '-6deg' }] },
-  done: { flex: 1, width: '100%', maxWidth: 384, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
+  done: { flex: 1, width: '100%', maxWidth: DONE_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
 });
