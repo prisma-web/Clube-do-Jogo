@@ -11,25 +11,27 @@ export const DECK_STYLE = {
   ],
   dim: [0, 0.3, 0.52],
   particles: { count: 96, size: 15, reach: 1.15 },
-  charge: { shake: 3.5, glow: 0.5 },
+  charge: { shake: 4, glow: 0.65, hidden: 220, crouch: 90, settle: 320 },
   burst: { flash: 0.6, ring: 0.7, life: 560 },
 } as const;
 
 export const DECK_TIMELINE = {
   ...QUICK_DECK_ENTRANCE,
-  chargeAt: 660,
-  flipAt: 1240,
-  burstAt: 1650,
-  fanAt: 1700,
-  topAt: 1760,
-  buttonsAt: 1820,
+  chargeAt: 0,
+  dealStart: 680,
+  flipAt: 1400,
+  burstAt: 1810,
+  fanAt: 1860,
+  topAt: 1920,
+  buttonsAt: 1980,
 } as const;
 
 export const DECK_BEATS = [
-  { at: DECK_TIMELINE.chargeAt, haptic: 'tick' },
-  { at: DECK_TIMELINE.chargeAt + 220, haptic: 'tick' },
-  { at: DECK_TIMELINE.chargeAt + 390, haptic: 'tick' },
-  { at: DECK_TIMELINE.chargeAt + 510, haptic: 'light' },
+  { at: 80, haptic: 'tick' },
+  { at: 300, haptic: 'tick' },
+  { at: 460, haptic: 'tick' },
+  { at: 570, haptic: 'tick' },
+  { at: DECK_TIMELINE.dealStart, haptic: 'light' },
   { at: DECK_TIMELINE.burstAt, haptic: 'lift' },
   { at: DECK_TIMELINE.fanAt + DECK_TIMELINE.fanDuration, haptic: 'light' },
 ] as const;

@@ -104,9 +104,19 @@ export type Step =
 const RAD = Math.PI / 180;
 export const STACK_PERSPECTIVE = 900;
 
+export function riseDrop(t: number): number {
+  'worklet';
+  const { hidden, crouch } = DECK_STYLE.charge;
+  const p = phase(t, E.chargeAt, E.dealStart - E.chargeAt);
+  const peek = phase(p, 0.2, 0.55);
+  const back = phase(p, 0.75, 0.25);
+  return hidden * (1 - peek * (2 - peek)) + crouch * back * back;
+}
+
 export function cardPose(t: number, depth: number, seed: number, deal: (p: number) => number, fan: (p: number) => number): CardPose {
   'worklet';
-  const dealt = mixPose(offPose(seed), tightPose(seed), deal(phase(t, E.dealStart + depth * E.dealStagger, E.dealDuration)));
+  const from = offPose(seed);
+  const dealt = mixPose({ ...from, y: from.y + riseDrop(t) }, tightPose(seed), deal(phase(t, E.dealStart + depth * E.dealStagger, E.dealDuration)));
   return mixPose(dealt, stackPose(depth), fan(phase(t, E.fanAt, E.fanDuration)));
 }
 

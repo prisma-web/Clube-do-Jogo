@@ -66,11 +66,13 @@ export function makeBurst(accent: string): Burst | null {
 
 export function drawHalo(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number) {
   'worklet';
-  const charge = t < E.burstAt ? phase(t, E.chargeAt, E.burstAt - E.chargeAt) : 0;
-  const fade = t >= E.burstAt ? 1 - phase(t, E.burstAt, DECK_STYLE.burst.life) : 0;
-  const alpha = t < E.burstAt ? charge * charge * DECK_STYLE.charge.glow : fade * fade * DECK_STYLE.burst.flash;
+  const bursting = t >= E.burstAt;
+  const charge = phase(t, E.chargeAt, E.dealStart - E.chargeAt);
+  const release = 1 - phase(t, E.dealStart, DECK_STYLE.charge.settle);
+  const fade = bursting ? 1 - phase(t, E.burstAt, DECK_STYLE.burst.life) : 0;
+  const alpha = bursting ? fade * fade * DECK_STYLE.burst.flash : charge * charge * release * DECK_STYLE.charge.glow;
   if (alpha <= 0.002) return;
-  const radius = width * (t < E.burstAt ? 0.55 + 0.45 * charge : 1.05 + 0.5 * (1 - fade));
+  const radius = width * (bursting ? 1.05 + 0.5 * (1 - fade) : 0.3 + 0.6 * charge + 0.35 * (1 - release));
   burst.glow.setAlphaf(Math.min(1, alpha));
   canvas.save();
   canvas.translate(width / 2, height / 2);
@@ -81,7 +83,7 @@ export function drawHalo(canvas: SkCanvas, burst: Burst, t: number, width: numbe
 
 export function drawSparks(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number) {
   'worklet';
-  if (t < E.chargeAt || t >= E.burstAt + DECK_STYLE.burst.life) return;
+  if (t < E.chargeAt || (t >= E.dealStart && t < E.burstAt) || t >= E.burstAt + DECK_STYLE.burst.life) return;
   if (t >= E.burstAt) {
     const p = phase(t, E.burstAt, DECK_STYLE.burst.life * 0.7);
     if (p < 1) {

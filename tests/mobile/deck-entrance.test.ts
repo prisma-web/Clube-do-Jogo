@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
-import { advanceDealClock, DEAL_MAX_STEP_MS, entranceTotal, frontShowing, flipPose, phase } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
+import { advanceDealClock, DEAL_MAX_STEP_MS, entranceTotal, frontShowing, flipPose, phase, riseDrop } from '../../apps/mobile/src/areas/voting/deck/entrance';
 
 const total = entranceTotal(false);
 
@@ -42,4 +42,13 @@ test('the pile shows its back until the flip passes the edge and its front after
   assert.equal(frontShowing(before.angle), false);
   assert.equal(frontShowing(after.angle), true);
   assert.equal(after.angle, 0);
+});
+
+test('the cards peek up and crouch before they rise, and the deal starts from the crouch', () => {
+  const { hidden, crouch } = DECK_STYLE.charge;
+  const { chargeAt, dealStart } = QUICK_DECK_ENTRANCE;
+  assert.equal(riseDrop(chargeAt), hidden);
+  assert.equal(riseDrop(chargeAt + (dealStart - chargeAt) * 0.75), 0);
+  assert.equal(riseDrop(dealStart), crouch);
+  assert.equal(riseDrop(dealStart + 500), crouch);
 });

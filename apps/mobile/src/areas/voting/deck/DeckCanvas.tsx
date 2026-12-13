@@ -81,7 +81,7 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       const showing = frontShowing(flipPose(phase(t, E.flipAt, E.flipDuration)).angle);
       const sweep = phase(t, E.burstAt, DECK_STYLE.burst.life);
       const shine = sweep > 0 && sweep < 1 ? Math.sin(sweep * Math.PI * 2) * 0.9 : 0;
-      const tremor = t < E.flipAt ? phase(t, E.chargeAt, E.flipAt - E.chargeAt) : 0;
+      const tremor = t < E.dealStart ? phase(t, E.chargeAt, E.dealStart - E.chargeAt) : 0;
       const shake = tremor * tremor * DECK_STYLE.charge.shake;
       if (burst) drawHalo(canvas, burst, t, width, height);
       canvas.save();

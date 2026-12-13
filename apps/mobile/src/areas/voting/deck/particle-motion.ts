@@ -15,7 +15,7 @@ export function placeParticles(xforms: readonly { set(scos: number, ssin: number
   const cx = width / 2;
   const cy = height / 2;
   const reach = width * DECK_STYLE.particles.reach;
-  const charging = t >= E.chargeAt && t < E.burstAt;
+  const charging = t >= E.chargeAt && t < E.dealStart;
   const bursting = t >= E.burstAt && t < E.burstAt + DECK_STYLE.burst.life;
   for (let i = 0; i < xforms.length; i++) {
     const a = i * GOLDEN;
@@ -26,11 +26,11 @@ export function placeParticles(xforms: readonly { set(scos: number, ssin: number
     let drop = 0;
     let size = 0;
     if (charging) {
-      const gather = E.burstAt - E.chargeAt - 260;
-      const p = phase(t, E.chargeAt + near * 260, gather);
-      r = reach * (0.55 + 0.55 * far) * (1 - p * p * 0.92);
-      turn = p * 2.4;
-      size = Math.min(1, p * 4) * (1 - p * 0.35) * (0.45 + 0.55 * near);
+      const window = E.dealStart - E.chargeAt;
+      const p = phase(t, E.chargeAt + near * window * 0.4, window * 0.6);
+      r = reach * (0.55 + 0.75 * far) * (1 - p * p * 0.96);
+      turn = p * p * 2.8;
+      size = Math.min(1, p * 4) * (1 - phase(p, 0.8, 0.2)) * (0.6 + 0.9 * near);
     } else if (bursting) {
       const p = phase(t, E.burstAt, DECK_STYLE.burst.life * (0.65 + 0.35 * near));
       const out = 1 - (1 - p) * (1 - p) * (1 - p);
