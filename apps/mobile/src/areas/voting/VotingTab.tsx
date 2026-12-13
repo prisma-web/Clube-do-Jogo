@@ -265,8 +265,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     const previous = lastProgress.current;
     const current = { ballot: progressKey, total: progress.total, voted: progress.voted, pending: progress.pending };
     lastProgress.current = current;
-    if (active && justFinishedVoting(previous, current)) toast({ message: votingProgressLabels.allVotedTitle });
-  }, [active, loaded, progress.pending, progress.total, progress.voted, progressKey]);
+    if (active && !deckOpen && justFinishedVoting(previous, current)) toast({ message: votingProgressLabels.allVotedTitle });
+  }, [active, deckOpen, loaded, progress.pending, progress.total, progress.voted, progressKey]);
 
   const arrived = useRef<string | null>(null);
   const focused = useRef(false);

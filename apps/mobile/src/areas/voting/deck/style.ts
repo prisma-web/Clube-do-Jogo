@@ -46,7 +46,7 @@ export const DECK_FINALE = {
   streakSize: 190,
   streakLife: 540,
   dust: 28,
-  dustSize: 96,
+  dustSize: 64,
   dustLife: 1500,
   cards: 6,
   cardScale: 0.2,
