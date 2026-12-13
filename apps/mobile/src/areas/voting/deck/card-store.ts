@@ -29,11 +29,13 @@ const used = new Map<string, number>();
 const failures = new Map<string, { tries: number; retryAt: number }>();
 const backs = new Map<number, BackSprite>();
 const wants = new Map<string, Wanted>();
+const coverless = new Set<string>();
 const listeners = new Set<() => void>();
 let gate: () => boolean = () => true;
 let fonts: Promise<CardFonts> | null = null;
 let chrome: Promise<{ art: SkImage | null; mark: SkImage | null }> | null = null;
 let pumping = false;
+let wake: (() => void) | null = null;
 let clock = 0;
 
 const backKey = (width: number) => Math.round(width * 10);
@@ -68,6 +70,18 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      if (wake === done) wake = null;
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    wake = done;
+  });
+}
+
 function idle(): Promise<void> {
   return new Promise((resolve) => requestIdleCallback(() => resolve(), { timeout: IDLE_WAIT_MS }));
 }
@@ -84,14 +98,20 @@ function pinned(): Set<string> {
   return keys;
 }
 
-function evict() {
+function retire(sprite: CardSprite | undefined) {
+  if (sprite) setTimeout(() => disposeSprite(sprite), DISPOSE_AFTER_MS);
+}
+
+function evict(): boolean {
   const keep = pinned();
-  for (const key of spritesToEvict([...sprites.keys()], keep, used, KEEP)) {
-    const sprite = sprites.get(key);
+  const gone = spritesToEvict([...sprites.keys()], keep, used, KEEP);
+  for (const key of gone) {
+    retire(sprites.get(key));
     sprites.delete(key);
     used.delete(key);
-    if (sprite) setTimeout(() => disposeSprite(sprite), DISPOSE_AFTER_MS);
+    coverless.delete(key);
   }
+  return gone.length > 0;
 }
 
 async function loadCover(url: string): Promise<SkImage | null> {
@@ -107,16 +127,24 @@ async function compose(item: RankingItem, width: number, key: string) {
   const face = await loadFonts();
   const url = imageUrl(item.game.image_url);
   const failure = failures.get(key);
+  const tries = failure?.tries ?? 0;
   let cover: SkImage | null = null;
-  if (url && (failure?.tries ?? 0) < COVER_TRIES) cover = await loadCover(url);
+  if (url && (tries < COVER_TRIES || sprites.has(key))) cover = await loadCover(url);
   try {
     await open();
     const base = paintCardBase(item, cover, width, PIXELS);
     await open();
     const over = paintCardOver(face, item, cover, width, PIXELS);
+    retire(sprites.get(key));
     sprites.set(key, cardSprite(item, cover, base, over, width));
     used.set(key, ++clock);
-    failures.delete(key);
+    if (url && !cover) {
+      coverless.add(key);
+      failures.set(key, { tries, retryAt: Date.now() + nextRetry(tries) });
+    } else {
+      coverless.delete(key);
+      failures.delete(key);
+    }
   } finally {
     cover?.dispose();
   }
@@ -139,14 +167,15 @@ async function pump() {
       if (width !== undefined) {
         await composeBack(width).catch(() => undefined);
         emit();
-        if (!backs.has(backKey(width))) await new Promise((resolve) => setTimeout(resolve, 2000));
+        if (!backs.has(backKey(width))) await sleep(2000);
         continue;
       }
-      const next = composeOrder([...wants.values()], (item, w) => spriteKey(item.game.id, w), (key) => sprites.has(key), (key) => (failures.get(key)?.retryAt ?? 0) <= now);
+      const due = (key: string) => (failures.get(key)?.retryAt ?? 0) <= now;
+      const next = composeOrder([...wants.values()], (item, w) => spriteKey(item.game.id, w), (key) => sprites.has(key) && !(coverless.has(key) && due(key)), due);
       if (!next) {
         const waits = [...failures.values()].map((entry) => entry.retryAt - now).filter((ms) => ms > 0);
         if (waits.length && pinned().size) {
-          await new Promise((resolve) => setTimeout(resolve, Math.min(...waits)));
+          await sleep(Math.min(...waits));
           continue;
         }
         return;
@@ -179,7 +208,8 @@ export const cardStore = {
   want(client: string, items: readonly RankingItem[], width: number) {
     if (items.length && width > 0) wants.set(client, { items, width });
     else wants.delete(client);
-    evict();
+    if (evict()) emit();
+    wake?.();
     void pump();
   },
   setGate(next: (() => boolean) | null) {
