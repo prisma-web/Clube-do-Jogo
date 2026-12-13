@@ -106,7 +106,7 @@ export interface PushUnchanged {
 
 export type PushVotingThresholdRequest =
   | { clubId: string; action: 'opened' | 'closed'; voteMonth: string }
-  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId: string; gameIds?: string[] };
+  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId?: string; gameIds?: string[] };
 
 export type PushVotingThresholdResponse =
   | { changed: boolean }

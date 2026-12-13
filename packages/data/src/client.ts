@@ -1385,8 +1385,8 @@ export class DataClient {
     return this.castVote(write);
   }
 
-  sendVoteSideEffects(userId: string, effects: readonly VoteSideEffect[]): void {
-    if (this.api && effects.length) sendVoteSideEffects(this.api, userId, effects);
+  sendVoteSideEffects(userId: string, effects: readonly VoteSideEffect[], generation: number): void {
+    if (this.api && effects.length) sendVoteSideEffects(this.api, userId, effects, generation);
   }
 
   sendQuickVotingPresence(action: 'opened' | 'closed', voteMonth: string): void {

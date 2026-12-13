@@ -46,6 +46,11 @@ function post({ route, body }: VoteSideEffectRequest, transport: ApiTransport): 
 }
 
 const settling = new Map<string, { gameIds: string[]; timer: ReturnType<typeof setTimeout> }>();
+let effectsGeneration = 0;
+
+export function voteEffectsGeneration(): number {
+  return effectsGeneration;
+}
 
 function cancelSettling(key: string): string[] {
   const entry = settling.get(key);
@@ -64,24 +69,29 @@ function settle(key: string, gameIds: string[], send: () => void): void {
 }
 
 export function clearPendingVoteEffects(): void {
+  effectsGeneration += 1;
   for (const { timer } of settling.values()) clearTimeout(timer);
   settling.clear();
 }
 
-export function sendVoteSideEffects(transport: ApiTransport, userId: string, effects: readonly VoteSideEffect[]): void {
+export function sendVoteSideEffects(transport: ApiTransport, userId: string, effects: readonly VoteSideEffect[], generation: number): void {
+  if (generation !== effectsGeneration) return;
+  const dispatch = (request: VoteSideEffectRequest) => {
+    if (generation === effectsGeneration) post(request, transport);
+  };
   for (const effect of effects) {
     const { clubId, voteMonth } = effect;
     const key = `${effect.kind}:${userId}:${clubId}:${voteMonth}`;
     if (effect.kind === 'ranking-leader') {
-      const send = () => post(voteSideEffectRequest(effect), transport);
+      const { previousLeaderId, leaderId } = effect;
       cancelSettling(key);
-      if (effect.previousLeaderId === effect.leaderId) settle(key, [], send);
-      else send();
+      if (previousLeaderId === leaderId) settle(key, [], () => dispatch({ route: 'pushRankingLeader', body: { clubId, voteMonth, previousLeaderId, leaderId: null } }));
+      else dispatch(voteSideEffectRequest(effect));
       continue;
     }
     const { gameId } = effect;
     const gameIds = [...cancelSettling(key).filter(id => id !== gameId), gameId];
-    const send = () => post({ route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId, gameIds } }, transport);
+    const send = () => dispatch({ route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId, gameIds } });
     if (gameIds.length >= MAX_THRESHOLD_GAMES) send();
     else settle(key, gameIds, send);
   }

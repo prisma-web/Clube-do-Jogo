@@ -24,10 +24,11 @@ type ThresholdRecipient = {
 
 function savedGameIds({ gameId, gameIds = [] }: RequestBody): string[] | null {
   if (!Array.isArray(gameIds) || gameIds.length > MAX_THRESHOLD_GAMES) return null;
-  const ids = new Set<unknown>(gameId === undefined ? gameIds : [gameId, ...gameIds]);
+  const sent: unknown[] = gameId === undefined ? gameIds : [gameId, ...gameIds];
+  if (!sent.every((id) => typeof id === "string" && uuidPattern.test(id))) return null;
+  const ids = new Set((sent as string[]).map((id) => id.toLowerCase()));
   if (!ids.size || ids.size > MAX_THRESHOLD_GAMES) return null;
-  for (const id of ids) if (typeof id !== "string" || !uuidPattern.test(id)) return null;
-  return [...ids] as string[];
+  return [...ids];
 }
 
 function validMonth(value: unknown): value is string {
@@ -78,23 +79,33 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });
 
-  const { data: votes, error: votesError } = await admin
-    .from("votes")
-    .select("game_id, user_id")
-    .eq("club_id", club.id)
-    .eq("vote_month", voteMonth)
-    .in("game_id", gameIds)
-    .order("created_at", { ascending: true });
-  if (votesError)
-    return databaseErrorResponse(
-      votesError,
-      "Não foi possível validar o jogo.",
-    );
-  const firstVoters = new Map<string, string>();
-  for (const vote of votes ?? [])
-    if (!firstVoters.has(vote.game_id)) firstVoters.set(vote.game_id, vote.user_id);
-  if (![...firstVoters.values()].includes(user.id))
-    return NextResponse.json({ sent: 0, changed: false });
+  const remaining = new Set(gameIds);
+  let broughtFirst = false;
+  while (remaining.size && !broughtFirst) {
+    const { data: votes, error: votesError } = await admin
+      .from("votes")
+      .select("game_id, user_id")
+      .eq("club_id", club.id)
+      .eq("vote_month", voteMonth)
+      .in("game_id", [...remaining])
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
+    if (votesError)
+      return databaseErrorResponse(
+        votesError,
+        "Não foi possível validar o jogo.",
+      );
+    const unresolved = remaining.size;
+    for (const vote of votes ?? []) {
+      if (!remaining.delete(vote.game_id)) continue;
+      if (vote.user_id === user.id) {
+        broughtFirst = true;
+        break;
+      }
+    }
+    if (remaining.size === unresolved) break;
+  }
+  if (!broughtFirst) return NextResponse.json({ sent: 0, changed: false });
 
   const { data: recipients, error: recipientsError } = await admin.rpc(
     "claim_vote_threshold_notifications",

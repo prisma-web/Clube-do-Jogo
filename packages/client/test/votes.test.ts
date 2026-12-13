@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { QueryClient } from '@tanstack/react-query';
-import { createDataClient, scopedFetch, VOTE_EFFECT_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { clearPendingVoteEffects, createDataClient, scopedFetch, VOTE_EFFECT_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { applyMyVote, unvotedRankingItem, voteBallot, type RankingItem, type VoteParticipant } from '@clube-do-jogo/domain';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { keys } from '../src/keys';
@@ -27,11 +27,12 @@ const leader = ranked(1, 2);
 const runnerUp = ranked(2, 1);
 const mine = applyMyVote(ranked(3, 0), me, 'would_play', 'preference');
 
-function setup({ reply = { status: 201 }, club = clubId as string | null, isDemo = false }: { reply?: Reply; club?: string | null; isDemo?: boolean } = {}) {
+function setup({ reply = { status: 201 }, club = clubId as string | null, isDemo = false, gate }: { reply?: Reply; club?: string | null; isDemo?: boolean; gate?: Promise<void> } = {}) {
   const writes: { method: string; table: string }[] = [];
   const network: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     writes.push({ method: init?.method ?? 'GET', table: url.pathname.split('/').pop() ?? '' });
+    await gate;
     return reply.body === undefined
       ? new Response(null, { status: reply.status })
       : new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } });
@@ -133,7 +134,7 @@ test('removing a vote that keeps the leader settles one leader check, and undoin
   assert.deepEqual(pushes, []);
   t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
   assert.deepEqual(pushes, [
-    { path: '/api/push/ranking-leader', body: { clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: leader.game.id } },
+    { path: '/api/push/ranking-leader', body: { clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: null } },
   ]);
   assert.equal(cached()?.find((item) => item.game.id === mine.game.id)?.myChoice ?? null, null);
   const undo = shown[0]?.undo;
@@ -144,6 +145,21 @@ test('removing a vote that keeps the leader settles one leader check, and undoin
   await until(() => cached()?.find((item) => item.game.id === mine.game.id)?.myChoice === 'would_play');
   t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
   assert.equal(pushes.length, 1);
+});
+
+test('a vote still saving when the member signs out and another signs in sends nothing once it lands', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let land!: () => void;
+  const { actions, writes, pushes } = setup({ gate: new Promise<void>((resolve) => (land = resolve)) });
+  const saving = actions.quickVote(runnerUp, 'would_play');
+  await until(() => writes.length === 1);
+  clearPendingVoteEffects();
+  clearPendingVoteEffects();
+  land();
+  assert.equal((await saving).saved, true);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(pushes, []);
 });
 
 test('a quick vote in the demo shows in the ranking at once, survives a refetch and reaches no server', async () => {

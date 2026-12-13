@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VOTE_EFFECT_SETTLE_MS, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { clearPendingVoteEffects, VOTE_EFFECT_SETTLE_MS, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { createVoteLedgerStore, trackVote, voteBallot, type AddToVoteOutcome, type AddToVoteTarget } from '@clube-do-jogo/domain';
 import { addToChosenClubs, addToVoteActions, runAddToVote, type AddToVoteActions, type AddToVoteFlow } from '../src/vote-targets';
 
@@ -83,6 +83,33 @@ test('a second add of the same game while the first is in flight writes once', a
   assert.deepEqual(requests, []);
   t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
   assert.deepEqual(requests, [{ path: '/api/push/voting-threshold', method: 'POST', body: { clubId: 'c1', action: 'vote-saved', voteMonth: '2026-12', gameId: 'g1', gameIds: ['g1'] } }]);
+});
+
+test('an add still saving when the member signs out and another signs in sends nothing once it lands', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const gate = deferred();
+  const { client, inserts } = votesClient(async () => {
+    await gate.promise;
+    return { error: null };
+  });
+  const requests: string[] = [];
+  const actions = addToVoteActions('u1', {
+    clientFor: () => client,
+    ledger: createVoteLedgerStore(),
+    request: async (path) => {
+      requests.push(path);
+      return new Response('{}');
+    },
+  });
+  const adding = actions.add('c1', 'g1', '2026-12');
+  assert.equal(inserts.length, 1);
+  clearPendingVoteEffects();
+  clearPendingVoteEffects();
+  gate.resolve();
+  assert.equal(await adding, 'added');
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests, []);
 });
 
 test('a refused insert maps to its outcome and rolls the ledger back', async () => {
