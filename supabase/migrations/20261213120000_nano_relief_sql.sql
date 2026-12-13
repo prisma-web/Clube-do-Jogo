@@ -136,9 +136,16 @@ ALTER POLICY preferences_own ON public.account_preferences USING (user_id = (SEL
 ALTER POLICY "Permitir exclusão de backlog próprio" ON public.backlogs USING ((SELECT auth.uid()) = user_id);
 ALTER POLICY "Permitir inserção de backlog próprio" ON public.backlogs WITH CHECK ((SELECT auth.uid()) = user_id);
 ALTER POLICY "Meses visiveis para autenticados" ON public.club_months USING ((SELECT auth.role()) = 'authenticated'::text);
-ALTER POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_games USING ((SELECT auth.uid()) = user_id);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'completed_games' AND policyname = 'Permitir exclusao de jogo finalizado proprio') THEN
+    ALTER POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_games USING ((SELECT auth.uid()) = user_id);
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'completed_games' AND policyname = 'Permitir insercao de jogo finalizado proprio') THEN
+    ALTER POLICY "Permitir insercao de jogo finalizado proprio" ON public.completed_games WITH CHECK ((SELECT auth.uid()) = user_id);
+  END IF;
+END $$;
 ALTER POLICY "Permitir exclusao de jogo zerado proprio" ON public.completed_games USING ((SELECT auth.uid()) = user_id);
-ALTER POLICY "Permitir insercao de jogo finalizado proprio" ON public.completed_games WITH CHECK ((SELECT auth.uid()) = user_id);
 ALTER POLICY "Permitir insercao de jogo zerado proprio" ON public.completed_games WITH CHECK ((SELECT auth.uid()) = user_id);
 ALTER POLICY notes_private ON public.cycle_note_snapshots USING (user_id = (SELECT auth.uid()));
 ALTER POLICY "Criar favorito proprio" ON public.favorite_games WITH CHECK ((SELECT auth.uid()) = user_id);
