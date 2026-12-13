@@ -109,6 +109,16 @@ git push origin v1.2.0
 
 O push da tag dispara `.github/workflows/android-release.yml`. Ele gera o projeto Android com `APP_VARIANT=production` e `APP_VERSION` tirada da tag, compila `assembleRelease` assinado com a keystore e confere que o APK não saiu com a assinatura de debug e que tem o `versionName` da tag. Depois publica `clube-do-jogo-vX.Y.Z.apk`, `product-update.json` quando há nota nova e `product-updates.json` quando algum release até a tag tem notas. Uma nota inválida falha o job antes do build. Rodar o job de novo substitui os assets do release existente. Se o build falhar, rode o job de novo ou publique a próxima tag. As notas da tag que falhou entram no próximo release publicado. Assim que o release sai, a próxima abertura do app instalado mostra o modal.
 
+### Arquitetura do APK
+
+O APK distribuído leva só `arm64-v8a` (`-PreactNativeArchitectures=arm64-v8a` no workflow). Não instala em celulares só 32 bits (ARMv7), em parte dos aparelhos Android Go, nem em emuladores ou Chromebooks x86 sem tradução de ARM. Para voltar a atender 32 bits, troque no workflow por `-PreactNativeArchitectures=arm64-v8a,armeabi-v7a`, ao custo de compilar o C++ mais uma vez. Builds locais não mudam: o projeto gerado continua com as quatro arquiteturas, inclusive `x86_64` para os AVDs.
+
+### Cache e duração
+
+O workflow guarda o Gradle User Home, com o build cache (`gradle/actions/setup-gradle`), e os objetos C++ (`ccache` com `actions/cache`). Uma tag só lê caches gravados no `master`, então o mesmo workflow também roda quando um push no `master` muda `package-lock.json`, `apps/mobile/app.config.ts`, `apps/mobile/plugins/` ou o próprio workflow. Esse run só compila, com a assinatura de debug, e não publica nada. O GitHub apaga caches sem uso por 7 dias; para aquecê-los antes de uma tag, use Actions → Android release → Run workflow no `master`.
+
+A expectativa é de 15 a 20 minutos sem cache e de 8 a 12 com cache, contra cerca de 33 antes (estimativa; confirme nos primeiros runs, onde o passo "Show ccache statistics" mostra o acerto). O passo do Gradle tem limite de 60 minutos.
+
 Localmente, `plugins/withReleaseSigning.js` assina o release com a keystore de `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`, lidos do ambiente ou de propriedades Gradle na hora do build. Sem `ANDROID_KEYSTORE_PATH`, o release continua com a keystore de debug.
 
 ## Release iOS no TestFlight
