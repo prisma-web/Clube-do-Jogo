@@ -21,7 +21,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { useBusyHint } from "@/hooks/use-busy-hint";
 import { useUrlText } from "@/hooks/use-url-state";
 
 const ALL_YEARS = "todos-os-anos";
@@ -73,7 +73,7 @@ export function GotyPickerSheet({
   }, [allYears, debounced, goty, isDemo, key, open]);
 
   const loading = !results || results.key !== key;
-  const searching = useDelayedFlag(open && loading);
+  const searching = useBusyHint(open && loading);
 
   function close() {
     setResults(null);

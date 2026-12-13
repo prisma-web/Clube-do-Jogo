@@ -43,6 +43,7 @@ import { holdTriggerClass } from "./ui/hold-press";
 import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
+import { useTabPress } from "./use-tab-press";
 
 const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
 
@@ -110,6 +111,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tabMenus = useTabMenus(menuSpecs, "ArrowUp");
   const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
+  const tabPress = useTabPress({
+    current: section,
+    prefetch: (id) => {
+      const href = links.find((item) => item.id === id)?.href;
+      if (href) router.prefetch(href);
+    },
+  });
+  const litSection = tabPress.lit ?? section;
   useModalCloseFallback();
 
   useEffect(() => {
@@ -376,28 +385,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <div className="relative grid h-full grid-cols-4">
               <SlidingIndicator
-                watch={section}
-                find={(root) => root.querySelector<HTMLElement>("[aria-current='page']")}
+                instant
+                watch={litSection}
+                find={(root) => root.querySelector<HTMLElement>("[data-lit='true']")}
                 className="shell-tab-indicator rounded-[max(0px,calc(var(--r-button)-4px))] bg-fill-3"
               />
               {links.map((item) => {
                 const active = section === item.id;
+                const lit = litSection === item.id;
                 const Icon = item.icon;
                 const menu = tabMenus[item.id];
+                const pointer = tabPress.pointer(item.id);
                 return (
                   <NextLink
                     key={item.id}
                     href={item.href}
                     scroll={false}
                     {...menu}
-                    onClick={(event) => retap(event, item.href)}
+                    data-lit={lit}
+                    onPointerDown={(event) => {
+                      menu.onPointerDown(event);
+                      pointer.onPointerDown(event);
+                    }}
+                    onPointerUp={(event) => {
+                      menu.onPointerUp(event);
+                      pointer.onPointerUp();
+                    }}
+                    onPointerCancel={(event) => {
+                      menu.onPointerCancel(event);
+                      pointer.onPointerCancel();
+                    }}
+                    onPointerLeave={pointer.onPointerLeave}
+                    onClick={(event) => {
+                      if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) tabPress.commit(item.id);
+                      retap(event, item.href);
+                    }}
                     draggable={false}
                     aria-keyshortcuts="ArrowUp"
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       holdTriggerClass,
-                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-px rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
-                      active ? "text-accent-text" : "text-label-2",
+                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-px rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3",
+                      lit ? "text-accent-text" : "text-label-2",
                     )}
                   >
                     <span className="relative">
@@ -405,7 +434,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={active ? iconPop : 0}
                         className={cn("block", active && iconPop > 0 && "ui-tab-pop")}
                       >
-                        <Icon className="size-[21px]" strokeWidth={active ? 2.3 : 1.9} />
+                        <Icon className="size-[21px]" strokeWidth={lit ? 2.3 : 1.9} />
                       </span>
                     </span>
                     <span className="max-w-full truncate">{item.label}</span>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useDebouncedValue } from "@clube-do-jogo/client";
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { useBusyHint } from "@/hooks/use-busy-hint";
 import { searchCustomGames } from "@clube-do-jogo/data";
 import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
 import { createClient } from "@/lib/supabase/client";
@@ -46,5 +46,5 @@ export function useGameSearch(text: string, { isDemo, clubId }: { isDemo: boolea
   const active = typed.length >= 2;
   const search = active ? found : null;
   const waiting = active && found?.term !== typed;
-  return { active, search, waiting, busy: useDelayedFlag(waiting) };
+  return { active, search, waiting, busy: useBusyHint(waiting) };
 }

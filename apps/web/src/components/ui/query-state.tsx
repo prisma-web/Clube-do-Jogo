@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
+import { revealPhase } from "@clube-do-jogo/domain";
 import { Button } from "./button";
 import { EmptyState } from "./empty-state";
 import { DelayedSkeleton } from "./skeleton";
@@ -20,22 +21,22 @@ export function QueryState<T>({
   errorTitle?: string;
   children: (data: T) => React.ReactNode;
 }) {
+  const phase = revealPhase({ hasData: query.data !== undefined, failed: !!query.error });
+  if (phase === "skeleton") return <DelayedSkeleton loading fallback={skeleton} />;
   if (query.data !== undefined) {
     if (empty && isEmpty?.(query.data)) return <>{empty}</>;
     return <>{children(query.data)}</>;
   }
-  if (query.error)
-    return (
-      <EmptyState
-        icon={<AlertCircle />}
-        title={errorTitle}
-        message={query.error.message}
-        action={
-          <Button variant="tinted" size="sm" onClick={() => void query.refetch()}>
-            Tentar de novo
-          </Button>
-        }
-      />
-    );
-  return <DelayedSkeleton loading fallback={skeleton} />;
+  return (
+    <EmptyState
+      icon={<AlertCircle />}
+      title={errorTitle}
+      message={query.error?.message}
+      action={
+        <Button variant="tinted" size="sm" onClick={() => void query.refetch()}>
+          Tentar de novo
+        </Button>
+      }
+    />
+  );
 }
