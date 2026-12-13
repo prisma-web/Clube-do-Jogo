@@ -19,6 +19,25 @@ export function isTabRoute(name: string): name is TabRoute {
   return TAB_ROUTES.some((tab) => tab === name);
 }
 
+export const TABS_ROUTE = '(tabs)';
+
+export interface TabNavState {
+  key: string;
+  type: string;
+  index: number;
+  routeNames?: readonly string[];
+  routes: readonly { name: string; params?: object; state?: Partial<TabNavState> }[];
+}
+
+export function tabOnScreen(root: TabNavState): TabRoute | null {
+  const top = root.routes[root.index];
+  if (top?.name !== TABS_ROUTE) return null;
+  const tabs = top.state;
+  if (!tabs?.routes?.length) return TAB_ROUTES[0];
+  const name = tabs.routes[tabs.index ?? 0]?.name;
+  return name && isTabRoute(name) ? name : null;
+}
+
 const retapHandlers = new Map<TabRoute, Set<() => void>>();
 
 export function onTabRetap(tab: TabRoute, handler: () => void): () => void {

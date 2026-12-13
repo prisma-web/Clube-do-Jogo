@@ -1,5 +1,5 @@
-import { Profiler, useEffect, type ReactNode } from 'react';
-import { BackHandler } from 'react-native';
+import { Profiler, useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { BackHandler, Systrace } from 'react-native';
 import { usePathname } from 'expo-router';
 import { dehydrate, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isPersistable } from '@clube-do-jogo/client';
@@ -11,10 +11,22 @@ const TICK = 16;
 const BUSY_GAP = 50;
 const QUIET = 600;
 const LIMIT = 15_000;
+const PRESS_WINDOW = 2_000;
+const TRACE = 'nav:press-to-frame';
+
+interface Press {
+  label: string;
+  at: number;
+  cookie: number;
+}
 
 interface Run {
   label: string;
+  press: Press | null;
   tap: number;
+  commit: number | null;
+  layout: number | null;
+  frame: number | null;
   route: number | null;
   lastBusy: number;
   longest: number;
@@ -30,6 +42,7 @@ interface Run {
 }
 
 let run: Run | null = null;
+let held: Press | null = null;
 let client: QueryClient | null = null;
 let lastTick = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -44,9 +57,17 @@ function finish() {
   run = null;
   if (!done) return;
   const persist = client ? persistCost(client) : null;
+  const since = (at: number | null) => (at === null ? null : round(at - done.tap));
+  const fromPress = (at: number | null) => (at === null || !done.press ? null : round(at - done.press.at));
+  if (done.press && done.frame === null) Systrace.endAsyncEvent(TRACE, done.press.cookie);
   console.log(
     `[navperf] ${JSON.stringify({
       label: done.label,
+      held: done.press ? round(done.tap - done.press.at) : null,
+      pressToFrame: fromPress(done.frame),
+      commit: since(done.commit),
+      layout: since(done.layout),
+      frame: since(done.frame),
       route: done.route === null ? null : round(done.route - done.tap),
       animStart: done.animStart === null ? null : round(done.animStart - done.tap),
       animEnd: done.animEnd === null ? null : round(done.animEnd - done.tap),
@@ -89,11 +110,19 @@ function tick() {
   timer = setTimeout(tick, TICK);
 }
 
+export function markPress(label: string) {
+  if (!NAV_PERF) return;
+  if (held) Systrace.endAsyncEvent(TRACE, held.cookie);
+  held = { label, at: now(), cookie: Systrace.beginAsyncEvent(TRACE) };
+}
+
 export function markNav(label: string) {
   if (!NAV_PERF) return;
   finish();
   const t = now();
-  run = { label, tap: t, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0, animStart: null, animEnd: null, body: null, bodyMode: null, themedAtTap: themedRenders() };
+  const press = held && t - held.at < PRESS_WINDOW ? held : null;
+  held = null;
+  run = { label, press, tap: t, commit: null, layout: null, frame: null, route: null, lastBusy: t, longest: 0, commits: 0, renderMs: 0, tabs: {}, fetched: 0, animStart: null, animEnd: null, body: null, bodyMode: null, themedAtTap: themedRenders() };
   lastTick = t;
   timer = setTimeout(tick, TICK);
 }
@@ -113,6 +142,30 @@ export function markTransition(phase: 'start' | 'end') {
   if (phase === 'start') current.animStart ??= t;
   else current.animEnd ??= t;
   current.lastBusy = Math.max(current.lastBusy, t);
+}
+
+export function markDestination(phase: 'commit' | 'layout') {
+  const current = run;
+  if (!current) return;
+  if (phase === 'layout') {
+    current.layout ??= now();
+    return;
+  }
+  if (current.commit !== null) return;
+  current.commit = now();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (run !== current || current.frame !== null) return;
+      current.frame = now();
+      if (current.press) Systrace.endAsyncEvent(TRACE, current.press.cookie);
+    }),
+  );
+}
+
+export function useDestinationMark(shown: boolean) {
+  useLayoutEffect(() => {
+    if (NAV_PERF && shown) markDestination('commit');
+  }, [shown]);
 }
 
 export function markBody(phase: 'mode' | 'mounted', mode?: string) {
