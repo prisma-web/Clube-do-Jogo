@@ -1,3 +1,4 @@
+import { sameNoteImage } from './note-image';
 import type { LocalNote } from './types';
 
 export type NoteConflictKind =
@@ -78,8 +79,21 @@ export function noteFingerprint(note: LocalNote) {
   return `v1:${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0).toString(16).padStart(8, '0')}:${input.length}`;
 }
 
+export function alignNoteImage(note: LocalNote, reference: LocalNote): LocalNote {
+  if (note.imageDataUrl === reference.imageDataUrl && note.imageKey === reference.imageKey) return note;
+  if (!sameNoteImage(note, reference)) return note;
+  const aligned: LocalNote = { ...note };
+  delete aligned.imageDataUrl;
+  delete aligned.imageKey;
+  return {
+    ...aligned,
+    ...(reference.imageDataUrl ? { imageDataUrl: reference.imageDataUrl } : {}),
+    ...(reference.imageKey ? { imageKey: reference.imageKey } : {}),
+  };
+}
+
 export function notesMatch(left: LocalNote, right: LocalNote) {
-  return noteFingerprint(left) === noteFingerprint(right);
+  return noteFingerprint(left) === noteFingerprint(alignNoteImage(right, left));
 }
 
 export function noteConflictResolutions(

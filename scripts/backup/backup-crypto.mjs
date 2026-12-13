@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
-import { open, rm, stat } from "node:fs/promises";
+import { constants, createReadStream, createWriteStream } from "node:fs";
+import { chmod, open, rename, rm, stat } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 export const MAGIC = Buffer.from("CDJBAK01", "ascii");
@@ -56,14 +57,26 @@ export async function decryptFile(input, output, secret) {
   const decipher = createDecipheriv("aes-256-gcm", await deriveKey(secret, salt), iv);
   decipher.setAAD(header);
   decipher.setAuthTag(tag);
+  const pending = join(dirname(output), `.${basename(output)}.${randomBytes(8).toString("hex")}.partial`);
+  const sink = await open(pending, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
+  let verified = false;
   try {
-    await pipeline(
-      createReadStream(input, { start: HEADER_BYTES, end: size - TAG_BYTES - 1 }),
-      decipher,
-      createWriteStream(output, { mode: 0o600 }),
-    );
-  } catch {
-    await rm(output, { force: true });
-    throw new BackupCryptoError("O backup foi alterado ou a chave está errada; nada foi restaurado.");
+    try {
+      await pipeline(
+        createReadStream(input, { start: HEADER_BYTES, end: size - TAG_BYTES - 1 }),
+        decipher,
+        createWriteStream(null, { fd: sink, flush: true }),
+      );
+    } catch {
+      throw new BackupCryptoError("O backup foi alterado ou a chave está errada; nada foi restaurado.");
+    }
+    await chmod(pending, 0o600);
+    await rename(pending, output);
+    verified = true;
+  } finally {
+    if (!verified) {
+      await sink.close().catch(() => undefined);
+      await rm(pending, { force: true });
+    }
   }
 }

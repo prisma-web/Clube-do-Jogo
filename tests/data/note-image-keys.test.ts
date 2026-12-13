@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 import {
   createNotesClient,
+  NotesConflictError,
   noteImageBytes,
   noteImageColumns,
   offloadNoteImage,
@@ -99,6 +101,21 @@ test('creating a keyed note writes the key and no data URL; legacy inserts stay 
   await client.create({ userId: USER, isDemo: false, note: note({ id: 'n2', imageDataUrl: PNG }) });
   assert.equal('image_key' in writes[1].payload, false, 'a legacy insert never names the new column');
   assert.equal(writes[1].payload.image_data_url, PNG);
+});
+
+test('re-sending a legacy create after the row moved to the key of the same bytes is idempotent', async () => {
+  const bytes = Buffer.from(PNG.split(',')[1], 'base64');
+  const movedKey = `notes/${USER}/${createHash('sha256').update(bytes).digest('hex')}.png`;
+  const duplicate = { code: '23505', message: 'duplicate key value violates unique constraint "game_notes_pkey"' };
+  const { supabase } = fakeNotes([row({ image_key: movedKey })], (payload) => ('id' in payload ? duplicate : null));
+  const client = createNotesClient({ supabase });
+  const saved = await client.create({ userId: USER, isDemo: false, note: note({ imageDataUrl: PNG }) });
+  assert.equal(saved.imageKey, movedKey);
+  const gif = 'data:image/gif;base64,R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==';
+  await assert.rejects(
+    client.create({ userId: USER, isDemo: false, note: note({ imageDataUrl: gif }) }),
+    (error: unknown) => error instanceof NotesConflictError && error.kind === 'changed',
+  );
 });
 
 test('removing the image of a keyed note clears the key', async () => {

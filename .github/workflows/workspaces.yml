@@ -39,6 +39,7 @@ jobs:
       - run: npm run test:release-notes
       - run: npm run test:migrations
       - run: npm run test:backup
+      - run: npm run test:media-cli
 
   web:
     runs-on: ubuntu-latest

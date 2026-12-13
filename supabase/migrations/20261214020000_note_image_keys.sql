@@ -11,7 +11,7 @@ ALTER TABLE public.game_notes
       AND starts_with(image_key, 'notes/' || user_id::text || '/')
       AND image_data_url IS NULL
     )
-  );
+  ) NOT VALID;
 
 ALTER TABLE public.cycle_note_snapshots
   DROP CONSTRAINT IF EXISTS cycle_note_snapshots_image_key_check,
@@ -21,13 +21,13 @@ ALTER TABLE public.cycle_note_snapshots
       AND starts_with(image_key, 'notes/' || user_id::text || '/')
       AND image_data_url IS NULL
     )
-  );
+  ) NOT VALID;
 
 ALTER TABLE public.game_notes
   DROP CONSTRAINT IF EXISTS game_notes_check,
   ADD CONSTRAINT game_notes_check CHECK (
     char_length(btrim(body)) > 0 OR image_data_url IS NOT NULL OR image_key IS NOT NULL
-  );
+  ) NOT VALID;
 
 CREATE OR REPLACE FUNCTION public.guard_personal_payload() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$

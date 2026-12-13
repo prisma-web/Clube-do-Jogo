@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { promisify } from 'node:util';
 import pg from 'pg';
@@ -118,4 +121,74 @@ test('a failing dump reports without leaking the database URL', async () => {
   assert.notEqual(backup.code, 0);
   assert.match(backup.output, /Backup falhou: pg_dump saiu com/);
   assert.equal(backup.output.includes(wrong), false);
+});
+
+test('pg_dump and pg_restore log in with a password that never reaches their command line', async () => {
+  const role = 'cdj_backup_auth';
+  const password = 'p@ss:w\\ord/#?&é';
+  const restored = 'cdj_backup_auth_target';
+  const hbaFile = (await root.query('SHOW hba_file')).rows[0].hba_file as string;
+  const hba = await readFile(hbaFile, 'utf8');
+  const work = await mkdtemp(join(tmpdir(), 'cdj-pg-auth-'));
+  const log = join(work, 'argv.log');
+  const recorder = (binary: string) => `#!/bin/sh
+{ printf 'argv:'; for arg in "$@"; do printf ' %s' "$arg"; done; printf '\\n'
+  printf 'cmdline: %s\\n' "$(tr '\\000' ' ' < /proc/$$/cmdline)"
+  printf 'PGPASSWORD=%s PGPASSFILE_MODE=%s\\n' "\${PGPASSWORD-unset}" "$(stat -c %a "$PGPASSFILE")"; } >> "$ARGV_LOG"
+exec ${binary} "$@"
+`;
+  try {
+    await writeFile(hbaFile, `local all ${role} scram-sha-256\n${hba}`);
+    await root.query('SELECT pg_reload_conf()');
+    await root.query(`DROP DATABASE IF EXISTS ${restored}`);
+    await root.query(`DROP ROLE IF EXISTS ${role}`);
+    await root.query(`SET password_encryption = 'scram-sha-256'`);
+    await root.query(`CREATE ROLE ${role} LOGIN SUPERUSER PASSWORD ${root.escapeLiteral(password)}`);
+    await root.query(`CREATE DATABASE ${restored}`);
+    const authUrl = (database: string, secret?: string) => {
+      const url = new URL(urlFor(database));
+      url.username = role;
+      if (secret) url.password = encodeURIComponent(secret);
+      return url.href;
+    };
+    const anonymous = new pg.Client({ connectionString: authUrl(SOURCE) });
+    await assert.rejects(anonymous.connect(), 'the role refuses a login without its password');
+    await anonymous.end().catch(() => undefined);
+    const wrong = new pg.Client({ connectionString: authUrl(SOURCE, 'not-the-password') });
+    await assert.rejects(wrong.connect(), /password authentication failed/);
+    await wrong.end().catch(() => undefined);
+
+    for (const binary of ['pg_dump', 'pg_restore']) {
+      await writeFile(join(work, binary), recorder(binary));
+      await chmod(join(work, binary), 0o700);
+    }
+    const tools = { PG_DUMP: join(work, 'pg_dump'), PG_RESTORE: join(work, 'pg_restore'), ARGV_LOG: log, PGPASSWORD: password };
+    const backup = await script('pg-backup-r2.mjs', { ...tools, BACKUP_DB_URL: authUrl(SOURCE, password) });
+    assert.equal(backup.code, 0, backup.output);
+    const { key } = JSON.parse(backup.stdout) as { key: string };
+    const restore = await script('restore-r2-backup.mjs', { ...tools, RESTORE_DB_URL: authUrl(restored, password) }, ['--key', key]);
+    assert.equal(restore.code, 0, restore.output);
+
+    const calls = await readFile(log, 'utf8');
+    assert.equal(calls.match(/^argv:/gm)?.length, 2, calls);
+    assert.match(calls, /--file .*--dbname=postgresql:\/\/cdj_backup_auth@localhost/);
+    assert.match(calls, /--exit-on-error --dbname=postgresql:\/\/cdj_backup_auth@localhost/);
+    for (const leak of [password, encodeURIComponent(password), 'p@ss']) assert.equal(calls.includes(leak), false, `argv or env shows ${leak}`);
+    assert.equal(calls.match(/PGPASSWORD=unset PGPASSFILE_MODE=600/g)?.length, 2, calls);
+    for (const output of [backup.output, restore.output]) assert.equal(output.includes('p@ss'), false);
+
+    const target = new pg.Client({ connectionString: authUrl(restored, password) });
+    await target.connect();
+    try {
+      assert.equal((await target.query('SELECT count(*)::int AS notes FROM game_notes')).rows[0].notes, 500);
+    } finally {
+      await target.end();
+    }
+  } finally {
+    await writeFile(hbaFile, hba);
+    await root.query('SELECT pg_reload_conf()');
+    await root.query(`DROP DATABASE IF EXISTS ${restored}`).catch(() => undefined);
+    await root.query(`DROP ROLE IF EXISTS ${role}`).catch(() => undefined);
+    await rm(work, { recursive: true, force: true });
+  }
 });

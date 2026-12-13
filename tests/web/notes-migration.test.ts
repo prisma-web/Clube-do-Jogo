@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import type { LocalNote } from '../../apps/web/src/lib/types';
 import type { NoteSyncMetadata } from '../../apps/web/src/lib/local-notes';
@@ -300,6 +301,41 @@ test('adota mudança remota unilateral e mantém conflito quando ambos mudaram',
   expect(bothChanged.conflicts[0]).toMatchObject({ kind: 'both-changed', local: localEdit, remote: secondRemoteEdit });
   expect(remote.notes.get(baseline.id)).toEqual(secondRemoteEdit);
   expect((await local.listNotes(context))[0]).toEqual(localEdit);
+});
+
+test('edição local pendente sobre nota migrada para a chave dos mesmos bytes é enviada sem conflito', async () => {
+  const owner = { userId: '0d3f4c1e-8b9a-4c2d-9e7f-1a2b3c4d5e6f', gameId: context.gameId } satisfies NotesSyncContext;
+  const gif = 'R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==';
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM4wSV3gkuOAUIBABz2A8H7mMe9AAAAAElFTkSuQmCC';
+  const keyOf = (base64: string, extension: string) =>
+    `notes/${owner.userId}/${createHash('sha256').update(Buffer.from(base64, 'base64')).digest('hex')}.${extension}`;
+  const moveTo = (note: LocalNote, imageKey: string): LocalNote => {
+    const moved: LocalNote = { ...note, imageKey };
+    delete moved.imageDataUrl;
+    return moved;
+  };
+
+  for (const [movedKey, expected] of [[keyOf(gif, 'gif'), 'synced'], [keyOf(png, 'png'), 'both-changed']] as const) {
+    const legacy = makeNote(`moved-${expected}`, { userId: owner.userId, imageDataUrl: `data:image/gif;base64,${gif}` });
+    const local = new MemoryLocalStore([legacy]);
+    const remote = new MemoryRemoteStore([legacy]);
+    await syncNotes(owner, { local, remote, now: fixedNow });
+
+    remote.notes.set(legacy.id, moveTo(legacy, movedKey));
+    const localEdit = { ...legacy, body: 'escrita offline', updatedAt: '2026-09-04T10:00:00.000Z' };
+    await local.saveNote(localEdit);
+    const result = await syncNotes(owner, { local, remote, now: fixedNow });
+
+    if (expected === 'synced') {
+      expect(result.conflicts).toEqual([]);
+      expect(result.summary.synced).toBe(1);
+      expect(remote.notes.get(legacy.id)).toEqual(localEdit);
+      expect((await local.getMetadata(owner.userId, legacy.id))?.state).toBe('synced');
+    } else {
+      expect(result.conflicts[0]).toMatchObject({ kind: 'both-changed', local: localEdit });
+      expect(remote.notes.get(legacy.id)?.imageKey).toBe(movedKey);
+    }
+  }
 });
 
 test('envia edição local com compare-and-set e rejeita resolução de conflito obsoleta', async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -52,6 +52,48 @@ test("a tampered byte, a wrong key or a foreign file restores nothing", async ()
   await writeFile(join(work, "foreign.enc"), Buffer.alloc(80));
   await assert.rejects(decryptFile(join(work, "foreign.enc"), join(work, "foreign.out"), SECRET), /não é um backup/);
   await assert.rejects(encryptFile(plain, join(work, "short.enc"), "short"), /pelo menos 32/);
+});
+
+test("a tampered 1 MiB backup leaves an existing destination byte for byte and inode for inode as it was", async () => {
+  const dir = join(work, "keep-destination");
+  await mkdir(dir);
+  const plain = join(work, "mib.bin");
+  const sealed = join(work, "mib.bin.enc");
+  const data = Buffer.concat([Buffer.from("PGDMP secret rows"), randomBytes(1024 * 1024)]);
+  await writeFile(plain, data);
+  await encryptFile(plain, sealed, SECRET);
+  const tampered = await readFile(sealed);
+  tampered[tampered.length - 100] ^= 1;
+  await writeFile(sealed, tampered);
+  const out = join(dir, "clube.dump");
+  const existing = Buffer.from("the previous restore, still needed");
+  await writeFile(out, existing, { mode: 0o644 });
+  await chmod(out, 0o644);
+  const before = await stat(out);
+  await assert.rejects(decryptFile(sealed, out, SECRET), /alterado ou a chave está errada/);
+  await assert.rejects(decryptFile(sealed, out, `${SECRET}!`), /alterado ou a chave está errada/);
+  const after = await stat(out);
+  assert.deepEqual(await readFile(out), existing);
+  assert.equal(after.ino, before.ino);
+  assert.equal(after.mode & 0o777, 0o644);
+  assert.deepEqual(await readdir(dir), ["clube.dump"], "no decrypted leftovers beside the destination");
+});
+
+test("a verified restore over an existing 0644 file replaces it with a 0600 file", async () => {
+  const dir = join(work, "replace-destination");
+  await mkdir(dir);
+  const plain = join(work, "replace.bin");
+  const sealed = join(work, "replace.bin.enc");
+  const data = Buffer.concat([Buffer.from("PGDMP"), randomBytes(64 * 1024)]);
+  await writeFile(plain, data);
+  await encryptFile(plain, sealed, SECRET);
+  const out = join(dir, "clube.dump");
+  await writeFile(out, "old");
+  await chmod(out, 0o644);
+  await decryptFile(sealed, out, SECRET);
+  assert.deepEqual(await readFile(out), data);
+  assert.equal((await stat(out)).mode & 0o777, 0o600);
+  assert.deepEqual(await readdir(dir), ["clube.dump"]);
 });
 
 test("backups are named by UTC day and time", () => {

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { imageBytesProblem, mediaImageLabels } from './media-image';
 import { noteImageLabels } from './image-encoding';
-import { checkNoteImage, hasNoteImage, isNoteImageKey, NOTE_IMAGE, noteImageKey, noteImageKeyOwnedBy, noteImageKeys, noteImageSource } from './note-image';
+import { checkNoteImage, hasNoteImage, isNoteImageKey, NOTE_IMAGE, noteImageKey, noteImageKeyFromDataUrl, noteImageKeyOwnedBy, noteImageKeys, noteImageSource, sameNoteImage } from './note-image';
+import { sha256Hex } from './sha256';
 
 const USER = '0d3f4c1e-8b9a-4c2d-9e7f-1a2b3c4d5e6f';
 const SHA = 'ab'.repeat(32);
@@ -71,4 +73,48 @@ test('a note shows its data URL, or the signed URL of its key once resolved', ()
   assert.equal(hasNoteImage({ imageKey: key }), true);
   assert.equal(hasNoteImage({}), false);
   assert.deepEqual(noteImageKeys([{ imageKey: key }, { imageKey: key }, { imageDataUrl: 'data:x' }, {}]), [key]);
+});
+
+const NOTE_IMAGE_SAMPLES = {
+  png: 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM4wSV3gkuOAUIBABz2A8H7mMe9AAAAAElFTkSuQmCC',
+  jpeg: '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCYABlqf//Z',
+  webp: 'UklGRjoAAABXRUJQVlA4IC4AAACQAQCdASoCAAIAAUAmJaACdLoAA5gA/vWJH+N5vNa1v/37S/8Cd/8Cd/0MAAAA',
+  gif: 'R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==',
+} as const;
+
+const EXTENSION = { png: 'png', jpeg: 'jpg', webp: 'webp', gif: 'gif' } as const;
+
+test('the pure SHA-256 matches node:crypto on every padding boundary and on a 1 MiB image', () => {
+  for (const size of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000, 1_048_576]) {
+    const bytes = randomBytes(size);
+    assert.equal(sha256Hex(bytes), createHash('sha256').update(bytes).digest('hex'), `size ${size}`);
+  }
+});
+
+test('a data URL names the same key the upload and the migration store it under', () => {
+  for (const [format, base64] of Object.entries(NOTE_IMAGE_SAMPLES) as Array<[keyof typeof NOTE_IMAGE_SAMPLES, string]>) {
+    const bytes = Buffer.from(base64, 'base64');
+    const expected = `notes/${USER}/${createHash('sha256').update(bytes).digest('hex')}.${EXTENSION[format]}`;
+    assert.equal(noteImageKeyFromDataUrl(USER, `data:image/${format};base64,${base64}`), expected, format);
+  }
+  assert.equal(noteImageKeyFromDataUrl(USER, 'data:image/png;base64,AAAA'), null);
+  assert.equal(noteImageKeyFromDataUrl(USER, 'https://example.com/x.png'), null);
+  assert.equal(noteImageKeyFromDataUrl('not-a-user', `data:image/png;base64,${NOTE_IMAGE_SAMPLES.png}`), null);
+});
+
+test('a legacy data URL and the key it was moved to are the same image; other bytes are not', () => {
+  const dataUrl = (format: keyof typeof NOTE_IMAGE_SAMPLES) => `data:image/${format};base64,${NOTE_IMAGE_SAMPLES[format]}`;
+  for (const format of Object.keys(NOTE_IMAGE_SAMPLES) as Array<keyof typeof NOTE_IMAGE_SAMPLES>) {
+    const key = noteImageKeyFromDataUrl(USER, dataUrl(format))!;
+    assert.equal(sameNoteImage({ userId: USER, imageDataUrl: dataUrl(format) }, { userId: USER, imageKey: key }), true, format);
+    assert.equal(sameNoteImage({ userId: USER, imageKey: key }, { userId: USER, imageDataUrl: dataUrl(format) }), true, format);
+    const other = format === 'png' ? 'gif' : 'png';
+    assert.equal(sameNoteImage({ userId: USER, imageDataUrl: dataUrl(other) }, { userId: USER, imageKey: key }), false, `${other} vs ${format}`);
+  }
+  const key = noteImageKeyFromDataUrl(USER, dataUrl('png'))!;
+  assert.equal(sameNoteImage({ userId: USER, imageKey: key }, { userId: USER, imageKey: key }), true);
+  assert.equal(sameNoteImage({ userId: USER }, { userId: USER }), true);
+  assert.equal(sameNoteImage({ userId: USER }, { userId: USER, imageKey: key }), false);
+  assert.equal(sameNoteImage({ userId: USER, imageDataUrl: dataUrl('png') }, { userId: USER, imageDataUrl: dataUrl('gif') }), false);
+  assert.equal(sameNoteImage({ userId: USER, imageDataUrl: dataUrl('png') }, { userId: USER.replace('0d3f', '1d3f'), imageKey: key }), false);
 });

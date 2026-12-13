@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
+import { onlineManager } from '@tanstack/react-query';
 import { useCyclePeriods, useGame, useGameRegistros } from '@clube-do-jogo/client';
 import {
   buildTimeline,
@@ -91,6 +92,24 @@ function NoteThumb({ note, src, onOpen }: { note: LocalNote; src: string; onOpen
   );
 }
 
+const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
+const isOnline = () => onlineManager.isOnline();
+
+function MissingNoteThumb() {
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  const radius = Math.min(useRadius('card'), 14);
+  return (
+    <View
+      accessibilityLabel={online ? notesJournalLabels.imageLoading : notesJournalLabels.imageOffline}
+      className="mt-3 h-44 max-w-full items-center justify-center gap-1.5 self-start overflow-hidden bg-fill-4 px-4"
+      style={{ aspectRatio: NOTE_THUMB_FALLBACK_RATIO, borderRadius: radius }}
+    >
+      <Icon name={online ? 'images' : 'cloud-off'} size={20} color="label-3" />
+      {online ? null : <Text className="text-center text-footnote text-label-2">{notesJournalLabels.imageOffline}</Text>}
+    </View>
+  );
+}
+
 function NoteEntry({
   note,
   pending,
@@ -163,7 +182,7 @@ function NoteEntry({
               <Text className="mt-1 text-body leading-relaxed text-label">{note.body}</Text>
             </Press>
           ) : null}
-          {image ? <NoteThumb key={note.updatedAt} note={note} src={image} onOpen={() => onOpenImage(note)} /> : null}
+          {image ? <NoteThumb key={note.updatedAt} note={note} src={image} onOpen={() => onOpenImage(note)} /> : hasNoteImage(note) ? <MissingNoteThumb /> : null}
           {editing ? <View pointerEvents="none" className="absolute inset-0 border-2 border-accent" style={{ borderRadius: radius }} /> : null}
         </Card>
     </View>

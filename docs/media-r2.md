@@ -23,6 +23,11 @@ links e fotos de clube como data URL (o comportamento anterior, e o do `next dev
 configuração (`next.config.ts` define `NEXT_PUBLIC_MEDIA_UPLOADS`), então as variáveis precisam existir
 antes do build.
 
+**Ordem de ativação.** O backup diário só usa secrets do GitHub Actions e pode ligar a qualquer hora. Já
+`MEDIA_PRIVATE_BUCKET` na Vercel e `media:migrate-notes --execute` esperam os membros ativos saírem do APK 3.8.1:
+ele não conhece `image_key`, então some com as notas só de imagem guardadas como chave e mostra as outras sem a
+imagem. Passo a passo no runbook (passo 4, "R2 privado").
+
 O bucket privado usa `MEDIA_S3_ENDPOINT` e `MEDIA_S3_REGION` e não depende de `MEDIA_PUBLIC_*`. Sem
 `MEDIA_PRIVATE_BUCKET` (ou sem endpoint e chaves), as rotas de anotação respondem 404 e as imagens continuam como
 data URL no banco. Com ele, o build define `NEXT_PUBLIC_NOTE_UPLOADS=1` e acrescenta a origem do endpoint ao
@@ -95,10 +100,11 @@ Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um pr�
   release usa para reescrever as URLs `/api/local-catalog/...`.
 - `npm run media:migrate-avatars [-- --execute]`: copia avatares externos para o bucket e imprime os
   `UPDATE`s protegidos pelo link antigo. Simulação por padrão. Passo do dia do deploy (runbook).
-- `npm run media:migrate-notes [-- --execute]`: move as data URLs de `game_notes` e `cycle_note_snapshots`
-  para o bucket privado e grava `image_key` com `image_data_url = NULL`, só se a linha ainda tem a mesma data
-  URL. Lê o banco por `NOTE_IMAGES_DB_URL` (ou `SUPABASE_DB_URL`); `--local` usa o stack local. Simulação por
-  padrão; idempotente.
+- `npm run media:migrate-notes [-- --execute --confirm-apps-updated]`: move as data URLs de `game_notes` e
+  `cycle_note_snapshots` para o bucket privado e grava `image_key` com `image_data_url = NULL`, só se a linha ainda
+  tem a mesma data URL. Lê o banco por `NOTE_IMAGES_DB_URL` (ou `SUPABASE_DB_URL`); `--local` usa o stack local.
+  Simulação por padrão; idempotente. `--execute` exige `--confirm-apps-updated` (fora do `--local`), porque o app
+  3.8.1 não mostra notas só com chave; `--help` explica.
 - `npm run db:backup` e `npm run db:restore-backup`: o backup diário (`scripts/backup/`). `pg_dump -Fc
   --no-owner --no-acl` de `BACKUP_DB_URL`, cifrado com AES-256-GCM (chave derivada de `BACKUP_ENCRYPTION_KEY`
   por scrypt, sal e IV aleatórios, cabeçalho `CDJBAK01` autenticado), enviado ao bucket privado e podado depois

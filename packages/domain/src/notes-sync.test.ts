@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { noteImageKeyFromDataUrl } from './note-image';
 import {
+  alignNoteImage,
   buildNotesSyncResult,
   noteConflictResolutions,
   noteFingerprint,
@@ -54,6 +56,20 @@ test('fingerprint changes with every field that a sync must notice', () => {
 test('notes match only when their fingerprints match', () => {
   assert.equal(notesMatch(note('note-1'), note('note-1', { updatedAt: '2026-09-01T10:00:00Z' })), true);
   assert.equal(notesMatch(note('note-1'), note('note-1', { body: 'outra' })), false);
+});
+
+test('a note moved from its data URL to the key of the same bytes still matches; other bytes do not', () => {
+  const userId = '0d3f4c1e-8b9a-4c2d-9e7f-1a2b3c4d5e6f';
+  const gif = 'data:image/gif;base64,R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==';
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM4wSV3gkuOAUIBABz2A8H7mMe9AAAAAElFTkSuQmCC';
+  const legacy = note('note-1', { userId, imageDataUrl: gif });
+  const moved = note('note-1', { userId, imageKey: noteImageKeyFromDataUrl(userId, gif)! });
+  assert.equal(notesMatch(legacy, moved), true);
+  assert.equal(notesMatch(moved, legacy), true);
+  assert.equal(noteFingerprint(alignNoteImage(moved, legacy)), noteFingerprint(legacy));
+  assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: png }), moved), false);
+  assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: gif, body: 'outra' }), moved), false);
+  assert.equal(alignNoteImage(note('note-1', { userId, imageDataUrl: png }), moved).imageDataUrl, png);
 });
 
 test('a remote deletion offers restore or accept; every other conflict offers local or remote', () => {

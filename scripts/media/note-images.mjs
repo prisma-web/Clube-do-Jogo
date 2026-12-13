@@ -1,18 +1,12 @@
 import { createHash } from "node:crypto";
 import { PRIVATE_IMMUTABLE_CACHE } from "../../apps/web/src/lib/media-s3.ts";
-import { probeImage } from "../../packages/domain/src/media-image.ts";
-import { noteImageKey, noteImageKeyOwnedBy } from "../../packages/domain/src/note-image.ts";
+import { noteImageBytesType, noteImageKey, noteImageKeyOwnedBy } from "../../packages/domain/src/note-image.ts";
 
 const DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/]*={0,2})$/;
 const TABLES = [
   { name: "game_notes", id: ["id"] },
   { name: "cycle_note_snapshots", id: ["club_id", "cycle_month", "note_id"] },
 ];
-
-function imageType(bytes) {
-  if (bytes.length >= 10 && /^GIF8[79]a$/.test(bytes.subarray(0, 6).toString("latin1"))) return "image/gif";
-  return probeImage(bytes)?.type ?? null;
-}
 
 const placeholders = (count, from) => Array.from({ length: count }, (_, index) => `$${index + from}`).join(", ");
 
@@ -41,7 +35,7 @@ async function moveTable(db, storage, table, { execute, batch }) {
         continue;
       }
       const bytes = Buffer.from(match[1], "base64");
-      const type = imageType(bytes);
+      const type = noteImageBytesType(bytes);
       if (!type) {
         skip("unreadable");
         continue;

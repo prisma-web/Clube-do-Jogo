@@ -5,15 +5,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mediaPrivateConfig } from "../../apps/web/src/lib/media-config.ts";
 import { encryptFile } from "./backup-crypto.mjs";
+import { pgPassword, withPgAuth } from "./pg-auth.mjs";
 import { createBackupStore } from "./r2.mjs";
 import { backupKey, BACKUP_PREFIX, expiredBackups, retentionDays } from "./retention.mjs";
 
-const secrets = [process.env.BACKUP_DB_URL, process.env.BACKUP_ENCRYPTION_KEY, process.env.MEDIA_S3_SECRET_ACCESS_KEY, process.env.MEDIA_PRIVATE_SECRET_ACCESS_KEY].filter(Boolean);
+const secrets = [process.env.BACKUP_DB_URL, pgPassword(process.env.BACKUP_DB_URL), process.env.BACKUP_ENCRYPTION_KEY, process.env.MEDIA_S3_SECRET_ACCESS_KEY, process.env.MEDIA_PRIVATE_SECRET_ACCESS_KEY].filter(Boolean);
 const redact = (text) => secrets.reduce((clean, secret) => clean.split(secret).join("***"), String(text));
 
 function dump(databaseUrl, output) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.env.PG_DUMP || "pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--file", output, `--dbname=${databaseUrl}`], {
+  return withPgAuth(databaseUrl, (dbname, env) => new Promise((resolve, reject) => {
+    const child = spawn(process.env.PG_DUMP || "pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--file", output, `--dbname=${dbname}`], {
+      env,
       stdio: ["ignore", "ignore", "pipe"],
     });
     let errors = "";
@@ -22,7 +24,7 @@ function dump(databaseUrl, output) {
     });
     child.on("error", (error) => reject(new Error(`pg_dump não iniciou: ${error.code || "erro"}`)));
     child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`pg_dump saiu com ${code}: ${redact(errors).trim().slice(-500)}`))));
-  });
+  }));
 }
 
 async function main() {

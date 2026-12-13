@@ -1,5 +1,5 @@
 import type { DataSupabaseClient } from './supabase';
-import { noteImageKeyOwnedBy, type LocalNote } from '@clube-do-jogo/domain';
+import { noteImageKeyOwnedBy, sameNoteImage, type LocalNote } from '@clube-do-jogo/domain';
 import type { DataScope } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { DataError, SERVER_RULE_MESSAGES, withDataErrors } from './errors';
@@ -160,8 +160,7 @@ function noteFromRow(value: unknown, userId: string, gameId: string, operation: 
 }
 
 function matchesSavedNote(remote: LocalNote, input: LocalNote) {
-  return remote.id === input.id && remote.body === input.body && remote.imageDataUrl === input.imageDataUrl
-    && remote.imageKey === input.imageKey
+  return remote.id === input.id && remote.body === input.body && sameNoteImage(remote, input)
     && Date.parse(remote.createdAt) === Date.parse(input.createdAt)
     && Date.parse(remote.updatedAt) === Date.parse(input.updatedAt);
 }

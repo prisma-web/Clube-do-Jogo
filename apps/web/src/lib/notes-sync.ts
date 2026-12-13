@@ -1,5 +1,6 @@
 import { noteImageColumns, writeNoteImageColumns, type DataSupabaseClient } from "@clube-do-jogo/data";
 import {
+  alignNoteImage,
   buildNotesSyncResult,
   noteFingerprint,
   notesMatch,
@@ -135,7 +136,7 @@ async function markConfirmed(
     gameId: note.gameId,
     state: "synced",
     localHash: noteFingerprint(note),
-    baselineHash: noteFingerprint(confirmedRemote),
+    baselineHash: noteFingerprint(alignNoteImage(confirmedRemote, note)),
     baselineUpdatedAt: confirmedRemote.updatedAt,
     attemptedAt: now,
     confirmedAt: now,
@@ -362,7 +363,7 @@ async function syncOne(
       }
     }
 
-    const remoteHash = noteFingerprint(remote);
+    const remoteHash = noteFingerprint(alignNoteImage(remote, local));
     if (localHash === remoteHash) {
       await markConfirmed(stores.local, local, remote, stores.now);
       return {

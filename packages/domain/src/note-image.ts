@@ -1,5 +1,6 @@
-import { checkMediaImage, mediaImageLabels, MEDIA_IMAGE_EXTENSION, type MediaImageRule, type MediaImageType } from './media-image';
+import { checkMediaImage, mediaImageLabels, MEDIA_IMAGE_EXTENSION, probeImage, type MediaImageRule, type MediaImageType } from './media-image';
 import { NOTE_IMAGE_ENCODINGS, NOTE_IMAGE_MAX_GIF_BYTES, noteImageLabels } from './image-encoding';
+import { sha256Hex } from './sha256';
 
 export type NoteImageType = MediaImageType | 'image/gif';
 
@@ -31,6 +32,10 @@ const isGif = (bytes: Uint8Array) =>
   bytes.length >= 10 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38
   && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61;
 
+export function noteImageBytesType(bytes: Uint8Array): NoteImageType | null {
+  return isGif(bytes) ? 'image/gif' : (probeImage(bytes)?.type ?? null);
+}
+
 export function checkNoteImage(bytes: Uint8Array): { problem: string } | { type: NoteImageType } {
   if (!bytes.byteLength) return { problem: mediaImageLabels.empty };
   if (isGif(bytes)) {
@@ -57,4 +62,42 @@ export function hasNoteImage(note: NoteImageFields): boolean {
 
 export function noteImageKeys(notes: readonly NoteImageFields[]): string[] {
   return [...new Set(notes.flatMap(note => (note.imageKey && !note.imageDataUrl ? [note.imageKey] : [])))].sort();
+}
+
+const NOTE_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,([A-Za-z0-9+/]*)={0,2}$/;
+const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function base64Bytes(text: string): Uint8Array {
+  const bytes = new Uint8Array(Math.floor((text.length * 6) / 8));
+  let bits = 0;
+  let buffer = 0;
+  let index = 0;
+  for (const char of text) {
+    buffer = ((buffer << 6) | BASE64.indexOf(char)) & 0xffffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes[index++] = (buffer >> bits) & 0xff;
+    }
+  }
+  return bytes;
+}
+
+export function noteImageKeyFromDataUrl(userId: string, dataUrl: string): string | null {
+  const match = NOTE_DATA_URL.exec(dataUrl);
+  if (!match) return null;
+  const bytes = base64Bytes(match[1]);
+  const type = noteImageBytesType(bytes);
+  if (!type) return null;
+  const key = noteImageKey(userId, sha256Hex(bytes), type);
+  return noteImageKeyOwnedBy(key, userId) ? key : null;
+}
+
+type OwnedNoteImage = NoteImageFields & { userId: string };
+
+export function sameNoteImage(left: OwnedNoteImage, right: OwnedNoteImage): boolean {
+  if ((left.imageDataUrl || undefined) === (right.imageDataUrl || undefined) && (left.imageKey || undefined) === (right.imageKey || undefined)) return true;
+  const [legacy, stored] = left.imageDataUrl && !right.imageDataUrl ? [left, right] : [right, left];
+  if (!legacy.imageDataUrl || stored.imageDataUrl || !stored.imageKey || legacy.userId !== stored.userId) return false;
+  return noteImageKeyFromDataUrl(stored.userId, legacy.imageDataUrl) === stored.imageKey;
 }

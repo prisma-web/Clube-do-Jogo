@@ -529,6 +529,7 @@ test('pins the notes journal and sync copy', () => {
   );
   assert.equal(notesJournalLabels.counter(9500, 10000), '9.500 de 10.000');
   assert.deepEqual([notesJournalLabels.copy, notesJournalLabels.copied], ['Copiar texto', 'Texto copiado.']);
+  assert.deepEqual([notesJournalLabels.imageLoading, notesJournalLabels.imageOffline], ['Carregando a imagem da anotação', 'Imagem indisponível offline']);
   assert.deepEqual(
     [notesSyncLabels.failed(0), notesSyncLabels.failed(2), notesSyncLabels.onDevice(1), notesSyncLabels.onDevice(2), notesSyncLabels.review(1), notesSyncLabels.review(4)],
     ['Falha ao sincronizar', 'Falha ao sincronizar · tentativa 2', '1 anotação neste aparelho', '2 anotações neste aparelho', '1 anotação precisa de revisão', '4 anotações precisam de revisão'],

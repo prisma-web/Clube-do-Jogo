@@ -21,21 +21,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      CONFIGURED: ${{ secrets.BACKUP_DB_URL != '' && secrets.BACKUP_ENCRYPTION_KEY != '' && secrets.MEDIA_S3_ENDPOINT != '' && vars.MEDIA_PRIVATE_BUCKET != '' }}
+      HAS_BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL != '' }}
+      HAS_BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY != '' }}
+      HAS_MEDIA_S3_ENDPOINT: ${{ secrets.MEDIA_S3_ENDPOINT != '' }}
+      HAS_MEDIA_PRIVATE_BUCKET: ${{ vars.MEDIA_PRIVATE_BUCKET != '' }}
+      HAS_ACCESS_KEY_ID: ${{ secrets.MEDIA_PRIVATE_ACCESS_KEY_ID != '' || secrets.MEDIA_S3_ACCESS_KEY_ID != '' }}
+      HAS_SECRET_ACCESS_KEY: ${{ secrets.MEDIA_PRIVATE_SECRET_ACCESS_KEY != '' || secrets.MEDIA_S3_SECRET_ACCESS_KEY != '' }}
     steps:
-      - name: Skip when the backup is not configured
-        if: env.CONFIGURED != 'true'
-        run: echo "::notice::Backup off. Set BACKUP_DB_URL, BACKUP_ENCRYPTION_KEY, MEDIA_S3_ENDPOINT, the private bucket keys and the MEDIA_PRIVATE_BUCKET variable (docs/deploy-runbook.md)."
+      - name: Check the backup configuration
+        id: config
+        run: |
+          missing=()
+          [[ "$HAS_BACKUP_DB_URL" == true ]] || missing+=("secret BACKUP_DB_URL")
+          [[ "$HAS_BACKUP_ENCRYPTION_KEY" == true ]] || missing+=("secret BACKUP_ENCRYPTION_KEY")
+          [[ "$HAS_MEDIA_S3_ENDPOINT" == true ]] || missing+=("secret MEDIA_S3_ENDPOINT")
+          [[ "$HAS_MEDIA_PRIVATE_BUCKET" == true ]] || missing+=("variable MEDIA_PRIVATE_BUCKET")
+          [[ "$HAS_ACCESS_KEY_ID" == true ]] || missing+=("secret MEDIA_PRIVATE_ACCESS_KEY_ID (or MEDIA_S3_ACCESS_KEY_ID)")
+          [[ "$HAS_SECRET_ACCESS_KEY" == true ]] || missing+=("secret MEDIA_PRIVATE_SECRET_ACCESS_KEY (or MEDIA_S3_SECRET_ACCESS_KEY)")
+          if (( ${#missing[@]} )); then
+            list=$(IFS=,; echo "${missing[*]}")
+            echo "::notice::Backup off. Missing: ${list//,/, }. See docs/deploy-runbook.md, step 4, \"R2 privado\"."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CONFIGURED == 'true'
+        if: steps.config.outputs.configured == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: env.CONFIGURED == 'true'
+        if: steps.config.outputs.configured == 'true'
         with:
           node-version: '24'
       - name: Install the Postgres 17 client
-        if: env.CONFIGURED == 'true'
+        if: steps.config.outputs.configured == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-common
@@ -43,13 +62,13 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - name: Install the S3 signer
-        if: env.CONFIGURED == 'true'
+        if: steps.config.outputs.configured == 'true'
         run: |
           npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/backup-deps" aws4fetch@1.0.20
           mkdir -p node_modules
           ln -s "$RUNNER_TEMP/backup-deps/node_modules/aws4fetch" node_modules/aws4fetch
       - name: Dump, encrypt and upload
-        if: env.CONFIGURED == 'true'
+        if: steps.config.outputs.configured == 'true'
         env:
           BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}

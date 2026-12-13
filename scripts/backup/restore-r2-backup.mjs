@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { mediaPrivateConfig } from "../../apps/web/src/lib/media-config.ts";
 import { decryptFile } from "./backup-crypto.mjs";
+import { pgPassword, withPgAuth } from "./pg-auth.mjs";
 import { createBackupStore } from "./r2.mjs";
 import { BACKUP_PREFIX, latestBackup } from "./retention.mjs";
 
@@ -19,19 +20,19 @@ const { values: args } = parseArgs({
   },
 });
 
-const secrets = [process.env.RESTORE_DB_URL, process.env.BACKUP_ENCRYPTION_KEY, process.env.MEDIA_S3_SECRET_ACCESS_KEY, process.env.MEDIA_PRIVATE_SECRET_ACCESS_KEY].filter(Boolean);
+const secrets = [process.env.RESTORE_DB_URL, pgPassword(process.env.RESTORE_DB_URL), process.env.BACKUP_ENCRYPTION_KEY, process.env.MEDIA_S3_SECRET_ACCESS_KEY, process.env.MEDIA_PRIVATE_SECRET_ACCESS_KEY].filter(Boolean);
 const redact = (text) => secrets.reduce((clean, secret) => clean.split(secret).join("***"), String(text));
 
 function restore(databaseUrl, dumpFile) {
-  return new Promise((done, reject) => {
-    const child = spawn(process.env.PG_RESTORE || "pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", `--dbname=${databaseUrl}`, dumpFile], { stdio: ["ignore", "inherit", "pipe"] });
+  return withPgAuth(databaseUrl, (dbname, env) => new Promise((done, reject) => {
+    const child = spawn(process.env.PG_RESTORE || "pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", `--dbname=${dbname}`, dumpFile], { env, stdio: ["ignore", "inherit", "pipe"] });
     let errors = "";
     child.stderr.on("data", (chunk) => {
       errors += chunk;
     });
     child.on("error", (error) => reject(new Error(`pg_restore não iniciou: ${error.code || "erro"}`)));
     child.on("close", (code) => (code === 0 ? done() : reject(new Error(`pg_restore saiu com ${code}: ${redact(errors).trim().slice(-500)}`))));
-  });
+  }));
 }
 
 async function main() {

@@ -22,6 +22,19 @@ const insertNote = (id: string, body: string, imageKey: string | null, imageData
 before(() => setup(db, w));
 after(() => teardown(db));
 
+step('the image checks end up validated against every existing row', async () => {
+  await asRoot();
+  assert.deepEqual(
+    await rows(`SELECT conname, convalidated FROM pg_constraint
+                WHERE conname IN ('game_notes_image_key_check', 'cycle_note_snapshots_image_key_check', 'game_notes_check') ORDER BY conname`, []),
+    [
+      { conname: 'cycle_note_snapshots_image_key_check', convalidated: true },
+      { conname: 'game_notes_check', convalidated: true },
+      { conname: 'game_notes_image_key_check', convalidated: true },
+    ],
+  );
+});
+
 step('an image key alone is a valid note, and reads back for its author only', async () => {
   await as('C');
   await resetLimits();
