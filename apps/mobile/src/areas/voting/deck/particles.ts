@@ -72,7 +72,7 @@ export function drawHalo(canvas: SkCanvas, burst: Burst, t: number, width: numbe
   const fade = bursting ? 1 - phase(t, E.burstAt, DECK_STYLE.burst.life) : 0;
   const alpha = bursting ? fade * fade * DECK_STYLE.burst.flash : charge * charge * release * DECK_STYLE.charge.glow;
   if (alpha <= 0.002) return;
-  const radius = width * (bursting ? 1.05 + 0.5 * (1 - fade) : 0.3 + 0.6 * charge + 0.35 * (1 - release));
+  const radius = width * (bursting ? 1.05 + 0.5 * (1 - fade) : 0.2 + 0.45 * charge + 0.5 * (1 - release));
   burst.glow.setAlphaf(Math.min(1, alpha));
   canvas.save();
   canvas.translate(width / 2, height / 2);

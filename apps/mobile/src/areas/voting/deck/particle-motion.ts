@@ -30,7 +30,7 @@ export function placeParticles(xforms: readonly { set(scos: number, ssin: number
       const p = phase(t, E.chargeAt + near * window * 0.4, window * 0.6);
       r = reach * (0.55 + 0.75 * far) * (1 - p * p * 0.96);
       turn = p * p * 2.8;
-      size = Math.min(1, p * 4) * (1 - phase(p, 0.8, 0.2)) * (0.6 + 0.9 * near);
+      size = Math.min(1, p * 4) * (1 - phase(p, 0.92, 0.08)) * (0.6 + 0.9 * near);
     } else if (bursting) {
       const p = phase(t, E.burstAt, DECK_STYLE.burst.life * (0.65 + 0.35 * near));
       const out = 1 - (1 - p) * (1 - p) * (1 - p);
