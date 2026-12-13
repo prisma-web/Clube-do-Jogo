@@ -2,17 +2,42 @@ import type { CatalogClient } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { dayKey } from "@clube-do-jogo/domain/dates";
 import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
-import { normalizeSearch, normalizedRankSql, normalizedSql } from "@clube-do-jogo/domain/search";
+import { acronymSql, normalizeSearch, normalizedRankSql, normalizedSql } from "@clube-do-jogo/domain/search";
 
 export type CatalogSearchOptions = NonNullable<Parameters<CatalogClient["search"]>[1]>;
 
 const RELEASE = releaseSql("p.payload");
+const ALIAS_SLOTS = 8;
+const TITLE = normalizedSql("i.title");
+const ALIASES = normalizedSql(Array.from({ length: ALIAS_SLOTS }, (_, k) => `coalesce(i.aliases[${k + 1}],'')`).join("||' '||"));
+
+const longest = (words: string[]) => words.reduce((best, word) => (word.length > best.length ? word : best), "");
+const trigrams = (word: string) => [...new Set(Array.from({ length: word.length - 2 }, (_, i) => word.slice(i, i + 3)))];
 
 function orderFor(sort: CatalogSearchOptions["sort"]) {
   if (sort === "rated") return "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC";
   if (sort === "recent") return `${RELEASE.starts} DESC NULLS LAST,i.priority DESC`;
   if (sort === "anticipated") return `${RELEASE.ends},i.priority DESC`;
   return "i.priority DESC";
+}
+
+function candidates(query: string, normalized: string, like: string, text: (value: string) => string) {
+  const tokens = normalized.split(" ");
+  const word = longest(tokens.filter((token) => /^[a-z0-9]+$/.test(token)));
+  const run = longest(query.match(/[A-Za-z0-9]+/g) ?? []).toLowerCase();
+  if (word.length < 3 || run.length < 3) return "";
+  const end = word.slice(-2);
+  return [
+    word.length < 4
+      ? `${TITLE} LIKE ${text(`%${word}%`)}`
+      : `${TITLE} ~ ${text([...trigrams(word), `${end} `].join("|"))} OR ${TITLE} LIKE ${text(`%${end}`)}`,
+    tokens.length === 1 ? `${acronymSql(TITLE)} LIKE ${text(`${word}%`)}` : "",
+    `i.title ILIKE ${like}`,
+    `${ALIASES} LIKE ${text(`%${word}%`)}`,
+    `${ALIASES} LIKE ${text(`%${run}%`)}`,
+    `i.id=ANY(ARRAY(SELECT x.id FROM catalog_index x WHERE cardinality(x.aliases)>${ALIAS_SLOTS} OR array_lower(x.aliases,1)<>1 OR array_ndims(x.aliases)<>1))`,
+    "i.id=ANY(ARRAY(SELECT game_id FROM ext))",
+  ].filter(Boolean).join(" OR ");
 }
 
 export function catalogSearchSql(query: string, options: CatalogSearchOptions = {}, today = new Date()) {
@@ -48,6 +73,7 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
   }
   const raw = param(trimmed, "text");
   const like = param(`%${query.replace(/[\\%_]/g, "\\$&")}%`, "text");
+  const shortlist = normalized ? candidates(query, normalized, like, (value) => param(value, "text")) : "";
   const rank = normalized
     ? normalizedRankSql("n.nt", "n.na", "al", param(normalized, "text"), param(normalized.split(" "), "text[]"))
     : "0";
@@ -55,11 +81,14 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
       WHERE (e.external_id=${raw} OR e.external_id=substr(${raw},strpos(${raw},':')+1))
         AND (e.external_id=${raw} OR e.provider||':'||e.external_id=${raw})),
     n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${normalizedSql("i.title")} AS nt,
-      ARRAY(SELECT ${normalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i),
-    r AS MATERIALIZED (SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
-      n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n)
-    SELECT p.payload FROM published_games p JOIN r i ON i.id=p.id
-    WHERE p.listed AND (i.rank IS NOT NULL OR i.external OR i.raw)${where}
+      ARRAY(SELECT ${normalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlist ? `
+      WHERE ${shortlist}` : ""}),
+    r AS MATERIALIZED (SELECT s.id, s.priority, s.rank, s.external FROM (
+      SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
+        n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n
+    ) s WHERE s.rank IS NOT NULL OR s.external OR s.raw)
+    SELECT p.payload FROM r i
+    CROSS JOIN LATERAL (SELECT p.id, p.payload FROM published_games p WHERE p.id=i.id AND p.listed${where} LIMIT 1) p
     ORDER BY CASE WHEN i.external THEN 0 ELSE COALESCE(i.rank,3) END,${order}`;
   return { text, values };
 }

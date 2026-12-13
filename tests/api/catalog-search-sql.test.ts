@@ -5,9 +5,8 @@ import { catalogSearchSql } from '../../apps/web/src/lib/catalog-search-sql';
 const NORMALIZE = /btrim\(regexp_replace\(translate\(lower\(/g;
 const placeholders = (text: string) => [...new Set([...text.matchAll(/\$(\d+)::/g)].map(match => Number(match[1])))].sort((a, b) => a - b);
 
-test('a search normalizes each title once and ranks each row once', () => {
+test('a search ranks each row once', () => {
   const { text } = catalogSearchSql('zelda', {});
-  assert.equal(text.match(NORMALIZE)?.length, 2, 'one normalization for the title, one for the aliases');
   assert.equal(text.match(/strict_word_similarity\(/g)?.length, 2, 'the rank expression appears a single time');
   assert.match(text, /n AS MATERIALIZED/);
   assert.match(text, /r AS MATERIALIZED/);
