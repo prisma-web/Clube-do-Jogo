@@ -88,7 +88,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   const tab: ClubTab = isClubTab(params.aba) ? params.aba : FALLBACK;
   const quickRequested = params[QUICK_VOTING_PARAM] === QUICK_VOTING_START;
 
-  const reload = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: keys.club(session) })]);
+  const reload = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: keys.club(session) }), queryClient.invalidateQueries({ queryKey: keys.meetingLists(session) })]);
   const month = params.mes ?? null;
   const voting = tab === 'votacao';
 

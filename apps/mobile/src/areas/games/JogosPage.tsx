@@ -18,8 +18,8 @@ import { EmptyState } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { SectionHeader } from '@/ui/list';
 import { AnimatedPagerView, usePagerPosition } from '@/ui/pager';
-import { PullMark, useRestingOffset } from '@/ui/pull-mark';
-import { TopBar, useRefresh } from '@/ui/screen';
+import { PullMark, useRefresh, useRestingOffset } from '@/ui/pull-mark';
+import { TopBar } from '@/ui/screen';
 import { CatalogPending } from './CatalogPending';
 import { CommunityLists, CommunityPeople, FilterChip, GameCell, GameGridSkeleton, RowsSkeleton, SearchSection } from './SearchParts';
 import { bounded } from '@/ui/bounded';
@@ -94,35 +94,40 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
   ) : (
     empty
   );
-  return (
-    <PullMark key={columns} refreshing={!!refresh?.refreshing} offset={resting.offset}>
-      <FlashList
-        ref={list}
-        key={columns}
-        data={items ?? []}
-        numColumns={columns}
-        keyExtractor={idOf}
-        renderItem={renderCell}
-        ListHeaderComponent={header}
-        ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
-        ListFooterComponent={
-          <>
-            <Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />
-            {footer}
-          </>
-        }
-        onEndReachedThreshold={0.6}
-        onEndReached={() => {
-          if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage();
-        }}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, opacity: query.isPlaceholderData && items?.length ? 0.5 : 1 }}
-        refreshControl={refresh?.control}
-        onScrollEndDrag={resting.onScrollEndDrag}
-        onMomentumScrollEnd={resting.onMomentumScrollEnd}
-      />
+  const scroller = (
+    <FlashList
+      ref={list}
+      key={columns}
+      data={items ?? []}
+      numColumns={columns}
+      keyExtractor={idOf}
+      renderItem={renderCell}
+      ListHeaderComponent={header}
+      ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
+      ListFooterComponent={
+        <>
+          <Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />
+          {footer}
+        </>
+      }
+      onEndReachedThreshold={0.6}
+      onEndReached={() => {
+        if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage();
+      }}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, opacity: query.isPlaceholderData && items?.length ? 0.5 : 1 }}
+      refreshControl={refresh?.control}
+      onScrollEndDrag={resting.onScrollEndDrag}
+      onMomentumScrollEnd={resting.onMomentumScrollEnd}
+    />
+  );
+  return refresh ? (
+    <PullMark key={columns} refresh={refresh} offset={resting.offset}>
+      {scroller}
     </PullMark>
+  ) : (
+    scroller
   );
 }
 

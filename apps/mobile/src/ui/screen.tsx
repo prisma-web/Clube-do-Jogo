@@ -1,5 +1,5 @@
-import { createContext, memo, startTransition, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
-import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps, type ScrollViewProps } from 'react-native';
+import { createContext, memo, startTransition, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
@@ -17,7 +17,7 @@ import { Segmented } from './controls';
 import { BodyGate, usePageBody, usePageEntered } from './page-entry';
 import { AnimatedPagerView, usePagerPosition } from './pager';
 import { useAnyLayerOpen } from './presence';
-import { PullMark, useRestingOffset } from './pull-mark';
+import { PullMark, useRefresh, useRestingOffset, type Refresh } from './pull-mark';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
@@ -124,36 +124,10 @@ export interface ScreenProps extends HeaderProps {
   hero?: ReactNode;
 }
 
-export interface Refresh {
-  control: ReactElement<RefreshControlProps>;
-  refreshing: boolean;
-}
-
-export function useRefresh(onRefresh?: () => Promise<unknown>, offset?: number): Refresh | undefined {
-  const [refreshing, setRefreshing] = useState(false);
-  if (!onRefresh) return undefined;
-  return {
-    refreshing,
-    control: (
-      <RefreshControl
-        refreshing={refreshing}
-        tintColor="transparent"
-        colors={['transparent']}
-        progressBackgroundColor="transparent"
-        progressViewOffset={offset}
-        onRefresh={() => {
-          setRefreshing(true);
-          void onRefresh().finally(() => setRefreshing(false));
-        }}
-      />
-    ),
-  };
-}
-
 function Refreshable({ refresh, offset, top, children }: { refresh: Refresh | undefined; offset: SharedValue<number>; top?: number; children: ReactNode }) {
   if (!refresh) return <>{children}</>;
   return (
-    <PullMark refreshing={refresh.refreshing} offset={offset} top={top}>
+    <PullMark refresh={refresh} offset={offset} top={top}>
       {children}
     </PullMark>
   );
@@ -211,7 +185,7 @@ export function useMediaPage(): MediaPage {
 export function MediaScreen({ leading, trailing, onRefresh, frame, overlay, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; frame?: ReactNode; overlay?: ReactNode; children: ReactNode }) {
   const { top } = useSafeAreaInsets();
   const room = useBottomRoom();
-  const refresh = useRefresh(onRefresh, top);
+  const refresh = useRefresh(onRefresh);
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
   const scroller = useAnimatedRef<Animated.ScrollView>();

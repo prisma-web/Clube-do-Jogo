@@ -80,7 +80,7 @@ function ToastBody({ id, message, undo, action, tone, busy, achievement }: Toast
             </span>
           </span>
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="truncate font-semibold">{message}</span>
+            <span className="text-balance font-semibold">{message}</span>
             <span className="truncate text-caption text-label-2">{achievement.game}</span>
           </span>
         </span>
