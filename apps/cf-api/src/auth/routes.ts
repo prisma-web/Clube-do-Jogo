@@ -6,11 +6,17 @@ import type { AppEnv, Env } from "../env";
 import { afterResponse } from "../middleware/body";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
+import type { Fetcher } from "../push/message";
+import { stopUserPush } from "../push/store";
 import { hubStub, userHub } from "../realtime/deliver";
+import { rowsOf } from "../realtime/postgrest";
 import { CLOSE_LOGGED_OUT_REASON, CLOSE_SIGNED_OUT } from "../realtime/protocol";
+import { ensureProfile, serviceDatabase } from "./ensure-profile";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
+  forgetUser,
+  hasActiveSession,
   redeemExchangeCode,
   resolveIdentity,
   revokeSessions,
@@ -32,7 +38,9 @@ const STATE_COOKIE = "oauth_state";
 const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const LOGOUT_SCOPES: readonly LogoutScope[] = ["current", "others", "all"];
 
-export type AuthDeps = { google: GoogleDeps; now: () => number };
+const ACCOUNT_OUTCOMES: ReadonlySet<unknown> = new Set(["deleted", "anonymized", "absent"]);
+
+export type AuthDeps = { google: GoogleDeps; fetch: Fetcher; now: () => number };
 
 async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userId: string; sessionId: string }, now: number): Promise<void> {
   const user = userHub(env, revoked.userId);
@@ -125,7 +133,7 @@ async function tokenBody(env: Env, session: SessionUser, now: number) {
   };
 }
 
-export function authRoutes({ google, now }: AuthDeps) {
+export function authRoutes({ google, fetch, now }: AuthDeps) {
   const auth = new Hono<AppEnv>();
   const anonymous = edgeLimit("ANON_LIMITER", clientIp);
 
@@ -172,6 +180,9 @@ export function authRoutes({ google, now }: AuthDeps) {
     if (!profile) return fail("google_failed");
     const identity = await resolveIdentity(c.env.OPS_DB, profile, now());
     if (!identity) return fail("identity_conflict");
+    const account = await ensureProfile(c.env, fetch, { userId: identity.userId, name: profile.name, avatarUrl: profile.picture });
+    if (account.kind === "deleted") return fail("account_deleted");
+    if (account.kind === "failed") return fail("profile_unavailable");
 
     const userAgent = c.req.header("user-agent") ?? null;
     if (state.platform === "web") {
@@ -222,6 +233,27 @@ export function authRoutes({ google, now }: AuthDeps) {
     if (!revoked) return c.json({ error: "invalid_grant" }, 401);
     afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));
     return c.body(null, 204);
+  });
+
+  auth.post("/delete-account", requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), async (c) => {
+    if (getCookie(c, REFRESH_COOKIE, "host") && c.req.header("origin") !== c.env.WEB_ORIGIN) return c.json({ error: "forbidden_origin" }, 403);
+    const user = c.get("user");
+    if (!(await hasActiveSession(c.env.OPS_DB, user.userId, user.sessionId, now()))) return c.json({ error: "unauthorized" }, 401);
+    const service = serviceDatabase(c.env, fetch);
+    if (!service) return c.json({ error: "not_configured" }, 503);
+    const result = await service.rpc("delete_user_account_data", { p_user_id: user.userId }).catch((error: unknown) => {
+      console.error("delete_user_account_data failed", error);
+      return null;
+    });
+    if (!result) return c.json({ error: "upstream_unavailable" }, 502);
+    if (!result.ok) return Response.json(result.body ?? { error: "upstream_refused" }, { status: result.status });
+    const report = rowsOf(result.body)[0];
+    if (!ACCOUNT_OUTCOMES.has(report?.outcome)) return c.json({ error: "upstream_invalid" }, 502);
+    const deletedAt = now();
+    await c.env.OPS_DB.batch([...forgetUser(c.env.OPS_DB, user.userId), ...stopUserPush(c.env.OPS_DB, user.userId, deletedAt)]);
+    clearRefreshCookie(c);
+    afterResponse(c, () => disconnectRealtime(c.env, "all", user, deletedAt));
+    return c.json({ user_id: user.userId, outcome: report?.outcome, ...(Array.isArray(report?.kept_for) ? { kept_for: report.kept_for } : {}) });
   });
 
   auth.get("/me", requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {

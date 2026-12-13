@@ -1,0 +1,408 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it, mock } from 'node:test';
+import type { AuthChangeEvent, AuthSession } from '../port';
+import { CF_AUTH_REFRESH_MARGIN_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const START = Date.parse('2026-12-13T12:00:00Z');
+const TTL_S = 900;
+
+type Call = { path: string; method: string; body: Record<string, unknown>; credentials?: RequestCredentials; authorization: string | null };
+type Reply = Response | Promise<Response>;
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+function tokens(n: number, refreshToken?: string) {
+  return Response.json({
+    access_token: `access-${n}`,
+    token_type: 'bearer',
+    expires_in: TTL_S,
+    user: { id: USER, email: 'ana@example.com' },
+    ...(refreshToken ? { refresh_token: refreshToken } : {}),
+  });
+}
+
+class MemoryStore implements RefreshTokenStore {
+  constructor(public token: string | null = null) {}
+  writes: Array<string | null> = [];
+  async get() {
+    return this.token;
+  }
+  async set(token: string) {
+    this.writes.push(token);
+    this.token = token;
+  }
+  async clear() {
+    this.writes.push(null);
+    this.token = null;
+  }
+}
+
+const ports: CfAuthPort[] = [];
+
+afterEach(() => {
+  for (const port of ports.splice(0)) port.close();
+  mock.timers.reset();
+});
+
+function setup(options: Partial<CfAuthOptions> = {}, routes: Partial<Record<string, (call: Call) => Reply>> = {}) {
+  const clock = { now: START };
+  const calls: Call[] = [];
+  let issued = 0;
+  const handlers: Record<string, (call: Call) => Reply> = {
+    '/v1/auth/refresh': call => {
+      issued += 1;
+      return tokens(issued, call.body.refresh_token ? `rotated-${issued}` : undefined);
+    },
+    '/v1/auth/logout': () => new Response(null, { status: 204 }),
+    '/v1/auth/me': () => Response.json({ user_id: USER }),
+    '/v1/auth/exchange': () => tokens(100, 'first-refresh'),
+    ...routes,
+  } as Record<string, (call: Call) => Reply>;
+  const port = createCfAuthPort({
+    baseUrl: 'https://api.test/',
+    platform: 'web',
+    now: () => clock.now,
+    fetch: async (input, init) => {
+      const url = new URL(String(input));
+      const call: Call = {
+        path: url.pathname,
+        method: init?.method ?? 'GET',
+        body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {},
+        credentials: init?.credentials,
+        authorization: new Headers(init?.headers).get('authorization'),
+      };
+      calls.push(call);
+      const handler = handlers[url.pathname];
+      if (!handler) throw new Error(`unexpected ${url.pathname}`);
+      return handler(call);
+    },
+    ...options,
+  });
+  ports.push(port);
+  const events: Array<[AuthChangeEvent, AuthSession | null]> = [];
+  return { port, calls, clock, events, record: () => port.onChange((event, session) => events.push([event, session])) };
+}
+
+async function flush() {
+  for (let i = 0; i < 10; i += 1) await new Promise(resolve => setImmediate(resolve));
+}
+
+const paths = (calls: Call[]) => calls.map(call => call.path);
+
+describe('createCfAuthPort on the web', () => {
+  it('loads the session from the refresh cookie with credentials included and announces INITIAL_SESSION', async () => {
+    const { port, calls, events, record } = setup();
+    record();
+    const session = await port.session();
+    await flush();
+    assert.deepEqual(session, { userId: USER, accessToken: 'access-1', expiresAt: START / 1000 + TTL_S, email: 'ana@example.com' });
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh']);
+    assert.equal(calls[0].credentials, 'include');
+    assert.deepEqual(calls[0].body, {});
+    assert.deepEqual(events, [['INITIAL_SESSION', session]]);
+  });
+
+  it('coalesces concurrent session() and getAccessToken() calls into one refresh request', async () => {
+    const gate = deferred<Response>();
+    const { port, calls } = setup({}, { '/v1/auth/refresh': () => gate.promise });
+    const pending = [port.session(), port.getAccessToken(), port.session(), port.getAccessToken(), port.verifiedUserId()];
+    await flush();
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh']);
+    gate.resolve(tokens(7));
+    const [first, token, third, again, verified] = await Promise.all(pending);
+    assert.equal(first?.accessToken, 'access-7');
+    assert.equal(token, 'access-7');
+    assert.equal(third, first);
+    assert.equal(again, 'access-7');
+    assert.equal(verified, USER);
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/me']);
+  });
+
+  it('reuses the access token until 60 s before expiry, then refreshes once and emits TOKEN_REFRESHED', async () => {
+    const { port, calls, clock, events, record } = setup();
+    record();
+    await port.session();
+    await flush();
+    clock.now = START + (TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS - 1);
+    assert.equal(await port.getAccessToken(), 'access-1');
+    clock.now += 1;
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/refresh']);
+    assert.deepEqual(
+      events.map(([event]) => event),
+      ['INITIAL_SESSION', 'TOKEN_REFRESHED'],
+    );
+  });
+
+  it('refreshes on its own before expiry and stops refreshing after close()', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { port, calls, clock } = setup();
+    await port.session();
+    clock.now = START + TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS;
+    mock.timers.tick(TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS);
+    await flush();
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/refresh']);
+    port.close();
+    clock.now += TTL_S * 1000;
+    mock.timers.tick(TTL_S * 1000);
+    await flush();
+    assert.equal(calls.length, 2);
+  });
+
+  it('forces a refresh on demand even when the token is still fresh', async () => {
+    const { port, calls } = setup();
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), 'access-2');
+    assert.equal(calls.length, 2);
+  });
+
+  it('keeps a still-valid token through a transient refresh failure and throws once it has expired', async () => {
+    let fail = false;
+    let issued = 0;
+    const { port, clock } = setup({}, {
+      '/v1/auth/refresh': () => (fail ? Response.json({ error: 'internal' }, { status: 500 }) : tokens(++issued)),
+    });
+    await port.session();
+    fail = true;
+    clock.now = START + TTL_S * 1000 - 1_000;
+    assert.equal(await port.getAccessToken(), 'access-1');
+    clock.now = START + TTL_S * 1000;
+    await assert.rejects(port.getAccessToken(), (error: unknown) => error instanceof CfAuthError && error.status === 500 && error.code === 'internal');
+  });
+
+  it('returns no session without announcing SIGNED_OUT when there is no refresh cookie, and asks only once', async () => {
+    const { port, calls, events, record } = setup({}, { '/v1/auth/refresh': () => Response.json({ error: 'invalid_grant' }, { status: 401 }) });
+    record();
+    assert.equal(await port.session(), null);
+    await flush();
+    assert.deepEqual(events, [['INITIAL_SESSION', null]]);
+    assert.equal(await port.getAccessToken(), null);
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), null);
+    assert.equal(await port.verifiedUserId(), null);
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh']);
+  });
+
+  it('signs out when a refresh is refused after a session existed', async () => {
+    let refused = false;
+    const { port, clock, events, record } = setup({}, {
+      '/v1/auth/refresh': () => (refused ? Response.json({ error: 'refresh_token_reused' }, { status: 401 }) : tokens(1)),
+    });
+    record();
+    await port.session();
+    await flush();
+    refused = true;
+    clock.now = START + TTL_S * 1000;
+    assert.equal(await port.getAccessToken(), null);
+    assert.deepEqual(
+      events.map(([event]) => event),
+      ['INITIAL_SESSION', 'SIGNED_OUT'],
+    );
+  });
+
+  it('maps local, global and others to the server scopes and keeps the session on others', async () => {
+    for (const [scope, server] of [
+      ['local', 'current'],
+      ['global', 'all'],
+    ] as const) {
+      const { port, calls, events, record } = setup();
+      await port.session();
+      record();
+      await flush();
+      await port.signOut(scope);
+      const logout = calls.find(call => call.path === '/v1/auth/logout');
+      assert.deepEqual(logout?.body, { scope: server });
+      assert.equal(logout?.credentials, 'include');
+      assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+      assert.equal(await port.session(), null);
+      assert.equal(calls.filter(call => call.path === '/v1/auth/refresh').length, 1);
+    }
+
+    const { port, calls, events, record } = setup();
+    await port.session();
+    record();
+    await flush();
+    await port.signOut('others');
+    assert.deepEqual(calls.at(-1)?.body, { scope: 'others' });
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.deepEqual(
+      events.map(([event]) => event),
+      ['INITIAL_SESSION'],
+    );
+  });
+
+  it('clears the session and emits SIGNED_OUT even when the logout request fails, then rejects', async () => {
+    const { port, calls, events, record } = setup({}, { '/v1/auth/logout': () => Promise.reject(new TypeError('network down')) });
+    await port.session();
+    record();
+    await flush();
+    await assert.rejects(port.signOut(), /network down/);
+    assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+    assert.equal(await port.session(), null);
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), null);
+    assert.equal(calls.filter(call => call.path === '/v1/auth/refresh').length, 1);
+  });
+
+  it('never lets a refresh that started before signOut resurrect the session', async () => {
+    const gate = deferred<Response>();
+    let issued = 0;
+    const { port, clock, events, record } = setup({}, { '/v1/auth/refresh': () => (issued++ === 0 ? tokens(1) : gate.promise) });
+    await port.session();
+    record();
+    await flush();
+    clock.now = START + TTL_S * 1000;
+    const racing = port.getAccessToken();
+    await flush();
+    await port.signOut();
+    gate.resolve(tokens(2));
+    assert.equal(await racing, null);
+    assert.equal(await port.session(), null);
+    assert.deepEqual(
+      events.map(([event]) => event),
+      ['INITIAL_SESSION', 'SIGNED_OUT'],
+    );
+  });
+
+  it('verifies the user with the bearer token and signs out on 401, throwing on server errors', async () => {
+    let status = 200;
+    const { port, calls, events, record } = setup({}, {
+      '/v1/auth/me': () => (status === 200 ? Response.json({ user_id: USER }) : Response.json({ error: 'x' }, { status })),
+    });
+    record();
+    assert.equal(await port.verifiedUserId(), USER);
+    assert.equal(calls.at(-1)?.authorization, 'Bearer access-1');
+    status = 503;
+    await assert.rejects(port.verifiedUserId(), (error: unknown) => error instanceof CfAuthError && error.status === 503);
+    status = 401;
+    assert.equal(await port.verifiedUserId(), null);
+    await flush();
+    assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+  });
+
+  it('delivers INITIAL_SESSION only to listeners still subscribed and survives re-entrant unsubscribes', async () => {
+    const { port, clock } = setup();
+    const early: string[] = [];
+    port.onChange(event => early.push(event))();
+    const seen: string[] = [];
+    let stopSecond = () => undefined as void;
+    const stopFirst = port.onChange(event => {
+      seen.push(`first:${event}`);
+      stopFirst();
+      stopSecond();
+    });
+    stopSecond = port.onChange(event => seen.push(`second:${event}`));
+    const third = port.onChange(event => seen.push(`third:${event}`));
+    await port.session();
+    await flush();
+    assert.deepEqual(early, []);
+    assert.deepEqual(seen, ['first:INITIAL_SESSION', 'third:INITIAL_SESSION']);
+    clock.now = START + TTL_S * 1000;
+    await port.getAccessToken();
+    assert.deepEqual(seen, ['first:INITIAL_SESSION', 'third:INITIAL_SESSION', 'third:TOKEN_REFRESHED']);
+    third();
+  });
+
+  it('builds the Google start URL for the web and for the app with PKCE', () => {
+    const { port } = setup();
+    assert.equal(port.googleStartUrl({ platform: 'web', next: '/c/clube' }), 'https://api.test/v1/auth/google/start?platform=web&next=%2Fc%2Fclube');
+    const app = new URL(port.googleStartUrl({ platform: 'mobile', redirectUri: 'clubedojogo://auth/callback', codeChallenge: 'c'.repeat(43) }));
+    assert.equal(app.searchParams.get('platform'), 'mobile');
+    assert.equal(app.searchParams.get('redirect_uri'), 'clubedojogo://auth/callback');
+    assert.equal(app.searchParams.get('code_challenge'), 'c'.repeat(43));
+    assert.equal(app.searchParams.has('next'), false);
+  });
+
+  it('refuses exchangeCode on the web, where the cookie carries the session', async () => {
+    const { port } = setup();
+    await assert.rejects(port.exchangeCode('code', 'verifier'), /refresh cookie/);
+  });
+});
+
+describe('createCfAuthPort in the app', () => {
+  it('requires a refresh token store', () => {
+    assert.throws(() => createCfAuthPort({ baseUrl: 'https://api.test', platform: 'mobile' }), /refreshTokenStore/);
+  });
+
+  it('exchanges the deep-link code, stores the refresh token and emits SIGNED_IN', async () => {
+    const store = new MemoryStore();
+    const { port, calls, events, record } = setup({ platform: 'mobile', refreshTokenStore: store });
+    record();
+    await flush();
+    const session = await port.exchangeCode('exchange-code', 'v'.repeat(43));
+    assert.equal(session.accessToken, 'access-100');
+    assert.deepEqual(calls.at(-1)?.body, { code: 'exchange-code', code_verifier: 'v'.repeat(43) });
+    assert.equal(store.token, 'first-refresh');
+    assert.deepEqual(events, [
+      ['INITIAL_SESSION', null],
+      ['SIGNED_IN', session],
+    ]);
+    assert.equal(await port.getAccessToken(), 'access-100');
+  });
+
+  it('refreshes with the stored token in the body, rotates it and keeps it on a grace reply', async () => {
+    const store = new MemoryStore('stored');
+    let grace = false;
+    let issued = 0;
+    const { port, calls, clock } = setup(
+      { platform: 'mobile', refreshTokenStore: store },
+      { '/v1/auth/refresh': call => (grace ? tokens(++issued) : tokens(++issued, `rotated-from-${String(call.body.refresh_token)}`)) },
+    );
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.deepEqual(calls[0].body, { refresh_token: 'stored' });
+    assert.equal(calls[0].credentials, undefined);
+    assert.equal(store.token, 'rotated-from-stored');
+    grace = true;
+    clock.now = START + TTL_S * 1000;
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.equal(store.token, 'rotated-from-stored');
+  });
+
+  it('skips the network when nothing is stored', async () => {
+    const { port, calls } = setup({ platform: 'mobile', refreshTokenStore: new MemoryStore() });
+    assert.equal(await port.session(), null);
+    assert.equal(calls.length, 0);
+  });
+
+  it('logs out with the stored token and clears the store even when the request fails', async () => {
+    const store = new MemoryStore('stored');
+    const { port, calls } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/logout': () => Response.json({ error: 'internal' }, { status: 500 }) });
+    await port.session();
+    await assert.rejects(port.signOut('global'), (error: unknown) => error instanceof CfAuthError && error.status === 500);
+    assert.deepEqual(calls.at(-1)?.body, { scope: 'all', refresh_token: 'rotated-1' });
+    assert.equal(store.token, null);
+    assert.equal(await port.session(), null);
+  });
+
+  it('keeps the stored token when signing out other devices', async () => {
+    const store = new MemoryStore('stored');
+    const { port, calls } = setup({ platform: 'mobile', refreshTokenStore: store });
+    await port.session();
+    await port.signOut('others');
+    assert.deepEqual(calls.at(-1)?.body, { scope: 'others', refresh_token: 'rotated-1' });
+    assert.equal(store.token, 'rotated-1');
+    assert.equal(await port.getAccessToken(), 'access-1');
+  });
+
+  it('drops the rotated token of a refresh that finishes after signOut', async () => {
+    const store = new MemoryStore('stored');
+    const gate = deferred<Response>();
+    const { port } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/refresh': () => gate.promise });
+    const racing = port.session();
+    await flush();
+    const signingOut = port.signOut();
+    gate.resolve(tokens(9, 'rotated-late'));
+    await signingOut;
+    assert.equal(await racing, null);
+    assert.equal(store.token, null);
+    assert.equal(store.writes.includes('rotated-late'), false);
+    assert.equal(await port.session(), null);
+  });
+});

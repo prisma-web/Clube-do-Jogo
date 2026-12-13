@@ -16,6 +16,7 @@ jobs on D1 `ops`. Nothing calls it yet: the web and the app still sign in and se
 | `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; an old token reused after 10 s revokes the session |
 | `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, or one rotated in the last 10 s |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
+| `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 
 Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authenticated"`, `aud` and `iss`. Sessions
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
@@ -24,6 +25,22 @@ D1 keeps only hashes of refresh tokens and exchange codes.
 A Google sign-in links to an existing account without a `google_sub` only when that row has
 `legacy_link_allowed = 1` and Google vouches for the email: a verified Gmail address, or a Workspace account whose
 `hd` claim is the email's domain. Linking clears the flag. Set it only on the accounts migrated from Supabase.
+
+### Profile and account deletion
+
+With `POSTGREST_URL` and `POSTGREST_SERVICE_ROLE_KEY` set, every Google callback calls `ensure_profile(p_user_id,
+p_display_name, p_avatar_url)` with the service role before it opens a session, so a new member never signs in
+without a `profiles` row. The callback fails closed: an account Postgres marks deleted (`42501 Account deleted`)
+returns `error=account_deleted`, and any other failure (`5xx`, network, another refusal) returns
+`error=profile_unavailable`, both without a session. Without either variable the callback skips the call.
+
+`POST /v1/auth/delete-account` needs both variables (`503` otherwise). It checks the session in D1 and, when a refresh
+cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner who must hand the club over answers
+`400`) is relayed as is and D1 stays untouched. Once Postgres answers `deleted`, `anonymized` or `absent`, one D1
+batch removes the member's identity, sessions, used refresh tokens and exchange codes, disables their web
+subscriptions and app installations, and cancels their pending pushes and reminders. The response clears the
+refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the member closes with `4001 logged_out`.
+Calling it again after a D1 failure is safe: the function answers `anonymized` or `absent` the second time.
 
 ## Push
 
