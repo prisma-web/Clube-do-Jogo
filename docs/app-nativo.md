@@ -81,7 +81,7 @@ reason here, and remove the one it replaces.
 | Concern | Choice | Why | Rejected |
 | --- | --- | --- | --- |
 | Navigation | Expo Router, one native stack (`react-native-screens`) over the tabs; same paths as the web | Inner pages cover the tab bar; the page below stays alive with its scroll; gesture and transition are the system's | One stack per tab |
-| Main tabs | Expo Router JS bottom tabs (`expo-router/js-tabs`), no animation, our bar at the root (`src/shell/MainTabs.tsx`); a tab mounts on first visit and freezes (`react-freeze`) when another tab is on screen, judged by the tab navigator's index (not `useIsFocused`, so the tab under a pushed page never blanks); the bar answers at the press; re-tapping the active tab calls `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top (see "Navigation and caching") | The owner wants an instant switch like Instagram and YouTube (Dec 2026); a pager kept all four tabs rendering on every data change | Pager tabs with warm-up (all four rendered together); swiping between main tabs (the owner disliked it) |
+| Main tabs | Expo Router JS bottom tabs (`expo-router/js-tabs`), no animation, `detachInactiveScreens={false}`, our bar at the root (`src/shell/MainTabs.tsx`); the bar prepares the tab at touch-down and switches at release (`createTabPress` in `packages/domain/src/tab-press.ts`); a tab mounts on first visit (or at the touch-down that prepares it) and freezes (`react-freeze`) when the app is idle after another tab took the screen, judged by the tab navigator's index (not `useIsFocused`, so the tab under a pushed page never blanks); re-tapping the active tab calls `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top (see "Navigation and caching") | The owner wants an instant switch like Instagram and YouTube (Dec 2026); a pager kept all four tabs rendering on every data change | Pager tabs with warm-up (all four rendered together); swiping between main tabs (the owner disliked it) |
 | Back | `BackHandler` + stack; the topmost layer (menu, sheet, page) closes first | Android convention | Predictive back while RN 0.88 only receives it on Android 16+ |
 | Sheets | `@lodev09/react-native-true-sheet` | System sheet: drag, detents and inner scroll in one gesture; footer rides the keyboard | RN `Modal` with a hand-made drag; `@gorhom/bottom-sheet` |
 | Menus, confirms, toasts | Own layer above sheets | Our look, above any sheet, without stealing focus | RN `Modal` (new window: closes the keyboard, swaps system bars) |
@@ -114,7 +114,7 @@ reason here, and remove the one it replaces.
 | Discard guard | `useDiscardGuard(value)` inside a `Sheet`, like the web's; the sheet stops being dismissible while a part is dirty and asks on Back, drag and Cancelar | The web's rule: only what the member typed asks | A `dirty` flag computed by each form |
 | Image resizing | `expo-image-manipulator`: load bounded to the largest step, crop, resize, WebP, quality steps from the shared rule | Native decode and encode, no web page in the app; re-encoding drops EXIF | A hidden WebView canvas (removed) |
 | Social login | `expo-web-browser` `openAuthSessionAsync` (ASWebAuthenticationSession on iOS, Custom Tabs on Android); the returned callback goes to `/auth/callback`, the one PKCE exchange; while a session is open `+native-intent` hands the same deep link to the session instead of the router (`src/areas/auth/auth-session.ts`). Hermes has no WebCrypto, so `src/platform/web-crypto.ts` gives supabase-js `crypto.subtle.digest` and `getRandomValues` from `expo-crypto` before the client exists: PKCE uses S256, not `plain` | System sign-in sheet that returns to the app; one consumer per code | `Linking.openURL` to the external browser |
-| Loading placeholders | Kit `Skeleton`, `DelayedSkeleton`, `QueryState` on Reanimated; timings and the delay/minimum rule (`loaderStep`, 400 ms before showing, 300 ms minimum, one 160 ms fade for late content) in `packages/domain/src/loading.ts`, shared with the web's `useDelayedFlag` | The web's look is a plain opacity pulse, no shimmer; the delay/minimum rule is ours and no skeleton library carries it | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency, no delay rule) |
+| Loading placeholders | Kit `Skeleton`, `Reveal`, `QueryState` on Reanimated; the rule (`revealPhase` in `packages/domain/src/loading.ts`, shared with the web's `QueryState`): skeleton in the first frame, content the moment it exists, no fade; only busy hints inside a control that keeps its content (search spinners) wait (`loaderStep`, web `useBusyHint`) | The web's look is a plain opacity pulse, no shimmer; Instagram and Nubank draw the skeleton at once | `moti/skeleton`, `react-native-reanimated-skeleton` (gradient shimmer, extra dependency); the 400 ms delay, 300 ms minimum and 160 ms fade of v3.7 (read as waiting) |
 | Game covers | One image per cover, one stable tree from first frame to loaded. The shape comes from `?ar=` in the cover URL (`coverAspect`/`coverFit`/`coverTier` in `packages/domain/src/catalog-cover.ts`, written by `fileCatalogCoverUrl` and `scripts/cgdb/release.mjs`), or is measured on load for old URLs (cached per session). A wide cover is shown whole on a glass plate (gradient from the theme's bg-3), with a floor gradient under the art and a sheen plus hairline edges on top. No SVG images, blur or second decode, except one blurred backdrop on the game page poster (`hero`). Below 120px the app draws only the plate. The web's `GameCover` (`apps/web/src/styles/cover.css`) draws the same with one `<img>` and pseudo-elements | Same treatment on every screen, at the cost of one decode | Cropping non-vertical covers like vertical ones; two expo-images + three SVG images + blur per wide cover (froze lists on low-end phones) |
 | Card image | `react-native-view-shot` captures the on-screen card; `expo-sharing` shares the file | The image is what the member sees | Redrawing the web's canvas in the app |
 | URL | Expo's built-in `URL`/`URLSearchParams` (SDK 58 winter runtime) | Already global | `react-native-url-polyfill` |
@@ -132,16 +132,28 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 "Measuring" below); numbers and method in `outputs/app-polimento-2026-12-10/navegacao/`, and for tabs in
 `outputs/app-abas-sem-atraso-2026-12-11/`.
 
-- **Main tabs are mounted on first visit and frozen when away.** `(tabs)/_layout.tsx` renders `MainTabs`
-  (`src/shell/MainTabs.tsx`): Expo Router's JS bottom tabs (`expo-router/js-tabs`) with no animation and our own bar
-  drawn at the root. A tab mounts the first time it is shown and freezes (`react-freeze`) whenever another tab is on
-  screen, judged by the tab navigator's index, not `useIsFocused`, so the tab under a pushed page never blanks. No
-  warm-up: the first tap on an unvisited tab pays its mount cost (its skeleton shows), and every later switch is
-  instant. The bar answers the tap itself: `TabBar` springs its indicator and lights the tapped tab at the press,
-  and `goTab()` (`src/lib/nav.ts`) dispatches a `JUMP_TO` on the tab navigator (after a `POP_TO_TOP` when a page is
-  pushed) in the same handler, without Expo Router's routing queue. On a pushed page the bar keeps the tab the page
-  was opened from lit, as native tab bars do; it never jumps to the pushed page's section. Re-tapping the active tab calls
-  the `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible page scrolls to top.
+- **The bar prepares at touch-down and switches at release.** `(tabs)/_layout.tsx` renders `MainTabs`
+  (`src/shell/MainTabs.tsx`): Expo Router's JS bottom tabs (`expo-router/js-tabs`) with no animation,
+  `detachInactiveScreens={false}` and our own bar drawn at the root. One state machine for both apps,
+  `createTabPress` (`packages/domain/src/tab-press.ts`):
+  - *Prepare* (press-in): the indicator jumps to the tab with no spring and its label lights in the same frame; in
+    the next task the destination tab thaws (`prepareTab`, `src/shell/tab-activity.ts`) and, if it was never visited,
+    mounts hidden (`preloadTab` dispatches `PRELOAD`). The 60–150 ms the finger is down pays for the reveal.
+  - *Commit* (release): `goTab()` (`src/lib/nav.ts`) dispatches `JUMP_TO` (after `POP_TO_TOP` when a page is pushed)
+    without Expo Router's routing queue, also for a tab never visited and for a tab link with a query; the switch is
+    a visibility flip.
+  - *Cancel*: a finger that leaves the tab, or a hold that opens the tab menu (the press is cancelled when the hold
+    pan activates), undoes the preparation 48 ms after `PressOut` (`TAB_PRESS_SETTLE_MS`: release sends `PressOut`
+    before `Press`, so the commit always comes first).
+  Inactive tabs stay attached and `display:none` (no fragment swap, so Android keeps their display lists and the
+  react-native-svg bitmaps of every icon and gradient). A tab freezes (`react-freeze`) in an idle callback (1 s
+  timeout) after it stops being shown or prepared, never inside the tap's own update. Freezing is judged by the tab
+  navigator's index, not `useIsFocused`, so the tab under a pushed page never blanks. Neighbour tabs never mount at
+  idle (each would start its queries). On a pushed page the bar keeps the tab the page was opened from lit, as native
+  tab bars do. Re-tapping the active tab calls the `useTabRetap` handlers (`src/shell/tab-retap.ts`) and the visible
+  page scrolls to top. A screen that must know whether its tab is what the member sees reads `useTabOnScreen(tab)`
+  (`src/shell/tab-activity.ts`): true when the tab is the focused main tab and no page or modal covers the tabs,
+  updated one frame after the switch so the switch itself never re-renders it.
 - **Inner pagers swipe.** A pager inside a tab page (`TabScreen`, `PageTabs`) or a horizontal list keeps the finger,
   also at its first or last page. No inner `TabScreen` pager swipes while a hold menu, popover, alert or sheet is
   open (`useAnyLayerOpen`): the finger belongs to that layer.
@@ -192,7 +204,7 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   `start` for a member deletes every other member's copy. Once stopped, a write already scheduled never reaches
   the disk.
 
-Still open: `VotingTab` re-renders on every focus change of the club tab (`useIsFocused`).
+Still open: `VotingTab` still reads `useIsFocused` (the deck lane moves it to `useTabOnScreen('clube')`).
 
 ### Measuring
 
@@ -210,6 +222,31 @@ after the input event; the scripts and queries are in `outputs/app-polimento-202
 The emulator draws every frame in 33–66 ms at best: compare before and after on the same machine, never against a
 phone. Main tabs out of view are frozen (`MainTabs`); inner pages of a `TabScreen` are not.
 
+**Press-in to first frame.** A tab press starts the clock at press-in (`markPress`), not at the release: the
+`[navperf]` line then carries `held` (press-in to the commit, i.e. how long the finger was down), `commit` (release
+to the destination's layout effect: the switch or push committed in JS), `layout` (release to the pushed page's
+`onLayout`, sent by the UI thread after it mounted the page), `frame` (release to the second `requestAnimationFrame`
+after the commit: the first frame that can show the destination) and `pressToFrame` (press-in to that frame, the
+number to compare with Instagram). The same span is an async trace section `nav:press-to-frame` (`Systrace`), which
+lands in Perfetto when the app is traced. On the A54 (release build with `EXPO_PUBLIC_NAV_PERF=1`, wireless
+debugging on):
+
+```sh
+adb pair <ip:port>; adb connect <ip:port>
+adb logcat -c; adb logcat -s ReactNativeJS | grep navperf          # 10 taps per tab, first visit and revisit
+adb shell dumpsys gfxinfo <app-id> reset         # then the taps, then:
+adb shell dumpsys gfxinfo <app-id> framestats
+adb shell perfetto -o /data/misc/perfetto-traces/tabs.pftrace -t 20s -a <app-id> \
+  sched freq idle gfx view input am wm dalvik binder_driver react
+adb pull /data/misc/perfetto-traces/tabs.pftrace
+```
+
+In the trace, read the input event (`deliverInputEvent` DOWN and UP), `nav:press-to-frame`, the UI thread's
+`Choreographer#doFrame` of the switch frame (it should hold no `ScreenContainer` fragment work and no long
+`Record View#draw()` slices) and the first present in SurfaceFlinger. Pass mark: a revisit shows the destination
+within two display frames of the release. `<app-id>` is the release `EXPO_APPLICATION_ID` (`apps/mobile/app.config.ts`, default `com.clubedojogo.mobile.next`). A 240 fps video of the
+finger and the screen next to Instagram on the same phone is the reference for what the member feels.
+
 ## Page entry
 
 ### Respond at the tap
@@ -220,25 +257,29 @@ or an action. Banking apps and Instagram are the reference.
 - **The tap commits.** The destination appears at once: its header and chrome, and the page in its final layout.
   Nothing waits for data before it changes: no `await` before `go()` / `router.push`, no fetch before a sheet opens,
   no request before a tab switches. The previous page never stays on screen while the next one loads.
-- **Frame first, body right after (app).** The first commit of a pushed page is only its frame: the top bar, the
-  segmented control, the back and share buttons and, on the game and profile pages, the top block drawn from what
-  the tapped card already knew. The native stack starts the slide right after that commit; the body (everything
-  inside `Screen`, `MediaScreen`, `ListScreen`/`ScreenList`, `TabScreen` and the conversation) mounts at
-  `transitionStart` (`PageBody` in `src/shell/PageFrame.tsx`, `BodyGate` in `src/ui/page-entry.tsx`, 150 ms
-  fallback). A page built from those primitives gets this for free; a page with its own layout wraps its body in
-  `BodyGate`.
+- **Frame and body in the first commit, tail after the slide (app).** A pushed page's first commit holds its frame
+  (top bar, segmented control, back and share, the top block drawn from what the tapped card knew) and its body:
+  cached content, or the body's skeleton. The native slide is a UI-thread animation and every Fabric mount during it
+  drops slide frames, so nothing mounts in the middle of it: what is below the fold goes in `AfterEntry` and mounts
+  after `transitionEnd`. Mounting the body before the first frame delays the slide's start by the body's render,
+  which `AfterEntry` keeps small; mounting it at `transitionStart` (v3.7) made cached content pop in mid-slide.
+  `EXPO_PUBLIC_NAV_PERF=1` still rotates the `now`/`start`/`end` body modes so the A54 can confirm the choice.
+- **The theme backdrop is drawn before the slide.** `ThemeBackdrop` gives its full-screen ambient `Paint` the window
+  size (`size`), so its SVG rasterizes in the page's first frame instead of after an `onLayout` round trip in the
+  middle of the slide.
 - **The tapped item is the preview.** A card or row that opens a game or a profile goes through `useGameLink()` /
   `usePersonLink()` (`src/components/links.ts`): touch-down records the item (`writeGamePreview`,
   `writePersonPreview` in `packages/client/src/preview.ts`) and prefetches its query, the normal press navigates.
-  Navigating on touch-down is never allowed (it breaks scrolling and swipes). The destination draws its top block
+  Navigating on touch-down is never allowed in content that scrolls or swipes; the fixed bottom tab bar is the one
+  exception and still commits at release (above). The destination draws its top block
   from the preview in the same geometry as the final page, so nothing moves when the full data arrives.
-- **Missing data:** the content area is reserved and stays blank for the first 400 ms, then shows a skeleton shaped
-  like the final content (same header, tabs and card sizes, so nothing moves when it arrives), which then stays at
-  least 300 ms (`loaderStep` in `packages/domain/src/loading.ts`). Content that arrives after the page was shown
-  appears in one 160 ms fade (`SKELETON_FADE_MS`), whether or not the skeleton had appeared; content ready when the
-  body mounts appears without a fade. One primitive does it everywhere: `Reveal`, `useReveal` (with `hold()` and
-  `Arrival`) or `QueryState` in `src/ui/feedback.tsx`; lint forbids `SkeletonHold` and `useDelayedFlag` in
-  `areas/**` and `components/**`. The skeleton is the page's own, never a second copy written for the loading state.
+- **Missing data:** the skeleton is in the first frame, shaped like the final content (same header, tabs and card
+  sizes, so nothing moves when it arrives); there is no delay before it, no minimum time on screen and no fade when
+  the content replaces it (`revealPhase` in `packages/domain/src/loading.ts`: data → content, failure → error,
+  otherwise skeleton). One primitive does it everywhere: `Reveal`, `useReveal` (with `hold()`) or `QueryState` in
+  `src/ui/feedback.tsx`; lint forbids `SkeletonHold` in `areas/**` and `components/**`. Only a busy hint inside a
+  control that keeps its old content (a search spinner) waits (`loaderStep`, `BUSY_HINT_DELAY_MS`). The skeleton is
+  the page's own, never a second copy written for the loading state.
   Blocks may load in parts, as long as a later block never pushes an earlier visible one: reserve its space or put
   it below everything already shown.
 - **Cached data paints final** as soon as the body mounts, with no skeleton (one query cache rule above).
@@ -267,8 +308,13 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   `router.push` to a route nobody prefetched still waits for the server's first bytes, so prefetch its target when
   the control that leads there appears. `unstable_instant` and Cache Components are not used: they are not stable
   in Next 16.2 and would change caching for every route and API handler.
-- **A remount keeps a visible skeleton visible:** `useDelayedFlag` starts shown when a skeleton is already on screen
-  at the same path, so the fallback-to-page swap never blinks it off and on.
+- **Skeletons follow the app's rule:** `RouteSkeleton` and `DelayedSkeleton` (`components/ui/skeleton.tsx`) paint in
+  the first frame, and `.ui-skeleton` pulses from its first frame; the content replaces them with no fade.
+- **The phone tab bar prepares at touch-down too** (`useTabPress`, `components/use-tab-press.ts`, on the same
+  `createTabPress`): the indicator jumps (`SlidingIndicator instant`) and the label lights at `pointerdown`, the route
+  is prefetched, the click navigates; a hold that opens the menu or a finger that leaves cancels after 250 ms.
+- **Hero images are fetched first:** the club cycle hero, its poster and the profile backdrop load eagerly with
+  `fetchPriority="high"`. The game page hero still waits for the client fetch until the page is server-rendered.
 - `tests/web/instant-navigation.test.ts` holds the server's answer for a club page, a server page and a game page and
   checks that the URL and the destination appear before it, and that a revisit paints with no skeleton. It runs on a
   production build (`tests/web/instant-navigation.config.ts`): `next dev` never prefetches.
@@ -279,7 +325,7 @@ layout). Expo Router's `router.push` goes through a routing queue that processes
 later (60–90 ms on the emulator); anything the direct path cannot map (nested state, `replace`, a query on a main
 tab) still goes through `router`. The slide waits only for the new page's first render, which is only its frame
 (above), and `plugins/withQuickSlide.js` gives the slide a decelerating 250 ms curve instead of react-native-screens'
-ease-in-out (which moved 15% in its first 50 ms), so the page visibly moves from its first frames. A notification tap navigates at once too: the destination page shows
+ease-in-out (which moved 15% in its first 50 ms), so the page visibly moves from its first frames. `goBack()` dispatches `GO_BACK` on the navigation container the same way, so Back does not wait for the queue either. A notification tap navigates at once too: the destination page shows
 "not found" itself, so the bridge no longer checks that the game or profile exists before `go()`. A main tab mounts on its first visit and draws its skeleton
 then; later switches are instant (`MainTabs`, "Navigation and caching").
 
@@ -313,7 +359,7 @@ Rules:
 - **The first frame is what the slide shows:** hero, title, main actions, and short text right under them.
   Sections below the fold and heavy art go in `AfterEntry` (`src/ui/page-entry.tsx`). It mounts them when the
   native transition ends (`transitionEnd` with `closing: false`, from react-native-screens' `onAppear`; 0.9 s
-  fallback) and fades them in. Several `AfterEntry` blocks on one page mount one per frame, in tree order (the
+  fallback), with no fade. Several `AfterEntry` blocks on one page mount one per frame, in tree order (the
   page's `PageStages` queue), so a long page splits its tail into chunks and no single frame builds all of it.
   `usePageEntered()` gives the same signal to logic. Main tabs, sheets and anything
   outside a stack page are always entered. `InteractionManager` no longer exists in React Native 0.88: use the
