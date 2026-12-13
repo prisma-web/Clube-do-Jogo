@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, describe, test } from 'node:test';
 import pg from 'pg';
@@ -249,6 +250,124 @@ describe('cgdb-to-neon', () => {
     }
   });
 
+  test('catalog_web logs in with the site settings and reads and writes only what the site needs', async () => {
+    const tables = (await target.query(
+      "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'cgdb' AND c.relkind = 'r' ORDER BY 1")).rows
+      .map((row) => row.relname as string);
+    const granted: string[] = [];
+    for (const table of tables)
+      for (const privilege of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'])
+        if ((await target.query('SELECT has_table_privilege($1, $2, $3) AS ok', ['catalog_web', `cgdb.${table}`, privilege])).rows[0].ok)
+          granted.push(`${table}:${privilege}`);
+    assert.deepEqual(granted.sort(), [
+      'catalog_demand:INSERT', 'catalog_demand:SELECT', 'catalog_index:SELECT', 'catalog_jobs:SELECT', 'external_game_ids:SELECT',
+      'published_games:SELECT',
+    ]);
+    const { rows: columns } = await target.query(
+      `SELECT c.relname || '.' || a.attname || ':' || p AS key
+       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace,
+            unnest(ARRAY['INSERT', 'UPDATE', 'REFERENCES']) p
+       WHERE n.nspname = 'cgdb' AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
+         AND has_column_privilege('catalog_web', c.oid, a.attnum, p) ORDER BY 1`);
+    assert.deepEqual(columns.map((row) => row.key).filter((key) => !key.startsWith('catalog_demand.')),
+      ['catalog_index.demand:UPDATE', 'catalog_jobs.game_id:INSERT']);
+    const { rows: [schemas] } = await target.query(
+      `SELECT has_schema_privilege('catalog_web', 'cgdb', 'CREATE') AS cgdb, has_schema_privilege('catalog_web', 'public', 'CREATE') AS public,
+              pg_has_role('catalog_web', 'catalog_publisher', 'USAGE') AS publisher, pg_has_role('catalog_web', 'catalog_publisher', 'SET') AS publisher_set`);
+    assert.deepEqual(schemas, { cgdb: false, public: false, publisher: false, publisher_set: false });
+
+    await admin.query('ALTER ROLE catalog_web LOGIN');
+    const web = new pg.Client({ connectionString: urlFor(TARGET_DB, 'catalog_web') });
+    try {
+      await web.connect();
+      const { rows: [settings] } = await web.query(
+        "SELECT current_user AS who, current_setting('search_path') AS path, current_setting('statement_timeout') AS timeout");
+      assert.deepEqual(settings, { who: 'catalog_web', path: 'cgdb, extensions', timeout: '5s' });
+      await web.query('BEGIN');
+      const attempt = async (sql: string, values: unknown[] = []) => {
+        await web.query('SAVEPOINT attempt');
+        try {
+          await web.query(sql, values);
+          await web.query('RELEASE SAVEPOINT attempt');
+          return 'ok';
+        } catch (error) {
+          await web.query('ROLLBACK TO SAVEPOINT attempt');
+          return (error as { code?: string }).code;
+        }
+      };
+      const fresh = '00000000-0000-4000-9799-000000000001';
+      for (const [sql, values] of [
+        ['SELECT payload FROM published_games WHERE id=$1', [ZELDA]],
+        ['SELECT id,EXISTS(SELECT 1 FROM published_games p WHERE p.id=i.id) AS published FROM catalog_index i WHERE id=$1', [fresh]],
+        ['SELECT provider, external_id FROM external_game_ids WHERE game_id=$1', [ZELDA]],
+        ['INSERT INTO catalog_jobs(game_id) VALUES($1) ON CONFLICT(game_id) DO NOTHING', [fresh]],
+        ['INSERT INTO catalog_demand(game_id,requester) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1', [fresh, MEMBER]],
+        ['UPDATE catalog_index SET demand=LEAST(demand+1,1000000) WHERE id=$1', [fresh]],
+        [catalogSearchSql('zelda', {}).text, catalogSearchSql('zelda', {}).values],
+      ] as Array<[string, unknown[]]>)
+        assert.equal(await attempt(sql, values), 'ok', sql);
+      for (const sql of [
+        "INSERT INTO published_games(id, payload) VALUES ('00000000-0000-4000-9799-000000000002', '{}')",
+        "UPDATE published_games SET payload = '{}'",
+        'DELETE FROM published_games',
+        "UPDATE catalog_index SET title = 'Hijacked'",
+        'UPDATE catalog_index SET priority = 0',
+        "INSERT INTO catalog_index(id, title) VALUES ('00000000-0000-4000-9799-999999999999', 'Injected')",
+        'DELETE FROM catalog_index',
+        'TRUNCATE catalog_index',
+        'DELETE FROM catalog_jobs',
+        "UPDATE catalog_jobs SET state = 'published'",
+        "INSERT INTO catalog_jobs(game_id, state) VALUES ('00000000-0000-4000-9799-000000000003', 'published')",
+        'DELETE FROM catalog_demand',
+        "UPDATE external_game_ids SET source_url = 'https://evil.test'",
+        "INSERT INTO external_game_ids(game_id, provider, external_id) VALUES ('00000000-0000-4000-9799-000000000001', 'steam', '9')",
+        "INSERT INTO catalog_versions(game_id, revision, payload, evidence) VALUES ('00000000-0000-4000-9799-000000000001', 9, '{}', '[]')",
+        "INSERT INTO catalog_events(kind, actor, payload) VALUES ('published', 'web', '{}')",
+        'SELECT * FROM catalog_events',
+        'SELECT * FROM catalog_editorial_records',
+        'SELECT * FROM production_game_links',
+        'SELECT * FROM catalog_candidates',
+        'SELECT * FROM catalog_versions',
+        'SELECT * FROM media_manifests',
+        'SELECT * FROM catalog_suggestions',
+        'CREATE TABLE cgdb.planted (x int)',
+        'CREATE TABLE public.planted (x int)',
+        'SET ROLE catalog_publisher',
+      ])
+        assert.equal(await attempt(sql), '42501', sql);
+    } finally {
+      await web.end().catch(() => undefined);
+      await admin.query('ALTER ROLE catalog_web NOLOGIN');
+    }
+  });
+
+  test('the schema file resets catalog_web and refuses one that could bypass its grants', async () => {
+    const schema = readFileSync(new URL('../../infra/catalog-db/neon/001_cgdb_schema.sql', import.meta.url), 'utf8');
+    const apply = async (setup: string) => {
+      await target.query('BEGIN');
+      try {
+        await target.query(setup);
+        await target.query(schema);
+        return (await target.query(
+          "SELECT rolcreatedb, rolcreaterole, rolinherit, rolconnlimit FROM pg_roles WHERE rolname = 'catalog_web'")).rows[0];
+      } finally {
+        await target.query('ROLLBACK');
+      }
+    };
+    assert.deepEqual(await apply('ALTER ROLE catalog_web LOGIN CREATEDB CREATEROLE NOINHERIT CONNECTION LIMIT 500'),
+      { rolcreatedb: false, rolcreaterole: false, rolinherit: true, rolconnlimit: 40 });
+    for (const [setup, refusal] of [
+      ['ALTER ROLE catalog_web SUPERUSER', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['ALTER ROLE catalog_web BYPASSRLS', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['ALTER ROLE catalog_web REPLICATION', /NOSUPERUSER NOREPLICATION NOBYPASSRLS/],
+      ['GRANT pg_read_all_data, catalog_publisher TO catalog_web', /catalog_app only, it also belongs to: catalog_publisher, pg_read_all_data/],
+    ] as Array<[string, RegExp]>)
+      await assert.rejects(apply(setup), refusal, setup);
+    const { rows: [web] } = await target.query(
+      "SELECT rolsuper, rolbypassrls, rolreplication, rolcanlogin FROM pg_roles WHERE rolname = 'catalog_web'");
+    assert.deepEqual(web, { rolsuper: false, rolbypassrls: false, rolreplication: false, rolcanlogin: false });
+  });
+
   test('refuses to write into a target that already holds rows', async () => {
     const before = await contents(target);
     const run = migrate(['--execute']);
@@ -265,6 +384,22 @@ describe('cgdb-to-neon', () => {
       assert.match(run.stderr, /public\.member_picks\.member_picks_game_id_fkey -> cgdb\.catalog_index/);
     } finally {
       await target.query('DROP TABLE public.member_picks');
+    }
+  });
+
+  test('refuses to truncate when a table outside cgdb inherits a catalog table, and keeps its rows', async () => {
+    await target.query('CREATE TABLE public.legacy_titles (note text) INHERITS (cgdb.catalog_index)');
+    await target.query("INSERT INTO public.legacy_titles(id, title, note) VALUES ($1, 'Kept Outside', 'not catalog')", [id(6, 1)]);
+    const before = await contents(target);
+    try {
+      const run = migrate(['--execute', '--truncate-target']);
+      assert.equal(run.status, 2, run.stderr);
+      assert.match(run.stderr, /public\.legacy_titles inherits cgdb\.catalog_index/);
+      assert.deepEqual((await target.query('SELECT id, title, note FROM ONLY public.legacy_titles')).rows,
+        [{ id: id(6, 1), title: 'Kept Outside', note: 'not catalog' }]);
+      assert.deepEqual(await contents(target), before);
+    } finally {
+      await target.query('DROP TABLE public.legacy_titles');
     }
   });
 

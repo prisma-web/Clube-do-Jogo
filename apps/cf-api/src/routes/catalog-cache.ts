@@ -7,7 +7,7 @@ import { isPublicHttpsUrl } from "../public-url";
 export type CatalogCacheDeps = { fetch: Fetcher };
 
 type Verdict = "HIT" | "MISS" | "BYPASS";
-type Target = { path: string; upstream: string; query: URLSearchParams; ttl: number };
+type Target = { key: string; upstream: string; ttl: number };
 
 const LIST_TTL_SECONDS = 300;
 const GAME_TTL_SECONDS = 900;
@@ -33,6 +33,19 @@ function positiveInteger(value: string | null): string | undefined {
   return Number.isInteger(parsed) && parsed > 0 ? String(parsed) : undefined;
 }
 
+function withQuery(base: string, query: URLSearchParams): string {
+  const search = query.toString();
+  return search ? `${base}?${search}` : base;
+}
+
+function listTarget(path: string, upstream: string, query: URLSearchParams): Target {
+  return {
+    key: withQuery(path, query),
+    upstream: withQuery(upstream, sorted([...query, ["anonymous", "1"]])),
+    ttl: LIST_TTL_SECONDS,
+  };
+}
+
 function discoverTarget(params: URLSearchParams): Target {
   const source = params.get("source") ?? "popular";
   if (!CATALOG_SOURCES.has(source)) throw new BadRequest("unsupported_source");
@@ -41,11 +54,10 @@ function discoverTarget(params: URLSearchParams): Target {
   const offset = Math.max(0, Number(params.get("offset")) || 0);
   const limit = Math.max(1, Math.min(40, Number(params.get("limit")) || 24));
   if (!Number.isInteger(offset) || !Number.isInteger(limit)) throw new BadRequest("invalid_page");
-  return {
-    path: "/v1/catalog/discover",
-    upstream: "/api/discover",
-    ttl: LIST_TTL_SECONDS,
-    query: sorted([
+  return listTarget(
+    "/v1/catalog/discover",
+    "/api/discover",
+    sorted([
       ["source", source],
       ["q", q || undefined],
       ["genre", positiveInteger(params.get("genre"))],
@@ -54,19 +66,19 @@ function discoverTarget(params: URLSearchParams): Target {
       ["offset", offset ? String(offset) : undefined],
       ["limit", limit === 24 ? undefined : String(limit)],
     ]),
-  };
+  );
 }
 
 function searchTarget(params: URLSearchParams): Target {
   const q = (params.get("q") ?? "").trim().replace(/\s+/g, " ");
   if (q.length < 2 || q.length > MAX_QUERY_LENGTH) throw new BadRequest("invalid_query");
-  return { path: "/v1/catalog/search", upstream: "/api/search", ttl: LIST_TTL_SECONDS, query: sorted([["q", q]]) };
+  return listTarget("/v1/catalog/search", "/api/search", sorted([["q", q]]));
 }
 
 function gameTarget(id: string): Target {
   if (!UUID.test(id)) throw new BadRequest("invalid_game");
   const canonical = id.toLowerCase();
-  return { path: `/v1/catalog/games/${canonical}`, upstream: `/api/games/${canonical}`, ttl: GAME_TTL_SECONDS, query: new URLSearchParams() };
+  return { key: `/v1/catalog/games/${canonical}`, upstream: `/api/catalog/games/${canonical}`, ttl: GAME_TTL_SECONDS };
 }
 
 function catalogOrigin(value: string | undefined): string | null {
@@ -74,11 +86,6 @@ function catalogOrigin(value: string | undefined): string | null {
   const url = new URL(value);
   if (url.pathname !== "/" || url.search || url.hash) return null;
   return url.origin;
-}
-
-function withQuery(base: string, query: URLSearchParams): string {
-  const search = query.toString();
-  return search ? `${base}?${search}` : base;
 }
 
 function labelled(response: Response, verdict: Verdict): Response {
@@ -126,13 +133,13 @@ async function serve(c: Context<AppEnv>, deps: CatalogCacheDeps, target: () => T
     throw error;
   }
   const cache = caches.default;
-  const key = new Request(withQuery(new URL(resolved.path, c.req.url).toString(), resolved.query), { method: "GET" });
+  const key = new Request(new URL(resolved.key, c.req.url).toString(), { method: "GET" });
   const hit = await cache.match(key);
   if (hit) return labelled(hit, "HIT");
 
   let upstream: Response;
   try {
-    upstream = await deps.fetch(withQuery(`${origin}${resolved.upstream}`, resolved.query), {
+    upstream = await deps.fetch(`${origin}${resolved.upstream}`, {
       method: "GET",
       headers: { accept: "application/json" },
       redirect: "manual",

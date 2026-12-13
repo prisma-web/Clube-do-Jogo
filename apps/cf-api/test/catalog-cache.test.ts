@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { build } from "esbuild";
-import { Log, LogLevel, Miniflare } from "miniflare";
 import type { Env } from "../src/env";
+import { API, startCatalogWorker } from "./catalog-worker";
 import { createHarness } from "./harness";
 
-const API = "https://api.test";
 const CATALOG_ORIGIN = "https://catalog.test";
 const ANON_LIMIT = 5;
 const GAME = "0f6a3c1e-8b2d-4c5e-9a7f-1b2c3d4e5f60";
@@ -16,66 +14,17 @@ type Reply = (call: Upstream) => Response;
 const publicJson = (body: unknown, headers: Record<string, string> = {}) =>
   Response.json(body, { headers: { "cache-control": "public, s-maxage=120, stale-while-revalidate=600", ...headers } });
 
-const bundle = await build({
-  entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
-  bundle: true,
-  format: "esm",
-  platform: "neutral",
-  target: "es2023",
-  write: false,
-  external: ["cloudflare:workers"],
-  conditions: ["workerd", "worker", "browser"],
-  mainFields: ["module", "main"],
-  logLevel: "silent",
-});
-
 function startWorker() {
   const calls: Upstream[] = [];
   const state: { reply: Reply } = { reply: () => publicJson({ items: [] }) };
-  const text = (value: string) => ({ type: "text" as const, value });
-  const durableObject = (exportName: string) => ({ type: "durable-object" as const, worker: "api", exportName });
-  const mf = new Miniflare({
-    ...(process.env.MF_DEBUG ? { log: new Log(LogLevel.DEBUG) } : {}),
-    workers: [
-      {
-        config: {
-          name: "api",
-          compatibilityDate: "2026-12-01",
-          manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: bundle.outputFiles[0].text } } },
-          env: {
-            JWT_ISSUER: text(API),
-            JWT_AUDIENCE: text("authenticated"),
-            WEB_ORIGIN: text("https://web.test"),
-            MOBILE_SCHEMES: text("clubedojogo"),
-            GOOGLE_CLIENT_ID: text("google-client-id"),
-            GOOGLE_CLIENT_SECRET: text("google-secret"),
-            JWT_SIGNING_KEY: text("{}"),
-            CATALOG_ORIGIN: text(CATALOG_ORIGIN),
-            OPS_DB: { type: "d1", id: "ops" },
-            READ_LIMITER: { type: "rate-limit", namespace: "1001", simple: { limit: 10_000, period: 60 } },
-            ANON_LIMITER: { type: "rate-limit", namespace: "1002", simple: { limit: ANON_LIMIT, period: 60 } },
-            RATE_LIMIT_DO: durableObject("RateLimitDO"),
-            USER_DO: durableObject("UserDO"),
-            CLUB_DO: durableObject("ClubDO"),
-            GOTY_DO: durableObject("GotyDO"),
-          },
-          exports: Object.fromEntries(
-            ["RateLimitDO", "UserDO", "ClubDO", "GotyDO"].map((name) => [name, { type: "durable-object" as const, storage: "sqlite" as const }]),
-          ),
-        },
-        dev: {
-          outboundService: {
-            type: "fetcher",
-            handler: async (request) => {
-              const call = { url: new URL(request.url), headers: new Headers(request.headers) };
-              calls.push(call);
-              return state.reply(call) as never;
-            },
-          },
-        },
-      },
-    ],
-  });
+  const mf = startCatalogWorker(
+    (request) => {
+      const call = { url: new URL(request.url), headers: new Headers(request.headers) };
+      calls.push(call);
+      return state.reply(call);
+    },
+    { catalogOrigin: CATALOG_ORIGIN, anonLimit: ANON_LIMIT },
+  );
   return { mf, calls, state };
 }
 
@@ -115,18 +64,18 @@ describe("catalog edge cache", () => {
     assert.equal(second.body, first.body);
     assert.deepEqual(JSON.parse(second.body), { items: [{ game: { id: GAME, title: "Hades" } }], hasMore: false });
     assert.equal(worker.calls.length, 1);
-    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/discover?source=rated`);
+    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/discover?anonymous=1&source=rated`);
   });
 
   it("keys the cache on the allowlisted parameters only, sorted, and forwards nothing else", async () => {
     const first = await get("/v1/catalog/discover?year=2020&q=%20zelda%20&limit=24&offset=0&club_id=x&month=2026-12&anonymous=1&utm_source=ad&genre=0&platform=abc");
     assert.equal(first.cache, "MISS");
-    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/discover?q=zelda&source=popular&year=2020`);
+    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/discover?anonymous=1&q=zelda&source=popular&year=2020`);
     const reordered = await get("/v1/catalog/discover?source=popular&q=zelda&year=2020&_=123");
     assert.equal(reordered.cache, "HIT");
     const paged = await get("/v1/catalog/discover?q=zelda&year=2020&offset=24&limit=12&genre=12&platform=6");
     assert.equal(paged.cache, "MISS");
-    assert.equal(worker.calls[1].url.toString(), `${CATALOG_ORIGIN}/api/discover?genre=12&limit=12&offset=24&platform=6&q=zelda&source=popular&year=2020`);
+    assert.equal(worker.calls[1].url.toString(), `${CATALOG_ORIGIN}/api/discover?anonymous=1&genre=12&limit=12&offset=24&platform=6&q=zelda&source=popular&year=2020`);
     assert.equal(worker.calls.length, 2);
   });
 
@@ -135,7 +84,7 @@ describe("catalog edge cache", () => {
     assert.equal((await get("/v1/catalog/search?q=%20%20hades%20%20%20ii%20&lang=pt")).cache, "MISS");
     assert.equal((await get("/v1/catalog/search?q=hades+ii")).cache, "HIT");
     assert.equal(worker.calls.length, 1);
-    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/search?q=hades+ii`);
+    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/search?anonymous=1&q=hades+ii`);
   });
 
   it("caches a single game for 15 minutes under its lowercase id", async () => {
@@ -143,7 +92,7 @@ describe("catalog edge cache", () => {
     const first = await get(`/v1/catalog/games/${GAME.toUpperCase()}?fresh=1`);
     assert.equal(first.cache, "MISS");
     assert.equal(first.response.headers.get("cache-control"), "public, s-maxage=900, stale-while-revalidate=1800");
-    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/games/${GAME}`);
+    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/catalog/games/${GAME}`);
     assert.equal((await get(`/v1/catalog/games/${GAME}`)).cache, "HIT");
     assert.equal(worker.calls.length, 1);
   });

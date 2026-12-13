@@ -278,6 +278,25 @@ DO $$ BEGIN CREATE ROLE catalog_reader NOLOGIN; EXCEPTION WHEN duplicate_object 
 DO $$ BEGIN CREATE ROLE catalog_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE catalog_publisher NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE ROLE catalog_web NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT CONNECTION LIMIT 40; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$
+DECLARE
+  web pg_roles%ROWTYPE;
+  memberships text;
+BEGIN
+  SELECT * INTO STRICT web FROM pg_roles WHERE rolname = 'catalog_web';
+  IF web.rolsuper OR web.rolreplication OR web.rolbypassrls THEN
+    RAISE EXCEPTION 'catalog_web must be NOSUPERUSER NOREPLICATION NOBYPASSRLS: create it with the SQL in infra/catalog-db/neon/README.md, never in the Neon console';
+  END IF;
+  SELECT string_agg(r.rolname, ', ' ORDER BY r.rolname) INTO memberships
+  FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid
+  WHERE m.member = web.oid AND r.rolname <> 'catalog_app';
+  IF memberships IS NOT NULL THEN
+    RAISE EXCEPTION 'catalog_web may belong to catalog_app only, it also belongs to: % (REVOKE them first)', memberships;
+  END IF;
+  IF web.rolcreatedb OR web.rolcreaterole OR NOT web.rolinherit OR web.rolconnlimit <> 40 THEN
+    ALTER ROLE catalog_web NOCREATEDB NOCREATEROLE INHERIT CONNECTION LIMIT 40;
+  END IF;
+END $$;
 GRANT catalog_reader TO catalog_app;
 GRANT catalog_app TO catalog_web;
 GRANT catalog_publisher TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;

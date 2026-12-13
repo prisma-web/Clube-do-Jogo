@@ -259,6 +259,7 @@ export interface ApiContracts {
   exploreHome: RouteTypes<never, never, ExploreHome, 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   game: RouteTypes<never, never, Game, 400 | 404>;
+  catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
   mediaAvatar: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, MediaPictureResponse, 400 | 401 | 404 | 413 | 502>;
@@ -333,6 +334,7 @@ export const apiRoutes = {
   exploreHome: { method: 'GET', path: '/api/explore' },
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   game: { method: 'GET', path: (gameId: string) => `/api/games/${encodeURIComponent(gameId)}` },
+  catalogGame: { method: 'GET', path: (gameId: string) => `/api/catalog/games/${encodeURIComponent(gameId)}` },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
   mediaAvatar: { method: 'POST', path: '/api/media/avatar' },

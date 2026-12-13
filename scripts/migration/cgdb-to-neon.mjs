@@ -302,7 +302,19 @@ async function restartSequences(source, target) {
 }
 
 async function externalReferences(target, tables) {
-  return (await foreignKeys(target)).filter(({ child, parent }) => tables.includes(parent) && !tables.includes(child));
+  const keys = (await foreignKeys(target))
+    .filter(({ child, parent }) => tables.includes(parent) && !tables.includes(child))
+    .map((fk) => `${fk.child}.${fk.name} -> ${fk.parent}`);
+  const { rows: heirs } = await target.query(
+    `SELECT cn.nspname || '.' || c.relname AS child, pn.nspname || '.' || p.relname AS parent
+     FROM pg_inherits i
+     JOIN pg_class c ON c.oid = i.inhrelid JOIN pg_namespace cn ON cn.oid = c.relnamespace
+     JOIN pg_class p ON p.oid = i.inhparent JOIN pg_namespace pn ON pn.oid = p.relnamespace
+     WHERE pn.nspname = $1 ORDER BY 1`, [SCHEMA]);
+  const inherited = heirs
+    .filter(({ child, parent }) => tables.includes(parent) && !tables.includes(child))
+    .map(({ child, parent }) => `${child} inherits ${parent}`);
+  return [...keys, ...inherited];
 }
 
 async function run(opts) {
@@ -330,9 +342,9 @@ async function run(opts) {
       if (!opts.truncate) throw new Refusal(`Target tables already hold rows (pass --truncate-target to replace them): ${report.nonEmptyTarget.join(', ')}`);
       const external = await externalReferences(target, tables);
       if (external.length) {
-        throw new Refusal(`Tables outside cgdb reference the catalog, refusing to truncate: ${external.map((fk) => `${fk.child}.${fk.name} -> ${fk.parent}`).join(', ')}`);
+        throw new Refusal(`Tables outside cgdb reference or inherit the catalog, refusing to truncate: ${external.join(', ')}`);
       }
-      await target.query(`TRUNCATE ONLY ${tables.map(qualified).join(', ')}`);
+      await target.query(`TRUNCATE ${tables.map((table) => `ONLY ${qualified(table)}`).join(', ')}`);
       report.truncated = report.nonEmptyTarget;
     }
     report.copied = {};

@@ -7,7 +7,7 @@ schema, its roles and `search_path` are the ones in Supabase.
 
 | File | What it holds |
 | --- | --- |
-| `001_cgdb_schema.sql` | `supabase/migrations/20261203010000_cgdb_schema.sql` without the Supabase roles (`anon`, `authenticated`, `service_role`), with `pg_trgm` in schema `extensions` and `catalog_publisher` granted to the connecting owner instead of `postgres` |
+| `001_cgdb_schema.sql` | `supabase/migrations/20261203010000_cgdb_schema.sql` without the Supabase roles (`anon`, `authenticated`, `service_role`), with `pg_trgm` in schema `extensions`, `catalog_publisher` granted to the connecting owner instead of `postgres`, and a guard on `catalog_web` (below) |
 | `002_search_and_sort_indexes.sql` | `published_games_release` (`20261203200000_release_dates.sql`) and the search and sort indexes of `20261213121000_cgdb_search_indexes.sql` |
 
 Both files are idempotent and carry no transaction control; `scripts/migration/cgdb-to-neon.mjs --apply-schema` runs
@@ -40,8 +40,9 @@ Before it writes anything the script refuses (exit `2`):
   with `row_security = off`, so a policy can never hide rows silently;
 - any difference between source and target in a `cgdb` column (type, nullability, default, generated, identity), a
   constraint, an index or a `catalog_*` grant the source has, and any missing search index;
-- a target with rows, unless `--truncate-target` is passed. Truncation is one `TRUNCATE ONLY` of the catalog tables
-  without `CASCADE`, refused while a table outside `cgdb` holds a foreign key to them.
+- a target with rows, unless `--truncate-target` is passed. Truncation is one `TRUNCATE ONLY a, ONLY b, …` of the
+  catalog tables without `CASCADE`, refused while a table outside `cgdb` holds a foreign key to them or inherits
+  from them.
 
 Rows are copied in foreign key order, 1,000 at a time, each column as its Postgres text form, so array bounds
 (`[0:1]={…}` aliases), `numeric` and `jsonb` arrive unchanged. Owned sequences restart with `ALTER SEQUENCE … RESTART
@@ -51,9 +52,25 @@ copy back, truncation included, and exits `1`.
 
 ## Production
 
-1. Create the Neon project `clube-cgdb` (`aws-sa-east-1`, Postgres 17, scale to zero after 5 minutes) and, in the
-   console, the login role `catalog_web`. `--apply-schema` grants it `catalog_app` and sets its `search_path`
+1. Create the Neon project `clube-cgdb` (`aws-sa-east-1`, Postgres 17, scale to zero after 5 minutes). Create the
+   login role `catalog_web` with SQL on the owner connection, never in the Neon console or API: Neon makes every role
+   created there a member of `neon_superuser`, which reads and writes every table regardless of the grants below.
+
+   ```sql
+   CREATE ROLE catalog_web LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT
+     CONNECTION LIMIT 40 PASSWORD '<at least 60 bits of entropy>';
+   ```
+
+   If `--apply-schema` ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
+   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. A role made in the console is fixed with
+   `REVOKE neon_superuser FROM catalog_web;`. `--apply-schema` refuses (and rolls back) while `catalog_web` is
+   `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role but `catalog_app`; it resets `CREATEDB`,
+   `CREATEROLE`, `NOINHERIT` and the connection limit, grants it `catalog_app` and sets its `search_path`
    (`cgdb, extensions`), `statement_timeout` (5 s) and `idle_in_transaction_session_timeout` (10 s).
+
+   `catalog_web` then reads `catalog_index`, `published_games`, `external_game_ids`, `catalog_jobs` and
+   `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and
+   `UPDATE (demand)` on `catalog_index`. Every other `cgdb` table, column and write answers `42501`.
 2. Dry run, then `--execute --apply-schema` as above, during a quiet hour (the copy is a snapshot: catalog writes
    after it starts stay in Supabase).
 3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host and redeploy.

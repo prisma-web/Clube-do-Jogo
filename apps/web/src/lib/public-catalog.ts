@@ -11,7 +11,7 @@ export function publicCatalogGame<T extends Game>(game: T): Game {
 
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
-  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?)$`,
+  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?|catalog/games/${UUID})$`,
   "i",
 );
 
@@ -23,6 +23,7 @@ const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/searc
 const VISITOR_COPY = "anonymous";
 const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
 const PRIVATE = "private, no-store";
+export const SHARED_GAME_CACHE_CONTROL = "public, s-maxage=900, stale-while-revalidate=1800";
 
 export function carriesCredentials(headers: Headers) {
   return headers.has("authorization") || (headers.get("cookie") ?? "").split(";").some((pair) => pair.trimStart().startsWith("sb-"));

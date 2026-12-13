@@ -151,16 +151,21 @@ and also when it is not a bare public `https` origin (no IP, port, credentials, 
 
 | Route | Origin | Edge TTL |
 | --- | --- | --- |
-| `GET /v1/catalog/discover` | `/api/discover` | `s-maxage=300, stale-while-revalidate=600` |
-| `GET /v1/catalog/search?q=` | `/api/search` | `s-maxage=300, stale-while-revalidate=600` |
-| `GET /v1/catalog/games/:id` | `/api/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
+| `GET /v1/catalog/discover` | `/api/discover?anonymous=1` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/search?q=` | `/api/search?anonymous=1` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/games/:id` | `/api/catalog/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
+
+`anonymous=1` asks the site for its visitor copy, the one it marks `public` (the site's proxy adds it as well for any
+caller without a session). `/api/catalog/games/:id` reads the `games` row with the visitor client and the public
+catalog columns only, never a session, so it answers the same to everyone; a club game or an unknown id answers
+`404`. `/api/games/:id` is the local preview route and answers `404` in production.
 
 The cache key is the route plus its allowlisted parameters, normalized and sorted: `source` (`popular`, `rated`,
 `recent` or `anticipated`; the member-only `friends` and `ranking` answer `400`), `q` (trimmed, 120 characters at
 most), `genre`, `platform` and `year` (positive integers, anything else dropped as the origin drops it), `offset` and
 `limit` (integers, the defaults `0` and `24` left out). Search takes only `q`, trimmed with inner spaces collapsed,
 2 to 120 characters. A game id must be a UUID and is lowercased. Every other parameter is dropped before the key and
-the origin request are built.
+the origin request are built; `anonymous=1` is added to the origin request only.
 
 The origin request is a fresh `GET` with only `Accept: application/json`: no `Cookie`, `Authorization`,
 `X-Forwarded-*`, `X-Real-IP` or other client header, and redirects are not followed. A credentialed caller gets the
