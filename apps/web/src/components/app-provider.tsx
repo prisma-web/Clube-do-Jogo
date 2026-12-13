@@ -27,7 +27,7 @@ import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSession, type ClientSession } from "@clube-do-jogo/client";
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
-import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
+import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { subscribeChannel } from "@/lib/realtime";
@@ -581,6 +581,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paintTheme(next ?? resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) ?? DEFAULT_THEME);
   });
   useLayoutEffect(() => paintOwnOrProfile(profileTheme), [profileTheme]);
+  const knownProfileTheme = profileOnScreen && profileCard.data !== undefined ? resolveTheme(profileCard.data?.profile_theme) : undefined;
+  useEffect(() => {
+    if (profileOnScreen && knownProfileTheme !== undefined) document.cookie = profileThemeCookie(profileOnScreen, knownProfileTheme);
+  }, [knownProfileTheme, profileOnScreen]);
 
   const setTheme = useCallback(
     (value: ThemeId) => {
