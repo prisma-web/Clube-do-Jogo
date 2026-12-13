@@ -15,6 +15,7 @@ import { useCalm } from './feedback';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
 import { Poster } from './media';
 import { achievementBeat } from './haptics';
+import { SparkLayer } from './sparks';
 import { HoldListLayer } from './hold-list';
 import { HoldWheelLayer } from './hold-wheel';
 import { useRadius } from '@/theme';
@@ -30,6 +31,7 @@ export function OverlayHost() {
   }, []);
   return (
     <TrueSheetOverlay>
+      <SparkLayer />
       <ToastHost />
       <MenuHost />
       <PopoverHost />
