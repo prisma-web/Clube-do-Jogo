@@ -132,3 +132,19 @@ step('club_ranking reads the tallies: counts, order, my choice and voter cards m
     [G0, 1, 'would_play'], [G1, 0, null], [G2, 1, 'would_not_play'],
   ].sort(), 'a hidden ballot lists every game but counts only my vote');
 });
+
+step('club_ranking lists completions only from libraries the viewer may read', async () => {
+  await vote('A', G0, 'would_play');
+  await asRoot();
+  await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id = $1", [w.U.B]);
+  await db.query("UPDATE account_preferences SET library_visibility = 'private' WHERE user_id = $1", [w.U.C]);
+  await db.query("INSERT INTO game_progress (user_id, game_id, status) VALUES ($1, $3, 'finished'), ($2, $3, 'finished')", [w.U.B, w.U.C, G0]);
+  await as('A');
+  const ranking = await call<Ranking & { items: Array<{ completed_by: Array<{ id: string }>; completed_count: number }> }>('club_ranking($1, $2)', [w.CLUB, MONTH]);
+  const item = ranking.items.find(i => i.game.id === G0)!;
+  assert.deepEqual(item.completed_by.map(p => p.id), [w.U.B], 'a private library stays out of the ranking');
+  assert.equal(item.completed_count, 1);
+  await as('C');
+  const own = await call<Ranking & { items: Array<{ completed_by: Array<{ id: string }> }> }>('club_ranking($1, $2)', [w.CLUB, MONTH]);
+  assert.ok(own.items.find(i => i.game.id === G0)!.completed_by.some(p => p.id === w.U.C), 'my own completion always counts');
+});

@@ -139,6 +139,7 @@ DECLARE
  voting_key text;
  privacy text;
  readable uuid[];
+ library uuid[];
  result jsonb;
 BEGIN
  IF me IS NULL THEN
@@ -153,6 +154,7 @@ BEGIN
  voting_key := to_char(to_date(target_month || '-01', 'YYYY-MM-DD') - interval '1 month', 'YYYY-MM');
  privacy := private.club_vote_state(target_club, target_month);
  readable := visible_profile_ids();
+ library := readable_library_user_ids();
 
  IF privacy = 'hidden' THEN
   WITH ballot AS (
@@ -168,6 +170,7 @@ BEGIN
    FROM game_progress p
    JOIN club_memberships m ON m.club_id = target_club AND m.status = 'active' AND m.user_id = p.user_id
    WHERE p.status = 'finished' AND p.game_id IN (SELECT ballot.game_id FROM ballot)
+     AND (p.user_id = me OR p.user_id = ANY (library))
   ), people AS (
    SELECT u.id,
     CASE WHEN pr.id IS NULL OR NOT (pr.id = ANY (readable)) THEN jsonb_build_object('id', u.id, 'name', 'Membro', 'avatar_url', NULL)
@@ -223,6 +226,7 @@ BEGIN
    FROM game_progress p
    JOIN club_memberships m ON m.club_id = target_club AND m.status = 'active' AND m.user_id = p.user_id
    WHERE p.status = 'finished' AND p.game_id IN (SELECT tally.game_id FROM tally)
+     AND (p.user_id = me OR p.user_id = ANY (library))
   ), people AS (
    SELECT u.id,
     CASE WHEN pr.id IS NULL OR NOT (pr.id = ANY (readable)) THEN jsonb_build_object('id', u.id, 'name', 'Membro', 'avatar_url', NULL)
