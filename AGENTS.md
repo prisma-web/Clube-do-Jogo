@@ -74,6 +74,11 @@ rule that only tool directives may be comments.
   modules, API route contracts (`src/api-contracts.ts`), database types
   (`src/database.types.ts`). It may import only `@clube-do-jogo/domain` and
   `@supabase/supabase-js`.
+  `src/port.ts` is the transport boundary: `DataPort` bundles `auth`, `realtime` and the PostgREST
+  `database`, and `createSupabaseDataPort` is today's adapter (the web gets one from
+  `createDataPort(clubId)`, the app from `getMobileDataPort(clubId)`). Screens, hooks and
+  `packages/client` never call `.from(`, `.rpc(` or `.channel(` themselves; `npm run lint`
+  enforces it (`eslint/data-boundary.mjs`).
 - `apps/catalog-*`, `apps/operations-worker`, `packages/catalog-*`, `packages/product-core`: the
   game catalog (CGDB) and its workers.
 

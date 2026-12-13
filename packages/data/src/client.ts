@@ -71,6 +71,7 @@ import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, ty
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
+import { createSupabaseDataPort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
 import {
   PLATFORM_ABBREVIATION_MAX_LENGTH,
@@ -241,6 +242,7 @@ export interface SessionProfile {
 
 export interface DataClientOptions {
   supabase?: DataSupabaseClient | null;
+  port?: DataPort | null;
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
@@ -746,12 +748,14 @@ export class DataClient {
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
   readonly clubId: string | null;
+  readonly port: DataPort | null;
   private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
   readonly localCatalog: boolean;
 
   constructor(options: DataClientOptions = {}) {
     this.supabase = options.supabase || null;
+    this.port = options.port || (this.supabase ? createSupabaseDataPort(this.supabase) : null);
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
@@ -784,9 +788,8 @@ export class DataClient {
 
   private async authenticatedClient(operation: string, userId: string) {
     const client = this.client(operation);
-    const { data, error } = await client.auth.getUser();
-    if (error) throw error;
-    if (!data.user || data.user.id !== userId) {
+    const verified = await (this.port ?? createSupabaseDataPort(client)).auth.verifiedUserId();
+    if (verified !== userId) {
       throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
     }
     return client;
@@ -897,8 +900,8 @@ export class DataClient {
   }
 
   subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
-    if (!this.supabase || !this.clubId) return () => {};
-    return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
+    if (!this.port || !this.clubId) return () => {};
+    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange);
   }
 
   async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {

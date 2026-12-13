@@ -1,23 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { DEMO_CLUB, sortClubsByName, watchChanges } from "@clube-do-jogo/data";
-import { createClient } from "@/lib/supabase/client";
+import { DEMO_CLUB, readActiveMembershipRows, sortClubsByName, type ActiveMembershipRow } from "@clube-do-jogo/data";
+import { createClient, createDataPort } from "@/lib/supabase/client";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
-type ClubSettingsRow = { timezone?: string; art?: number | null; picture_updated_at?: string | null };
-type MembershipRow = {
-  role: Club["role"];
-  clubs: {
-    id: string;
-    name: string;
-    slug: string;
-    club_settings?: ClubSettingsRow | ClubSettingsRow[] | null;
-  } | null;
-};
-
-function toClubs(rows: MembershipRow[]): Club[] {
+function toClubs(rows: ActiveMembershipRow[]): Club[] {
   return sortClubsByName(rows
     .filter((row) => row.clubs)
     .map((row) => {
@@ -106,17 +95,12 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (demo || !sessionAccountId) return;
     let active = true;
-    const supabase = createClient();
+    const port = createDataPort();
     const load = async () => {
       try {
-        const { data, error } = await supabase
-          .from("club_memberships")
-          .select("role,clubs(id,name,slug,club_settings(timezone,art,picture_updated_at))")
-          .eq("user_id", sessionAccountId)
-          .eq("status", "active");
-        if (error) throw error;
+        const rows = await readActiveMembershipRows(port.database, sessionAccountId);
         if (!active) return;
-        const next = toClubs((data || []) as unknown as MembershipRow[]);
+        const next = toClubs(rows);
         setFailure(null);
         setFetched((current) => {
           const previous =
@@ -136,8 +120,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       }
     };
     void load();
-    const unsubscribe = watchChanges(
-      supabase,
+    const unsubscribe = port.realtime.watch(
       [{ event: "*", table: "club_memberships", filter: `user_id=eq.${sessionAccountId}` }],
       { onChange: () => void load() },
     );

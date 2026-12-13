@@ -1,13 +1,19 @@
 "use client";
 
-import { untypedClient } from "@clube-do-jogo/data";
+import {
+  previewCycleUndo,
+  readActiveCycleSummary,
+  redoCycleChange,
+  setScopedClubGame,
+  undoCycleChange,
+} from "@clube-do-jogo/data";
 import { clubGameAdminLabels, clubGameConfirmParts, clubGameDescription, type ClubGamePhase } from "@clube-do-jogo/domain";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { type ClubUndoPreview, useApp } from "./app-provider";
 import type { Club } from "./club-context";
 import { cn } from "@/lib/utils";
@@ -21,23 +27,15 @@ type ClubGameOps = Pick<
   "isAdmin" | "setClubGame" | "previewClubGameUndo" | "undoClubGameChange" | "redoClubGameChange"
 > & { activeCycle: { game_id: string | null; game?: { title?: string | null } | null } | null };
 
-const resultError = (result: unknown) =>
-  result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
-
 function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGameOps & { cycleLoaded: boolean }) | null {
   const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
-  const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
+  const database = useMemo(() => (club ? createDataPort(club.id).database : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
   const [cycleLoaded, setCycleLoaded] = useState(false);
   const fetchCycle = useCallback(async () => {
-    if (!supabase) return null;
-    const { data } = await supabase
-      .from("club_cycles")
-      .select("month, game_id, game:games(title)")
-      .eq("status", "active")
-      .maybeSingle();
-    return (data as { month: string; game_id: string | null; game: { title: string | null } | null } | null) || null;
-  }, [supabase]);
+    if (!database) return null;
+    return readActiveCycleSummary(database).catch(() => null);
+  }, [database]);
   const loadCycle = useCallback(async () => {
     const cycle = await fetchCycle();
     setActiveCycle(cycle);
@@ -58,17 +56,15 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
   }, [fetchCycle, open]);
 
   return useMemo(() => {
-    if (!club || !supabase || isDemo) return null;
+    if (!club || !database || isDemo) return null;
     const after = () => {
       void loadCycle();
       void refreshClubState().catch(() => undefined);
     };
-    const run = async <T,>(label: string, rpc: string, args: Record<string, unknown>) => {
+    const run = async <T,>(label: string, operation: () => Promise<T>) => {
       let data: T | null = null;
       const succeeded = await runOptimistic(label, () => undefined, () => undefined, async () => {
-        const result = await untypedClient(supabase).rpc(rpc, args);
-        data = result.data as T | null;
-        return result;
+        data = await operation();
       });
       if (succeeded) after();
       return { succeeded, data: data as T | null };
@@ -79,10 +75,9 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
       cycleLoaded,
       async setClubGame(game, mode) {
         const current = await loadCycle();
-        const { succeeded, data } = await run<{ undo_event_id?: string }>(
+        const { succeeded, data } = await run(
           mode === "next" ? "Iniciando novo ciclo…" : current ? "Trocando jogo do ciclo…" : "Criando ciclo…",
-          "set_scoped_club_game",
-          { target_club: club.id, selected_game_id: game.id, mode },
+          () => setScopedClubGame(database, { clubId: club.id, gameId: game.id, mode }),
         );
         if (succeeded) {
           const month = (await loadCycle())?.month;
@@ -98,38 +93,26 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
               body: JSON.stringify({ clubId: club.id, clubMonth: current.month }),
             }).catch(() => undefined);
         }
-        return { succeeded, undoEventId: data?.undo_event_id };
+        return { succeeded, undoEventId: data?.undoEventId };
       },
       async previewClubGameUndo(eventId) {
-        const result = await supabase.rpc("scoped_cycle_undo_preview", { change_event_id: eventId });
-        const error = resultError(result);
-        if (error) {
+        try {
+          return await previewCycleUndo(database, eventId);
+        } catch (error) {
           showError(error);
           return null;
         }
-        return result.data as ClubUndoPreview | null;
       },
       async undoClubGameChange(eventId, forceDelete = false) {
-        const { succeeded, data } = await run<{ redo_event_id?: string; previous_undo_event_id?: string; redo_expires_at?: string }>(
-          "Revertendo decisão do ciclo…",
-          "scoped_cycle_undo",
-          { change_event_id: eventId, force_delete: forceDelete },
-        );
-        return {
-          succeeded,
-          redoEventId: data?.redo_event_id,
-          previousUndoEventId: data?.previous_undo_event_id,
-          redoExpiresAt: data?.redo_expires_at,
-        };
+        const { succeeded, data } = await run("Revertendo decisão do ciclo…", () => undoCycleChange(database, eventId, forceDelete));
+        return { succeeded, ...data };
       },
       async redoClubGameChange(eventId) {
-        const { succeeded, data } = await run<{ undo_event_id?: string }>("Refazendo decisão do ciclo…", "scoped_cycle_redo", {
-          change_event_id: eventId,
-        });
-        return { succeeded, undoEventId: data?.undo_event_id };
+        const { succeeded, data } = await run("Refazendo decisão do ciclo…", () => redoCycleChange(database, eventId));
+        return { succeeded, undoEventId: data?.undoEventId };
       },
     };
-  }, [activeCycle, cycleLoaded, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
+  }, [activeCycle, cycleLoaded, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, database]);
 }
 
 export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {

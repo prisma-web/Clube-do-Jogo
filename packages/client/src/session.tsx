@@ -1,5 +1,5 @@
 import { createContext, use, type ReactNode } from 'react';
-import type { DataClient, DataSupabaseClient } from '@clube-do-jogo/data';
+import { createSupabaseDataPort, type DataClient, type DataPort, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { profileLabels } from '@clube-do-jogo/domain';
 
 export interface Toast {
@@ -16,6 +16,7 @@ export interface ClientSession {
   dataClient: DataClient;
   supabase: () => DataSupabaseClient | null;
   clubSupabase: (clubId: string) => DataSupabaseClient | null;
+  dataPort?: (clubId: string | null) => DataPort | null;
   newId: () => string;
   notify: { show: (toast: Toast) => void; dismiss: () => void };
 }
@@ -42,6 +43,12 @@ export function reader(session: ClientSession): DataSupabaseClient {
   const client = session.supabase();
   if (!client) throw new Error(profileLabels.loadFailedMessage);
   return client;
+}
+
+export function portOf(session: Pick<ClientSession, 'dataPort' | 'supabase' | 'clubSupabase'>, clubId: string | null = null): DataPort | null {
+  if (session.dataPort) return session.dataPort(clubId);
+  const client = clubId ? session.clubSupabase(clubId) : session.supabase();
+  return client ? createSupabaseDataPort(client) : null;
 }
 
 export const scopeOf = ({ sessionEpoch, userId, isDemo }: Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>) => [sessionEpoch, isDemo ? 'demo' : (userId ?? 'anon')] as const;

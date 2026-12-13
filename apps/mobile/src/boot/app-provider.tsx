@@ -23,6 +23,7 @@ import {
   bindSupabaseAppState,
   createMobileApiTransport,
   getMobileClubSupabaseClient,
+  getMobileDataPort,
   getMobileSupabaseClient,
   getRankingFormula,
   nativeStorage,
@@ -124,6 +125,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     if (cached) return cached;
     const created = createDataClient({
       supabase: getMobileClubSupabaseClient(clubId),
+      port: getMobileDataPort(clubId),
       api: createMobileApiTransport(getMobileSupabaseClient()),
       rankingFormula: getRankingFormula(),
       clubId,
