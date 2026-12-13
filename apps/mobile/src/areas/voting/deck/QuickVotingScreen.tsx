@@ -16,7 +16,7 @@ function ScopedQuickVoting({ slug }: { slug: string }) {
     if (missing) go('/clubes', { replace: true });
     else if (closedMonth) go(clubTabHref(slug, 'votacao'), { replace: true });
   }, [closedMonth, missing, slug]);
-  if (!ready || !loaded || missing || closedMonth) return <View className="flex-1 bg-bg" />;
+  if (!ready || !loaded || missing || closedMonth) return <View className="flex-1 bg-bg/80" />;
   return <QuickVotingDeck />;
 }
 
