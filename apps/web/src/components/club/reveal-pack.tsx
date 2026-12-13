@@ -16,7 +16,7 @@ export function RevealPack({ cards }: { cards: readonly RevealCard[] }) {
         style={{ "--flip": `${REVEAL_PACK.flipMs}ms`, "--glow": `${REVEAL_PACK.glowMs}ms`, "--glow-delay": `${revealDuration(cards.length)}ms` } as CSSProperties}
       >
         {cards.map((card, index) => (
-          <li key={card.id} className="flex w-14 flex-col items-center gap-1">
+          <li key={card.id} className="flex w-14 min-w-0 shrink-0 flex-col items-center gap-1">
             <span className="reveal-card" data-glows={card.glows || undefined} style={{ "--deal": `${index * REVEAL_PACK.dealMs}ms` } as CSSProperties}>
               <span className="reveal-card-turn">
                 <span aria-hidden className="reveal-card-side grid place-items-center rounded-lg bg-fill-3">
