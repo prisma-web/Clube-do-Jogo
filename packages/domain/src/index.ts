@@ -57,6 +57,7 @@ export * from './conversation';
 export * from './diary';
 export * from './notes-sync';
 export * from './notes-journal';
+export * from './note-image';
 export * from './explore';
 export * from './trending';
 export * from './follow';

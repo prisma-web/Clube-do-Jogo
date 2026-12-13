@@ -262,6 +262,21 @@ salva. Não altera dados, então não pede backup além do passo 1 de sempre.
       perfil não trancado; nada privado conta); com a base pequena de hoje é normal a seção ficar escondida. Se o workflow parar, a lista some do Explorar
       depois de 3 dias e o workflow falha (sem `CRON_SECRET` ele também falha).
 
+### Imagens de anotação em chaves (`20261214020000_note_image_keys.sql` e `20261214020100_validate_note_image_keys.sql`)
+
+Só acrescenta: a coluna `image_key` em `game_notes` e `cycle_note_snapshots`, com regras de formato e dono; a
+regra "texto ou imagem" passa a aceitar a chave; o fechamento de ciclo copia a chave e só copia a data URL das notas
+antigas. Nenhuma linha muda. As regras entram `NOT VALID` (sem varrer a tabela sob o bloqueio exclusivo) e o
+segundo arquivo as valida numa transação própria, com leituras e escritas seguindo durante a varredura. O código
+de antes ignora a coluna e o novo funciona sem ela (só não envia para o R2).
+
+- [ ] Backup do passo 1 de sempre antes do merge.
+- [ ] Estes arquivos chegam à `master` depois de `20261213120000` e `20261213121000` (PRs #100 e #103), ou o
+      portão recusa a data mais antiga.
+- [ ] Ligue o bucket privado das anotações (passo 4, "R2 privado", parte B) **só depois** que a migração estiver
+      registrada **e** os membros ativos tiverem atualizado o app para além da 3.8.1. O backup diário (parte A)
+      não depende de nenhum dos dois.
+
 ### Contagens de votos e Explorar em cache (`20261214030000_vote_tallies_cast_vote.sql`, `20261214030100_explore_cache.sql`)
 
 Só acrescentam: duas tabelas em `private` (contagens por jogo e cache do Explorar), um gatilho em `votes` e as
@@ -401,10 +416,60 @@ chave de acesso são passos do dono das contas: [r2-e-dominio.md](r2-e-dominio.m
       (salvar e recarregar) e no clube, e o console sem erros de CSP. No painel do R2, o tamanho do
       bucket fica perto do relatório do publicador.
 
-Fora deste deploy (próximos passos): imagens da conversa do clube e das anotações (hoje data URLs no
-banco; irão para um bucket privado com URLs assinadas, que `lib/media-s3.ts` já gera), backup diário
-em bucket privado do R2, e limpeza de avatares e fotos de clube substituídos (os arquivos antigos ficam
-no bucket).
+**R2 privado (backup diário e imagens de anotação):** duas partes independentes, nesta ordem.
+
+O APK 3.8.1 já instalado não conhece `image_key`: uma nota guardada só como chave some dele se for só imagem e
+aparece sem a imagem se tiver texto. Ligar `MEDIA_PRIVATE_BUCKET` na Vercel faz o web e os apps novos gravarem
+notas assim, e `media:migrate-notes --execute` converte as antigas. Por isso a parte B espera os apps.
+
+- [ ] Crie o bucket `clubedojogo-private` no R2, **sem** domínio público e sem acesso `r2.dev`. Crie um token
+      de API R2 com leitura e escrita só nesse bucket.
+
+*Parte A, backup diário: pode ligar já.* Só usa secrets do GitHub Actions; nada muda na Vercel nem para os membros.
+- [ ] Em GitHub → Settings → Secrets and variables → Actions, crie os secrets `BACKUP_DB_URL`
+      (URL do Postgres com um papel que lê tudo, `sslmode=require`), `BACKUP_ENCRYPTION_KEY` (gere com
+      `openssl rand -base64 48`; guarde uma cópia no 1Password: sem ela nenhum backup abre),
+      `MEDIA_S3_ENDPOINT`, `MEDIA_PRIVATE_ACCESS_KEY_ID`, `MEDIA_PRIVATE_SECRET_ACCESS_KEY` (ou as
+      `MEDIA_S3_ACCESS_KEY_ID`/`MEDIA_S3_SECRET_ACCESS_KEY`), e as variables
+      `MEDIA_PRIVATE_BUCKET=clubedojogo-private` e, se quiser outro prazo, `BACKUP_RETENTION_DAYS` (padrão 30).
+      Faltando qualquer um, o workflow avisa quais faltam e sai sem erro. A variable `MEDIA_PRIVATE_BUCKET` do
+      GitHub não liga nada na Vercel.
+- [ ] Rode **Database backup** (`.github/workflows/db-backup.yml`) à mão uma vez: GitHub → Actions → Database
+      backup → Run workflow. O log mostra a chave `backups/postgres/<dia>/clube-<hora>.dump.enc` e os tamanhos,
+      nunca URL, chave ou senha. Depois ele roda todo dia às 04:00 UTC e apaga os backups com mais de
+      `BACKUP_RETENTION_DAYS` dias (sempre fica o mais novo).
+- [ ] Teste a restauração num Postgres descartável (nunca o de produção): com `BACKUP_ENCRYPTION_KEY` e as
+      `MEDIA_*` no shell, `RESTORE_DB_URL=<banco vazio> npm run db:restore-backup -- --latest`. Para só baixar e
+      decifrar, `npm run db:restore-backup -- --latest --out clube.dump` (permissão 600) e depois
+      `pg_restore --no-owner --no-acl -d <banco> clube.dump`. `--list` mostra os backups; `--key <chave>` escolhe
+      um. Um arquivo alterado ou a chave errada param antes do `pg_restore`, e um `--out` que já existe fica como
+      estava. A senha do banco vai ao `pg_dump`/`pg_restore` por um `PGPASSFILE` temporário, nunca na linha de
+      comando.
+
+*Parte B, imagens de anotação: só depois que os apps atualizarem.*
+- [ ] **Pré-requisito:** a migração `20261214020000_note_image_keys.sql` registrada, uma versão do app depois da
+      3.8.1 (a primeira com este PR, que lê `image_key`) publicada, e os membros ativos já nela. Até lá, não
+      defina `MEDIA_PRIVATE_BUCKET` na Vercel nem rode `--execute`.
+- [ ] Na Vercel (Production), com as `MEDIA_S3_*` do passo anterior: `MEDIA_PRIVATE_BUCKET=clubedojogo-private`,
+      `MEDIA_PRIVATE_ACCESS_KEY_ID` e `MEDIA_PRIVATE_SECRET_ACCESS_KEY` (as do token novo; sem elas o site usa as
+      `MEDIA_S3_*`). Publique de novo: o build liga `NEXT_PUBLIC_NOTE_UPLOADS` e põe a origem do endpoint S3
+      no `img-src` do CSP (as URLs assinadas apontam para ela).
+- [ ] Verificação: no web e no app, anexe uma imagem a uma anotação, salve e recarregue. A imagem aparece; no
+      banco, `select image_key, octet_length(image_data_url) from game_notes order by updated_at desc limit 1`
+      mostra `notes/<id>/<sha256>.webp` e vazio. O console não mostra erro de CSP.
+- [ ] Imagens antigas, logo depois: com as `MEDIA_*` de produção e `NOTE_IMAGES_DB_URL` (a URL do banco com
+      senha, só no shell) rode `npm run media:migrate-notes` (simulação: conta e soma, sem enviar nada; repete o
+      aviso da 3.8.1) e depois `npm run media:migrate-notes -- --execute --confirm-apps-updated` (sem a
+      confirmação o `--execute` é recusado). Cada `UPDATE` só vale se a nota ainda tem a mesma data URL;
+      `updated_at` não muda. Rodar de novo dá `updated: 0`. Confira
+      `select count(*), sum(octet_length(image_data_url)) from game_notes where image_data_url is not null`:
+      sobram só as ilegíveis do relatório (`reasons`). Quem ainda usa a 3.8.1 continua gravando data URL; rode o
+      script de novo depois. Uma edição offline feita antes da conversão sincroniza sem conflito, porque a data URL
+      e a chave dos mesmos bytes contam como a mesma imagem.
+
+Fora deste deploy (próximos passos): imagens da conversa do clube (ainda data URL no banco), recusar
+`image_data_url` novas depois que os apps antigos saírem de uso, e limpeza de avatares, fotos de clube e
+imagens de anotação substituídos (os arquivos antigos ficam no bucket).
 
 **Agendamentos:**
 - [ ] Configure o worker de push (`/api/push/worker`) para rodar a cada 1–5 minutos com o header

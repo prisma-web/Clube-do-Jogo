@@ -5,6 +5,7 @@ import {
   readAddToVoteTarget,
   removeGameFromClubVote,
   sendVoteSideEffects,
+  voteEffectsGeneration,
   type DataSupabaseClient,
 } from '@clube-do-jogo/data';
 import {
@@ -64,10 +65,11 @@ export function addToVoteActions(userId: string, deps: AddToVoteDeps): AddToVote
       const run = (async (): Promise<AddToVoteOutcome> => {
         try {
           const supabase = client(clubId);
+          const generation = voteEffectsGeneration();
           const result = await trackVote(deps.ledger, voteBallot(clubId, userId, voteMonth), gameId, 'would_play', () =>
             addGameToClubVote(supabase, { clubId, userId, gameId, voteMonth }),
           );
-          sendVoteSideEffects({ request: deps.request }, result.effects);
+          sendVoteSideEffects({ request: deps.request }, userId, result.effects, generation);
           return result.outcome;
         } catch {
           return 'failed';

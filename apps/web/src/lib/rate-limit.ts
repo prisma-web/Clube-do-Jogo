@@ -3,11 +3,50 @@ import { createClient } from "@supabase/supabase-js";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
+export type ApiGateLimit = RateLimitBucket | "instance";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
+
+const instanceLimitedRead =
+  /^\/api\/(?:discover|explore|search(?:\/all)?|platforms\/search|games\/[^/]+|goty\/search-games|catalog\/requests)$/i;
+
+export function apiGateLimit(method: string, path: string): ApiGateLimit {
+  if ((method === "GET" || method === "HEAD") && instanceLimitedRead.test(path)) return "instance";
+  if (path.includes("billing")) return "checkout";
+  if (path.startsWith("/api/media/") || /^\/api\/clubs\/[^/]+\/picture$/.test(path)) return "notes";
+  if (path.includes("invites")) return "invite";
+  if (path.includes("push")) return "push";
+  return "catalog";
+}
+
+export const INSTANCE_READ_LIMIT = 60;
+const INSTANCE_WINDOW_MS = 60_000;
+const INSTANCE_ACTORS = 10_000;
+const instanceReads = new Map<string, number[]>();
+
+function allowInstanceRead(actor: string): boolean {
+  const now = Date.now();
+  const recent = (instanceReads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+  const allowed = recent.length < INSTANCE_READ_LIMIT;
+  if (allowed) recent.push(now);
+  instanceReads.delete(actor);
+  instanceReads.set(actor, recent);
+  if (instanceReads.size > INSTANCE_ACTORS) instanceReads.delete(instanceReads.keys().next().value as string);
+  return allowed;
+}
 
 const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limited"]);
 
 export async function apiGate(
+  db: DataSupabaseClient,
+  limit: ApiGateLimit | null,
+  actor: string,
+): Promise<ApiGateResult> {
+  const result = await databaseGate(db, limit === "instance" ? null : limit);
+  if (result === "ok" && limit === "instance" && !allowInstanceRead(actor)) return "limited";
+  return result;
+}
+
+async function databaseGate(
   db: DataSupabaseClient,
   bucket: RateLimitBucket | null,
 ): Promise<ApiGateResult> {

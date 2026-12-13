@@ -17,16 +17,23 @@ export interface HeadResult {
   etag: string | null;
   cacheControl: string | null;
 }
+export interface PresignOptions {
+  method?: "GET" | "PUT";
+  expiresIn?: number;
+  contentType?: string;
+  signedAt?: Date;
+}
 export interface MediaS3Client {
   put(key: string, body: Uint8Array, options: PutOptions): Promise<void>;
   head(key: string): Promise<HeadResult | null>;
   get(key: string): Promise<Uint8Array | null>;
   list(prefix: string, limit?: number): Promise<string[]>;
   delete(key: string): Promise<void>;
-  presign(key: string, options?: { method?: "GET" | "PUT"; expiresIn?: number; contentType?: string }): Promise<string>;
+  presign(key: string, options?: PresignOptions): Promise<string>;
 }
 
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+export const PRIVATE_IMMUTABLE_CACHE = "private, max-age=31536000, immutable";
 
 export class MediaStorageError extends Error {
   status: number;
@@ -114,14 +121,14 @@ export function createMediaS3Client(
       if (!response.ok && response.status !== 404) throw await failure(response, "DELETE");
       await response.body?.cancel();
     },
-    async presign(key, { method = "GET", expiresIn = 900, contentType } = {}) {
+    async presign(key, { method = "GET", expiresIn = 900, contentType, signedAt } = {}) {
       if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > 604_800) throw new Error("Invalid expiry");
       const url = new URL(objectUrl(key));
       url.searchParams.set("X-Amz-Expires", String(expiresIn));
       const signed = await aws.sign(url.href, {
         method,
         headers: contentType ? { "content-type": contentType } : undefined,
-        aws: { signQuery: true },
+        aws: { signQuery: true, ...(signedAt ? { datetime: signedAt.toISOString().replace(/[:-]|\.\d{3}/g, "") } : {}) },
       });
       return signed.url;
     },

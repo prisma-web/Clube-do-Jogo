@@ -42,6 +42,9 @@
     "media:catalog-variants": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media/catalog-variants.mjs",
     "test:media-scripts": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/media/*.test.mjs",
     "media:migrate-avatars": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/media/migrate-avatars.mjs",
+    "media:migrate-notes": "tsx scripts/media/migrate-note-images.mjs",
+    "db:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/pg-backup-r2.mjs",
+    "db:restore-backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/backup/restore-r2-backup.mjs",
     "catalog:refine-benchmark": "node --max-old-space-size=128 scripts/catalog-mvp/benchmark-refinement.mjs",
     "test:catalog-fullstack": "node --max-old-space-size=256 scripts/catalog-mvp/verify-fullstack.mjs",
     "test:catalog-mvp:browser": "node --max-old-space-size=256 scripts/catalog-mvp/verify.mjs",
@@ -62,6 +65,8 @@
     "test:lint": "node --test tests/lint/*.test.mjs",
     "test:release-notes": "node --test tests/release-notes/*.test.mjs",
     "test:migrations": "node --test tests/migrations/*.test.mjs",
+    "test:backup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/backup/*.test.mjs",
+    "test:media-cli": "node --test tests/media/*.test.mjs",
     "test:sql": "bash tests/sql/run-throwaway.sh",
     "test:migrations:e2e": "bash tests/migrations/apply-migrations-e2e.sh",
     "test:web": "playwright test -c playwright.web.config.ts && playwright test -c tests/web/notes-migration.config.ts && playwright test -c tests/web/instant-navigation.config.ts"

@@ -321,6 +321,14 @@ step('api_gate, bucket allowlist, session-assured RPCs and anon function privile
   assert.equal((await rows("SELECT 1 FROM request_limits WHERE bucket = 'made-up-bucket'")).length, 0);
   await asScenario('E', 'aal1');
   assert.equal((await rows<{ v: string }>("SELECT api_gate('catalog') v"))[0].v, 'unassured');
+  assert.equal((await rows<{ v: string }>('SELECT api_gate(NULL) v'))[0].v, 'unassured', 'a read without a bucket still demands MFA');
+  await asPostgres();
+  const limitRows = (await rows<{ n: number }>('SELECT count(*)::int n FROM request_limits'))[0].n;
+  await asScenario('A');
+  assert.equal((await rows<{ v: string }>('SELECT api_gate(NULL) v'))[0].v, 'ok');
+  await asPostgres();
+  assert.equal((await rows<{ n: number }>('SELECT count(*)::int n FROM request_limits'))[0].n, limitRows, 'a read without a bucket writes no rate-limit row');
+  await asScenario('E', 'aal1');
   const register = (installation: string) => attempt("SELECT register_native_push_installation($1, 'ExpoPushToken[policyregression01]', 'policy-project', 'ios')", [installation]);
   assert.equal((await register('policy-installation-e'))?.code, '42501', 'aal1 token cannot link a device');
   assert.equal((await attempt("SELECT unlink_native_push_installation('policy-installation-e', 'ExpoPushToken[policyregression01]')"))?.code, '42501');

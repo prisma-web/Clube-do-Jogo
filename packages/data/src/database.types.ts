@@ -1414,6 +1414,7 @@ export type Database = {
           cycle_month: string
           game_id: string
           image_data_url: string | null
+          image_key: string | null
           note_id: string
           updated_at: string
           user_id: string
@@ -1426,6 +1427,7 @@ export type Database = {
           cycle_month: string
           game_id: string
           image_data_url?: string | null
+          image_key?: string | null
           note_id: string
           updated_at: string
           user_id: string
@@ -1438,6 +1440,7 @@ export type Database = {
           cycle_month?: string
           game_id?: string
           image_data_url?: string | null
+          image_key?: string | null
           note_id?: string
           updated_at?: string
           user_id?: string
@@ -1749,6 +1752,7 @@ export type Database = {
           game_id: string
           id: string
           image_data_url: string | null
+          image_key: string | null
           updated_at: string
           user_id: string
         }
@@ -1758,6 +1762,7 @@ export type Database = {
           game_id: string
           id?: string
           image_data_url?: string | null
+          image_key?: string | null
           updated_at?: string
           user_id: string
         }
@@ -1767,6 +1772,7 @@ export type Database = {
           game_id?: string
           id?: string
           image_data_url?: string | null
+          image_key?: string | null
           updated_at?: string
           user_id?: string
         }

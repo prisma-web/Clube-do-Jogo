@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { anonymousGate, apiGate } from "@/lib/rate-limit";
+import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
 import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
@@ -144,17 +144,7 @@ export async function proxy(request: NextRequest) {
         );
       return catalogResponse(request, response, !carriesCredentials(request.headers) && !response.cookies.getAll().length);
     }
-    const bucket = path.includes("billing")
-      ? "checkout"
-      :
-        path.startsWith("/api/media/") || /^\/api\/clubs\/[^/]+\/picture$/.test(path)
-        ? "notes"
-      : path.includes("invites")
-        ? "invite"
-        : path.includes("push")
-          ? "push"
-          : "catalog";
-    const gate = await apiGate(db, localMedia ? null : bucket);
+    const gate = await apiGate(db, localMedia ? null : apiGateLimit(request.method, path), verified.claims.sub);
     if (gate === "unauthenticated") return unauthorized();
     if (gate === "unassured")
       return NextResponse.json(

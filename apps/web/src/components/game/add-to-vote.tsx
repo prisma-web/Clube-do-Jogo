@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { Ban, Check, CircleCheck, CircleSlash, Lock, TriangleAlert } from "lucide-react";
-import { addGameToClubVote, readAddToVoteTarget, removeGameFromClubVote } from "@clube-do-jogo/data";
+import { addGameToClubVote, readAddToVoteTarget, removeGameFromClubVote, voteEffectsGeneration } from "@clube-do-jogo/data";
 import {
   addToVoteConfirmLabel,
   addToVoteLabels,
@@ -59,9 +59,10 @@ function readTarget(club: Club, game: VoteGame, userId: string) {
 async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: string) {
   const ballot = voteBallot(club.id, userId, voteMonth);
   const supabase = createClient(club.id);
+  const generation = voteEffectsGeneration();
   try {
     const result = await trackVote(voteLedger, ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
-    sendVoteSideEffects(result.effects);
+    sendVoteSideEffects(userId, result.effects, generation);
     return result.outcome;
   } catch {
     return "failed";

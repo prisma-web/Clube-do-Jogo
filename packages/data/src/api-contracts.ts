@@ -106,7 +106,7 @@ export interface PushUnchanged {
 
 export type PushVotingThresholdRequest =
   | { clubId: string; action: 'opened' | 'closed'; voteMonth: string }
-  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId: string };
+  | { clubId: string; action: 'vote-saved'; voteMonth: string; gameId?: string; gameIds?: string[] };
 
 export type PushVotingThresholdResponse =
   | { changed: boolean }
@@ -204,6 +204,20 @@ export interface MediaPictureResponse {
   url: string;
 }
 
+export interface NoteImageResponse {
+  key: string;
+  url: string;
+}
+
+export interface NoteImageUrlsRequest {
+  keys: string[];
+}
+
+export interface NoteImageUrlsResponse {
+  urls: Record<string, string>;
+  expiresAt: string;
+}
+
 export interface ClubPictureResponse extends MediaPictureResponse {
   updatedAt: string;
 }
@@ -249,6 +263,8 @@ export interface ApiContracts {
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
   mediaAvatar: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, MediaPictureResponse, 400 | 401 | 404 | 413 | 502>;
   clubPicture: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, ClubPictureResponse, 400 | 401 | 403 | 404 | 413 | 429 | 502>;
+  mediaNote: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, NoteImageResponse, 400 | 401 | 404 | 413 | 502>;
+  noteImageUrls: RouteTypes<never, NoteImageUrlsRequest, NoteImageUrlsResponse, 400 | 401 | 403 | 404 | 502>;
   gotyResolveCovers: RouteTypes<never, GotyResolveCoversRequest, GotyResolveCoversResponse, 401 | 500 | 503>;
   gotySearchGames: RouteTypes<GotySearchGamesRequestQuery, never, GotySearchGamesResponse, 401 | 500 | 503>;
   pushSubscribe: RouteTypes<never, PushSubscribeRequest, PushSubscribeResponse, 400 | 401 | 500>;
@@ -321,6 +337,8 @@ export const apiRoutes = {
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
   mediaAvatar: { method: 'POST', path: '/api/media/avatar' },
   clubPicture: { method: 'POST', path: (clubId: string) => `/api/clubs/${encodeURIComponent(clubId)}/picture` },
+  mediaNote: { method: 'POST', path: '/api/media/note' },
+  noteImageUrls: { method: 'POST', path: '/api/notes/image-urls' },
   gotyResolveCovers: { method: 'POST', path: '/api/goty/resolve-covers' },
   gotySearchGames: { method: 'GET', path: (query: GotySearchGamesRequestQuery) => withQuery('/api/goty/search-games', query) },
   pushSubscribe: { method: 'POST', path: '/api/push/subscribe' },

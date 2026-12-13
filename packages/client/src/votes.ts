@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { VoteEffectsContext } from '@clube-do-jogo/data';
+import { voteEffectsGeneration, type VoteEffectsContext } from '@clube-do-jogo/data';
 import {
   applyVoteOutcome,
   clubErrorMessage,
@@ -63,8 +63,9 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
 
   async function save(gameId: string, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, context: VoteEffectsContext | null) {
     const write = { userId: userId ?? '', gameId, voteMonth, choice, reason, reasonText };
+    const generation = voteEffectsGeneration();
     const result = await trackVote(voteLedger, ballot, gameId, choice, () => (context ? dataClient.castVote(write, context) : dataClient.undoVote(write)));
-    if (!result.error) dataClient.sendVoteSideEffects(result.effects);
+    if (!result.error && userId) dataClient.sendVoteSideEffects(userId, result.effects, generation);
     return result;
   }
 

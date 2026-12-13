@@ -72,6 +72,14 @@ test('note images run oldest first and point back at their notes', () => {
   assert.equal(set.indexOf('x'), -1);
 });
 
+test('note images resolve private keys through the signed URLs and skip keys still unresolved', () => {
+  const keyed = (id: string, createdAt: string, imageKey: string) => ({ id, createdAt, imageKey });
+  const urls = new Map([['notes/u/a.webp', 'https://signed/a']]);
+  const set = noteImages([keyed('a', '2026-11-01T00:00:00Z', 'notes/u/a.webp'), keyed('b', '2026-11-02T00:00:00Z', 'notes/u/b.webp'), note('c', '2026-11-03T00:00:00Z', 'data:c')], urls);
+  assert.deepEqual(set.images, ['https://signed/a', 'data:c']);
+  assert.equal(set.indexOf('b'), -1);
+});
+
 test('captions, headings and thumbs read like the web', () => {
   const now = new Date(2026, 11, 10, 15, 0);
   assert.equal(formatDayHeading(new Date(2026, 11, 10, 8, 0), now), 'Hoje');

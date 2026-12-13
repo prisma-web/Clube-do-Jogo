@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { noteImageKeyFromDataUrl } from './note-image';
 import {
+  alignNoteImage,
   buildNotesSyncResult,
   noteConflictResolutions,
   noteFingerprint,
+  noteSemanticFingerprint,
   notesMatch,
   toNoteConflict,
   type NoteSyncOutcome,
@@ -44,6 +47,7 @@ test('fingerprint changes with every field that a sync must notice', () => {
     note('note-1', { gameId: 'game-b' }),
     note('note-1', { body: 'Zerei o segundo chefe' }),
     note('note-1', { imageDataUrl: 'data:image/png;base64,AAAA' }),
+    note('note-1', { imageKey: `notes/user-a/${'a'.repeat(64)}.webp` }),
     note('note-1', { createdAt: '2026-09-02T10:00:00.000Z' }),
     note('note-1', { updatedAt: '2026-09-02T10:00:00.000Z' }),
   ];
@@ -53,6 +57,24 @@ test('fingerprint changes with every field that a sync must notice', () => {
 test('notes match only when their fingerprints match', () => {
   assert.equal(notesMatch(note('note-1'), note('note-1', { updatedAt: '2026-09-01T10:00:00Z' })), true);
   assert.equal(notesMatch(note('note-1'), note('note-1', { body: 'outra' })), false);
+});
+
+test('a note moved from its data URL to the key of the same bytes still matches; other bytes do not', () => {
+  const userId = '0d3f4c1e-8b9a-4c2d-9e7f-1a2b3c4d5e6f';
+  const gif = 'data:image/gif;base64,R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==';
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEklEQVQImWM4wSV3gkuOAUIBABz2A8H7mMe9AAAAAElFTkSuQmCC';
+  const legacy = note('note-1', { userId, imageDataUrl: gif });
+  const moved = note('note-1', { userId, imageKey: noteImageKeyFromDataUrl(userId, gif)! });
+  assert.equal(notesMatch(legacy, moved), true);
+  assert.equal(notesMatch(moved, legacy), true);
+  assert.equal(noteSemanticFingerprint(legacy), noteSemanticFingerprint(moved));
+  assert.notEqual(noteSemanticFingerprint(note('note-1', { userId })), noteSemanticFingerprint(moved));
+  assert.notEqual(noteSemanticFingerprint(note('note-1', { userId, imageDataUrl: png })), noteSemanticFingerprint(moved));
+  assert.equal(noteImageKeyFromDataUrl(userId, gif.slice(0, -1)), null);
+  assert.equal(noteFingerprint(alignNoteImage(moved, legacy)), noteFingerprint(legacy));
+  assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: png }), moved), false);
+  assert.equal(notesMatch(note('note-1', { userId, imageDataUrl: gif, body: 'outra' }), moved), false);
+  assert.equal(alignNoteImage(note('note-1', { userId, imageDataUrl: png }), moved).imageDataUrl, png);
 });
 
 test('a remote deletion offers restore or accept; every other conflict offers local or remote', () => {

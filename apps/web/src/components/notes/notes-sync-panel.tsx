@@ -6,6 +6,8 @@ import type { NotesConflictResolution } from "@/lib/notes-sync";
 import type { LocalNote } from "@/lib/types";
 import { formatDate, formatTime } from "@/lib/utils";
 import type { GameNotesSync } from "./use-game-notes";
+import { noteImageSource } from "@clube-do-jogo/domain";
+import { useWebNoteImageUrls } from "@/lib/note-images";
 
 function resolutionLabel(resolution: NotesConflictResolution): string {
   switch (resolution) {
@@ -23,14 +25,14 @@ function resolutionLabel(resolution: NotesConflictResolution): string {
 }
 
 function Version({ title, note }: { title: string; note: LocalNote | undefined }) {
+  const imageUrls = useWebNoteImageUrls(note ? [note] : []);
+  const image = note && noteImageSource(note, imageUrls);
   return (
     <div className="rounded-control bg-fill-4 p-3">
       <p className="text-caption font-semibold text-label-2">{title}</p>
       {note ? (
         <>
-          {note.imageDataUrl && (
-            <img src={note.imageDataUrl} alt="" className="mt-2 h-20 w-full rounded-[8px] object-cover" />
-          )}
+          {image && <img src={image} alt="" className="mt-2 h-20 w-full rounded-[8px] object-cover" />}
           <p className="mt-1 whitespace-pre-wrap break-words text-footnote text-label">{note.body || "(sem texto)"}</p>
           <p className="mt-1 text-caption text-label-3">
             {formatDate(note.updatedAt)} · {formatTime(note.updatedAt)}

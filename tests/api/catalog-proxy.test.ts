@@ -11,7 +11,7 @@ const auth = () => ({ auth: { getClaims: async () => verified } });
 mock.module('@supabase/ssr', { exports: { createServerClient: auth } });
 mock.module('@supabase/supabase-js', { exports: { createClient: auth } });
 mock.module('../../apps/web/src/lib/rate-limit', {
-  exports: { anonymousGate: async () => 'ok', apiGate: async () => 'ok' },
+  exports: { anonymousGate: async () => 'ok', apiGate: async () => 'ok', apiGateLimit: () => null },
 });
 
 const { NextRequest } = await import('next/server');

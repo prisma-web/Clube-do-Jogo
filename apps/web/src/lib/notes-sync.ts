@@ -1,7 +1,9 @@
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { noteImageColumns, writeNoteImageColumns, type DataSupabaseClient } from "@clube-do-jogo/data";
 import {
+  alignNoteImage,
   buildNotesSyncResult,
   noteFingerprint,
+  noteSemanticFingerprint,
   notesMatch,
   toNoteConflict,
   type NoteSyncOutcome,
@@ -9,6 +11,7 @@ import {
   type NotesSyncItem,
   type NotesSyncResult,
 } from "@clube-do-jogo/domain/notes-sync";
+import { sameNoteImage } from "@clube-do-jogo/domain";
 import type { LocalNote } from "./types";
 import { isNetworkError, userErrorMessage } from "./user-errors";
 import {
@@ -48,6 +51,10 @@ export interface NotesLocalStore {
   forget(userId: string, noteId: string): Promise<void>;
 }
 
+export interface NotesRemoteUpdateOptions {
+  preserveImage?: boolean;
+}
+
 export interface NotesRemoteStore {
   list(context: NotesSyncContext): Promise<LocalNote[]>;
   get(context: NotesSyncContext, noteId: string): Promise<LocalNote | null>;
@@ -55,6 +62,7 @@ export interface NotesRemoteStore {
   update(
     note: LocalNote,
     expectedRemoteUpdatedAt: string,
+    options?: NotesRemoteUpdateOptions,
   ): Promise<LocalNote | null>;
 }
 
@@ -102,6 +110,22 @@ const indexedDbNotesStore: NotesLocalStore = {
   forget: forgetLocalNote,
 };
 
+function preserveRemoteImageKey(
+  local: LocalNote,
+  remote: LocalNote | null | undefined,
+): LocalNote {
+  return remote?.imageKey && !local.imageKey && sameNoteImage(local, remote)
+    ? alignNoteImage(local, remote)
+    : local;
+}
+
+function canPreserveImage(local: LocalNote, reference: LocalNote): boolean {
+  return (
+    sameNoteImage(local, reference) &&
+    (!local.imageKey || local.imageKey === reference.imageKey)
+  );
+}
+
 function assertScope(note: LocalNote, context: NotesSyncContext) {
   if (note.userId !== context.userId || note.gameId !== context.gameId) {
     throw new Error(
@@ -135,7 +159,8 @@ async function markConfirmed(
     gameId: note.gameId,
     state: "synced",
     localHash: noteFingerprint(note),
-    baselineHash: noteFingerprint(confirmedRemote),
+    baselineHash: noteFingerprint(alignNoteImage(confirmedRemote, note)),
+    baselineSemanticHash: noteSemanticFingerprint(confirmedRemote),
     baselineUpdatedAt: confirmedRemote.updatedAt,
     attemptedAt: now,
     confirmedAt: now,
@@ -214,6 +239,7 @@ async function persistConflict(
     state: "conflict",
     localHash: noteFingerprint(local),
     baselineHash: previous?.baselineHash,
+    baselineSemanticHash: previous?.baselineSemanticHash,
     baselineUpdatedAt: previous?.baselineUpdatedAt,
     attemptedAt: now,
     confirmedAt: previous?.confirmedAt,
@@ -338,10 +364,12 @@ async function syncOne(
         if (found) {
           assertScope(found, context);
           if (notesMatch(local, found)) {
-            await markConfirmed(stores.local, local, found, stores.now);
+            const synced = preserveRemoteImageKey(local, found);
+            if (synced !== local) await stores.local.saveNote(synced);
+            await markConfirmed(stores.local, synced, found, stores.now);
             return {
-              note: local,
-              item: { noteId: local.id, status: "synced", source },
+              note: synced,
+              item: { noteId: synced.id, status: "synced", source },
             };
           }
           const conflict = await persistConflict(
@@ -362,12 +390,17 @@ async function syncOne(
       }
     }
 
-    const remoteHash = noteFingerprint(remote);
+    const remoteHash = noteFingerprint(alignNoteImage(remote, local));
     if (localHash === remoteHash) {
-      await markConfirmed(stores.local, local, remote, stores.now);
+      const synced =
+        remote.imageKey && !local.imageKey && sameNoteImage(local, remote)
+          ? remote
+          : local;
+      if (synced !== local) await stores.local.saveNote(synced);
+      await markConfirmed(stores.local, synced, remote, stores.now);
       return {
-        note: local,
-        item: { noteId: local.id, status: "synced", source },
+        note: synced,
+        item: { noteId: synced.id, status: "synced", source },
       };
     }
 
@@ -387,8 +420,12 @@ async function syncOne(
       };
     }
 
-    const localChanged = localHash !== metadata.baselineHash;
-    const remoteChanged = remoteHash !== metadata.baselineHash;
+    const localChanged = metadata.baselineSemanticHash
+      ? noteSemanticFingerprint(local) !== metadata.baselineSemanticHash
+      : localHash !== metadata.baselineHash;
+    const remoteChanged = metadata.baselineSemanticHash
+      ? noteSemanticFingerprint(remote) !== metadata.baselineSemanticHash
+      : remoteHash !== metadata.baselineHash;
 
     if (!localChanged && remoteChanged) {
       await stores.local.saveNote(remote);
@@ -400,15 +437,23 @@ async function syncOne(
     }
 
     if (localChanged && !remoteChanged) {
-      const deferred = await deferWrite(local, metadata, stores, source);
+      const nextLocal = preserveRemoteImageKey(local, remote);
+      const preserveImage = canPreserveImage(local, remote);
+      const deferred = await deferWrite(nextLocal, metadata, stores, source);
       if (deferred) return deferred;
-      await markPending(stores.local, local, metadata, stores.now);
-      const updated = await stores.remote.update(local, remote.updatedAt);
+      await markPending(stores.local, nextLocal, metadata, stores.now);
+      const updated = await stores.remote.update(
+        nextLocal,
+        remote.updatedAt,
+        preserveImage ? { preserveImage: true } : undefined,
+      );
       if (updated) {
-        await markConfirmed(stores.local, local, updated, stores.now);
+        const synced = preserveRemoteImageKey(nextLocal, updated);
+        if (synced !== local) await stores.local.saveNote(synced);
+        await markConfirmed(stores.local, synced, updated, stores.now);
         return {
-          note: local,
-          item: { noteId: local.id, status: "synced", source },
+          note: synced,
+          item: { noteId: synced.id, status: "synced", source },
         };
       }
 
@@ -430,10 +475,12 @@ async function syncOne(
       }
       assertScope(current, context);
       if (notesMatch(local, current)) {
-        await markConfirmed(stores.local, local, current, stores.now);
+        const synced = preserveRemoteImageKey(local, current);
+        if (synced !== local) await stores.local.saveNote(synced);
+        await markConfirmed(stores.local, synced, current, stores.now);
         return {
-          note: local,
-          item: { noteId: local.id, status: "synced", source },
+          note: synced,
+          item: { noteId: synced.id, status: "synced", source },
         };
       }
       const conflict = await persistConflict(
@@ -648,8 +695,10 @@ export async function resolveNoteConflict(
       if (!found || !notesMatch(local, found)) throw error;
       inserted = found;
     }
-    await markConfirmed(localStore, local, inserted, now);
-    return local;
+    const synced = preserveRemoteImageKey(local, inserted);
+    if (synced !== local) await localStore.saveNote(synced);
+    await markConfirmed(localStore, synced, inserted, now);
+    return synced;
   }
 
   if (
@@ -670,10 +719,18 @@ export async function resolveNoteConflict(
 
   if (resolution !== "use-local")
     throw new Error("Escolha uma das opções exibidas para resolver o conflito.");
-  const updated = await stores.remote.update(local, currentRemote.updatedAt);
+  const nextLocal = preserveRemoteImageKey(local, currentRemote);
+  const preserveImage = canPreserveImage(local, currentRemote);
+  const updated = await stores.remote.update(
+    nextLocal,
+    currentRemote.updatedAt,
+    preserveImage ? { preserveImage: true } : undefined,
+  );
   if (!updated) throw new StaleNoteConflictError(noteId);
-  await markConfirmed(localStore, local, updated, now);
-  return local;
+  const synced = preserveRemoteImageKey(nextLocal, updated);
+  if (synced !== local) await localStore.saveNote(synced);
+  await markConfirmed(localStore, synced, updated, now);
+  return synced;
 }
 
 export type NoteWriteResult =
@@ -694,17 +751,35 @@ export async function writeNote(
   let staged = false;
   try {
     metadata = await localStore.getMetadata(context.userId, note.id);
+    if (
+      metadata?.baselineHash &&
+      !metadata.baselineSemanticHash &&
+      previous &&
+      noteFingerprint(previous) === metadata.baselineHash
+    ) {
+      metadata = {
+        ...metadata,
+        baselineSemanticHash: noteSemanticFingerprint(previous),
+      };
+    }
     await localStore.saveNote(note);
     await markPending(localStore, note, metadata, now);
     staged = true;
   } catch {
   }
 
-  const confirm = async (remote: LocalNote): Promise<NoteWriteResult> => {
+  const confirm = async (
+    saved: LocalNote,
+    remote: LocalNote,
+  ): Promise<NoteWriteResult> => {
     assertScope(remote, context);
-    if (!notesMatch(note, remote))
+    const aligned = preserveRemoteImageKey(saved, remote);
+    if (!notesMatch(aligned, remote))
       throw new Error("O servidor não confirmou integralmente a anotação.");
-    if (staged) await markConfirmed(localStore, note, remote, now);
+    if (staged) {
+      if (aligned !== note) await localStore.saveNote(aligned);
+      await markConfirmed(localStore, aligned, remote, now);
+    }
     return { status: "synced" };
   };
 
@@ -716,11 +791,39 @@ export async function writeNote(
 
   try {
     if (expectedRemoteUpdatedAt) {
-      const updated = await stores.remote.update(note, expectedRemoteUpdatedAt);
-      return updated ? await confirm(updated) : { status: "conflict" };
+      let noteToWrite = preserveRemoteImageKey(note, previous);
+      const previousMatchesBaseline = Boolean(
+        previous &&
+          (staged
+            ? metadata?.baselineHash &&
+              (metadata.baselineSemanticHash
+                ? noteSemanticFingerprint(previous) ===
+                  metadata.baselineSemanticHash
+                : noteFingerprint(previous) === metadata.baselineHash)
+            : true),
+      );
+      let preserveImage =
+        previousMatchesBaseline && canPreserveImage(noteToWrite, previous!);
+      if (
+        !previousMatchesBaseline &&
+        noteToWrite.imageDataUrl &&
+        !noteToWrite.imageKey
+      ) {
+        const current = await stores.remote.get(context, note.id);
+        if (!current) return { status: "conflict" };
+        assertScope(current, context);
+        preserveImage = canPreserveImage(noteToWrite, current);
+        noteToWrite = preserveRemoteImageKey(noteToWrite, current);
+      }
+      const updated = await stores.remote.update(
+        noteToWrite,
+        expectedRemoteUpdatedAt,
+        preserveImage ? { preserveImage: true } : undefined,
+      );
+      return updated ? await confirm(noteToWrite, updated) : { status: "conflict" };
     }
     try {
-      return await confirm(await stores.remote.insert(note));
+      return await confirm(note, await stores.remote.insert(note));
     } catch (insertError) {
       if (insertError instanceof NotesWriteError || isNetworkError(insertError))
         throw insertError;
@@ -733,7 +836,7 @@ export async function writeNote(
       if (!found) throw insertError;
       assertScope(found, context);
       return notesMatch(note, found)
-        ? await confirm(found)
+        ? await confirm(preserveRemoteImageKey(note, found), found)
         : { status: "conflict" };
     }
   } catch (error) {
@@ -790,6 +893,7 @@ interface GameNoteRow {
   game_id: string;
   body: string;
   image_data_url: string | null;
+  image_key?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -801,18 +905,19 @@ function fromGameNoteRow(row: GameNoteRow): LocalNote {
     gameId: row.game_id,
     body: row.body,
     imageDataUrl: row.image_data_url || undefined,
+    ...(row.image_key ? { imageKey: row.image_key } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-function toGameNoteRow(note: LocalNote): GameNoteRow {
+function toGameNoteRow(note: LocalNote) {
   return {
     id: note.id,
     user_id: note.userId,
     game_id: note.gameId,
     body: note.body,
-    image_data_url: note.imageDataUrl || null,
+    ...noteImageColumns(note, "insert"),
     created_at: note.createdAt,
     updated_at: note.updatedAt,
   };
@@ -891,9 +996,20 @@ function throwIfSupabaseWriteError(error: SupabaseErrorLike | null) {
 }
 
 const NOTE_LIST_COLUMNS = "id,user_id,game_id,body,created_at,updated_at";
+const NOTE_LIST_COLUMNS_WITH_KEY = "id,user_id,game_id,body,image_key,created_at,updated_at";
 const FULL_ROWS_CHUNK = 40;
 
-type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url">;
+type GameNoteSummaryRow = Omit<GameNoteRow, "image_data_url" | "image_key"> & {
+  image_key?: string | null;
+};
+
+function missingSelectImageKey(error: SupabaseErrorLike | null) {
+  return Boolean(
+    error &&
+      (error.code === "42703" || error.code === "PGRST204") &&
+      /image_key/.test(error.message || ""),
+  );
+}
 
 async function confirmedLocalNotes(
   localStore: NotesLocalStore,
@@ -928,17 +1044,24 @@ export function createSupabaseNotesRemote(
     async list(context) {
       const rows: GameNoteSummaryRow[] = [];
       const pageSize = 500;
+      let useImageKeyColumn = true;
       for (let start = 0; ; start += pageSize) {
-        const { data, error } = await supabase
-          .from("game_notes")
-          .select(NOTE_LIST_COLUMNS)
-          .eq("user_id", context.userId)
-          .eq("game_id", context.gameId)
-          .order("created_at")
-          .order("id")
-          .range(start, start + pageSize - 1);
+        const readPage = (withKey: boolean) =>
+          supabase
+            .from("game_notes")
+            .select(withKey ? NOTE_LIST_COLUMNS_WITH_KEY : NOTE_LIST_COLUMNS)
+            .eq("user_id", context.userId)
+            .eq("game_id", context.gameId)
+            .order("created_at")
+            .order("id")
+            .range(start, start + pageSize - 1);
+        let { data, error } = await readPage(useImageKeyColumn);
+        if (useImageKeyColumn && missingSelectImageKey(error)) {
+          useImageKeyColumn = false;
+          ({ data, error } = await readPage(false));
+        }
         throwIfSupabaseError(error);
-        const page = (data || []) as GameNoteSummaryRow[];
+        const page = (data || []) as unknown as GameNoteSummaryRow[];
         rows.push(...page);
         if (page.length < pageSize) break;
       }
@@ -948,11 +1071,16 @@ export function createSupabaseNotesRemote(
       for (const row of rows) {
         const local = confirmed.get(row.id);
         if (local) {
+          const remoteKey = row.image_key || null;
           const candidate = fromGameNoteRow({
             ...row,
-            image_data_url: local.note.imageDataUrl || null,
+            image_data_url: remoteKey ? null : local.note.imageDataUrl || null,
+            image_key: remoteKey ?? (!useImageKeyColumn ? local.note.imageKey || null : null),
           });
-          if (noteFingerprint(candidate) === local.baselineHash) {
+          if (
+            noteFingerprint(alignNoteImage(candidate, local.note)) ===
+            local.baselineHash
+          ) {
             notes.set(row.id, candidate);
             continue;
           }
@@ -995,21 +1123,39 @@ export function createSupabaseNotesRemote(
       throwIfSupabaseWriteError(error);
       return fromGameNoteRow(data as GameNoteRow);
     },
-    async update(note, expectedRemoteUpdatedAt) {
-      const changes = {
-        body: note.body,
-        image_data_url: note.imageDataUrl || null,
-        created_at: note.createdAt,
-        updated_at: note.updatedAt,
-      };
-      const { data, error } = await supabase
-        .from("game_notes")
-        .update(changes)
-        .eq("id", note.id)
-        .eq("user_id", note.userId)
-        .eq("game_id", note.gameId)
-        .eq("updated_at", expectedRemoteUpdatedAt)
-        .select("*");
+    async update(note, expectedRemoteUpdatedAt, options) {
+      if (options?.preserveImage) {
+        const { data, error } = await supabase
+          .from("game_notes")
+          .update({
+            body: note.body,
+            created_at: note.createdAt,
+            updated_at: note.updatedAt,
+          })
+          .eq("id", note.id)
+          .eq("user_id", note.userId)
+          .eq("game_id", note.gameId)
+          .eq("updated_at", expectedRemoteUpdatedAt)
+          .select("*");
+        throwIfSupabaseWriteError(error);
+        const rows = (data || []) as GameNoteRow[];
+        return rows[0] ? fromGameNoteRow(rows[0]) : null;
+      }
+      const { data, error } = await writeNoteImageColumns(noteImageColumns(note, "update"), (columns) =>
+        supabase
+          .from("game_notes")
+          .update({
+            body: note.body,
+            ...columns,
+            created_at: note.createdAt,
+            updated_at: note.updatedAt,
+          })
+          .eq("id", note.id)
+          .eq("user_id", note.userId)
+          .eq("game_id", note.gameId)
+          .eq("updated_at", expectedRemoteUpdatedAt)
+          .select("*"),
+      );
       throwIfSupabaseWriteError(error);
       const rows = (data || []) as GameNoteRow[];
       return rows[0] ? fromGameNoteRow(rows[0]) : null;
