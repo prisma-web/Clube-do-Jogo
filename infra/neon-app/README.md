@@ -30,10 +30,13 @@ Cada arquivo é idempotente e pode ser reaplicado. Rode cada um numa conexão no
    troca `session_assured()` e `list_own_sessions()`,
    falha se sobrar função, view ou policy lendo `auth.users`, `auth.sessions` ou `auth.mfa_factors`
    e por fim remove essas três tabelas.
-5. `003_neon_profile_lifecycle.sql`: `ensure_profile`, `delete_user_account_data` e o filtro de contas
-   excluídas em `public_profile`, `can_view_profile`, `follow_user` e `trending_signals`. O filtro é um ajuste
-   textual na definição atual de cada função: reaplique o `003` depois de qualquer migração que recrie uma
-   delas. Se a definição mudar a ponto de o trecho esperado não aparecer uma vez só, o `003` falha em vez de
+5. `003_neon_profile_lifecycle.sql`: `ensure_profile`, `delete_user_account_data`, `private.deleted_account_ids()`,
+   a policy restritiva `hide_deleted_accounts`, os gatilhos `neon_guard_deleted_profile` e `neon_live_actor` e o
+   filtro de contas excluídas nas funções `SECURITY DEFINER` que listam pessoas (lista em "Contas excluídas na
+   leitura"). O filtro é um ajuste textual na definição atual de cada função, e a policy e o gatilho de ator são
+   criados para cada tabela com FK para `profiles`: reaplique o `003` depois de qualquer migração que recrie uma
+   dessas funções ou crie uma tabela com FK para `profiles`. Se a definição mudar a ponto de o trecho esperado não
+   aparecer uma vez só, ou se uma tabela com FK `CASCADE` para `profiles` estiver sem RLS, o `003` falha em vez de
    seguir sem o filtro.
 
 Depois rode `npm run db:supabase-to-neon` (veja abaixo).
@@ -65,9 +68,13 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   primeiro login Google, ou pela própria pessoa com sessão válida. Cria o perfil como o antigo
   gatilho `handle_new_user` (nome padrão `Membro`, avatar validado, e-mail do JWT quando é a própria
   pessoa) e nunca altera um perfil existente. Recusa (`Account deleted`) um id de `private.deleted_accounts`
-  ou um perfil anonimizado, para qualquer chamador. Um primeiro login Google traz um id novo e passa.
-- **`delete_user_account_data(p_user_id)`**: só `service_role` ou o dono do banco. Primeiro trava, em
-  ordem de id, os clubes em que a pessoa é dona ativa (o mesmo `clubs FOR UPDATE` de `redeem_club_invite` e
+  ou um perfil anonimizado, para qualquer chamador. Um primeiro login Google traz um id novo e passa. Antes de ler
+  `private.deleted_accounts` toma `pg_advisory_xact_lock_shared` na chave `neon_account_lifecycle:<id>`, a mesma
+  que a exclusão toma em modo exclusivo: um `ensure_profile` que começa durante uma exclusão aberta (inclusive a de
+  resultado `absent`) espera o `COMMIT` dela e recusa.
+- **`delete_user_account_data(p_user_id)`**: só `service_role` ou o dono do banco. Toma o
+  `pg_advisory_xact_lock` exclusivo de `neon_account_lifecycle:<id>` (duas exclusões da mesma conta se
+  enfileiram), depois trava, em ordem de id, os clubes em que a pessoa é dona ativa (o mesmo `clubs FOR UPDATE` de `redeem_club_invite` e
   `accept_club_invite`), e só então confere os membros: recusa quem ainda é dono ativo de clube com outros
   membros ativos. Um resgate de convite em andamento termina antes e faz a exclusão recusar; um resgate que
   chega depois encontra o clube arquivado, porque a exclusão arquiva os clubes que ficariam sem dono. Grava o id
@@ -76,8 +83,33 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   histórico de auditoria `RESTRICT` (`role_events.changed_by`, `club_cycle_events.performed_by`),
   apaga o perfil e o cascata leva o resto. Com histórico, apaga todos os dados da pessoa, mantém o
   perfil como `Conta excluída` com `deleted_at` e confere que nada mais aponta para ela.
-- **Contas excluídas na leitura**: `public_profile` devolve `NULL`, `can_view_profile` devolve `false` e
-  `follow_user` recusa um perfil com `deleted_at`.
+- **Contas excluídas na leitura**: vale para as anonimizadas pela exclusão e para as que a cópia traz com
+  `auth.users.deleted_at` (estas mantêm os dados, só marcados). `private.deleted_account_ids()` (`SECURITY DEFINER`)
+  junta `private.deleted_accounts` e `profiles.deleted_at`. A policy `RESTRICTIVE` `hide_deleted_accounts`
+  (`SELECT`, `anon` e `authenticated`) esconde a linha de `profiles` e, em toda tabela com FK `ON DELETE CASCADE`
+  para `profiles` (`game_logs`, `game_lists`, `club_memberships`, `user_follows`, `votes`, `club_messages`…), toda
+  linha em que alguma dessas colunas é uma conta excluída. Isso cobre as funções `SECURITY INVOKER`
+  (`club_member_list`, `my_club_cards`, `follow_suggestions`, `friend_activity`, `explore_friends`). As
+  `SECURITY DEFINER` não passam por RLS e recebem o filtro: `hidden_profile_ids` (e com ela as policies
+  `profile_access`, `goty_circle_ids` e `suggested_people`), `my_followee_ids`, `friend_ids`, `social_profile_ids`,
+  `visible_profile_ids`, `readable_library_user_ids` (e `can_read_library`), `listed_people`, `suggested_people`,
+  `follow_counts` (devolve `NULL` para a conta excluída e não a conta nos números dos outros), `profile_follows`,
+  `my_follow_requests`, `club_vote_participation`, `preview_club_invite`, `explore_home` (também para `anon`) e
+  `explore_home_shared`. `public_profile` devolve `NULL`, `can_view_profile` devolve `false` e `follow_user` recusa
+  um perfil com `deleted_at`. O histórico de clube que uma conta copiada como excluída deixou (votos já contados no
+  ranking, mensagens, presenças) continua nas funções `SECURITY DEFINER` desse histórico; nas `SECURITY INVOKER` o
+  autor aparece sem perfil. `profiles.email` segue sem `SELECT` para `anon` e `authenticated`.
+- **Escritas durante uma exclusão**: `neon_guard_deleted_profile` (`BEFORE INSERT OR UPDATE` em `profiles`) recusa
+  criar um perfil cujo id está em `private.deleted_accounts` sem `deleted_at`, limpar `deleted_at` e qualquer
+  `UPDATE` de `anon`/`authenticated` num perfil com `deleted_at`. Um `UPDATE profiles` que esperava a trava da
+  exclusão reavalia a linha nova e cai nesse gatilho em vez de sobrescrever `Conta excluída`.
+  `neon_live_actor` (`BEFORE INSERT OR UPDATE` em toda tabela com FK para `profiles`) roda só quando quem chama é
+  `anon`/`authenticated`, também dentro de funções `SECURITY DEFINER`: trava o perfil de `auth.uid()` com
+  `FOR KEY SHARE` (a trava que a FK já toma, na mesma ordem) e recusa (`42501`, `Account deleted`) se ele tem
+  `deleted_at` ou está em `private.deleted_accounts`. Uma escrita que começa com a exclusão aberta espera o `COMMIT`
+  dela e falha; uma que começou antes faz a exclusão esperar e é apagada por ela. `accept_club_invite` e
+  `accept_club_invite_outcome` esperam o `clubs FOR UPDATE` da exclusão e encontram o clube arquivado
+  (`Unavailable club`). Escritas que só apontam para outra pessoa (avisos, snapshots de ciclo) não são barradas.
 - **`trending_signals`**: elegíveis são perfis com `created_at` anterior ao corte, sem
   `deleted_at`, fora de `private.deleted_accounts` e sem perfil trancado. Perfis anteriores a `migration_monthly_club.sql` têm
   `created_at` igual à data daquela migração, não à do cadastro, o que só os torna mais novos.
@@ -114,12 +146,13 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
   e as inscrições de push do Postgres; `--skip schema.tabela` deixa qualquer outra.
 - Contas com `auth.users.deleted_at` na origem chegam com `profiles.deleted_at` igual e em
   `private.deleted_accounts`, conferidos pelo id antes do `COMMIT`.
-- `--truncate-target` esvazia as tabelas copiadas e `private.deleted_accounts`, sem `CASCADE`. Recusa antes de
-  gravar quando uma tabela fora dessa lista (outro schema, ou uma tabela de `--skip`) tem FK para alguma delas.
+- `--truncate-target` esvazia as tabelas copiadas e `private.deleted_accounts` com `TRUNCATE ONLY` em cada uma, sem
+  `CASCADE`. Recusa antes de gravar quando uma tabela fora dessa lista (outro schema, ou uma tabela de `--skip`) tem
+  FK para alguma delas ou herda de alguma (`pg_inherits`).
 - Recusa: destino igual à origem, destino com cara de Supabase (host `*.supabase.co`, schema
   `supabase_migrations` ou `storage.objects`), destino sem o `002`/`003` aplicados, schema com
   colunas diferentes, diferença de funções, policies, gatilhos ou grants (aceite com
-  `--allow-schema-drift`) e destino com linhas sem `--truncate-target`. Um Neon recém-provisionado
+  `--allow-schema-drift`; os objetos que só o `003` cria não contam) e destino com linhas sem `--truncate-target`. Um Neon recém-provisionado
   já tem as linhas de referência das migrações, então o ensaio usa `--truncate-target`.
 - Reinicia cada sequência copiada com `ALTER SEQUENCE ... RESTART WITH`, dentro da transação: o próximo valor é o
   da origem ou o maior id copiado mais um, o que for maior. Sequências de tabelas puladas ficam como estão.
@@ -141,4 +174,5 @@ dois bancos Neon (`pg_session_jwt` simulado em `tests/parity/pg_session_jwt/`, c
 de novo, para provar a idempotência) e roda `tests/parity/*.test.ts` com tokens emitidos pelo próprio
 `apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim;
 `neon-lifecycle.test.ts` confirma cada passo em conexões separadas (sessão anterior à exclusão, corrida entre
-exclusão do dono e resgate de convite) e roda depois dele.
+exclusão do dono e resgate ou aceite de convite, contas excluídas fora de busca, explorar, clubes e seguidores,
+`ensure_profile`, `UPDATE profiles` e diário que começam com a exclusão aberta) e roda depois dele.

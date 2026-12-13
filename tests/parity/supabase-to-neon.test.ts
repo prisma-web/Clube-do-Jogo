@@ -298,6 +298,30 @@ test('a soft-deleted Supabase account stays deleted on Neon and leaves identitie
     const games = await trending();
     assert.ok(games.includes(GAMES[1]));
     assert.ok(!games.includes(GAMES[2]), 'activity of a soft-deleted account leaves trending');
+
+    const s = session(target, await issuer());
+    await s.begin();
+    try {
+      const ids = (items: Array<{ id: string }>) => items.map((item) => item.id);
+      await s.asUser({ id: PEOPLE[0].id, email: 'ana.legacy@example.com', sessionId: randomUUID() });
+      const members = await s.rows<{ user_id: string }>('SELECT user_id::text FROM club_member_list($1) ORDER BY user_id', [club]);
+      assert.deepEqual(members.map((m) => m.user_id), PEOPLE.slice(0, 3).map((p) => p.id).sort());
+      for (const sort of ['active', 'name', 'suggested']) {
+        await s.resetLimits();
+        assert.ok(!ids((await s.call<{ items: Array<{ id: string }> }>('search_people($1, $2)', [null, sort])).items).includes(duda.id));
+      }
+      await s.resetLimits();
+      assert.deepEqual(ids((await s.call<{ items: Array<{ id: string }> }>('search_people($1)', ['Duda'])).items), []);
+      assert.equal(await s.call('follow_counts($1)', [duda.id]), null);
+      for (const table of ['profiles WHERE id', 'game_logs WHERE user_id', 'votes WHERE user_id', 'club_memberships WHERE user_id']) {
+        assert.deepEqual(await s.rows(`SELECT 1 FROM ${table} = $1`, [duda.id]), [], `a copied soft-deleted account shows in ${table}`);
+      }
+      await s.asAnon();
+      await s.resetLimits();
+      assert.deepEqual(ids((await s.call<{ items: Array<{ id: string }> }>('search_people($1)', ['Duda'])).items), []);
+    } finally {
+      await target.query('ROLLBACK');
+    }
   } finally {
     await source.query('UPDATE auth.users SET deleted_at = NULL WHERE id = $1', [duda.id]);
   }
@@ -322,6 +346,23 @@ test('--truncate-target refuses when a table it would not copy references one it
   assert.equal(skipped.status, 2, skipped.stderr);
   assert.match(skipped.stderr, /public\.favorite_games -> public\.profiles/);
   assert.deepEqual(await counts(target, GUARDED), before);
+});
+
+test('--truncate-target refuses when a table it would not copy inherits from any table it would empty', async () => {
+  await target.query('CREATE SCHEMA parity_heirs');
+  await target.query('CREATE TABLE parity_heirs.old_votes () INHERITS (public.votes)');
+  await target.query('INSERT INTO parity_heirs.old_votes SELECT * FROM ONLY public.votes LIMIT 1');
+  try {
+    const tables = [...GUARDED, 'parity_heirs.old_votes'];
+    const before = await counts(target, tables);
+    assert.equal(before['parity_heirs.old_votes'], 1);
+    const run = migrate(['--execute', '--truncate-target']);
+    assert.equal(run.status, 2, run.stderr);
+    assert.match(run.stderr, /parity_heirs\.old_votes inherits public\.votes/);
+    assert.deepEqual(await counts(target, tables), before);
+  } finally {
+    await target.query('DROP SCHEMA parity_heirs CASCADE');
+  }
 });
 
 test('--identities-out is written only after every guard passes, always with mode 600', async () => {

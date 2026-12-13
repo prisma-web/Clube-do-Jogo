@@ -13,7 +13,10 @@ const PUSH_TABLES = [
 ];
 const NEON_ONLY_FUNCTIONS = [
   'public.ensure_profile(uuid,text,text)', 'public.delete_user_account_data(uuid)', 'private.api_caller()',
+  'private.deleted_account_ids()', 'private.guard_deleted_profile()', 'private.assert_live_actor()',
 ];
+const NEON_ONLY_POLICY = ':hide_deleted_accounts:';
+const NEON_ONLY_TRIGGERS = [':neon_live_actor', ':neon_guard_deleted_profile'];
 const TARGET_MANAGED_TABLES = ['private.deleted_accounts'];
 const SUPABASE_HOST = /(^|\.)(supabase\.(co|com|net|in)|pooler\.supabase\.com)$/i;
 const BATCH_ROWS = 1000;
@@ -230,7 +233,8 @@ async function schemaPlan(source, target, sourceTables, opts) {
     });
   }
   const [sourceObjects, targetObjects] = await Promise.all([objects(source), objects(target)]);
-  const neonOnly = (key) => NEON_ONLY_FUNCTIONS.some((fn) => key.startsWith(fn.replace(/\(.*$/, '(')));
+  const neonOnly = (key) => NEON_ONLY_FUNCTIONS.some((fn) => key.startsWith(fn.replace(/\(.*$/, '(')))
+    || key.includes(NEON_ONLY_POLICY) || NEON_ONLY_TRIGGERS.some((name) => key.endsWith(name));
   const skipped = (key) => [...opts.skip].some((table) => key.startsWith(`${table}:`) || key.startsWith(`${table}.`));
   const drift = {};
   for (const kind of Object.keys(sourceObjects)) {
@@ -331,7 +335,14 @@ async function externalReferences(target, list) {
      JOIN pg_class pt ON pt.oid = c.confrelid JOIN pg_namespace pn ON pn.oid = pt.relnamespace
      WHERE c.contype = 'f' AND pn.nspname || '.' || pt.relname = ANY ($1) AND NOT (cn.nspname || '.' || ct.relname = ANY ($1))
      ORDER BY 1, 2`, [list]);
-  return rows.map((row) => `${row.child} -> ${row.parent}`);
+  const { rows: heirs } = await target.query(
+    `SELECT DISTINCT cn.nspname || '.' || ct.relname AS child, pn.nspname || '.' || pt.relname AS parent
+     FROM pg_inherits i
+     JOIN pg_class ct ON ct.oid = i.inhrelid JOIN pg_namespace cn ON cn.oid = ct.relnamespace
+     JOIN pg_class pt ON pt.oid = i.inhparent JOIN pg_namespace pn ON pn.oid = pt.relnamespace
+     WHERE pn.nspname || '.' || pt.relname = ANY ($1) AND NOT (cn.nspname || '.' || ct.relname = ANY ($1))
+     ORDER BY 1, 2`, [list]);
+  return [...rows.map((row) => `${row.child} -> ${row.parent}`), ...heirs.map((row) => `${row.child} inherits ${row.parent}`)];
 }
 
 async function softDeletedUsers(source) {
@@ -491,7 +502,7 @@ async function run(opts) {
     if (opts.truncate) {
       const outside = await externalReferences(target, truncateList);
       if (outside.length) {
-        throw new Refusal(`Tables outside the copy reference tables --truncate-target would empty (copy them too or empty them first):\n  ${outside.join('\n  ')}`);
+        throw new Refusal(`Tables outside the copy reference or inherit tables --truncate-target would empty (copy them too or empty them first):\n  ${outside.join('\n  ')}`);
       }
     }
     if (!opts.execute) {
@@ -502,7 +513,7 @@ async function run(opts) {
       throw new Refusal(`Target tables already hold rows (pass --truncate-target on a Neon rehearsal): ${report.nonEmptyTarget.join(', ')}`);
     }
     await target.query('SET LOCAL session_replication_role = replica');
-    if (opts.truncate) await target.query(`TRUNCATE ${truncateList.map(qualified).join(', ')}`);
+    if (opts.truncate) await target.query(`TRUNCATE ${truncateList.map((table) => `ONLY ${qualified(table)}`).join(', ')}`);
     report.copied = {};
     for (const entry of plan.copies) report.copied[entry.table] = await copyTable(source, target, entry);
     await markSoftDeleted(target, softDeleted);
