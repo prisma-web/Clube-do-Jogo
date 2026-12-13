@@ -46,6 +46,7 @@ import {
   quickDeckRoundKey,
   quickDeckStateBlocked,
   quickDeckStep,
+  quickDeckThrow,
   quickVoteLean,
   quickVotingLimitMessage,
   quickDeckPosition,
@@ -168,7 +169,7 @@ function useSlots() {
   return { motions: state.motions, take, release, settle, slotOf: (gameId: string) => state.of.get(gameId) ?? null };
 }
 
-function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, reduced, viewport, leanX, leanY, touching, onRelease, onTap, onGone }: {
+function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, throwable, reduced, viewport, leanX, leanY, touching, onRelease, onTap, onGone }: {
   item: RankingItem;
   motion: CardMotion;
   depth: number;
@@ -177,12 +178,13 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   held: boolean;
   shake: number;
   interactive: boolean;
+  throwable: Record<'would_play' | 'neutral', boolean>;
   reduced: boolean;
   viewport: { width: number; height: number };
   leanX: SharedValue<number>;
   leanY: SharedValue<number>;
   touching: SharedValue<boolean>;
-  onRelease: (gameId: string, choice: VoteChoice | null) => void;
+  onRelease: (gameId: string, choice: VoteChoice | null) => boolean;
   onTap: (gameId: string) => void;
   onGone: (gameId: string) => void;
 }) {
@@ -192,6 +194,8 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   const { x, y, fade, px, py, pr, ps, po, dim } = motion;
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
+  const thrown = useSharedValue(false);
+  const threw = useRef(false);
 
   useEffect(() => {
     if (role === 'flying') return;
@@ -224,7 +228,13 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   }, [reduced, role, shake, x, y]);
 
   useEffect(() => {
-    if (role !== 'flying' || !flight) return;
+    if (role === 'flying') return;
+    thrown.set(false);
+    threw.current = false;
+  }, [role, thrown]);
+
+  useEffect(() => {
+    if (role !== 'flying' || !flight || threw.current) return;
     const done = (finished?: boolean) => {
       'worklet';
       if (finished !== false) scheduleOnRN(onGone, gameId);
@@ -253,6 +263,18 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
     [isTop],
   );
 
+  const release = useCallback(
+    (choice: VoteChoice | null, sent: boolean) => {
+      threw.current = sent;
+      if (onRelease(gameId, choice) || !sent) return;
+      threw.current = false;
+      thrown.set(false);
+      x.set(withSpring(0, SETTLE));
+      y.set(withSpring(0, SETTLE));
+    },
+    [gameId, onRelease, thrown, x, y],
+  );
+
   const pan = usePanGesture({
     enabled: isTop && interactive,
     minDistance: 6,
@@ -263,28 +285,47 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
       touching.set(false);
     },
     onActivate: () => {
+      if (thrown.get()) return;
       cancelAnimation(x);
       cancelAnimation(y);
       startX.set(x.get());
       startY.set(y.get());
     },
     onUpdate: (event) => {
+      if (thrown.get()) return;
       x.set(startX.get() + event.translationX);
       y.set(startY.get() + event.translationY);
     },
     onDeactivate: (event) => {
+      if (thrown.get()) return;
       const choice = releaseChoice(x.get(), y.get(), event.velocityX, event.velocityY);
       if (choice === null) {
         x.set(reduced ? 0 : withSpring(0, SETTLE));
         y.set(reduced ? 0 : withSpring(0, SETTLE));
       }
-      scheduleOnRN(onRelease, gameId, choice);
+      const sent = !reduced && (choice === 'would_play' || choice === 'neutral') && throwable[choice];
+      if (sent) {
+        thrown.set(true);
+        const direction = choice === 'neutral' ? 'down' : 'right';
+        const path = quickDeckThrow(direction, { x: x.get(), y: y.get() }, { x: event.velocityX, y: event.velocityY }, viewport);
+        const done = (finished?: boolean) => {
+          'worklet';
+          if (finished !== false) scheduleOnRN(onGone, gameId);
+        };
+        scheduleOnRN(release, choice, true);
+        x.set(withTiming(path.x, { duration: path.duration, easing: Easing.bezier(...path.easeX) }, direction === 'right' ? done : undefined));
+        y.set(withTiming(path.y, { duration: path.duration, easing: Easing.bezier(...path.easeY) }, direction === 'down' ? done : undefined));
+        return;
+      }
+      scheduleOnRN(release, choice, false);
     },
   });
   const tap = useTapGesture({
     enabled: isTop && interactive,
     maxDistance: 10,
-    onActivate: () => scheduleOnRN(onTap, gameId),
+    onActivate: () => {
+      if (!thrown.get()) scheduleOnRN(onTap, gameId);
+    },
   });
   const gesture = useCompetingGestures(pan, tap);
 
@@ -428,6 +469,7 @@ export function QuickVotingDeck() {
   const used = wouldPlayUsed(ranking, ledger);
   const context = { roundKey, topId: top?.game.id ?? null, wouldPlayUsed: used, voteLimit };
   const wouldPlayBlocked = quickDeckStateBlocked(deck, context);
+  const throwable = useMemo(() => ({ would_play: !wouldPlayBlocked, neutral: true }), [wouldPlayBlocked]);
   const finished = !top && flights.length === 0 && round.reviewed.size > 0;
   const { position, total } = quickDeckPosition(ballotProgress(ranking, ledger, round.reviewed));
 
@@ -460,20 +502,22 @@ export function QuickVotingDeck() {
     });
   }
 
-  function choose(gameId: string, choice: VoteChoice) {
+  function choose(gameId: string, choice: VoteChoice): boolean {
     const item = live.find((entry) => entry.game.id === gameId);
     const step = dispatch({ type: 'choose', gameId, choice });
     if (step.blocked) {
       haptic.warn();
       if (voteLimit !== null) toast({ message: quickVotingLimitMessage(voteLimit) });
       setShake((n) => n + 1);
-      return;
+      return false;
     }
     if (step.askReason) {
       haptic.tick();
-      return;
+      return true;
     }
-    if (step.vote && item) commit(item, step.vote.choice);
+    if (!step.vote || !item) return false;
+    commit(item, step.vote.choice);
+    return true;
   }
 
   const chooseRef = useRef(choose);
@@ -483,9 +527,7 @@ export function QuickVotingDeck() {
     dispatchRef.current = dispatch;
   });
 
-  const onRelease = useCallback((gameId: string, choice: VoteChoice | null) => {
-    if (choice) chooseRef.current(gameId, choice);
-  }, []);
+  const onRelease = useCallback((gameId: string, choice: VoteChoice | null) => (choice ? chooseRef.current(gameId, choice) : false), []);
   const onTap = useCallback((gameId: string) => {
     const step = dispatchRef.current({ type: 'open', gameId });
     if (step.open) go(`/jogos/${step.open}`);
@@ -725,6 +767,7 @@ export function QuickVotingDeck() {
                       held={deck.held === layer.item.game.id}
                       shake={layer.role === 'top' ? shake : 0}
                       interactive={idle && !dealing}
+                      throwable={throwable}
                       reduced={reduced}
                       viewport={viewport}
                       leanX={leanX}

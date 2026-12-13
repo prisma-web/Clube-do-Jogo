@@ -22,6 +22,8 @@ import {
   quickDeckStaleAfterHidden,
   quickDeckStateBlocked,
   quickDeckStep,
+  quickDeckThrow,
+  QUICK_DECK_THROW,
   quickDeckWouldPlayBlocked,
   quickDeckWouldPlayLimit,
   readQuickVotingClosedAt,
@@ -352,4 +354,29 @@ test('preload: a preparation is reused for three seconds; a long-hidden page ref
   assert.equal(quickDeckStaleAfterHidden(0, at), false);
   assert.equal(quickDeckStaleAfterHidden(at, at + QUICK_DECK_PRELOAD.staleAfterHiddenMs), false);
   assert.equal(quickDeckStaleAfterHidden(at, at + QUICK_DECK_PRELOAD.staleAfterHiddenMs + 1), true);
+});
+
+const slope = (ease: readonly [number, number, number, number]) => ease[1] / ease[0];
+
+test('a thrown card starts at the release velocity and lands where the flight ends', () => {
+  const viewport = { width: 390, height: 844 };
+  const from = { x: 120, y: 10 };
+  const thrown = quickDeckThrow('right', from, { x: 2000, y: 0 }, viewport);
+  const target = quickDeckFlightTarget('right', from, viewport);
+  assert.deepEqual([thrown.x, thrown.y], [target.x, target.y]);
+  assert.equal(Math.round((slope(thrown.easeX) * (target.x - from.x) * 1000) / thrown.duration), 2000);
+});
+
+test('a slow release still leaves at a minimum speed and never takes longer than the flight', () => {
+  const viewport = { width: 390, height: 844 };
+  const thrown = quickDeckThrow('down', { x: 0, y: 140 }, { x: 0, y: 0 }, viewport);
+  assert.equal(thrown.duration, QUICK_DECK_THROW.maxDuration);
+  assert.ok(slope(thrown.easeY) > 0);
+});
+
+test('a hard flick keeps the card on screen long enough to be seen and never overshoots its target', () => {
+  const viewport = { width: 390, height: 844 };
+  const thrown = quickDeckThrow('right', { x: 200, y: 0 }, { x: 20000, y: -4000 }, viewport);
+  assert.equal(thrown.duration, QUICK_DECK_THROW.minDuration);
+  for (const ease of [thrown.easeX, thrown.easeY]) assert.ok(slope(ease) >= 0 && slope(ease) <= 2);
 });
