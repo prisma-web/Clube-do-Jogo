@@ -1,0 +1,22 @@
+{
+  "name": "@clube-do-jogo/cf-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p .",
+    "test": "tsx --test test/*.test.ts",
+    "signing-key": "tsx scripts/signing-key.ts"
+  },
+  "dependencies": {
+    "@clube-do-jogo/domain": "0.1.0",
+    "hono": "^5.0.2",
+    "jose": "^6.2.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "wrangler": "^4.173.1"
+  }
+}

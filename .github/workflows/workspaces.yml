@@ -35,6 +35,7 @@ jobs:
       - run: npm run test:domain
       - run: npm run test:data
       - run: npm run test:api
+      - run: npm run test --workspace @clube-do-jogo/cf-api
       - run: npm run test:mobile
       - run: npm run test:release-notes
       - run: npm run test:migrations
