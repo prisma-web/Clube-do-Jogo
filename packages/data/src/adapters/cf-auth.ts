@@ -1,3 +1,4 @@
+import { cfGoogleStartUrl } from '@clube-do-jogo/domain';
 import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../port';
 
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
@@ -349,16 +350,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       if (failure) throw failure;
     },
 
-    googleStartUrl(start) {
-      const url = new URL(`${baseUrl}/v1/auth/google/start`);
-      url.searchParams.set('platform', start.platform);
-      if (start.next) url.searchParams.set('next', start.next);
-      if (start.platform === 'mobile') {
-        url.searchParams.set('redirect_uri', start.redirectUri);
-        url.searchParams.set('code_challenge', start.codeChallenge);
-      }
-      return url.toString();
-    },
+    googleStartUrl: start => cfGoogleStartUrl({ ...start, apiUrl: baseUrl }),
 
     async exchangeCode(code, codeVerifier) {
       if (!mobile) throw new Error('exchangeCode is the app sign-in; the web signs in through the refresh cookie');

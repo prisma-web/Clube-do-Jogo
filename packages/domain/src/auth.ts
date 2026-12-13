@@ -112,9 +112,60 @@ export interface AuthLinkProblem {
   actions: AuthLinkAction[];
 }
 
-export function authLinkProblem(params: { reason?: string | null; type?: string | null }): AuthLinkProblem {
+export const GOOGLE_SIGN_IN = {
+  subtitle: 'Entre com sua conta Google para votar, marcar encontros e guardar seu diário.',
+  button: 'Continuar com Google',
+  unavailable: 'Não foi possível abrir o login do Google. Tente novamente.',
+  managed: 'Você entra com o Google. Senha e verificação em duas etapas ficam na sua conta Google.',
+} as const;
+
+const GOOGLE_PROBLEMS: Readonly<Record<string, Omit<AuthLinkProblem, 'actions'>>> = {
+  account_deleted: {
+    title: 'Esta conta foi excluída',
+    detail: 'A conta do Clube do Jogo ligada a este Google foi excluída e não pode mais entrar. Use outra conta Google para começar de novo.',
+  },
+  profile_unavailable: {
+    title: 'Não foi possível abrir sua conta agora',
+    detail: 'O Google confirmou quem você é, mas não conseguimos carregar seu perfil. Tente de novo em alguns minutos.',
+  },
+  identity_conflict: {
+    title: 'Este e-mail já tem outra conta',
+    detail: 'O e-mail deste Google já está ligado a outra conta do Clube do Jogo. Entre com a conta Google que você usou antes.',
+  },
+  access_denied: {
+    title: 'Login cancelado',
+    detail: 'O Google não autorizou a entrada. Tente de novo quando quiser.',
+  },
+  invalid_state: {
+    title: 'Este login expirou',
+    detail: 'O pedido de login expirou ou foi aberto em outro navegador. Comece de novo pela tela de entrada.',
+  },
+  exchange_failed: {
+    title: 'Não foi possível entrar com o Google',
+    detail: 'O login não foi concluído. Tente de novo pela tela de entrada.',
+  },
+};
+
+const GOOGLE_REASON_ALIASES: Readonly<Record<string, string>> = {
+  oauth_denied: 'access_denied',
+  google_failed: 'exchange_failed',
+  invalid_grant: 'exchange_failed',
+  invalid_request: 'exchange_failed',
+  invalid_response: 'exchange_failed',
+  superseded: 'exchange_failed',
+  missing_verifier: 'exchange_failed',
+};
+
+export function googleSignInFailureReason(code: string | null | undefined): string {
+  const reason = code || '';
+  if (Object.hasOwn(GOOGLE_PROBLEMS, reason)) return reason;
+  return Object.hasOwn(GOOGLE_REASON_ALIASES, reason) ? GOOGLE_REASON_ALIASES[reason] : 'exchange_failed';
+}
+
+export function authLinkProblem(params: { reason?: string | null; type?: string | null; google?: boolean }): AuthLinkProblem {
   const reason = params.reason || '';
   const login = { href: '/entrar', label: 'Ir para o login' };
+  if (params.google) return { ...GOOGLE_PROBLEMS[googleSignInFailureReason(reason)], actions: [login] };
   const recovery = { href: '/recuperar-senha', label: 'Pedir um novo link' };
   if (params.type === 'recovery')
     return {
@@ -223,4 +274,46 @@ export function authRedirectTarget(value: string | null | undefined, siteUrl: st
   if (AUTH_RETURN_ROUTES.has(url.pathname))
     return safeNext(url.searchParams.get('next'), fallback);
   return url.pathname === '/' ? fallback : path;
+}
+
+export interface CloudflareBackend {
+  apiUrl: string;
+  dataApiUrl: string;
+}
+
+function backendUrl(value: string | null | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password || url.search || url.hash) return null;
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+export function cloudflareBackend(apiUrl: string | null | undefined, dataApiUrl: string | null | undefined): CloudflareBackend | null {
+  const api = backendUrl(apiUrl);
+  const data = backendUrl(dataApiUrl);
+  return api && data?.endsWith('/rest/v1') ? { apiUrl: api, dataApiUrl: data } : null;
+}
+
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+
+export type CfGoogleStart =
+  | { apiUrl: string; platform: 'web'; next?: string | null }
+  | { apiUrl: string; platform: 'mobile'; redirectUri: string; codeChallenge: string; next?: string | null };
+
+export function cfGoogleStartUrl(start: CfGoogleStart): string {
+  const url = new URL(`${start.apiUrl.replace(/\/+$/, '')}/v1/auth/google/start`);
+  url.searchParams.set('platform', start.platform);
+  if (start.next) url.searchParams.set('next', safeNext(start.next));
+  if (start.platform === 'mobile') {
+    if (!start.redirectUri) throw new Error('cfGoogleStartUrl: the app sign-in needs a redirect URI');
+    if (!CODE_CHALLENGE.test(start.codeChallenge)) throw new Error('cfGoogleStartUrl: the code challenge must be a base64url SHA-256');
+    url.searchParams.set('redirect_uri', start.redirectUri);
+    url.searchParams.set('code_challenge', start.codeChallenge);
+  }
+  return url.toString();
 }

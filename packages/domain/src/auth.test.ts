@@ -7,8 +7,11 @@ import {
   authLinkProblem,
   authMessage,
   authRedirectTarget,
+  cfGoogleStartUrl,
+  cloudflareBackend,
   confirmationSentMessage,
   enabledOAuthProviders,
+  googleSignInFailureReason,
   isEmailLinkType,
   isUnconfirmedEmailError,
   mfaVerifyMessage,
@@ -141,4 +144,90 @@ test('authRedirectTarget unwraps Supabase RedirectTo values', () => {
     'not a url',
   ])
     assert.equal(authRedirectTarget(value, site, '/clubes'), '/clubes', value);
+});
+
+test('cloudflareBackend turns on only with a Worker URL and a Neon REST endpoint', () => {
+  assert.deepEqual(cloudflareBackend('https://api.clube.test/', ' https://neon.test/neondb/rest/v1/ '), {
+    apiUrl: 'https://api.clube.test',
+    dataApiUrl: 'https://neon.test/neondb/rest/v1',
+  });
+  assert.deepEqual(cloudflareBackend('http://localhost:8787', 'http://localhost:3001/rest/v1'), { apiUrl: 'http://localhost:8787', dataApiUrl: 'http://localhost:3001/rest/v1' });
+  assert.equal(cloudflareBackend('https://api.clube.test', 'https://neon.test'), null);
+  assert.equal(cloudflareBackend('https://api.clube.test', 'https://neon.test/rest/v2'), null);
+  assert.equal(cloudflareBackend(undefined, 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('https://api.clube.test', ''), null);
+  assert.equal(cloudflareBackend('  ', '  '), null);
+  assert.equal(cloudflareBackend('ftp://api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('https://user:pass@api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('https://api.clube.test?x=1', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('javascript:alert(1)', 'https://neon.test/rest/v1'), null);
+});
+
+test('cfGoogleStartUrl builds the web start with a safe next', () => {
+  assert.equal(
+    cfGoogleStartUrl({ apiUrl: 'https://api.clube.test/', platform: 'web', next: '/c/clube?aba=votos' }),
+    'https://api.clube.test/v1/auth/google/start?platform=web&next=%2Fc%2Fclube%3Faba%3Dvotos',
+  );
+  assert.equal(cfGoogleStartUrl({ apiUrl: 'https://api.clube.test', platform: 'web' }), 'https://api.clube.test/v1/auth/google/start?platform=web');
+  for (const next of ['//evil.test', 'https://evil.test/x', '/\\evil.test'])
+    assert.equal(new URL(cfGoogleStartUrl({ apiUrl: 'https://api.clube.test', platform: 'web', next })).searchParams.get('next'), '/inicio');
+});
+
+test('cfGoogleStartUrl carries the app redirect and PKCE challenge', () => {
+  const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+  const url = new URL(
+    cfGoogleStartUrl({ apiUrl: 'https://api.clube.test', platform: 'mobile', redirectUri: 'clubedojogo://auth/callback', codeChallenge: challenge, next: '/biblioteca' }),
+  );
+  assert.equal(url.pathname, '/v1/auth/google/start');
+  assert.equal(url.searchParams.get('platform'), 'mobile');
+  assert.equal(url.searchParams.get('redirect_uri'), 'clubedojogo://auth/callback');
+  assert.equal(url.searchParams.get('code_challenge'), challenge);
+  assert.equal(url.searchParams.get('next'), '/biblioteca');
+  assert.throws(() => cfGoogleStartUrl({ apiUrl: 'https://api.clube.test', platform: 'mobile', redirectUri: 'clubedojogo://auth/callback', codeChallenge: 'short' }));
+  assert.throws(() => cfGoogleStartUrl({ apiUrl: 'https://api.clube.test', platform: 'mobile', redirectUri: '', codeChallenge: challenge }));
+});
+
+test('authLinkProblem explains every Google sign-in failure and only offers the login', () => {
+  const titles = {
+    account_deleted: 'Esta conta foi excluída',
+    profile_unavailable: 'Não foi possível abrir sua conta agora',
+    identity_conflict: 'Este e-mail já tem outra conta',
+    access_denied: 'Login cancelado',
+    oauth_denied: 'Login cancelado',
+    invalid_state: 'Este login expirou',
+    exchange_failed: 'Não foi possível entrar com o Google',
+    google_failed: 'Não foi possível entrar com o Google',
+    invalid_grant: 'Não foi possível entrar com o Google',
+    superseded: 'Não foi possível entrar com o Google',
+    missing_verifier: 'Não foi possível entrar com o Google',
+  };
+  for (const [reason, title] of Object.entries(titles)) {
+    const problem = authLinkProblem({ reason, google: true });
+    assert.equal(problem.title, title, reason);
+    assert.deepEqual(problem.actions, [{ href: '/entrar', label: 'Ir para o login' }], reason);
+    assert.doesNotMatch(problem.detail, /senha/i, reason);
+  }
+  assert.equal(authLinkProblem({ google: true }).title, 'Não foi possível entrar com o Google');
+  assert.equal(authLinkProblem({ reason: 'constructor', google: true }).title, 'Não foi possível entrar com o Google');
+});
+
+test('Supabase link errors keep their original recovery options without Google mode', () => {
+  for (const reason of ['access_denied', 'account_deleted']) {
+    const problem = authLinkProblem({ reason });
+    assert.equal(problem.title, 'Não foi possível confirmar o acesso');
+    assert.deepEqual(problem.actions.map(action => action.href), ['/entrar', '/recuperar-senha']);
+  }
+  assert.equal(authLinkProblem({ reason: 'invalid_state' }).title, 'Este link não vale mais');
+  assert.equal(authLinkProblem({ reason: 'access_denied', type: 'recovery' }).title, 'Este link de recuperação não vale mais');
+  assert.equal(authLinkProblem({ reason: 'constructor' }).title, 'Não foi possível confirmar o acesso');
+});
+
+test('googleSignInFailureReason folds server and client codes into known reasons', () => {
+  assert.equal(googleSignInFailureReason('identity_conflict'), 'identity_conflict');
+  assert.equal(googleSignInFailureReason('oauth_denied'), 'access_denied');
+  assert.equal(googleSignInFailureReason('invalid_grant'), 'exchange_failed');
+  assert.equal(googleSignInFailureReason('http_503'), 'exchange_failed');
+  assert.equal(googleSignInFailureReason(null), 'exchange_failed');
+  assert.equal(googleSignInFailureReason('toString'), 'exchange_failed');
 });

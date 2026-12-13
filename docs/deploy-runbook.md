@@ -350,6 +350,9 @@ as contagens a partir dos votos existentes na mesma transação. Não apagam nad
       sem acesso à Vercel, no Vault. Valor e ordem no passo 5, **Carga do CGDB** (C2 e C5).
 - [ ] Cobrança, se for ligada: `BILLING_ENABLED`, `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
 - [ ] Imagens (Cloudflare R2): as variáveis `MEDIA_*` da subseção **R2** abaixo.
+- [ ] **Não** definir `NEXT_PUBLIC_CF_API_URL` nem `NEXT_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
+      **Login só com Google**). Com as duas preenchidas, o site entra só pelo Google no `cf-api` e lê os dados pela
+      Neon Data API; com uma delas vazia ou inválida, tudo segue no Supabase.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
       `NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK`, `CATALOG_SOURCE=local-file`, `CATALOG_LOCAL_DIR`,
       `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`, `LOCAL_PREVIEW_BUILD`,
@@ -690,6 +693,10 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
       `EXPO_PUBLIC_MEDIA_UPLOADS=1` antes da próxima tag: sem ela o app publicado não envia avatar e guarda a foto
       do clube como data URL. A site key do captcha vai na variable `EXPO_PUBLIC_TURNSTILE_SITE_KEY`. Os
       workflows de release repassam as duas ao bundle.
+- [ ] **Não** definir `EXPO_PUBLIC_CF_API_URL` nem `EXPO_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
+      **Login só com Google**). Com as duas, o app entra só pelo Google no `cf-api` e guarda o refresh token em
+      `clube-do-jogo:cf-refresh-token`; com uma vazia ou inválida, segue no Supabase (ou no modo demonstração sem
+      Supabase). Build de desenvolvimento só aceita endereços desta máquina ou da rede local, como no Supabase.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
 - [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,
       `explorar-catalogo-proprio` e `perfil-para-mostrar` só aparecem no site e no app quando sai um
@@ -749,6 +756,23 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
       trocar a chave de login invalida só os tickets de até 60 s em voo.
+
+**Login só com Google (cliente do `N4a`, ligado no corte do `N4b`):** o site e o app já sabem entrar pelo
+`cf-api`, mas só fazem isso com as duas variáveis de cada lado preenchidas. Antes de ligar:
+
+- [ ] No Worker, `WEB_ORIGIN` é a origem exata do site (`https://clubedojogo.prismasoft.net`) e `MOBILE_SCHEMES`
+      lista os esquemas de cada variante do app (`clubedojogo`, `clubedojogo-next`): o `cf-api` só aceita
+      `<esquema>://auth/callback` como retorno do app.
+- [ ] O `cf-api` fica num subdomínio do mesmo site (`clubedojogo-api.prismasoft.net`): o cookie `__Host-refresh_token`
+      é `SameSite=Lax` e o site o envia com `credentials: 'include'` em `/v1/auth/refresh`, `/logout` e
+      `/delete-account`.
+- [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker) e
+      `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`). Novo deploy.
+- [ ] App: as variables `EXPO_PUBLIC_CF_API_URL` e `EXPO_PUBLIC_NEON_DATA_API_URL` com os mesmos valores, repassadas
+      pelos workflows de release ao bundle, e uma tag nova.
+- [ ] Confira nos dois: a tela de entrada mostra só "Continuar com Google"; o login volta para a página pedida;
+      "Encerrar outras sessões" derruba o outro aparelho; uma conta dona de clube recebe o pedido de passar a
+      posse ao tentar excluir a conta.
 
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 

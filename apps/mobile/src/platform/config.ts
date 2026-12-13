@@ -1,4 +1,4 @@
-import { absoluteImageUrl } from '@clube-do-jogo/domain';
+import { absoluteImageUrl, cloudflareBackend, type CloudflareBackend } from '@clube-do-jogo/domain';
 
 export const AUTH_CALLBACK_URL = 'clubedojogo://auth/callback';
 
@@ -50,6 +50,18 @@ export function getSupabaseConfig(): SupabaseConfig | null {
   } catch {
     return null;
   }
+}
+
+function reachable(value: string): boolean {
+  const { protocol, hostname } = new URL(value);
+  if (protocol !== 'https:' && !(protocol === 'http:' && plainHttpAllowed(hostname, __DEV__))) return false;
+  return devBuildMayUse(hostname, __DEV__);
+}
+
+export function getCloudflareBackend(): CloudflareBackend | null {
+  const backend = cloudflareBackend(process.env.EXPO_PUBLIC_CF_API_URL, process.env.EXPO_PUBLIC_NEON_DATA_API_URL);
+  if (!backend || !reachable(backend.apiUrl) || !reachable(backend.dataApiUrl)) return null;
+  return backend;
 }
 
 export function getApiBaseUrl() {

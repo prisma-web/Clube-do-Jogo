@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useOwnSessions } from '@clube-do-jogo/client';
 import { endOtherSessions, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { SECURITY_MESSAGES, sessionDeviceLabel, sessionStartedLabel, SESSIONS_SHOWN, showAllSessionsLabel } from '@clube-do-jogo/domain';
-import { Icon, Text } from '@/ui/base';
+import type { MobileCfBackend } from '@/platform';
+import { haptic, Icon, Text } from '@/ui/base';
 import { ListRow, ListSection } from '@/ui/list';
 import { confirm } from '@/ui/overlayStore';
 import type { SecurityActions } from './perform';
@@ -37,6 +38,29 @@ export function Sessions({ db, actions }: { db: DataSupabaseClient | null; actio
         <ListRow title={<Text className="text-accent-text">{showAllSessionsLabel(list.length, showAll)}</Text>} chevron={false} onPress={() => setShowAll((value) => !value)} />
       ) : null}
       <ListRow title="Encerrar outras sessões" destructive chevron={false} onPress={busy || !db ? undefined : () => void endOthers()} />
+    </ListSection>
+  );
+}
+
+export function GoogleSessions({ cf, actions }: { cf: MobileCfBackend; actions: SecurityActions }) {
+  const { busy, setBusy, setMessage } = actions;
+  async function endOthers() {
+    const yes = await confirm({ title: SECURITY_MESSAGES.endSessionsTitle, message: SECURITY_MESSAGES.endSessionsMessage, confirm: 'Encerrar', destructive: true });
+    if (!yes) return;
+    setBusy(true);
+    try {
+      await cf.auth.signOut('others');
+      setMessage(SECURITY_MESSAGES.sessionsEnded);
+      haptic.done();
+    } catch {
+      setMessage(SECURITY_MESSAGES.sessionsFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <ListSection title="Sessões da conta" footer={SECURITY_MESSAGES.endSessionsMessage}>
+      <ListRow title="Encerrar outras sessões" destructive chevron={false} onPress={busy ? undefined : () => void endOthers()} />
     </ListSection>
   );
 }

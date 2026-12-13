@@ -2,6 +2,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { Database, DataSupabaseClient } from "@clube-do-jogo/data";
 import { createSupabaseDataPort, type DataPort } from "@clube-do-jogo/data/port";
 import { createClubScopedClient, REALTIME_OPTIONS, scopedFetch } from "@clube-do-jogo/data/club-scope";
+import { webCf } from "@/lib/cf-ports";
 let accountClient: DataSupabaseClient | undefined;
 const scopedClients = new Map<string, DataSupabaseClient>();
 
@@ -24,5 +25,7 @@ export function createClient(clubId: string | null = null): DataSupabaseClient {
 }
 
 export function createDataPort(clubId: string | null = null): DataPort {
+  const cf = webCf();
+  if (cf) return cf.port(clubId);
   return createSupabaseDataPort(createClient(clubId));
 }

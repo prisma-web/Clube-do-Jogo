@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { authLinkProblem } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { cfBackend } from "@/lib/cf-backend";
 
 const noopSubscribe = () => () => {};
 const readLocation = () => window.location.search + window.location.hash;
@@ -9,7 +10,11 @@ const readServerLocation = () => "";
 
 function describe(raw: string) {
   const params = new URLSearchParams(raw.replace(/^\?/, "").replace("#", "&"));
-  return authLinkProblem({ reason: params.get("reason") || params.get("error_code"), type: params.get("type") });
+  return authLinkProblem({
+    reason: params.get("reason") || params.get("error_code") || params.get("error"),
+    type: params.get("type"),
+    google: Boolean(cfBackend),
+  });
 }
 
 export default function AuthError() {

@@ -1,7 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
-import { apiRoutes, fetchBlockedPeople, requestAccountDeletion, saveBlock, type BlockedPerson } from "@clube-do-jogo/data";
-import { ACCOUNT_MESSAGES, unblockedMessage } from "@clube-do-jogo/domain";
+import {
+  apiRoutes,
+  CfAccountDeletionError,
+  deleteCfAccount,
+  fetchBlockedPeople,
+  requestAccountDeletion,
+  saveBlock,
+  type BlockedPerson,
+} from "@clube-do-jogo/data";
+import { ACCOUNT_MESSAGES, accountDeletionRefusal, GOOGLE_ACCOUNT_DELETION, unblockedMessage } from "@clube-do-jogo/domain";
+import { webCf } from "@/lib/cf-ports";
 import { createClient } from "@/lib/supabase/client";
 import { useAppPick } from "./app-provider";
 import { exportLocalNotes } from "@/lib/local-notes";
@@ -105,7 +114,8 @@ export function BlockedPeople() {
 }
 
 export function AccountDataControls() {
-  const { user, isDemo } = useAppPick("user", "isDemo");
+  const { user, isDemo, signOut } = useAppPick("user", "isDemo", "signOut");
+  const cf = webCf();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -148,20 +158,32 @@ export function AccountDataControls() {
         />
       </ListSection>
 
-      <ListSection footer={ACCOUNT_MESSAGES.deletionFooter}>
+      <ListSection footer={cf ? GOOGLE_ACCOUNT_DELETION.footer : ACCOUNT_MESSAGES.deletionFooter}>
         <ListRow
-          title={<span className="tone-negative tone-text">Solicitar exclusão da conta</span>}
+          title={<span className="tone-negative tone-text">{cf ? GOOGLE_ACCOUNT_DELETION.row : "Solicitar exclusão da conta"}</span>}
           onClick={isDemo ? undefined : () => setDeleting(true)}
         />
       </ListSection>
       <Confirm
         open={deleting}
         onOpenChange={setDeleting}
-        title={ACCOUNT_MESSAGES.deletionTitle}
-        message={ACCOUNT_MESSAGES.deletionMessage}
-        confirmLabel="Solicitar"
+        title={cf ? GOOGLE_ACCOUNT_DELETION.title : ACCOUNT_MESSAGES.deletionTitle}
+        message={cf ? GOOGLE_ACCOUNT_DELETION.message : ACCOUNT_MESSAGES.deletionMessage}
+        confirmLabel={cf ? GOOGLE_ACCOUNT_DELETION.confirm : "Solicitar"}
         destructive
         onConfirm={async () => {
+          if (cf) {
+            try {
+              await deleteCfAccount({ apiUrl: cf.backend.apiUrl, auth: cf.auth, platform: "web" });
+            } catch (error) {
+              say(error instanceof CfAccountDeletionError ? accountDeletionRefusal(error.status, error.body) : GOOGLE_ACCOUNT_DELETION.failed, "error");
+              return;
+            }
+            say(GOOGLE_ACCOUNT_DELETION.done);
+            await signOut().catch(() => undefined);
+            window.location.replace("/entrar");
+            return;
+          }
           try {
             const result = await requestAccountDeletion(createClient(), user!.id);
             say(result === "already-requested" ? ACCOUNT_MESSAGES.deletionAlready : ACCOUNT_MESSAGES.deletionDone);

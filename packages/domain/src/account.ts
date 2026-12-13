@@ -17,6 +17,22 @@ export const ACCOUNT_MESSAGES = {
   consolesEmpty: 'Nenhum console com esse nome.',
 } as const;
 
+export const GOOGLE_ACCOUNT_DELETION = {
+  row: 'Excluir conta',
+  title: 'Excluir sua conta?',
+  message: 'Seu perfil, biblioteca, votos e anotações são apagados agora. Não dá para desfazer.',
+  confirm: 'Excluir',
+  footer: 'A exclusão é imediata. Se você é dono de um clube, passe a posse para outra pessoa antes.',
+  owner: 'Passe a posse dos seus clubes para outra pessoa antes de excluir a conta.',
+  failed: 'Não foi possível excluir a conta agora. Tente novamente.',
+  done: 'Conta excluída.',
+} as const;
+
+export function accountDeletionRefusal(status: number, body: unknown): string {
+  const message = body && typeof body === 'object' && 'message' in body ? String((body as { message: unknown }).message) : '';
+  return status === 400 && /ownership|owner/i.test(message) ? GOOGLE_ACCOUNT_DELETION.owner : GOOGLE_ACCOUNT_DELETION.failed;
+}
+
 export function unblockedMessage(name: string | null | undefined): string {
   return `${name || ACCOUNT_MESSAGES.memberFallback} desbloqueado`;
 }
@@ -40,6 +56,7 @@ export const SECURITY_MESSAGES = {
   endSessionsTitle: 'Encerrar as outras sessões?',
   endSessionsMessage: 'Os outros aparelhos precisarão entrar de novo. Esta sessão continua.',
   removeFactorTitle: 'Remover este autenticador?',
+  sessionsFailed: 'Não foi possível encerrar as outras sessões. Tente novamente.',
 } as const;
 
 export function removeFactorMessage(name: string): string {

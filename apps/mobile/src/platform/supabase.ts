@@ -8,6 +8,7 @@ installWebCrypto({ digest: (algorithm, data) => digest(DIGESTS[algorithm], data)
 import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import { createClubScopedClient, createSupabaseDataPort, REALTIME_OPTIONS, scopedFetch, type Database, type DataPort, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { getMobileCf } from './cf';
 import { getSupabaseConfig } from './config';
 import { nativeStorage } from './storage';
 
@@ -61,6 +62,8 @@ export function bindSupabaseAppState(client: DataSupabaseClient) {
 }
 
 export function getMobileDataPort(clubId: string | null): DataPort | null {
+  const cf = getMobileCf();
+  if (cf) return cf.port(clubId);
   const client = getMobileClubSupabaseClient(clubId);
   return client ? createSupabaseDataPort(client) : null;
 }

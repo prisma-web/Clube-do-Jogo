@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { fetchAccountExport, isApiError, requestAccountDeletion, type DataSupabaseClient } from '@clube-do-jogo/data';
-import { ACCOUNT_MESSAGES } from '@clube-do-jogo/domain';
-import { createMobileApiTransport } from '@/platform';
+import { CfAccountDeletionError, deleteCfAccount, fetchAccountExport, isApiError, requestAccountDeletion, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { ACCOUNT_MESSAGES, accountDeletionRefusal, GOOGLE_ACCOUNT_DELETION } from '@clube-do-jogo/domain';
+import { useApp } from '@/boot/app-provider';
+import { go } from '@/lib/nav';
+import { createMobileApiTransport, getMobileApiTransport, type MobileCfBackend } from '@/platform';
 import { Icon, Text } from '@/ui/base';
 import { ListRow, ListSection } from '@/ui/list';
 import { confirm, toast } from '@/ui/overlayStore';
@@ -20,15 +22,17 @@ async function shareJson(name: string, data: unknown) {
   }
 }
 
-export function DataControls({ db, userId, isDemo }: { db: DataSupabaseClient | null; userId: string | null; isDemo: boolean }) {
+export function DataControls({ db, cf = null, userId, isDemo }: { db: DataSupabaseClient | null; cf?: MobileCfBackend | null; userId: string | null; isDemo: boolean }) {
+  const { signOut } = useApp();
   const [exporting, setExporting] = useState(false);
+  const transport = cf ? getMobileApiTransport() : db ? createMobileApiTransport(db) : null;
   const say = (message: string, tone?: 'error') => toast({ message, tone });
 
   async function exportAccount() {
-    if (exporting || !db) return;
+    if (exporting || !transport) return;
     setExporting(true);
     try {
-      const data = await fetchAccountExport(createMobileApiTransport(db));
+      const data = await fetchAccountExport(transport);
       await shareJson('meus-dados.json', data);
       say(ACCOUNT_MESSAGES.exportDone);
     } catch (error) {
@@ -36,6 +40,20 @@ export function DataControls({ db, userId, isDemo }: { db: DataSupabaseClient | 
     } finally {
       setExporting(false);
     }
+  }
+
+  async function deleteNow(backend: MobileCfBackend) {
+    const yes = await confirm({ title: GOOGLE_ACCOUNT_DELETION.title, message: GOOGLE_ACCOUNT_DELETION.message, confirm: GOOGLE_ACCOUNT_DELETION.confirm, destructive: true });
+    if (!yes) return;
+    try {
+      await deleteCfAccount({ apiUrl: backend.backend.apiUrl, auth: backend.auth, platform: 'mobile' });
+    } catch (error) {
+      say(error instanceof CfAccountDeletionError ? accountDeletionRefusal(error.status, error.body) : GOOGLE_ACCOUNT_DELETION.failed, 'error');
+      return;
+    }
+    say(GOOGLE_ACCOUNT_DELETION.done);
+    await signOut().catch(() => undefined);
+    go('/entrar', { replace: true });
   }
 
   async function requestDeletion() {
@@ -59,12 +77,18 @@ export function DataControls({ db, userId, isDemo }: { db: DataSupabaseClient | 
           subtitle="Perfil, biblioteca, votos e comentários"
           trailing={exporting ? <Text className="text-subhead text-label-2">Preparando…</Text> : undefined}
           chevron={false}
-          onPress={db ? () => void exportAccount() : undefined}
+          onPress={transport ? () => void exportAccount() : undefined}
         />
       </ListSection>
-      <ListSection footer={ACCOUNT_MESSAGES.deletionFooter}>
-        <ListRow title="Solicitar exclusão da conta" destructive chevron={false} onPress={isDemo || !db ? undefined : () => void requestDeletion()} />
-      </ListSection>
+      {cf ? (
+        <ListSection footer={GOOGLE_ACCOUNT_DELETION.footer}>
+          <ListRow title={GOOGLE_ACCOUNT_DELETION.row} destructive chevron={false} onPress={isDemo || !userId ? undefined : () => void deleteNow(cf)} />
+        </ListSection>
+      ) : (
+        <ListSection footer={ACCOUNT_MESSAGES.deletionFooter}>
+          <ListRow title="Solicitar exclusão da conta" destructive chevron={false} onPress={isDemo || !db ? undefined : () => void requestDeletion()} />
+        </ListSection>
+      )}
     </>
   );
 }
