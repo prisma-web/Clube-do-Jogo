@@ -82,11 +82,20 @@ function moveDeliveriesToReinstall(db: D1Database, input: InstallationInput, now
   const onOld = `${scope} AND target_id IN (${RELEASED_BY_REINSTALL})`;
   const onNew = `${scope} AND target_id IN (${REINSTALLED})`;
   return [
+    `DELETE FROM push_outbox
+     WHERE ${onNew}
+       AND (
+         (status IN ('pending', 'leased', 'canceled', 'failed', 'dead')
+           AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onOld} AND status IN ('leased', 'sent')))
+         OR (status IN ('canceled', 'failed', 'dead')
+           AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onOld} AND status = 'pending'))
+       )`,
     `UPDATE push_outbox SET ${CANCEL}, updated_at = ?4
-     WHERE ${onNew} AND status = 'pending'
-       AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onOld} AND status IN ('leased', 'sent'))`,
-    `UPDATE push_outbox SET ${CANCEL}, updated_at = ?4
-     WHERE ${onOld} AND status = 'pending' AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onNew})`,
+     WHERE ${onOld}
+       AND (
+         (status = 'pending' AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onNew} AND status IN ('pending', 'leased', 'sent')))
+         OR (status = 'leased' AND event_key IN (SELECT event_key FROM push_outbox WHERE ${onNew} AND status = 'sent'))
+       )`,
     `UPDATE OR IGNORE push_outbox SET target_id = (${REINSTALLED})
      WHERE ${onOld} AND status IN ('pending', 'leased', 'sent') AND EXISTS (${REINSTALLED})`,
   ].map((sql) => db.prepare(sql).bind(input.userId, input.installationId, input.expoPushToken, now));

@@ -551,6 +551,91 @@ describe("an Expo token re-registered by the same member under a new installatio
     assert.equal((await tick(h)).claimed, 0);
     assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
   });
+
+  it("retries an in-flight delivery on the new installation even when the new installation already had a pending copy", async () => {
+    const h = createHarness();
+    const otherToken = "ExpoPushToken[ana-other-0123456789]";
+    await reinstall(h, "installation-ana-1");
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    const stall = stallFirstCall(h, expoOk);
+    const stalled = tick(h);
+    await stall.reached();
+
+    await reinstall(h, "installation-ana-2", otherToken);
+    assert.deepEqual(await enqueue(h, "club:1:game", [ANA], ["expo"]), { queued: 1, changed: true });
+    await reinstall(h, "installation-ana-2");
+
+    stall.release(new Response(null, { status: 503 }));
+    assert.deepEqual(await stalled, { reminders: 0, claimed: 1, sent: 0, retried: 1, failed: 0, dead: 0 });
+    h.advance(60_000);
+    h.outbound.respond = expoOk;
+    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(expoTokensSent(h), [ANA_TOKEN, ANA_TOKEN]);
+    assert.deepEqual(await enqueue(h, "club:1:game", [ANA], ["expo"]), { queued: 0, changed: true });
+  });
+
+  it("does not retry the new installation's in-flight copy onto a token the previous installation already delivered", async () => {
+    const h = createHarness();
+    const otherToken = "ExpoPushToken[ana-other-0123456789]";
+    await reinstall(h, "installation-ana-1");
+    await reinstall(h, "installation-ana-2", otherToken);
+    await enqueue(h, "club:1:game", [ANA], ["expo"]);
+    const stall = stallFirstCall(h, expoOk);
+    const stalled = tick(h);
+    await stall.reached();
+
+    await reinstall(h, "installation-ana-2");
+    const sent = JSON.parse(String(h.outbound.calls[0].init?.body)) as { to: string }[];
+    stall.release(
+      Response.json({
+        data: sent.map(({ to }) =>
+          to === ANA_TOKEN ? { status: "ok", id: "ok-1" } : { status: "error", details: { error: "MessageRateExceeded" } },
+        ),
+      }),
+    );
+    assert.deepEqual(await stalled, { reminders: 0, claimed: 2, sent: 1, retried: 0, failed: 0, dead: 0 });
+    h.advance(60_000);
+    assert.deepEqual(await tick(h), { reminders: 0, claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.equal(expoTokensSent(h).filter((token) => token === ANA_TOKEN).length, 1);
+  });
+
+  it("moves a pending delivery over a terminal row on the new installation and cancels an old lease when new already sent", async () => {
+    const h = createHarness();
+    const otherToken = "ExpoPushToken[ana-other-0123456789]";
+    await reinstall(h, "installation-ana-1");
+    await reinstall(h, "installation-ana-2", otherToken);
+    await enqueue(h, "club:1:already-sent", [ANA], ["expo"]);
+    h.sqlite
+      .prepare("UPDATE push_outbox SET next_attempt_at = next_attempt_at + 1 WHERE target_id = (SELECT id FROM native_push_installations WHERE installation_id = 'installation-ana-1')")
+      .run();
+    h.outbound.respond = expoOk;
+    assert.equal((await tick(h, 1)).sent, 1);
+
+    h.advance(1);
+    const stall = stallFirstCall(h, expoOk);
+    const stalled = tick(h, 1);
+    await stall.reached();
+
+    await enqueue(h, "club:1:over-canceled", [ANA], ["expo"]);
+    h.sqlite
+      .prepare("UPDATE push_outbox SET status = 'canceled' WHERE event_key = 'club:1:over-canceled' AND target_id = (SELECT id FROM native_push_installations WHERE installation_id = 'installation-ana-2')")
+      .run();
+
+    await reinstall(h, "installation-ana-2");
+    stall.release(new Response(null, { status: 503 }));
+    assert.deepEqual(await stalled, { reminders: 0, claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
+
+    h.advance(60_000);
+    h.outbound.respond = expoOk;
+    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(
+      rows(h, "SELECT event_key, status FROM push_outbox WHERE target_id = (SELECT id FROM native_push_installations WHERE installation_id = 'installation-ana-2') ORDER BY event_key"),
+      [
+        { event_key: "club:1:already-sent", status: "sent" },
+        { event_key: "club:1:over-canceled", status: "sent" },
+      ],
+    );
+  });
 });
 
 describe("rescheduling a meeting reminder", () => {
