@@ -90,8 +90,8 @@ export interface NotificationCard {
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
-function meetingChangeTitle(changed: NotificationPayload['changed']): string {
-  if (changed?.length === 1 && changed[0] === 'game') return meetingGameLabels.confirmed;
+function meetingChangeTitle({ changed, status }: Pick<NotificationPayload, 'changed' | 'status'>): string {
+  if (changed?.length === 1 && changed[0] === 'game') return status === 'scheduled' ? meetingGameLabels.confirmed : meetingGameLabels.gameSet;
   if (changed?.length === 1 && changed[0] === 'time') return 'Nova data';
   if (changed?.length === 1 && changed[0] === 'place') return 'Novo local';
   return 'Encontro alterado';
@@ -103,7 +103,7 @@ function notificationCardTitle({ kind, payload }: Pick<UserNotification, 'kind' 
     case 'meeting_proposed': return 'Encontro proposto';
     case 'meeting_created': return 'Novo encontro';
     case 'meeting_scheduled': return 'Encontro marcado';
-    case 'meeting_changed': return meetingChangeTitle(payload.changed);
+    case 'meeting_changed': return meetingChangeTitle(payload);
     case 'meeting_cancelled': return 'Encontro cancelado';
     case 'meeting_rsvp_reminder': return 'Você vai?';
     case 'meeting_reminder': return 'Lembrete de encontro';

@@ -47,7 +47,9 @@ test('each notification type keeps its own pieces apart', () => {
   });
   const changed = (...fields: Array<'time' | 'place' | 'mode' | 'game'>) => notificationCard({ kind: 'meeting_changed', payload: { changed: fields } }).title;
   assert.deepEqual([changed('time'), changed('place'), changed('time', 'place'), changed()], ['Nova data', 'Novo local', 'Encontro alterado', 'Encontro alterado']);
-  assert.equal(changed('game'), 'Encontro confirmado');
+  assert.equal(notificationCard({ kind: 'meeting_changed', payload: { changed: ['game'], status: 'scheduled' } }).title, 'Encontro confirmado');
+  assert.equal(notificationText({ kind: 'meeting_changed', payload: { changed: ['game'], status: 'planning', title: 'Encontro de Chrono Trigger' } }), 'Jogo definido: Encontro de Chrono Trigger');
+  assert.equal(changed('game'), 'Jogo definido');
   assert.equal(changed('game', 'time'), 'Encontro alterado');
   assert.deepEqual(notificationCard({ kind: 'message_reply', payload: { actor_name: 'Bruno Teixeira', title: 'Encontro de Hades', preview: 'Eu levo' } }), {
     title: 'Bruno respondeu você', subject: 'Encontro de Hades', quote: 'Eu levo', startsAt: null, place: null,
