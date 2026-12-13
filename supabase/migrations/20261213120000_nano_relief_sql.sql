@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS public.product_daily_metric_shards(
  PRIMARY KEY(day,event,shard)
 );
 ALTER TABLE public.product_daily_metric_shards ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.product_daily_metric_shards FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON public.product_daily_metric_shards FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.product_daily_metric_shards TO service_role;
 
 CREATE OR REPLACE FUNCTION public.count_product_event() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$

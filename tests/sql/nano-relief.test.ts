@@ -148,6 +148,38 @@ step('vote events count in eight shards and leave the per-day table and its key 
   }
   await asService();
   assert.equal((await rows('SELECT 1 FROM product_daily_metric_shards')).length, shards.length);
+  for (const write of [
+    `INSERT INTO product_daily_metric_shards(day, event, shard, count) VALUES (${today}, 'vote_cast', 0, 1)`,
+    `UPDATE product_daily_metric_shards SET count = count + 1 WHERE event = 'vote_cast'`,
+    `DELETE FROM product_daily_metric_shards WHERE event = 'vote_cast'`,
+  ]) {
+    assert.match((await attempt(write)).error?.message ?? '', /permission denied/, write);
+  }
+  await asRoot();
+  const perms = (await rows<{ sel: boolean; ins: boolean; upd: boolean; del: boolean }>(`SELECT
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'SELECT') AS sel,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'INSERT') AS ins,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'UPDATE') AS upd,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'DELETE') AS del`))[0];
+  assert.deepEqual(perms, { sel: true, ins: false, upd: false, del: false });
+});
+
+step('service_role loses write privileges on product_daily_metric_shards even under Supabase default privileges', async () => {
+  await asRoot();
+  const migration = readFileSync(new URL('../../supabase/migrations/20261213120000_nano_relief_sql.sql', import.meta.url), 'utf8');
+  const grantBlock = migration.match(/CREATE TABLE IF NOT EXISTS public\.product_daily_metric_shards[\s\S]*?GRANT SELECT ON public\.product_daily_metric_shards TO service_role;/)?.[0];
+  assert.ok(grantBlock, 'shard table DDL block');
+  await db.query('DROP TABLE public.product_daily_metric_shards');
+  await db.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role');
+  await db.query(grantBlock);
+  const perms = (await rows<{ sel: boolean; ins: boolean; upd: boolean; del: boolean }>(`SELECT
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'SELECT') AS sel,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'INSERT') AS ins,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'UPDATE') AS upd,
+    has_table_privilege('service_role', 'public.product_daily_metric_shards', 'DELETE') AS del`))[0];
+  assert.deepEqual(perms, { sel: true, ins: false, upd: false, del: false });
+  await asService();
+  assert.match((await attempt("INSERT INTO product_daily_metric_shards(day, event, shard, count) VALUES (current_date, 'vote_cast', 0, 1)")).error?.message ?? '', /permission denied/);
 });
 
 step('my_pending_votes returns an empty list with no signed-in member, service role included', async () => {
