@@ -7,8 +7,10 @@ import {
   readAddToVoteTarget,
   removeGameFromClubVote,
   sendQuickVotingPresence,
+  clearPendingVoteEffects,
+  MAX_THRESHOLD_GAMES,
   sendVoteSideEffects,
-  VOTING_THRESHOLD_SETTLE_MS,
+  VOTE_EFFECT_SETTLE_MS,
 } from './vote-targets';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
@@ -93,8 +95,19 @@ test('undo deletes only my would_play vote on that game in that club and month',
   assert.deepEqual(filters.votes, [['club_id', clubId], ['user_id', userId], ['game_id', 'tunic'], ['vote_month', '2026-12'], ['choice', 'would_play']]);
 });
 
-test('vote side effects post the leader push at once and swallow transport failures', async (t) => {
+const leaderEffect = (previousLeaderId: string | null, leaderId: string | null, voteMonth = '2027-02') =>
+  ({ kind: 'ranking-leader' as const, clubId, voteMonth, previousLeaderId, leaderId });
+const thresholdEffect = (gameId: string, voteMonth = '2027-03') => ({ kind: 'voting-threshold' as const, clubId, voteMonth, gameId });
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+function recordingTransport() {
+  const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
+  return { sent, transport: { request: async (path: string, init?: RequestInit) => (sent.push({ path, body: JSON.parse(String(init?.body)) }), new Response('{}')) } };
+}
+
+test('vote side effects post a visible leader change at once and swallow transport failures', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(clearPendingVoteEffects);
   const sent: Array<{ path: string; method?: string; body: unknown }> = [];
   const transport = {
     request: async (path: string, init?: RequestInit) => {
@@ -103,42 +116,104 @@ test('vote side effects post the leader push at once and swallow transport failu
       return new Response('{}');
     },
   };
-  sendVoteSideEffects(transport, [
-    { kind: 'ranking-leader', clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' },
-    { kind: 'voting-threshold', clubId, voteMonth: '2027-02', gameId: 'g1' },
-  ]);
-  await new Promise(resolve => setImmediate(resolve));
+  sendVoteSideEffects(transport, userId, [leaderEffect('a', 'b'), { kind: 'voting-threshold', clubId, voteMonth: '2027-02', gameId: 'g1' }]);
+  await flush();
   assert.deepEqual(sent, [
     { path: '/api/push/ranking-leader', method: 'POST', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' } },
   ]);
-  t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS);
-  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  await flush();
   assert.deepEqual(sent.slice(1), [
     { path: '/api/push/voting-threshold', method: 'POST', body: { clubId, action: 'vote-saved', voteMonth: '2027-02', gameId: 'g1', gameIds: ['g1'] } },
   ]);
 });
 
+test('votes that keep the visible leader send one trailing leader check once the burst settles', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(clearPendingVoteEffects);
+  const { sent, transport } = recordingTransport();
+  for (let vote = 0; vote < 10; vote++) {
+    sendVoteSideEffects(transport, userId, [leaderEffect('a', 'a')]);
+    t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS - 1);
+  }
+  await flush();
+  assert.deepEqual(sent, [], 'nothing is sent while the burst goes on');
+  t.mock.timers.tick(1);
+  await flush();
+  assert.deepEqual(sent, [{ path: '/api/push/ranking-leader', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'a' } }]);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await flush();
+  assert.equal(sent.length, 1, 'a settled burst is checked once');
+});
+
+test('a visible leader change cancels the pending trailing leader check', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(clearPendingVoteEffects);
+  const { sent, transport } = recordingTransport();
+  sendVoteSideEffects(transport, userId, [leaderEffect('a', 'a')]);
+  sendVoteSideEffects(transport, userId, [leaderEffect('a', 'b')]);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await flush();
+  assert.deepEqual(sent, [{ path: '/api/push/ranking-leader', body: { clubId, voteMonth: '2027-02', previousLeaderId: 'a', leaderId: 'b' } }]);
+});
+
 test('a burst of new votes asks for one threshold check per club and vote month, carrying every game of the burst', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const sent: unknown[] = [];
-  const transport = { request: async (_path: string, init?: RequestInit) => (sent.push(JSON.parse(String(init?.body))), new Response('{}')) };
-  const threshold = (gameId: string, voteMonth = '2027-03') => ({ kind: 'voting-threshold' as const, clubId, voteMonth, gameId });
+  t.after(clearPendingVoteEffects);
+  const { sent, transport } = recordingTransport();
   for (const gameId of ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9', 'g10']) {
-    sendVoteSideEffects(transport, [threshold(gameId)]);
-    t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS - 1);
+    sendVoteSideEffects(transport, userId, [thresholdEffect(gameId)]);
+    t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS - 1);
   }
-  sendVoteSideEffects(transport, [threshold('g2'), threshold('g1', '2027-04')]);
-  await new Promise(resolve => setImmediate(resolve));
+  sendVoteSideEffects(transport, userId, [thresholdEffect('g2'), thresholdEffect('g1', '2027-04')]);
+  await flush();
   assert.deepEqual(sent, [], 'nothing is sent while the burst goes on');
-  t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(sent, [
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  await flush();
+  assert.deepEqual(sent.map(request => request.body), [
     { clubId, action: 'vote-saved', voteMonth: '2027-03', gameId: 'g2', gameIds: ['g1', 'g3', 'g4', 'g5', 'g6', 'g7', 'g8', 'g9', 'g10', 'g2'] },
     { clubId, action: 'vote-saved', voteMonth: '2027-04', gameId: 'g1', gameIds: ['g1'] },
   ]);
-  t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS * 2);
-  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await flush();
   assert.equal(sent.length, 2, 'a settled burst is sent once');
+});
+
+test('the fiftieth game of a burst sends its chunk at once and the next game starts a new one', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(clearPendingVoteEffects);
+  const { sent, transport } = recordingTransport();
+  const games = Array.from({ length: MAX_THRESHOLD_GAMES + 1 }, (_, index) => `g${index + 1}`);
+  for (const gameId of games) sendVoteSideEffects(transport, userId, [thresholdEffect(gameId)]);
+  await flush();
+  assert.deepEqual(sent.map(request => request.body.gameIds), [games.slice(0, MAX_THRESHOLD_GAMES)]);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  await flush();
+  assert.deepEqual(sent.map(request => request.body.gameIds), [games.slice(0, MAX_THRESHOLD_GAMES), [games[MAX_THRESHOLD_GAMES]]]);
+});
+
+test('two members voting in the same club and month settle apart, each on their own transport', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(clearPendingVoteEffects);
+  const mine = recordingTransport();
+  const theirs = recordingTransport();
+  const otherUserId = '00000000-0000-4000-8000-000000000002';
+  sendVoteSideEffects(mine.transport, userId, [thresholdEffect('g1'), leaderEffect('a', 'a', '2027-03')]);
+  sendVoteSideEffects(theirs.transport, otherUserId, [thresholdEffect('g2'), leaderEffect('a', 'a', '2027-03')]);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  await flush();
+  assert.deepEqual(mine.sent.map(request => [request.path, request.body.gameIds]), [['/api/push/voting-threshold', ['g1']], ['/api/push/ranking-leader', undefined]]);
+  assert.deepEqual(theirs.sent.map(request => [request.path, request.body.gameIds]), [['/api/push/voting-threshold', ['g2']], ['/api/push/ranking-leader', undefined]]);
+});
+
+test('clearing pending vote effects on sign-out cancels every settling request', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { sent, transport } = recordingTransport();
+  sendVoteSideEffects(transport, userId, [thresholdEffect('g1'), leaderEffect('a', 'a')]);
+  clearPendingVoteEffects();
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS * 2);
+  await flush();
+  assert.deepEqual(sent, []);
 });
 
 test('quick voting presence posts the opened and closed intents to the threshold route', async () => {

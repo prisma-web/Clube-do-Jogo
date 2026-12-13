@@ -61,7 +61,7 @@ async function addToClub(club: Club, game: VoteGame, userId: string, voteMonth: 
   const supabase = createClient(club.id);
   try {
     const result = await trackVote(voteLedger, ballot, game.id, "would_play", () => addGameToClubVote(supabase, { clubId: club.id, userId, gameId: game.id, voteMonth }));
-    sendVoteSideEffects(result.effects);
+    sendVoteSideEffects(userId, result.effects);
     return result.outcome;
   } catch {
     return "failed";

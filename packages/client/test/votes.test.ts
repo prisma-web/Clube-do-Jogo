@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { QueryClient } from '@tanstack/react-query';
-import { createDataClient, scopedFetch, VOTING_THRESHOLD_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { createDataClient, scopedFetch, VOTE_EFFECT_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { applyMyVote, unvotedRankingItem, voteBallot, type RankingItem, type VoteParticipant } from '@clube-do-jogo/domain';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { keys } from '../src/keys';
@@ -70,7 +70,7 @@ function setup({ reply = { status: 201 }, club = clubId as string | null, isDemo
 }
 
 async function until(done: () => boolean) {
-  for (let n = 0; n < 50 && !done(); n++) await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let n = 0; n < 50 && !done(); n++) await new Promise((resolve) => setImmediate(resolve));
   assert.ok(done());
 }
 
@@ -83,7 +83,7 @@ test('a saved quick vote writes once, sends the leader push and settles the thre
   assert.deepEqual(pushes, [
     { path: '/api/push/ranking-leader', body: { clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: runnerUp.game.id } },
   ]);
-  t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
   assert.deepEqual(pushes.slice(1), [
     { path: '/api/push/voting-threshold', body: { clubId, action: 'vote-saved', voteMonth, gameId: runnerUp.game.id, gameIds: [runnerUp.game.id] } },
   ]);
@@ -125,11 +125,16 @@ test('a preference that throws rolls the ranking back and shows the error', asyn
   assert.deepEqual(shown.map((toast) => toast.tone), ['error']);
 });
 
-test('removing a vote that keeps the leader, and undoing it, send no push', async () => {
+test('removing a vote that keeps the leader settles one leader check, and undoing it sends no push', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { actions, writes, pushes, shown, cached } = setup();
   await actions.setPreference(mine, null);
   assert.deepEqual(writes, [{ method: 'DELETE', table: 'votes' }]);
   assert.deepEqual(pushes, []);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  assert.deepEqual(pushes, [
+    { path: '/api/push/ranking-leader', body: { clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: leader.game.id } },
+  ]);
   assert.equal(cached()?.find((item) => item.game.id === mine.game.id)?.myChoice ?? null, null);
   const undo = shown[0]?.undo;
   assert.ok(undo);
@@ -137,7 +142,8 @@ test('removing a vote that keeps the leader, and undoing it, send no push', asyn
   await until(() => writes.length === 2);
   assert.deepEqual(writes[1], { method: 'POST', table: 'votes' });
   await until(() => cached()?.find((item) => item.game.id === mine.game.id)?.myChoice === 'would_play');
-  assert.deepEqual(pushes, []);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
+  assert.equal(pushes.length, 1);
 });
 
 test('a quick vote in the demo shows in the ranking at once, survives a refetch and reaches no server', async () => {

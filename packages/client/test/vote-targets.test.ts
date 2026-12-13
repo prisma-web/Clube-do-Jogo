@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VOTING_THRESHOLD_SETTLE_MS, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { VOTE_EFFECT_SETTLE_MS, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { createVoteLedgerStore, trackVote, voteBallot, type AddToVoteOutcome, type AddToVoteTarget } from '@clube-do-jogo/domain';
 import { addToChosenClubs, addToVoteActions, runAddToVote, type AddToVoteActions, type AddToVoteFlow } from '../src/vote-targets';
 
@@ -81,7 +81,7 @@ test('a second add of the same game while the first is in flight writes once', a
   assert.equal(inserts.length, 1);
   assert.deepEqual(inserts[0], { club_id: 'c1', user_id: 'u1', game_id: 'g1', vote_month: '2026-12', choice: 'would_play', reason: null, reason_text: null });
   assert.deepEqual(requests, []);
-  t.mock.timers.tick(VOTING_THRESHOLD_SETTLE_MS);
+  t.mock.timers.tick(VOTE_EFFECT_SETTLE_MS);
   assert.deepEqual(requests, [{ path: '/api/push/voting-threshold', method: 'POST', body: { clubId: 'c1', action: 'vote-saved', voteMonth: '2026-12', gameId: 'g1', gameIds: ['g1'] } }]);
 });
 

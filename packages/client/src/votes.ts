@@ -63,7 +63,7 @@ export function voteActions(session: ClientSession, queryClient: QueryClient, { 
   async function save(gameId: string, choice: VoteChoice | null, reason: VoteReason | null, reasonText: string | null, context: VoteEffectsContext | null) {
     const write = { userId: userId ?? '', gameId, voteMonth, choice, reason, reasonText };
     const result = await trackVote(voteLedger, ballot, gameId, choice, () => (context ? dataClient.castVote(write, context) : dataClient.undoVote(write)));
-    if (!result.error) dataClient.sendVoteSideEffects(result.effects);
+    if (!result.error && userId) dataClient.sendVoteSideEffects(userId, result.effects);
     return result;
   }
 

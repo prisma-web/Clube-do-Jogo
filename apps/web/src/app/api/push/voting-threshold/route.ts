@@ -1,3 +1,5 @@
+import { uuidPattern } from "@clube/catalog-contracts";
+import { MAX_THRESHOLD_GAMES } from "@clube-do-jogo/data";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -20,13 +22,12 @@ type ThresholdRecipient = {
   notification_sequence: number;
 };
 
-const MAX_SAVED_GAMES = 50;
-
-function savedGameIds({ gameId, gameIds }: RequestBody): string[] {
-  const ids = [gameId, ...(Array.isArray(gameIds) ? gameIds : [])].filter(
-    (id): id is string => typeof id === "string" && id.length > 0,
-  );
-  return [...new Set(ids)].slice(0, MAX_SAVED_GAMES);
+function savedGameIds({ gameId, gameIds = [] }: RequestBody): string[] | null {
+  if (!Array.isArray(gameIds) || gameIds.length > MAX_THRESHOLD_GAMES) return null;
+  const ids = new Set<unknown>(gameId === undefined ? gameIds : [gameId, ...gameIds]);
+  if (!ids.size || ids.size > MAX_THRESHOLD_GAMES) return null;
+  for (const id of ids) if (typeof id !== "string" || !uuidPattern.test(id)) return null;
+  return [...ids] as string[];
 }
 
 function validMonth(value: unknown): value is string {
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
   }
 
   const gameIds = savedGameIds(body);
-  if (action !== "vote-saved" || !gameIds.length)
+  if (action !== "vote-saved" || !gameIds)
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });

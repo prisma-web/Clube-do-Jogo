@@ -67,7 +67,7 @@ export function addToVoteActions(userId: string, deps: AddToVoteDeps): AddToVote
           const result = await trackVote(deps.ledger, voteBallot(clubId, userId, voteMonth), gameId, 'would_play', () =>
             addGameToClubVote(supabase, { clubId, userId, gameId, voteMonth }),
           );
-          sendVoteSideEffects({ request: deps.request }, result.effects);
+          sendVoteSideEffects({ request: deps.request }, userId, result.effects);
           return result.outcome;
         } catch {
           return 'failed';

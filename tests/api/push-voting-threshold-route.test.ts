@@ -4,6 +4,8 @@ import { beforeEach, mock, test } from 'node:test';
 const CLUB = '00000000-0000-4000-8000-000000000001';
 const ME = 'member-me';
 const voteMonth = '2027-01';
+const game = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const [G1, G2] = [game(1), game(2)];
 
 type Vote = { game_id: string; user_id: string };
 
@@ -65,35 +67,58 @@ beforeEach(() => {
 
 test('a settled burst claims the threshold when any of its games got its first vote from me', async () => {
   votes = [
-    { game_id: 'g1', user_id: 'member-other' },
-    { game_id: 'g2', user_id: ME },
-    { game_id: 'g1', user_id: ME },
+    { game_id: G1, user_id: 'member-other' },
+    { game_id: G2, user_id: ME },
+    { game_id: G1, user_id: ME },
   ];
-  const result = await saved({ gameId: 'g1', gameIds: ['g2', 'g1'] });
+  const result = await saved({ gameId: G1, gameIds: [G2, G1] });
   assert.equal(result.status, 200);
-  assert.deepEqual(filters, [['club_id', CLUB], ['vote_month', voteMonth], ['game_id', ['g1', 'g2']]]);
+  assert.deepEqual(filters, [['club_id', CLUB], ['vote_month', voteMonth], ['game_id', [G1, G2]]]);
   assert.deepEqual(claims, [{ target_club_id: CLUB, target_vote_month: voteMonth, source_user_id: ME }]);
   assert.equal(dispatched.length, 1);
 });
 
 test('a burst of games other members brought claims nothing', async () => {
   votes = [
-    { game_id: 'g1', user_id: 'member-other' },
-    { game_id: 'g1', user_id: ME },
-    { game_id: 'g2', user_id: 'member-other' },
+    { game_id: G1, user_id: 'member-other' },
+    { game_id: G1, user_id: ME },
+    { game_id: G2, user_id: 'member-other' },
   ];
-  assert.deepEqual((await saved({ gameId: 'g2', gameIds: ['g1', 'g2'] })).body, { sent: 0, changed: false });
+  assert.deepEqual((await saved({ gameId: G2, gameIds: [G1, G2] })).body, { sent: 0, changed: false });
   assert.deepEqual(claims, []);
 });
 
 test('a client that sends one game still works', async () => {
-  votes = [{ game_id: 'g1', user_id: ME }];
-  assert.equal((await saved({ gameId: 'g1' })).status, 200);
-  assert.deepEqual(filters.at(-1), ['game_id', ['g1']]);
+  votes = [{ game_id: G1, user_id: ME }];
+  assert.equal((await saved({ gameId: G1 })).status, 200);
+  assert.deepEqual(filters.at(-1), ['game_id', [G1]]);
   assert.equal(claims.length, 1);
 });
 
-test('a vote-saved without any game is refused', async () => {
-  assert.equal((await saved({ gameIds: [42, ''] })).status, 400);
+test('a vote-saved without a valid game list is refused before reading votes', async () => {
+  const refused = [
+    {},
+    { gameIds: [] },
+    { gameIds: [42, ''] },
+    { gameIds: G1 },
+    { gameIds: null },
+    { gameId: 'g1' },
+    { gameId: G1, gameIds: [G2, 'not-a-uuid'] },
+    { gameId: 7, gameIds: [G1] },
+    { gameIds: Array.from({ length: 51 }, (_, n) => game(n)) },
+    { gameId: game(99), gameIds: Array.from({ length: 50 }, (_, n) => game(n)) },
+  ];
+  for (const body of refused) {
+    const result = await saved(body);
+    assert.equal(result.status, 400, JSON.stringify(body));
+    assert.deepEqual(result.body, { error: 'Dados inválidos.' });
+  }
   assert.equal(filters.length, 0);
+});
+
+test('a full chunk of fifty games with a repeat reads each game once', async () => {
+  votes = [{ game_id: G1, user_id: ME }];
+  const distinct = Array.from({ length: 49 }, (_, n) => game(n));
+  assert.equal((await saved({ gameId: distinct[0], gameIds: [...distinct, distinct[1]] })).status, 200);
+  assert.deepEqual(filters.at(-1), ['game_id', distinct]);
 });

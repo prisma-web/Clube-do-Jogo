@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { anonymousGate, apiGate, apiGateBucket } from "@/lib/rate-limit";
+import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
 import { resolveTheme } from "@clube-do-jogo/domain/themes";
 import { OWN_PROFILE, PROFILE_THEME_COOKIE, profileInPath } from "@/lib/profile-theme";
 import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
@@ -148,7 +148,7 @@ export async function proxy(request: NextRequest) {
         );
       return catalogResponse(request, response, !carriesCredentials(request.headers) && !response.cookies.getAll().length);
     }
-    const gate = await apiGate(db, localMedia ? null : apiGateBucket(request.method, path));
+    const gate = await apiGate(db, localMedia ? null : apiGateLimit(request.method, path), verified.claims.sub);
     if (gate === "unauthenticated") return unauthorized();
     if (gate === "unassured")
       return NextResponse.json(

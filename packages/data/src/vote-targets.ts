@@ -25,7 +25,8 @@ export type VoteSideEffectRequest =
   | { route: 'pushRankingLeader'; body: ApiRequestBody<'pushRankingLeader'> }
   | { route: 'pushVotingThreshold'; body: ApiRequestBody<'pushVotingThreshold'> };
 
-export const VOTING_THRESHOLD_SETTLE_MS = 4000;
+export const VOTE_EFFECT_SETTLE_MS = 4000;
+export const MAX_THRESHOLD_GAMES = 50;
 
 export function voteSideEffectRequest(effect: VoteSideEffect): VoteSideEffectRequest {
   if (effect.kind === 'ranking-leader') {
@@ -44,25 +45,45 @@ function post({ route, body }: VoteSideEffectRequest, transport: ApiTransport): 
   }).catch(() => undefined);
 }
 
-const settlingThresholds = new Map<string, { gameIds: string[]; timer: ReturnType<typeof setTimeout> }>();
+const settling = new Map<string, { gameIds: string[]; timer: ReturnType<typeof setTimeout> }>();
 
-function settleVotingThreshold(transport: ApiTransport, effect: Extract<VoteSideEffect, { kind: 'voting-threshold' }>): void {
-  const { clubId, voteMonth, gameId } = effect;
-  const key = `${clubId}:${voteMonth}`;
-  const settling = settlingThresholds.get(key);
-  if (settling) clearTimeout(settling.timer);
-  const gameIds = [...(settling?.gameIds.filter(id => id !== gameId) ?? []), gameId];
-  const timer = setTimeout(() => {
-    settlingThresholds.delete(key);
-    post({ route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId, gameIds } }, transport);
-  }, VOTING_THRESHOLD_SETTLE_MS);
-  settlingThresholds.set(key, { gameIds, timer });
+function cancelSettling(key: string): string[] {
+  const entry = settling.get(key);
+  if (!entry) return [];
+  clearTimeout(entry.timer);
+  settling.delete(key);
+  return entry.gameIds;
 }
 
-export function sendVoteSideEffects(transport: ApiTransport, effects: readonly VoteSideEffect[]): void {
+function settle(key: string, gameIds: string[], send: () => void): void {
+  const timer = setTimeout(() => {
+    settling.delete(key);
+    send();
+  }, VOTE_EFFECT_SETTLE_MS);
+  settling.set(key, { gameIds, timer });
+}
+
+export function clearPendingVoteEffects(): void {
+  for (const { timer } of settling.values()) clearTimeout(timer);
+  settling.clear();
+}
+
+export function sendVoteSideEffects(transport: ApiTransport, userId: string, effects: readonly VoteSideEffect[]): void {
   for (const effect of effects) {
-    if (effect.kind === 'voting-threshold') settleVotingThreshold(transport, effect);
-    else post(voteSideEffectRequest(effect), transport);
+    const { clubId, voteMonth } = effect;
+    const key = `${effect.kind}:${userId}:${clubId}:${voteMonth}`;
+    if (effect.kind === 'ranking-leader') {
+      const send = () => post(voteSideEffectRequest(effect), transport);
+      cancelSettling(key);
+      if (effect.previousLeaderId === effect.leaderId) settle(key, [], send);
+      else send();
+      continue;
+    }
+    const { gameId } = effect;
+    const gameIds = [...cancelSettling(key).filter(id => id !== gameId), gameId];
+    const send = () => post({ route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId, gameIds } }, transport);
+    if (gameIds.length >= MAX_THRESHOLD_GAMES) send();
+    else settle(key, gameIds, send);
   }
 }
 
