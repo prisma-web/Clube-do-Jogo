@@ -142,6 +142,40 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 | `reward-grants` | `acknowledge` | the grant row |
 | `goty-events`, `goty-categories` | `settings`, `winner` | the edition's `GotyDO` |
 
+## Catalog cache
+
+Public catalog reads go through the Workers Cache API (`caches.default`) in front of the site, so a repeated search
+or Explorar page never wakes the Neon `clube-cgdb` compute. Every route answers `503` until `CATALOG_ORIGIN` is set,
+and also when it is not a bare public `https` origin (no IP, port, credentials, path or `.localhost`, `.local`,
+`.internal` host). Every request, cache hits included, counts against `ANON_LIMITER` per `CF-Connecting-IP`.
+
+| Route | Origin | Edge TTL |
+| --- | --- | --- |
+| `GET /v1/catalog/discover` | `/api/discover` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/search?q=` | `/api/search` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/games/:id` | `/api/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
+
+The cache key is the route plus its allowlisted parameters, normalized and sorted: `source` (`popular`, `rated`,
+`recent` or `anticipated`; the member-only `friends` and `ranking` answer `400`), `q` (trimmed, 120 characters at
+most), `genre`, `platform` and `year` (positive integers, anything else dropped as the origin drops it), `offset` and
+`limit` (integers, the defaults `0` and `24` left out). Search takes only `q`, trimmed with inner spaces collapsed,
+2 to 120 characters. A game id must be a UUID and is lowercased. Every other parameter is dropped before the key and
+the origin request are built.
+
+The origin request is a fresh `GET` with only `Accept: application/json`: no `Cookie`, `Authorization`,
+`X-Forwarded-*`, `X-Real-IP` or other client header, and redirects are not followed. A credentialed caller gets the
+same anonymous response as everyone else. The Worker stores a response only when it is a `200` JSON body of at most
+2 MiB whose `Cache-Control` is `public` or carries `s-maxage`, has no `private`, `no-store` or `no-cache`, and comes
+without `Set-Cookie` and without `Vary` on `Cookie`, `Authorization` or `*`. Anything else is relayed as
+`Cache-Control: private, no-store` (JSON) or answered `502` (a redirect or a non-JSON body). Every response carries
+`x-catalog-cache: HIT`, `MISS` or `BYPASS`.
+
+The site's anonymous limiter keys on the client address, so all cache misses share the Worker's egress addresses
+there. The Cache API works on the custom domain only, not on `*.workers.dev`. Set `CATALOG_ORIGIN` with
+`npx wrangler secret put CATALOG_ORIGIN` (`https://clubedojogo.prismasoft.net`) when the clients move to these routes;
+the catalog database itself moves to Neon `clube-cgdb` with `npm run db:cgdb-to-neon`
+([`infra/catalog-db/neon/README.md`](../../infra/catalog-db/neon/README.md)).
+
 ## Local
 
 ```sh

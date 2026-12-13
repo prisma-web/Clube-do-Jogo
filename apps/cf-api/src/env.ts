@@ -34,6 +34,7 @@ export interface Env {
   POSTGREST_URL?: string;
   POSTGREST_APIKEY?: string;
   POSTGREST_SERVICE_ROLE_KEY?: string;
+  CATALOG_ORIGIN?: string;
 }
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };
