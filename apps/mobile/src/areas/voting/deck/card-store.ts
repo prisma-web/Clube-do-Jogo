@@ -3,12 +3,14 @@ import { Image as RNImage, PixelRatio } from 'react-native';
 import { Skia, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { RankingItem } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
+import { useColor, useThemeId } from '@/theme';
 import cardBack from '../../../../assets/cards/quick-card-back.webp';
 import cardMark from '../../../../assets/cards/quick-card-mark.webp';
 import geist800 from '../../../../assets/fonts/Geist-800.ttf';
 import geist900 from '../../../../assets/fonts/Geist-900.ttf';
 import { disposeSprite, makeBackSprite, type BackSprite, type CardSprite } from './card-ink';
 import { CARD_FONT, cardSprite, paintCardBack, paintCardBase, paintCardOver, type CardFonts } from './card-paint';
+import type { FrameLook } from './frame-paint';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict } from './capture';
 import { CARD_RATIO } from './geometry';
 
@@ -34,6 +36,7 @@ const listeners = new Set<() => void>();
 let gate: () => boolean = () => true;
 let fonts: Promise<CardFonts> | null = null;
 let chrome: Promise<{ art: SkImage | null; mark: SkImage | null }> | null = null;
+let look: FrameLook = { theme: 'original', accent: '#f5f5f7' };
 let pumping = false;
 let wake: (() => void) | null = null;
 let clock = 0;
@@ -132,9 +135,15 @@ async function compose(item: RankingItem, width: number, key: string) {
   if (url && (tries < COVER_TRIES || sprites.has(key))) cover = await loadCover(url);
   try {
     await open();
-    const base = paintCardBase(item, cover, width, PIXELS);
+    const painted = look;
+    const base = paintCardBase(item, cover, width, PIXELS, painted);
     await open();
-    const over = paintCardOver(face, item, cover, width, PIXELS);
+    const over = paintCardOver(face, item, cover, width, PIXELS, painted);
+    if (painted !== look) {
+      base.dispose();
+      over.dispose();
+      return;
+    }
     retire(sprites.get(key));
     sprites.set(key, cardSprite(item, cover, base, over, width));
     used.set(key, ++clock);
@@ -153,7 +162,7 @@ async function compose(item: RankingItem, width: number, key: string) {
 async function composeBack(width: number) {
   const [face, art] = await Promise.all([loadFonts(), loadChrome()]);
   await open();
-  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS), width, width * CARD_RATIO));
+  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS, look), width, width * CARD_RATIO));
 }
 
 async function pump() {
@@ -212,6 +221,19 @@ export const cardStore = {
     wake?.();
     void pump();
   },
+  setLook(next: FrameLook) {
+    if (next.theme === look.theme && next.accent === look.accent) return;
+    look = next;
+    for (const sprite of sprites.values()) retire(sprite);
+    sprites.clear();
+    used.clear();
+    coverless.clear();
+    for (const back of backs.values()) setTimeout(() => back.image.dispose(), DISPOSE_AFTER_MS);
+    backs.clear();
+    emit();
+    wake?.();
+    void pump();
+  },
   setGate(next: (() => boolean) | null) {
     gate = next ?? (() => true);
   },
@@ -221,7 +243,17 @@ export const cardStore = {
   },
 };
 
+export function useCardLook() {
+  const theme = useThemeId();
+  const accent = useColor('accent');
+  useEffect(() => {
+    cardStore.setLook({ theme, accent });
+  }, [accent, theme]);
+  return accent;
+}
+
 export function useCardStudio(client: string, items: readonly RankingItem[], width: number) {
+  useCardLook();
   useEffect(() => {
     cardStore.want(client, items, width);
   }, [client, items, width]);

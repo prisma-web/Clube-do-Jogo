@@ -1,4 +1,5 @@
-import { QUICK_DECK_DIM, QUICK_DECK_ENTRANCE as E, QUICK_DECK_STACK, QUICK_DECK_TILT, quickDeckCardRotation } from '@clube-do-jogo/domain';
+import { QUICK_DECK_TILT, quickDeckCardRotation } from '@clube-do-jogo/domain';
+import { DECK_STYLE, DECK_TIMELINE as E } from './style';
 
 export interface CardPose {
   x: number;
@@ -31,13 +32,13 @@ export function phase(t: number, start: number, duration: number): number {
 
 export function stackPose(depth: number): CardPose {
   'worklet';
-  const place = QUICK_DECK_STACK[Math.min(depth, QUICK_DECK_STACK.length - 1)];
+  const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
   return { x: place.x, y: place.y, r: place.rotate, s: place.scale };
 }
 
 export function stackDim(depth: number): number {
   'worklet';
-  return QUICK_DECK_DIM[Math.min(depth, QUICK_DECK_DIM.length - 1)];
+  return DECK_STYLE.dim[Math.min(depth, DECK_STYLE.dim.length - 1)];
 }
 
 export function tightPose(seed: number): CardPose {
@@ -140,6 +141,8 @@ export interface StackMotion {
   ps: number;
   x: number;
   y: number;
+  gx?: number;
+  gy?: number;
 }
 
 export function clampUnit(value: number): number {
@@ -170,6 +173,10 @@ export function stackSteps(m: StackMotion, lively: boolean, reduced: boolean, wi
     { perspective: STACK_PERSPECTIVE },
     { rotateX: reduced ? 0 : -tilt.ny * QUICK_DECK_TILT.y * RAD },
     { rotateY: reduced ? 0 : tilt.nx * QUICK_DECK_TILT.x * RAD },
+    { translateY: -height / 2 },
+    { rotateX: -(m.gy ?? 0) * DECK_STYLE.tilt.degrees * RAD },
+    { rotateY: (m.gx ?? 0) * DECK_STYLE.tilt.degrees * RAD },
+    { translateY: height / 2 },
     { translateX: -width / 2 },
     { translateY: -height },
   ];

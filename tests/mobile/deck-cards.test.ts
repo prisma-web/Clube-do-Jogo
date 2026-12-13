@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_STACK, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
+import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
 import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { placeParticles } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
-import { CARD_EDGE, CARD_RATIO } from '../../apps/mobile/src/areas/voting/deck/geometry';
+import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
+import { DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
 
 const near = (actual: number, expected: number, message?: string) => assert.ok(Math.abs(actual - expected) < 1e-6, message ?? `${actual} ≠ ${expected}`);
 const box = { x: 0, y: 0, width: 200, height: 100 };
@@ -80,7 +82,7 @@ test('a card plans its edge on the ring box, its foil on the face box, and a ban
   const height = width * CARD_RATIO;
   const rainbow = cardFoilPlan(gameWithFoil('rainbow'), width);
   assert.deepEqual(rainbow.edge.box, { x: -width / 2, y: -height / 2, width: width * 2, height: height * 2 });
-  assert.deepEqual(rainbow.art[0].box, { x: CARD_EDGE - width / 2, y: CARD_EDGE - height / 2, width: width * 2, height: height * 2 });
+  assert.deepEqual(rainbow.art[0].box, { x: cardEdge(width) - width / 2, y: cardEdge(width) - height / 2, width: width * 2, height: height * 2 });
   assert.equal(rainbow.art[0].damping, HOT_DAMPING);
   assert.equal(rainbow.art[1].damping, 1);
   assert.equal(rainbow.band, null);
@@ -170,7 +172,7 @@ function compose(steps: Step[], point: [number, number]): [number, number] {
 test('a resting stack card sits at its place in the pile, turned around the bottom centre like the old views', () => {
   const width = 300;
   const height = 420;
-  const place = QUICK_DECK_STACK[1];
+  const place = DECK_STYLE.stack[1];
   const steps = stackSteps({ px: place.x, py: place.y, pr: place.rotate, ps: place.scale, x: 0, y: 0 }, false, false, width, height);
   assert.ok(steps.some((step) => 'perspective' in step && step.perspective === STACK_PERSPECTIVE));
   const flat = steps.filter((step) => !('perspective' in step) && !('rotateX' in step) && !('rotateY' in step));
@@ -196,10 +198,24 @@ test('at the end of the deal every pile card faces up at its stack place, so the
   const identity = (p: number) => p;
   for (let depth = 0; depth < QUICK_DECK_ENTRANCE.maxCards; depth++) {
     const pose = cardPose(t, depth, 12345, identity, identity);
-    const place = QUICK_DECK_STACK[Math.min(depth, QUICK_DECK_STACK.length - 1)];
+    const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
     assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale });
     const steps = pileSteps(t, depth, 'front', pose, 300, 420);
     const flip = steps.find((step): step is { rotateY: number } => 'rotateY' in step);
     near(flip?.rotateY ?? 1, 0);
   }
+});
+
+test('the particle burst is silent before the charge and after it ends, and moves every sprite in between', () => {
+  const placed: number[] = [];
+  const xforms = Array.from({ length: 12 }, () => ({ set: (scos: number, ssin: number) => void placed.push(Math.hypot(scos, ssin)) }));
+  for (const t of [QUICK_DECK_ENTRANCE.chargeAt - 1, QUICK_DECK_ENTRANCE.burstAt + DECK_STYLE.burst.life]) {
+    placed.length = 0;
+    placeParticles(xforms, t, 300, 420);
+    assert.ok(placed.every((scale) => scale === 0));
+  }
+  placed.length = 0;
+  placeParticles(xforms, QUICK_DECK_ENTRANCE.burstAt + 80, 300, 420);
+  assert.equal(placed.length, xforms.length);
+  assert.ok(placed.every((scale) => scale > 0));
 });

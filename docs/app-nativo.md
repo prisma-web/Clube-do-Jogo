@@ -208,6 +208,11 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
 
 Still open: `VotingTab` still reads `useIsFocused` (the deck lane moves it to `useTabOnScreen('clube')`).
 
+Prototype awaiting the owner, app only, not to be released: themed thick card frame, stronger foil, gravity tilt of the
+top card (Reanimated's built-in sensor), aligned stack and a longer entrance with particles and haptics
+(`apps/mobile/src/areas/voting/deck/style.ts` holds every tunable and the app's own entrance timeline). Once approved,
+the stack, frame and entrance move to `packages/domain` and the web before any release.
+
 ### Measuring
 
 `EXPO_PUBLIC_NAV_PERF=1` turns on `src/boot/nav-perf.tsx`: every `go()`, `goBack()` and hardware Back logs one

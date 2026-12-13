@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK_DECK_ENTRANCE } from '@clube-do-jogo/domain';
+import { DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
 import { advanceDealClock, DEAL_MAX_STEP_MS, entranceTotal, frontShowing, flipPose, phase } from '../../apps/mobile/src/areas/voting/deck/entrance';
 
 const total = entranceTotal(false);

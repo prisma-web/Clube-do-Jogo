@@ -1,6 +1,8 @@
 import { BlendMode, FilterMode, MipmapMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRRect, type SkShader } from '@shopify/react-native-skia';
 import { cardFoilPlan, foilMotion, type FoilBlend, type FoilPlan, type FoilShape } from './foil';
-import { CARD_EDGE, CARD_ROOM, cardRadius } from './geometry';
+import { clampUnit } from './entrance';
+import { CARD_ROOM, cardEdge, cardRadius } from './geometry';
+import { DECK_STYLE } from './style';
 
 const DOTS = Skia.RuntimeEffect.Make(`
 uniform float2 origin;
@@ -119,18 +121,19 @@ export function cardInk(gameId: string, width: number): CardInk {
   const plan = cardFoilPlan(gameId, width);
   const { height } = plan;
   const radius = cardRadius(width);
-  const face = Skia.RRectXY(Skia.XYWHRect(CARD_EDGE, CARD_EDGE, width - CARD_EDGE * 2, height - CARD_EDGE * 2), radius - CARD_EDGE, radius - CARD_EDGE);
+  const edge = cardEdge(width);
+  const face = Skia.RRectXY(Skia.XYWHRect(edge, edge, width - edge * 2, height - edge * 2), radius - edge, radius - edge);
   let window: SkRRect | null = null;
   const lines: InkLine[] = [];
   if (plan.band !== null) {
     const b = plan.band;
-    const x = CARD_EDGE + b;
-    const w = width - CARD_EDGE * 2 - b * 2;
-    const h = height - CARD_EDGE * 2 - b * 2;
+    const x = edge + b;
+    const w = width - edge * 2 - b * 2;
+    const h = height - edge * 2 - b * 2;
     const r = (width / 100) * 2.6;
     lines.push(inkLine(Skia.RRectXY(Skia.XYWHRect(x - 0.5, x - 0.5, w + 1, h + 1), r + 0.5, r + 0.5), '#000000', 0.28));
     lines.push(inkLine(Skia.RRectXY(Skia.XYWHRect(x + 0.5, x + 0.5, w - 1, h - 1), r - 0.5, r - 0.5), '#ffffff', 0.5));
-    window = Skia.RRectXY(Skia.XYWHRect(CARD_EDGE + b, CARD_EDGE + b, width - b * 2, height - b * 2), 0, 0);
+    window = Skia.RRectXY(Skia.XYWHRect(edge + b, edge + b, width - b * 2, height - b * 2), 0, 0);
   }
   return {
     width,
@@ -172,10 +175,10 @@ function shifted(shape: SkRRect, dx: number, dy: number): SkRRect {
   return { rect: { x: shape.rect.x - dx, y: shape.rect.y - dy, width: shape.rect.width, height: shape.rect.height }, rx: shape.rx, ry: shape.ry };
 }
 
-function drawLayer(canvas: SkCanvas, layer: InkLayer, ink: CardInk, look: CardLook, outer: SkRRect, inner: SkRRect | null) {
+function drawLayer(canvas: SkCanvas, layer: InkLayer, ink: CardInk, look: CardLook, outer: SkRRect, inner: SkRRect | null, strength: number) {
   'worklet';
-  const motion = foilMotion(layer, ink.width, ink.height, look.nx, look.ny);
-  const opacity = motion.opacity * look.alpha;
+  const motion = foilMotion(layer, ink.width, ink.height, clampUnit(look.nx + DECK_STYLE.foil.restX), clampUnit(look.ny + DECK_STYLE.foil.restY));
+  const opacity = motion.opacity * look.alpha * strength;
   if (opacity <= 0.002) return;
   layer.paint.setAlphaf(Math.min(1, opacity));
   canvas.save();
@@ -205,11 +208,11 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
   if (look.alpha <= 0) return;
   sprite.image.setAlphaf(Math.min(1, look.alpha));
   drawImage(canvas, sprite.base, sprite.baseSource, ink.room, sprite.image);
-  drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face);
+  drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face, DECK_STYLE.frame.holo);
   if (look.foil) {
-    for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null);
+    for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null, DECK_STYLE.foil.strength);
     const band = sprite.bleedBand ? ink.window : null;
-    for (const layer of ink.frame) drawLayer(canvas, layer, ink, look, ink.face, band);
+    for (const layer of ink.frame) drawLayer(canvas, layer, ink, look, ink.face, band, DECK_STYLE.foil.strength);
     if (band) {
       for (const line of ink.lines) {
         line.paint.setAlphaf(line.alpha * look.alpha);
@@ -218,7 +221,7 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
     }
   }
   drawImage(canvas, sprite.over, sprite.overSource, ink.full, sprite.image);
-  if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null);
+  if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null, 1);
   if (look.dim > 0) {
     sprite.dim.setColor(look.shade);
     sprite.dim.setAlphaf(Math.min(1, look.dim * look.alpha));
