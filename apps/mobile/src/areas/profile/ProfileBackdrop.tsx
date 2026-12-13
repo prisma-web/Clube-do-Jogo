@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
-import Svg, { ClipPath, Defs, FeColorMatrix, FeGaussianBlur, Filter, G, Image as SvgImage, LinearGradient, Mask, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { BlendMode, Canvas, ClipOp, FilterMode, MipmapMode, Picture, Skia, TileMode, type SkCanvas, type SkImage, type SkPaint, type SkPath, type SkShader } from '@shopify/react-native-skia';
+import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import {
   BACKDROP_GAPS_BLUR,
   BACKDROP_GAPS_DIM,
@@ -108,22 +108,63 @@ export function useCoverSamples(urls: readonly string[]): (CoverSample | null | 
   return urls.map((url) => known[url]);
 }
 
-let grain: string | null = null;
+const SKIA_IMAGES_MAX = 24;
+const skiaImages = new Map<string, SkImage>();
+const skiaLoading = new Map<string, Promise<void>>();
 
-function useGrain(): string | null {
-  const [uri, setUri] = useState(grain);
-  useEffect(() => {
-    if (uri) return;
-    const id = requestIdleCallback(() => {
-      grain = backdropGrainUri();
-      setUri(grain);
-    });
-    return () => cancelIdleCallback(id);
-  }, [uri]);
-  return uri;
+function loadSkiaImage(url: string): Promise<void> {
+  let request = skiaLoading.get(url);
+  if (!request) {
+    request = Skia.Data.fromURI(url)
+      .then((data) => {
+        const image = Skia.Image.MakeImageFromEncoded(data);
+        if (!image) return;
+        skiaImages.set(url, image);
+        const oldest = skiaImages.size > SKIA_IMAGES_MAX ? skiaImages.keys().next().value : undefined;
+        if (oldest !== undefined) skiaImages.delete(oldest);
+      })
+      .catch(() => undefined)
+      .finally(() => skiaLoading.delete(url));
+    skiaLoading.set(url, request);
+  }
+  return request;
 }
 
-function gradeMatrix(depth: number, level: number, tint: Rgb | null, intensity: number, dim = 1): string {
+function useSkiaImages(urls: readonly string[]): (SkImage | null)[] {
+  const key = urls.join('\n');
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    for (const url of key ? key.split('\n') : []) {
+      if (skiaImages.has(url)) continue;
+      void loadSkiaImage(url).then(() => {
+        if (alive) setLoaded((count) => count + 1);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return urls.map((url) => skiaImages.get(url) ?? null);
+}
+
+let grain: SkImage | null = null;
+
+function useGrain(): SkImage | null {
+  const [image, setImage] = useState(grain);
+  useEffect(() => {
+    if (image) return;
+    const id = requestIdleCallback(() => {
+      const uri = backdropGrainUri();
+      grain = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(uri.slice(uri.indexOf(',') + 1)));
+      setImage(grain);
+    });
+    return () => cancelIdleCallback(id);
+  }, [image]);
+  return image;
+}
+
+function gradeMatrix(depth: number, level: number, tint: Rgb | null, intensity: number, dim = 1): number[] {
   const gain = CONTRAST * level * depth * dim;
   const offset = 0.5 * (1 - CONTRAST) * dim;
   const tintLuma = tint ? Math.max(0.04, LUMA[0] * tint[0] + LUMA[1] * tint[1] + LUMA[2] * tint[2]) : 1;
@@ -134,130 +175,139 @@ function gradeMatrix(depth: number, level: number, tint: Rgb | null, intensity: 
     rows.push(factor * gain * LUMA[0] * keep, factor * gain * LUMA[1] * keep, factor * gain * LUMA[2] * keep, 0, factor * offset * keep + LIFT[k]);
   }
   rows.push(0, 0, 0, 1, 0);
-  return rows.map((value) => value.toFixed(4)).join(' ');
+  return rows;
 }
 
-function outlinePath(width: number, height: number, leans: readonly number[], index: number, dx: number): string {
+function outlinePath(width: number, height: number, leans: readonly number[], index: number, dx: number): SkPath {
   'worklet';
   const [a, b, c, d] = backdropPanelOutline({ width, height, cut: CUT, leans }, index);
   const edge = index < leans.length ? 1 : 0;
-  const at = (x: number, y: number) => `${(x + dx).toFixed(1)},${y.toFixed(1)}`;
-  return `M${at(a.x, a.y)}L${at(b.x + edge, b.y)}L${at(c.x + edge, c.y)}L${at(d.x, d.y)}Z`;
+  return Skia.Path.Polygon(
+    [
+      { x: a.x + dx, y: a.y },
+      { x: b.x + edge + dx, y: b.y },
+      { x: c.x + edge + dx, y: c.y },
+      { x: d.x + dx, y: d.y },
+    ],
+    true,
+  );
 }
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedImage = Animated.createAnimatedComponent(SvgImage);
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
+function fillPaint(color: string, alpha = 1): SkPaint {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setColor(Skia.Color(color));
+  paint.setAlphaf(alpha);
+  return paint;
+}
 
-const rectProps = ({ x, y, width, height }: BackdropRect, left: number) => {
-  'worklet';
-  return { x: left + x, y, width, height };
-};
+function shaderPaint(shader: SkShader, blend: BlendMode = BlendMode.SrcOver): SkPaint {
+  const paint = Skia.Paint();
+  paint.setShader(shader);
+  paint.setBlendMode(blend);
+  return paint;
+}
 
-interface PanelArt {
+function blurPaint(color: string, alpha: number, sigma: number): SkPaint {
+  const paint = fillPaint(color, alpha);
+  paint.setImageFilter(Skia.ImageFilter.MakeBlur(sigma, sigma, TileMode.Decal, null));
+  return paint;
+}
+
+function ellipse(cx: number, cy: number, rx: number, ry: number, colors: string[], positions: number[]): SkShader {
+  const matrix = Skia.Matrix().translate(cx, cy).scale(rx, ry);
+  return Skia.Shader.MakeRadialGradient({ x: 0, y: 0 }, 1, colors.map((color) => Skia.Color(color)), positions, TileMode.Clamp, matrix);
+}
+
+const CLEAR = 'rgba(0,0,0,0)';
+
+interface PanelInk {
   id: string;
-  href: string;
-  index: number;
   left: number;
-  box: FrameSize;
-  image: FrameSize;
+  url: boolean;
+  image: SkImage | null;
+  sample: FrameSize | null;
   framing: BackdropFraming;
+  grade: SkPaint;
+  back: SkPaint;
+  fill: SkPaint;
+  shade: SkPaint;
 }
 
-function StaticArt({ href, index, left, box, image, framing }: PanelArt) {
-  if (!backdropLeavesGaps(framing.zoom))
-    return <SvgImage href={href} {...rectProps(backdropCoverRect(box, image, framing), left)} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} />;
-  const whole = rectProps(backdropWholeRect(box, image, framing, CUT), left);
-  return (
-    <>
-      <SvgImage href={href} {...rectProps(backdropBackRect(box, image), left)} preserveAspectRatio="none" filter={`url(#pb-back-${index})`} />
-      <Rect {...whole} fill="#000" fillOpacity={BACKDROP_WHOLE_SHADOW.opacity} filter="url(#pb-whole-shadow)" />
-      <SvgImage href={href} {...whole} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} />
-    </>
-  );
+interface BackdropPlan {
+  width: number;
+  height: number;
+  box: FrameSize;
+  leans: readonly number[];
+  panels: PanelInk[];
+  fade: SkPaint;
+  hole: SkPaint;
+  cast: SkPaint;
+  wholeShadow: SkPaint;
+  bg: SkPaint;
+  white: SkPaint | null;
+  shade: SkPaint;
+  grain: SkPaint | null;
 }
 
-function LiveArt({ id, href, index, left, box, image, framing, live }: PanelArt & { live: BackdropLive }) {
-  const current = () => {
-    'worklet';
-    const moving = live.framing.get();
-    return moving && moving.id === id ? moving.framing : framing;
-  };
-  const cover = useAnimatedProps(() => {
-    const now = current();
-    return { ...rectProps(backdropCoverRect(box, image, now), left), opacity: backdropLeavesGaps(now.zoom) ? 0 : 1 };
-  });
-  const back = useAnimatedProps(() => ({ opacity: backdropLeavesGaps(current().zoom) ? 1 : 0 }));
-  const placeWhole = () => {
-    'worklet';
-    const now = current();
-    return { ...rectProps(backdropWholeRect(box, image, now, CUT), left), opacity: backdropLeavesGaps(now.zoom) ? 1 : 0 };
-  };
-  const shadow = useAnimatedProps(placeWhole);
-  const whole = useAnimatedProps(placeWhole);
-  return (
-    <>
-      <AnimatedImage href={href} {...rectProps(backdropBackRect(box, image), left)} preserveAspectRatio="none" filter={`url(#pb-back-${index})`} animatedProps={back} />
-      <AnimatedRect fill="#000" fillOpacity={BACKDROP_WHOLE_SHADOW.opacity} filter="url(#pb-whole-shadow)" animatedProps={shadow} />
-      <AnimatedImage href={href} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} animatedProps={whole} />
-      <AnimatedImage href={href} preserveAspectRatio="none" filter={`url(#pb-grade-${index})`} animatedProps={cover} />
-    </>
-  );
+function drawPanel(canvas: SkCanvas, plan: BackdropPlan, panel: PanelInk, index: number, leans: readonly number[], now: BackdropFraming) {
+  'worklet';
+  const { width, height, box } = plan;
+  if (index > 0) canvas.drawPath(outlinePath(width, height, leans, index, -5), plan.cast);
+  canvas.save();
+  canvas.clipPath(outlinePath(width, height, leans, index, 0), ClipOp.Intersect, true);
+  const full = Skia.XYWHRect(0, 0, width, height);
+  if (panel.url) {
+    canvas.drawRect(full, panel.fill);
+    const { image, sample } = panel;
+    if (image && sample) {
+      const source = Skia.XYWHRect(0, 0, image.width(), image.height());
+      const place = (r: BackdropRect) => Skia.XYWHRect(panel.left + r.x, r.y, r.width, r.height);
+      if (backdropLeavesGaps(now.zoom)) {
+        const whole = backdropWholeRect(box, sample, now, CUT);
+        const wholeRect = place(whole);
+        canvas.drawImageRectOptions(image, source, place(backdropBackRect(box, sample)), FilterMode.Linear, MipmapMode.None, panel.back);
+        canvas.drawRect(wholeRect, plan.wholeShadow);
+        canvas.drawImageRectOptions(image, source, wholeRect, FilterMode.Linear, MipmapMode.None, panel.grade);
+      } else {
+        canvas.drawImageRectOptions(image, source, place(backdropCoverRect(box, sample, now)), FilterMode.Linear, MipmapMode.None, panel.grade);
+      }
+    }
+  } else {
+    canvas.drawRect(Skia.XYWHRect(panel.left, 0, box.width, height), panel.fill);
+  }
+  canvas.drawRect(Skia.XYWHRect(panel.left, 0, box.width, height), panel.shade);
+  canvas.restore();
 }
 
-function LiveOutline({ width, height, leans, index, dx, live, ...paint }: { width: number; height: number; leans: readonly number[]; index: number; dx: number; live: BackdropLive; fill?: string; fillOpacity?: number; filter?: string }) {
-  const props = useAnimatedProps(() => ({ d: outlinePath(width, height, live.leans.get() ?? leans, index, dx) }));
-  return <AnimatedPath {...paint} animatedProps={props} />;
+function drawBackdrop(plan: BackdropPlan, live: BackdropLive | undefined) {
+  'worklet';
+  const { width, height } = plan;
+  const recorder = Skia.PictureRecorder();
+  const bounds = Skia.XYWHRect(0, 0, width, height);
+  const canvas = recorder.beginRecording(bounds);
+  const moving = live ? live.framing.get() : null;
+  const leans = (live ? live.leans.get() : null) ?? plan.leans;
+  canvas.saveLayer();
+  canvas.saveLayer();
+  for (let index = 0; index < plan.panels.length; index++) {
+    const panel = plan.panels[index];
+    drawPanel(canvas, plan, panel, index, leans, moving && moving.id === panel.id ? moving.framing : panel.framing);
+  }
+  canvas.drawRect(bounds, plan.bg);
+  if (plan.white) canvas.drawRect(bounds, plan.white);
+  canvas.drawRect(bounds, plan.shade);
+  canvas.drawRect(bounds, plan.hole);
+  canvas.restore();
+  canvas.drawRect(bounds, plan.fade);
+  canvas.restore();
+  if (plan.grain) canvas.drawRect(bounds, plan.grain);
+  return recorder.finishRecordingAsPicture();
 }
 
-function Outline({ live, ...props }: { width: number; height: number; leans: readonly number[]; index: number; dx: number; live?: BackdropLive; fill?: string; fillOpacity?: number; filter?: string }) {
-  if (live) return <LiveOutline {...props} live={live} />;
-  const { width, height, leans, index, dx, ...paint } = props;
-  return <Path {...paint} d={outlinePath(width, height, leans, index, dx)} />;
-}
-
-function DissolveMasks({ width, height, prefix }: { width: number; height: number; prefix: string }) {
-  return (
-    <>
-      <LinearGradient id={`${prefix}-fade`} x1={0} y1={height} x2={0} y2={height - PORTRAIT * COVER_CURVE.side} gradientUnits="userSpaceOnUse">
-        <Stop offset={0} stopColor="#fff" stopOpacity={0} />
-        <Stop offset={1} stopColor="#fff" stopOpacity={1} />
-      </LinearGradient>
-      <RadialGradient id={`${prefix}-hole`} cx={width / 2} cy="100%" fx={width / 2} fy="100%" rx={PORTRAIT * COVER_CURVE.radiusX} ry={PORTRAIT * COVER_CURVE.radiusY} gradientUnits="userSpaceOnUse">
-        <Stop offset={COVER_CURVE.clear} stopColor="#fff" stopOpacity={0} />
-        <Stop offset={1} stopColor="#fff" stopOpacity={1} />
-      </RadialGradient>
-      <Mask id={`${prefix}-fade-mask`} x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
-        <Rect x={0} y={0} width={width} height={height} fill={`url(#${prefix}-fade)`} />
-      </Mask>
-      <Mask id={`${prefix}-hole-mask`} x={0} y={0} width={width} height={height} maskUnits="userSpaceOnUse">
-        <Rect x={0} y={0} width={width} height={height} fill={`url(#${prefix}-hole)`} />
-      </Mask>
-    </>
-  );
-}
-
-function Grain({ width, height }: { width: number; height: number }) {
-  const uri = useGrain();
-  if (!uri) return null;
-  const { size, opacity } = BACKDROP_GRAIN;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height, opacity, mixBlendMode: 'overlay' }}>
-      <Svg width={width} height={height}>
-        <Defs>
-          <DissolveMasks width={width} height={height} prefix="pg" />
-          <Pattern id="pg-tile" patternUnits="userSpaceOnUse" x={0} y={0} width={size} height={size}>
-            <SvgImage href={uri} x={0} y={0} width={size} height={size} preserveAspectRatio="none" />
-          </Pattern>
-        </Defs>
-        <G mask="url(#pg-fade-mask)">
-          <G mask="url(#pg-hole-mask)">
-            <Rect x={0} y={0} width={width} height={height} fill="url(#pg-tile)" />
-          </G>
-        </G>
-      </Svg>
-    </View>
-  );
+function Scene({ plan, live }: { plan: BackdropPlan; live: BackdropLive | undefined }) {
+  const picture = useDerivedValue(() => drawBackdrop(plan, live));
+  return <Picture picture={picture} />;
 }
 
 export function ProfileBackdrop({
@@ -284,95 +334,78 @@ export function ProfileBackdrop({
   const dark = useDark();
   const hrefs = panels.map((panel) => imageUrl(panel.url) ?? panel.url);
   const found = useCoverSamples(hrefs);
+  const images = useSkiaImages(hrefs);
+  const grainImage = useGrain();
   const color = toRgb(backdropToneColor(tone, accent));
   const tint = backdropToneTints(tone) && intensity > 0 ? color : null;
   const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
   const count = slots.length;
-  const leans = backdropLeans(count, seed, cuts);
-  const share = width / count;
-  const box = { width: share + 4 * CUT, height };
-  const blank = (shade: number) => {
-    const base = color ?? [0.5, 0.5, 0.5];
-    return [rgbText(mixRgb(base, BLANK_BASE, (95 * shade) / 100)), rgbText(mixRgb(base, BLANK_BASE, (38 * shade) / 100))];
-  };
+  const leans = useMemo(() => backdropLeans(count, seed, cuts), [count, seed, cuts]);
+  const levels = found.map((sample) => backdropLevel(sample?.tone)).join(',');
+  const key = [width, height, dark, bg, color?.join(','), tint?.join(','), intensity, tone.depth, levels, hrefs.join('|'), panels.map((panel) => panel.id ?? '').join('|'), JSON.stringify(panels.map((panel) => panel.framing)), found.map((sample) => (sample ? `${sample.width}x${sample.height}` : '-')).join(','), images.map((image) => (image ? 1 : 0)).join(''), grainImage ? 1 : 0, leans.join(',')].join('#');
+  const plan = useMemo<BackdropPlan>(() => {
+    const share = width / count;
+    const box = { width: share + 4 * CUT, height };
+    const lift = rgbText(LIFT);
+    const shadeStops = [0, 0.55, 1];
+    const ink = bounded(slots, FEW_MAX).map(({ id, url, framing = DEFAULT_FRAMING }, index): PanelInk => {
+      const left = index * share - 2 * CUT;
+      const level = backdropLevel(found[index]?.tone);
+      const grade = Skia.Paint();
+      grade.setColorFilter(Skia.ColorFilter.MakeMatrix(gradeMatrix(tone.depth, level, tint, intensity / 100)));
+      const back = Skia.Paint();
+      back.setImageFilter(
+        Skia.ImageFilter.MakeColorFilter(
+          Skia.ColorFilter.MakeMatrix(gradeMatrix(tone.depth, level, tint, intensity / 100, BACKDROP_GAPS_DIM)),
+          Skia.ImageFilter.MakeBlur(BACKDROP_GAPS_BLUR, BACKDROP_GAPS_BLUR, TileMode.Decal, null),
+        ),
+      );
+      let fill: SkPaint;
+      if (url) fill = fillPaint(lift);
+      else {
+        const base = color ?? [0.5, 0.5, 0.5];
+        const strength = BLANK_SHADES[index] ?? 1;
+        const from = Skia.Color(rgbText(mixRgb(base, BLANK_BASE, (95 * strength) / 100)));
+        const to = Skia.Color(rgbText(mixRgb(base, BLANK_BASE, (38 * strength) / 100)));
+        const matrix = Skia.Matrix().translate(left, 0).scale(box.width, height);
+        fill = shaderPaint(Skia.Shader.MakeLinearGradient({ x: 0.33, y: 0 }, { x: 0.67, y: 1 }, [from, to, to], [0, 0.85, 1], TileMode.Clamp, matrix));
+      }
+      const shade = shaderPaint(ellipse(left + box.width / 2, 0.45 * height, 0.8 * box.width, 0.8 * height, [CLEAR, CLEAR, 'rgba(0,0,0,0.25)'], shadeStops));
+      const sample = url ? found[index] : null;
+      return { id: id ?? `${index}`, left, url: Boolean(url), image: images[index] ?? null, sample: sample ?? null, framing, grade, back, fill, shade };
+    });
+    const white = 'rgba(255,255,255,1)';
+    const clear = 'rgba(255,255,255,0)';
+    const fade = Skia.Shader.MakeLinearGradient({ x: 0, y: height }, { x: 0, y: height - PORTRAIT * COVER_CURVE.side }, [Skia.Color(clear), Skia.Color(white)], null, TileMode.Clamp);
+    const hole = ellipse(width / 2, height, PORTRAIT * COVER_CURVE.radiusX, PORTRAIT * COVER_CURVE.radiusY, [clear, clear, white], [0, COVER_CURVE.clear, 1]);
+    let tile: SkPaint | null = null;
+    if (grainImage) {
+      const masked = Skia.Shader.MakeBlend(BlendMode.DstIn, Skia.Shader.MakeBlend(BlendMode.DstIn, grainImage.makeShaderOptions(TileMode.Repeat, TileMode.Repeat, FilterMode.Linear, MipmapMode.None), fade), hole);
+      tile = shaderPaint(masked, BlendMode.Overlay);
+      tile.setAlphaf(BACKDROP_GRAIN.opacity);
+    }
+    return {
+      width,
+      height,
+      box,
+      leans,
+      panels: ink,
+      fade: shaderPaint(fade, BlendMode.DstIn),
+      hole: shaderPaint(hole, BlendMode.DstIn),
+      cast: blurPaint('#000000', 0.6, 4.5),
+      wholeShadow: blurPaint('#000000', BACKDROP_WHOLE_SHADOW.opacity, BACKDROP_WHOLE_SHADOW.blur / 2),
+      bg: fillPaint(bg, 0.1),
+      white: dark ? null : fillPaint('#ffffff', 0.2),
+      shade: shaderPaint(ellipse(width / 2, 0.4 * height, 0.5 * width, 0.5 * height, [CLEAR, CLEAR, `rgba(0,0,0,${dark ? 0.22 : 0.06})`], [0, 0.6, 1])),
+      grain: tile,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width, height, isolation: 'isolate' }}>
-      <Svg width={width} height={height}>
-        <Defs>
-          <DissolveMasks width={width} height={height} prefix="pb" />
-          <RadialGradient id="pb-panel-shade" cx="50%" cy="45%" rx="80%" ry="80%" fx="50%" fy="45%">
-            <Stop offset={0.55} stopColor="#000" stopOpacity={0} />
-            <Stop offset={1} stopColor="#000" stopOpacity={0.25} />
-          </RadialGradient>
-          <RadialGradient id="pb-shade" cx="50%" cy="40%" rx="50%" ry="50%" fx="50%" fy="40%">
-            <Stop offset={0.6} stopColor="#000" stopOpacity={0} />
-            <Stop offset={1} stopColor="#000" stopOpacity={dark ? 0.22 : 0.06} />
-          </RadialGradient>
-          <Filter id="pb-cast" x="-20%" y="-5%" width="140%" height="110%">
-            <FeGaussianBlur stdDeviation={4.5} />
-          </Filter>
-          <Filter id="pb-whole-shadow" filterUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
-            <FeGaussianBlur stdDeviation={BACKDROP_WHOLE_SHADOW.blur / 2} />
-          </Filter>
-          {panels.map((_, index) => {
-            const level = backdropLevel(found[index]?.tone);
-            return [
-              <Filter key={`grade-${index}`} id={`pb-grade-${index}`} x={0} y={0} width="100%" height="100%">
-                <FeColorMatrix type="matrix" values={gradeMatrix(tone.depth, level, tint, intensity / 100)} />
-              </Filter>,
-              <Filter key={`back-${index}`} id={`pb-back-${index}`}>
-                <FeGaussianBlur stdDeviation={BACKDROP_GAPS_BLUR} />
-                <FeColorMatrix type="matrix" values={gradeMatrix(tone.depth, level, tint, intensity / 100, BACKDROP_GAPS_DIM)} />
-              </Filter>,
-            ];
-          })}
-          {bounded(slots, FEW_MAX).map((_, index) => (
-            <ClipPath key={index} id={`pb-clip-${index}`}>
-              <Outline width={width} height={height} leans={leans} index={index} dx={0} live={live} />
-            </ClipPath>
-          ))}
-          {panels.length
-            ? null
-            : bounded(slots, FEW_MAX).map((_, index) => {
-                const [from, to] = blank(BLANK_SHADES[index] ?? 1);
-                return (
-                  <LinearGradient key={index} id={`pb-blank-${index}`} x1="0.33" y1="0" x2="0.67" y2="1">
-                    <Stop offset={0} stopColor={from} />
-                    <Stop offset={0.85} stopColor={to} />
-                  </LinearGradient>
-                );
-              })}
-        </Defs>
-        <G mask="url(#pb-fade-mask)">
-          <G mask="url(#pb-hole-mask)">
-            {bounded(slots, FEW_MAX).map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
-              const left = index * share - 2 * CUT;
-              const sample = url ? found[index] : null;
-              const art = sample ? { id: id ?? `${index}`, href: hrefs[index], index, left, box, image: sample, framing } : null;
-              return (
-                <G key={id ?? `${index}-${url ?? ''}`}>
-                  {index > 0 ? <Outline width={width} height={height} leans={leans} index={index} dx={-5} live={live} fill="#000" fillOpacity={0.6} filter="url(#pb-cast)" /> : null}
-                  <G clipPath={`url(#pb-clip-${index})`}>
-                    {url ? (
-                      <>
-                        <Rect x={0} y={0} width={width} height={height} fill={rgbText(LIFT)} />
-                        {art ? live ? <LiveArt {...art} live={live} /> : <StaticArt {...art} /> : null}
-                      </>
-                    ) : (
-                      <Rect x={left} y={0} width={box.width} height={height} fill={`url(#pb-blank-${index})`} />
-                    )}
-                    <Rect x={left} y={0} width={box.width} height={height} fill="url(#pb-panel-shade)" />
-                  </G>
-                </G>
-              );
-            })}
-            <Rect x={0} y={0} width={width} height={height} fill={bg} fillOpacity={0.1} />
-            {dark ? null : <Rect x={0} y={0} width={width} height={height} fill="#fff" fillOpacity={0.2} />}
-            <Rect x={0} y={0} width={width} height={height} fill="url(#pb-shade)" />
-          </G>
-        </G>
-      </Svg>
-      <Grain width={width} height={height} />
+      <Canvas pointerEvents="none" style={{ width, height }}>
+        <Scene plan={plan} live={live} />
+      </Canvas>
     </View>
   );
 }
