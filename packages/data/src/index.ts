@@ -34,6 +34,7 @@ export * from './retrospective';
 export * from './badges';
 export * from './vote-targets';
 export * from './vote-limit';
+export * from './realtime';
 export * from './supabase';
 
 import type { DataSupabaseClient } from './supabase';

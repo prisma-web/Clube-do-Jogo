@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useVotePrivacy as useSharedVotePrivacy, writeQuery } from "@clube-do-jogo/client";
-import { uniqueTopic } from "@clube-do-jogo/data";
+import { watchChanges } from "@clube-do-jogo/data";
 import { OPEN_VOTE_PRIVACY, privacyForMonth, type VotePrivacy } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
-import { subscribeChannel } from "@/lib/realtime";
 import { createClient } from "@/lib/supabase/client";
 
 export function useVotePrivacy(voteMonth: string, enabled = true) {
@@ -30,12 +29,10 @@ export function useVotePrivacy(voteMonth: string, enabled = true) {
 
   useEffect(() => {
     if (!active || isDemo || !clubId) return;
-    return subscribeChannel(supabase, () =>
-      supabase.channel(uniqueTopic(`vote-privacy:${clubId}`)).on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "club_settings", filter: `club_id=eq.${clubId}` },
-        () => void refresh(),
-      ),
+    return watchChanges(
+      supabase,
+      [{ event: "*", table: "club_settings", filter: `club_id=eq.${clubId}` }],
+      { onChange: () => void refresh() },
     );
   }, [active, clubId, isDemo, refresh, supabase]);
 

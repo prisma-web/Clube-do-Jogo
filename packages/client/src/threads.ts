@@ -26,6 +26,9 @@ import { keys } from './keys';
 import { writeQuery } from './query-cache';
 import { useClientSession } from './session';
 
+const THREAD_STALE_MS = 15_000;
+const THREAD_RELOAD_DELAY_MS = 500;
+
 export interface ThreadAuthor {
   id: string;
   name: string;
@@ -44,7 +47,7 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
   const query = useQuery<ThreadState, Error>({
     queryKey: key,
     enabled: !!threadId && session.ready && (!!session.userId || isDemo),
-    staleTime: 0,
+    staleTime: THREAD_STALE_MS,
     queryFn: async () => {
       if (isDemo) return demoThread(kind, threadId!);
       const page = await dataClient.readThreadPage(kind, threadId!);
@@ -66,8 +69,11 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
     const queryKey = JSON.parse(keyId) as readonly unknown[];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = (delay: number) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => void reload(), delay);
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void reload();
+      }, delay);
     };
     const reload = async () => {
       const seen = version.current;
@@ -80,7 +86,7 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
       }
     };
     const stop = dataClient.subscribeThread(kind, threadId, (change) => {
-      if (threadChangeMatters(change, queryClient.getQueryData<ThreadState>(queryKey)?.messages)) schedule(120);
+      if (threadChangeMatters(change, queryClient.getQueryData<ThreadState>(queryKey)?.messages)) schedule(THREAD_RELOAD_DELAY_MS);
     });
     return () => {
       stop();

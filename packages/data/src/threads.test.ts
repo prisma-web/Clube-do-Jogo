@@ -49,18 +49,26 @@ test('conversa: o erro do banco sobe para quem chamou', async () => {
   await assert.rejects(readThreadPage(supabase, 'club', 't1'), { code: '42501' });
 });
 
-test('conversa ao vivo: ciclo escuta os comentários do clube; conversa solta escuta só a própria conversa', () => {
-  assert.deepEqual(threadTables('cycle', 'k1', 'c1'), { messages: 'club_comments', reactions: 'comment_reactions', messageFilter: 'club_id=eq.k1', reactionFilter: 'club_id=eq.k1' });
+test('conversa ao vivo: ciclo escuta só o próprio ciclo; conversa solta escuta só a própria conversa', () => {
+  assert.deepEqual(threadTables('cycle', 'k1', 'c1'), { messages: 'club_comments', reactions: 'comment_reactions', messageFilter: 'cycle_id=eq.c1', reactionFilter: 'cycle_id=eq.c1' });
   assert.deepEqual(threadTables('club', 'k1', 't1'), { messages: 'club_messages', reactions: 'club_message_reactions', messageFilter: 'thread_id=eq.t1', reactionFilter: 'club_id=eq.k1' });
 });
 
 test('conversa ao vivo: apagar algo que não está na tela não recarrega', () => {
   const loaded = [{ id: 'm1' }];
-  assert.equal(threadChangeMatters({ eventType: 'INSERT', old: {} }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { id: 'm1' } }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { message_id: 'm9' } }, loaded), false);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: {} }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { id: 'm9' } }, undefined), true);
+  assert.equal(threadChangeMatters({ eventType: 'INSERT', new: { id: 'm2' }, old: {} }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', new: {}, old: { id: 'm1' } }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', new: {}, old: { message_id: 'm9' } }, loaded), false);
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', new: {}, old: {} }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', new: {}, old: { id: 'm9' } }, undefined), true);
+});
+
+test('conversa ao vivo: reação em mensagem de outra conversa do clube não recarrega', () => {
+  const loaded = [{ id: 'm1' }];
+  assert.equal(threadChangeMatters({ eventType: 'INSERT', new: { id: 'r1', message_id: 'm1' }, old: {} }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'INSERT', new: { id: 'r2', message_id: 'outra' }, old: {} }, loaded), false);
+  assert.equal(threadChangeMatters({ eventType: 'INSERT', new: { id: 'r3', comment_id: 'm1' }, old: {} }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'INSERT', new: { id: 'r4', message_id: 'outra' }, old: {} }, undefined), true);
 });
 
 test('conversa na demonstração: comentários e respostas em ordem, com citação e reações', () => {

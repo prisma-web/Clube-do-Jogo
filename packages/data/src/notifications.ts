@@ -1,7 +1,8 @@
 import { notificationCenterLabels, type UserNotification } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
 import { withNotificationImages, type NotificationEntry } from './notification-images';
-import { uniqueTopic, type DataSupabaseClient } from './supabase';
+import { watchChanges } from './realtime';
+import type { DataSupabaseClient } from './supabase';
 
 export const NOTIFICATIONS_PAGE = 60;
 
@@ -53,9 +54,5 @@ export function markNotificationsUnread(supabase: DataSupabaseClient, ids: reado
 }
 
 export function watchNotifications(supabase: DataSupabaseClient, userId: string, onChange: () => void): () => void {
-  const channel = supabase
-    .channel(uniqueTopic(`my-notifications:${userId}`))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_notifications', filter: `user_id=eq.${userId}` }, onChange)
-    .subscribe();
-  return () => void supabase.removeChannel(channel);
+  return watchChanges(supabase, [{ event: '*', table: 'user_notifications', filter: `user_id=eq.${userId}` }], { onChange });
 }

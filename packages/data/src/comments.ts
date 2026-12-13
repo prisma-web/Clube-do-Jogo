@@ -1,8 +1,4 @@
-import type {
-  RealtimeChannel,
-  RealtimePostgresChangesPayload,
-} from '@supabase/supabase-js';
-import { uniqueTopic, type DataSupabaseClient } from './supabase';
+import type { DataSupabaseClient } from './supabase';
 import { SPOILER_HINT_MAX_LENGTH, type ClubComment, type CommentReaction, type CommentSpoiler, type Profile } from '@clube-do-jogo/domain';
 import { demoCommentsFor, demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { DataScope } from './client';
@@ -42,26 +38,12 @@ export interface CommentReactionInput extends CommentsQuery {
   historical?: boolean;
 }
 
-export interface CommentRealtimeEvent {
-  table: 'club_comments' | 'comment_reactions';
-  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
-  id: string | null;
-  key: string;
-  clubMonth: string | null;
-}
-
-export interface CommentsSubscriptionOptions extends CommentsQuery {
-  onEvent(event: CommentRealtimeEvent): void;
-  onStatus?(status: string): void;
-}
-
 export interface CommentsClient {
   read(input: CommentsQuery): Promise<ClubComment[]>;
   create(input: CommentInput): Promise<ClubComment>;
   update(input: CommentUpdateInput): Promise<ClubComment>;
   remove(input: CommentDeleteInput): Promise<void>;
   setReaction(input: CommentReactionInput): Promise<void>;
-  subscribe(input: CommentsSubscriptionOptions): () => void;
   readComments(input: CommentsQuery): Promise<ClubComment[]>;
   createComment(input: CommentInput): Promise<ClubComment>;
   updateComment(input: CommentUpdateInput): Promise<ClubComment>;
@@ -91,7 +73,6 @@ type RawReaction = {
   created_at?: string;
 };
 
-type Row = Record<string, unknown>;
 
 function fallbackProfile(userId: string): Profile {
   return { id: userId, name: 'Membro', avatar_url: null };
@@ -438,62 +419,6 @@ export function flattenComments(items: ClubComment[]): ClubComment[] {
   return items.flatMap(item => [item, ...flattenComments(item.replies)]);
 }
 
-function eventFromPayload(
-  table: 'club_comments' | 'comment_reactions',
-  payload: RealtimePostgresChangesPayload<Row>,
-  input: CommentsQuery,
-): CommentRealtimeEvent | null {
-  const eventType = payload.eventType;
-  if (eventType !== 'INSERT' && eventType !== 'UPDATE' && eventType !== 'DELETE') return null;
-  const row = (eventType === 'DELETE' ? payload.old : payload.new) as Row;
-  if (!row || (typeof row.game_id === 'string' && row.game_id !== input.gameId)
-    || (typeof row.club_month === 'string' && row.club_month !== input.clubMonth)
-    || (eventType !== 'DELETE' && (typeof row.game_id !== 'string' || typeof row.club_month !== 'string'))) return null;
-  const id = [table === 'comment_reactions' ? row.comment_id : undefined, row.id].find(value => typeof value === 'string') as string | undefined;
-  if (!id) return null;
-  const discriminator = table === 'comment_reactions'
-    ? `${row.user_id || ''}:${row.emoji || ''}`
-    : `${row.user_id || ''}:${row.parent_id || ''}`;
-  const version = row.updated_at || row.created_at || row.id || row.comment_id || '';
-  return {
-    table,
-    eventType,
-    id,
-    clubMonth: typeof row.club_month === 'string' ? row.club_month : input.clubMonth,
-    key: `${table}:${eventType}:${id}:${discriminator}:${version}`,
-  };
-}
-
-function subscribeRemote(supabase: DataSupabaseClient, clubId: string, input: CommentsSubscriptionOptions) {
-  const seen = new Set<string>();
-  let active = true;
-  let channel: RealtimeChannel | null = null;
-  const dispatch = (table: 'club_comments' | 'comment_reactions') => (payload: RealtimePostgresChangesPayload<Row>) => {
-    if (!active) return;
-    const event = eventFromPayload(table, payload, input);
-    if (!event || seen.has(event.key)) return;
-    seen.add(event.key);
-    if (seen.size > 500) seen.delete(seen.values().next().value as string);
-    input.onEvent(event);
-  };
-  const filter = `club_id=eq.${clubId}`;
-  channel = supabase
-    .channel(uniqueTopic(`discussion:${clubId}:${input.gameId}:${input.clubMonth}`))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'club_comments', filter }, dispatch('club_comments'))
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'club_comments' }, dispatch('club_comments'))
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'comment_reactions', filter }, dispatch('comment_reactions'))
-    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'comment_reactions' }, dispatch('comment_reactions'))
-    .subscribe(status => {
-      if (active) input.onStatus?.(status);
-    });
-  return () => {
-    if (!active) return;
-    active = false;
-    if (channel) void supabase.removeChannel(channel);
-    channel = null;
-  };
-}
-
 export interface CommentsClientOptions {
   supabase?: DataSupabaseClient | null;
   demo?: boolean;
@@ -619,18 +544,12 @@ export function createCommentsClient(options: CommentsClientOptions = {}): Comme
       if (error) throw error;
     });
   };
-  const subscribe = (input: CommentsSubscriptionOptions) => {
-    validateScope(input, 'acompanhar comentários');
-    if (demo || !options.supabase || !options.clubId) return () => undefined;
-    return subscribeRemote(options.supabase as DataSupabaseClient, options.clubId, input);
-  };
   return {
     read,
     create,
     update,
     remove,
     setReaction,
-    subscribe,
     readComments: read,
     createComment: create,
     updateComment: update,

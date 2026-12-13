@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { DEMO_CLUB, sortClubsByName, uniqueTopic } from "@clube-do-jogo/data";
+import { DEMO_CLUB, sortClubsByName, watchChanges } from "@clube-do-jogo/data";
 import { createClient } from "@/lib/supabase/client";
-import { subscribeChannel } from "@/lib/realtime";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
@@ -137,17 +136,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       }
     };
     void load();
-    const unsubscribe = subscribeChannel(supabase, () =>
-      supabase.channel(uniqueTopic(`my-club-memberships:${sessionAccountId}`)).on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "club_memberships",
-          filter: `user_id=eq.${sessionAccountId}`,
-        },
-        () => void load(),
-      ),
+    const unsubscribe = watchChanges(
+      supabase,
+      [{ event: "*", table: "club_memberships", filter: `user_id=eq.${sessionAccountId}` }],
+      { onChange: () => void load() },
     );
     return () => {
       active = false;

@@ -26,7 +26,7 @@ export function queryRetryDelay(): number {
   return QUERY_TIMES.retryDelay + Math.round(Math.random() * QUERY_TIMES.retryDelay);
 }
 
-export function refetchOnFocus(query: { state: { dataUpdatedAt: number } }): boolean {
+export function refetchWhenOld(query: { state: { dataUpdatedAt: number } }): boolean {
   return Date.now() - query.state.dataUpdatedAt > QUERY_TIMES.focusRefetchAfter;
 }
 
@@ -69,8 +69,8 @@ export function createQueryClient(): QueryClient {
         retryDelay: queryRetryDelay,
         staleTime: QUERY_TIMES.staleTime,
         gcTime: QUERY_TIMES.gcTime,
-        refetchOnWindowFocus: refetchOnFocus,
-        refetchOnReconnect: true,
+        refetchOnWindowFocus: refetchWhenOld,
+        refetchOnReconnect: refetchWhenOld,
       },
     },
   });
