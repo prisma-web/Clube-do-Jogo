@@ -16,6 +16,7 @@ mock.module('@shopify/react-native-skia', { namedExports: { ...types, Skia } });
 const { CARD_FONT, cardSprite, paintCardBack, paintCardBase, paintCardOver } = await import('../../apps/mobile/src/areas/voting/deck/card-paint');
 const { CARD_ROOM } = await import('../../apps/mobile/src/areas/voting/deck/geometry');
 
+const look = { theme: 'deluxe', accent: '#c9a24a' };
 const provider = Skia.TypefaceFontProvider.Make();
 for (const weight of [800, 900]) {
   const face = Skia.Typeface.MakeFreeTypeFaceFromData(Skia.Data.fromBytes(new Uint8Array(readFileSync(`apps/mobile/assets/fonts/Geist-${weight}.ttf`))));
@@ -47,8 +48,8 @@ test('a card face is painted in Skia at the sprite size, opaque inside the card 
     [game('g-2', 'The Legend of Zelda: Tears of the Kingdom'), cover(1280, 720)],
     [game('g-3', 'Sem capa', { release_year: null, platforms: [] }), null],
   ] as const) {
-    const base = paintCardBase(item, art, width, px);
-    const over = paintCardOver(fonts, item, art, width, px);
+    const base = paintCardBase(item, art, width, px, look);
+    const over = paintCardOver(fonts, item, art, width, px, look);
     assert.equal(base.width(), Math.ceil((width + CARD_ROOM * 2) * px));
     assert.equal(over.width(), Math.ceil(width * px));
     assert.equal(alphaAt(base, (CARD_ROOM + width / 2) * px, (CARD_ROOM + width * 0.7) * px), 255);
@@ -59,6 +60,6 @@ test('a card face is painted in Skia at the sprite size, opaque inside the card 
 });
 
 test('the card back is painted without its art files too, so a missing asset never leaves a blank card', () => {
-  const back = paintCardBack(fonts, null, null, 300, 2);
+  const back = paintCardBack(fonts, null, null, 300, 2, look);
   assert.equal(alphaAt(back, (CARD_ROOM + 150) * 2, (CARD_ROOM + 200) * 2), 255);
 });
