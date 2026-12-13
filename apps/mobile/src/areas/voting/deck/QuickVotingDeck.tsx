@@ -134,6 +134,7 @@ function resetMotion(m: CardMotion, depth: number, from: { x: number; y: number 
 }
 
 const QUICK_DECK_VEIL = 0.84;
+const BLOCKED_OPACITY = 0.42;
 
 const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
 
@@ -387,16 +388,17 @@ function ChoiceDisc({ option, index, blocked, clock, dealing, reduced, leanX, le
   const paint = tones[option.tone];
   const lit = useSharedValue(0);
   const enter = useAnimatedStyle(() => {
-    if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };
+    const rest = blocked ? BLOCKED_OPACITY : 1;
+    if (!dealing) return { opacity: rest, transform: [{ translateY: 0 }] };
     const t = clock.get();
-    if (reduced) return { opacity: phase(t, 0, DECK_TIMELINE.reducedDuration), transform: [{ translateY: 0 }] };
+    if (reduced) return { opacity: rest * phase(t, 0, DECK_TIMELINE.reducedDuration), transform: [{ translateY: 0 }] };
     const p = buttonEasing(phase(t, DECK_TIMELINE.buttonsAt + index * DECK_TIMELINE.buttonsStagger, DECK_TIMELINE.buttonsDuration));
-    return { opacity: p, transform: [{ translateY: 16 * (1 - p) }] };
-  });
+    return { opacity: rest * p, transform: [{ translateY: 16 * (1 - p) }] };
+  }, [blocked, dealing, reduced, index]);
   const lean = useDerivedValue(() => (blocked ? 0 : Math.max(lit.get(), quickVoteLean(option.value, leanX.get(), leanY.get()))));
   const glow = useAnimatedStyle(() => ({ opacity: lean.get() }));
   return (
-    <Animated.View style={[styles.choice, blocked ? styles.blocked : null, enter]}>
+    <Animated.View style={[styles.choice, enter]}>
       <Press
         feedback="scale"
         label={option.label}
@@ -839,7 +841,6 @@ const styles = StyleSheet.create({
   stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 },
   controls: { width: '100%', maxWidth: 448, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 28, paddingHorizontal: 16, paddingBottom: 20 },
   choice: { width: 64, alignItems: 'center' },
-  blocked: { opacity: 0.42 },
   disc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   discGlow: { borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   origin: { transformOrigin: '50% 100%' },
