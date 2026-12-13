@@ -5,10 +5,9 @@ import { HorizontalScroller } from "@/components/ui/horizontal-scroller";
 import { Poster } from "@/components/ui/poster";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DiaryGame } from "@clube-do-jogo/data";
-import { profileLabels } from "@clube-do-jogo/domain";
+import { FAVORITE_FAN_MAX, favoriteFan, favoriteFanOffset, profileLabels } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
 
-const FAN_MAX = 3;
 const coverRadius = "rounded-[calc(var(--r-card)-4px)]";
 const coverDepth = "shadow-[0_16px_30px_-12px_rgb(0_0_0/0.6),0_2px_6px_rgb(0_0_0/0.22)]";
 
@@ -20,12 +19,14 @@ const cardWidth: Record<number, string> = {
 
 const handWidth = "[--card:min(32.5vw,calc(17*var(--svh)),8.75rem)] sm:[--card:8.75rem]";
 
+function pose(index: number, count: number) {
+  const { tilt, drop } = favoriteFan(favoriteFanOffset(index, count), count);
+  return { "--tilt": tilt, "--drop": drop } as React.CSSProperties;
+}
+
 function fan(index: number, count: number) {
-  const offset = index - (count - 1) / 2;
-  const tilt = count === 1 ? -2 : offset * 3;
   return {
-    "--tilt": tilt,
-    "--drop": offset * offset * 4,
+    ...pose(index, count),
     marginLeft: index ? `min(var(--gap), calc((100% - ${count} * var(--card)) / ${count - 1}))` : undefined,
   } as React.CSSProperties;
 }
@@ -57,15 +58,16 @@ function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
 export function FavoritesShowcase({ games }: { games: readonly DiaryGame[] }) {
   const count = games.length;
   if (!count) return null;
-  if (count > FAN_MAX)
+  if (count > FAVORITE_FAN_MAX)
     return (
       <section aria-label={profileLabels.favorites}>
         <HorizontalScroller className="-mx-4 sm:mx-0" scrollerClassName={cn("pb-4 pt-1", handWidth)} fade={28}>
           <ul className="mx-auto flex w-max px-4">
-            {games.map((game) => (
+            {games.map((game, index) => (
               <li
                 key={game.id}
                 className="favorite-hand-card relative w-[var(--card)] shrink-0 origin-bottom [&+&]:-ml-3.5"
+                style={pose(index, count)}
               >
                 <div className="transition-transform duration-200 hover:-translate-y-1.5 focus-within:-translate-y-1.5 motion-reduce:transition-none">
                   <Card game={game} titled={false} />

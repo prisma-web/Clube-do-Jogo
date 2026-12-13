@@ -17,8 +17,10 @@ import {
 import type { DiaryEntry, PublicProfile } from '@clube-do-jogo/data';
 import {
   automaticCover,
-  backdropFraming,
-  backdropIntensity,
+  coverLights,
+  coverPalette,
+  coverPanels,
+  coverStyle,
   followLabels,
   isFavoriteHidden,
   largestImageUrl,
@@ -26,7 +28,6 @@ import {
   profileClosed,
   profileCoverFollowsFavorites,
   profileCoverGames,
-  profileCoverTone,
   profileDisplayName,
   profileLabels,
   photoTitle,
@@ -295,7 +296,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
         backHref={backHref}
         identity={identity}
         numbers={<Numbers profileId={profileId} stats={stats.data} linked={false} />}
-        backdrop={(height) => <ProfileBackdrop panels={[]} seed={profileId} tone={profileCoverTone(undefined)} intensity={backdropIntensity(undefined)} width={width} height={height} />}
+        backdrop={(height) => <ProfileBackdrop panels={[]} seed={profileId} width={width} height={height} />}
         actions={userId && profileId !== userId ? <ProfileMenu profileId={profileId} name={name} onShare={share} /> : null}
         onRefresh={refresh}
       >
@@ -316,10 +317,8 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   const played = [...(heroDiary.data?.entries ?? []), ...(library.data?.library ?? [])].map((entry) => entry.game);
   const loading = stats.data === undefined || favorites.data === undefined || showcase.data === undefined || (needsLibrary && heroDiary.data === undefined);
   const games = profileCoverGames(showcase.data, [...entries.map((entry) => entry.game), ...(showcase.data?.games ?? [])], automaticCover(entries, played));
-  const panels = games.flatMap((game) => {
-    const url = game.image_url?.trim();
-    return url ? [{ id: game.id, url, framing: backdropFraming(showcase.data?.framing, game.id) }] : [];
-  });
+  const style = coverStyle(showcase.data);
+  const panels = coverPanels(games, style, showcase.data?.framing, coverLights(showcase.data?.framing));
   const platforms = mine ? (myPlatforms.data ?? []) : audience ? [] : (library.data?.platforms ?? []);
   const masked = (entry: DiaryEntry) => (sectionsFor ? entry.spoiler : shouldHideReview(entry, userId));
   const pill = overMediaPill(audience?.follower);
@@ -365,8 +364,8 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
                 panels={panels}
                 seed={profileId}
                 cuts={showcase.data?.cuts}
-                tone={profileCoverTone(showcase.data)}
-                intensity={backdropIntensity(showcase.data?.intensity)}
+                whole={style.whole}
+                palette={coverPalette(showcase.data?.theme)}
                 width={width}
                 height={height}
               />

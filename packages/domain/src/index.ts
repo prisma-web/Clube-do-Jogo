@@ -18,6 +18,8 @@ export * from './backdrop-tones';
 export * from './backdrop-layout';
 export * from './cover-framing';
 export * from './cover-editor';
+export * from './cover-style';
+export * from './favorites-fan';
 export * from './blurhash';
 export * from './backdrop-grain';
 export * from './reorder';

@@ -2,17 +2,20 @@
 
 import {
   BACKDROP_BASE_SCALE,
+  BACKDROP_GAPS_BLUR,
+  BACKDROP_GAPS_DIM,
   COVER_CURVE,
+  DEFAULT_COVER_LOOK,
+  DEFAULT_FRAMING,
   backdropLeans,
   backdropLeavesGaps,
-  backdropLevel,
   backdropToneColor,
-  backdropToneTints,
-  DEFAULT_BACKDROP_INTENSITY,
-  DEFAULT_FRAMING,
+  coverCssFilter,
+  coverGrade,
+  coverPalette,
   type BackdropFraming,
-  type BackdropTone,
-  type CoverTone,
+  type CoverLook,
+  type CoverPalette,
 } from "@clube-do-jogo/domain";
 import { useState } from "react";
 import { useCoverTones } from "@/lib/cover-tone";
@@ -38,10 +41,6 @@ export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
 export const BACKDROP_OVERHANG = `${PORTRAIT_SIZE} h-[calc(100%+var(--avatar)*0.64)]`;
 export const IDENTITY_IN_BACKDROP = `${PORTRAIT_SIZE} top-[calc(100%-var(--avatar)*1.14)]`;
 export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14";
-
-function grade(sample: CoverTone | null | undefined, depth: number) {
-  return `grayscale(1) brightness(${(backdropLevel(sample) * depth).toFixed(2)}) contrast(1.3)`;
-}
 
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
   `calc(${center}% + ${sign * lean} * var(--cut) + ${extra})`;
@@ -87,8 +86,7 @@ function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFr
 
 const BLANK_SHADES = [0.5, 0.82, 0.62, 1, 0.55];
 
-function BlankCover({ tone, shade }: { tone: BackdropTone; shade: number }) {
-  const color = backdropToneColor(tone, "var(--accent)");
+function BlankCover({ color, shade }: { color: string; shade: number }) {
   const tint = (amount: number) => `color-mix(in oklab, ${color} ${Math.round(amount * shade)}%, hsl(198 20% 9%))`;
   return <span className="absolute inset-0" style={{ background: `linear-gradient(160deg, ${tint(95)}, ${tint(38)} 85%)` }} />;
 }
@@ -97,26 +95,29 @@ export interface BackdropPanel {
   id?: string;
   url: string;
   framing?: BackdropFraming;
+  look?: CoverLook;
+  light?: number | null;
 }
 
 export function ProfileBackdrop({
   panels,
   seed,
   cuts,
-  tone,
-  intensity = DEFAULT_BACKDROP_INTENSITY,
+  whole = DEFAULT_COVER_LOOK,
+  palette = coverPalette(null),
   className,
 }: {
   panels: readonly BackdropPanel[];
   seed: string;
   cuts?: readonly number[] | null;
-  tone: BackdropTone;
-  intensity?: number;
+  whole?: CoverLook;
+  palette?: CoverPalette;
   className?: string;
 }) {
   const covers = panels.map((panel) => panel.url);
   const tones = useCoverTones(covers);
-  const color = backdropToneColor(tone, "var(--accent)");
+  const blank = coverGrade(whole, null, palette.accent).tone;
+  const blankColor = blank ? backdropToneColor(blank, palette.accent) : "hsl(0 0% 50%)";
   const slots: ReadonlyArray<Partial<BackdropPanel>> = panels.length ? panels : BLANK_SHADES.map(() => ({}));
   const count = slots.length;
   const leans = backdropLeans(count, seed, cuts);
@@ -130,11 +131,12 @@ export function ProfileBackdrop({
         PORTRAIT_SIZE,
         className,
       )}
-      style={DISSOLVE}
+      style={{ ...DISSOLVE, colorScheme: palette.dark ? "dark" : "light" }}
     >
-      {slots.map(({ id, url, framing = DEFAULT_FRAMING }, index) => {
+      {slots.map(({ id, url, framing = DEFAULT_FRAMING, look = whole, light }, index) => {
         const sample = tones[index];
-        const filter = grade(sample, tone.depth);
+        const grade = coverGrade(look, light ?? sample?.luminance ?? null, palette.accent);
+        const filter = coverCssFilter(grade);
         const gaps = backdropLeavesGaps(framing.zoom);
         const left = leans[index - 1];
         const right = leans[index];
@@ -169,17 +171,17 @@ export function ProfileBackdrop({
                       )}
                       style={
                         gaps
-                          ? { filter: `${filter} blur(12px) brightness(0.55)`, transform: `scale(${BACKDROP_BASE_SCALE})` }
+                          ? { filter: `${filter} blur(${BACKDROP_GAPS_BLUR}px) brightness(${BACKDROP_GAPS_DIM})`, transform: `scale(${BACKDROP_BASE_SCALE})` }
                           : { filter, ...imagePlacement(framing) }
                       }
                     />
                     {gaps && sample !== undefined ? <WholeCover url={url} framing={framing} filter={filter} /> : null}
-                    {backdropToneTints(tone) && intensity > 0 ? (
-                      <span className="absolute inset-0 mix-blend-color" style={{ background: color, opacity: intensity / 100 }} />
+                    {grade.tint ? (
+                      <span className="absolute inset-0 mix-blend-color" style={{ background: grade.tint, opacity: grade.tintAmount }} />
                     ) : null}
                   </>
                 ) : (
-                  <BlankCover tone={tone} shade={BLANK_SHADES[index]} />
+                  <BlankCover color={blankColor} shade={BLANK_SHADES[index]} />
                 )}
                 <span className="absolute inset-0 bg-[hsl(198_50%_9%)] mix-blend-lighten" />
                 <span className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_45%,transparent_55%,rgb(0_0_0/0.25))]" />
@@ -188,9 +190,12 @@ export function ProfileBackdrop({
           </div>
         );
       })}
-      <span className="absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_10%,transparent)]" />
-      <span className="absolute inset-0 bg-[light-dark(rgb(255_255_255/0.2),transparent)]" />
-      <span className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_60%,light-dark(rgb(0_0_0/0.06),rgb(0_0_0/0.22))_100%)]" />
+      <span className="absolute inset-0" style={{ background: `color-mix(in srgb, ${palette.bg} 10%, transparent)` }} />
+      {!palette.dark && <span className="absolute inset-0 bg-[rgb(255_255_255/0.2)]" />}
+      <span
+        className="absolute inset-0"
+        style={{ background: `radial-gradient(ellipse at 50% 40%, transparent 60%, rgb(0 0 0 / ${palette.dark ? 0.22 : 0.06}) 100%)` }}
+      />
       <span className="absolute inset-0 opacity-30 mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
     </div>
   );

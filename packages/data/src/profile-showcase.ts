@@ -1,4 +1,4 @@
-import { FAVORITE_SLOTS, favoriteGenres, resolveTheme, type BackdropFraming, type ProfileGenre, type ThemeId } from '@clube-do-jogo/domain';
+import { FAVORITE_SLOTS, favoriteGenres, resolveTheme, type CoverEntries, type ProfileGenre, type ThemeId } from '@clube-do-jogo/domain';
 import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from './supabase';
 
 export interface ShowcaseGame {
@@ -11,7 +11,7 @@ export interface ProfileCover {
   gameIds: string[] | null;
   games: ShowcaseGame[];
   tone: string | null;
-  framing: Record<string, BackdropFraming> | null;
+  framing: CoverEntries | null;
   intensity: number | null;
   cuts: number[] | null;
 }
@@ -46,7 +46,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
   const row = data as {
     backdrop_game_ids?: string[] | null;
     backdrop_tone?: string | null;
-    backdrop_framing?: Record<string, BackdropFraming> | null;
+    backdrop_framing?: CoverEntries | null;
     backdrop_intensity?: number | null;
     backdrop_cuts?: number[] | null;
     favorite_genres?: string[] | null;

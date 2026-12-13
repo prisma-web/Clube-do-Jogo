@@ -53,12 +53,10 @@
 
 .rating-star { color: var(--rating-star); }
 
-.favorite-hand-card:nth-child(odd) { rotate: -1.4deg; }
-.favorite-hand-card:nth-child(even) { rotate: 1.4deg; }
+.favorite-hand-card { transform: translateY(calc(var(--drop, 0) * 1px)) rotate(calc(var(--tilt, 0) * 1deg)); }
 @supports (animation-timeline: view(inline)) {
   @media (prefers-reduced-motion: no-preference) {
     .favorite-hand-card:nth-child(n) {
-      rotate: none;
       animation: favorite-hand linear both;
       animation-timeline: view(inline);
     }

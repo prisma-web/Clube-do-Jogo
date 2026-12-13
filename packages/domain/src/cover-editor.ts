@@ -1,4 +1,5 @@
-import { backdropToneColor, DEFAULT_BACKDROP_INTENSITY, framingToStore, type BackdropFraming, type BackdropTone } from './backdrop-tones';
+import { BACKDROP_TONES, backdropTone, backdropToneColor, type BackdropFraming, type BackdropTone } from './backdrop-tones';
+import { coverEntriesToStore, ORIGINAL_COLORS, type CoverLook, type CoverStyle } from './cover-style';
 import { FAVORITE_SLOTS } from './diary';
 
 export const COVER_GAMES_MAX = FAVORITE_SLOTS;
@@ -26,7 +27,46 @@ export const coverEditorLabels = {
   autoCuts: 'Voltar aos cortes automáticos',
   stageKeys: 'Arraste para mover a imagem. Setas movem, mais e menos mudam o zoom, zero redefine.',
   loadFailed: 'Não foi possível carregar',
+  tools: 'Ferramentas da capa',
+  scope: 'Aplicar em',
+  scopeWhole: 'Capa inteira',
+  scopeItem: 'Só este jogo',
+  scopeHint: 'Toque num jogo na capa para mudar só ele.',
+  followWhole: 'Seguir a capa',
+  originalColors: 'Cores originais',
+  contrast: 'Contraste',
+  contrastSoft: 'Suave',
+  contrastStrong: 'Forte',
+  frameHint: 'Toque num jogo na capa para ajustar o zoom.',
+  cuts: 'Cortes',
 } as const;
+
+export type CoverTool = 'games' | 'color' | 'contrast' | 'frame';
+
+export const COVER_TOOLS: ReadonlyArray<{ value: CoverTool; label: string }> = [
+  { value: 'games', label: 'Jogos' },
+  { value: 'color', label: 'Cor' },
+  { value: 'contrast', label: 'Contraste' },
+  { value: 'frame', label: 'Ajuste' },
+];
+
+export const COVER_CONTRAST_STEP = 1;
+
+export const COVER_COLOR_OPTIONS: readonly string[] = [ORIGINAL_COLORS, ...BACKDROP_TONES.map((tone) => tone.key)];
+
+export const ORIGINAL_SWATCH_COLORS = ['#e5484d', '#f5a524', '#30a46c', '#3e63dd'] as const;
+
+export function coverColorLabel(color: string): string {
+  return color === ORIGINAL_COLORS ? coverEditorLabels.originalColors : backdropTone(color).label;
+}
+
+export function coverLookTitle(look: CoverLook, title: string | null): string {
+  return `${title ?? coverEditorLabels.scopeWhole} · ${coverColorLabel(look.color)}`;
+}
+
+export function coverItemScopeLabel(title: string): string {
+  return `Só ${title}`;
+}
 
 export function coverColorTitle(tone: Pick<BackdropTone, 'label'>): string {
   return `Cor · ${tone.label}`;
@@ -71,20 +111,21 @@ export function sameFraming(a: BackdropFraming, b: BackdropFraming): boolean {
 
 export interface CoverDraft<T extends { id: string }> {
   games: readonly T[];
-  tone: string;
-  intensity: number;
+  style: CoverStyle;
   framing: Readonly<Record<string, BackdropFraming>>;
   cuts: number[] | null;
+  lights?: Readonly<Record<string, number>>;
 }
 
-export function coverToSave<T extends { id: string }>({ games, tone, intensity, framing, cuts }: CoverDraft<T>) {
+export function coverToSave<T extends { id: string }>({ games, style, framing, cuts, lights }: CoverDraft<T>) {
   const ids = games.map((game) => game.id);
+  const stored = coverEntriesToStore(ids, framing, style, lights);
   return {
     gameIds: ids,
     games: [...games],
-    tone,
-    intensity: intensity === DEFAULT_BACKDROP_INTENSITY ? null : intensity,
-    framing: framingToStore(framing, ids),
+    tone: stored.tone,
+    intensity: stored.intensity,
+    framing: stored.framing,
     cuts: ids.length ? cuts : null,
   };
 }

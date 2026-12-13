@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { Minus, MoveHorizontal, Plus, RotateCcw, X } from "lucide-react";
+import { MoveHorizontal } from "lucide-react";
 import {
   backdropLeans,
   backdropPanelAt,
@@ -12,44 +12,33 @@ import {
   coverCutLabel,
   coverEditorLabels,
   coverFrameLabel,
-  coverRemoveLabel,
-  coverResetFramingLabel,
-  coverStageHint,
-  coverZoomPercent,
   cutGrip,
   cutGripAt,
   DEFAULT_FRAMING,
-  FRAMING_ZOOM_MAX,
   framingAfterPan,
   framingAfterZoom,
-  framingZoomMin,
   leanAfterDrag,
   leanCut,
-  sameFraming,
   type BackdropBand,
   type BackdropFraming,
-  type BackdropTone,
+  type CoverLook,
+  type CoverPalette,
+  type CoverPanel,
   type FramePoint,
   type FrameSize,
 } from "@clube-do-jogo/domain";
-import { IconButton } from "@/components/ui/button";
 import { usePanZoom } from "@/hooks/use-pan-zoom";
 import { cn } from "@/lib/utils";
 import { BACKDROP_CUT, IDENTITY_IN_BACKDROP, ProfileBackdrop } from "./profile-backdrop";
 
-export interface StagePanel {
-  id: string;
-  title: string;
-  url: string;
-  framing: BackdropFraming;
-}
+export type StagePanel = CoverPanel;
 
 const KEY_STEP = 8;
 const CUT_STEP = 0.1;
 const GRIP_REACH = 24;
 const FALLBACK_HEIGHT = 224;
 
-function useImageSizes(urls: readonly string[]) {
+export function useImageSizes(urls: readonly string[]) {
   const [sizes, setSizes] = useState<Record<string, FrameSize>>({});
   const key = urls.join("\n");
   useEffect(() => {
@@ -103,28 +92,28 @@ export function ShowcaseStage({
   panels,
   seed,
   cuts,
-  tone,
-  intensity,
+  whole,
+  palette,
   selected,
   frameRef,
   identity,
   onSelect,
   onFraming,
   onCuts,
-  onRemove,
+  onBand,
 }: {
   panels: readonly StagePanel[];
   seed: string;
   cuts: number[] | null;
-  tone: BackdropTone;
-  intensity: number;
+  whole: CoverLook;
+  palette: CoverPalette;
   selected: string | null;
   frameRef?: RefObject<HTMLElement | null>;
   identity: ReactNode;
   onSelect: (id: string | null) => void;
   onFraming: (id: string, framing: BackdropFraming) => void;
   onCuts: (cuts: number[] | null) => void;
-  onRemove: (id: string) => void;
+  onBand?: (band: BackdropBand) => void;
 }) {
   const hintId = useId();
   const clipId = useId();
@@ -153,6 +142,10 @@ export function ShowcaseStage({
   useEffect(() => {
     latest.current = { panels, band, scale, images, onSelect, onFraming, onCuts };
   });
+  const bandKey = `${band.width}x${band.height}x${band.cut}x${band.leans.join(",")}`;
+  useEffect(() => {
+    onBand?.(latest.current.band);
+  }, [bandKey, onBand]);
   const active = useRef<{ id: string; index: number; start: BackdropFraming } | null>(null);
   const turning = useRef<{ index: number; lean: number } | null>(null);
 
@@ -269,7 +262,7 @@ export function ShowcaseStage({
   const slot = panels.length ? band.width / panels.length : 0;
 
   return (
-    <div className="relative z-30 -mx-4 bg-bg [@media(min-height:800px)]:sticky [@media(min-height:800px)]:top-0 shadow-[0_0.5px_0_var(--separator)]">
+    <div className="relative bg-bg">
       <div ref={outer} className="relative w-full overflow-hidden" style={{ height: size.bottom * scale || FALLBACK_HEIGHT }}>
         <div
           ref={inner}
@@ -283,8 +276,8 @@ export function ShowcaseStage({
                 panels={panels}
                 seed={seed}
                 cuts={cuts}
-                tone={tone}
-                intensity={intensity}
+                whole={whole}
+                palette={palette}
                 className="inset-0"
               />
               {points && (
@@ -347,7 +340,7 @@ export function ShowcaseStage({
               </p>
             </>
           ) : (
-            <ProfileBackdrop panels={panels} seed={seed} tone={tone} intensity={intensity} className="inset-0" />
+            <ProfileBackdrop panels={panels} seed={seed} whole={whole} palette={palette} className="inset-0" />
           )}
           <div
             ref={identityRef}
@@ -358,54 +351,6 @@ export function ShowcaseStage({
             {identity}
           </div>
         </div>
-      </div>
-      <div className="flex min-h-12 items-center gap-1 pl-4 pr-2">
-        {current ? (
-          <>
-            <span className="min-w-0 flex-1 truncate text-subhead font-medium text-label">{current.title}</span>
-            <IconButton
-              label={coverEditorLabels.zoomOut}
-              variant="plain"
-              disabled={current.framing.zoom <= framingZoomMin(backdropPanelFrame(band, selectedIndex), images[current.url])}
-              onClick={() => zoomBy(current, selectedIndex, 1 / COVER_ZOOM_STEP)}
-            >
-              <Minus />
-            </IconButton>
-            <span className="tabular w-11 text-center text-footnote text-label-2">
-              {coverZoomPercent(current.framing.zoom)}
-            </span>
-            <IconButton
-              label={coverEditorLabels.zoomIn}
-              variant="plain"
-              disabled={current.framing.zoom >= FRAMING_ZOOM_MAX}
-              onClick={() => zoomBy(current, selectedIndex, COVER_ZOOM_STEP)}
-            >
-              <Plus />
-            </IconButton>
-            <IconButton
-              label={coverResetFramingLabel(current.title)}
-              variant="plain"
-              disabled={sameFraming(current.framing, DEFAULT_FRAMING)}
-              onClick={() => onFraming(current.id, DEFAULT_FRAMING)}
-            >
-              <RotateCcw />
-            </IconButton>
-            <IconButton label={coverRemoveLabel(current.title)} variant="plain" onClick={() => onRemove(current.id)}>
-              <X />
-            </IconButton>
-          </>
-        ) : (
-          <>
-            <span className="flex-1 text-footnote text-label-2">
-              {coverStageHint(panels.length)}
-            </span>
-            {cuts && panels.length > 1 && (
-              <IconButton label={coverEditorLabels.autoCuts} variant="plain" onClick={() => onCuts(null)}>
-                <RotateCcw />
-              </IconButton>
-            )}
-          </>
-        )}
       </div>
     </div>
   );

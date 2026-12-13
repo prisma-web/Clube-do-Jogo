@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_BACKDROP_INTENSITY, DEFAULT_FRAMING, backdropTone } from './backdrop-tones';
+import { coverStyle } from './cover-style';
 import { COVER_GAMES_MAX, backdropSwatchColor, coverAdd, coverColorTitle, coverCutLabel, coverEditorLabels, coverStageHint, coverToSave, coverZoomPercent } from './cover-editor';
 
 const game = (id: string) => ({ id, title: `Jogo ${id}`, image_url: `https://img/${id}.jpg` });
 
 test('the saved cover keeps only what differs from the defaults', () => {
   const games = [game('a'), game('b')];
-  const saved = coverToSave({ games, tone: 'red', intensity: DEFAULT_BACKDROP_INTENSITY, framing: { a: DEFAULT_FRAMING, b: { x: 0.25, y: 0.5, zoom: 1.5 }, gone: { x: 0, y: 0, zoom: 2 } }, cuts: [40] });
+  const style = { whole: { color: 'red', intensity: DEFAULT_BACKDROP_INTENSITY, contrast: 50 }, items: {} };
+  const saved = coverToSave({ games, style, framing: { a: DEFAULT_FRAMING, b: { x: 0.25, y: 0.5, zoom: 1.5 }, gone: { x: 0, y: 0, zoom: 2 } }, cuts: [40] });
   assert.deepEqual(saved, { gameIds: ['a', 'b'], games, tone: 'red', intensity: null, framing: { b: { x: 0.25, y: 0.5, zoom: 1.5 } }, cuts: [40] });
 });
 
 test('an empty cover drops its cuts and keeps a chosen intensity', () => {
-  const saved = coverToSave({ games: [], tone: 'accent', intensity: 40, framing: {}, cuts: [10] });
+  const style = coverStyle({ gameIds: [], tone: 'accent', intensity: 40, framing: null, cuts: null });
+  const saved = coverToSave({ games: [], style, framing: {}, cuts: [10] });
   assert.deepEqual(saved, { gameIds: [], games: [], tone: 'accent', intensity: 40, framing: null, cuts: null });
 });
 
