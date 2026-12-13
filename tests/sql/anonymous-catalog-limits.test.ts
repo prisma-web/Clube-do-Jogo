@@ -28,6 +28,8 @@ const consume = (key: string | null, bucket = 'catalog') =>
   call<boolean>('public.consume_anonymous_request_limit($1, $2)', [key, bucket]);
 const hits = async (key: string) =>
   (await rows<{ hits: number }>('SELECT hits FROM anonymous_request_limits WHERE client_key = $1', [key]))[0]?.hits ?? 0;
+const shared = async () =>
+  Number((await rows<{ n: string }>("SELECT coalesce(sum(hits), 0) AS n FROM anonymous_request_limits WHERE client_key LIKE 'all-%'"))[0].n);
 
 step('anon and authenticated can neither call the limiter nor read its table', async () => {
   for (const role of [null, 'A'] as const) {
@@ -48,8 +50,8 @@ step('the service role counts per key, refuses malformed keys and unknown bucket
   assert.equal(await consume(KEY, 'checkout'), false);
   await asRoot();
   assert.equal(await hits(KEY), 2);
-  assert.equal(await hits('all'), 2);
-  assert.equal(Number((await rows('SELECT count(*) AS n FROM anonymous_request_limits'))[0].n), 2);
+  assert.equal(await shared(), 2);
+  assert.equal(Number((await rows("SELECT count(*) AS n FROM anonymous_request_limits WHERE client_key NOT LIKE 'all-%'"))[0].n), 1);
 });
 
 step('60 a minute per key; a refused key does not spend the shared quota; a new minute starts over', async () => {
@@ -59,7 +61,7 @@ step('60 a minute per key; a refused key does not spend the shared quota; a new 
   assert.equal(await consume(KEY), false);
   assert.equal(await consume(OTHER), true, 'another address is counted on its own');
   await asRoot();
-  assert.equal(await hits('all'), 61);
+  assert.equal(await shared(), 61);
   await db.query("UPDATE anonymous_request_limits SET window_start = now() - interval '2 minutes' WHERE client_key = $1", [KEY]);
   await asService();
   assert.equal(await consume(KEY), true);
@@ -67,8 +69,8 @@ step('60 a minute per key; a refused key does not spend the shared quota; a new 
   assert.equal(await hits(KEY), 1);
 });
 
-step('1200 a minute for every signed-out caller together', async () => {
-  await db.query("INSERT INTO anonymous_request_limits VALUES ('catalog', 'all', now(), 1199)");
+step('600 a minute for every signed-out caller together, spread over shard rows so no single row is a queue', async () => {
+  await db.query("INSERT INTO anonymous_request_limits VALUES ('catalog', 'all-0', now(), 300), ('catalog', 'all-5', now(), 299)");
   await asService();
   assert.equal(await consume(KEY), true);
   assert.equal(await consume(OTHER), false);
