@@ -132,6 +132,7 @@ function paragraph(fonts: CardFonts, text: string, look: TextLook, width: number
 class Lettered {
   readonly width: number;
   readonly height: number;
+  private readonly left: number;
   private readonly layers: { p: SkParagraph; dy: number }[];
 
   constructor(fonts: CardFonts, text: string, look: Omit<TextLook, 'stroke' | 'blur' | 'fill'> & { fill?: string; outline?: number }, maxWidth: number) {
@@ -139,6 +140,7 @@ class Lettered {
     const fill = paragraph(fonts, text, { ...look, fill: look.fill ?? '#ffffff' }, maxWidth);
     this.width = Math.min(maxWidth, Math.ceil(fill.getLongestLine()));
     this.height = fill.getHeight();
+    this.left = look.align === TextAlign.Center ? Math.min(...fill.getLineMetrics().map((line) => line.left)) : 0;
     if (outline === 0) {
       const glow = paragraph(fonts, text, { ...look, fill: look.fill ?? '#ffffff', blur: { color: 'rgba(0,0,0,0.6)', dy: look.size * 0.1, radius: look.size * 0.3 } }, maxWidth);
       this.layers = [{ p: glow, dy: 0 }];
@@ -153,7 +155,7 @@ class Lettered {
   }
 
   draw(canvas: SkCanvas, x: number, y: number) {
-    for (const layer of this.layers) layer.p.paint(canvas, x, y + layer.dy);
+    for (const layer of this.layers) layer.p.paint(canvas, x - this.left, y + layer.dy);
   }
 }
 
