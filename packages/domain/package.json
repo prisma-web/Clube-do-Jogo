@@ -36,6 +36,7 @@
     "./club-errors": "./src/club-errors.ts",
     "./auth": "./src/auth.ts",
     "./legal": "./src/legal.ts",
-    "./account": "./src/account.ts"
+    "./account": "./src/account.ts",
+    "./realtime": "./src/realtime.ts"
   }
 }

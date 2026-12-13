@@ -3,8 +3,11 @@ import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomToken, sha256 } from "../crypto";
 import type { AppEnv, Env } from "../env";
+import { afterResponse } from "../middleware/body";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
+import { hubStub, userHub } from "../realtime/deliver";
+import { CLOSE_LOGGED_OUT_REASON, CLOSE_SIGNED_OUT } from "../realtime/protocol";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
@@ -30,6 +33,31 @@ const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const LOGOUT_SCOPES: readonly LogoutScope[] = ["current", "others", "all"];
 
 export type AuthDeps = { google: GoogleDeps; now: () => number };
+
+async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userId: string; sessionId: string }, now: number): Promise<void> {
+  const user = userHub(env, revoked.userId);
+  if (!user) return;
+  const code = CLOSE_SIGNED_OUT;
+  const reason = CLOSE_LOGGED_OUT_REASON;
+  const { userId, sessionId } = revoked;
+  const [targets] = await Promise.all([
+    user.trackedTargets(now),
+    scope === "all"
+      ? user.disconnectAll(code, reason)
+      : scope === "current"
+        ? user.disconnectSession(sessionId, code, reason)
+        : user.disconnectOtherSessions(userId, sessionId, code, reason),
+  ]);
+  await Promise.all(
+    targets.map(({ scope: targetScope, target }) => {
+      const hub = hubStub(env, targetScope, target);
+      if (!hub) return 0;
+      if (scope === "all") return hub.disconnectUser(userId, code, reason);
+      if (scope === "current") return hub.disconnectSession(sessionId, code, reason);
+      return hub.disconnectOtherSessions(userId, sessionId, code, reason);
+    }),
+  );
+}
 
 type Body = Record<string, unknown>;
 
@@ -191,7 +219,9 @@ export function authRoutes({ google, now }: AuthDeps) {
     if (source instanceof Response) return source;
     const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
     if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
-    return revoked ? c.body(null, 204) : c.json({ error: "invalid_grant" }, 401);
+    if (!revoked) return c.json({ error: "invalid_grant" }, 401);
+    afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));
+    return c.body(null, 204);
   });
 
   auth.get("/me", requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {

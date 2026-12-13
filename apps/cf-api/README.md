@@ -73,6 +73,75 @@ while it still holds that row's lease, and disables the target only before the l
 and never disables a target that was re-registered, even in the same millisecond, or whose lease lapsed. The tick's
 counts report only rows it settled.
 
+## Realtime
+
+Three SQLite-backed Durable Object classes replace Supabase Realtime, each placed with `locationHint: "sam"`:
+`UserDO` (one per member: `user_notifications`, `user_reward_grants`, `club_memberships`), `ClubDO` (one per club:
+`club_cycles`, `club_settings`, `club_meetings`, `club_comments`, `comment_reactions`, `club_messages`,
+`club_message_reactions`) and `GotyDO` (one per edition: `goty_events`, `goty_categories`). The table map, the
+wire frames and the binding matcher live in `@clube-do-jogo/domain/realtime`, shared with the client adapter
+`createCfRealtimePort` in `@clube-do-jogo/data`. Nothing calls these routes until the `N4b` cutover.
+
+| Route | Caller | What it does |
+| --- | --- | --- |
+| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
+| `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target, the ticket and `auth_sessions` in `OPS_DB` before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
+| `POST /v1/realtime/internal/broadcast` | `REALTIME_BROADCAST_SECRET` | `{ scope, target, event?, disconnectUserId? }` → `{ delivered, disconnected }`. The event's table must belong to the scope and its row must name the target. `disconnectUserId` (club only) closes that member's sockets with `4003` and refuses their pending tickets before the event goes out. The event is stripped to its structural keys like every other broadcast |
+| `POST /v1/realtime/writes/<table-group>` | member | `{ action, args }`; see below |
+
+A ticket is `base64url(claims).base64url(HMAC-SHA256)`, with `sub`, `scope`, `target`, `exp` (60 s), a random
+`jti`, the caller's session `sid`, `iat` (ms) and `authExp`: the access token's `exp` in ms, at most 15 minutes after
+`iat`. The key is `REALTIME_TICKET_SECRET` when set, otherwise an HKDF-SHA256 key derived from `JWT_SIGNING_KEY`
+with info `clube-do-jogo:realtime-ticket:v1`. Sockets use the Hibernation API: `ping` gets `pong` from the runtime
+without waking the object, each socket keeps `{ userId, sid, scope, target, connectedAt, authExp }` as its
+attachment, and a client message over 256 UTF-8 bytes closes it with `1009`. Once `authExp` passes, the next
+broadcast or message closes the socket with `4001` `session_expired` instead of delivering; the client renews its
+ticket 30 s before `authExpiresAt` and swaps sockets without a status change.
+
+Revocation closes the sockets and stamps the object's SQLite storage, so a ticket minted before it is refused
+(`403`) for the 65 s a ticket can live: removing a member stamps the club for that user; `POST /v1/auth/logout`
+closes with `4001` `logged_out` on the member's `UserDO` and on every club and GOTY hub it holds a ticket for, per scope:
+`all` (every session), `current` (that `sid`) or `others` (every `sid` but the caller's). Clients treat `4003` and
+`4001` as final, except `4001` `session_expired`, and reconnect after anything else. `POST /v1/realtime/ticket`
+checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its
+access token has not reached `exp`.
+
+The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
+authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
+inside `waitUntil`, and only when a row changed. Every id is checked as a UUID, an edition year or a GOTY key
+(`[a-z0-9:._-]`, up to 128 characters for a category and 160 for a nominee) and every argument and settings column
+is on a list before anything reaches a URL or the database. A club is routed by the row's `club_id`, never by the
+id the client sent: undo and redo read the club of `club_cycle_changes`, and option votes and removals read the
+meeting and club of `club_meeting_options`, before the write.
+
+Every event is an invalidation: `sanitizeRealtimeEvent` in `@clube-do-jogo/domain/realtime` keeps only the keys a
+client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` on user tables, `cycle_id`,
+`thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
+It runs in the write routes, in the internal route and again in the object before any frame goes out.
+
+`user_notifications` come only from the rows the database created. With `POSTGREST_SERVICE_ROLE_KEY` set, each write
+reads only the notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`,
+and meeting create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
+`kind = invite_accepted` + `actor_id` + `club_id` for invite joins; 100 at most), and each row goes to its member's
+`UserDO`. Edits never notify on threads, and without the key no notification event is sent.
+
+`POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql`, where
+`session_assured()` accepts this Worker's ES256 tokens (published at `/.well-known/jwks.json`, with the session in
+both `sid` and `session_id`). The production Supabase database checks `session_id` against `auth.sessions`, so it
+cannot take these tokens, and the site and the app keep Supabase Realtime until the `N4b` cutover.
+
+| Path | Actions | Broadcast |
+| --- | --- | --- |
+| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
+| `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
+| `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
+| `club-settings` | `update` (`PATCH club_settings`) | the returned row |
+| `club-meetings` | `create`, `approve`, `add-option`, `remove-option`, `option-vote`, `decide`, `update`, `cancel`, `complete`, `rsvp` | the meeting; notifications for `create`, `approve`, `decide`, `update` and `cancel` |
+| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite_outcome`) | `club_memberships` to the member's `UserDO`, on `join` only when the transaction activated the membership; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
+| `notifications` | `read` (`mark_notifications_read`), `unread` (`PATCH user_notifications`) | the caller's `UserDO`, when a row changed |
+| `reward-grants` | `acknowledge` | the grant row |
+| `goty-events`, `goty-categories` | `settings`, `winner` | the edition's `GotyDO` |
+
 ## Local
 
 ```sh
@@ -81,7 +150,8 @@ npx wrangler d1 migrations apply OPS_DB --local
 npm run dev --workspace @clube-do-jogo/cf-api
 ```
 
-`wrangler dev` reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SIGNING_KEY` and the push secrets below from
+`test/realtime.test.ts` bundles the Worker with esbuild and runs it, with the three realtime objects, on Miniflare,
+with PostgREST faked through the outbound service. `wrangler dev` reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SIGNING_KEY` and the push secrets below from
 `apps/cf-api/.dev.vars` (git-ignored). `npx wrangler dev --test-scheduled` exposes `/__scheduled?cron=*/5+*+*+*+*`
 to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` prints a fresh private JWK.
 

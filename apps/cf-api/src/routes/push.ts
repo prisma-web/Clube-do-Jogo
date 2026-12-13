@@ -1,9 +1,9 @@
 import { MEETING_REMINDER_RULES } from "@clube-do-jogo/domain/meetings";
 import { Hono, type Context } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { runPushTick } from "../cron/push-worker";
 import { fromBase64url } from "../crypto";
 import type { AppEnv } from "../env";
+import { capBody, readBody, type Body } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
 import { requireSecret, requireUser } from "../middleware/require-user";
 import { EXPO_PUSH_TOKEN } from "../push/expo-push";
@@ -35,19 +35,8 @@ const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]
 
 const REMINDER_KINDS: ReadonlySet<string> = new Set([DEFAULT_REMINDER_KIND, ...MEETING_REMINDER_RULES.map((rule) => rule.kind)]);
 
-type Body = Record<string, unknown>;
-
-async function readBody(c: Context<AppEnv>): Promise<Body> {
-  const body: unknown = await c.req.json().catch(() => null);
-  return body && typeof body === "object" && !Array.isArray(body) ? (body as Body) : {};
-}
-
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function capBody(maxSize: number) {
-  return bodyLimit({ maxSize, onError: (c) => c.json({ error: "payload_too_large" }, 413) });
 }
 
 function instant(value: string): number | null {

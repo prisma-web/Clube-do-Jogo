@@ -52,7 +52,7 @@
     "test:domain": "node scripts/themes/generate.mjs --check && tsx --test packages/domain/src/*.test.ts",
     "themes:generate": "node scripts/themes/generate.mjs",
     "themes:check": "node scripts/themes/generate.mjs --check",
-    "test:data": "tsx --test packages/data/src/*.test.ts tests/data/*.test.ts",
+    "test:data": "tsx --test packages/data/src/*.test.ts packages/data/src/adapters/*.test.ts tests/data/*.test.ts",
     "test:api": "tsx --tsconfig apps/web/tsconfig.json --experimental-test-module-mocks --test tests/api/*.test.ts",
     "test:mobile": "tsx --tsconfig tsconfig.mobile-tests.json --experimental-test-module-mocks --test tests/mobile/*.test.ts",
     "mobile:start": "npm run start --workspace @clube-do-jogo/mobile",

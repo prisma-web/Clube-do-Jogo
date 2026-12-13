@@ -287,6 +287,8 @@ describe("access tokens", () => {
     assert.equal(payload.role, "authenticated");
     assert.equal(payload.email, "ana@example.com");
     assert.equal((payload.exp ?? 0) - (payload.iat ?? 0), 900);
+    assert.equal(typeof payload.session_id, "string");
+    assert.equal(payload.session_id, payload.sid);
 
     const me = await h.request("/v1/auth/me", { headers: { authorization: `Bearer ${access_token}` } });
     assert.deepEqual(await me.json(), { user_id: payload.sub, email: "ana@example.com", session_id: payload.sid });

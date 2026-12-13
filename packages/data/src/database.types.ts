@@ -3394,6 +3394,7 @@ export type Database = {
     }
     Functions: {
       accept_club_invite: { Args: { invite_hash: string }; Returns: string }
+      accept_club_invite_outcome: { Args: { invite_hash: string }; Returns: Json }
       acknowledge_reward_grant: {
         Args: { target_grant_id: string }
         Returns: undefined
@@ -4161,6 +4162,15 @@ export type Database = {
           thread_kind: string
         }
         Returns: boolean
+      }
+      set_thread_reaction_outcome: {
+        Args: {
+          enabled?: boolean
+          message_id: string
+          reaction: string
+          thread_kind: string
+        }
+        Returns: Json
       }
       set_user_role: {
         Args: { new_role: string; target_user_id: string }
