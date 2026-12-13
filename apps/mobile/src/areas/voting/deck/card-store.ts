@@ -17,6 +17,7 @@ import { CARD_RATIO } from './geometry';
 const KEEP = 8;
 const COVER_TRIES = 3;
 const COVER_WAIT_MS = 700;
+const COVER_GIVE_UP_MS = 15_000;
 const PAUSE_POLL_MS = 120;
 const IDLE_WAIT_MS = 600;
 const DISPOSE_AFTER_MS = 3000;
@@ -119,27 +120,39 @@ function evict(): boolean {
   return gone.length > 0;
 }
 
-function fetchCover(url: string) {
-  let fetch = fetches.get(url);
-  if (!fetch) {
-    fetch = { data: Skia.Data.fromURI(url), since: Date.now() };
-    fetch.data.catch(() => undefined);
-    fetches.set(url, fetch);
+async function downloadCover(url: string): Promise<SkData> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), COVER_GIVE_UP_MS);
+  try {
+    const response = await fetch(url, { signal: abort.signal });
+    if (!response.ok) throw new Error('cover');
+    return Skia.Data.fromBytes(new Uint8Array(await response.arrayBuffer()));
+  } finally {
+    clearTimeout(timer);
   }
-  return fetch;
+}
+
+function fetchCover(url: string) {
+  let request = fetches.get(url);
+  if (!request) {
+    request = { data: downloadCover(url), since: Date.now() };
+    request.data.catch(() => undefined);
+    fetches.set(url, request);
+  }
+  return request;
 }
 
 async function loadCover(url: string, late: (arrived: boolean) => void): Promise<SkImage | null> {
-  const fetch = fetchCover(url);
+  const request = fetchCover(url);
   let data: SkData | null;
   try {
-    data = await within(fetch.data, fetch.since + COVER_WAIT_MS - Date.now());
+    data = await within(request.data, request.since + COVER_WAIT_MS - Date.now());
   } catch (error) {
     fetches.delete(url);
     throw error;
   }
   if (!data) {
-    fetch.data.then(
+    request.data.then(
       () => late(true),
       () => {
         fetches.delete(url);
