@@ -253,7 +253,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {section === "clube" && <QuickVotingDeck />}
       <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-      {theme === "luminous-grove" && <ThemeScene />}
+      {(theme === "luminous-grove" || theme === "cosmic-campfire") && <ThemeScene />}
 
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <div className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">

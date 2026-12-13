@@ -1,4 +1,5 @@
 import type { Transition } from "motion/react";
+export { prefersReducedMotion } from "./reduced-motion";
 import { MOTION_EASINGS, MOTION_SPRINGS, MOTION_TIMINGS, type MotionSpringName, type MotionTimingName } from "@clube-do-jogo/domain";
 
 export const easeOutExpo = MOTION_EASINGS.outExpo;
@@ -25,12 +26,3 @@ export const motionTokens = {
   zoomOut: tween("zoomOut"),
   release: spring("release"),
 } satisfies Record<string, Transition>;
-
-
-export function prefersReducedMotion() {
-  if (typeof window === "undefined") return false;
-  return (
-    document.documentElement.dataset.reduceMotion === "true" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
