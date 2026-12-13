@@ -67,19 +67,6 @@ ON CONFLICT (club_id, vote_month, game_id) DO UPDATE SET
  would_play = excluded.would_play, neutral = excluded.neutral, would_not_play = excluded.would_not_play,
  added_at = excluded.added_at, updated_at = now();
 
-DROP TRIGGER IF EXISTS metric_vote_cast ON public.votes;
-
-CREATE OR REPLACE FUNCTION private.refresh_vote_metrics() RETURNS void
-LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
- INSERT INTO product_daily_metrics (day, event, count)
- SELECT d.day, 'vote_cast', (SELECT count(*) FROM votes v
-   WHERE v.created_at >= d.day::timestamp AT TIME ZONE 'UTC' AND v.created_at < (d.day + 1)::timestamp AT TIME ZONE 'UTC')
- FROM (SELECT (now() AT TIME ZONE 'UTC')::date - n AS day FROM generate_series(0, 1) n) d
- ON CONFLICT (day, event) DO UPDATE SET count = greatest(product_daily_metrics.count, excluded.count);
-$$;
-REVOKE ALL ON FUNCTION private.refresh_vote_metrics() FROM PUBLIC, anon, authenticated;
-CREATE INDEX IF NOT EXISTS votes_created_at_idx ON public.votes (created_at);
-
 CREATE OR REPLACE FUNCTION private.ballot_leader(target_club uuid, target_vote_month text) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
  SELECT t.game_id FROM private.club_vote_tallies t JOIN games g ON g.id = t.game_id
@@ -138,34 +125,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.cast_vote(uuid, text, uuid, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.cast_vote(uuid, text, uuid, text, text, text) TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.my_pending_votes() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE me uuid := auth.uid();
-BEGIN
- IF me IS NULL THEN
-  RETURN '[]'::jsonb;
- END IF;
- RETURN (
-  SELECT coalesce(jsonb_agg(jsonb_build_object('club_id', x.id, 'club_name', x.name, 'club_slug', x.slug,
-    'vote_month', x.vote_month, 'pending', x.total - x.mine, 'total', x.total) ORDER BY x.name), '[]'::jsonb)
-  FROM (
-   SELECT c.id, c.name, c.slug, m.vote_month,
-    (SELECT count(*) FROM private.club_vote_tallies t
-     WHERE t.club_id = c.id AND t.vote_month = m.vote_month AND t.would_play + t.neutral + t.would_not_play > 0) AS total,
-    (SELECT count(*) FROM votes v
-     WHERE v.club_id = c.id AND v.vote_month = m.vote_month AND v.user_id = me
-       AND v.choice IN ('would_play', 'neutral', 'would_not_play')) AS mine
-   FROM clubs c
-   JOIN club_cycles cc ON cc.club_id = c.id AND cc.status = 'active'
-   CROSS JOIN LATERAL (SELECT to_char(to_date(cc.month || '-01', 'YYYY-MM-DD') + interval '1 month', 'YYYY-MM') AS vote_month) m
-   WHERE c.id = ANY ((SELECT my_club_ids())::uuid[])
-     AND private.club_vote_state(c.id, m.vote_month) <> 'revealed'
-  ) x
-  WHERE x.total > x.mine);
-END $$;
-REVOKE ALL ON FUNCTION public.my_pending_votes() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.my_pending_votes() TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.club_ranking(target_club uuid, vote_month text)
  RETURNS jsonb
@@ -361,115 +320,5 @@ BEGIN
 END $function$;
 REVOKE ALL ON FUNCTION public.club_ranking(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.club_ranking(uuid, text) TO authenticated, service_role;
-
-CREATE OR REPLACE FUNCTION public.process_vote_notifications() RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE
- r record;
- scan_key text;
- leader_key text;
- last_scan timestamptz;
- stored_found boolean;
- stored uuid;
- leader uuid;
- leader_title text;
- bucket text := floor(extract(epoch FROM now()) / 300)::bigint::text;
- claimed uuid[];
- leaders integer := 0;
- thresholds integer := 0;
- closed integer := 0;
-BEGIN
- PERFORM private.refresh_vote_metrics();
-
- UPDATE vote_threshold_notification_states s
- SET notification_open = false, opened_at = NULL, updated_at = now()
- WHERE s.notification_open
-   AND EXISTS (SELECT 1 FROM votes v
-     WHERE v.club_id = s.club_id AND v.user_id = s.user_id AND v.vote_month = s.vote_month
-       AND v.created_at >= coalesce(s.notified_at, '-infinity'::timestamptz));
- GET DIAGNOSTICS closed = ROW_COUNT;
-
- FOR r IN
-  SELECT c.id AS club_id, c.name, c.slug, cc.id AS cycle_id,
-   to_char(to_date(cc.month || '-01', 'YYYY-MM-DD') + interval '1 month', 'YYYY-MM') AS vote_month,
-   coalesce(st.secret_voting, false) AS secret
-  FROM club_cycles cc
-  JOIN clubs c ON c.id = cc.club_id AND c.archived_at IS NULL
-  LEFT JOIN club_settings st ON st.club_id = c.id
-  WHERE cc.status = 'active'
- LOOP
-  scan_key := 'vote-scan:' || r.club_id || ':' || r.vote_month;
-  SELECT s.updated_at INTO last_scan FROM push_notification_states s WHERE s.state_key = scan_key;
-  CONTINUE WHEN last_scan IS NOT NULL AND NOT EXISTS (
-   SELECT 1 FROM private.club_vote_tallies t
-   WHERE t.club_id = r.club_id AND t.vote_month = r.vote_month AND t.updated_at > last_scan);
-
-  IF NOT r.secret THEN
-   leader := private.ballot_leader(r.club_id, r.vote_month);
-   leader_key := 'ranking-leader:' || r.club_id || ':' || r.vote_month;
-   SELECT true, s.value_uuid INTO stored_found, stored FROM push_notification_states s WHERE s.state_key = leader_key FOR UPDATE;
-   IF NOT coalesce(stored_found, false) THEN
-    INSERT INTO push_notification_states (state_key, value_uuid) VALUES (leader_key, leader) ON CONFLICT (state_key) DO NOTHING;
-   ELSIF stored IS DISTINCT FROM leader THEN
-    UPDATE push_notification_states SET value_uuid = leader, updated_at = now() WHERE state_key = leader_key;
-    IF stored IS NOT NULL AND leader IS NOT NULL THEN
-     SELECT g.title INTO leader_title FROM games g WHERE g.id = leader;
-     PERFORM notify_users(club_member_ids(r.club_id), r.club_id, 'ranking_leader', NULL,
-      jsonb_build_object('cycle_id', r.cycle_id, 'vote_month', r.vote_month, 'game_id', leader, 'game_title', leader_title,
-        'club_name', r.name, 'club_slug', r.slug),
-      '/c/' || r.slug || '/ranking',
-      'Liderança alterada · ' || r.name,
-      coalesce(leader_title, 'Um jogo') || ' tomou a liderança no ranking!',
-      'ranking-leader:' || r.vote_month || ':' || leader || ':' || bucket);
-     leaders := leaders + 1;
-    END IF;
-   END IF;
-   stored_found := NULL;
-  END IF;
-
-  IF last_scan IS NOT NULL AND EXISTS (
-   SELECT 1 FROM private.club_vote_tallies t
-   WHERE t.club_id = r.club_id AND t.vote_month = r.vote_month AND t.added_at > last_scan) THEN
-   WITH ballot AS (
-    SELECT t.game_id FROM private.club_vote_tallies t
-    WHERE t.club_id = r.club_id AND t.vote_month = r.vote_month AND t.would_play + t.neutral + t.would_not_play > 0
-   ), eligible AS (
-    SELECT m.user_id FROM club_memberships m
-    WHERE m.club_id = r.club_id AND m.status = 'active'
-      AND (SELECT count(*) FROM ballot b WHERE NOT EXISTS (
-        SELECT 1 FROM votes v
-        WHERE v.club_id = r.club_id AND v.vote_month = r.vote_month AND v.game_id = b.game_id AND v.user_id = m.user_id)) >= 3
-   ), marked AS (
-    INSERT INTO vote_threshold_notification_states AS state
-     (club_id, user_id, vote_month, notification_open, notification_sequence, notified_at, opened_at, updated_at)
-    SELECT r.club_id, e.user_id, r.vote_month, true, 1, now(), NULL, now() FROM eligible e
-    ON CONFLICT (club_id, user_id, vote_month) DO UPDATE
-     SET notification_open = true, notification_sequence = state.notification_sequence + 1,
-         notified_at = now(), opened_at = NULL, updated_at = now()
-     WHERE state.notification_open = false
-    RETURNING state.user_id
-   )
-   SELECT array_agg(marked.user_id) INTO claimed FROM marked;
-   IF claimed IS NOT NULL THEN
-    PERFORM notify_users(claimed, r.club_id, 'vote_threshold', NULL,
-     jsonb_build_object('cycle_id', r.cycle_id, 'vote_month', r.vote_month, 'club_name', r.name, 'club_slug', r.slug),
-     '/c/' || r.slug || '/ranking',
-     'Novos jogos entraram na votação · ' || r.name,
-     'Dê sua opinião.',
-     'vote-threshold:' || r.vote_month || ':' || bucket);
-    thresholds := thresholds + cardinality(claimed);
-   END IF;
-   claimed := NULL;
-  END IF;
-
-  INSERT INTO push_notification_states (state_key, value_uuid, updated_at)
-  VALUES (scan_key, NULL, now() - interval '1 minute')
-  ON CONFLICT (state_key) DO UPDATE SET updated_at = excluded.updated_at;
- END LOOP;
-
- RETURN jsonb_build_object('leaders', leaders, 'thresholds', thresholds, 'closed', closed);
-END $$;
-REVOKE ALL ON FUNCTION public.process_vote_notifications() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.process_vote_notifications() TO service_role;
 
 COMMIT;
