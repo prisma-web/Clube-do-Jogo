@@ -35,6 +35,7 @@ import { AfterEntry } from '@/ui/page-entry';
 import { PersonAvatarStack } from '@/ui/people';
 import { Screen } from '@/ui/screen';
 import { MeetingTabs } from '../club/MeetingTabs';
+import { useClubCycle } from '../club/use-club-cycle';
 import { CancelMeetingSheet, DecideSheet, MeetingEditSheet, RsvpReasonSheet, SuggestOptionSheet } from './meeting-sheets';
 import { ChangedPill, MeetingStatusPill, Pill, RsvpButtons, RsvpPill, siteOrigin, writer } from './pieces';
 import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
@@ -183,6 +184,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
   const session = useClientSession();
   const { meeting } = detail;
   const { myId, edit, refresh, fail } = query;
+  const { activeCycle } = useClubCycle();
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [decideOpen, setDecideOpen] = useState(false);
@@ -419,6 +421,7 @@ function MeetingContent({ club, detail, query }: { club: ClubMembership; detail:
         open={editOpen}
         onClose={() => setEditOpen(false)}
         meeting={meeting}
+        cycle={activeCycle}
         reschedule={can('reschedule')}
         onSaved={(saved) => {
           applySaved(saved);

@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
+import type { ClubCycle } from "@clube-do-jogo/domain";
+import { meetingGameLabels } from "@clube-do-jogo/domain/labels";
 import {
   DECIDE_LATER,
   DECIDE_OTHER,
@@ -11,10 +13,15 @@ import {
   leadingMeetingOption,
   meetingDecision,
   meetingDecisionVotesLabel,
+  defaultMeetingGame,
   meetingEditChanges,
+  meetingGameChoices,
+  meetingGameOf,
+  meetingLabel,
   meetingPlaceLabels,
   rsvpReasonPrompt,
   sortMeetingOptions,
+  type MeetingGame,
 } from "@clube-do-jogo/domain/meetings";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/ui/date-picker";
@@ -87,13 +94,45 @@ function PlaceFields({
   );
 }
 
+type MeetingCycle = Pick<ClubCycle, "id" | "month" | "game"> | null | undefined;
+
+function gamePlaceholder(game: MeetingGame | null, cycle: MeetingCycle) {
+  return meetingLabel({ title: null, awaiting_next_cycle: game === "next" }, game === "current" ? cycle?.game?.title : null);
+}
+
+function GameChoice({
+  value,
+  cycle,
+  onChange,
+}: {
+  value: MeetingGame | null;
+  cycle: MeetingCycle;
+  onChange: (game: MeetingGame) => void;
+}) {
+  const check = <Check aria-hidden className="size-5 text-accent-text" strokeWidth={2.4} />;
+  return (
+    <ListSection title={meetingGameLabels.section}>
+      {meetingGameChoices(Boolean(cycle?.id)).map((game) => (
+        <ListRow
+          key={game}
+          title={meetingGameLabels.choices[game]}
+          subtitle={game === "current" ? cycle?.game?.title : game === "next" ? meetingGameLabels.nextHint : undefined}
+          selected={value === game}
+          trailing={value === game ? check : undefined}
+          onClick={() => onChange(game)}
+        />
+      ))}
+    </ListSection>
+  );
+}
+
 export function MeetingCreateSheet({
   open,
   onOpenChange,
   supabase,
   clubId,
   manager,
-  gameTitle,
+  cycle,
   onCreated,
 }: {
   open: boolean;
@@ -101,10 +140,11 @@ export function MeetingCreateSheet({
   supabase: DataSupabaseClient;
   clubId: string;
   manager: boolean;
-  gameTitle?: string | null;
+  cycle: MeetingCycle;
   onCreated: (meeting: ClubMeeting & { label: string }) => void;
 }) {
   const [title, setTitle] = useState("");
+  const [pickedGame, setPickedGame] = useState<MeetingGame | null>(null);
   const [mode, setMode] = useState<MeetingMode>("in_person");
   const [date, setDate] = useState("");
   const [placeName, setPlaceName] = useState("");
@@ -112,8 +152,11 @@ export function MeetingCreateSheet({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const startsAt = fromLocalInputValue(date);
+  const game = pickedGame ?? defaultMeetingGame(startsAt, cycle?.id ? cycle.month : null);
   useOnOpen(open, () => {
     setTitle("");
+    setPickedGame(null);
     setMode("in_person");
     setDate("");
     setPlaceName("");
@@ -131,9 +174,10 @@ export function MeetingCreateSheet({
         title,
         mode,
         notes,
-        startsAt: fromLocalInputValue(date),
+        startsAt,
         placeName,
         placeUrl,
+        game,
       });
       onOpenChange(false);
       onCreated(meeting);
@@ -152,12 +196,12 @@ export function MeetingCreateSheet({
       description={manager ? undefined : "Um administrador aprova a proposta."}
     >
       <form onSubmit={submit} className="space-y-4 pt-1">
-        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes, pickedGame }} />
         <TextField
           label="Título (opcional)"
           value={title}
           maxLength={120}
-          placeholder={gameTitle ? `Encontro de ${gameTitle}` : "Encontro do clube"}
+          placeholder={gamePlaceholder(game, cycle)}
           onChange={(event) => setTitle(event.target.value)}
         />
         <div>
@@ -180,6 +224,7 @@ export function MeetingCreateSheet({
               : "Vira a primeira sugestão da enquete."
           }
         />
+        <GameChoice value={game} cycle={cycle} onChange={setPickedGame} />
         <PlaceFields mode={mode} name={placeName} url={placeUrl} onName={setPlaceName} onUrl={setPlaceUrl} />
         <TextArea
           label="Observações (opcional)"
@@ -202,6 +247,7 @@ export function MeetingEditSheet({
   onOpenChange,
   supabase,
   meeting,
+  cycle,
   reschedule,
   onSaved,
 }: {
@@ -209,10 +255,13 @@ export function MeetingEditSheet({
   onOpenChange: (open: boolean) => void;
   supabase: DataSupabaseClient;
   meeting: ClubMeeting & { label: string };
+  cycle: MeetingCycle;
   reschedule: boolean;
   onSaved: (meeting: ClubMeeting & { label: string }) => void;
 }) {
+  const initialGame = meetingGameOf(meeting, cycle?.id ?? null);
   const [title, setTitle] = useState(meeting.title || "");
+  const [game, setGame] = useState<MeetingGame | null>(initialGame);
   const [mode, setMode] = useState<MeetingMode>(meeting.mode);
   const [date, setDate] = useState(toLocalInputValue(meeting.starts_at));
   const [placeName, setPlaceName] = useState(meeting.location_name || "");
@@ -222,6 +271,7 @@ export function MeetingEditSheet({
   const [error, setError] = useState("");
   useOnOpen(open, () => {
     setTitle(meeting.title || "");
+    setGame(initialGame);
     setMode(meeting.mode);
     setDate(toLocalInputValue(meeting.starts_at));
     setPlaceName(meeting.location_name || "");
@@ -234,8 +284,9 @@ export function MeetingEditSheet({
     event.preventDefault();
     const changes = meetingEditChanges(
       meeting,
-      { title, mode, notes, startsAt: fromLocalInputValue(date), placeName, placeUrl },
+      { title, mode, notes, startsAt: fromLocalInputValue(date), placeName, placeUrl, game },
       reschedule,
+      initialGame,
     );
     if (!Object.keys(changes).length) return onOpenChange(false);
     setBusy(true);
@@ -254,12 +305,12 @@ export function MeetingEditSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Editar encontro">
       <form onSubmit={submit} className="space-y-4 pt-1">
-        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes }} />
+        <DiscardGuard value={{ title, mode, date, placeName, placeUrl, notes, game }} />
         <TextField
           label="Título (opcional)"
           value={title}
           maxLength={120}
-          placeholder={meeting.label}
+          placeholder={game === initialGame ? meeting.label : gamePlaceholder(game, cycle)}
           onChange={(event) => setTitle(event.target.value)}
         />
         <div>
@@ -284,6 +335,7 @@ export function MeetingEditSheet({
             <PlaceFields mode={mode} name={placeName} url={placeUrl} onName={setPlaceName} onUrl={setPlaceUrl} />
           </>
         )}
+        <GameChoice value={game} cycle={cycle} onChange={setGame} />
         <TextArea
           label="Observações (opcional)"
           value={notes}

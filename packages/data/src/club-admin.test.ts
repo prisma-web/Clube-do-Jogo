@@ -72,14 +72,18 @@ test('invites: create sends the chosen limits; an empty redeem is "not found"', 
   assert.equal(inviteUrl('https://site.test', { path: '', token: 'tok' }), 'https://site.test/convite/tok');
 });
 
-test('meetings: blanks become null, decisions send either an option or free values', async () => {
+test('meetings: blanks become null, the current game keeps the old call, decisions send either an option or free values', async () => {
   const calls: Call[] = [];
   const client = rpcClient({ data: {} }, calls);
-  await createMeeting(client, 'club', { title: ' ', mode: 'online', notes: '', startsAt: null, placeName: 'Discord', placeUrl: '  ' });
+  await createMeeting(client, 'club', { title: ' ', mode: 'online', notes: '', startsAt: null, placeName: 'Discord', placeUrl: '  ', game: 'current' });
+  await createMeeting(client, 'club', { title: '', mode: 'online', notes: '', startsAt: null, placeName: '', placeUrl: '', game: 'next' });
+  await createMeeting(client, 'club', { title: '', mode: 'online', notes: '', startsAt: null, placeName: '', placeUrl: '', game: 'none' });
   await decideMeeting(client, 'm', { timeOption: 't', placeOption: null, startsAt: 'ignored', placeName: 'Bar', placeUrl: '' });
   await setRsvp(client, 'm', 'maybe', '  ');
   assert.deepEqual(calls, [
     { name: 'create_club_meeting', args: { target_club: 'club', meeting_title: null, meeting_mode: 'online', meeting_notes: null, meeting_starts_at: null, place_name: 'Discord', place_url: null } },
+    { name: 'create_club_meeting', args: { target_club: 'club', meeting_title: null, meeting_mode: 'online', meeting_notes: null, meeting_starts_at: null, place_name: null, place_url: null, meeting_game: 'next' } },
+    { name: 'create_club_meeting', args: { target_club: 'club', meeting_title: null, meeting_mode: 'online', meeting_notes: null, meeting_starts_at: null, place_name: null, place_url: null, meeting_game: 'none' } },
     { name: 'decide_club_meeting', args: { target_meeting: 'm', time_option: 't', place_option: null, meeting_starts_at: null, place_name: 'Bar', place_url: null } },
     { name: 'set_meeting_rsvp', args: { target_meeting: 'm', rsvp_status: 'maybe', rsvp_reason: null } },
   ]);

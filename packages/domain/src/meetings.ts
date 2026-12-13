@@ -1,13 +1,20 @@
+import { monthKey } from './dates';
+import { meetingGameLabels } from './labels';
+
 export type MeetingStatus = 'proposed' | 'planning' | 'scheduled' | 'cancelled' | 'done';
 export type MeetingMode = 'in_person' | 'online';
 export type RsvpStatus = 'going' | 'maybe' | 'not_going';
 export type MeetingOptionKind = 'time' | 'place';
 export type ClubMemberRole = 'owner' | 'admin' | 'member';
+export type MeetingGame = 'current' | 'next' | 'none';
+
+export const MEETING_GAMES: readonly MeetingGame[] = ['current', 'next', 'none'];
 
 export interface ClubMeeting {
   id: string;
   club_id: string;
   cycle_id: string | null;
+  awaiting_next_cycle?: boolean;
   title: string | null;
   status: MeetingStatus;
   mode: MeetingMode;
@@ -209,11 +216,33 @@ export function canMeetingAction(
   return meetingActions(meeting, actor, now).includes(action);
 }
 
-export function meetingLabel(meeting: Pick<ClubMeeting, 'title'> & { label?: string }, cycleGameTitle?: string | null): string {
+export function meetingLabel(
+  meeting: Pick<ClubMeeting, 'title'> & Partial<Pick<ClubMeeting, 'awaiting_next_cycle'>> & { label?: string },
+  cycleGameTitle?: string | null,
+): string {
   const title = meeting.title?.trim();
   if (title) return title;
   if (meeting.label) return meeting.label;
-  return cycleGameTitle ? `Encontro de ${cycleGameTitle}` : 'Encontro do clube';
+  if (cycleGameTitle) return meetingGameLabels.meetingOf(cycleGameTitle);
+  return meeting.awaiting_next_cycle ? meetingGameLabels.nextMeeting : meetingGameLabels.clubMeeting;
+}
+
+export function defaultMeetingGame(startsAt: string | null, currentCycleMonth: string | null): MeetingGame {
+  if (!currentCycleMonth) return 'next';
+  if (!startsAt) return 'current';
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime())) return 'current';
+  return monthKey(start) > currentCycleMonth ? 'next' : 'current';
+}
+
+export function meetingGameOf(meeting: Pick<ClubMeeting, 'cycle_id' | 'awaiting_next_cycle'>, currentCycleId: string | null): MeetingGame | null {
+  if (meeting.awaiting_next_cycle) return 'next';
+  if (!meeting.cycle_id) return 'none';
+  return meeting.cycle_id === currentCycleId ? 'current' : null;
+}
+
+export function meetingGameChoices(hasCurrentCycle: boolean): readonly MeetingGame[] {
+  return hasCurrentCycle ? MEETING_GAMES : MEETING_GAMES.filter(game => game !== 'current');
 }
 
 export function isMeetingChanged(meeting: Pick<ClubMeeting, 'status' | 'changed_at'>): boolean {
@@ -384,9 +413,11 @@ export interface MeetingFormValues {
   startsAt: string | null;
   placeName: string;
   placeUrl: string;
+  game: MeetingGame | null;
 }
 
 export type MeetingChanges = Partial<{
+  game: MeetingGame;
   title: string | null;
   mode: MeetingMode;
   notes: string | null;
@@ -399,8 +430,10 @@ export function meetingEditChanges(
   meeting: Pick<ClubMeeting, 'title' | 'mode' | 'notes' | 'starts_at' | 'location_name' | 'location_url'>,
   values: MeetingFormValues,
   reschedule: boolean,
+  initialGame: MeetingGame | null = null,
 ): MeetingChanges {
   const changes: MeetingChanges = {};
+  if (values.game && values.game !== initialGame) changes.game = values.game;
   if (values.title.trim() !== (meeting.title || '')) changes.title = values.title.trim() || null;
   if (values.mode !== meeting.mode) changes.mode = values.mode;
   if (values.notes.trim() !== (meeting.notes || '')) changes.notes = values.notes.trim() || null;
