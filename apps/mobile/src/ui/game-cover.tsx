@@ -3,7 +3,7 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, Polygon } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, SKELETON_FADE_MS, type CoverTier } from '@clube-do-jogo/domain';
+import { catalogVariantUrl, coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, SKELETON_FADE_MS, tierVariantWidth, type CoverTier } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
@@ -33,6 +33,7 @@ const edges = {
   borderBottomColor: 'rgba(0,0,0,0.35)',
 } as const;
 const HERO_BLUR = 16;
+const VARIANTS_ON = process.env.EXPO_PUBLIC_CATALOG_VARIANTS === '1';
 const cleanId = (raw: string) => raw.replace(/[^a-zA-Z0-9]/g, '');
 const MEASURED_LIMIT = 600;
 const measured = new Map<string, number>();
@@ -140,7 +141,10 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
   const cover = imageUrl(src);
   const plate = glassPlate(useColor('bg-3'));
   const [failed, setFailed] = useState<string | null>(null);
+  const [variantFailed, setVariantFailed] = useState<string | null>(null);
   const [late, setLate] = useState<{ uri: string; aspect: number } | null>(null);
+  const variantWidth = VARIANTS_ON && variantFailed !== cover ? tierVariantWidth(tier) : null;
+  const source = cover && variantWidth ? catalogVariantUrl(cover, variantWidth) : cover;
   const known = cover ? (coverAspect(cover) ?? measured.get(cover) ?? null) : null;
   const opacity = useSharedValue(known === null ? 0 : 1);
   const shown = useAnimatedStyle(() => ({ opacity: opacity.get() }));
@@ -164,8 +168,8 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
       ) : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shown]}>
         <Image
-          source={cover}
-          recyclingKey={cover}
+          source={source}
+          recyclingKey={source}
           cachePolicy="memory-disk"
           accessibilityLabel={`Capa de ${title}`}
           contentFit={contain ? 'contain' : 'cover'}
@@ -177,7 +181,10 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
             remember(cover, next);
             setLate({ uri: cover, aspect: next });
           }}
-          onError={() => setFailed(cover)}
+          onError={() => {
+            if (source !== cover) setVariantFailed(cover);
+            else setFailed(cover);
+          }}
           style={{ width: '100%', height: '100%' }}
         />
       </Animated.View>

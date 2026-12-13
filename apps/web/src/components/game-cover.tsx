@@ -5,7 +5,9 @@ import {
   MIN_EDITIONS,
   coverAspect,
   coverFit,
+  catalogVariantUrl,
   editionCoverUrls,
+  isCatalogOriginal,
   parseLocalCover,
 } from "@clube-do-jogo/domain";
 import { markImageArrival, settleImageArrival } from "@/lib/image-arrival";
@@ -18,6 +20,7 @@ type GameCoverProps = ImgHTMLAttributes<HTMLImageElement> & {
   hero?: boolean;
 };
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
+const VARIANTS_ON = process.env.NEXT_PUBLIC_CATALOG_VARIANTS === "1";
 type AspectStyle = CSSProperties & { "--cover-aspect"?: number };
 
 export function GameCover({
@@ -34,6 +37,7 @@ export function GameCover({
   const [failedSource, setFailedSource] = useState<Source>();
   const [measured, setMeasured] = useState<{ src: Source; aspect: number }>();
   const [failedPack, setFailedPack] = useState<string>();
+  const [variantFailed, setVariantFailed] = useState<Source>();
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 360,
@@ -99,6 +103,15 @@ export function GameCover({
   };
   const frameStyle: AspectStyle | undefined =
     fit === "contain" && aspect ? { ...style, "--cover-aspect": aspect } : style;
+  const variant =
+    VARIANTS_ON && !hero && !props.srcSet && typeof src === "string" && isCatalogOriginal(src) && variantFailed !== src;
+  const variantProps = variant
+    ? {
+        src: catalogVariantUrl(src, 400),
+        srcSet: `${catalogVariantUrl(src, 200)} 200w, ${catalogVariantUrl(src, 400)} 400w, ${src} 600w`,
+        sizes: props.sizes ?? (props.loading === "eager" ? "300px" : "auto, 200px"),
+      }
+    : null;
   return (
     <span
       data-cover={fit}
@@ -112,6 +125,7 @@ export function GameCover({
           if (node?.complete) measure(node);
         }}
         src={src}
+        {...variantProps}
         alt={alt}
         className="ui-cover-art"
         loading={props.loading || "lazy"}
@@ -122,6 +136,10 @@ export function GameCover({
           onLoad?.(event);
         }}
         onError={(event) => {
+          if (variant) {
+            setVariantFailed(src);
+            return;
+          }
           setFailedSource(src);
           onError?.(event);
         }}

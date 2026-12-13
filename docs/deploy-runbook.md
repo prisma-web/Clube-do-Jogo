@@ -632,3 +632,17 @@ o Worker entregar sem erro por uma semana.
       um recálculo por dia. Confira `"result":"refreshed"` no log do Worker depois do próximo 06:00 UTC. Se falhar,
       `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
 - [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.
+
+## 9. Variantes das imagens do catálogo (v4 desempenho)
+
+Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e
+banco não mudam. Nada disso pode ser feito antes de o código estar publicado.
+
+- [ ] Depois do merge, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação) e
+      confira `pendingObjects` e as chaves de exemplo.
+- [ ] `npm run media:catalog-variants -- --execute` (opcional `--limit 200` primeiro). Rode de novo até
+      `pendingObjects` ser 0 e `failed` 0.
+- [ ] Abra no navegador uma `<sha256>.w200.webp` e uma `.w400.webp` da mídia pública (`image/webp`, bem menores que o original).
+- [ ] Só então: `NEXT_PUBLIC_CATALOG_VARIANTS=1` na Vercel (Production) e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=1`
+      no próximo build do app.
+- [ ] Reverter: remover a variável e refazer o deploy/build; as variantes ficam no bucket sem custo de uso.
