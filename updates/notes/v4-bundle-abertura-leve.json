@@ -1,0 +1,7 @@
+{
+  "minor": [
+    "O app abre direto na sua conta, sem esperar a internet para mostrar o que já estava salvo.",
+    "A página inicial, a entrada e a retrospectiva do site carregam cerca de um terço menos código.",
+    "As fotos dos jogos aparecem mais rápido ao abrir a galeria e ao passar de uma para a outra."
+  ]
+}

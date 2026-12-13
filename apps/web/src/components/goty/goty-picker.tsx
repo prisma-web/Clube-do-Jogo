@@ -10,7 +10,7 @@ import {
   type GotyPersonalPick,
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { GameInfoLink } from "@/components/game/game-info-link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,7 +21,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Sheet } from "@/components/ui/sheet";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useDelayedFlag } from "@/hooks/use-delayed-flag";
+import { useBusyHint } from "@/hooks/use-busy-hint";
 import { useUrlText } from "@/hooks/use-url-state";
 
 const ALL_YEARS = "todos-os-anos";
@@ -43,7 +43,7 @@ export function GotyPickerSheet({
   onPick: (game: GotySearchGameResult) => Promise<boolean>;
   onClear: () => Promise<void>;
 }) {
-  const { isDemo, dataClient } = useApp();
+  const { isDemo, dataClient } = useAppPick("isDemo", "dataClient");
   const goty = dataClient.goty;
   const [query, setQuery] = useUrlText("modalQuery");
   const [yearsParam, setYearsParam] = useUrlText("modalTab");
@@ -73,7 +73,7 @@ export function GotyPickerSheet({
   }, [allYears, debounced, goty, isDemo, key, open]);
 
   const loading = !results || results.key !== key;
-  const searching = useDelayedFlag(open && loading);
+  const searching = useBusyHint(open && loading);
 
   function close() {
     setResults(null);

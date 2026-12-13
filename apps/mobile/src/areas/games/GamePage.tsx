@@ -8,7 +8,7 @@ import { go, goBack } from '@/lib/nav';
 import { getMobileSiteUrl, imageUrl } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
-import { Arrival, EmptyState, Skeleton, useReveal } from '@/ui/feedback';
+import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
 import { bounded } from '@/ui/bounded';
 import { FOLLOWED_REGISTROS_LIMIT } from '@clube-do-jogo/data';
 import { ListSection, ListTitle } from '@/ui/list';
@@ -148,15 +148,10 @@ export function GamePage({ id }: { id: string }) {
   const loading = (game === undefined && !gameQuery.error) || (game !== undefined && !mineReady);
   const reveal = useReveal(loading);
   const [preview] = useState(() => (game ? null : gamePreview(id)));
-  const [topLate] = useState(!game && !preview);
   const known = game ?? (gameQuery.error ? null : preview);
   const ratingValue = !game || game.average_rating === null || game.average_rating === undefined ? null : Math.max(0, Math.min(10, game.average_rating / 10));
   const customClub = game?.custom_club_id ? (clubs.find((c) => c.id === game.custom_club_id) ?? null) : undefined;
-  const frame = known ? (
-    <Arrival late={topLate}>
-      <GameTop game={known} rating={ratingValue} status={mine?.status} signedIn={signedIn} badge={customClub !== undefined ? <CustomGameBadge clubName={customClub?.name ?? null} /> : null} />
-    </Arrival>
-  ) : null;
+  const frame = known ? <GameTop game={known} rating={ratingValue} status={mine?.status} signedIn={signedIn} badge={customClub !== undefined ? <CustomGameBadge clubName={customClub?.name ?? null} /> : null} /> : null;
 
   if (!game && gameQuery.error)
     return (
@@ -203,8 +198,7 @@ export function GamePage({ id }: { id: string }) {
       }
       frame={frame}
     >
-      <Arrival late={reveal.late}>
-        <View className="px-4">
+      <View className="px-4">
           {signedIn && mine ? (
             <View className="mt-4 gap-2.5">
               <RegistroActions game={registroGame} registros={mine} />
@@ -254,8 +248,7 @@ export function GamePage({ id }: { id: string }) {
               {signedIn ? <GameClubRelations relations={relationsQuery.data ?? []} /> : null}
             </AfterEntry>
           </View>
-        </View>
-      </Arrival>
+      </View>
     </MediaScreen>
   );
 }

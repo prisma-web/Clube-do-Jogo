@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { clubHomeHref, type AppSection } from '@clube-do-jogo/domain';
+import { clubHomeHref, createTabPress, type AppSection, type TabPress } from '@clube-do-jogo/domain';
 import { useNotificationBadges } from '@clube-do-jogo/client';
 import { useApp } from '@/boot/app-provider';
-import { go, goTab, resolvePath } from '@/lib/nav';
+import { markPress } from '@/boot/nav-perf';
+import { go, goTab, preloadTab, resolvePath } from '@/lib/nav';
 import { useColor, useRadius } from '@/theme';
-import { spring } from '@/theme/motion';
 import { cssBorder, cssPixels, fontFamily, nativeShadow, useFill, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from '@/ui/base';
 import { useFrame } from '@/ui/measure';
@@ -17,11 +17,12 @@ import { useHoldList } from '@/ui/hold-list';
 import type { QuickMenu } from '@/ui/hold-press';
 import { Paint } from '@/ui/paint';
 import { BAR, BAR_GAP, BAR_MAX_WIDTH, useTyping } from './insets';
-import { createTabReturns, retapTab, tabOfPath } from './main-tabs';
+import { createTabReturns, retapTab, tabOfPath, type TabRoute } from './main-tabs';
 import { isMainPath, useBarVisible } from './route';
 import { sectionOfPath } from './sections';
 import { tabMenus } from './tab-menus';
 import { openRegistroPick } from './registro-pick';
+import { prepareTab } from './tab-activity';
 
 const TABS: { key: AppSection; label: string; icon: IconName }[] = [
   { key: 'inicio', label: 'Início', icon: 'house' },
@@ -54,26 +55,20 @@ export function TabBar() {
   const [width, setWidth] = useState(0);
   const [leaving, setLeaving] = useState<{ key: AppSection; from: string } | null>(null);
   if (leaving && leaving.from !== path) setLeaving(null);
+  const [lit, setLit] = useState<AppSection | null>(null);
   const here = sectionOfPath(path);
   const main = isMainPath(path);
   const [base, setBase] = useState(here);
   if (main && base !== here) setBase(here);
-  const active = leaving && leaving.from === path ? leaving.key : main ? here : (base ?? here);
+  const settled = leaving && leaving.from === path ? leaving.key : main ? here : (base ?? here);
+  const active = lit ?? settled;
   const index = Math.max(0, TABS.findIndex((t) => t.key === active));
   const seg = width ? (width - 8 - 2 * (border?.width ?? 0)) / 4 : 0;
   const x = useSharedValue(index * seg);
   useEffect(() => {
-    x.set(withSpring(index * seg, spring.snappy));
+    x.set(index * seg);
   }, [index, seg, x]);
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
-  const leave = (key: AppSection, href: string) => {
-    const at = TABS.findIndex((t) => t.key === key);
-    if (seg) x.set(withSpring(at * seg, spring.snappy));
-    const tab = tabOfPath(resolvePath(href));
-    setLeaving({ key, from: path });
-    if (tab) goTab(href, returns.href(tab));
-    else go(href);
-  };
   const badges = useNotificationBadges();
   const menus = tabMenus({ clubs, current: club, unread: badges.total, onLog: openRegistroPick });
   const hrefs: Record<AppSection, string> = {
@@ -82,6 +77,61 @@ export function TabBar() {
     buscar: '/jogos',
     biblioteca: '/biblioteca',
   };
+  const leave = (key: AppSection, href: string) => {
+    const tab = tabOfPath(resolvePath(href));
+    setLeaving({ key, from: path });
+    if (tab) goTab(href, returns.href(tab));
+    else go(href);
+  };
+  const routeOf = (key: AppSection): TabRoute | null => tabOfPath(resolvePath(hrefs[key]));
+  const prepareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actions = {
+    prepare(key: AppSection) {
+      markPress(key);
+      if (seg) x.set(TABS.findIndex((t) => t.key === key) * seg);
+      setLit(key);
+      const route = routeOf(key);
+      if (!route || route === tabOfPath(path)) return;
+      if (prepareTimer.current) clearTimeout(prepareTimer.current);
+      prepareTimer.current = setTimeout(() => {
+        prepareTimer.current = null;
+        preloadTab(route);
+        prepareTab(route);
+      }, 0);
+    },
+    commit(key: AppSection) {
+      const href = hrefs[key];
+      const target = tabOfPath(resolvePath(href));
+      setLit(null);
+      if (target && target === tabOfPath(path)) retapTab(target);
+      else if (path.split('?')[0] !== href.split('?')[0]) leave(key, href);
+      prepareTab(null);
+    },
+    cancel() {
+      if (prepareTimer.current) clearTimeout(prepareTimer.current);
+      prepareTimer.current = null;
+      setLit(null);
+      if (seg) x.set(Math.max(0, TABS.findIndex((t) => t.key === settled)) * seg);
+      prepareTab(null);
+    },
+  };
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  const machine = useRef<TabPress<AppSection> | null>(null);
+  const press = (): TabPress<AppSection> =>
+    (machine.current ??= createTabPress<AppSection>(
+      { prepare: (key) => latest.current.prepare(key), commit: (key) => latest.current.commit(key), cancel: () => latest.current.cancel() },
+      (run, ms) => {
+        const timer = setTimeout(run, ms);
+        return () => clearTimeout(timer);
+      },
+    ));
+  useEffect(() => () => machine.current?.abort(), []);
+  const onPressIn = (key: AppSection) => press().pressIn(key);
+  const onPressOut = (key: AppSection) => press().pressOut(key);
+  const onPress = (key: AppSection) => press().press(key);
   if (!visible || typing) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + BAR + BAR_GAP + 24, justifyContent: 'flex-end' }}>
@@ -103,7 +153,7 @@ export function TabBar() {
           </Animated.View>
         ) : null}
         {TABS.map((tab) => (
-          <Tab key={tab.key} tab={tab} on={tab.key === active} href={hrefs[tab.key]} menu={menus[tab.key]} here={path} look={label} onLeave={leave} />
+          <Tab key={tab.key} tab={tab} on={tab.key === active} menu={menus[tab.key]} look={label} onPressIn={onPressIn} onPressOut={onPressOut} onPress={onPress} />
         ))}
       </View>
     </View>
@@ -117,7 +167,7 @@ interface TabLook {
   weight?: string;
 }
 
-function Tab({ tab, on, href, menu, here, look, onLeave }: { tab: (typeof TABS)[number]; on: boolean; href: string; menu: () => QuickMenu | null; here: string; look: TabLook; onLeave: (key: AppSection, href: string) => void }) {
+function Tab({ tab, on, menu, look, onPressIn, onPressOut, onPress }: { tab: (typeof TABS)[number]; on: boolean; menu: () => QuickMenu | null; look: TabLook; onPressIn: (key: AppSection) => void; onPressOut: (key: AppSection) => void; onPress: (key: AppSection) => void }) {
   const ink = on ? (look.ink ?? 'accent-text') : 'label-2';
   const color = useColor(ink.startsWith('#') ? 'label' : ink);
   const text = { color: ink.startsWith('#') ? ink : color, ...(look.font ? { fontFamily: look.font } : null), ...(look.size ? { fontSize: look.size } : null), ...(look.weight === '600' ? { fontWeight: '600' as const } : null) };
@@ -131,12 +181,12 @@ function Tab({ tab, on, href, menu, here, look, onLeave }: { tab: (typeof TABS)[
           accessibilityRole="tab"
           accessibilityState={{ selected: on }}
           label={tab.label}
-          onPress={() => {
+          onPressIn={() => {
             frameMeasure();
-            const target = tabOfPath(resolvePath(href));
-            if (target && target === tabOfPath(here)) retapTab(target);
-            else if (here.split('?')[0] !== href.split('?')[0]) onLeave(tab.key, href);
+            onPressIn(tab.key);
           }}
+          onPressOut={() => onPressOut(tab.key)}
+          onPress={() => onPress(tab.key)}
           className="h-full items-center justify-center gap-px"
         >
           <Icon name={tab.icon} size={21} strokeWidth={on ? 2.3 : 1.9} color={ink} />

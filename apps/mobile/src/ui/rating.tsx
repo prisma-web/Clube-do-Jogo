@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { formatAverageRating, formatRating, LOG_RATING_MAX, ratingFromScale, spokenRating, starParts } from '@clube-do-jogo/domain';
 import { useRatingScale } from '@/lib/rating-scale';
@@ -62,19 +62,22 @@ export function AverageRating({ value, className = '' }: { value: number; classN
 
 function AnimatedStar({ index, value, size }: { index: number; value: { get: () => number }; size: number }) {
   const star = useRatingStarColor();
-  const fill = useAnimatedStyle(() => {
+  const shown = useDerivedValue(() => {
     const v = value.get();
-    const w = v >= (index + 1) * 2 ? 1 : v === index * 2 + 1 ? 0.5 : 0;
-    return { width: w * size };
+    return v >= (index + 1) * 2 ? 1 : v === index * 2 + 1 ? 0.5 : 0;
   });
+  const clip = useAnimatedStyle(() => ({ transform: [{ translateX: (shown.get() - 1) * size }] }));
+  const art = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - shown.get()) * size }] }));
   const outline = useAnimatedStyle(() => ({ opacity: value.get() >= (index + 1) * 2 ? 0 : 1 }));
   return (
     <View style={{ width: size, height: size }}>
       <Animated.View style={outline}>
         <Icon name="star" size={size} strokeWidth={1.5} color="label-2" />
       </Animated.View>
-      <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden' }, fill]}>
-        <Icon name="star" size={size} strokeWidth={0} fill color={star} />
+      <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size, overflow: 'hidden' }, clip]}>
+        <Animated.View style={art}>
+          <Icon name="star" size={size} strokeWidth={0} fill color={star} />
+        </Animated.View>
       </Animated.View>
     </View>
   );

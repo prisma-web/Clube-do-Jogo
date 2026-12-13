@@ -173,6 +173,8 @@ test('tapping the card opens the game, and Back returns to the same card, counte
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(200);
   const scrollY = await page.evaluate(() => Math.round(window.scrollY));
   await page.getByRole('button', { name: 'Votar rápido' }).evaluate((button: HTMLElement) => button.click());
+  await currentTitle(page);
+  const start = Number((await deck(page).getByLabel(/^Jogo \d+ de \d+$/).innerText()).split(' ')[0]);
 
   for (let answered = 0; answered < 2; answered++) {
     const shown = await currentTitle(page);
@@ -181,7 +183,7 @@ test('tapping the card opens the game, and Back returns to the same card, counte
   }
   const title = await currentTitle(page);
   const counter = await deck(page).getByLabel(/^Jogo \d+ de \d+$/).innerText();
-  expect(counter.startsWith('3 de')).toBe(true);
+  expect(counter.startsWith(`${start + 2} de`)).toBe(true);
 
   const box = (await deck(page).locator('[data-deck-card="top"]').boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

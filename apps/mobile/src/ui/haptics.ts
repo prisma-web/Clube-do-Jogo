@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { FEEDBACK_MIN_GAP_MS, feedbackKind, type FeedbackEvent } from '@clube-do-jogo/domain';
 
 const { AndroidHaptics: Android, ImpactFeedbackStyle: Impact, NotificationFeedbackType: Notification } = Haptics;
 
@@ -18,3 +19,12 @@ export const haptic = {
   done: () => feel(() => since(30, Android.Confirm, Android.Context_Click), () => Haptics.notificationAsync(Notification.Success)),
   warn: () => feel(() => since(30, Android.Reject, Android.Long_Press), () => Haptics.notificationAsync(Notification.Warning)),
 };
+
+let lastFeedback = 0;
+
+export function feedback(event: FeedbackEvent) {
+  const now = Date.now();
+  if (now - lastFeedback < FEEDBACK_MIN_GAP_MS) return;
+  lastFeedback = now;
+  haptic[feedbackKind(event)]();
+}

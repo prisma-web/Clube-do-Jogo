@@ -457,8 +457,8 @@ export function VotingTab() {
               className="mt-2 h-1 overflow-hidden rounded-full bg-fill-3"
             >
               <div
-                className="h-full rounded-full bg-accent transition-[width] duration-300"
-                style={{ width: `${(progress.voted / progress.total) * 100}%` }}
+                className="h-full rounded-full bg-accent transition-transform duration-300"
+                style={{ transform: `translateX(${(progress.voted / progress.total) * 100 - 100}%)` }}
               />
             </div>
           </div>

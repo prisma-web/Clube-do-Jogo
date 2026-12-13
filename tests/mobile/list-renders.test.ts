@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient, QueryObserver, type InfiniteData } from '@tanstack/react-query';
 import { cachedGameMarks, keys, pagedItems, selectShelfStatus } from '@clube-do-jogo/client';
-import { createDataClient, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
+import { createDataClient, type GameMarksSnapshot } from '@clube-do-jogo/data';
 import type { ExplorePage, GameRegistros, GameStatus } from '@clube-do-jogo/domain';
 import { sameCardProps } from '@/components/card-props';
 import { collectionItems, type GameEntry } from '@/components/collection-items';
@@ -11,14 +11,16 @@ const session = { userId: 'user-1', isDemo: false, sessionEpoch: 1, dataClient: 
 const GAMES = 40;
 
 const game = (index: number) => ({ id: `game-${index}`, title: `Game ${index}`, image_url: null, release_year: 2000 + index, platforms: null });
-const shelf = (statusOf: (index: number) => GameStatus): ShelfEntry[] =>
-  Array.from({ length: GAMES }, (_, index) => ({ game: game(index), status: statusOf(index), updated_at: '2026-12-01T00:00:00Z', rating: null, latestRating: null }));
+const marks = (statusOf: (index: number) => GameStatus, favorites: string[] = []): GameMarksSnapshot => ({
+  status: Array.from({ length: GAMES }, (_, index) => [`game-${index}`, statusOf(index)]),
+  favorites,
+});
 
-function watchCards(queryClient: QueryClient, select: ((index: number) => (entries: ShelfEntry[]) => unknown) | null) {
+function watchCards(queryClient: QueryClient, select: ((index: number) => (snapshot: GameMarksSnapshot) => unknown) | null) {
   const renders = new Array<number>(GAMES).fill(0);
   const stops = Array.from({ length: GAMES }, (_, index) => {
-    const observer = new QueryObserver<ShelfEntry[], Error, unknown>(queryClient, {
-      queryKey: keys.shelves(session),
+    const observer = new QueryObserver<GameMarksSnapshot, Error, unknown>(queryClient, {
+      queryKey: keys.marks(session),
       enabled: false,
       notifyOnChangeProps: ['data'],
       ...(select ? { select: select(index) } : {}),
@@ -32,9 +34,9 @@ function watchCards(queryClient: QueryClient, select: ((index: number) => (entri
 
 test('marking one game re-renders only that game card, not every card on the screen', async () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData(keys.shelves(session), shelf(() => 'want'));
+  queryClient.setQueryData(keys.marks(session), marks(() => 'want'));
   const cards = watchCards(queryClient, (index) => selectShelfStatus(`game-${index}`));
-  queryClient.setQueryData(keys.shelves(session), shelf((index) => (index === 7 ? 'playing' : 'want')));
+  queryClient.setQueryData(keys.marks(session), marks((index) => (index === 7 ? 'playing' : 'want')));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(
     cards.renders.flatMap((count, index) => (count ? [index] : [])),
@@ -44,11 +46,11 @@ test('marking one game re-renders only that game card, not every card on the scr
   cards.stop();
 });
 
-test('a card subscribed to the whole library (the old useGameMarks path) re-renders on every change', async () => {
+test('a card subscribed to all marks without a selector re-renders on every change', async () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData(keys.shelves(session), shelf(() => 'want'));
+  queryClient.setQueryData(keys.marks(session), marks(() => 'want'));
   const cards = watchCards(queryClient, null);
-  queryClient.setQueryData(keys.shelves(session), shelf((index) => (index === 7 ? 'playing' : 'want')));
+  queryClient.setQueryData(keys.marks(session), marks((index) => (index === 7 ? 'playing' : 'want')));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(cards.renders.filter(Boolean).length, GAMES);
   cards.stop();
@@ -56,9 +58,7 @@ test('a card subscribed to the whole library (the old useGameMarks path) re-rend
 
 test('the quick menu reads marks from the cache when it opens, preferring the game’s own registros', () => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData(keys.shelves(session), shelf((index) => (index === 1 ? 'finished' : 'want')));
-  const favorites: FavoriteEntry[] = [{ game: game(2), position: 0, created_at: '2026-12-01T00:00:00Z' }];
-  queryClient.setQueryData(keys.favorites(session), favorites);
+  queryClient.setQueryData(keys.marks(session), marks((index) => (index === 1 ? 'finished' : 'want'), ['game-2']));
   assert.deepEqual(cachedGameMarks(queryClient, session, 'game-1'), { status: 'finished', favorite: false });
   assert.deepEqual(cachedGameMarks(queryClient, session, 'game-2'), { status: 'want', favorite: true });
   queryClient.setQueryData<GameRegistros>(keys.registros(session, 'game-1'), { status: 'playing', registros: [] });

@@ -1,7 +1,7 @@
 import { MotionConfig } from '@/lib/motion';
 import '../global.css';
 import { StyleSheet } from 'react-native';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -15,14 +15,22 @@ import { GatesHost } from '@/areas/gates/GatesHost';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { NavBridge } from '@/lib/nav';
 import { AuthGate } from '@/shell/AuthGate';
+import { installGlobalHandler } from '@/shell/crash';
 import { NavFloor } from '@/shell/NavFloor';
-import { ErrorBoundary, stackPage } from '@/shell/PageFrame';
+import { ErrorBoundary as Boundary, stackPage } from '@/shell/PageFrame';
+import { RootCrash } from '@/shell/RootCrash';
 import { TabBar } from '@/shell/TabBar';
 import { SectionScope } from '@/shell/ThemeBackdrop';
 import { useColor, useDark, useThemeSync } from '@/theme';
 import { OverlayHost } from '@/ui/overlays';
 
 export const unstable_settings = { anchor: '(tabs)' };
+
+installGlobalHandler();
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <RootCrash error={error} retry={retry} />;
+}
 
 export default function RootLayout() {
   useThemeSync();
@@ -44,22 +52,22 @@ export default function RootLayout() {
                     <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
                     <Stack.Screen name="c/[slug]/votacao-rapida" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
                   </Stack>
-                  <ErrorBoundary fallback={null}>
+                  <Boundary fallback={null}>
                     <SectionScope>
                       <TabBar />
                     </SectionScope>
-                  </ErrorBoundary>
+                  </Boundary>
                   <NavFloor />
-                  <ErrorBoundary fallback={null}>
+                  <Boundary fallback={null}>
                     <RegistroSheet />
-                  </ErrorBoundary>
-                  <ErrorBoundary fallback={null}>
+                  </Boundary>
+                  <Boundary fallback={null}>
                     <AddToVoteSheet />
                     <AddToListSheet />
-                  </ErrorBoundary>
-                  <ErrorBoundary fallback={null}>
+                  </Boundary>
+                  <Boundary fallback={null}>
                     <GatesHost />
-                  </ErrorBoundary>
+                  </Boundary>
                   <OverlayHost />
                   <AuthGate />
                 </GameMenuScope>

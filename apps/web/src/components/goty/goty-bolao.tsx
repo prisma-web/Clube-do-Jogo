@@ -267,8 +267,8 @@ function Progress({
         className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-fill-3"
       >
         <div
-          className={cn("h-full rounded-full transition-[width] duration-500", scored ? "bg-[var(--green)]" : "bg-accent")}
-          style={{ width: `${scored ? Math.round((me.correctCount / announced) * 100) : progress.percent}%` }}
+          className={cn("h-full rounded-full transition-transform duration-500", scored ? "bg-[var(--green)]" : "bg-accent")}
+          style={{ transform: `translateX(${(scored ? Math.round((me.correctCount / announced) * 100) : progress.percent) - 100}%)` }}
         />
       </div>
       {scored && (

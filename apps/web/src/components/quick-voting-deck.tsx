@@ -44,7 +44,8 @@ import {
   quickDeckWouldPlayBlocked,
   quickVotingLimitMessage,
   quickVotingOpensOnArrival,
-  quickVotingPosition,
+  quickDeckPosition,
+  ballotProgress,
   quickVotingRound,
   readQuickVotingClosedAt,
   recordQuickVotingClosed,
@@ -53,11 +54,12 @@ import {
   saveQuickVotingRound,
   undoInRound,
   voteChoiceLabels,
-  voteBallot,
   votesHidden,
   votesLocked,
   releaseChoice,
   quickVoteLean,
+  quickVoteFailedMessage,
+  clubErrorMessage,
   usableImageUrl,
   votingProgressLabels,
   wouldPlayUsed,
@@ -147,6 +149,17 @@ function deckParam() {
   return new URL(window.location.href).searchParams.get(QUICK_VOTING_PARAM);
 }
 
+function recordDeckCard(id: string) {
+  const url = new URL(window.location.href);
+  const current = url.searchParams.get(QUICK_VOTING_PARAM);
+  if (!current || current === QUICK_VOTING_START) {
+    replaceUrlParams({ [QUICK_VOTING_PARAM]: id });
+    return;
+  }
+  url.searchParams.set(QUICK_VOTING_PARAM, id);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 export function QuickVotingDeck() {
   const { clubId: routeClubId } = useClub();
   const tab = useUrlParams().get("aba");
@@ -161,7 +174,6 @@ export function QuickVotingDeck() {
     isHistorical: chosenIsHistorical,
     activeCycle,
     voteLimit,
-    showError,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
@@ -173,8 +185,6 @@ export function QuickVotingDeck() {
   const [returning, setReturning] = useState<string | null>(null);
   const [engaged, setEngaged] = useState(false);
   const [learnedLimit, setLearnedLimit] = useState<{ key: string; limit: number } | null>(null);
-  const ballot = voteBallot(clubId, user?.id, voteMonth);
-  const ledger = useVoteLedger(ballot);
   const [arrival, setArrival] = useState<{ key: string; open: boolean | null } | null>(null);
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
@@ -186,6 +196,7 @@ export function QuickVotingDeck() {
     hidden: votesHidden(privacy),
     me: { ...(profile || { id: user?.id ?? "", name: "Você", avatar_url: null }), reason: null, reasonText: null },
   });
+  const ledger = useVoteLedger(actions.ballot);
   const { refetch } = rankingQuery;
   const refreshRanking = useCallback(
     () => (enabled ? refetch().then((result) => !result.isError) : Promise.resolve(false)),
@@ -423,7 +434,7 @@ export function QuickVotingDeck() {
     return () => setQuickVotingOpen(false);
   }, [open]);
   useEffect(() => {
-    if (onVotingPage && visible && cardId && engaged) replaceUrlParams({ [QUICK_VOTING_PARAM]: cardId });
+    if (onVotingPage && visible && cardId && engaged) recordDeckCard(cardId);
   }, [cardId, engaged, onVotingPage, visible]);
   useEffect(() => {
     if (!visible && arrived && roundLoaded.current === dismissedKey && deckParam()) replaceUrlParams({ [QUICK_VOTING_PARAM]: null });
@@ -451,6 +462,7 @@ export function QuickVotingDeck() {
   const holding = Boolean(card && held === card.game.id);
   if (held && !holding) setHeld(null);
   const stack = card ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
+  const dealing = Boolean(opening && !opening.reduced);
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
     const last = live.length <= 1;
@@ -475,7 +487,7 @@ export function QuickVotingDeck() {
       setRound((current) => undoInRound(roundForKey(current, limitKey), gameId));
       if (last) setFinished(false);
       if (openNow.current) setReturning(gameId);
-      showError(result.error);
+      toast.show({ message: quickVoteFailedMessage(item.game.title, clubErrorMessage(result.error)), tone: "error", duration: 5000 });
     });
   }
 
@@ -575,7 +587,7 @@ export function QuickVotingDeck() {
 
   if (!clubId || (!shown && !done)) return null;
 
-  const { position, total } = quickVotingPosition(round, cards.length);
+  const { position, total } = quickDeckPosition(ballotProgress(rankingQuery.data || [], ledger, round.reviewed));
   const lean = { "--lean-no": leanNo, "--lean-yes": leanYes, "--lean-mid": leanDown } as unknown as CSSProperties;
 
   return (
@@ -631,7 +643,7 @@ export function QuickVotingDeck() {
                       {votingProgressLabels.quickVoting}
                     </DialogPrimitive.Title>
                     <p
-                      className={cn("tabular w-11 text-right text-subhead text-label-2", !card && "invisible")}
+                      className={cn("tabular min-w-11 shrink-0 whitespace-nowrap text-right text-subhead text-label-2", !card && "invisible")}
                       aria-label={`Jogo ${position} de ${total}`}
                     >
                       {position} de {total}
@@ -641,7 +653,13 @@ export function QuickVotingDeck() {
                     <>
                       <div className="grid w-full flex-1 place-items-center px-6 py-4">
                         <div className="relative aspect-[63/88]" style={{ width: CARD_WIDTH }}>
-                          <div ref={stackRef} className="absolute inset-0" style={opening && !opening.reduced ? { visibility: "hidden" } : undefined}>
+                          <div
+                            ref={stackRef}
+                            className="absolute inset-0"
+                            style={dealing ? { opacity: 0, willChange: "opacity" } : undefined}
+                            aria-hidden={dealing || undefined}
+                            inert={dealing}
+                          >
                           {[
                             ...flights.map((entry, index) => (
                               <DeckCard
@@ -761,6 +779,7 @@ function DeckCard({
   const { game } = item;
   const top = depth === 0;
   const flying = depth < 0;
+  const promoted = depth <= 1;
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
   const still = prefersReducedMotion();
   const rotate = useTransform(values.x, quickDeckCardRotation);
@@ -822,8 +841,8 @@ function DeckCard({
         style={{ x: values.x, y: values.y, rotate, opacity: values.fade, transformOrigin: "50% 100%" }}
         className={cn("relative h-full touch-none select-none", top && "cursor-grab active:cursor-grabbing")}
       >
-        <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className="relative h-full will-change-transform">
-          <QuickCardFront game={game} {...art} tilt={top || flying ? tilt : undefined} />
+        <motion.div style={{ rotateX, rotateY, transformPerspective: 900 }} className={cn("relative h-full", promoted && "will-change-transform")}>
+          <QuickCardFront game={game} {...art} tilt={promoted ? tilt : undefined} />
           <motion.div
             aria-hidden
             initial={false}
@@ -841,7 +860,7 @@ function DeckCard({
           style={{ borderRadius: "4.6% / 3.293%" }}
           className="absolute inset-0 z-[5] outline-none [-webkit-touch-callout:none] focus-visible:shadow-[inset_0_0_0_3px_var(--accent)]"
         />
-        {(top || flying) && (
+        {promoted && (
           <>
             <Stamp label={voteChoiceLabels.would_play} tone="tone-positive" opacity={leanYes} className="left-5 top-14 -rotate-[14deg]" />
             <Stamp label={voteChoiceLabels.would_not_play} tone="tone-negative" opacity={leanNo} className="right-5 top-20 rotate-[14deg]" />

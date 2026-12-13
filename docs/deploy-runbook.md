@@ -277,6 +277,16 @@ de antes ignora a coluna e o novo funciona sem ela (só não envia para o R2).
       registrada **e** os membros ativos tiverem atualizado o app para além da 3.8.1. O backup diário (parte A)
       não depende de nenhum dos dois.
 
+### Contagens de votos e Explorar em cache (`20261214030000_vote_tallies_cast_vote.sql`, `20261214030100_explore_cache.sql`)
+
+Só acrescentam: duas tabelas em `private` (contagens por jogo e cache do Explorar), um gatilho em `votes` e as
+funções `cast_vote`, `club_ranking`, `explore_home` e `explore_friends` (mesmas assinaturas). A primeira preenche
+as contagens a partir dos votos existentes na mesma transação. Não apagam nada; o passo 1 de sempre basta.
+
+- [ ] Depois do merge, confira que as contagens batem com os votos (deve voltar zero linhas):
+      `select t.club_id, t.vote_month, t.game_id from private.club_vote_tallies t full join (select club_id, vote_month, game_id, count(*) filter (where choice='would_play') y, count(*) filter (where choice='neutral') n, count(*) filter (where choice='would_not_play') x from votes group by 1,2,3) v using (club_id, vote_month, game_id) where coalesce(t.would_play,0) <> coalesce(v.y,0) or coalesce(t.neutral,0) <> coalesce(v.n,0) or coalesce(t.would_not_play,0) <> coalesce(v.x,0);`
+- [ ] O Explorar (Início) e o feed de amigos passam a mudar no máximo a cada 5 minutos; é esperado.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
@@ -507,6 +517,16 @@ da ordem escolhida; a regra está em `packages/domain/src/search.ts`. Ela usa `s
 `pg_trgm`, que a migração `20261203010000_cgdb_schema.sql` cria no schema `extensions`. O
 `catalog:check-cgdb` do passo C4 abaixo confere isso com o papel do app.
 
+### Cache das capas na borda da Cloudflare
+
+As capas em `clubedojogo-img.prismasoft.net` já saem do R2 com `Cache-Control: public, max-age=31536000, immutable`
+(conferido em 13/12/2026), mas a resposta vem com `cf-cache-status: DYNAMIC`: a Cloudflare não guarda as imagens
+na borda e cada visitante novo vai ao R2.
+
+- [ ] Cloudflare → prismasoft.net → Caching → Cache Rules → nova regra: hostname igual a
+      `clubedojogo-img.prismasoft.net`, **Eligible for cache**, Edge TTL "Use cache-control header". Depois,
+      `curl -sI <uma capa> | grep cf-cache-status` deve mostrar `HIT` na segunda chamada.
+
 ### Carga do CGDB (dia do deploy)
 
 **Como fica.** O CGDB mora no schema `cgdb` do mesmo projeto, criado pela migração
@@ -708,3 +728,17 @@ o Worker entregar sem erro por uma semana.
       um recálculo por dia. Confira `"result":"refreshed"` no log do Worker depois do próximo 06:00 UTC. Se falhar,
       `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
 - [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.
+
+## 9. Variantes das imagens do catálogo (v4 desempenho)
+
+Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e
+banco não mudam. Nada disso pode ser feito antes de o código estar publicado.
+
+- [ ] Depois do merge, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação) e
+      confira `pendingObjects` e as chaves de exemplo.
+- [ ] `npm run media:catalog-variants -- --execute` (opcional `--limit 200` primeiro). Rode de novo até
+      `pendingObjects` ser 0 e `failed` 0.
+- [ ] Abra no navegador uma `<sha256>.w200.webp` e uma `.w400.webp` da mídia pública (`image/webp`, bem menores que o original).
+- [ ] Só então: `NEXT_PUBLIC_CATALOG_VARIANTS=1` na Vercel (Production) e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=1`
+      no próximo build do app.
+- [ ] Reverter: remover a variável e refazer o deploy/build; as variantes ficam no bucket sem custo de uso.

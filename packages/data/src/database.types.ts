@@ -3435,6 +3435,17 @@ export type Database = {
         Args: { reason?: string; target_meeting: string }
         Returns: Json
       }
+      cast_vote: {
+        Args: {
+          target_choice?: string
+          target_club: string
+          target_game: string
+          target_reason?: string
+          target_reason_text?: string
+          target_vote_month: string
+        }
+        Returns: Json
+      }
       claim_due_meeting_reminders: {
         Args: { as_of?: string; target_limit?: number }
         Returns: number

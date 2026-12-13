@@ -1,11 +1,11 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useApp } from '@/components/app-provider';
+import { useAppPick } from '@/components/app-provider';
 import { ProfileView } from '@/components/profile-view';
 
 export default function MyProfilePage() {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   return user ? (
     <Suspense>
       <ProfileView profileId={user.id} own />

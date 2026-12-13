@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Ban, Copy, Ellipsis, Link2, Plus, Share2, UserPlus } from "lucide-react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { CreateInviteSheet, createdInvites } from "@/components/club/invite-sheet";
 import { PersonAvatar, PersonLink } from "@/components/person-link";
@@ -51,7 +51,7 @@ function InvitesSkeleton() {
 
 export default function InvitesPage() {
   const { club, clubId } = useClub();
-  const { isAdmin, user } = useApp();
+  const { isAdmin, user } = useAppPick("isAdmin", "user");
   const session = useClientSession();
   const queryClient = useQueryClient();
   const toast = useToast();

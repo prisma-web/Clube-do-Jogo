@@ -34,7 +34,7 @@ import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSession, type ClientSession } from "@clube-do-jogo/client";
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
-import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
+import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient, createDataPort } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
@@ -135,6 +135,43 @@ interface ClubUndoResult {
 
 const AccountContext = createContext<AccountContextValue | null>(null);
 const AppContext = createContext<AppContextValue | null>(null);
+
+type AppStore = {
+  value: AppContextValue;
+  subscribe: (listener: () => void) => () => void;
+  publish: (value: AppContextValue) => void;
+};
+
+function createAppStore(initial: AppContextValue): AppStore {
+  const listeners = new Set<() => void>();
+  const store: AppStore = {
+    value: initial,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    publish(value) {
+      if (store.value === value) return;
+      store.value = value;
+      listeners.forEach((listener) => listener());
+    },
+  };
+  return store;
+}
+
+const AppStoreContext = createContext<AppStore | null>(null);
+
+function createPicker<K extends keyof AppContextValue>(store: AppStore, keys: K[]) {
+  let last: Pick<AppContextValue, K> | null = null;
+  return () => {
+    const value = store.value;
+    if (last && keys.every((key) => Object.is(last![key], value[key]))) return last;
+    const next = {} as Pick<AppContextValue, K>;
+    for (const key of keys) next[key] = value[key];
+    last = next;
+    return next;
+  };
+}
 const MONTH_STORAGE_PREFIX = "clube-do-jogo:selected-month:";
 const DEMO_REWARD_STORAGE_KEY = "clube-do-jogo:demo-reward-seen:ori";
 const ORI_REWARD_MONTH = "2026-07";
@@ -559,6 +596,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     paintTheme(next ?? resolveTheme(window.localStorage.getItem(THEME_STORAGE_KEY)) ?? DEFAULT_THEME);
   });
   useLayoutEffect(() => paintOwnOrProfile(profileTheme), [profileTheme]);
+  const knownProfileTheme = profileOnScreen && profileCard.data !== undefined ? resolveTheme(profileCard.data?.profile_theme) : undefined;
+  useEffect(() => {
+    if (profileOnScreen && knownProfileTheme !== undefined) document.cookie = profileThemeCookie(profileOnScreen, knownProfileTheme);
+  }, [knownProfileTheme, profileOnScreen]);
 
   const setTheme = useCallback(
     (value: ThemeId) => {
@@ -1138,11 +1179,27 @@ function ClubStateProvider({
     ],
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  // eslint-disable-next-line react-hooks/refs
+  const [store] = useState(() => createAppStore(value));
+  useLayoutEffect(() => store.publish(value), [store, value]);
+
+  return (
+    <AppStoreContext.Provider value={store}>
+      <AppContext.Provider value={value}>{children}</AppContext.Provider>
+    </AppStoreContext.Provider>
+  );
 }
 
 export function useApp() {
   const value = useContext(AppContext);
   if (!value) throw new Error("useApp precisa estar dentro de AppProvider.");
   return value;
+}
+
+export function useAppPick<K extends keyof AppContextValue>(...keys: K[]): Pick<AppContextValue, K> {
+  const store = useContext(AppStoreContext);
+  if (!store) throw new Error("useAppPick precisa estar dentro de AppProvider.");
+  const signature = keys.join(",");
+  const getSnapshot = useMemo(() => createPicker(store, signature.split(",") as K[]), [store, signature]);
+  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
 }

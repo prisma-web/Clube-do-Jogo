@@ -14,7 +14,7 @@ import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
 import { createDataPort } from "@/lib/supabase/client";
-import { type ClubUndoPreview, useApp } from "./app-provider";
+import { type ClubUndoPreview, useApp, useAppPick } from "./app-provider";
 import type { Club } from "./club-context";
 import { cn } from "@/lib/utils";
 import { GameDialogPreview } from "./game-dialog-preview";
@@ -31,7 +31,7 @@ function useTargetClubOps(
   club: Club | null | undefined,
   open: boolean,
 ): (ClubGameOps & { cycleLoaded: boolean; cycleError: boolean; retryCycle: () => void }) | null {
-  const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
+  const { runOptimistic, showError, refreshClubState, isDemo } = useAppPick("runOptimistic", "showError", "refreshClubState", "isDemo");
   const database = useMemo(() => (club ? createDataPort(club.id).database : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
   const [cycleLoaded, setCycleLoaded] = useState(false);

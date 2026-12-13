@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { LOADER_DELAY_MS, LOADER_MIN_MS, loaderStep, SKELETON_FADE_MS, SKELETON_PULSE_MS, SKELETON_PULSE_OPACITY } from '@clube-do-jogo/domain';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { revealPhase, SKELETON_PULSE_MS, SKELETON_PULSE_OPACITY } from '@clube-do-jogo/domain';
 import { useReduceMotion } from '@/lib/motion';
 import { Button } from './button';
 import { Icon, Text, type IconName } from './base';
@@ -21,23 +21,6 @@ export function EmptyState({ icon, title, message, action }: { icon?: IconName; 
   );
 }
 
-const SkeletonBusy = createContext(false);
-
-export function useDelayedFlag(value: boolean, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS) {
-  const [shown, setShown] = useState(false);
-  const shownAt = useRef(0);
-  useEffect(() => {
-    const step = loaderStep({ loading: value, shown, shownAt: shownAt.current, now: Date.now(), delay, minVisible });
-    if (!step) return;
-    const timer = setTimeout(() => {
-      if (step.shown) shownAt.current = Date.now();
-      setShown(step.shown);
-    }, step.after);
-    return () => clearTimeout(timer);
-  }, [value, shown, delay, minVisible]);
-  return shown;
-}
-
 function useCalm() {
   const system = useReducedMotion();
   const [preferred] = useReduceMotion();
@@ -48,59 +31,37 @@ const half = SKELETON_PULSE_MS / 2;
 const pulseCurve = Easing.inOut(Easing.ease);
 
 export function Skeleton({ className = '', style: extra }: { className?: string; style?: StyleProp<ViewStyle> }) {
-  const busy = useContext(SkeletonBusy);
   const calm = useCalm();
-  const opacity = useSharedValue(busy ? 1 : 0);
+  const opacity = useSharedValue(1);
   useEffect(() => {
-    const pulse = calm ? withTiming(1, { duration: 0 }) : withRepeat(withSequence(withTiming(SKELETON_PULSE_OPACITY, { duration: half, easing: pulseCurve }), withTiming(1, { duration: half, easing: pulseCurve })), -1);
-    if (busy) opacity.set(pulse);
-    else opacity.set(withSequence(withDelay(LOADER_DELAY_MS, withTiming(1, { duration: SKELETON_FADE_MS, easing: Easing.out(Easing.ease) })), pulse));
+    opacity.set(calm ? 1 : withRepeat(withSequence(withTiming(SKELETON_PULSE_OPACITY, { duration: half, easing: pulseCurve }), withTiming(1, { duration: half, easing: pulseCurve })), -1));
     return () => cancelAnimation(opacity);
-  }, [busy, calm, opacity]);
+  }, [calm, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`rounded-control bg-fill-3 ${className}`} style={[extra, style]} />;
 }
 
-export function SkeletonHold({ shown, children }: { shown: boolean; children: ReactNode }) {
-  const opacity = useSharedValue(shown ? 1 : 0);
-  useEffect(() => {
-    opacity.set(withTiming(shown ? 1 : 0, { duration: shown ? SKELETON_FADE_MS : 0 }));
-  }, [shown, opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+export function SkeletonHold({ children }: { children: ReactNode }) {
   return (
-    <SkeletonBusy.Provider value>
-      <Animated.View accessibilityLabel={shown ? 'Carregando conteúdo' : undefined} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} pointerEvents="none" style={[{ flexGrow: 1 }, style]}>
-        {children}
-      </Animated.View>
-    </SkeletonBusy.Provider>
-  );
-}
-
-export function Arrival({ late, children }: { late: boolean; children: ReactNode }) {
-  if (!late) return <>{children}</>;
-  return (
-    <Animated.View entering={FadeIn.duration(SKELETON_FADE_MS)} style={{ flexGrow: 1 }}>
+    <View accessibilityLabel="Carregando conteúdo" pointerEvents="none" style={{ flexGrow: 1 }}>
       {children}
-    </Animated.View>
+    </View>
   );
 }
 
-export function useReveal(loading: boolean, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS) {
-  const shown = useDelayedFlag(loading, delay, minVisible);
-  const [late] = useState(loading);
-  const hold = (skeleton: ReactNode) => <SkeletonHold shown={shown}>{skeleton}</SkeletonHold>;
-  return { holding: loading || shown, shown, late, hold };
+export function useReveal(loading: boolean) {
+  const hold = (skeleton: ReactNode) => <SkeletonHold>{skeleton}</SkeletonHold>;
+  return { holding: loading, hold };
 }
 
-export function Reveal({ loading, skeleton, children, delay = LOADER_DELAY_MS, minVisible = LOADER_MIN_MS }: { loading: boolean; skeleton: ReactNode; children?: ReactNode | (() => ReactNode); delay?: number; minVisible?: number }) {
-  const { holding, late, hold } = useReveal(loading, delay, minVisible);
-  if (holding) return hold(skeleton);
-  return <Arrival late={late}>{typeof children === 'function' ? children() : children}</Arrival>;
+export function Reveal({ loading, skeleton, children }: { loading: boolean; skeleton: ReactNode; children?: ReactNode | (() => ReactNode) }) {
+  if (loading) return <SkeletonHold>{skeleton}</SkeletonHold>;
+  return <>{typeof children === 'function' ? children() : children}</>;
 }
 
-export function DelayedSkeleton({ loading, fallback, children, delay, minVisible }: { loading: boolean; fallback: ReactNode; children?: ReactNode | (() => ReactNode); delay?: number; minVisible?: number }) {
+export function DelayedSkeleton({ loading, fallback, children }: { loading: boolean; fallback: ReactNode; children?: ReactNode | (() => ReactNode) }) {
   return (
-    <Reveal loading={loading} skeleton={fallback} delay={delay} minVisible={minVisible}>
+    <Reveal loading={loading} skeleton={fallback}>
       {children}
     </Reveal>
   );
@@ -124,8 +85,8 @@ export function ListSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 export function QueryState<T>({ query, skeleton, empty, isEmpty, errorTitle = 'Não foi possível carregar', children }: { query: { data: T | undefined; error: Error | null; refetch: () => unknown }; skeleton?: ReactNode; empty?: ReactNode; isEmpty?: (data: T) => boolean; errorTitle?: string; children: (data: T) => ReactNode }) {
-  const { holding, late, hold } = useReveal(query.data === undefined && !query.error);
-  if (holding) return hold(skeleton ?? <ListSkeleton />);
-  if (query.data !== undefined) return <Arrival late={late}>{empty && isEmpty?.(query.data) ? empty : children(query.data)}</Arrival>;
+  const phase = revealPhase({ hasData: query.data !== undefined, failed: !!query.error });
+  if (phase === 'skeleton') return <SkeletonHold>{skeleton ?? <ListSkeleton />}</SkeletonHold>;
+  if (query.data !== undefined) return <>{empty && isEmpty?.(query.data) ? empty : children(query.data)}</>;
   return <EmptyState icon="alert-circle" title={errorTitle} message={query.error?.message} action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void query.refetch()} />} />;
 }

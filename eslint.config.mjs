@@ -91,8 +91,8 @@ const boundaryConfigs = [
         paths: [
           {
             name: "@/ui/feedback",
-            importNames: ["SkeletonHold", "useDelayedFlag"],
-            message: "Loading states go through one primitive so content reveals the same way everywhere: use Reveal, useReveal (with Arrival) or QueryState from @/ui/feedback instead of SkeletonHold and useDelayedFlag.",
+            importNames: ["SkeletonHold"],
+            message: "Loading states go through one primitive so content reveals the same way everywhere: use Reveal, useReveal or QueryState from @/ui/feedback instead of SkeletonHold.",
           },
         ],
       })),

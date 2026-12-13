@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useNav } from "@/hooks/use-nav-target";
 import { projectedProgress, withProjectedProgress, type GameStatus } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
 import { useClub } from "@/components/club-provider";
@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
-  const { user, activeCycle, isAdmin, isDemo } = useApp();
+  const { user, activeCycle, isAdmin, isDemo } = useAppPick("user", "activeCycle", "isAdmin", "isDemo");
   const nav = useNav();
   const toast = useToast();
   const supabase = useMemo(() => createClient(clubId), [clubId]);

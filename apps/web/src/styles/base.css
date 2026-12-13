@@ -356,19 +356,12 @@ img[data-arrival="late"],
   50% { opacity: 0.55; }
 }
 .ui-skeleton {
-  animation: ui-fade-in 160ms ease-out 400ms both, ui-skeleton-pulse 1.6s ease-in-out 560ms infinite;
-}
-[data-skeleton="shown"] .ui-skeleton {
   animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ui-skeleton { animation: ui-fade-in 160ms ease-out 400ms both; }
-  [data-skeleton="shown"] .ui-skeleton { animation: none; }
+  .ui-skeleton { animation: none; }
 }
 :root[data-reduce-motion="true"] .ui-skeleton {
-  animation: ui-fade-in 160ms ease-out 400ms both;
-}
-:root[data-reduce-motion="true"] [data-skeleton="shown"] .ui-skeleton {
   animation: none;
 }
 @supports (overflow-clip-margin: 2rem) {

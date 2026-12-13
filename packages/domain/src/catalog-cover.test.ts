@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COVER_THUMB_MAX, coverAspect, coverAspectParam, coverFit, coverTier, withCoverAspect } from './catalog-cover';
+import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, isCatalogOriginal, tierVariantWidth, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
@@ -50,4 +50,75 @@ test('small covers draw the bare image; the game page poster is the only hero', 
   assert.equal(coverTier(0), 'card', 'an unmeasured frame is treated as a card');
   assert.equal(coverTier(undefined), 'card');
   assert.equal(coverTier(104, true), 'hero');
+});
+
+const HASH = 'ab'.repeat(32);
+const SHOT = `https://media.example.net/catalog/screenshots/${HASH}.webp`;
+const COVER = `https://media.example.net/catalog/covers/${HASH}.webp`;
+
+test('catalog originals map to the width variant on any origin', () => {
+  assert.equal(catalogVariantUrl(COVER, 200), `https://media.example.net/catalog/covers/${HASH}.w200.webp`);
+  assert.equal(catalogVariantUrl(COVER, 400), `https://media.example.net/catalog/covers/${HASH}.w400.webp`);
+  assert.equal(catalogVariantUrl(SHOT, 640), `https://media.example.net/catalog/screenshots/${HASH}.w640.webp`);
+  assert.equal(
+    catalogVariantUrl(`https://other.example.org/prefix/catalog/covers/${HASH}.webp`, 200),
+    `https://other.example.org/prefix/catalog/covers/${HASH}.w200.webp`,
+  );
+  assert.equal(catalogVariantUrl(`catalog/covers/${HASH}.webp`, 200), `catalog/covers/${HASH}.w200.webp`);
+});
+
+test('the aspect hint, other query and the fragment survive the rewrite', () => {
+  assert.equal(catalogVariantUrl(`${COVER}?ar=1.775`, 400), `https://media.example.net/catalog/covers/${HASH}.w400.webp?ar=1.775`);
+  assert.equal(catalogVariantUrl(`${COVER}?v=2&ar=0.667#top`, 200), `https://media.example.net/catalog/covers/${HASH}.w200.webp?v=2&ar=0.667#top`);
+  assert.equal(catalogVariantUrl(`${COVER}#x`, 200), `https://media.example.net/catalog/covers/${HASH}.w200.webp#x`);
+  assert.equal(coverAspect(catalogVariantUrl(`${COVER}?ar=1.5`, 200)), 1.5);
+});
+
+test('the rewrite is idempotent', () => {
+  const once = catalogVariantUrl(COVER, 200);
+  assert.equal(catalogVariantUrl(once, 200), once);
+  assert.equal(catalogVariantUrl(once, 400), once);
+  assert.ok(!catalogVariantUrl(once, 200).includes('.w200.w200'));
+});
+
+test('everything that is not a lowercase 64-hex catalog original is untouched', () => {
+  const others = [
+    '/api/local-catalog/0b1b3a0e-1111-4222-8333-444455556666/cover?v=1&editions=3',
+    'https://images.igdb.com/igdb/image/upload/t_cover_big/co1abc.jpg',
+    'https://media.example.net/avatars/user/' + HASH + '.webp',
+    'data:image/webp;base64,AAAA',
+    'blob:https://clube.example/1234',
+    '/game-placeholder.svg',
+    '',
+    `https://media.example.net/catalog/covers/${HASH.toUpperCase()}.webp`,
+    `https://media.example.net/catalog/covers/${'a'.repeat(63)}.webp`,
+    `https://media.example.net/catalog/covers/${'a'.repeat(65)}.webp`,
+    `https://media.example.net/catalog/covers/${HASH}.jpg`,
+    `https://media.example.net/catalog/other/${HASH}.webp`,
+    `https://media.example.net/catalog/covers/${HASH}.webp.bak`,
+    `https://media.example.net/xcatalog/covers/${HASH}.webp`,
+  ];
+  for (const url of others) assert.equal(catalogVariantUrl(url, 200), url, url);
+  assert.equal(isCatalogOriginal(COVER), true);
+  assert.equal(isCatalogOriginal(catalogVariantUrl(COVER, 200)), false);
+  assert.equal(isCatalogOriginal(null), false);
+});
+
+test('the variant width is the smallest that covers the rendered pixels', () => {
+  assert.equal(coverVariantWidth(100, 2), 200);
+  assert.equal(coverVariantWidth(100, 3), 400);
+  assert.equal(coverVariantWidth(200, 1), 200);
+  assert.equal(coverVariantWidth(201, 1), 400);
+  assert.equal(coverVariantWidth(200, 2), 400);
+  assert.equal(coverVariantWidth(201, 2), null);
+  assert.equal(coverVariantWidth(300, 3), null);
+  assert.equal(coverVariantWidth(120, 0), 200);
+  assert.equal(coverVariantWidth(0, 2), null);
+  assert.equal(coverVariantWidth(undefined, 2), null);
+});
+
+test('tiers map to variants and the hero keeps the original', () => {
+  assert.equal(tierVariantWidth('thumb'), 200);
+  assert.equal(tierVariantWidth('card'), 400);
+  assert.equal(tierVariantWidth('hero'), null);
 });

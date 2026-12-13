@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Dimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { AccessibilityInfo, Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, makeMutable, scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { timing } from '@/theme/motion';
 import { useRadius } from '@/theme';
@@ -19,6 +19,7 @@ const MARGIN = 8;
 const GAP = 10;
 const SLOP_Y = 36;
 const EDGE = 30;
+const AUTO_SCROLL_PX_PER_MS = 0.375;
 const BACK = '__back';
 
 interface Anchor {
@@ -66,23 +67,37 @@ const list = box<ListState>({ req: null, seq: 0, hl: null, open: false, picked: 
 const patch = (p: Partial<ListState>) => list.set({ ...list.get(), ...p });
 let committing: ReturnType<typeof setTimeout> | null = null;
 const rowsArea = { top: 0, bottom: 0, scroll: 0 };
-let finger: { y: number; slid: boolean } | null = null;
+const fingerUI = makeMutable<{ y: number; slid: boolean } | null>(null);
+const area = makeMutable({ top: 0, bottom: 0, scroll: 0 });
+
+function setFinger(next: { y: number; slid: boolean } | null) {
+  fingerUI.set(next);
+}
 
 function close(picked: boolean) {
   if (!list.get().open) return;
   if (committing) clearTimeout(committing);
   committing = null;
-  finger = null;
+  setFinger(null);
   patch({ open: false, picked });
+}
+
+function rowIn(y: number, n: number, top: number, bottom: number, scroll: number): number | null {
+  'worklet';
+  if (y < top - SLOP_Y || y > bottom + SLOP_Y) return null;
+  const inside = Math.max(top, Math.min(bottom - 1, y));
+  return Math.max(0, Math.min(n - 1, Math.floor((inside - top + scroll) / ROW)));
 }
 
 function rowAt(y: number): number | null {
   const { req } = list.get();
   if (!req) return null;
-  const n = rowsOf(req).length;
-  if (y < rowsArea.top - SLOP_Y || y > rowsArea.bottom + SLOP_Y) return null;
-  const inside = Math.max(rowsArea.top, Math.min(rowsArea.bottom - 1, y));
-  return Math.max(0, Math.min(n - 1, Math.floor((inside - rowsArea.top + rowsArea.scroll) / ROW)));
+  return rowIn(y, rowsOf(req).length, rowsArea.top, rowsArea.bottom, rowsArea.scroll);
+}
+
+function scrolledTo(y: number, i: number | null) {
+  rowsArea.scroll = y;
+  holdList.highlight(i);
 }
 
 export const holdList = {
@@ -90,7 +105,7 @@ export const holdList = {
   subscribe: list.subscribe,
   open(menu: QuickMenu, anchor: Anchor, mode: 'drag' | 'tap') {
     if (!menu.items.length) return;
-    finger = null;
+    setFinger(null);
     patch({ req: { stack: [menu], mode, anchor }, seq: list.get().seq + 1, hl: null, open: true, picked: false });
     haptic.lift();
   },
@@ -100,7 +115,7 @@ export const holdList = {
   },
   drag(_x: number, y: number, slid: boolean) {
     if (!list.get().open) return;
-    finger = { y, slid };
+    setFinger({ y, slid });
     if (slid) holdList.highlight(rowAt(y));
   },
   highlight(i: number | null) {
@@ -117,7 +132,7 @@ export const holdList = {
     if (item.key === BACK) return holdList.back();
     const step = pickItem(req.stack[req.stack.length - 1], item.key, (menu) => holdList.open(menu, req.anchor, 'tap'));
     if (step) {
-      finger = null;
+      setFinger(null);
       return patch({ req: { ...req, stack: [...req.stack, step], mode: 'tap' }, hl: null });
     }
     patch({ hl: i });
@@ -140,7 +155,7 @@ export const holdList = {
   release(slid: boolean) {
     const { req, open } = list.get();
     if (!req || !open) return;
-    finger = null;
+    setFinger(null);
     if (slid) return holdList.commit();
     if (req.mode !== 'tap') patch({ req: { ...req, mode: 'tap' }, hl: null });
   },
@@ -186,10 +201,11 @@ function List({ req, hl, open, picked, reduced }: { req: ListRequest; hl: number
   const frame = { ...placed, height: fresh.height, top: placed.origin === 'bottom' ? placed.top + placed.height - fresh.height : placed.top };
   const tap = req.mode === 'tap';
   const radius = useRadius('control') + 4;
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroller = useAnimatedRef<Animated.ScrollView>();
   useLayoutEffect(() => {
     rowsArea.top = frame.top + PAD + TITLE;
     rowsArea.bottom = frame.top + frame.height - PAD;
+    area.set({ top: rowsArea.top, bottom: rowsArea.bottom, scroll: area.get().scroll });
   });
 
   const p = useSharedValue(0);
@@ -225,30 +241,42 @@ function List({ req, hl, open, picked, reduced }: { req: ListRequest; hl: number
 
   useEffect(() => {
     rowsArea.scroll = 0;
+    area.set({ ...area.get(), scroll: 0 });
   }, [depth]);
 
   useEffect(() => {
     if (hl === null) return;
     const top = hl * ROW;
     const view = rowsArea.bottom - rowsArea.top;
-    if (top < rowsArea.scroll) scroller.current?.scrollTo({ y: top, animated: false });
-    else if (top + ROW > rowsArea.scroll + view) scroller.current?.scrollTo({ y: top + ROW - view, animated: false });
-  }, [hl]);
+    const now = area.get().scroll;
+    const y = top < now ? top : top + ROW > now + view ? top + ROW - view : null;
+    if (y === null) return;
+    rowsArea.scroll = y;
+    scroller.current?.scrollTo({ y, animated: false });
+  }, [hl, scroller]);
 
+  const onScroll = useAnimatedScrollHandler((e) => {
+    area.set({ ...area.get(), scroll: e.contentOffset.y });
+  });
+
+  const count = rows.length;
+  const autoScroll = useFrameCallback((frame) => {
+    const f = fingerUI.get();
+    if (!f?.slid) return;
+    const { top, bottom, scroll } = area.get();
+    const speed = f.y < top + EDGE ? -1 : f.y > bottom - EDGE ? 1 : 0;
+    if (!speed) return;
+    const step = Math.min(frame.timeSincePreviousFrame ?? 0, 50) * AUTO_SCROLL_PX_PER_MS;
+    const y = Math.max(0, Math.min(count * ROW - (bottom - top), scroll + speed * step));
+    if (y === scroll) return;
+    area.set({ top, bottom, scroll: y });
+    scrollTo(scroller, 0, y, false);
+    scheduleOnRN(scrolledTo, y, rowIn(f.y, count, top, bottom, y));
+  }, false);
   useEffect(() => {
-    if (req.mode !== 'drag' || rows.length <= MAX_ROWS) return;
-    const tick = setInterval(() => {
-      if (!finger?.slid) return;
-      const speed = finger.y < rowsArea.top + EDGE ? -1 : finger.y > rowsArea.bottom - EDGE ? 1 : 0;
-      if (!speed) return;
-      const max = rows.length * ROW - (rowsArea.bottom - rowsArea.top);
-      const y = Math.max(0, Math.min(max, rowsArea.scroll + speed * 6));
-      rowsArea.scroll = y;
-      scroller.current?.scrollTo({ y, animated: false });
-      holdList.highlight(rowAt(finger.y));
-    }, 16);
-    return () => clearInterval(tick);
-  }, [req.mode, rows.length]);
+    autoScroll.setActive(req.mode === 'drag' && count > MAX_ROWS);
+    return () => autoScroll.setActive(false);
+  }, [autoScroll, req.mode, count]);
 
   return (
     <GestureHandlerRootView style={StyleSheet.absoluteFill} pointerEvents={tap && open ? 'auto' : 'none'}>
@@ -267,17 +295,11 @@ function List({ req, hl, open, picked, reduced }: { req: ListRequest; hl: number
           </Text>
         </View>
         <Animated.View key={depth} style={[{ flex: 1 }, slideStyle]}>
-          <ScrollView
-            ref={scroller}
-            showsVerticalScrollIndicator={false}
-            overScrollMode="never"
-            scrollEventThrottle={16}
-            onScroll={(e) => (rowsArea.scroll = e.nativeEvent.contentOffset.y)}
-          >
+          <Animated.ScrollView ref={scroller} showsVerticalScrollIndicator={false} overScrollMode="never" scrollEventThrottle={16} onScroll={onScroll}>
             {rows.map((item, i) => (
               <Row key={item.key} item={item} lit={hl === i} back={item.key === BACK} onPress={tap ? () => holdList.tapCommit(i) : undefined} />
             ))}
-          </ScrollView>
+          </Animated.ScrollView>
         </Animated.View>
       </Animated.View>
     </GestureHandlerRootView>

@@ -6,6 +6,7 @@ import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty'
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
 import type { ClubMemberRole } from './meetings';
+import type { ClubTab } from './sections';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
@@ -449,8 +450,6 @@ export const monthClosingLabels = {
   noRatings: 'sem notas',
 } as const;
 
-export const CLUB_TABS = ['agora', 'votacao', 'membros', 'estante'] as const;
-export type ClubTab = (typeof CLUB_TABS)[number];
 export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
   agora: 'Agora',
   votacao: 'Votação',

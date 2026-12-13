@@ -9,7 +9,7 @@ import { profileKeys, useClientSession, useProfileWithGames, usePublicProfile, w
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceCode, AVATAR_IMAGE, avatarUrlProblem, bioTooLong, DEFAULT_AVATAR_SELECTION_CROP, MEDIA_IMAGE_TYPES, mediaImageLabels, mediaImageType, photoTitle, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, zoomPhotoLabel, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { AvatarCropEditor } from "./avatar-crop-editor";
 import { ZoomableImage } from "./zoomable-image";
 import { Avatar } from "./ui/avatar";
@@ -46,7 +46,7 @@ export function ProfileView({ profileId, own = false }: { profileId: string; own
 function ProfileScreen({ profileId, own, audience }: { profileId: string; own: boolean; audience: ProfileAudience | null }) {
   const session = useClientSession();
   const queryClient = useQueryClient();
-  const { isDemo, refreshProfile, updateProfile } = useApp();
+  const { isDemo, refreshProfile, updateProfile } = useAppPick("isDemo", "refreshProfile", "updateProfile");
   const card = usePublicProfile(profileId);
   const locked = card.data?.profile_locked === true;
   const closed = profileClosed(card.data, audience);

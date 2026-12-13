@@ -183,10 +183,12 @@ export interface PaintProps {
   radius?: number | Corners;
   shape?: (box: Box) => string;
   style?: StyleProp<ViewStyle>;
+  size?: Box;
 }
 
-export function Paint({ fill, radius = 0, shape, style }: PaintProps) {
-  const [box, setBox] = useState<Box | null>(null);
+export function Paint({ fill, radius = 0, shape, style, size }: PaintProps) {
+  const [measured, setBox] = useState<Box | null>(null);
+  const box = size ?? measured;
   const scope = useId().replace(/[^a-zA-Z0-9]/g, '');
   const corner = typeof radius === 'number' ? radius : radius[0];
   const base = typeof fill === 'string' ? fill : fill.color;
@@ -200,7 +202,7 @@ export function Paint({ fill, radius = 0, shape, style }: PaintProps) {
   const outline = box ? (shape ? shape(box) : radius ? roundedRect(box, radius) : null) : null;
   const id = `${scope}${hash(`${outline}${JSON.stringify(fill)}`)}`;
   return (
-    <View pointerEvents="none" onLayout={onLayout} style={[StyleSheet.absoluteFill, box ? null : fallback, style]}>
+    <View pointerEvents="none" onLayout={size ? undefined : onLayout} style={[StyleSheet.absoluteFill, box ? null : fallback, style]}>
       {box && box.width > 0 && box.height > 0 ? (
         <Svg key={id} width={box.width} height={box.height}>
           <Defs>

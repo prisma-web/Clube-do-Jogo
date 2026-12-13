@@ -72,6 +72,8 @@ function WholeCover({ url, framing, filter }: { url: string; framing: BackdropFr
       ref={measure}
       src={url}
       alt=""
+      loading="eager"
+      fetchPriority="high"
       decoding="async"
       onLoad={(event) => measure(event.currentTarget)}
       className={cn(
@@ -158,6 +160,8 @@ export function ProfileBackdrop({
                     <img
                       src={url}
                       alt=""
+                      loading="eager"
+                      fetchPriority="high"
                       decoding="async"
                       className={cn(
                         "size-full object-cover transition-opacity duration-300 motion-reduce:transition-none",

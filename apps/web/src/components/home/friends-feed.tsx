@@ -3,7 +3,7 @@
 import { useExploreFriends } from "@clube-do-jogo/client";
 import { UserRoundPlus, UsersRound } from "lucide-react";
 import { friendSections, friendsEmptyState } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QueryState } from "@/components/ui/query-state";
@@ -11,7 +11,7 @@ import { FeedSections } from "./feed-sections";
 import { SectionsSkeleton } from "./sections";
 
 export function FriendsFeed() {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const query = useExploreFriends();
   return (
     <QueryState query={query} skeleton={<SectionsSkeleton />}>

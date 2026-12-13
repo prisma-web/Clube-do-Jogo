@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
 import { registrosHref } from "@/components/diary/parts";
@@ -84,7 +84,7 @@ function useMenuTools() {
   const { run, want } = useGameActions();
   const nav = useNav();
   const { clubs } = useClub();
-  const { showError } = useApp();
+  const { showError } = useAppPick("showError");
   const addToVote = useAddToVote();
   return { actions, registros, run, want, nav, clubs, showError, addToVote };
 }

@@ -19,7 +19,7 @@ import {
   type AddToVoteOutcome,
   type AddToVoteTarget,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ClubMark } from "@/components/club/club-mark";
 import { useClub, type Club } from "@/components/club-context";
 import { clubSlugFromPath } from "@/components/club-provider";
@@ -76,7 +76,7 @@ function removeFromClub(club: Club, game: VoteGame, userId: string, voteMonth: s
 }
 
 export function useAddToVote() {
-  const { user, isDemo, showError } = useApp();
+  const { user, isDemo, showError } = useAppPick("user", "isDemo", "showError");
   const { clubs } = useClub();
   const slug = clubSlugFromPath(usePathname());
   const clubId = clubs.find((club) => club.slug === slug)?.id ?? null;
@@ -136,7 +136,7 @@ export function AddToVoteLayer() {
 }
 
 function AddToVoteSheet({ request: { game, open, clubId } }: { request: Request }) {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const { clubs } = useClub();
   const [rows, setRows] = useState<Record<string, Row>>(() => Object.fromEntries(clubs.map((club) => [club.id, { status: "loading" }])));
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);

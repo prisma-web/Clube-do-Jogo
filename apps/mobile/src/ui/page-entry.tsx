@@ -1,6 +1,5 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { SKELETON_FADE_MS } from '@clube-do-jogo/domain';
+import { View } from 'react-native';
 
 export const PageEntry = createContext(true);
 export const PageBody = createContext(true);
@@ -80,10 +79,5 @@ export function AfterEntry({ children, fallback = null, className }: { children:
     if (shown && late) stages.next();
   }, [shown, late, stages]);
   if (!shown) return fallback;
-  if (!late) return className ? <Animated.View className={className}>{children}</Animated.View> : children;
-  return (
-    <Animated.View entering={FadeIn.duration(SKELETON_FADE_MS)} className={className}>
-      {children}
-    </Animated.View>
-  );
+  return className ? <View className={className}>{children}</View> : children;
 }

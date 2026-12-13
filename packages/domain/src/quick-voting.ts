@@ -24,10 +24,6 @@ export function undoInRound(round: QuickVotingRound, gameId: string): QuickVotin
   return { ...round, reviewed };
 }
 
-export function quickVotingPosition(round: QuickVotingRound, remaining: number): { position: number; total: number } {
-  return { position: round.reviewed.size + 1, total: round.reviewed.size + remaining };
-}
-
 export const SWIPE_X = 96;
 export const SWIPE_DOWN = 110;
 export const FLING_VELOCITY = 900;
@@ -75,4 +71,8 @@ export function quickVotingResting(closedAt: number | null, now: number): boolea
 
 export function quickVotingOpensOnArrival(pending: number, closedAt: number | null, now: number): boolean {
   return pending > 0 && !quickVotingResting(closedAt, now);
+}
+
+export function quickVoteFailedMessage(title: string, reason: string): string {
+  return `O voto em “${title}” não foi salvo e a carta voltou para o topo. ${reason}`;
 }

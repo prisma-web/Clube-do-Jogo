@@ -4,7 +4,7 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub } from "@/components/club-provider";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useClubMembers, writeQuery } from "@clube-do-jogo/client";
@@ -88,7 +88,7 @@ function MembersSkeleton() {
 
 export function MembersTab({ gameId }: { gameId?: string }) {
   const { club, refresh } = useClub();
-  const { user, showError } = useApp();
+  const { user, showError } = useAppPick("user", "showError");
   const warm = usePersonWarmup();
   const session = useClientSession();
   const queryClient = useQueryClient();

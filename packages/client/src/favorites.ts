@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { addFavorite, fetchIsFavorite, removeFavorite, saveFavoriteArrangement, type DiaryGame, type FavoriteEntry, type FavoritePlace } from '@clube-do-jogo/data';
+import { addFavorite, fetchIsFavorite, marksWithFavorite, removeFavorite, saveFavoriteArrangement, type DiaryGame, type FavoriteEntry, type FavoritePlace, type GameMarksSnapshot } from '@clube-do-jogo/data';
 import { arrangeFavoriteEntries, diaryErrorMessage, favoriteChanges, profileLabels, sortFavorites } from '@clube-do-jogo/domain';
 import { demoFavorite, demoFavoriteEntries, isDemoFavorite, keepDemoFavorites } from './demo-diary';
 import { keys } from './keys';
@@ -20,7 +20,10 @@ export function useFavorite(gameId: string) {
 
 export function favoriteActions(session: ClientSession, queryClient: QueryClient) {
   const listKey = keys.favorites(session);
-  const mark = (id: string, favorite: boolean) => writeQuery<boolean>(queryClient, keys.favorite(session, id), favorite);
+  const mark = (id: string, favorite: boolean) => {
+    writeQuery<boolean>(queryClient, keys.favorite(session, id), favorite);
+    patchQuery<GameMarksSnapshot>(queryClient, keys.marks(session), (marks) => marksWithFavorite(marks, id, favorite));
+  };
   const report = (error: unknown) => session.notify.show({ message: diaryErrorMessage(error), tone: 'error' });
 
   async function setFavorite(game: FavoriteGame, favorite: boolean, { quiet, restored }: { quiet?: boolean; restored?: FavoritePlace | null } = {}): Promise<boolean> {

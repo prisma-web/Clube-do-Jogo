@@ -67,11 +67,10 @@ export function Disclosure({
             id={`${id}-content`}
             role="region"
             aria-labelledby={`${id}-trigger`}
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0, transition: reduced ? { duration: 0 } : motionTokens.discloseOut }}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6, transition: reduced ? { duration: 0 } : motionTokens.discloseOut }}
             transition={transition}
-            className="overflow-hidden"
           >
             <div className={contentClassName}>{children}</div>
           </motion.div>

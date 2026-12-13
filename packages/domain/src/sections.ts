@@ -1,4 +1,5 @@
-import { CLUB_TABS, type ClubTab } from './labels';
+export const CLUB_TABS = ['agora', 'votacao', 'membros', 'estante'] as const;
+export type ClubTab = (typeof CLUB_TABS)[number];
 
 export type AppSection = 'inicio' | 'clube' | 'buscar' | 'biblioteca';
 

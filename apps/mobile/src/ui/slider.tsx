@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, type DerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 import { isWorkletFunction, scheduleOnRN } from 'react-native-worklets';
 import { REM } from '@/theme';
 import { haptic } from './base';
+import { TrackFill } from './track-fill';
 
 const THUMB = 1.5 * REM;
 
@@ -86,8 +87,8 @@ export function Slider({
   });
   const gesture = useCompetingGestures(drag, tap);
 
-  const fill = useAnimatedStyle(() => ({ width: THUMB / 2 + share(live ? live.get() : level.get(), min, max) * (width.get() - THUMB) }));
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: share(live ? live.get() : level.get(), min, max) * (width.get() - THUMB) }] }));
+  const ratio = useDerivedValue(() => share(live ? live.get() : level.get(), min, max));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: ratio.get() * (width.get() - THUMB) }] }));
 
   const nudge = (direction: 1 | -1) => {
     const next = snap(now + direction * step, min, max, step);
@@ -108,9 +109,7 @@ export function Slider({
         onLayout={(e) => width.set(Math.max(1, e.nativeEvent.layout.width))}
         className={`h-11 justify-center ${className}`}
       >
-        <View className="h-1.5 overflow-hidden rounded-full bg-fill-2">
-          <Animated.View className="h-full rounded-full bg-accent" style={fill} />
-        </View>
+        <TrackFill ratio={ratio} lead={THUMB / 2} className="h-1.5 rounded-full bg-fill-2" fillClassName="rounded-full bg-accent" />
         <Animated.View className="absolute left-0 rounded-full border-hairline border-separator bg-accent" style={[{ width: THUMB, height: THUMB }, thumb]} />
       </View>
     </GestureDetector>

@@ -2,7 +2,7 @@
 
 import { personDetail, type CommunityList, type CommunityPerson } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { FollowButton } from "@/components/diary/follow-button";
 import { ListCard, ListCardSkeleton, ListGrid } from "@/components/diary/lists";
 import { useProfileLink } from "@/components/person-link";
@@ -41,7 +41,7 @@ export function CommunityListsSkeleton({ count = 6 }: { count?: number }) {
 }
 
 function PersonRow({ person }: { person: CommunityPerson }) {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const href = useProfileLink(person.id);
   const detail = personDetail(person);
   return (

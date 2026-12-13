@@ -92,6 +92,25 @@ export const BACK_SWEEP: FoilLayer = cssLayer(QUICK_CARD_BACK.sweep);
 
 export const BACK_EDGE: FoilLayer = cssLayer(QUICK_CARD_BACK.edge);
 
+const GOLD_SHEEN: readonly QuickCardStop[] = [
+  { color: "rgb(255 214 110 / 0)", at: 0 },
+  { color: "rgb(255 236 170 / 0.34)", at: 8 },
+  { color: "rgb(214 160 58 / 0.18)", at: 14 },
+  { color: "rgb(255 214 110 / 0)", at: 24 },
+];
+
+export function foilSheen(foil: QuickCardFoil, seed: number): string {
+  const angle = 112 + ((seed >>> 9) % 40);
+  const stops: readonly QuickCardStop[] =
+    foil === "gold"
+      ? GOLD_SHEEN
+      : Array.from({ length: 7 }, (_, step) => ({
+          color: { h: (seed + step * 60) % 360, s: 95, l: 68, a: 0.22 },
+          at: step * 5,
+        }));
+  return `${GLARE_LAYERS[1].background}, ${cssPaint({ kind: "bands", angle, stops })}`;
+}
+
 export function enamel(hue: number, gold: boolean) {
   const colors = quickCardEnamel(hue, gold);
   return { hi: cssColor(colors.hi), lo: cssColor(colors.lo) };

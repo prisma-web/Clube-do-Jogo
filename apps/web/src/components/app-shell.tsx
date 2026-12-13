@@ -16,7 +16,7 @@ import {
   Telescope,
   UsersRound,
 } from "lucide-react";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
 import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
 import { AccountLink, UserMenu } from "./user-menu";
@@ -25,14 +25,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery, useClientSession, useNotificationBadges } from "@clube-do-jogo/client";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
-import { CosmicAmbienceController } from "./cosmic-ambience-controller";
-import { CosmicHearthScene } from "./cosmic-hearth-scene";
-import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
-import { ThemeScene } from "./theme-scene";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
 import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
-import { QuickVotingDeck } from "./quick-voting-deck";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { BrandMark } from "./ui/auth-frame";
@@ -43,8 +38,14 @@ import { holdTriggerClass } from "./ui/hold-press";
 import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
+import { useTabPress } from "./use-tab-press";
 
 const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
+const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
+const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
+const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
+const CosmicAmbienceController = dynamic(() => import("./cosmic-ambience-controller").then((module) => module.CosmicAmbienceController), { ssr: false });
+const CosmicInteractionSounds = dynamic(() => import("./cosmic-interaction-sounds").then((module) => module.CosmicInteractionSounds), { ssr: false });
 
 function sectionLinks(club: Club | null) {
   return [
@@ -87,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeCycle,
     cycles,
     theme,
-  } = useApp();
+  } = useAppPick("user", "authLoading", "sessionKnown", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
   const clientSession = useClientSession();
   const queryClient = useQueryClient();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
@@ -110,6 +111,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tabMenus = useTabMenus(menuSpecs, "ArrowUp");
   const sideMenus = useTabMenus(menuSpecs, "menu");
   const retap = useTabRetap();
+  const tabPress = useTabPress({
+    current: section,
+    prefetch: (id) => {
+      const href = links.find((item) => item.id === id)?.href;
+      if (href) router.prefetch(href);
+    },
+  });
+  const litSection = tabPress.lit ?? section;
   useModalCloseFallback();
 
   useEffect(() => {
@@ -234,13 +243,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="theme-shell relative isolate min-h-svh text-label" data-section={section} data-phone-tabbar={phoneTabBar}>
-      {theme === "cosmic-campfire" && <CosmicHearthScene />}
-      <CosmicAmbienceController />
-      <CosmicInteractionSounds />
-      <QuickVotingDeck />
+      {theme === "cosmic-campfire" && (
+        <>
+          <CosmicHearthScene />
+          <CosmicAmbienceController />
+          <CosmicInteractionSounds />
+        </>
+      )}
+      {section === "clube" && <QuickVotingDeck />}
       <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-      <ThemeScene />
+      {(theme === "luminous-grove" || theme === "cosmic-campfire") && <ThemeScene />}
 
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <div className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">
@@ -376,28 +389,48 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <div className="relative grid h-full grid-cols-4">
               <SlidingIndicator
-                watch={section}
-                find={(root) => root.querySelector<HTMLElement>("[aria-current='page']")}
+                instant
+                watch={litSection}
+                find={(root) => root.querySelector<HTMLElement>("[data-lit='true']")}
                 className="shell-tab-indicator rounded-[max(0px,calc(var(--r-button)-4px))] bg-fill-3"
               />
               {links.map((item) => {
                 const active = section === item.id;
+                const lit = litSection === item.id;
                 const Icon = item.icon;
                 const menu = tabMenus[item.id];
+                const pointer = tabPress.pointer(item.id);
                 return (
                   <NextLink
                     key={item.id}
                     href={item.href}
                     scroll={false}
                     {...menu}
-                    onClick={(event) => retap(event, item.href)}
+                    data-lit={lit}
+                    onPointerDown={(event) => {
+                      menu.onPointerDown(event);
+                      pointer.onPointerDown(event);
+                    }}
+                    onPointerUp={(event) => {
+                      menu.onPointerUp(event);
+                      pointer.onPointerUp();
+                    }}
+                    onPointerCancel={(event) => {
+                      menu.onPointerCancel(event);
+                      pointer.onPointerCancel();
+                    }}
+                    onPointerLeave={pointer.onPointerLeave}
+                    onClick={(event) => {
+                      if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) tabPress.commit(item.id);
+                      retap(event, item.href);
+                    }}
                     draggable={false}
                     aria-keyshortcuts="ArrowUp"
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       holdTriggerClass,
-                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-px rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3 transition-colors",
-                      active ? "text-accent-text" : "text-label-2",
+                      "relative z-10 flex min-w-0 flex-col items-center justify-center gap-px rounded-[max(0px,calc(var(--r-button)-4px))] text-[10px] font-medium leading-3",
+                      lit ? "text-accent-text" : "text-label-2",
                     )}
                   >
                     <span className="relative">
@@ -405,7 +438,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={active ? iconPop : 0}
                         className={cn("block", active && iconPop > 0 && "ui-tab-pop")}
                       >
-                        <Icon className="size-[21px]" strokeWidth={active ? 2.3 : 1.9} />
+                        <Icon className="size-[21px]" strokeWidth={lit ? 2.3 : 1.9} />
                       </span>
                     </span>
                     <span className="max-w-full truncate">{item.label}</span>

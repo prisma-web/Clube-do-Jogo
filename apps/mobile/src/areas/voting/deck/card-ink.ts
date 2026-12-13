@@ -58,10 +58,19 @@ export interface CardInk {
 export interface CardSprite {
   base: SkImage;
   over: SkImage;
+  baseSource: SkRect;
+  overSource: SkRect;
   ink: CardInk;
   bleedBand: boolean;
   image: SkPaint;
   dim: SkPaint;
+}
+
+export interface BackSprite {
+  image: SkImage;
+  source: SkRect;
+  room: SkRect;
+  paint: SkPaint;
 }
 
 function shapeShader(shape: FoilShape): SkShader {
@@ -86,7 +95,7 @@ function shapeShader(shape: FoilShape): SkShader {
   }
 }
 
-function inkLayer(plan: FoilPlan): InkLayer {
+export function inkLayer(plan: FoilPlan): InkLayer {
   const shaders = plan.shapes.map(shapeShader);
   const mode = BLEND_MODES[plan.mix];
   const shader = shaders.reduceRight((inner, outer) => Skia.Shader.MakeBlend(mode, outer, inner));
@@ -144,7 +153,18 @@ export function makeSprite(base: SkImage, over: SkImage, ink: CardInk, bleedBand
   image.setAntiAlias(true);
   const dim = Skia.Paint();
   dim.setAntiAlias(true);
-  return { base, over, ink, bleedBand, image, dim };
+  return { base, over, baseSource: Skia.XYWHRect(0, 0, base.width(), base.height()), overSource: Skia.XYWHRect(0, 0, over.width(), over.height()), ink, bleedBand, image, dim };
+}
+
+export function makeBackSprite(image: SkImage, width: number, height: number): BackSprite {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  return { image, source: Skia.XYWHRect(0, 0, image.width(), image.height()), room: Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2), paint };
+}
+
+export function disposeSprite(sprite: CardSprite) {
+  sprite.base.dispose();
+  sprite.over.dispose();
 }
 
 function shifted(shape: SkRRect, dx: number, dy: number): SkRRect {
@@ -165,9 +185,9 @@ function drawLayer(canvas: SkCanvas, layer: InkLayer, ink: CardInk, look: CardLo
   canvas.restore();
 }
 
-function drawImage(canvas: SkCanvas, image: SkImage, dest: SkRect, paint: SkPaint) {
+function drawImage(canvas: SkCanvas, image: SkImage, source: SkRect, dest: SkRect, paint: SkPaint) {
   'worklet';
-  canvas.drawImageRectOptions(image, Skia.XYWHRect(0, 0, image.width(), image.height()), dest, FilterMode.Linear, MipmapMode.None, paint);
+  canvas.drawImageRectOptions(image, source, dest, FilterMode.Linear, MipmapMode.None, paint);
 }
 
 export interface CardLook {
@@ -184,7 +204,7 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
   const { ink } = sprite;
   if (look.alpha <= 0) return;
   sprite.image.setAlphaf(Math.min(1, look.alpha));
-  drawImage(canvas, sprite.base, ink.room, sprite.image);
+  drawImage(canvas, sprite.base, sprite.baseSource, ink.room, sprite.image);
   drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face);
   if (look.foil) {
     for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null);
@@ -197,7 +217,7 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
       }
     }
   }
-  drawImage(canvas, sprite.over, ink.full, sprite.image);
+  drawImage(canvas, sprite.over, sprite.overSource, ink.full, sprite.image);
   if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null);
   if (look.dim > 0) {
     sprite.dim.setColor(look.shade);
@@ -206,9 +226,14 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
   }
 }
 
-export function drawImageCard(canvas: SkCanvas, image: SkImage, paint: SkPaint, width: number, height: number, alpha: number) {
+export function drawBackCard(canvas: SkCanvas, back: BackSprite, alpha: number, dim: number, shade: SkColor, ink: { outer: SkRRect; dim: SkPaint } | null) {
   'worklet';
   if (alpha <= 0) return;
-  paint.setAlphaf(Math.min(1, alpha));
-  drawImage(canvas, image, Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2), paint);
+  back.paint.setAlphaf(Math.min(1, alpha));
+  drawImage(canvas, back.image, back.source, back.room, back.paint);
+  if (dim > 0 && ink) {
+    ink.dim.setColor(shade);
+    ink.dim.setAlphaf(Math.min(1, dim * alpha));
+    canvas.drawRRect(ink.outer, ink.dim);
+  }
 }

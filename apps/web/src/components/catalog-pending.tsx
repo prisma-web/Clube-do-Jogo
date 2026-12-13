@@ -8,7 +8,7 @@ import {
   catalogRequestMessage,
   catalogStateMessage,
 } from "@clube-do-jogo/domain";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { Button } from "./ui/button";
 export function CatalogPending({
   query,
@@ -17,7 +17,7 @@ export function CatalogPending({
   query: string;
   onPublished: () => unknown;
 }) {
-  const { dataClient } = useApp();
+  const { dataClient } = useAppPick("dataClient");
   const requests = dataClient.catalogRequests;
   const [items, setItems] = useState<CatalogPendingGame[]>([]);
   const [busy, setBusy] = useState("");

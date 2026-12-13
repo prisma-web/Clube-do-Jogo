@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from "./motion";
+import { prefersReducedMotion } from "./reduced-motion";
 
 export interface ViewportSample {
   width: number;
