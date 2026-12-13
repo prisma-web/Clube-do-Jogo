@@ -1154,3 +1154,8 @@ export const searchKindLabels = {
 export function countGames(count: number): string {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
 }
+
+export const achievementLabels = {
+  played: 'Jogo concluído',
+  club: 'Jogo do mês concluído',
+} as const satisfies Record<'played' | 'club', string>;
