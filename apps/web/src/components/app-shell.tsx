@@ -16,7 +16,7 @@ import {
   Telescope,
   UsersRound,
 } from "lucide-react";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
 import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
 import { AccountLink, UserMenu } from "./user-menu";
@@ -25,14 +25,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery, useClientSession, useNotificationBadges } from "@clube-do-jogo/client";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
-import { CosmicAmbienceController } from "./cosmic-ambience-controller";
-import { CosmicHearthScene } from "./cosmic-hearth-scene";
-import { CosmicInteractionSounds } from "./cosmic-interaction-sounds";
-import { ThemeScene } from "./theme-scene";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
 import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
-import { QuickVotingDeck } from "./quick-voting-deck";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { BrandMark } from "./ui/auth-frame";
@@ -45,6 +40,11 @@ import { HoldWheelLayer } from "./ui/hold-wheel";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 
 const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
+const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
+const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
+const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
+const CosmicAmbienceController = dynamic(() => import("./cosmic-ambience-controller").then((module) => module.CosmicAmbienceController), { ssr: false });
+const CosmicInteractionSounds = dynamic(() => import("./cosmic-interaction-sounds").then((module) => module.CosmicInteractionSounds), { ssr: false });
 
 function sectionLinks(club: Club | null) {
   return [
@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeCycle,
     cycles,
     theme,
-  } = useApp();
+  } = useAppPick("user", "authLoading", "sessionKnown", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
   const clientSession = useClientSession();
   const queryClient = useQueryClient();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
@@ -234,13 +234,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="theme-shell relative isolate min-h-svh text-label" data-section={section} data-phone-tabbar={phoneTabBar}>
-      {theme === "cosmic-campfire" && <CosmicHearthScene />}
-      <CosmicAmbienceController />
-      <CosmicInteractionSounds />
-      <QuickVotingDeck />
+      {theme === "cosmic-campfire" && (
+        <>
+          <CosmicHearthScene />
+          <CosmicAmbienceController />
+          <CosmicInteractionSounds />
+        </>
+      )}
+      {section === "clube" && <QuickVotingDeck />}
       <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-      <ThemeScene />
+      {theme === "luminous-grove" && <ThemeScene />}
 
       <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
         <div className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">
