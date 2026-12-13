@@ -91,3 +91,26 @@ After an approved database rollout:
 8. confirm in the Vercel dashboard that the cron is registered at the intended cadence.
 
 Do not use production member accounts, send real pushes, or alter the active club cycle for schema verification.
+
+## Cloudflare Worker queue (D1 `ops`)
+
+`apps/cf-api` carries the replacement for this pipeline, built so the five-minute tick never wakes the app
+database. `apps/cf-api/migrations/ops/0002_push_and_reminders.sql` adds five D1 tables: `push_subscriptions`,
+`native_push_installations`, `push_outbox` (one queue for Web Push and Expo rows), `meeting_reminders` and
+`push_state` (the compare-and-set value behind ranking-leader and vote-threshold events). The routes, the retry
+policy and the Cron Triggers are in `apps/cf-api/README.md`.
+
+What changes against the Vercel worker above:
+
+- Web Push is signed and encrypted on WebCrypto in the Worker, with the same VAPID keys, so existing browser
+  subscriptions stay valid once copied to D1.
+- A tick leases at most 10 deliveries for 2 minutes and sends every Expo row of the tick in one request, which keeps
+  it under the 50 subrequests of the Workers Free plan.
+- Push receipts are not polled. `DeviceNotRegistered` is acted on when Expo returns it in the ticket.
+- Recipient filtering (`push_enabled`, blocks, club membership) stays with the caller, which reads Postgres when an
+  event happens, not on the tick.
+
+Nothing writes to the D1 queue yet: the web and the app still use `/api/push/*` on Vercel, and
+`.github/workflows/push-worker.yml` and `.github/workflows/trending.yml` keep running. Retiring them is a step in
+`docs/deploy-runbook.md` (section 8), taken only after the callers move to `/v1/push/*` and the soak shows the
+Worker delivering.

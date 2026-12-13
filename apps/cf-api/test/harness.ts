@@ -1,27 +1,39 @@
-import { readFileSync } from "node:fs";
+import { createECDH } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createApp } from "../src/app";
+import { issueAccessToken } from "../src/auth/tokens";
 import type { Env } from "../src/env";
 
 type Statement = { sql: string; params: SQLInputValue[] };
 
-export function createD1(): { d1: D1Database; sqlite: DatabaseSync } {
+const MIGRATIONS = new URL("../migrations/ops/", import.meta.url);
+
+export function createD1(): { d1: D1Database; sqlite: DatabaseSync; roundTrips: { count: number } } {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  sqlite.exec(readFileSync(new URL("../migrations/ops/0001_init.sql", import.meta.url), "utf8"));
+  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
+    sqlite.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
+  }
+  const roundTrips = { count: 0 };
   const execute = ({ sql, params }: Statement) => ({ results: sqlite.prepare(sql).all(...params), success: true, meta: {} });
+  const single = (statement: Statement) => {
+    roundTrips.count += 1;
+    return execute(statement);
+  };
   const statement = (sql: string, params: SQLInputValue[] = []) => ({
     sql,
     params,
     bind: (...values: SQLInputValue[]) => statement(sql, values),
-    first: async () => execute({ sql, params }).results[0] ?? null,
-    all: async () => execute({ sql, params }),
-    run: async () => execute({ sql, params }),
+    first: async () => single({ sql, params }).results[0] ?? null,
+    all: async () => single({ sql, params }),
+    run: async () => single({ sql, params }),
   });
   const d1 = {
     prepare: (sql: string) => statement(sql),
     batch: async (statements: Statement[]) => {
+      roundTrips.count += 1;
       sqlite.exec("BEGIN");
       try {
         const results = statements.map(execute);
@@ -33,7 +45,7 @@ export function createD1(): { d1: D1Database; sqlite: DatabaseSync } {
       }
     },
   };
-  return { d1: d1 as unknown as D1Database, sqlite };
+  return { d1: d1 as unknown as D1Database, sqlite, roundTrips };
 }
 
 export const WEB_ORIGIN = "https://web.test";
@@ -68,8 +80,17 @@ export function idToken(user: GoogleUser, options: IdTokenOptions = {}) {
   return (options.expires === false ? token : token.setExpirationTime("5m")).sign(key);
 }
 
+const vapid = createECDH("prime256v1");
+vapid.generateKeys();
+export const VAPID_PUBLIC_KEY = vapid.getPublicKey().toString("base64url");
+export const PUSH_ENQUEUE_SECRET = "enqueue-secret-0123456789abcdef";
+export const PUSH_WORKER_SECRET = "worker-secret-0123456789abcdef";
+export const EXPO_PROJECT_ID = "expo-project";
+
+export type OutboundCall = { url: string; init: RequestInit };
+
 export function createHarness(startAt = "2026-12-13T12:00:00Z") {
-  const { d1, sqlite } = createD1();
+  const { d1, sqlite, roundTrips } = createD1();
   let clock = Date.parse(startAt);
   const limiterKeys: Record<"READ_LIMITER" | "ANON_LIMITER", string[]> = { READ_LIMITER: [], ANON_LIMITER: [] };
   const blocked = new Set<string>();
@@ -95,9 +116,25 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
     GOOGLE_CLIENT_SECRET: "google-secret",
     JWT_SIGNING_KEY: JSON.stringify(currentSigningKey),
     JWT_PREVIOUS_PUBLIC_KEY: JSON.stringify(previousPublicKey),
+    VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY: vapid.getPrivateKey().toString("base64url"),
+    VAPID_SUBJECT: "mailto:push@clubedojogo.test",
+    EXPO_PROJECT_ID,
+    PUSH_ENQUEUE_SECRET,
+    PUSH_WORKER_SECRET,
   } as unknown as Env;
+  const outbound = {
+    calls: [] as OutboundCall[],
+    respond: ((): Response | Promise<Response> => new Response(null, { status: 201 })) as (call: OutboundCall) => Response | Promise<Response>,
+  };
+  const fetch = async (url: string, init: RequestInit) => {
+    const call = { url, init };
+    outbound.calls.push(call);
+    return outbound.respond(call);
+  };
   const app = createApp({
     now: () => clock,
+    fetch,
     google: {
       keys: createLocalJWKSet({ keys: [googleJwk] }),
       fetch: async (_input, init) => {
@@ -137,9 +174,18 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
     return { response, cookie, refreshToken: /__Host-refresh_token=([^;]+)/.exec(cookie)?.[1] ?? "" };
   }
 
+  const bearer = async (userId: string) => ({
+      authorization: `Bearer ${await issueAccessToken(env, { userId, email: `${userId}@example.com`, sessionId: `session-${userId}` }, Math.floor(clock / 1000))}`,
+    });
+
   return {
     env,
     sqlite,
+    roundTrips,
+    outbound,
+    fetch,
+    bearer,
+    now: () => clock,
     google,
     limiterKeys,
     blocked,

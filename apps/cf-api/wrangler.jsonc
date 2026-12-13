@@ -19,7 +19,7 @@
     "bindings": [{ "name": "RATE_LIMIT_DO", "class_name": "RateLimitDO" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDO"] }],
-  "triggers": { "crons": ["17 * * * *"] },
+  "triggers": { "crons": ["*/5 * * * *", "17 * * * *", "0 6 * * *"] },
   "vars": {
     "JWT_ISSUER": "https://clubedojogo-api.prismasoft.net",
     "JWT_AUDIENCE": "authenticated",

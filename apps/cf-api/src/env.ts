@@ -14,6 +14,15 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   JWT_SIGNING_KEY: string;
   JWT_PREVIOUS_PUBLIC_KEY?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  EXPO_PROJECT_ID?: string;
+  EXPO_ACCESS_TOKEN?: string;
+  PUSH_ENQUEUE_SECRET?: string;
+  PUSH_WORKER_SECRET?: string;
+  TRENDING_CRON_URL?: string;
+  TRENDING_CRON_SECRET?: string;
 }
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };
