@@ -3,7 +3,7 @@ import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
@@ -171,21 +171,36 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   );
 }
 
-export function MediaScreen({ leading, trailing, onRefresh, frame, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; frame?: ReactNode; children: ReactNode }) {
+export interface MediaPage {
+  scrolled: SharedValue<number>;
+  scroller: AnimatedRef<Animated.ScrollView>;
+}
+
+const MediaPageContext = createContext<MediaPage | null>(null);
+
+export function useMediaPage(): MediaPage {
+  const page = use(MediaPageContext);
+  if (!page) throw new Error('useMediaPage needs a MediaScreen overlay');
+  return page;
+}
+
+export function MediaScreen({ leading, trailing, onRefresh, frame, overlay, children }: { leading: ReactNode; trailing?: ReactNode; onRefresh?: () => Promise<unknown>; frame?: ReactNode; overlay?: ReactNode; children: ReactNode }) {
   const { top } = useSafeAreaInsets();
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh, top);
   const scrolled = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((event) => scrolled.set(event.contentOffset.y));
+  const scroller = useAnimatedRef<Animated.ScrollView>();
   const barFill = useAnimatedStyle(() => ({ opacity: interpolate(scrolled.get(), MEDIA_BAR_FADE, [0, 1], Extrapolation.CLAMP) }));
   const barHeight = top + 2.25 * REM + 24;
   return (
     <View className="flex-1">
-      <Animated.ScrollView onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
+      <Animated.ScrollView ref={scroller} onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
         {frame}
         <BodyGate>{children}</BodyGate>
       </Animated.ScrollView>
       <Animated.View pointerEvents="none" className="border-b-hairline border-separator bg-bg" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight }, barFill]} />
+      {overlay ? <MediaPageContext value={{ scrolled, scroller }}>{overlay}</MediaPageContext> : null}
       <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
         {leading}
         {trailing}

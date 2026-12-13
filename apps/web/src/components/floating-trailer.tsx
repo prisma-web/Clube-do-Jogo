@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
+import { trailerLabels } from '@clube-do-jogo/domain';
 import { revealElement } from '@/lib/scroll-restoration';
 
 type YouTubeState = 0 | 1 | 2 | 3 | 5;
@@ -109,7 +110,7 @@ export function FloatingTrailer({ src, title, onUnavailable }: { src: string; ti
       <div className={`overflow-hidden bg-[rgb(0_0_0)] ${floating ? 'fixed left-1/2 top-[calc(3.5rem+env(safe-area-inset-top)+0.75rem)] z-[70] aspect-video w-[min(92vw,380px)] -translate-x-1/2 rounded-card shadow-[var(--glass-shadow-lg)] min-[900px]:left-auto min-[900px]:right-6 min-[900px]:top-6 min-[900px]:translate-x-0' : 'absolute inset-0'}`}>
         {!ready && <span role="status" className="absolute inset-0 grid place-items-center text-subhead text-[rgb(255_255_255/0.7)]">Abrindo o trailer…</span>}
         <iframe ref={frameRef} id={frameId} src={src} title={title} onLoad={handleFrameLoad} className={`size-full transition-opacity duration-300 ${loaded && ready ? 'opacity-100' : 'opacity-0'}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-        {floating && <div className="absolute right-2 top-2 flex gap-2"><button type="button" onClick={restoreTrailer} aria-label="Voltar ao trailer" title="Voltar ao trailer" className="hit glass grid size-8 place-items-center rounded-full text-label"><Maximize2 className="size-4" /></button><button type="button" onClick={closeTrailer} aria-label="Fechar trailer" title="Fechar trailer" className="hit glass grid size-8 place-items-center rounded-full text-label"><X className="size-4" /></button></div>}
+        {floating && <div className="absolute right-2 top-2 flex gap-2"><button type="button" onClick={restoreTrailer} aria-label={trailerLabels.restore} title={trailerLabels.restore} className="hit glass grid size-8 place-items-center rounded-full text-label"><Maximize2 className="size-4" /></button><button type="button" onClick={closeTrailer} aria-label={trailerLabels.close} title={trailerLabels.close} className="hit glass grid size-8 place-items-center rounded-full text-label"><X className="size-4" /></button></div>}
       </div>
     </div>
   );

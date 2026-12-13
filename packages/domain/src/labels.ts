@@ -1066,6 +1066,7 @@ export const sortLabels = {
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',
+  restore: 'Voltar ao trailer',
   unavailable: 'Não foi possível abrir o trailer',
   openYoutube: 'Abrir no YouTube',
   title: (gameTitle: string) => `Trailer de ${gameTitle}`,
