@@ -6,11 +6,6 @@ export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './datab
 
 export type DataSupabaseClient = SupabaseClient<Database>;
 
-export const REALTIME_OPTIONS = {
-  timeout: 20_000,
-  reconnectAfterMs: (tries: number) => Math.min(60_000, 2_000 * 2 ** Math.max(0, tries - 1)) + Math.round(Math.random() * 3_000),
-};
-
 let topics = 0;
 
 export function uniqueTopic(name: string): string {

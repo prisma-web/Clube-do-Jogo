@@ -1,5 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
-import { REALTIME_OPTIONS, type Database, type DataSupabaseClient } from './supabase';
+import type { Database, DataSupabaseClient } from './supabase';
+
+export const REALTIME_OPTIONS = {
+  timeout: 20_000,
+  reconnectAfterMs: (tries: number) => Math.min(60_000, 2_000 * 2 ** Math.max(0, tries - 1)) + Math.round(Math.random() * 3_000),
+};
 
 export const clubScopedTables: ReadonlySet<string> = new Set([
   'votes',
