@@ -3,7 +3,7 @@
 import { useGotyEdition } from "@clube-do-jogo/client";
 import { GOTY_2026_DEFAULT_EVENT, GOTY_PATH, gotyCopy } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { GotyClubCard } from "@/components/goty/goty-club-card";
 import { buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,7 +23,7 @@ function GotyCardSkeleton() {
 }
 
 export function GotyCard() {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const edition = useGotyEdition();
   if (user)
     return (

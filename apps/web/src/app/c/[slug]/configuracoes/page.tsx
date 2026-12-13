@@ -14,7 +14,7 @@ import {
 import { readClubSettings, saveClubSettings } from "@clube-do-jogo/data";
 import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { ArchiveClub } from "@/components/club-operations";
 import { ClubPictureSettings } from "@/components/club/club-picture-settings";
@@ -32,7 +32,7 @@ const DEFAULTS = CLUB_SETTINGS_DEFAULTS;
 
 export default function ClubSettings() {
   const { club } = useClub();
-  const { isDemo, showError } = useApp();
+  const { isDemo, showError } = useAppPick("isDemo", "showError");
   const toast = useToast();
   const [form, setForm] = useState<Settings>(DEFAULTS);
   const [saved, setSaved] = useState<Settings | null>(isDemo ? DEFAULTS : null);

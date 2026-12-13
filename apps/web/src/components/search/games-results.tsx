@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { useCatalogGames, useHasRatedGames, useSearchAll, type CatalogFilters } from "@clube-do-jogo/client";
 import { isSearchableQuery } from "@clube-do-jogo/data";
 import { exploreSource } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { CatalogPending } from "@/components/catalog-pending";
 import { GameCollectionSkeleton } from "@/components/game/game-card";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ function NoGames({ search, filtered, onKind }: { search: string; filtered: boole
 }
 
 export function GamesResults({ search, onKind }: { search: string; onKind: (kind: SearchKind) => void }) {
-  const { isDemo, user } = useApp();
+  const { isDemo, user } = useAppPick("isDemo", "user");
   const params = useUrlParams();
   const hasRatedGames = useHasRatedGames();
   const chosen = exploreSource(params.get("ordem") ?? "");

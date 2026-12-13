@@ -2,14 +2,14 @@
 
 import { useExploreHome } from "@clube-do-jogo/client";
 import { everyoneSections } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { QueryState } from "@/components/ui/query-state";
 import { FeedSections } from "./feed-sections";
 import { GotyCard } from "./goty-card";
 import { SectionsSkeleton } from "./sections";
 
 export function EveryoneFeed() {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const home = useExploreHome();
   return (
     <div className="space-y-5">

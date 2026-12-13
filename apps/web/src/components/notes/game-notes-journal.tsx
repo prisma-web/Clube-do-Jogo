@@ -14,7 +14,7 @@ import {
   type NoteSeparator,
   type TimelineSegment,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { ComposerDock } from "@/components/conversation/composer";
 import { personal } from "@/components/diary/scope";
@@ -148,7 +148,7 @@ function Timeline({
 }
 
 export const GameNotesJournal = personal(function GameNotesJournal({ gameId }: { gameId: string }) {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   return <Journal key={`${user?.id}:${isDemo}:${gameId}`} gameId={gameId} />;
 });
 

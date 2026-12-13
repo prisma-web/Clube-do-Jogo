@@ -6,7 +6,7 @@ import { apiRoutes, type ApiRequestBody } from '@clube-do-jogo/data';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellRing } from 'lucide-react';
-import { useApp } from './app-provider';
+import { useAppPick } from './app-provider';
 import { Button } from './ui/button';
 
 type PushState = 'checking' | 'inactive' | 'enabled' | 'blocked' | 'unavailable' | 'error';
@@ -22,7 +22,7 @@ function base64UrlToUint8Array(value: string) {
 }
 
 export function PushNotificationButton({ className = '' }: { className?: string }) {
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const [state, setState] = useState<PushState>('checking');
   const supported = useSyncExternalStore(noopSubscribe, getSupportSnapshot, getSupportServerSnapshot);
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

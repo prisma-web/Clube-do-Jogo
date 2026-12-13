@@ -5,7 +5,7 @@ import { Check, UserRound } from "lucide-react";
 import { useGameMugshots } from "@clube-do-jogo/client";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import type { AvatarCrop, GameMugshot as Mugshot } from "@/lib/types";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, sameAvatarUrl } from "@clube-do-jogo/domain";
 import { avatarUrlFor, ImageGalleryDialog } from "./game-gallery";
 import { AvatarCropEditor } from "./avatar-crop-editor";
@@ -20,7 +20,7 @@ export function GameMugshots({
   gameId: string;
   title: string;
 }) {
-  const { isDemo, user, profile, updateProfile, notify } = useApp();
+  const { isDemo, user, profile, updateProfile, notify } = useAppPick("isDemo", "user", "profile", "updateProfile", "notify");
   const canChoose = Boolean(user);
   const [updatingUrl, setUpdatingUrl] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<Mugshot | null>(null);

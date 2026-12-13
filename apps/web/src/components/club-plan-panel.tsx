@@ -4,14 +4,14 @@ import { Counts } from "./ui/counts";
 import { Notice } from "./ui/form";
 import { Skeleton } from "./ui/skeleton";
 import { useClubPlan } from "@clube-do-jogo/client";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { clubPlanEndLabel, clubPlanUsage } from "@clube-do-jogo/domain/club-admin";
 import { formatNumericDay } from "@clube-do-jogo/domain/when";
 
 export function ClubPlanPanel() {
   const { club } = useClub();
   const id = club?.id;
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const query = useClubPlan(id ?? null);
   const state = query.data;
   if (!state) return query.error || isDemo ? null : <Skeleton className="h-[5.75rem] w-full rounded-card" />;

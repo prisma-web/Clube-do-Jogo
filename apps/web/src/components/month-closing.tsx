@@ -18,7 +18,7 @@ import {
   type MonthStoryMilestone,
   type MonthStoryMilestoneKind,
 } from '@clube-do-jogo/domain';
-import { useApp } from '@/components/app-provider';
+import { useAppPick } from '@/components/app-provider';
 import { useClub } from '@/components/club-provider';
 import { Avatar } from '@/components/ui/avatar';
 import { Bubble } from '@/components/ui/bubble';
@@ -30,7 +30,7 @@ import { cn } from '@/lib/utils';
 import { useMonthClosing as useSharedMonthClosing } from '@clube-do-jogo/client';
 
 export function useMonthClosing(month: string | null) {
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const { clubId } = useClub();
   return useSharedMonthClosing(month ?? '', Boolean(month && (isDemo || clubId)));
 }
@@ -205,7 +205,7 @@ export function MonthStoryTimeline({ closing }: { closing: MonthClosing }) {
 }
 
 export function ClubShelfEntry({ className }: { className?: string }) {
-  const { cycles } = useApp();
+  const { cycles } = useAppPick("cycles");
   const href = useShelfHref();
   const closed = useMemo(() => buildClubShelf(cycles).filter(box => box.closed && box.game), [cycles]);
   if (!closed.length) return null;

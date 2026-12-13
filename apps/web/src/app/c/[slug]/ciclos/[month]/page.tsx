@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useNav } from "@/hooks/use-nav-target";
 import { CalendarX2 } from "lucide-react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { ClubCard } from "@/components/club/club-cards";
 import { CycleHero } from "@/components/club/cycle-hero";
@@ -21,7 +21,7 @@ import { useClubMembers } from "@clube-do-jogo/client";
 export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
   const { club } = useClub();
-  const { cycles, isDemo } = useApp();
+  const { cycles, isDemo } = useAppPick("cycles", "isDemo");
   const nav = useNav();
   const base = clubHomeHref(club!.slug);
   const shelf = clubTabHref(club!.slug, "estante");

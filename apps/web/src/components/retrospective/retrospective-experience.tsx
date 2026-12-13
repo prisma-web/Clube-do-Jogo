@@ -17,7 +17,7 @@ import {
   retrospectiveCopy,
   retrospectiveSubtitle,
 } from '@clube-do-jogo/domain';
-import { useApp } from '@/components/app-provider';
+import { useAppPick } from '@/components/app-provider';
 import { Button, IconButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page';
@@ -88,7 +88,7 @@ function ViewTabs({ view, onChange }: { view: RetrospectiveView; onChange: (view
 }
 
 export function RetrospectiveExperience({ initialYear }: { initialYear: number }) {
-  const { user, authLoading, notify } = useApp();
+  const { user, authLoading, notify } = useAppPick("user", "authLoading", "notify");
   const [scale] = useRatingScale();
   const nav = useNav();
   const [params, setParams] = useUrlQuery();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ClubContext, useClub } from "@/components/club-context";
 import { createClient } from "@/lib/supabase/client";
 
@@ -24,7 +24,7 @@ export function personal<P extends object>(Component: React.ComponentType<P>) {
 }
 
 export function useDiary() {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   const supabase = useMemo(() => createClient(), []);
   const userId = user?.id ?? null;
   return useMemo(() => ({ supabase, userId, isDemo }), [isDemo, supabase, userId]);

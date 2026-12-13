@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CLUB_PICTURE_IMAGE, clubPictureLabels, mediaImageDataUrlLength, mediaImageLabels, sameAvatarCrop, type AvatarCrop } from "@clube-do-jogo/domain";
 import { Check, Crop, ImagePlus, Images, Trash2 } from "lucide-react";
 import { useClub, type Club } from "@/components/club-provider";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ImageCropEditor } from "@/components/image-crop-editor";
 import { encodeImage } from "@/components/notes/note-image";
 import { DEFAULT_AVATAR_CROP } from "@/components/ui/avatar";
@@ -36,7 +36,7 @@ function ClubNameOverlay({ name }: { name: string }) {
 
 export function ClubPictureSettings({ club }: { club: Club }) {
   const { refresh } = useClub();
-  const { isDemo, showError } = useApp();
+  const { isDemo, showError } = useAppPick("isDemo", "showError");
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const saved = useClubPicture(club);

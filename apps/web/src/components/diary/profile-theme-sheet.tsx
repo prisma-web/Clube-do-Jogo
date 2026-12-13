@@ -3,7 +3,7 @@
 import { useClientSession, useOwnShowcaseActions, usePublicProfile } from "@clube-do-jogo/client";
 import { Check } from "lucide-react";
 import { profileLabels } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { ThemeColors } from "@/components/theme-selector";
 import { Sheet } from "@/components/ui/sheet";
 import { getSelectableThemes, type ThemeId } from "@/lib/themes";
@@ -15,7 +15,7 @@ export function useOwnProfileTheme(enabled: boolean) {
 }
 
 export function ProfileThemeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { unlockedThemeIds } = useApp();
+  const { unlockedThemeIds } = useAppPick("unlockedThemeIds");
   const { setTheme } = useOwnShowcaseActions();
   const card = useOwnProfileTheme(open);
   const current = card.data?.profile_theme ?? null;
