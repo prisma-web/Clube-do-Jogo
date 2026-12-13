@@ -771,6 +771,7 @@ export type Database = {
       }
       club_meetings: {
         Row: {
+          awaiting_next_cycle: boolean
           cancel_reason: string | null
           cancelled_at: string | null
           changed_at: string | null
@@ -792,6 +793,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          awaiting_next_cycle?: boolean
           cancel_reason?: string | null
           cancelled_at?: string | null
           changed_at?: string | null
@@ -813,6 +815,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          awaiting_next_cycle?: boolean
           cancel_reason?: string | null
           cancelled_at?: string | null
           changed_at?: string | null
@@ -3575,6 +3578,7 @@ export type Database = {
       }
       create_club_meeting: {
         Args: {
+          meeting_game?: string
           meeting_mode?: string
           meeting_notes?: string
           meeting_starts_at?: string
@@ -3750,6 +3754,7 @@ export type Database = {
       meeting_for_update: {
         Args: { target_meeting: string }
         Returns: {
+          awaiting_next_cycle: boolean
           cancel_reason: string | null
           cancelled_at: string | null
           changed_at: string | null
