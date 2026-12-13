@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { after, before } from 'node:test';
-import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
+import { after, before, test } from 'node:test';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import { connect, DB_URL, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
 
 const w = world(9701);
 const db = connect();
-const { as, asRoot, attempt, rows, step } = helpers(db, w);
+const { as, asRoot, asService, attempt, rows, step } = helpers(db, w);
+const run = promisify(execFile);
 const MONTH = '2026-12';
 const GAMES = [...w.GAMES, w.id(205), w.id(206)];
 const MEMBERS: UserKey[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -117,21 +121,73 @@ step('claim_vote_threshold_notifications picks the same members and sequences as
   assert.deepEqual(now.slice(0, 6), ['invalid vote month', [], ['B#1', 'D#1'], [], ['B#2'], []]);
 });
 
-step('vote events count across shards, and the summed read keeps one row per day and event', async () => {
+step('vote events count in eight shards and leave the per-day table and its key alone', async () => {
   await asRoot();
-  const total = async () => Number((await rows("SELECT coalesce(sum(count), 0) AS n FROM product_daily_metrics WHERE event = 'vote_cast'"))[0].n);
-  const start = await total();
+  const today = "(now() AT TIME ZONE 'UTC')::date";
+  const legacyCount = `INSERT INTO product_daily_metrics(day, event, count) VALUES (${today}, 'vote_cast', 1)
+    ON CONFLICT (day, event) DO UPDATE SET count = product_daily_metrics.count + 1`;
+  const sharded = async () => Number((await rows(`SELECT coalesce(sum(count), 0) AS n FROM product_daily_metric_shards WHERE event = 'vote_cast' AND day = ${today}`))[0].n);
+  const daily = async () => Number((await rows(`SELECT coalesce(sum(count), 0) AS n FROM product_daily_metrics WHERE event = 'vote_cast' AND day = ${today}`))[0].n);
+  assert.deepEqual(await rows("SELECT pg_get_constraintdef(oid) AS key FROM pg_constraint WHERE conrelid = 'public.product_daily_metrics'::regclass AND contype = 'p'"),
+    [{ key: 'PRIMARY KEY (day, event)' }]);
+  await db.query(legacyCount);
+  const [start, dailyStart] = [await sharded(), await daily()];
   for (const [n, user] of (['A', 'B', 'C', 'D'] as const).entries()) {
     await as(user);
     for (const game of GAMES.slice(n, n + 2)) await db.query('INSERT INTO votes(club_id, user_id, game_id, vote_month, choice) VALUES ($1, $2, $3, $4, $5)', [w.CLUB, w.U[user], game, MONTH, 'would_play']);
   }
   await asRoot();
-  assert.equal(await total(), start + 8);
-  const shards = await rows("SELECT DISTINCT shard FROM product_daily_metrics WHERE event = 'vote_cast' AND day = (now() AT TIME ZONE 'UTC')::date");
+  await db.query(legacyCount);
+  assert.deepEqual([await sharded(), await daily()], [start + 8, dailyStart + 1], 'votes count in the shards, the legacy upsert still lands');
+  const shards = await rows(`SELECT DISTINCT shard FROM product_daily_metric_shards WHERE event = 'vote_cast' AND day = ${today}`);
   assert.ok(shards.length > 1 && shards.every(r => r.shard >= 0 && r.shard < 8), 'concurrent votes land on different rows');
-  const read = await rows("SELECT day, event, sum(count)::bigint AS count FROM product_daily_metrics WHERE day >= current_date - 30 GROUP BY day, event ORDER BY day, event");
-  assert.equal(read.filter(r => r.event === 'vote_cast').length, 1);
-  assert.equal(Number(read.find(r => r.event === 'vote_cast')!.count), start + 8);
+  for (const role of ['anon', 'authenticated'] as const) {
+    await db.query(`SET LOCAL ROLE ${role}`);
+    assert.match((await attempt('SELECT 1 FROM product_daily_metric_shards')).error?.message ?? '', /permission denied/, role);
+    await asRoot();
+  }
+  await asService();
+  assert.equal((await rows('SELECT 1 FROM product_daily_metric_shards')).length, shards.length);
+});
+
+step('my_pending_votes returns an empty list with no signed-in member, service role included', async () => {
+  await vote('A', w.CLUB, GAMES.slice(0, 1));
+  await asService();
+  assert.deepEqual((await rows('SELECT public.my_pending_votes() AS value'))[0].value, []);
+  await as(null);
+  await db.query('SET LOCAL ROLE authenticated');
+  assert.deepEqual((await rows('SELECT public.my_pending_votes() AS value'))[0].value, []);
+});
+
+async function runMetricsWorker(url: string) {
+  const { stdout } = await run(process.execPath, ['--experimental-strip-types', 'apps/operations-worker/src/metrics.ts'],
+    { env: { ...process.env, APP_DATABASE_URL: url } });
+  const report = stdout.trim().split('\n').map(line => JSON.parse(line)).find(line => line.event === 'product_aggregate_metrics');
+  return (report.metrics as Array<{ event: string; count: string }>).map(m => `${m.event}:${m.count}`);
+}
+
+test('the metrics worker sums the per-day and sharded counts, and reads the per-day table alone before the shards exist', async () => {
+  const admin = connect();
+  await admin.connect();
+  const name = `metrics_worker_${process.pid}`;
+  const url = new URL(DB_URL);
+  url.pathname = `/${name}`;
+  await admin.query(`CREATE DATABASE ${name}`);
+  const scratch = new pg.Client({ connectionString: url.toString() });
+  try {
+    await scratch.connect();
+    await scratch.query(`CREATE TABLE billing_manual_reviews(status text);
+      CREATE TABLE product_daily_metrics(day date, event text, count bigint, PRIMARY KEY (day, event));
+      INSERT INTO product_daily_metrics VALUES (current_date - 1, 'vote_cast', 4), (current_date, 'vote_cast', 2), (current_date, 'club_created', 1);`);
+    assert.deepEqual(await runMetricsWorker(url.toString()), ['vote_cast:4', 'club_created:1', 'vote_cast:2']);
+    await scratch.query(`CREATE TABLE product_daily_metric_shards(day date, event text, shard smallint, count bigint, PRIMARY KEY (day, event, shard));
+      INSERT INTO product_daily_metric_shards VALUES (current_date, 'vote_cast', 0, 3), (current_date, 'vote_cast', 5, 1), (current_date, 'account_created', 2, 7);`);
+    assert.deepEqual(await runMetricsWorker(url.toString()), ['vote_cast:4', 'account_created:7', 'club_created:1', 'vote_cast:6']);
+  } finally {
+    await scratch.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+    await admin.end();
+  }
 });
 
 step('no public policy calls auth.uid() or auth.role() per row, and the meeting side tables leave realtime', async () => {

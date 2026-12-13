@@ -18,8 +18,14 @@ try {
   );
   if (process.argv.includes("--check") && reviews.rows[0].pending > 0)
     process.exitCode = 2;
+  const sharded = await db.query(
+    "SELECT to_regclass('public.product_daily_metric_shards') IS NOT NULL AS ready",
+  );
+  const shards = sharded.rows[0].ready
+    ? " UNION ALL SELECT day,event,count FROM product_daily_metric_shards"
+    : "";
   const { rows } = await db.query(
-    "SELECT day,event,sum(count)::bigint AS count FROM product_daily_metrics WHERE day>=current_date-30 GROUP BY day,event ORDER BY day,event",
+    `SELECT day,event,sum(count)::bigint AS count FROM (SELECT day,event,count FROM product_daily_metrics${shards}) metric WHERE day>=current_date-30 GROUP BY day,event ORDER BY day,event`,
   );
   console.log(
     JSON.stringify({

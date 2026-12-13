@@ -1,8 +1,12 @@
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.my_pending_votes() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
- WITH club AS (
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = public AS $$
+BEGIN
+ IF auth.uid() IS NULL THEN
+  RETURN '[]'::jsonb;
+ END IF;
+ RETURN (WITH club AS (
   SELECT c.id, c.name, c.slug,
    to_char(to_date(cc.month || '-01', 'YYYY-MM-DD') + interval '1 month', 'YYYY-MM') AS vote_month
   FROM clubs c
@@ -36,7 +40,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
    'vote_month', vc.vote_month, 'pending', t.pending, 'total', t.total) ORDER BY vc.name, vc.id), '[]'::jsonb)
  FROM voting vc
  JOIN tally t ON t.club_id = vc.id
- WHERE t.pending > 0;
+ WHERE t.pending > 0);
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.claim_vote_threshold_notifications(
@@ -85,10 +90,16 @@ BEGIN
 END;
 $$;
 
-ALTER TABLE public.product_daily_metrics
-  ADD COLUMN IF NOT EXISTS shard smallint NOT NULL DEFAULT 0,
-  DROP CONSTRAINT product_daily_metrics_pkey,
-  ADD CONSTRAINT product_daily_metrics_pkey PRIMARY KEY (day, event, shard);
+CREATE TABLE IF NOT EXISTS public.product_daily_metric_shards(
+ day date NOT NULL,
+ event text NOT NULL CHECK(event IN ('account_created','club_created','member_joined','vote_cast','purchase_paid')),
+ shard smallint NOT NULL CHECK(shard BETWEEN 0 AND 7),
+ count bigint NOT NULL DEFAULT 0 CHECK(count>=0),
+ PRIMARY KEY(day,event,shard)
+);
+ALTER TABLE public.product_daily_metric_shards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.product_daily_metric_shards FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.product_daily_metric_shards TO service_role;
 
 CREATE OR REPLACE FUNCTION public.count_product_event() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE metric text=TG_ARGV[0];
@@ -100,8 +111,8 @@ BEGIN
  IF TG_TABLE_NAME='checkout_orders' THEN
   IF NEW.status<>'paid' OR OLD.status='paid' THEN RETURN NEW; END IF;
  END IF;
- INSERT INTO product_daily_metrics(day,event,shard,count) VALUES((now() AT TIME ZONE 'UTC')::date,metric,floor(random()*8)::smallint,1)
- ON CONFLICT(day,event,shard) DO UPDATE SET count=product_daily_metrics.count+1;
+ INSERT INTO product_daily_metric_shards(day,event,shard,count) VALUES((now() AT TIME ZONE 'UTC')::date,metric,floor(random()*8)::smallint,1)
+ ON CONFLICT(day,event,shard) DO UPDATE SET count=product_daily_metric_shards.count+1;
  RETURN NEW;
 END $$;
 

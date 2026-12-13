@@ -2691,7 +2691,7 @@ export type Database = {
         }
         Relationships: []
       }
-      product_daily_metrics: {
+      product_daily_metric_shards: {
         Row: {
           count: number
           day: string
@@ -2702,13 +2702,31 @@ export type Database = {
           count?: number
           day: string
           event: string
-          shard?: number
+          shard: number
         }
         Update: {
           count?: number
           day?: string
           event?: string
           shard?: number
+        }
+        Relationships: []
+      }
+      product_daily_metrics: {
+        Row: {
+          count: number
+          day: string
+          event: string
+        }
+        Insert: {
+          count?: number
+          day: string
+          event: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          event?: string
         }
         Relationships: []
       }
