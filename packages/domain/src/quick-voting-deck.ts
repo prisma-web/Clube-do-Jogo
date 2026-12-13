@@ -14,6 +14,7 @@ export const QUICK_DECK_ARC_RADIUS = 720;
 export const QUICK_DECK_HOLD_X = -120;
 export const QUICK_DECK_TILT = { x: 19, y: 15 } as const;
 export const QUICK_DECK_FLIGHT_OVERSHOOT = 420;
+export const QUICK_DECK_THROW = { minSpeed: 600, minDuration: 140, maxDuration: 420 } as const;
 
 export type QuickDeckDirection = 'left' | 'right' | 'down';
 
@@ -32,9 +33,40 @@ export function quickDeckFlightTarget(
   from: { x: number; y: number },
   viewport: { width: number; height: number },
 ): { x: number; y: number } {
+  'worklet';
   if (direction === 'down') return { x: from.x * 1.4, y: viewport.height };
   const x = (direction === 'right' ? 1 : -1) * (viewport.width / 2 + QUICK_DECK_FLIGHT_OVERSHOOT);
   return { x, y: from.y + (x * x) / (2 * QUICK_DECK_ARC_RADIUS) / 3 };
+}
+
+export type QuickDeckEase = readonly [number, number, number, number];
+
+export interface QuickDeckThrow {
+  x: number;
+  y: number;
+  duration: number;
+  easeX: QuickDeckEase;
+  easeY: QuickDeckEase;
+}
+
+function throwEase(velocity: number, distance: number, duration: number): QuickDeckEase {
+  'worklet';
+  const slope = distance === 0 ? 1 : Math.max(0, Math.min(2, (velocity * duration) / (1000 * distance)));
+  return [1 / 3, slope / 3, 2 / 3, (slope + 1) / 3];
+}
+
+export function quickDeckThrow(
+  direction: Exclude<QuickDeckDirection, 'left'>,
+  from: { x: number; y: number },
+  velocity: { x: number; y: number },
+  viewport: { width: number; height: number },
+): QuickDeckThrow {
+  'worklet';
+  const target = quickDeckFlightTarget(direction, from, viewport);
+  const along = direction === 'down' ? { x: velocity.x, y: Math.max(velocity.y, QUICK_DECK_THROW.minSpeed) } : { x: Math.max(velocity.x, QUICK_DECK_THROW.minSpeed), y: velocity.y };
+  const main = direction === 'down' ? { distance: target.y - from.y, speed: along.y } : { distance: target.x - from.x, speed: along.x };
+  const duration = Math.max(QUICK_DECK_THROW.minDuration, Math.min(QUICK_DECK_THROW.maxDuration, (1000 * Math.abs(main.distance)) / main.speed));
+  return { x: target.x, y: target.y, duration, easeX: throwEase(along.x, target.x - from.x, duration), easeY: throwEase(along.y, target.y - from.y, duration) };
 }
 
 export function quickDeckWouldPlayLimit(voteLimit: number | null, learnedLimit: number | null): number | null {
