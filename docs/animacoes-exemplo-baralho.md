@@ -256,3 +256,40 @@ Espera depois do toque, medida do toque no botão "Votar rápido" ao primeiro qu
   primeiro quadro desenhado.
 - Dados: `outputs/app-polimento-2026-12-10/animacoes/rodada3/captura`, `captura2` e `captura3` (fora do repositório).
 
+## v4: só o Skia desenha as cartas
+
+A rodada v4 trocou a captura de views por faces pintadas direto no Skia; as seções acima ficam como histórico.
+
+### App
+
+- **Só o Skia desenha cartas.** Nenhuma view RN fica acima do canvas com arte de carta. Sobre o canvas há apenas as
+  views transparentes da carta do topo e das que voam (alvo do gesto e carimbos JOGARIA/NÃO/TANTO FAZ).
+- **Faces pintadas no Skia, sem captura de view** (`deck/card-paint.ts`): base (sombra, aro, capa ou fundo do gênero,
+  véu) e camada de cima (janela da capa com reflexo, título em `Paragraph` com Geist 800/900, gema do ano, etiquetas de
+  gênero, consoles, horas, aro de vidro) vão para superfícies raster (`Skia.Surface.Make`) **no thread JS**, a até
+  2,5× de densidade. O fundo desfocado das capas largas é desenhado a 1/8 e ampliado. Nada roda no thread principal.
+- **Fila** (`deck/card-store.ts`): prioridade pela profundidade (topo primeiro, alternando baralho e aba Votação);
+  pausa com o dedo na carta, com carta em voo e com a folha de motivo aberta; capa que falha tenta 3 vezes, depois a
+  face sai sem capa e a capa continua sendo tentada; erro de pintura tenta de novo com espera 1 s, 3 s, 9 s… até 30 s, nunca desiste. Cache de 8
+  faces que nunca descarta uma carta pedida (pilha, voo, abertura, próximas 6); as descartadas recebem `dispose()`
+  3 s depois. A capa vive só enquanto a face é pintada.
+- **Canvas** (`deck/DeckCanvas.tsx`): 8 slots fixos de shared values; a cena (ordem, sprite por slot, topo, pilha da
+  abertura, verso) é um shared value escrito pelo JS só quando a pilha muda ou uma face fica pronta. O worklet é criado
+  uma vez (dependências primitivas) e reaproveita um `PictureRecorder`; o canvas começa 48 pt acima do palco. Carta sem
+  face é desenhada como verso dentro do canvas. Foil (camadas de blend) só na carta do topo.
+- **Aquecimento**: um canvas 1×1 desenha cada face pronta uma vez, para o upload de textura acontecer fora do voo.
+- **Voto que falha**: a carta volta voando do ponto de saída para o topo (mola de 360 ms) e o aviso diz qual jogo não
+  foi salvo (`quickVoteFailedMessage`).
+- **Aba Votação sob o modal**: com o baralho aberto, o ledger mostrado fica congelado e a lista não reconcilia (`Hold`);
+  retoma ao fechar. Foco por `useFocusEffect` num ref, sem `useIsFocused`.
+
+### Orçamento (120 Hz, 8,3 ms)
+
+| Onde | Por quadro durante o arrasto | Por voto |
+| --- | --- | --- |
+| Thread de UI | 1 `SkPicture` gravada; por carta visível: 1 matriz 3D, 2 imagens, véu; foil (até 5 camadas) só no topo | nada além das molas |
+| Thread JS | nada | ~3-4 renders do deck (estado da máquina, ledger, fim do voo), 1-2 escritas da cena; nenhuma reconstrução do worklet |
+
+### Plano B registrado
+
+Se o foil do topo não couber no A54: carta parada sem foil durante o arrasto (só no repouso).
