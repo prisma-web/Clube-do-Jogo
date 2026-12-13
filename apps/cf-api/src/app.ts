@@ -3,12 +3,16 @@ import { cors } from "hono/cors";
 import { authRoutes, type AuthDeps } from "./auth/routes";
 import { signingKeys } from "./auth/tokens";
 import type { AppEnv } from "./env";
+import { clientIp, edgeLimit } from "./middleware/rate-limit";
 import { pushRoutes, type PushDeps } from "./routes/push";
+import { realtimeRoutes, realtimeSocket, type RealtimeDeps } from "./routes/realtime";
+import { realtimeWriteRoutes } from "./routes/realtime-writes";
 
-export type AppDeps = AuthDeps & PushDeps;
+export type AppDeps = AuthDeps & PushDeps & RealtimeDeps;
 
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
+  app.get("/v1/realtime/ws/:scope/:target", edgeLimit("ANON_LIMITER", clientIp), realtimeSocket(deps));
   app.use(
     "/v1/*",
     cors({
@@ -26,6 +30,8 @@ export function createApp(deps: AppDeps) {
   });
   app.route("/v1/auth", authRoutes(deps));
   app.route("/v1/push", pushRoutes(deps));
+  app.route("/v1/realtime/writes", realtimeWriteRoutes(deps));
+  app.route("/v1/realtime", realtimeRoutes(deps));
   app.onError((error, c) => {
     console.error(error);
     return c.json({ error: "internal" }, 500);

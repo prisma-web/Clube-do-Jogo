@@ -11,7 +11,7 @@ export type OAuthState =
   | { platform: "web"; codeVerifier: string; redirectUri: string; nextPath: string }
   | { platform: "mobile"; codeVerifier: string; redirectUri: string; nextPath: string; clientCodeChallenge: string };
 
-export type SessionUser = { sessionId: string; userId: string; email: string };
+export type SessionUser = { sessionId: string; userId: string; email: string; expiresAt?: number };
 
 export type RefreshOutcome =
   | { kind: "rotated"; session: SessionUser; refreshToken: string }
@@ -112,6 +112,14 @@ export async function resolveIdentity(db: D1Database, profile: GoogleProfile, no
   return toIdentity(await bySub.first<{ user_id: string; email_norm: string }>());
 }
 
+export async function hasActiveSession(db: D1Database, userId: string, sessionId: string, now: number): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT 1 AS ok FROM auth_sessions WHERE id = ?1 AND user_id = ?2 AND revoked_at IS NULL AND expires_at > ?3`)
+    .bind(sessionId, userId, isoAt(now))
+    .first<{ ok: number }>();
+  return row?.ok === 1;
+}
+
 export async function createSession(
   db: D1Database,
   userId: string,
@@ -210,7 +218,12 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
   return { kind: "reused" };
 }
 
-export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<boolean> {
+export async function revokeSessions(
+  db: D1Database,
+  refreshToken: string,
+  scope: LogoutScope,
+  now: number,
+): Promise<{ userId: string; sessionId: string } | null> {
   const session = await db
     .prepare(
       `SELECT id, user_id FROM auth_sessions
@@ -219,7 +232,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     )
     .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS))
     .first<{ id: string; user_id: string }>();
-  if (!session) return false;
+  if (!session) return null;
   const [where, ...params] = {
     current: ["id = ?2", session.id],
     others: ["user_id = ?2 AND id <> ?3", session.user_id, session.id],
@@ -229,7 +242,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     .prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE revoked_at IS NULL AND ${where}`)
     .bind(isoAt(now), ...params)
     .run();
-  return true;
+  return { userId: session.user_id, sessionId: session.id };
 }
 
 export async function purgeExpired(db: D1Database, now: number): Promise<void> {
