@@ -1,0 +1,210 @@
+import { safeNext } from "@clube-do-jogo/domain/auth";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { randomToken, sha256 } from "../crypto";
+import type { AppEnv, Env } from "../env";
+import { clientIp, edgeLimit } from "../middleware/rate-limit";
+import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
+import {
+  createSession,
+  resolveIdentity,
+  revokeSessions,
+  rotateRefreshToken,
+  saveExchangeCode,
+  saveOAuthState,
+  SESSION_TTL_MS,
+  takeExchangeCode,
+  takeOAuthState,
+  type LogoutScope,
+  type OAuthState,
+  type SessionUser,
+} from "./store";
+import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken, verifyAccessToken } from "./tokens";
+
+const STATE_TTL_MS = 10 * 60 * 1000;
+const EXCHANGE_CODE_TTL_MS = 60 * 1000;
+const REFRESH_COOKIE = "refresh_token";
+const STATE_COOKIE = "oauth_state";
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+const LOGOUT_SCOPES: readonly LogoutScope[] = ["current", "others", "all"];
+
+export type AuthDeps = { google: GoogleDeps; now: () => number };
+
+type Body = Record<string, unknown>;
+
+async function readBody(c: Context<AppEnv>): Promise<Body> {
+  const body: unknown = await c.req.json().catch(() => null);
+  return body && typeof body === "object" ? (body as Body) : {};
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function withParams(url: string, params: Record<string, string>): string {
+  const target = new URL(url);
+  for (const [key, value] of Object.entries(params)) target.searchParams.set(key, value);
+  return target.toString();
+}
+
+function mobileCallbacks(env: Env): string[] {
+  return env.MOBILE_SCHEMES.split(",").map((scheme) => `${scheme.trim()}://auth/callback`);
+}
+
+function googleRedirectUri(c: Context<AppEnv>): string {
+  return new URL("/v1/auth/google/callback", c.req.url).toString();
+}
+
+function parseStart(c: Context<AppEnv>, codeVerifier: string): OAuthState | null {
+  const nextPath = safeNext(c.req.query("next"));
+  const platform = c.req.query("platform");
+  if (platform === "web") return { platform, codeVerifier, redirectUri: c.env.WEB_ORIGIN, nextPath };
+  if (platform !== "mobile") return null;
+  const redirectUri = text(c.req.query("redirect_uri"));
+  const clientCodeChallenge = text(c.req.query("code_challenge"));
+  if (!mobileCallbacks(c.env).includes(redirectUri) || !CODE_CHALLENGE.test(clientCodeChallenge)) return null;
+  return { platform, codeVerifier, redirectUri, nextPath, clientCodeChallenge };
+}
+
+function refreshTokenFrom(c: Context<AppEnv>, body: Body): { token: string; fromCookie: boolean } | null {
+  if (text(body.refresh_token)) return { token: text(body.refresh_token), fromCookie: false };
+  const cookie = getCookie(c, REFRESH_COOKIE, "host");
+  return cookie ? { token: cookie, fromCookie: true } : null;
+}
+
+function setRefreshCookie(c: Context<AppEnv>, refreshToken: string): void {
+  setCookie(c, REFRESH_COOKIE, refreshToken, {
+    httpOnly: true,
+    sameSite: "Lax",
+    maxAge: SESSION_TTL_MS / 1000,
+    prefix: "host",
+  });
+}
+
+function clearRefreshCookie(c: Context<AppEnv>): void {
+  deleteCookie(c, REFRESH_COOKIE, { prefix: "host" });
+}
+
+async function tokenBody(env: Env, session: SessionUser, now: number) {
+  return {
+    access_token: await issueAccessToken(env, session, Math.floor(now / 1000)),
+    token_type: "bearer",
+    expires_in: ACCESS_TOKEN_TTL_SECONDS,
+    user: { id: session.userId, email: session.email },
+  };
+}
+
+const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const header = c.req.header("authorization") ?? "";
+  const user = header.startsWith("Bearer ") ? await verifyAccessToken(c.env, header.slice("Bearer ".length)) : null;
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  c.set("user", user);
+  await next();
+};
+
+export function authRoutes({ google, now }: AuthDeps) {
+  const auth = new Hono<AppEnv>();
+  const anonymous = edgeLimit("ANON_LIMITER", clientIp);
+
+  auth.get("/google/start", anonymous, async (c) => {
+    const codeVerifier = randomToken();
+    const start = parseStart(c, codeVerifier);
+    if (!start) return c.json({ error: "invalid_request" }, 400);
+    const state = randomToken();
+    await saveOAuthState(c.env.OPS_DB, state, start, now() + STATE_TTL_MS);
+    if (start.platform === "web") {
+      setCookie(c, STATE_COOKIE, state, { httpOnly: true, sameSite: "Lax", maxAge: STATE_TTL_MS / 1000, prefix: "host" });
+    }
+    const url = authorizationUrl({
+      clientId: c.env.GOOGLE_CLIENT_ID,
+      redirectUri: googleRedirectUri(c),
+      state,
+      codeChallenge: await sha256(codeVerifier),
+    });
+    return c.redirect(url, 302);
+  });
+
+  auth.get("/google/callback", anonymous, async (c) => {
+    const stateParam = text(c.req.query("state"));
+    const state = await takeOAuthState(c.env.OPS_DB, stateParam, now());
+    if (!state || (state.platform === "web" && getCookie(c, STATE_COOKIE, "host") !== stateParam)) {
+      return c.json({ error: "invalid_state" }, 400);
+    }
+    if (state.platform === "web") deleteCookie(c, STATE_COOKIE, { prefix: "host" });
+    const fail = (error: string) =>
+      c.redirect(state.platform === "web" ? `${c.env.WEB_ORIGIN}/auth/auth-code-error` : withParams(state.redirectUri, { error }), 302);
+
+    const code = c.req.query("code");
+    if (!code) return fail("access_denied");
+    const profile = await exchangeCode(google, {
+      clientId: c.env.GOOGLE_CLIENT_ID,
+      clientSecret: c.env.GOOGLE_CLIENT_SECRET,
+      redirectUri: googleRedirectUri(c),
+      code,
+      codeVerifier: state.codeVerifier,
+    }).catch((error: unknown) => {
+      console.error("google sign-in failed", error);
+      return null;
+    });
+    if (!profile) return fail("google_failed");
+    const identity = await resolveIdentity(c.env.OPS_DB, profile, now());
+    if (!identity) return fail("identity_conflict");
+
+    const session = await createSession(c.env.OPS_DB, identity.userId, c.req.header("user-agent") ?? null, now());
+    if (state.platform === "web") {
+      setRefreshCookie(c, session.refreshToken);
+      return c.redirect(`${state.redirectUri}${state.nextPath}`, 302);
+    }
+    const exchange = randomToken();
+    await saveExchangeCode(
+      c.env.OPS_DB,
+      exchange,
+      { userId: identity.userId, ...session, clientCodeChallenge: state.clientCodeChallenge },
+      now() + EXCHANGE_CODE_TTL_MS,
+    );
+    return c.redirect(withParams(state.redirectUri, { code: exchange, next: state.nextPath }), 302);
+  });
+
+  auth.post("/exchange", anonymous, async (c) => {
+    const body = await readBody(c);
+    const code = text(body.code);
+    const taken = code ? await takeExchangeCode(c.env.OPS_DB, code, now()) : null;
+    if (!taken || taken.clientCodeChallenge !== (await sha256(text(body.code_verifier)))) {
+      return c.json({ error: "invalid_grant" }, 400);
+    }
+    return c.json({ ...(await tokenBody(c.env, taken.session, now())), refresh_token: taken.refreshToken });
+  });
+
+  auth.post("/refresh", anonymous, async (c) => {
+    const source = refreshTokenFrom(c, await readBody(c));
+    if (!source) return c.json({ error: "invalid_grant" }, 401);
+    const outcome = await rotateRefreshToken(c.env.OPS_DB, source.token, now());
+    if (outcome.kind === "invalid" || outcome.kind === "reused") {
+      if (source.fromCookie) clearRefreshCookie(c);
+      return c.json({ error: outcome.kind === "reused" ? "refresh_token_reused" : "invalid_grant" }, 401);
+    }
+    const body = await tokenBody(c.env, outcome.session, now());
+    if (outcome.kind === "grace") return c.json(body);
+    if (!source.fromCookie) return c.json({ ...body, refresh_token: outcome.refreshToken });
+    setRefreshCookie(c, outcome.refreshToken);
+    return c.json(body);
+  });
+
+  auth.post("/logout", anonymous, async (c) => {
+    const body = await readBody(c);
+    const scope = LOGOUT_SCOPES.find((known) => known === (body.scope ?? "current"));
+    if (!scope) return c.json({ error: "invalid_request" }, 400);
+    const source = refreshTokenFrom(c, body);
+    if (!source) return c.json({ error: "invalid_grant" }, 401);
+    await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    if (source.fromCookie && scope !== "others") clearRefreshCookie(c);
+    return c.body(null, 204);
+  });
+
+  auth.get("/me", requireUser, edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {
+    const user = c.get("user");
+    return c.json({ user_id: user.userId, email: user.email, session_id: user.sessionId });
+  });
+
+  return auth;
+}
