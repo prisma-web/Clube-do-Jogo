@@ -5,6 +5,7 @@ import {
   parseQuickVotingClosedAt,
   QUICK_VOTING_REST_MS,
   quickVotingOpensOnArrival,
+  quickVoteFailedMessage,
   quickVotingResting,
   quickVotingRound,
   quickVoteLean,
@@ -135,4 +136,11 @@ test('only the stamp of the direction that wins shows while dragging', () => {
   assert.equal(quickVoteLean('neutral', 0, -200), 0);
   assert.equal(quickVoteLean('would_play', 10, 0), 0);
   assert.equal(quickVoteLean('neutral', 0, 400), 1);
+});
+
+test('a failed deck vote names the game, says the card came back and keeps the reason', () => {
+  assert.equal(
+    quickVoteFailedMessage('Hades', 'Sem conexão. Tente de novo.'),
+    'O voto em “Hades” não foi salvo e a carta voltou para o topo. Sem conexão. Tente de novo.',
+  );
 });

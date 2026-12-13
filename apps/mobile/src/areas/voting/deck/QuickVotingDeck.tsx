@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -42,6 +42,7 @@ import {
   quickDeckEntranceCards,
   quickDeckFlightTarget,
   quickDeckIdle,
+  quickVoteFailedMessage,
   quickDeckRoundKey,
   quickDeckStateBlocked,
   quickDeckStep,
@@ -73,15 +74,14 @@ import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../../club/use-club-cycle';
-import { cardArt, localQuickVotingStore, preloadDeckChrome, sessionQuickVotingStore, useCoverVersion } from '../quick-voting';
+import { localQuickVotingStore, quickDeckOpen, sessionQuickVotingStore } from '../quick-voting';
 import { alpha, mix, useTones, VOTE_CHOICE_OPTIONS, type Tone } from '../tone';
 import { VoteReasonSheet } from '../VoteReasonSheet';
-import { spriteKey } from './capture';
-import { CardBase, CardOver, cardAccessibilityLabel } from './CardFace';
-import { CardStudio, useBackImage, useSprites } from './CardStudio';
-import { DeckCanvas, type CardMotion, type PileCard, type SceneCard } from './DeckCanvas';
+import { cardAccessibilityLabel } from './card-paint';
+import { cardStore } from './card-store';
+import { DeckCanvas, EMPTY_SCENE, SpriteWarmer, type CardMotion, type DeckScene } from './DeckCanvas';
 import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } from './entrance';
-import { CARD_RATIO, cardRadius, deckCardWidth } from './geometry';
+import { CARD_RATIO, deckCardWidth } from './geometry';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
@@ -111,46 +111,65 @@ function Stamp({ label, tone, x, y, choice, enabled, place }: { label: string; t
   );
 }
 
-function createMotion(depth: number): CardMotion {
+const SLOTS = 8;
+const CANVAS_LIFT = 48;
+
+function createMotion(): CardMotion {
+  return { x: makeMutable(0), y: makeMutable(0), fade: makeMutable(1), px: makeMutable(0), py: makeMutable(0), pr: makeMutable(0), ps: makeMutable(1), po: makeMutable(0), dim: makeMutable(0) };
+}
+
+function resetMotion(m: CardMotion, depth: number, from: { x: number; y: number } | null) {
   const last = QUICK_DECK_STACK[QUICK_DECK_STACK.length - 1];
   const place = QUICK_DECK_STACK[Math.min(Math.max(depth, 0), QUICK_DECK_STACK.length - 1)];
-  const behind = depth > 0;
-  return {
-    x: makeMutable(0),
-    y: makeMutable(0),
-    fade: makeMutable(1),
-    px: makeMutable<number>(behind ? last.x : place.x),
-    py: makeMutable<number>(behind ? last.y : place.y),
-    pr: makeMutable<number>(behind ? last.rotate : place.rotate),
-    ps: makeMutable(behind ? 0.84 : place.scale),
-    po: makeMutable(behind ? 0 : 1),
-    dim: makeMutable<number>(QUICK_DECK_DIM[Math.min(Math.max(depth, 0), QUICK_DECK_DIM.length - 1)]),
-  };
+  const behind = depth > 0 && !from;
+  for (const value of Object.values(m)) cancelAnimation(value);
+  m.x.set(from?.x ?? 0);
+  m.y.set(from?.y ?? 0);
+  m.fade.set(1);
+  m.px.set(behind ? last.x : place.x);
+  m.py.set(behind ? last.y : place.y);
+  m.pr.set(behind ? last.rotate : place.rotate);
+  m.ps.set(behind ? 0.84 : place.scale);
+  m.po.set(behind ? 0 : 1);
+  m.dim.set(QUICK_DECK_DIM[Math.min(Math.max(depth, 0), QUICK_DECK_DIM.length - 1)]);
 }
 
 const QUICK_DECK_VEIL = 0.84;
 
-function FallbackFace({ item, width, dim, shade }: { item: RankingItem; width: number; dim: SharedValue<number>; shade: string }) {
-  useCoverVersion();
-  const art = cardArt(item);
-  const drawn = useCallback(() => undefined, []);
-  const shaded = useAnimatedStyle(() => ({ opacity: dim.get() }));
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <CardBase item={item} cover={art.cover} layout={art.layout} width={width} onDrawn={drawn} />
-      <View style={StyleSheet.absoluteFill}>
-        <CardOver item={item} cover={art.cover} layout={art.layout} ratio={art.ratio} width={width} onDrawn={drawn} />
-      </View>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: shade, borderRadius: cardRadius(width) }, shaded]} />
-    </View>
-  );
+interface Returning {
+  gameId: string;
+  choice: VoteChoice;
 }
 
-function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, reduced, viewport, leanX, leanY, onRelease, onTap, onGone, face, width, shade }: {
+function useSlots() {
+  const [state] = useState(() => ({ motions: Array.from({ length: SLOTS }, createMotion), of: new Map<string, number>(), free: Array.from({ length: SLOTS }, (_, i) => i), fresh: new Set<number>() }));
+  const take = (gameId: string): number | null => {
+    const known = state.of.get(gameId);
+    if (known !== undefined) return known;
+    const slot = state.free.shift();
+    if (slot === undefined) return null;
+    state.of.set(gameId, slot);
+    state.fresh.add(slot);
+    return slot;
+  };
+  const release = (keep: ReadonlySet<string>) => {
+    for (const [gameId, slot] of [...state.of]) {
+      if (keep.has(gameId)) continue;
+      state.of.delete(gameId);
+      resetMotion(state.motions[slot], QUICK_DECK_STACK.length, null);
+      state.free.push(slot);
+      state.free.sort((a, b) => a - b);
+    }
+  };
+  const settle = (start: (slot: number) => void) => {
+    for (const slot of state.fresh) start(slot);
+    state.fresh.clear();
+  };
+  return { motions: state.motions, take, release, settle, slotOf: (gameId: string) => state.of.get(gameId) ?? null };
+}
+
+function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, reduced, viewport, leanX, leanY, touching, onRelease, onTap, onGone }: {
   item: RankingItem;
-  face: boolean;
-  width: number;
-  shade: string;
   motion: CardMotion;
   depth: number;
   role: Role;
@@ -162,6 +181,7 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   viewport: { width: number; height: number };
   leanX: SharedValue<number>;
   leanY: SharedValue<number>;
+  touching: SharedValue<boolean>;
   onRelease: (gameId: string, choice: VoteChoice | null) => void;
   onTap: (gameId: string) => void;
   onGone: (gameId: string) => void;
@@ -234,6 +254,12 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   const pan = usePanGesture({
     enabled: isTop && interactive,
     minDistance: 6,
+    onBegin: () => {
+      touching.set(true);
+    },
+    onFinalize: () => {
+      touching.set(false);
+    },
     onActivate: () => {
       cancelAnimation(x);
       cancelAnimation(y);
@@ -280,6 +306,7 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
     };
   });
 
+  if (!lively) return null;
   return (
     <Animated.View pointerEvents={role === 'flying' ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, styles.origin, { zIndex: role === 'flying' ? 10 : QUICK_DECK_STACK_DEPTH - depth }, placeStyle]}>
       <GestureDetector gesture={gesture}>
@@ -292,14 +319,9 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
           importantForAccessibility={isTop ? 'yes' : 'no-hide-descendants'}
           accessibilityElementsHidden={!isTop}
         >
-          {face ? <FallbackFace item={item} width={width} dim={dim} shade={shade} /> : null}
-          {lively ? (
-            <>
-              <Stamp label={voteChoiceLabels.would_play} tone="positive" choice="would_play" x={x} y={y} enabled place={styles.stampYes} />
-              <Stamp label={voteChoiceLabels.would_not_play} tone="negative" choice="would_not_play" x={x} y={y} enabled place={styles.stampNo} />
-              <Stamp label={voteChoiceLabels.neutral} tone="neutral" choice="neutral" x={x} y={y} enabled place={styles.stampMid} />
-            </>
-          ) : null}
+          <Stamp label={voteChoiceLabels.would_play} tone="positive" choice="would_play" x={x} y={y} enabled place={styles.stampYes} />
+          <Stamp label={voteChoiceLabels.would_not_play} tone="negative" choice="would_not_play" x={x} y={y} enabled place={styles.stampNo} />
+          <Stamp label={voteChoiceLabels.neutral} tone="neutral" choice="neutral" x={x} y={y} enabled place={styles.stampMid} />
         </Animated.View>
       </GestureDetector>
     </Animated.View>
@@ -373,6 +395,7 @@ export function QuickVotingDeck() {
   const actions = useVoteActions({ month, hidden, me });
   const ledger = useVoteLedger(actions.ballot);
   const roundKey = quickDeckRoundKey(clubId, actions.voteMonth);
+  const castQuickVote = actions.quickVote;
 
   const machine = useRef<QuickDeckState>(initialQuickDeckState);
   const closed = useRef(false);
@@ -380,21 +403,25 @@ export function QuickVotingDeck() {
   const [storedRound, setRound] = useState<QuickVotingRound>(() => quickVotingRound(roundKey));
   const round = roundForKey(storedRound, roundKey);
   const [flights, setFlights] = useState<readonly Flight[]>([]);
-  const [returning, setReturning] = useState<string | null>(null);
+  const [returning, setReturning] = useState<Returning | null>(null);
   const [shake, setShake] = useState(0);
   const [opening, setOpening] = useState<readonly string[] | null>(null);
-  const [motions] = useState(() => new Map<string, CardMotion>());
+  const slots = useSlots();
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
   const [stageBox, setStageBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const leanX = useSharedValue(0);
   const leanY = useSharedValue(0);
   const clock = useSharedValue(0);
+  const touching = useSharedValue(false);
+  const entering = useSharedValue(false);
+  const fading = useSharedValue(false);
+  const scene = useSharedValue<DeckScene>(EMPTY_SCENE);
 
   const cards = useMemo(
-    () => quickDeckCards(ranking, ledger, { reviewed: round.reviewed, held: deck.held ?? returning ?? deck.resume }),
+    () => quickDeckCards(ranking, ledger, { reviewed: round.reviewed, held: deck.held ?? returning?.gameId ?? deck.resume }),
     [deck.held, deck.resume, ledger, ranking, returning, round.reviewed],
   );
-  const live = cards.filter((item) => !flights.some((entry) => entry.item.game.id === item.game.id));
+  const live = useMemo(() => cards.filter((item) => !flights.some((entry) => entry.item.game.id === item.game.id)), [cards, flights]);
   const top = live[0] ?? null;
   const used = wouldPlayUsed(ranking, ledger);
   const context = { roundKey, topId: top?.game.id ?? null, wouldPlayUsed: used, voteLimit };
@@ -415,15 +442,16 @@ export function QuickVotingDeck() {
     haptic.light();
     setFlights((current) => [...current, { item, choice }]);
     setRound((current) => answerInRound(roundForKey(current, roundKey), gameId));
-    setReturning((current) => (current === gameId ? null : current));
-    void actions.quickVote(item, choice, reason, reasonText).then((result) => {
+    setReturning((current) => (current?.gameId === gameId ? null : current));
+    void castQuickVote(item, choice, reason, reasonText).then((result) => {
       if (result.saved) {
         if (closed.current) void actions.refresh();
         return;
       }
+      haptic.warn();
       setRound((current) => undoInRound(roundForKey(current, roundKey), gameId));
-      setReturning(gameId);
-      toast({ message: clubErrorMessage(result.error), tone: 'error' });
+      setReturning({ gameId, choice });
+      toast({ message: quickVoteFailedMessage(item.game.title, clubErrorMessage(result.error)), tone: 'error' });
       if (!result.limitReached) return;
       dispatch({ type: 'limitReached', roundKey, cap: voteLimitCap(result.error), usedBefore });
       void actions.refresh();
@@ -475,7 +503,6 @@ export function QuickVotingDeck() {
   useEffect(() => {
     if (!showing || machine.current.entrance !== 'waiting') return;
     const ids = live.slice(0, Math.max(1, quickDeckEntranceCards(live.length))).map((item) => item.game.id);
-    void preloadDeckChrome();
     setOpening(ids);
     dispatchRef.current({ type: 'shown' });
   }, [live, showing]);
@@ -527,6 +554,7 @@ export function QuickVotingDeck() {
   }, [actions.voteMonth, clubId, isDemo, session.dataClient, showing]);
 
   const close = () => {
+    quickDeckOpen.set(false);
     if (closed.current) return;
     closed.current = true;
     if (userId && clubId) recordQuickVotingClosed(localQuickVotingStore, userId, clubId, Date.now());
@@ -536,7 +564,10 @@ export function QuickVotingDeck() {
   useEffect(() => {
     closeRef.current = close;
   });
-  useEffect(() => () => closeRef.current(), []);
+  useEffect(() => {
+    quickDeckOpen.set(true);
+    return () => closeRef.current();
+  }, []);
 
   const empty = rankingQuery.isSuccess && !top && flights.length === 0 && round.reviewed.size === 0;
   useEffect(() => {
@@ -546,35 +577,77 @@ export function QuickVotingDeck() {
   const width = deckCardWidth(viewport);
   const height = width * CARD_RATIO;
   const stack = top ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
-  const layers: { item: RankingItem; depth: number; role: Role; flight: VoteChoice | null }[] = [
-    ...stack.map((item, depth) => ({ item, depth, role: (depth === 0 ? 'top' : 'behind') as Role, flight: null })).reverse(),
-    ...flights.map((entry) => ({ item: entry.item, depth: -1, role: 'flying' as Role, flight: entry.choice })),
+  const layers: { item: RankingItem; depth: number; role: Role; flight: VoteChoice | null; slot: number | null }[] = [
+    ...stack.map((item, depth) => ({ item, depth, role: (depth === 0 ? 'top' : 'behind') as Role, flight: null, slot: slots.take(item.game.id) })).reverse(),
+    ...flights.map((entry) => ({ item: entry.item, depth: -1, role: 'flying' as Role, flight: entry.choice, slot: slots.take(entry.item.game.id) })),
   ];
-  const known = useSprites();
-  const back = useBackImage(width);
-  const spriteOf = (item: RankingItem) => known.get(spriteKey(item.game.id, width)) ?? null;
-  const motionOf = (item: RankingItem, depth: number) => {
-    let motion = motions.get(item.game.id);
-    if (!motion) {
-      motion = createMotion(depth);
-      motions.set(item.game.id, motion);
+  const layerKey = layers.map((layer) => `${layer.item.game.id}:${layer.role}:${layer.slot}`).join('\n');
+  const openingItems = useMemo(() => (opening ?? []).flatMap((id) => live.find((entry) => entry.game.id === id) ?? []), [live, opening]);
+  const wanted = useMemo(() => {
+    const out = [...live.slice(0, QUICK_DECK_PRELOAD.ahead), ...flights.map((entry) => entry.item), ...openingItems];
+    return out.filter((item, index) => out.findIndex((other) => other.game.id === item.game.id) === index);
+  }, [flights, live, openingItems]);
+
+  const latest = useRef({ layers, openingItems, wanted, width, returning, viewport });
+  useLayoutEffect(() => {
+    latest.current = { layers, openingItems, wanted, width, returning, viewport };
+  });
+  const publish = useCallback(() => {
+    const now = latest.current;
+    const sprites: (ReturnType<typeof cardStore.sprite>)[] = Array.from({ length: SLOTS }, () => null);
+    const lively: boolean[] = Array.from({ length: SLOTS }, () => false);
+    const order: number[] = [];
+    let topSlot = -1;
+    for (const layer of now.layers) {
+      if (layer.slot === null) continue;
+      order.push(layer.slot);
+      sprites[layer.slot] = cardStore.sprite(layer.item.game.id, now.width);
+      lively[layer.slot] = layer.role !== 'behind';
+      if (layer.role === 'top') topSlot = layer.slot;
     }
-    return motion;
-  };
-  const scene: SceneCard[] = layers.map((layer) => ({ sprite: spriteOf(layer.item), motion: motionOf(layer.item, layer.depth), lively: layer.role !== 'behind' }));
-  const layerIds = layers.map((layer) => layer.item.game.id).join('\n');
+    const pile = now.openingItems.map((item) => ({ sprite: cardStore.sprite(item.game.id, now.width), seed: quickCardSeed(item.game.id) }));
+    const warm = now.wanted.flatMap((item) => cardStore.sprite(item.game.id, now.width) ?? []);
+    scene.set({ order, sprites, lively, top: topSlot, pile, back: cardStore.back(now.width), warm });
+  }, [scene]);
+
+  useLayoutEffect(() => {
+    slots.release(new Set(layerKey.split('\n').map((line) => line.split(':')[0])));
+    slots.settle((slot) => {
+      const layer = latest.current.layers.find((entry) => entry.slot === slot);
+      if (!layer) return;
+      const back = latest.current.returning;
+      const from = back && back.gameId === layer.item.game.id && layer.role === 'top' ? quickDeckFlightTarget(quickDeckDirection(back.choice), { x: 0, y: 0 }, latest.current.viewport) : null;
+      resetMotion(slots.motions[slot], Math.max(0, layer.depth), from);
+    });
+    publish();
+  }, [layerKey, opening, publish, slots]);
+  useEffect(() => cardStore.subscribe(publish), [publish]);
   useEffect(() => {
-    const keep = new Set(layerIds.split('\n'));
-    for (const id of [...motions.keys()]) if (!keep.has(id)) motions.delete(id);
-  }, [layerIds, motions]);
-  const pile: PileCard[] = opening
-    ? opening.flatMap((id) => {
-        const item = live.find((entry) => entry.game.id === id);
-        return item ? [{ sprite: spriteOf(item), seed: quickCardSeed(id) }] : [];
-      })
-    : [];
-  const origin = stageBox ? { x: stageBox.x + (stageBox.width - width) / 2, y: stageBox.y + (stageBox.height - height) / 2 } : null;
+    cardStore.want('deck', wanted, width);
+  }, [wanted, width]);
+  useEffect(() => () => cardStore.want('deck', [], 0), []);
+
   const idle = quickDeckIdle(deck);
+  const gateState = useRef({ dealing, flying: flights.length > 0, idle });
+  useLayoutEffect(() => {
+    gateState.current = { dealing, flying: flights.length > 0, idle };
+  });
+  useEffect(() => {
+    cardStore.setGate(() => {
+      const now = gateState.current;
+      return !now.dealing && !now.flying && now.idle && !touching.get();
+    });
+    return () => cardStore.setGate(null);
+  }, [touching]);
+
+  useEffect(() => {
+    entering.set(!!opening && dealing && !reduced);
+    fading.set(dealing && reduced);
+  }, [dealing, entering, fading, opening, reduced]);
+
+  const canvasTop = stageBox ? Math.max(0, stageBox.y - CANVAS_LIFT) : 0;
+  const canvasSize = frame ? { top: canvasTop, width: frame.width, height: frame.height - canvasTop } : null;
+  const origin = stageBox ? { x: stageBox.x + (stageBox.width - width) / 2, y: stageBox.y - canvasTop + (stageBox.height - height) / 2 } : null;
   const headerStyle = useAnimatedStyle(() => {
     if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };
     const t = clock.get();
@@ -604,7 +677,7 @@ export function QuickVotingDeck() {
         <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-center text-headline">
           {votingProgressLabels.quickVoting}
         </Text>
-        <Text accessibilityLabel={`Jogo ${position} de ${total}`} className="w-11 text-right text-subhead tabular text-label-2" style={{ opacity: top ? 1 : 0 }}>
+        <Text accessibilityLabel={`Jogo ${position} de ${total}`} className="min-w-11 text-right text-subhead tabular text-label-2" style={{ opacity: top ? 1 : 0 }}>
           {position} de {total}
         </Text>
       </Animated.View>
@@ -626,22 +699,8 @@ export function QuickVotingDeck() {
         </View>
       ) : (
         <>
-          {frame && origin ? (
-            <DeckCanvas
-              size={frame}
-              origin={origin}
-              width={width}
-              height={height}
-              clock={clock}
-              pile={pile}
-              stack={scene}
-              back={back}
-              entering={!!opening && dealing && !reduced}
-              fading={dealing && reduced}
-              reduced={reduced}
-              total={totalMs}
-              shade={bg}
-            />
+          {canvasSize && origin ? (
+            <DeckCanvas size={canvasSize} origin={origin} width={width} height={height} clock={clock} slots={slots.motions} scene={scene} entering={entering} fading={fading} reduced={reduced} total={totalMs} shade={bg} />
           ) : null}
           <View
             style={styles.stage}
@@ -652,29 +711,29 @@ export function QuickVotingDeck() {
           >
             <View style={{ width, height }}>
               <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                {bounded(layers, FEW_MAX).map((layer) => (
-                  <DeckCard
-                    key={layer.item.game.id}
-                    item={layer.item}
-                    motion={motionOf(layer.item, layer.depth)}
-                    depth={layer.depth}
-                    role={layer.role}
-                    flight={layer.flight}
-                    held={deck.held === layer.item.game.id}
-                    face={!dealing && !spriteOf(layer.item)}
-                    width={width}
-                    shade={bg}
-                    shake={layer.role === 'top' ? shake : 0}
-                    interactive={idle && !dealing}
-                    reduced={reduced}
-                    viewport={viewport}
-                    leanX={leanX}
-                    leanY={leanY}
-                    onRelease={onRelease}
-                    onTap={onTap}
-                    onGone={onGone}
-                  />
-                ))}
+                {bounded(layers, FEW_MAX).map((layer) =>
+                  layer.slot === null ? null : (
+                    <DeckCard
+                      key={layer.item.game.id}
+                      item={layer.item}
+                      motion={slots.motions[layer.slot]}
+                      depth={layer.depth}
+                      role={layer.role}
+                      flight={layer.flight}
+                      held={deck.held === layer.item.game.id}
+                      shake={layer.role === 'top' ? shake : 0}
+                      interactive={idle && !dealing}
+                      reduced={reduced}
+                      viewport={viewport}
+                      leanX={leanX}
+                      leanY={leanY}
+                      touching={touching}
+                      onRelease={onRelease}
+                      onTap={onTap}
+                      onGone={onGone}
+                    />
+                  ),
+                )}
               </View>
             </View>
           </View>
@@ -697,7 +756,7 @@ export function QuickVotingDeck() {
         </>
       )}
       {dealing ? <Press feedback="none" label="Pular abertura do baralho" onPress={skipOpening} style={StyleSheet.absoluteFill} /> : null}
-      <CardStudio items={live.slice(0, QUICK_DECK_PRELOAD.ahead)} width={width} paused={dealing} />
+      <SpriteWarmer scene={scene} width={width} />
       <VoteReasonSheet
         open={!!deck.held && !deck.away}
         onClose={() => dispatch({ type: 'dismissReason' })}

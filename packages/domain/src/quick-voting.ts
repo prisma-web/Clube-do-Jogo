@@ -72,3 +72,7 @@ export function quickVotingResting(closedAt: number | null, now: number): boolea
 export function quickVotingOpensOnArrival(pending: number, closedAt: number | null, now: number): boolean {
   return pending > 0 && !quickVotingResting(closedAt, now);
 }
+
+export function quickVoteFailedMessage(title: string, reason: string): string {
+  return `O voto em “${title}” não foi salvo e a carta voltou para o topo. ${reason}`;
+}

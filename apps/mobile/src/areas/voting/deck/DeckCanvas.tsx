@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { Canvas, Picture, processTransform, Skia, type SkCanvas, type SkColor, type SkImage, type SkPaint } from '@shopify/react-native-skia';
+import { Canvas, Picture, processTransform, Skia, type SkColor } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { QUICK_DECK_ENTRANCE as E } from '@clube-do-jogo/domain';
-import { drawCard, drawImageCard, type CardSprite } from './card-ink';
-import { cardPose, cardTilt, frontShowing, flipPose, phase, pileSteps, stackDim, stackSteps, type Step } from './entrance';
+import { drawBackCard, drawCard, type BackSprite, type CardSprite } from './card-ink';
+import { cardPose, cardTilt, frontShowing, flipPose, phase, pileSteps, stackDim, stackSteps } from './entrance';
+import { cardRadius } from './geometry';
 
 const dealEasing = Easing.bezierFn(0.18, 0.9, 0.28, 1.04);
 const fanEasing = Easing.bezierFn(0.3, 1.25, 0.5, 1);
@@ -22,93 +23,113 @@ export interface CardMotion {
   dim: SharedValue<number>;
 }
 
-export interface SceneCard {
-  sprite: CardSprite | null;
-  motion: CardMotion;
-  lively: boolean;
+export interface DeckScene {
+  order: readonly number[];
+  sprites: readonly (CardSprite | null)[];
+  lively: readonly boolean[];
+  top: number;
+  pile: readonly { sprite: CardSprite | null; seed: number }[];
+  back: BackSprite | null;
+  warm: readonly CardSprite[];
 }
 
-export interface PileCard {
-  sprite: CardSprite | null;
-  seed: number;
-}
+export const EMPTY_SCENE: DeckScene = { order: [], sprites: [], lively: [], top: -1, pile: [], back: null, warm: [] };
 
-function concat(canvas: SkCanvas, steps: Step[]) {
-  'worklet';
-  canvas.concat(processTransform(Skia.Matrix(), steps));
-}
-
-function drawBack(canvas: SkCanvas, back: SkImage | null, paint: SkPaint, width: number, height: number, alpha: number) {
-  'worklet';
-  if (back) drawImageCard(canvas, back, paint, width, height, alpha);
-}
-
-export function DeckCanvas({ size, origin, width, height, clock, pile, stack, back, entering, fading, reduced, total, shade }: {
-  size: { width: number; height: number };
+export function DeckCanvas({ size, origin, width, height, clock, slots, scene, entering, fading, reduced, total, shade }: {
+  size: { width: number; height: number; top: number };
   origin: { x: number; y: number };
   width: number;
   height: number;
   clock: SharedValue<number>;
-  pile: readonly PileCard[];
-  stack: readonly SceneCard[];
-  back: SkImage | null;
-  entering: boolean;
-  fading: boolean;
+  slots: readonly CardMotion[];
+  scene: SharedValue<DeckScene>;
+  entering: SharedValue<boolean>;
+  fading: SharedValue<boolean>;
   reduced: boolean;
   total: number;
   shade: string;
 }) {
   const shadeColor = useMemo<SkColor>(() => Skia.Color(shade), [shade]);
   const black = useMemo<SkColor>(() => Skia.Color('#000000'), []);
-  const backPaint = useMemo(() => {
-    const paint = Skia.Paint();
-    paint.setAntiAlias(true);
-    return paint;
-  }, []);
-  const scene = useDerivedValue(() => {
-    const recorder = Skia.PictureRecorder();
-    const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, size.width, size.height));
+  const tools = useMemo(() => {
+    const dim = Skia.Paint();
+    dim.setAntiAlias(true);
+    const radius = cardRadius(width);
+    return {
+      recorder: Skia.PictureRecorder(),
+      bounds: Skia.XYWHRect(0, 0, size.width, size.height),
+      backInk: { outer: Skia.RRectXY(Skia.XYWHRect(0, 0, width, height), radius, radius), dim },
+    };
+  }, [height, size.height, size.width, width]);
+
+  const picture = useDerivedValue(() => {
+    const { recorder, bounds, backInk } = tools;
+    const s = scene.get();
+    const canvas = recorder.beginRecording(bounds);
     canvas.translate(origin.x, origin.y);
     const t = clock.get();
-    if (entering && t < total) {
-      for (let depth = pile.length - 1; depth >= 0; depth--) {
-        const card = pile[depth];
+    if (entering.get() && t < total) {
+      const showing = frontShowing(flipPose(phase(t, E.flipAt, E.flipDuration)).angle);
+      for (let depth = s.pile.length - 1; depth >= 0; depth--) {
+        const card = s.pile[depth];
         const pose = cardPose(t, depth, card.seed, dealEasing, fanEasing);
-        const showing = frontShowing(flipPose(phase(t, E.flipAt, E.flipDuration)).angle);
+        const front = showing && !!card.sprite;
         canvas.save();
-        concat(canvas, pileSteps(t, depth, showing ? 'front' : 'back', pose, width, height));
-        if (showing && card.sprite) {
-          const dim = depth > 0 ? fadeEasing(phase(t, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
-          drawCard(canvas, card.sprite, { alpha: 1, nx: 0, ny: 0, foil: depth === 0, dim, shade: black });
-        } else {
-          drawBack(canvas, back, backPaint, width, height, 1);
-        }
+        processTransform(canvas, pileSteps(t, depth, front ? 'front' : 'back', pose, width, height));
+        const dim = depth > 0 ? fadeEasing(phase(t, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
+        if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: 0, ny: 0, foil: depth === 0, dim, shade: black });
+        else if (s.back) drawBackCard(canvas, s.back, 1, showing ? dim : 0, black, backInk);
         canvas.restore();
       }
       return recorder.finishRecordingAsPicture();
     }
-    const fade = fading ? phase(t, 0, E.reducedDuration) : 1;
-    for (const card of stack) {
-      const m = card.motion;
+    const fade = fading.get() ? phase(t, 0, E.reducedDuration) : 1;
+    for (const slot of s.order) {
+      const m = slots[slot];
       const alpha = m.po.get() * m.fade.get() * fade;
       if (alpha <= 0) continue;
+      const lively = s.lively[slot];
       const x = m.x.get();
       const y = m.y.get();
       canvas.save();
-      concat(canvas, stackSteps({ px: m.px.get(), py: m.py.get(), pr: m.pr.get(), ps: m.ps.get(), x, y }, card.lively, reduced, width, height));
-      if (card.sprite) {
-        const tilt = cardTilt(x, y, card.lively, reduced);
-        drawCard(canvas, card.sprite, { alpha, nx: tilt.nx, ny: tilt.ny, foil: card.lively, dim: m.dim.get(), shade: shadeColor });
-      } else {
-        drawBack(canvas, back, backPaint, width, height, alpha);
+      processTransform(canvas, stackSteps({ px: m.px.get(), py: m.py.get(), pr: m.pr.get(), ps: m.ps.get(), x, y }, lively, reduced, width, height));
+      const sprite = s.sprites[slot];
+      if (sprite) {
+        const tilt = cardTilt(x, y, lively, reduced);
+        drawCard(canvas, sprite, { alpha, nx: tilt.nx, ny: tilt.ny, foil: slot === s.top, dim: m.dim.get(), shade: shadeColor });
+      } else if (s.back) {
+        drawBackCard(canvas, s.back, alpha, m.dim.get(), shadeColor, backInk);
       }
       canvas.restore();
     }
     return recorder.finishRecordingAsPicture();
   });
+
   return (
-    <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, { width: size.width, height: size.height }]}>
-      <Picture picture={scene} />
+    <Canvas pointerEvents="none" style={[styles.canvas, { top: size.top, width: size.width, height: size.height }]}>
+      <Picture picture={picture} />
     </Canvas>
   );
 }
+
+export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; width: number }) {
+  const tools = useMemo(() => ({ recorder: Skia.PictureRecorder(), bounds: Skia.XYWHRect(0, 0, 1, 1), shade: Skia.Color('#000000') }), []);
+  const picture = useDerivedValue(() => {
+    const { warm, back } = scene.get();
+    const canvas = tools.recorder.beginRecording(tools.bounds);
+    canvas.scale(1 / Math.max(1, width), 1 / Math.max(1, width));
+    for (const sprite of warm) drawCard(canvas, sprite, { alpha: 1, nx: 0.4, ny: 0.3, foil: true, dim: 0.5, shade: tools.shade });
+    if (back) drawBackCard(canvas, back, 1, 0, tools.shade, null);
+    return tools.recorder.finishRecordingAsPicture();
+  });
+  return (
+    <Canvas pointerEvents="none" style={styles.warmer}>
+      <Picture picture={picture} />
+    </Canvas>
+  );
+}
+
+const styles = StyleSheet.create({
+  canvas: { position: 'absolute', left: 0 },
+  warmer: { position: 'absolute', left: 0, top: 0, width: 1, height: 1, opacity: 0.01 },
+});
