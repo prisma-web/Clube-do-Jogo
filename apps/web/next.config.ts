@@ -71,6 +71,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     staleTimes: { dynamic: 180 },
+    optimizePackageImports: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
     webpackMemoryOptimizations:
       process.env.LOCAL_CATALOG_MVP === "true" ||
       process.env.LOCAL_LOW_MEMORY === "true",

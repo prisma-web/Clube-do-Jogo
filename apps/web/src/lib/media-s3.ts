@@ -20,6 +20,8 @@ export interface HeadResult {
 export interface MediaS3Client {
   put(key: string, body: Uint8Array, options: PutOptions): Promise<void>;
   head(key: string): Promise<HeadResult | null>;
+  get(key: string): Promise<Uint8Array | null>;
+  list(prefix: string, limit?: number): Promise<string[]>;
   delete(key: string): Promise<void>;
   presign(key: string, options?: { method?: "GET" | "PUT"; expiresIn?: number; contentType?: string }): Promise<string>;
 }
@@ -81,6 +83,31 @@ export function createMediaS3Client(
         etag: response.headers.get("etag"),
         cacheControl: response.headers.get("cache-control"),
       };
+    },
+    async get(key) {
+      const response = await send(key, { method: "GET" });
+      if (response.status === 404) return null;
+      if (!response.ok) throw await failure(response, "GET");
+      return new Uint8Array(await response.arrayBuffer());
+    },
+    async list(prefix, limit = Infinity) {
+      const keys: string[] = [];
+      let token = "";
+      while (keys.length < limit) {
+        const url = new URL(`${config.endpoint}/${encodeURIComponent(config.bucket)}`);
+        url.searchParams.set("list-type", "2");
+        url.searchParams.set("prefix", prefix);
+        if (token) url.searchParams.set("continuation-token", token);
+        const signed = await aws.sign(url.href, { method: "GET" });
+        const response = await fetcher(signed, { signal: AbortSignal.timeout(timeoutMs) });
+        if (!response.ok) throw await failure(response, "LIST");
+        const xml = await response.text();
+        for (const match of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(match[1].replace(/&amp;/g, "&"));
+        const next = /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml)?.[1];
+        if (!next || !/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+        token = next.replace(/&amp;/g, "&");
+      }
+      return keys.slice(0, limit);
     },
     async delete(key) {
       const response = await send(key, { method: "DELETE" });

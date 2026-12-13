@@ -13,6 +13,7 @@ import { resolvedImages, resolvedMugshots } from './images';
 import { useImageAvatar } from './AvatarCropSheet';
 import { imagesPath } from './paths';
 import { bounded, FEW_MAX, GAME_GALLERY_MAX, PLATFORM_CATALOG_MAX } from '@/ui/bounded';
+import { prefetchHead } from '@/ui/prefetch-window';
 
 const GAME_MUGSHOTS_MAX = 40;
 
@@ -42,7 +43,7 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
   const images = useMemo(() => resolvedImages(key ? key.split('\n') : []), [key]);
   const avatar = useImageAvatar();
   useEffect(() => {
-    if (images.length) void Image.prefetch([...images], 'disk');
+    if (images.length) void Image.prefetch(prefetchHead(images), 'disk');
   }, [images]);
   if (!images.length) return null;
   const single = images.length === 1;
@@ -58,7 +59,7 @@ export function GameGallery({ gameId, title, sources }: { gameId: string; title:
             return (
               <View key={`${url}-${index}`} style={{ width: cardWidth, height: cardHeight }}>
                 <Press label={`Abrir imagem ${index + 1} da galeria`} onPress={() => go(imagesPath(gameId, 'midia', index))} className="overflow-hidden rounded-card bg-fill-3" style={{ width: cardWidth, height: cardHeight }}>
-                  <Image source={url} accessibilityLabel={`Cena ${index + 1} de ${title}`} contentFit="cover" recyclingKey={url} style={{ width: cardWidth, height: cardHeight }} />
+                  <Image source={url} accessibilityLabel={`Cena ${index + 1} de ${title}`} contentFit="cover" recyclingKey={url} cachePolicy="memory-disk" style={{ width: cardWidth, height: cardHeight }} />
                 </Press>
                 {avatar.enabled ? <AvatarPick selected={selected} label={selected ? imageAvatarLabels.adjust : imageAvatarLabels.use} onPress={() => avatar.choose(url, imageAvatarLabels.imageOf(title), imageAvatarLabels.galleryDone)} /> : null}
               </View>
@@ -167,7 +168,7 @@ export function GameMugshots({ gameId, title, enabled }: { gameId: string; title
               <View key={mugshot.id} style={{ width: size }}>
                 <View style={{ width: size, height: size }}>
                   <Press label={`Ampliar ${mugshot.name}`} onPress={() => go(imagesPath(gameId, 'personagens', index))} className="overflow-hidden rounded-card bg-fill-3">
-                    <Image source={mugshot.image_url} contentFit="cover" recyclingKey={mugshot.image_url} style={{ width: size, height: size }} />
+                    <Image source={mugshot.image_url} contentFit="cover" recyclingKey={mugshot.image_url} cachePolicy="memory-disk" style={{ width: size, height: size }} />
                   </Press>
                   {avatar.enabled ? (
                     <AvatarPick

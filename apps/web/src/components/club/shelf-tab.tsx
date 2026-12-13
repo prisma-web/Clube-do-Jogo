@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Library } from "lucide-react";
 import { buildClubShelf, monthClosingLabels } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { BadgeShelf } from "@/components/club-badges";
 import { useClub } from "@/components/club-provider";
 import {
@@ -21,7 +21,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { useUrlParams } from "@/hooks/use-url-state";
 
 export function ShelfTab() {
-  const { user, cycles } = useApp();
+  const { user, cycles } = useAppPick("user", "cycles");
   const { club } = useClub();
   const requested = useUrlParams().get("mes");
   const closed = useMemo(() => buildClubShelf(cycles).filter((box) => box.closed && box.game).reverse(), [cycles]);

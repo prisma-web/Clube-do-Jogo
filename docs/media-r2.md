@@ -30,10 +30,29 @@ Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
 |---|---|
 | `catalog/covers/<sha256>.webp` | capas e capas de edição: `scripts/catalog-mvp/publish-media.mjs` |
 | `catalog/screenshots/<sha256>.webp` | galeria: o mesmo script |
+| `catalog/covers/<sha256>.w200.webp`, `.w400.webp` e `catalog/screenshots/<sha256>.w640.webp` | variantes (veja abaixo): `publish-media.mjs` e `scripts/media/catalog-variants.mjs` |
 | `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
 | `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
 
 Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um próximo passo).
+
+## Variantes das imagens do catálogo
+
+Cada capa tem, ao lado do original, `<sha256>.w200.webp` e `<sha256>.w400.webp`; cada captura de tela tem
+`<sha256>.w640.webp`. São limitadas na largura, mantêm a proporção, nunca ampliam (WebP, qualidade 78) e o
+original não muda. `catalogVariantUrl` (`packages/domain/src/catalog-cover.ts`) reescreve só URLs
+`.../catalog/(covers|screenshots)/<64 hex minúsculos>.webp`, preservando `?ar=` e o fragmento; qualquer outra
+URL passa intacta, e aplicar duas vezes não muda o resultado.
+
+O site (`game-cover.tsx`, `srcset` 200w/400w, sem `next/image`) e o app (`ui/game-cover.tsx`, miniatura 200,
+cartão 400) só usam as variantes com `NEXT_PUBLIC_CATALOG_VARIANTS=1` (site) e
+`EXPO_PUBLIC_CATALOG_VARIANTS=1` (app); o herói segue com o original. Se a variante falhar ao carregar, a
+imagem volta ao original uma vez. Sem a variável, nada muda.
+
+Ordem de entrada: 1) publicar o código (a partir daí `catalog:publish-media --execute` já grava as variantes);
+2) `npm run media:catalog-variants` (simulação: contagens e as primeiras chaves, não grava); 3) o mesmo com
+`-- --execute` (`--limit N`, `--concurrency`, padrão 4; é seguro repetir, só cria o que falta); 4) ligar as
+variáveis no site (Vercel, exige novo build) e no build do app.
 
 ## Código
 

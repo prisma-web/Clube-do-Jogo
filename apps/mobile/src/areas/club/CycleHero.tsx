@@ -77,7 +77,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
       {glow ? <ArtGlow src={glow} /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
-          <Image source={art} contentFit="cover" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
+          <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
         </Press>
       ) : null}
       <View className="gap-4 p-4">
@@ -114,6 +114,7 @@ function ArtGlow({ src }: { src: string }) {
       <View style={styles.glowArt}>
         <Image
           source={src}
+          cachePolicy="memory-disk"
           blurRadius={6}
           contentFit="cover"
           style={{

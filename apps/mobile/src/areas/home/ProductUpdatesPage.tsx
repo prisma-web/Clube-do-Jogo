@@ -48,7 +48,7 @@ function SlideRowView({ row }: { row: SlideRow }) {
     case 'image':
       return (
         <View className="mb-4 min-h-[240px] overflow-hidden rounded-card border-hairline border-separator bg-fill-3">
-          <Image source={row.src ?? undefined} accessibilityLabel={row.alt} contentFit="cover" contentPosition={row.position} style={{ width: '100%', aspectRatio: 4 / 3 }} />
+          <Image source={row.src ?? undefined} cachePolicy="memory-disk" accessibilityLabel={row.alt} contentFit="cover" contentPosition={row.position} style={{ width: '100%', aspectRatio: 4 / 3 }} />
         </View>
       );
     case 'minor-title':

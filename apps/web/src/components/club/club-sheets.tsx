@@ -5,7 +5,7 @@ import { useNavTarget } from "@/hooks/use-nav-target";
 import { INVITE_CODE_FORMAT_ERROR, inviteCodeFieldValue, inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
 import { CLUB_NAME_MAX, CLUB_NAME_MIN, clubCreatedMessage, clubNameError, clubSlug, normalizeClubName } from "@clube-do-jogo/domain/club-admin";
 import { createClub } from "@clube-do-jogo/data";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
@@ -45,7 +45,7 @@ export function useOpenNewClub() {
 }
 
 export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const toast = useToast();
   const newClub = useOpenNewClub();
   const [code, setCode] = useState("");
@@ -161,7 +161,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
 }
 
 export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { isDemo } = useApp();
+  const { isDemo } = useAppPick("isDemo");
   const toast = useToast();
   const newClub = useOpenNewClub();
   const [name, setName] = useState("");

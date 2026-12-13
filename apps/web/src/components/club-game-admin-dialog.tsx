@@ -8,7 +8,7 @@ import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
 import { createClient } from "@/lib/supabase/client";
-import { type ClubUndoPreview, useApp } from "./app-provider";
+import { type ClubUndoPreview, useApp, useAppPick } from "./app-provider";
 import type { Club } from "./club-context";
 import { cn } from "@/lib/utils";
 import { GameDialogPreview } from "./game-dialog-preview";
@@ -25,7 +25,7 @@ const resultError = (result: unknown) =>
   result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
 
 function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGameOps & { cycleLoaded: boolean }) | null {
-  const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
+  const { runOptimistic, showError, refreshClubState, isDemo } = useAppPick("runOptimistic", "showError", "refreshClubState", "isDemo");
   const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
   const [cycleLoaded, setCycleLoaded] = useState(false);

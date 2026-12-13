@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useNav } from "@/hooks/use-nav-target";
 import { CalendarDays, ChevronRight, Plus } from "lucide-react";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import {
   DateTile,
@@ -60,7 +60,7 @@ function planningTrailing(meeting: ClubMeetingSummary) {
 
 export default function MeetingsPage() {
   const { club, clubId } = useClub();
-  const { isAdmin, activeCycle } = useApp();
+  const { isAdmin, activeCycle } = useAppPick("isAdmin", "activeCycle");
   const nav = useNav();
   const toast = useToast();
   const meetings = useMeetings();

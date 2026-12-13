@@ -55,6 +55,32 @@ export function coverTier(width: number | null | undefined, hero = false): Cover
   return Number(width) > 0 && Number(width) < COVER_THUMB_MAX ? 'thumb' : 'card';
 }
 
+export type CatalogVariantWidth = 200 | 400 | 640;
+export const COVER_VARIANT_WIDTHS = [200, 400] as const;
+export const SCREENSHOT_VARIANT_WIDTH = 640;
+
+const CATALOG_ORIGINAL = /(^|\/)(catalog\/(?:covers|screenshots)\/[0-9a-f]{64})\.webp(?=[?#]|$)/;
+
+export function catalogVariantUrl(url: string, width: CatalogVariantWidth): string {
+  if (typeof url !== 'string') return url;
+  return url.replace(CATALOG_ORIGINAL, (_, lead: string, path: string) => `${lead}${path}.w${width}.webp`);
+}
+
+export function isCatalogOriginal(url: unknown): boolean {
+  return typeof url === 'string' && CATALOG_ORIGINAL.test(url);
+}
+
+export function coverVariantWidth(cssWidth: number | null | undefined, pixelRatio = 1): 200 | 400 | null {
+  const need = Number(cssWidth) * (Number(pixelRatio) > 0 ? Number(pixelRatio) : 1);
+  if (!(need > 0)) return null;
+  if (need <= 200) return 200;
+  return need <= 400 ? 400 : null;
+}
+
+export function tierVariantWidth(tier: CoverTier): 200 | 400 | null {
+  return tier === 'thumb' ? 200 : tier === 'card' ? 400 : null;
+}
+
 const LOCAL_COVER = /^\/api\/local-catalog\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/cover(?:\?([^#]*))?$/i;
 
 export function localCoverUrl(

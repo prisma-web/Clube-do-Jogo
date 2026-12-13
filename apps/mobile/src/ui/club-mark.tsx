@@ -64,7 +64,7 @@ export function ClubMark({ club, picture, size = 36, className = '' }: { club: {
       style={{ width: size, height: size, borderRadius: radius }}
     >
       {photo ? (
-        <Image source={photo.url} contentFit="cover" contentPosition={avatarContentPosition(photo.crop)} onError={() => setFailed(photo.url)} style={{ width: size, height: size, transform: avatarNativeTransform(photo.crop, size) }} />
+        <Image source={photo.url} cachePolicy="memory-disk" contentFit="cover" contentPosition={avatarContentPosition(photo.crop)} onError={() => setFailed(photo.url)} style={{ width: size, height: size, transform: avatarNativeTransform(photo.crop, size) }} />
       ) : (
         <>
           <Artwork art={clubArt({ id: club.id, art: club.art })} />

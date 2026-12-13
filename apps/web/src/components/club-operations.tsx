@@ -7,11 +7,11 @@ import { useClub } from "./club-provider";
 import { createClient } from "@/lib/supabase/client";
 import { Confirm } from "./ui/confirm";
 import { ListRow, ListSection } from "./ui/list";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 
 export function ArchiveClub() {
   const { club, refresh } = useClub();
-  const { showError } = useApp();
+  const { showError } = useAppPick("showError");
   const router = useAppRouter();
   const [open, setOpen] = useState(false);
   if (!club || !canArchiveClub(club.role)) return null;

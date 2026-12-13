@@ -4,7 +4,7 @@ import { useState } from "react";
 import { accountLabels, productUpdateTitle } from "@clube-do-jogo/domain";
 import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { PlatformsSheet } from "@/components/diary/platforms-sheet";
 import { openProductUpdate } from "@/components/product-update-dialog";
 import { Avatar } from "@/components/ui/avatar";
@@ -14,7 +14,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { getSelectableThemes } from "@/lib/themes";
 
 export default function AccountSettings() {
-  const { profile, theme, unlockedThemeIds, signOut, productUpdate } = useApp();
+  const { profile, theme, unlockedThemeIds, signOut, productUpdate } = useAppPick("profile", "theme", "unlockedThemeIds", "signOut", "productUpdate");
   const [consolesOpen, setConsolesOpen] = useState(false);
   const themeName = getSelectableThemes(unlockedThemeIds).find((option) => option.id === theme)?.name;
   return (

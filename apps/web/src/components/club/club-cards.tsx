@@ -3,7 +3,7 @@
 import { CalendarDays, ChevronRight, MessageCircle } from "lucide-react";
 import { conversationPreview, groupThreadMessages, messagePreviewText, nextMeetingCardLabels, nextMeetingPrompt } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { MessageFrame, MessageQuote, MessageRow } from "@/components/conversation/message-row";
 import type { useThread } from "@/components/conversation/use-thread";
 import {
@@ -85,7 +85,7 @@ export function NextMeetingCard({
   onCreate: () => void;
   className?: string;
 }) {
-  const { isAdmin } = useApp();
+  const { isAdmin } = useAppPick("isAdmin");
   const meeting = meetings.data ? nextMeeting(meetings.data) : null;
   return (
     <ClubCard label={nextMeetingCardLabels.title} href={`${base}/encontros`} hrefLabel={nextMeetingCardLabels.all} className={cn("min-h-[10.5rem]", className)}>
@@ -155,7 +155,7 @@ export function ConversationCard({
   open: boolean;
   className?: string;
 }) {
-  const { profile } = useApp();
+  const { profile } = useAppPick("profile");
   const messages = conversationPreview(thread.state?.messages || []);
   return (
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>

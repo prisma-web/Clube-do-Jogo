@@ -24,6 +24,7 @@ import {
   getMobileClubSupabaseClient,
   getMobileSupabaseClient,
   getRankingFormula,
+  getSupabaseConfig,
   nativeStorage,
   signOutCurrentDevice,
 } from '@/platform';
@@ -33,6 +34,7 @@ import { publishIdentity } from '@/state/identity-scope';
 import { authMessage } from '@/state/auth-messages';
 import { queryCacheBuster, queryCacheIdle, queryCacheStorage } from './query-storage';
 import { forgetSessionSnapshots, readSessionSnapshot, writeSessionSnapshot, type ClubSessionLoad } from './session-snapshot';
+import { authStorageKey, canRestoreOptimistically, isTransientSignOut, readStoredAuthUser } from './session-restore';
 import { activeClubStorageKey, demoClubSelection, resolveCycleSelection, selectedMonthStorageKey } from '@/state/club-session';
 
 export interface MfaChallenge {
@@ -139,6 +141,13 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const recheckRef = useRef<() => void>(() => undefined);
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
+  const queryHold = useRef<{ held: boolean; network: boolean; apply: (online: boolean) => void }>({ held: false, network: true, apply: () => undefined });
+  const holdQueries = useCallback((held: boolean) => {
+    const hold = queryHold.current;
+    if (hold.held === held) return;
+    hold.held = held;
+    hold.apply(hold.network && !held);
+  }, []);
 
   const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
     const readScope = (clubId: string | null) => {
@@ -201,12 +210,19 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       return () => subscription.remove();
     });
     onlineManager.setEventListener(setOnline => {
-      const update = (isConnected: boolean | null | undefined, isInternetReachable: boolean | null | undefined) => {
-        setOnline(Boolean(isConnected) && isInternetReachable !== false);
+      const hold = queryHold.current;
+      hold.apply = setOnline;
+      const reachable = (online: boolean) => {
+        hold.network = online;
+        setOnline(online && !hold.held);
       };
+      const update = (isConnected: boolean | null | undefined, isInternetReachable: boolean | null | undefined) => {
+        reachable(Boolean(isConnected) && isInternetReachable !== false);
+      };
+      if (hold.held) setOnline(false);
       void Network.getNetworkStateAsync()
         .then(network => update(network.isConnected, network.isInternetReachable))
-        .catch(() => setOnline(true));
+        .catch(() => reachable(true));
       const subscription = Network.addNetworkStateListener(network => update(network.isConnected, network.isInternetReachable));
       return () => subscription.remove();
     });
@@ -225,6 +241,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const stopRefresh = bindSupabaseAppState(supabase);
     let mounted = true;
     let hydrateRequest = 0;
+    let started = false;
+    let restored: { userId: string; generation: number; seeded: ClubSessionLoad } | null = null;
+    const config = getSupabaseConfig();
+    const storageKey = config ? authStorageKey(config.url) : null;
+    const storedAuthUser = async () => (storageKey ? readStoredAuthUser(await nativeStorage.getItem(storageKey).catch(() => null)) : null);
     let stopSeededRetry: (() => void) | null = null;
     const clearSeededRetry = () => {
       stopSeededRetry?.();
@@ -269,18 +290,65 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         stopOnline();
       };
     };
+    const beginSession = () => {
+      started = true;
+      restored = null;
+      holdQueries(false);
+      const generation = ++generationRef.current;
+      clearSeededRetry();
+      dropQueries();
+      const nextEpoch = sessionEpochRef.current + 1;
+      sessionEpochRef.current = nextEpoch;
+      setSessionEpoch(nextEpoch);
+      return generation;
+    };
+    const showSession = (userId: string, seeded: ClubSessionLoad | null) => {
+      if (mounted) setState(current => ({
+        ...current,
+        ready: Boolean(seeded),
+        userId,
+        mfaChallenge: null,
+        profile: null,
+        isDemo: false,
+        isAdmin: false,
+        error: null,
+        clubs: [],
+        clubId: null,
+        clubRole: null,
+        switchingClubId: null,
+        ...seeded,
+      }));
+    };
+    const loadSession = async (userId: string, generation: number, seeded: ClubSessionLoad | null) => {
+      try {
+        const loaded = await loadClubSession(userId, null);
+        if (!mounted || generation !== generationRef.current) return;
+        applyLoaded(userId, loaded, seeded);
+      } catch (error) {
+        if (!mounted || generation !== generationRef.current) return;
+        if (seeded) {
+          retrySeededLoad(userId, generation, seeded);
+          return;
+        }
+        setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível carregar sua conta.') }));
+      }
+    };
     const hydrate = async (session: Session | null) => {
       const request = ++hydrateRequest;
       const mfaPending = session ? (await readSessionAssurance(supabase, session)) === 'mfa-required' : false;
       if (!mounted || request !== hydrateRequest) return;
+      if (!session && isTransientSignOut(stateRef.current.userId ?? restored?.userId ?? null, stateRef.current.isDemo, await storedAuthUser())) return;
+      if (!mounted || request !== hydrateRequest) return;
+      const confirmed = restored;
+      if (session && !mfaPending && confirmed?.userId === session.user.id) {
+        restored = null;
+        holdQueries(false);
+        if (confirmed.generation === generationRef.current) await loadSession(confirmed.userId, confirmed.generation, confirmed.seeded);
+        return;
+      }
       if (!shouldHydrateAuthSession(session?.user.id || null, authSnapshot(stateRef.current), mfaPending)) return;
-      const generation = ++generationRef.current;
-      clearSeededRetry();
-      dropQueries();
+      const generation = beginSession();
       if (!session || mfaPending) forgetStoredQueries();
-      const nextEpoch = sessionEpochRef.current + 1;
-      sessionEpochRef.current = nextEpoch;
-      setSessionEpoch(nextEpoch);
       if (!session) {
         if (mounted) setState(current => ({
           ...initialState(),
@@ -300,34 +368,18 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       }
       const userId = session.user.id;
       const seeded = readSessionSnapshot(queryCacheStorage, userId);
-      if (mounted) setState(current => ({
-        ...current,
-        ready: Boolean(seeded),
-        userId,
-        mfaChallenge: null,
-        profile: null,
-        isDemo: false,
-        isAdmin: false,
-        error: null,
-        clubs: [],
-        clubId: null,
-        clubRole: null,
-        switchingClubId: null,
-        ...seeded,
-      }));
-      try {
-        const loaded = await loadClubSession(userId, null);
-        if (!mounted || generation !== generationRef.current) return;
-        applyLoaded(userId, loaded, seeded);
-      } catch (error) {
-        if (!mounted || generation !== generationRef.current) return;
-        if (seeded) {
-          retrySeededLoad(userId, generation, seeded);
-          return;
-        }
-        setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível carregar sua conta.') }));
-      }
+      showSession(userId, seeded);
+      await loadSession(userId, generation, seeded);
     };
+    void storedAuthUser().then(stored => {
+      if (!mounted || !stored) return;
+      const seeded = readSessionSnapshot(queryCacheStorage, stored.userId);
+      if (!seeded || !canRestoreOptimistically(stored, true, started)) return;
+      const generation = beginSession();
+      restored = { userId: stored.userId, generation, seeded };
+      holdQueries(true);
+      showSession(stored.userId, seeded);
+    });
     let pendingHydration: ReturnType<typeof setTimeout> | null = null;
     const initialSessionGate = createInitialSessionGate();
     const scheduleHydrate = (session: Session | null) => {
@@ -348,6 +400,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     });
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!initialSessionGate.shouldApplyInitialRead()) return;
+      if (error && stateRef.current.ready && stateRef.current.userId) return;
       if (error) {
         if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
         return;
@@ -364,9 +417,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
       recheckRef.current = () => undefined;
+      holdQueries(false);
       stopRefresh();
     };
-  }, [dropQueries, forgetStoredQueries, loadClubSession, rememberSession, supabase]);
+  }, [dropQueries, forgetStoredQueries, holdQueries, loadClubSession, rememberSession, supabase]);
 
   const setSelectedMonth = useCallback((month: string) => {
     const current = stateRef.current;

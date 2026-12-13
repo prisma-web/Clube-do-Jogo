@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { CloudOff, TicketX } from "lucide-react";
 import { useInvitePreview } from "@clube-do-jogo/client";
 import { inviteJoinedMessage, parseInviteInput } from "@clube-do-jogo/domain/invites";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { useOpenNewClub } from "@/components/club/club-sheets";
 import { InvitePreview, inviteBlockText } from "@/components/club/invite-preview";
 import { BrandMark } from "@/components/ui/auth-frame";
@@ -42,7 +42,7 @@ function PreviewSkeleton() {
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const input = parseInviteInput(safeDecode(token));
-  const { user, isDemo, sessionKnown } = useApp();
+  const { user, isDemo, sessionKnown } = useAppPick("user", "isDemo", "sessionKnown");
   const toast = useToast();
   const newClub = useOpenNewClub();
   const signedIn = Boolean(user) && !isDemo;

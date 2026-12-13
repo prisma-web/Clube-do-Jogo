@@ -172,7 +172,7 @@ export function RoundCover({ src, size, dim }: { src: string | null | undefined;
   const url = imageUrl(src);
   return (
     <View className="overflow-hidden rounded-full bg-fill-3" style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }}>
-      {url && !failed ? <Image source={url} contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
+      {url && !failed ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
     </View>
   );
 }

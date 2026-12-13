@@ -10,7 +10,7 @@ import {
   type GotyPersonalPick,
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { GameInfoLink } from "@/components/game/game-info-link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,7 +43,7 @@ export function GotyPickerSheet({
   onPick: (game: GotySearchGameResult) => Promise<boolean>;
   onClear: () => Promise<void>;
 }) {
-  const { isDemo, dataClient } = useApp();
+  const { isDemo, dataClient } = useAppPick("isDemo", "dataClient");
   const goty = dataClient.goty;
   const [query, setQuery] = useUrlText("modalQuery");
   const [yearsParam, setYearsParam] = useUrlText("modalTab");

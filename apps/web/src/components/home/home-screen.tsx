@@ -1,6 +1,6 @@
 "use client";
 
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
@@ -12,7 +12,7 @@ import { PendingVotesCard } from "./pending-votes-card";
 const TABS = ["todos", "amigos"] as const;
 
 export function HomeScreen() {
-  const { user } = useApp();
+  const { user } = useAppPick("user");
   const [tab, setTab] = useTabParam("ver", TABS, "todos");
   if (!user)
     return (

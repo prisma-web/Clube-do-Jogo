@@ -9,13 +9,13 @@ import {
 } from "@clube-do-jogo/data";
 import { ACCOUNT_MESSAGES } from "@clube-do-jogo/domain";
 import { useEffect, useState } from "react";
-import { useApp } from "@/components/app-provider";
+import { useAppPick } from "@/components/app-provider";
 import { Notice } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
 
 export function useAccountPreferences() {
-  const { user, isDemo } = useApp();
+  const { user, isDemo } = useAppPick("user", "isDemo");
   const toast = useToast();
   const [saved, setSaved] = useState<AccountPreferences | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
