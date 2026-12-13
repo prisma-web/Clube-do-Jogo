@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { cancelAnimation, scrollTo, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, scrollTo, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withDecay, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { trailerLabels, youtubeVideoId } from '@clube-do-jogo/domain';
@@ -18,6 +18,9 @@ export const TRAILER_BAR = 60;
 
 const HEADER_ROOM = 56;
 const ROOM_UNDER_CONTENT = 32;
+const SCROLL_SLOP = 10;
+const GLIDE_DRIFT = 2;
+const GLIDE_LAG = 3;
 
 export function useTrailer(url: string | null | undefined, focused: boolean) {
   const videoId = youtubeVideoId(url);
@@ -60,6 +63,9 @@ export function TrailerDock({ videoId, onUnavailable }: { videoId: string; onUna
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const grab = useSharedValue<Point>({ x: 0, y: 0 });
+  const scrollStart = useSharedValue(0);
+  const glide = useSharedValue(0);
+  const gliding = useSharedValue(false);
 
   useEffect(() => {
     opacity.set(withTiming(1, timing.open));
@@ -109,6 +115,40 @@ export function TrailerDock({ videoId, onUnavailable }: { videoId: string; onUna
     'worklet';
     scrollTo(scroller, 0, 0, animated);
   };
+
+  useAnimatedReaction(
+    () => glide.get(),
+    (to, from) => {
+      if (!gliding.get() || from === null) return;
+      if (Math.abs(scrolled.get() - from) > GLIDE_DRIFT + Math.abs(to - from) * GLIDE_LAG) {
+        gliding.set(false);
+        cancelAnimation(glide);
+        return;
+      }
+      scrollTo(scroller, 0, to, false);
+    },
+  );
+  const scroll = usePanGesture({
+    enabled: !docked,
+    activeOffsetY: [-SCROLL_SLOP, SCROLL_SLOP],
+    failOffsetX: [-SCROLL_SLOP, SCROLL_SLOP],
+    onActivate: () => {
+      const from = gliding.get() ? glide.get() : scrolled.get();
+      gliding.set(false);
+      cancelAnimation(glide);
+      scrollStart.set(from);
+      glide.set(from);
+    },
+    onUpdate: (e) => {
+      const to = Math.max(0, scrollStart.get() - e.translationY);
+      glide.set(to);
+      scrollTo(scroller, 0, to, false);
+    },
+    onDeactivate: (e) => {
+      gliding.set(true);
+      glide.set(withDecay({ velocity: -e.velocityY, clamp: [0, Number.MAX_SAFE_INTEGER] }, () => gliding.set(false)));
+    },
+  });
 
   const pan = usePanGesture({
     onActivate: () => {
@@ -169,7 +209,11 @@ export function TrailerDock({ videoId, onUnavailable }: { videoId: string; onUna
         className="absolute left-0 top-0 overflow-hidden bg-black"
         style={[{ width: video.width, height: video.height }, docked ? styles.lifted : null, frame]}
       >
-        <TrailerPlayer ref={player} videoId={videoId} onPlaying={(on) => isPlaying.set(on)} onUnavailable={onUnavailable} />
+        <GestureDetector gesture={scroll}>
+          <View collapsable={false} style={StyleSheet.absoluteFill}>
+            <TrailerPlayer ref={player} videoId={videoId} onPlaying={(on) => isPlaying.set(on)} onUnavailable={onUnavailable} />
+          </View>
+        </GestureDetector>
       </Animated.View>
       {docked ? (
         <Animated.View collapsable={false} className="absolute left-0 top-0" style={[mini, handle]}>
