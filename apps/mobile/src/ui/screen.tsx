@@ -1,22 +1,23 @@
 import { createContext, memo, startTransition, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
-import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
+import { RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps, type ScrollViewProps } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type PagerView from 'react-native-pager-view';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
+import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useScrollOffset, useSharedValue, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { goBack } from '@/lib/nav';
 import { useBottomRoom } from '@/shell/insets';
 import { MainActions } from '@/shell/MainActions';
 import { useTabRetap } from '@/shell/tab-retap';
-import { REM, useColor } from '@/theme';
+import { REM } from '@/theme';
 import { nativeShadow, useThemeTokens } from '@/theme/surfaces';
 import { Icon, MAX_FONT_SCALE, Press, Text, type IconName } from './base';
 import { Segmented } from './controls';
 import { BodyGate, usePageBody, usePageEntered } from './page-entry';
 import { AnimatedPagerView, usePagerPosition } from './pager';
 import { useAnyLayerOpen } from './presence';
+import { PullMark, useRestingOffset } from './pull-mark';
 
 export const TOP_BAR = 52;
 const MAIN_BAR = 3.5 * REM;
@@ -123,21 +124,38 @@ export interface ScreenProps extends HeaderProps {
   hero?: ReactNode;
 }
 
-function useRefresh(onRefresh?: () => Promise<unknown>, offset?: number) {
+export interface Refresh {
+  control: ReactElement<RefreshControlProps>;
+  refreshing: boolean;
+}
+
+export function useRefresh(onRefresh?: () => Promise<unknown>, offset?: number): Refresh | undefined {
   const [refreshing, setRefreshing] = useState(false);
-  const tint = useColor('accent');
   if (!onRefresh) return undefined;
+  return {
+    refreshing,
+    control: (
+      <RefreshControl
+        refreshing={refreshing}
+        tintColor="transparent"
+        colors={['transparent']}
+        progressBackgroundColor="transparent"
+        progressViewOffset={offset}
+        onRefresh={() => {
+          setRefreshing(true);
+          void onRefresh().finally(() => setRefreshing(false));
+        }}
+      />
+    ),
+  };
+}
+
+function Refreshable({ refresh, offset, top, children }: { refresh: Refresh | undefined; offset: SharedValue<number>; top?: number; children: ReactNode }) {
+  if (!refresh) return <>{children}</>;
   return (
-    <RefreshControl
-      refreshing={refreshing}
-      tintColor={tint}
-      colors={[tint]}
-      progressViewOffset={offset}
-      onRefresh={() => {
-        setRefreshing(true);
-        void onRefresh().finally(() => setRefreshing(false));
-      }}
-    />
+    <PullMark refreshing={refresh.refreshing} offset={offset} top={top}>
+      {children}
+    </PullMark>
   );
 }
 
@@ -146,6 +164,8 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
   const typing = useRef<KeyboardAwareScrollViewRef>(null);
+  const scrolledTo = useScrollOffset(scroller);
+  const typed = useRestingOffset();
   useTabRetap(() => (keyboard ? typing.current : scroller.current)?.scrollTo({ y: 0, animated: true }));
   const content = { paddingHorizontal: bleed ? 0 : 16, paddingTop: hero ? 0 : 12, paddingBottom: room, gap: 24 };
   const gated = <BodyGate>{children}</BodyGate>;
@@ -154,14 +174,18 @@ export function Screen({ children, scroll = true, keyboard, onRefresh, bleed, he
       {gated}
     </View>
   ) : keyboard ? (
-    <KeyboardAwareScrollView ref={typing} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
-      {gated}
-    </KeyboardAwareScrollView>
+    <Refreshable refresh={refresh} offset={typed.offset}>
+      <KeyboardAwareScrollView ref={typing} bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh?.control} onScrollEndDrag={typed.onScrollEndDrag} onMomentumScrollEnd={typed.onMomentumScrollEnd}>
+        {gated}
+      </KeyboardAwareScrollView>
+    </Refreshable>
   ) : (
-    <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh}>
-      {hero}
-      <ScreenScroll value={scroller}>{gated}</ScreenScroll>
-    </Animated.ScrollView>
+    <Refreshable refresh={refresh} offset={scrolledTo}>
+      <Animated.ScrollView ref={scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={content} refreshControl={refresh?.control}>
+        {hero}
+        <ScreenScroll value={scroller}>{gated}</ScreenScroll>
+      </Animated.ScrollView>
+    </Refreshable>
   );
   return (
     <View className="flex-1">
@@ -195,10 +219,12 @@ export function MediaScreen({ leading, trailing, onRefresh, frame, overlay, chil
   const barHeight = top + 2.25 * REM + 24;
   return (
     <View className="flex-1">
-      <Animated.ScrollView ref={scroller} onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh}>
-        {frame}
-        <BodyGate>{children}</BodyGate>
-      </Animated.ScrollView>
+      <Refreshable refresh={refresh} offset={scrolled} top={top}>
+        <Animated.ScrollView ref={scroller} onScroll={onScroll} contentContainerStyle={{ paddingBottom: room }} refreshControl={refresh?.control}>
+          {frame}
+          <BodyGate>{children}</BodyGate>
+        </Animated.ScrollView>
+      </Refreshable>
       <Animated.View pointerEvents="none" className="border-b-hairline border-separator bg-bg" style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight }, barFill]} />
       {overlay ? <MediaPageContext value={{ scrolled, scroller }}>{overlay}</MediaPageContext> : null}
       <View pointerEvents="box-none" className="absolute inset-x-0 flex-row items-start justify-between gap-2 p-3" style={{ top }}>
@@ -210,7 +236,7 @@ export function MediaScreen({ leading, trailing, onRefresh, frame, overlay, chil
 }
 
 interface ListHost {
-  refresh?: ReactElement;
+  refresh?: Refresh;
   gap: number;
   memory?: PageMemory;
   active: boolean;
@@ -247,6 +273,7 @@ export function PageList<T>({ header, footer, gap, ref, onScrollBeginDrag, onScr
   const host = use(ListHostContext);
   const room = useBottomRoom();
   const scroller = useAnimatedRef<Animated.ScrollView>();
+  const scrolledTo = useScrollOffset(scroller);
   const list = useRef<FlashListRef<T> | null>(null);
   const memory = host?.memory;
   const resume = useRef((memory?.get(SCROLL_OFFSET) as number | undefined) ?? 0);
@@ -268,12 +295,13 @@ export function PageList<T>({ header, footer, gap, ref, onScrollBeginDrag, onScr
   return (
     <ListScroller value={scroller}>
       <ScreenScroll value={host?.active === false ? null : scroller}>
+        <Refreshable refresh={host?.refresh} offset={scrolledTo}>
         <FlashList
           ref={attach}
           renderScrollComponent={PageScroll}
           keyboardShouldPersistTaps="handled"
           drawDistance={DRAW_DISTANCE}
-          refreshControl={host?.refresh}
+          refreshControl={host?.refresh?.control}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room }}
           ListHeaderComponent={header ? <View style={{ gap: space, paddingBottom: space }}>{header}</View> : null}
           ListFooterComponent={footer ? <View style={{ gap: space, paddingTop: space }}>{footer}</View> : null}
@@ -299,6 +327,7 @@ export function PageList<T>({ header, footer, gap, ref, onScrollBeginDrag, onScr
           }}
           {...props}
         />
+        </Refreshable>
       </ScreenScroll>
     </ListScroller>
   );
@@ -378,6 +407,7 @@ function ScrollTabPage({ active, gap, memory, onRefresh, children }: TabPageProp
   const room = useBottomRoom();
   const refresh = useRefresh(onRefresh);
   const scroller = useAnimatedRef<Animated.ScrollView>();
+  const scrolledTo = useScrollOffset(scroller);
   const resume = useRef((memory.get(SCROLL_OFFSET) as number | undefined) ?? 0);
   const keep = (event: NativeSyntheticEvent<NativeScrollEvent>) => void memory.set(SCROLL_OFFSET, event.nativeEvent.contentOffset.y);
   useTabRetap(() => {
@@ -387,10 +417,11 @@ function ScrollTabPage({ active, gap, memory, onRefresh, children }: TabPageProp
     scroller.current?.scrollTo({ y: 0, animated: true });
   });
   return (
+    <Refreshable refresh={refresh} offset={scrolledTo}>
     <Animated.ScrollView
       ref={scroller}
       keyboardShouldPersistTaps="handled"
-      refreshControl={refresh}
+      refreshControl={refresh?.control}
       contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, gap }}
       onScrollBeginDrag={() => {
         resume.current = 0;
@@ -408,6 +439,7 @@ function ScrollTabPage({ active, gap, memory, onRefresh, children }: TabPageProp
         <ScreenScroll value={active ? scroller : null}>{children}</ScreenScroll>
       </PageState>
     </Animated.ScrollView>
+    </Refreshable>
   );
 }
 

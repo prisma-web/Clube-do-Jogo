@@ -1,5 +1,5 @@
 import { memo, startTransition, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { View } from 'react-native';
 import type PagerView from 'react-native-pager-view';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
@@ -11,7 +11,6 @@ import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
 import { useBottomRoom } from '@/shell/insets';
 import { useTabRetap } from '@/shell/tab-retap';
-import { useColor } from '@/theme';
 import { Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { ChipRow, Segmented } from '@/ui/controls';
@@ -19,7 +18,8 @@ import { EmptyState } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { SectionHeader } from '@/ui/list';
 import { AnimatedPagerView, usePagerPosition } from '@/ui/pager';
-import { TopBar } from '@/ui/screen';
+import { PullMark, useRestingOffset } from '@/ui/pull-mark';
+import { TopBar, useRefresh } from '@/ui/screen';
 import { CatalogPending } from './CatalogPending';
 import { CommunityLists, CommunityPeople, FilterChip, GameCell, GameGridSkeleton, RowsSkeleton, SearchSection } from './SearchParts';
 import { bounded } from '@/ui/bounded';
@@ -77,8 +77,8 @@ interface Paged<T> {
 
 function PagedList<T extends { id: string }>({ query, header, footer, skeleton, empty, errorTitle, columns = 1, renderItem }: { query: Paged<T>; header: ReactElement; footer?: ReactNode; skeleton: ReactNode; empty: ReactNode; errorTitle: string; columns?: number; renderItem: (item: T) => ReactElement }) {
   const room = useBottomRoom();
-  const tint = useColor('accent');
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useRefresh(query.refetch);
+  const resting = useRestingOffset();
   const { items } = query;
   const list = useRetapToTop<T>();
   const renderCell = useCallback(
@@ -95,40 +95,34 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
     empty
   );
   return (
-    <FlashList
-      ref={list}
-      key={columns}
-      data={items ?? []}
-      numColumns={columns}
-      keyExtractor={idOf}
-      renderItem={renderCell}
-      ListHeaderComponent={header}
-      ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
-      ListFooterComponent={
-        <>
-          <Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />
-          {footer}
-        </>
-      }
-      onEndReachedThreshold={0.6}
-      onEndReached={() => {
-        if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage();
-      }}
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, opacity: query.isPlaceholderData && items?.length ? 0.5 : 1 }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          tintColor={tint}
-          colors={[tint]}
-          onRefresh={() => {
-            setRefreshing(true);
-            void query.refetch().finally(() => setRefreshing(false));
-          }}
-        />
-      }
-    />
+    <PullMark key={columns} refreshing={!!refresh?.refreshing} offset={resting.offset}>
+      <FlashList
+        ref={list}
+        key={columns}
+        data={items ?? []}
+        numColumns={columns}
+        keyExtractor={idOf}
+        renderItem={renderCell}
+        ListHeaderComponent={header}
+        ListEmptyComponent={<View style={{ minHeight: 320 }}>{body}</View>}
+        ListFooterComponent={
+          <>
+            <Footer loading={query.isFetchingNextPage} error={query.isFetchNextPageError ? query.error : null} />
+            {footer}
+          </>
+        }
+        onEndReachedThreshold={0.6}
+        onEndReached={() => {
+          if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) void query.fetchNextPage();
+        }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room, opacity: query.isPlaceholderData && items?.length ? 0.5 : 1 }}
+        refreshControl={refresh?.control}
+        onScrollEndDrag={resting.onScrollEndDrag}
+        onMomentumScrollEnd={resting.onMomentumScrollEnd}
+      />
+    </PullMark>
   );
 }
 
