@@ -10,6 +10,8 @@ import {
   createQueryClient,
   isPlainData,
   PERSISTED_CACHE,
+  refetchOnFocus,
+  shouldRetryQuery,
   persistedCacheKey,
   persistQueries,
   persistsQuery,
@@ -349,4 +351,17 @@ test('a scheduled write waits for an idle moment; leaving the app writes at once
   assert.equal(cancelled, 1, 'the flush replaces the idle write');
   assert.match(storage.items.get(persistedCacheKey('user-1')) ?? '', /g3/);
   running.stop();
+});
+
+test('queries do not retry statements the database cancelled or refused under load', () => {
+  assert.equal(shouldRetryQuery(0, { code: '57014', message: 'canceling statement due to statement timeout' }), false);
+  assert.equal(shouldRetryQuery(0, { status: 503, message: 'Service Unavailable' }), false);
+  assert.equal(shouldRetryQuery(0, new TypeError('Network request failed')), false);
+  assert.equal(shouldRetryQuery(0, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' }), true);
+  assert.equal(shouldRetryQuery(1, { code: 'PGRST116', message: 'no rows' }), false);
+});
+
+test('a returning focus refetches only data older than five minutes', () => {
+  assert.equal(refetchOnFocus({ state: { dataUpdatedAt: Date.now() - 60_000 } }), false);
+  assert.equal(refetchOnFocus({ state: { dataUpdatedAt: Date.now() - 6 * 60_000 } }), true);
 });

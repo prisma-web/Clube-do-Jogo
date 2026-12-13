@@ -41,7 +41,7 @@ export function useUnreadSummary() {
     queryKey: keys.notificationSummary(session),
     enabled: signedIn(session),
     queryFn: () => fetchUnreadSummary(account(session)),
-    refetchInterval: 60_000,
+    refetchInterval: 5 * 60_000,
   });
 }
 

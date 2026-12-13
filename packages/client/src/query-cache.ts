@@ -6,7 +6,29 @@ import type { ClientSession } from './session';
 export const QUERY_TIMES = {
   staleTime: 60_000,
   gcTime: 30 * 60_000,
+  focusRefetchAfter: 5 * 60_000,
+  retryDelay: 4_000,
 } as const;
+
+const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|\b(429|5\d\d)\b/i;
+
+function errorText(error: unknown): string {
+  if (!error || typeof error !== 'object') return String(error ?? '');
+  const { code, status, message } = error as { code?: unknown; status?: unknown; message?: unknown };
+  return [code, status, message].filter(part => part !== undefined && part !== null).join(' ');
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && !OVERLOAD_ERROR.test(errorText(error));
+}
+
+export function queryRetryDelay(): number {
+  return QUERY_TIMES.retryDelay + Math.round(Math.random() * QUERY_TIMES.retryDelay);
+}
+
+export function refetchOnFocus(query: { state: { dataUpdatedAt: number } }): boolean {
+  return Date.now() - query.state.dataUpdatedAt > QUERY_TIMES.focusRefetchAfter;
+}
 
 export const PERSISTED_CACHE = {
   version: 2,
@@ -43,9 +65,11 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: 1,
+        retry: shouldRetryQuery,
+        retryDelay: queryRetryDelay,
         staleTime: QUERY_TIMES.staleTime,
         gcTime: QUERY_TIMES.gcTime,
+        refetchOnWindowFocus: refetchOnFocus,
         refetchOnReconnect: true,
       },
     },

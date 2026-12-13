@@ -1,6 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import type { Database, DataSupabaseClient } from "@clube-do-jogo/data";
+import { REALTIME_OPTIONS, type Database, type DataSupabaseClient } from "@clube-do-jogo/data";
 import { scopedFetch } from "../club-scope";
 let accountClient: DataSupabaseClient | undefined;
 const scopedClients = new Map<string, DataSupabaseClient>();
@@ -13,6 +13,7 @@ export function createClient(clubId: string | null = null): DataSupabaseClient {
 
   const account = (accountClient ||= createBrowserClient<Database>(url, anonKey, {
     global: { fetch: scopedFetch(null) },
+    realtime: REALTIME_OPTIONS,
   }));
   if (!clubId) return account;
   const cached = scopedClients.get(clubId);
@@ -21,6 +22,7 @@ export function createClient(clubId: string | null = null): DataSupabaseClient {
     accessToken: async () =>
       (await account.auth.getSession()).data.session?.access_token || null,
     global: { fetch: scopedFetch(clubId) },
+    realtime: REALTIME_OPTIONS,
   });
   const client = new Proxy(scoped, {
     get(target, property) {

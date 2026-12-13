@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Database, DataSupabaseClient } from './supabase';
+import { REALTIME_OPTIONS, type Database, type DataSupabaseClient } from './supabase';
 
 export const clubScopedTables: ReadonlySet<string> = new Set([
   'votes',
@@ -71,6 +71,7 @@ export function createClubScopedClient(account: DataSupabaseClient, config: Club
   const scoped = createClient<Database>(config.url, config.key, {
     accessToken: async () => (await account.auth.getSession()).data.session?.access_token || null,
     global: { fetch: scopedFetch(config.clubId, config.fetch) },
+    realtime: REALTIME_OPTIONS,
   });
   return new Proxy(scoped, {
     get(target, property) {
