@@ -125,17 +125,38 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
   );
 });
 
+const GLOW_PX = 32;
+const GLOW_BOX = 1024;
+
 function ArtGlow({ src }: { src: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => {
+      const context = canvas.current?.getContext("2d");
+      if (!context) return;
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      context.clearRect(0, 0, GLOW_PX, GLOW_PX);
+      context.filter = `blur(${(6 * GLOW_PX) / 64}px) saturate(1.5)`;
+      context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, GLOW_PX, GLOW_PX);
+    };
+    image.src = src;
+    return () => {
+      image.onload = null;
+    };
+  }, [src]);
   return (
     <span
       aria-hidden
       className="pointer-events-none absolute inset-0 -z-10 opacity-[0.26] [mask-image:linear-gradient(to_top,light-dark(rgb(0_0_0/0.45),#000),transparent_75%)]"
     >
-      <img
-        src={src}
-        alt=""
-        decoding="async"
-        className="absolute left-1/2 top-1/2 size-16 origin-center -translate-x-1/2 -translate-y-1/2 scale-[16] object-cover blur-[6px] saturate-150 will-change-transform"
+      <canvas
+        ref={canvas}
+        width={GLOW_PX}
+        height={GLOW_PX}
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        style={{ width: GLOW_BOX, height: GLOW_BOX }}
       />
     </span>
   );
