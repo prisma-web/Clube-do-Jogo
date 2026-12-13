@@ -47,10 +47,14 @@ export function followThread(input: {
   const reload = async () => {
     timer = undefined;
     running = true;
-    dirty = false;
+    dirty = queryClient.isFetching({ queryKey, exact: true }) > 0;
     const seen = edits();
-    await queryClient.refetchQueries({ queryKey, exact: true });
-    running = false;
+    try {
+      await queryClient.refetchQueries({ queryKey, exact: true });
+    } catch {
+    } finally {
+      running = false;
+    }
     if (!stopped && (dirty || seen !== edits())) request();
   };
   const stop = input.subscribe((change) => {

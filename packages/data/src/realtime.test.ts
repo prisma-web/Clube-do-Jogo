@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { createClient } from '@supabase/supabase-js';
 import { CHANNEL_RELEASE_MS, CHANNEL_REOPEN_MS, watchChanges, type ChangeBinding, type TableChange } from './realtime';
 import type { DataSupabaseClient } from './supabase';
 
@@ -188,6 +189,149 @@ test('closing our own released channel does not reopen it', () => {
     mock.timers.tick(CHANNEL_REOPEN_MS[CHANNEL_REOPEN_MS.length - 1]);
     assert.equal(opened.length, 1);
   } finally {
+    mock.timers.reset();
+  }
+});
+
+test('leaving during reopen backoff and remounting afterward opens a live channel', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened, removed } = fakeRealtime();
+    const stop = watchChanges(supabase, notifications, { onChange: () => undefined });
+    opened[0].report('SUBSCRIBED');
+    opened[0].report('CLOSED');
+    assert.deepEqual(removed, [opened[0]]);
+    mock.timers.tick(700);
+    stop();
+    mock.timers.tick(400);
+    assert.equal(opened.length, 1);
+    const seen: string[] = [];
+    watchChanges(supabase, notifications, { onChange: change => seen.push(String(change.new.id)) });
+    assert.equal(opened.length, 2);
+    opened[1].emit('user_notifications', { id: 'n3' });
+    assert.deepEqual(seen, ['n3']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('late callbacks from a replaced channel cannot disrupt or duplicate the active replacement', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened } = fakeRealtime();
+    const seen: string[] = [];
+    const statuses: string[] = [];
+    watchChanges(supabase, notifications, {
+      onChange: change => seen.push(String(change.new.id)),
+      onStatus: status => statuses.push(status),
+    });
+    opened[0].report('CLOSED');
+    mock.timers.tick(CHANNEL_REOPEN_MS[0]);
+    assert.equal(opened.length, 2);
+    opened[1].report('SUBSCRIBED');
+    opened[0].report('CLOSED');
+    opened[0].emit('user_notifications', { id: 'stale' });
+    mock.timers.tick(CHANNEL_REOPEN_MS[1]);
+    assert.equal(opened.length, 2);
+    assert.deepEqual(seen, []);
+    assert.deepEqual(statuses, ['CLOSED', 'SUBSCRIBED']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('real Supabase RealtimeClient tears down a channel closed before join ack with no zombie rejoins', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  type Frame = [string | null, string | null, string, string, Record<string, unknown>];
+  const sent: Frame[] = [];
+  const sockets: FakeSocket[] = [];
+  class FakeSocket {
+    static readonly CONNECTING = 0;
+    static readonly OPEN = 1;
+    static readonly CLOSING = 2;
+    static readonly CLOSED = 3;
+    readyState = FakeSocket.CONNECTING;
+    binaryType = 'arraybuffer';
+    onopen: (() => void) | null = null;
+    onclose: ((event: { code: number; reason: string }) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    onmessage: ((event: { data: string }) => void) | null = null;
+    constructor() {
+      sockets.push(this);
+      setTimeout(() => {
+        this.readyState = FakeSocket.OPEN;
+        this.onopen?.();
+      }, 0);
+    }
+    send(raw: string) {
+      sent.push(JSON.parse(raw) as Frame);
+    }
+    close() {
+      this.readyState = FakeSocket.CLOSED;
+      this.onclose?.({ code: 1000, reason: '' });
+    }
+    receive(frame: Frame) {
+      this.onmessage?.({ data: JSON.stringify(frame) });
+    }
+  }
+  const client = createClient('https://example.supabase.co', 'anon-key', {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    realtime: { transport: FakeSocket as unknown as typeof WebSocket },
+  });
+  try {
+    const statuses: string[] = [];
+    const stop = watchChanges(client as unknown as DataSupabaseClient, notifications, {
+      onChange: () => undefined,
+      onStatus: status => statuses.push(status),
+    });
+    mock.timers.tick(10);
+    await Promise.resolve();
+    const firstJoin = sent.find(frame => frame[3] === 'phx_join');
+    assert.ok(firstJoin);
+    const [firstJoinRef, , firstTopic] = firstJoin;
+
+    sockets[0].receive([firstJoinRef, null, firstTopic, 'phx_close', {}]);
+    await Promise.resolve();
+    assert.deepEqual(statuses, ['CLOSED']);
+
+    mock.timers.tick(CHANNEL_REOPEN_MS[0] + 10);
+    await Promise.resolve();
+    const joinsAfterReopen = sent.filter(frame => frame[3] === 'phx_join');
+    assert.equal(joinsAfterReopen.length, 2);
+    const [secondJoinRef, secondRef, secondTopic] = joinsAfterReopen[1];
+    assert.notEqual(secondTopic, firstTopic);
+
+    sockets[0].receive([
+      secondJoinRef,
+      secondRef,
+      secondTopic,
+      'phx_reply',
+      { status: 'ok', response: { postgres_changes: [{ id: 1, event: '*', schema: 'public', table: 'user_notifications', filter: 'user_id=eq.ana' }] } },
+    ]);
+    await Promise.resolve();
+    assert.deepEqual(statuses, ['CLOSED', 'SUBSCRIBED']);
+
+    mock.timers.tick(25_000);
+    await Promise.resolve();
+    assert.equal(
+      sent.filter(frame => frame[3] === 'phx_join' && frame[2] === firstTopic).length,
+      1,
+      'the closed first channel must never send a zombie phx_join',
+    );
+
+    stop();
+    mock.timers.tick(CHANNEL_RELEASE_MS + 10);
+    await Promise.resolve();
+    const leaveFrame = sent.find(frame => frame[3] === 'phx_leave' && frame[2] === secondTopic);
+    if (leaveFrame) {
+      sockets[0].receive([secondJoinRef, leaveFrame[1], secondTopic, 'phx_reply', { status: 'ok', response: {} }]);
+    }
+    await Promise.resolve();
+    mock.timers.tick(25_000);
+    await Promise.resolve();
+    assert.equal(client.realtime.getChannels().length, 0);
+  } finally {
+    await client.realtime.disconnect();
     mock.timers.reset();
   }
 });

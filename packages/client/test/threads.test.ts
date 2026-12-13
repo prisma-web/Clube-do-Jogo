@@ -140,3 +140,63 @@ test('a reaction removed with only its own id in the event still refreshes the t
   await settle();
   assert.equal(reads, 2);
 });
+
+test('an event arriving during a slow initial load triggers one follow-up fetch once that load settles', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const queryClient = createQueryClient();
+  const server = fakeServer();
+  server.post();
+  observe(t, queryClient, server.read);
+  const live = liveThread(queryClient);
+  t.after(live.stop);
+  assert.equal(server.pending.length, 1);
+
+  server.post();
+  live.emit(posted);
+  mock.timers.tick(THREAD_RELOAD_DELAY_MS);
+  await settle();
+  assert.equal(server.pending.length, 1);
+
+  server.pending.shift()?.();
+  await settle();
+  assert.equal(queryClient.getQueryData<ThreadState>(threadKey)?.messages.length, 1);
+
+  mock.timers.tick(THREAD_RELOAD_DELAY_MS);
+  await settle();
+  assert.equal(server.pending.length, 1);
+  server.pending.shift()?.();
+  await settle();
+  assert.equal(queryClient.getQueryData<ThreadState>(threadKey)?.messages.length, 2);
+});
+
+test('a failed live refetch does not jam future refreshes', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const queryClient = createQueryClient();
+  let reads = 0;
+  observe(t, queryClient, async () => thread(++reads));
+  await settle();
+  const live = liveThread(queryClient);
+  t.after(live.stop);
+
+  const original = queryClient.refetchQueries.bind(queryClient);
+  let failOnce = true;
+  queryClient.refetchQueries = ((...args: Parameters<typeof original>) => {
+    if (failOnce) {
+      failOnce = false;
+      return Promise.reject(new Error('boom'));
+    }
+    return original(...args);
+  }) as typeof queryClient.refetchQueries;
+
+  live.emit(posted);
+  mock.timers.tick(THREAD_RELOAD_DELAY_MS);
+  await settle();
+  assert.equal(reads, 1);
+
+  live.emit(posted);
+  mock.timers.tick(THREAD_RELOAD_DELAY_MS);
+  await settle();
+  assert.equal(reads, 2);
+});
