@@ -49,13 +49,9 @@ export function SkeletonHold({ children }: { children: ReactNode }) {
   );
 }
 
-export function Arrival({ children }: { late?: boolean; children: ReactNode }) {
-  return <>{children}</>;
-}
-
 export function useReveal(loading: boolean) {
   const hold = (skeleton: ReactNode) => <SkeletonHold>{skeleton}</SkeletonHold>;
-  return { holding: loading, shown: loading, late: false, hold };
+  return { holding: loading, hold };
 }
 
 export function Reveal({ loading, skeleton, children }: { loading: boolean; skeleton: ReactNode; children?: ReactNode | (() => ReactNode) }) {

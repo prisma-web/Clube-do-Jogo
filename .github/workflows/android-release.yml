@@ -4,7 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    # Runs on master only warm the caches: tag runs can read only what master saved.
     branches: [master]
     paths:
       - package-lock.json
@@ -110,17 +109,14 @@ jobs:
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --clean --no-install
 
-      # After prebuild so its cache key covers the generated Gradle files. Saves only on master.
       - uses: gradle/actions/setup-gradle@v5
 
-      # CMake reads the launcher variables, so every native module compiles through ccache.
       - name: Set up ccache
         run: |
           command -v ccache >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache; }
           {
             echo "CCACHE_DIR=$HOME/.ccache"
             echo "CCACHE_MAXSIZE=1G"
-            # The NDK is installed again on each runner, so compare the compiler by content, not mtime.
             echo "CCACHE_COMPILERCHECK=content"
             echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime"
             echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
