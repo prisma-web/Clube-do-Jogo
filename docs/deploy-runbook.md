@@ -742,3 +742,21 @@ banco não mudam. Nada disso pode ser feito antes de o código estar publicado.
 - [ ] Só então: `NEXT_PUBLIC_CATALOG_VARIANTS=1` na Vercel (Production) e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=1`
       no próximo build do app.
 - [ ] Reverter: remover a variável e refazer o deploy/build; as variantes ficam no bucket sem custo de uso.
+
+## 10. Ensaio no Neon `clube-app` (N4a)
+
+Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo e as decisões estão em
+`infra/neon-app/README.md`.
+
+- [ ] No Neon, crie o projeto `clube-app` em `aws-sa-east-1` (Postgres 17) e um branch de ensaio. Ligue a Data API
+      com a JWKS do `apps/cf-api` (`https://clubedojogo-api.prismasoft.net/.well-known/jwks.json`).
+- [ ] No branch de ensaio, aplique `infra/neon-app/001_neon_auth_compat.sql`, depois o schema do app com
+      `source scripts/sql-steps.sh && apply_sql_steps . psql -X -q -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL"` (os
+      seeds de ciclo que ele insere saem no `--truncate-target`), depois `002_detach_auth_users_fks.sql` e
+      `003_neon_profile_lifecycle.sql`, cada arquivo numa conexão nova de `psql -v ON_ERROR_STOP=1`.
+- [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, usuário somente leitura)
+      e `TARGET_DATABASE_URL` (branch de ensaio). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
+- [ ] Rode `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql
+      --email-map email-map.json --report report.json`. Confira `committed: true` e `elapsedMs` abaixo de 60 000.
+- [ ] Carregue o seed no D1 de ensaio com `npx wrangler d1 execute OPS_DB --file ops-identities.sql` (em
+      `apps/cf-api`) e apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
