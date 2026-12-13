@@ -2,21 +2,17 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import {
+  BRAND_BUBBLE as bubble,
+  BRAND_BUTTONS as buttons,
+  BRAND_HALF,
+  BRAND_INK as ink,
+  BRAND_SHAPE as regular,
+  BRAND_SHAPE_SMALL as small,
+} from '../packages/domain/src/brand-mark.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ink = '#201f2d';
 const ground = ['#3d3c56', '#2c2b3f'];
-const buttons = [
-  { x: 0, y: -1, color: '#9b87ff' },
-  { x: 1, y: 0, color: '#23aaa1' },
-  { x: 0, y: 1, color: '#fa6b5d' },
-  { x: -1, y: 0, color: '#fbb23f' },
-];
-const regular = { outline: 26, radius: 40, offset: 87 };
-const small = { outline: 20, radius: 47, offset: 92 };
-
-const bubble =
-  'M-165.8 111.8A200 200 0 1 1-78.1 184.1C-100 175-138 203-170 203C-184 203-190 191-184 179C-176 163-153.5 130-165.8 111.8Z';
 
 const circles = ({ radius, offset }, fill) =>
   buttons.map(({ x, y, color }) => `<circle cx="${x * offset}" cy="${y * offset}" r="${radius}" fill="${fill ?? color}"/>`).join('');
@@ -39,7 +35,7 @@ const backdrop = () =>
 const square = (content, half = 256) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-half} ${-half} ${half * 2} ${half * 2}">${content}</svg>\n`;
 
-const logo = square(mark(regular), 232);
+const logo = square(mark(regular), BRAND_HALF);
 const favicon = square(mark(small), 226);
 const tile = scale => square(backdrop() + scaled(mark(regular), scale));
 

@@ -3,11 +3,9 @@ import { useClub } from "@/components/club-provider";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useGameSearch } from "@/hooks/use-game-search";
-import { motionTokens } from "@/lib/motion";
 import { ACTIVE_RANKING_FORMULA, voteChoices } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
 import { cn, formatCycle, shiftMonth } from "@/lib/utils";
@@ -30,8 +28,7 @@ import {
   votingTabLabels,
   type RankingGroup,
   type RankingView,
-  wouldPlayUsed,
-} from "@clube-do-jogo/domain";
+  wouldPlayUsed, REVEAL_PACK_PROTOTYPE, revealCards } from "@clube-do-jogo/domain";
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
@@ -42,6 +39,8 @@ import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
 import { RevealedVote, VoteButtons } from "@/components/vote-buttons";
+import { RevealPack } from "@/components/club/reveal-pack";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
 import { GameLink } from "@/components/game/game-link";
 import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
@@ -66,18 +65,10 @@ import { useToast } from "@/components/ui/toast";
 const PAGE_SIZE = 20;
 const GROUP_LAYOUT = "@2xl:grid @2xl:grid-cols-[5rem_minmax(0,1fr)] @2xl:gap-3";
 
-function Points({ value, className }: { value: number; className?: string }) {
-  const motionValue = useMotionValue(value);
-  const display = useTransform(motionValue, (latest) =>
-    latest.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0),
-  );
-  useEffect(() => {
-    const running = animate(motionValue, value, motionTokens.disclose);
-    return () => running.stop();
-  }, [motionValue, value]);
+function Points({ value, id, className }: { value: number; id: string; className?: string }) {
   return (
     <span className={cn("tabular whitespace-nowrap", className)}>
-      <motion.span>{display}</motion.span> {rankingPointsUnit(value)}
+      <RollingNumber id={id} value={value} format={(points) => points.toFixed(ACTIVE_RANKING_FORMULA === "legacy" ? 1 : 0)} /> {rankingPointsUnit(value)}
     </span>
   );
 }
@@ -89,7 +80,7 @@ function GroupHeader({ group }: { group: RankingGroup }) {
       <h3>
         <PlacementMedal value={group.placement} />
       </h3>
-      <Points value={group.points} className="text-title3 font-semibold text-label @2xl:text-callout" />
+      <Points id={group.key} value={group.points} className="text-title3 font-semibold text-label @2xl:text-callout" />
       {group.items.length > 1 && (
         <span className="ml-auto text-footnote text-label-2 @2xl:ml-0">{group.items.length} jogos</span>
       )}
@@ -167,7 +158,7 @@ function RankingRow({
                     </span>
                   ) : (
                     <>
-                      {showPoints && <Points value={item.totalPoints} className="text-subhead font-semibold text-label" />}
+                      {showPoints && <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold text-label" />}
                       <button
                         type="button"
                         onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
@@ -215,6 +206,7 @@ function RankingRow({
             ) : (
               <VoteButtons
                 value={item.myChoice}
+                id={item.game.id}
                 counts={item.choiceCounts}
                 hideCounts={secret}
                 closed={historical}
@@ -513,6 +505,7 @@ export function VotingTab() {
       )}
 
       <div className="min-h-[50svh]">
+        {REVEAL_PACK_PROTOTYPE && locked && !isHistorical && ranking.length > 0 && <RevealPack cards={revealCards(ranking)} />}
         {noCycleYet ? (
           <EmptyState
             icon={<Trophy />}

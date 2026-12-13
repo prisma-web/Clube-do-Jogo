@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { FEEDBACK_MIN_GAP_MS, feedbackKind, type FeedbackEvent } from '@clube-do-jogo/domain';
+import { ACHIEVEMENT_BEATS, FEEDBACK_MIN_GAP_MS, feedbackKind, type FeedbackEvent } from '@clube-do-jogo/domain';
 
 const { AndroidHaptics: Android, ImpactFeedbackStyle: Impact, NotificationFeedbackType: Notification } = Haptics;
 
@@ -19,6 +19,11 @@ export const haptic = {
   done: () => feel(() => since(30, Android.Confirm, Android.Context_Click), () => Haptics.notificationAsync(Notification.Success)),
   warn: () => feel(() => since(30, Android.Reject, Android.Long_Press), () => Haptics.notificationAsync(Notification.Warning)),
 };
+
+export function achievementBeat() {
+  const beats = ACHIEVEMENT_BEATS.map(({ kind, at }) => setTimeout(haptic[kind], at));
+  return () => beats.forEach(clearTimeout);
+}
 
 let lastFeedback = 0;
 

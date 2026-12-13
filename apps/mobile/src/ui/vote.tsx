@@ -4,6 +4,7 @@ import { NEUTRAL_SELECTED, voteChoiceAriaLabel, voteChoiceLabels, voteLimitReach
 import { hexMix, useColors, useDark, useThemeId, type ThemeId } from '@/theme';
 import { feedback, Press, Text, type IconName } from './base';
 import { iconNamed } from './icons.gen';
+import { RollingNumber } from './rolling-number';
 
 const options = [
   { value: 'would_not_play', tone: 'sys-red', icon: 'circle-x' },
@@ -28,6 +29,7 @@ export const choiceLooks: Readonly<Record<ThemeId, ChoiceLook>> = {
 const withAlpha = (color: string, alpha: number) => `${color.slice(0, 7)}${Math.round(Math.min(1, Math.max(0, alpha)) * 255).toString(16).padStart(2, '0')}`;
 
 export function VoteButtons({
+  id,
   value,
   counts,
   hideCounts = false,
@@ -38,6 +40,7 @@ export function VoteButtons({
   onChange,
   className = '',
 }: {
+  id?: string;
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
   hideCounts?: boolean;
@@ -104,9 +107,15 @@ export function VoteButtons({
             style={solid ? { backgroundColor: withAlpha(tone, NEUTRAL_SELECTED.fill), borderWidth: NEUTRAL_SELECTED.edgeWidth, borderColor: withAlpha(tone, NEUTRAL_SELECTED.edge) } : active ? { backgroundColor: withAlpha(tone, 0.16), boxShadow: shadow } : { boxShadow: shadow }}
           >
             {showIcon ? <View className={blocked ? 'opacity-70' : ''}>{createElement(iconNamed(option.icon), { size: 16, color: ink, strokeWidth: solid ? 2.8 : 2, fill: active && !solid ? withAlpha(ink, 0.2) : 'none' })}</View> : null}
-            <Text numberOfLines={1} color={ink} className={`shrink ${count === undefined ? 'text-footnote' : 'tabular text-subhead'} ${active ? 'font-semibold' : ''} ${blocked ? 'opacity-70' : ''}`}>
-              {count ?? voteChoiceLabels[option.value]}
-            </Text>
+            {count === undefined ? (
+              <Text numberOfLines={1} color={ink} className={`shrink text-footnote ${active ? 'font-semibold' : ''} ${blocked ? 'opacity-70' : ''}`}>
+                {voteChoiceLabels[option.value]}
+              </Text>
+            ) : (
+              <View className={blocked ? 'opacity-70' : ''}>
+                <RollingNumber id={id && `${id}:${option.value}`} value={count} color={ink} className={`text-subhead ${active ? 'font-semibold' : ''}`} />
+              </View>
+            )}
           </Press>
         );
       })}

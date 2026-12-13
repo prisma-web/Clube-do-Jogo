@@ -1,0 +1,125 @@
+.save-point {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+.save-point-track {
+  display: block;
+  width: 3.5rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
+.save-point-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  animation: save-point-fill var(--ease-out-soft) both;
+}
+@keyframes save-point-fill {
+  from { transform: translateX(-100%); }
+}
+
+.app-toaster .ui-toast[data-entrance="undo"] {
+  animation: toast-spring 340ms cubic-bezier(0.34, 1.5, 0.64, 1) both;
+}
+.app-toaster .ui-toast[data-entrance="achievement"] {
+  animation: toast-rise 320ms var(--ease-out-soft) both;
+}
+@keyframes toast-spring {
+  from { opacity: 0; transform: translateY(1.5rem) scale(0.94); }
+}
+@keyframes toast-rise {
+  from { opacity: 0; transform: translateY(1rem) scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-point-track > span { animation: none; }
+  .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }
+}
+:root[data-reduce-motion="true"] .save-point-track > span { animation: none; }
+:root[data-reduce-motion="true"] .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }
+
+.roll {
+  display: inline-flex;
+}
+.roll-column {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+}
+.roll-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: roll 320ms var(--ease-out-expo) both;
+}
+.roll-strip[data-direction="up"] {
+  transform: translateY(calc(var(--roll-steps) * -1lh));
+  --roll-from: 0px;
+}
+.roll-strip[data-direction="down"] {
+  --roll-from: calc(var(--roll-steps) * -1lh);
+}
+.roll-strip > span {
+  height: 1lh;
+  white-space: pre;
+}
+.roll-strip > span::before {
+  content: attr(data-digit);
+}
+@keyframes roll {
+  from { transform: translateY(var(--roll-from)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roll-strip { animation: none; }
+}
+:root[data-reduce-motion="true"] .roll-strip { animation: none; }
+
+.reveal-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 0.5rem;
+  perspective: 600px;
+}
+.reveal-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 1.125rem 0.25rem var(--accent);
+  opacity: 0;
+}
+.reveal-card-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform var(--flip) var(--ease-out-soft);
+}
+.reveal-card-side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.reveal-card-face {
+  transform: rotateY(180deg);
+}
+.reveal-pack[data-open] .reveal-card-turn {
+  transform: rotateY(180deg);
+  transition-delay: var(--deal);
+}
+.reveal-pack[data-open] .reveal-card[data-glows]::before {
+  opacity: 1;
+  transition: opacity var(--glow) ease-out var(--glow-delay);
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-card-turn,
+  .reveal-pack[data-open] .reveal-card[data-glows]::before { transition: none; }
+}
+:root[data-reduce-motion="true"] .reveal-card-turn,
+:root[data-reduce-motion="true"] .reveal-pack[data-open] .reveal-card[data-glows]::before { transition: none; }

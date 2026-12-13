@@ -30,8 +30,7 @@ import {
   type RankingView,
   type VoteChoice,
   type VoteLedger,
-  type VoteReason,
-} from '@clube-do-jogo/domain';
+  type VoteReason, REVEAL_PACK_PROTOTYPE, revealCards } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { useGateTurn } from '@/areas/gates/turn';
 import { go } from '@/lib/nav';
@@ -61,6 +60,8 @@ import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
 import { VoteButtons } from '@/ui/vote';
 import { RevealedVote } from './RevealedVote';
+import { RevealPack } from './RevealPack';
+import { RollingNumber } from '@/ui/rolling-number';
 import { VoteParticipationSheet } from './VoteParticipationSheet';
 import { VoteReasonSheet } from './VoteReasonSheet';
 
@@ -85,12 +86,14 @@ const Hold = memo(
   (_before, next) => next.hold,
 );
 
-function Points({ value, className = '' }: { value: number; className?: string }) {
+function Points({ value, id, className = '' }: { value: number; id: string; className?: string }) {
   const { dataClient } = useClientSession();
+  const digits = dataClient.rankingFormula === 'legacy' ? 1 : 0;
   return (
-    <Text className={`tabular ${className}`}>
-      {value.toFixed(dataClient.rankingFormula === 'legacy' ? 1 : 0)} {rankingPointsUnit(value)}
-    </Text>
+    <View accessible accessibilityLabel={`${value.toFixed(digits)} ${rankingPointsUnit(value)}`} className="flex-row">
+      <RollingNumber id={id} value={value} format={(points) => points.toFixed(digits)} className={className} />
+      <Text className={className}> {rankingPointsUnit(value)}</Text>
+    </View>
   );
 }
 
@@ -104,7 +107,7 @@ function GroupHeader({ group }: { group: RankingGroup }) {
   return (
     <View className="mb-2 flex-row items-center gap-3 px-1">
       <PlacementMedal value={group.placement} />
-      <Points value={group.points} className="text-title3 font-semibold" />
+      <Points id={group.key} value={group.points} className="text-title3 font-semibold" />
       {group.items.length > 1 ? <Text className="ml-auto text-footnote text-label-2">{group.items.length} jogos</Text> : null}
     </View>
   );
@@ -146,7 +149,7 @@ const RankingRow = memo(function RankingRow({ item, custom, showPoints, historic
                 </View>
               ) : (
                 <>
-                  {showPoints ? <Points value={item.totalPoints} className="text-subhead font-semibold" /> : null}
+                  {showPoints ? <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold" /> : null}
                   <Press feedback="none" label={`${item.votesCount} ${item.votesCount === 1 ? 'voto' : 'votos'}. Ver quem votou`} onPress={() => onSeeVotes(busiest())} className="h-7 min-w-7 justify-center">
                     <PersonAvatarStack people={item.voters} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
                   </Press>
@@ -168,7 +171,7 @@ const RankingRow = memo(function RankingRow({ item, custom, showPoints, historic
         {locked && !historical ? (
           <RevealedVote value={item.myChoice} onSeeVotes={() => onSeeVotes(item.myChoice ?? busiest())} />
         ) : (
-          <VoteButtons value={item.myChoice} counts={item.choiceCounts} hideCounts={secret} closed={historical} wouldPlayBlocked={wouldPlayBlocked} onChange={historical ? onSeeVotes : onChoose} />
+          <VoteButtons id={item.game.id} value={item.myChoice} counts={item.choiceCounts} hideCounts={secret} closed={historical} wouldPlayBlocked={wouldPlayBlocked} onChange={historical ? onSeeVotes : onChoose} />
         )}
       </View>
     </View>
@@ -482,6 +485,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
           </Card>
         ) : null
       ) : null}
+
+      {REVEAL_PACK_PROTOTYPE && locked && !historical && ranking.length ? <RevealPack cards={revealCards(ranking)} /> : null}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) ? (
         <View className="gap-3">

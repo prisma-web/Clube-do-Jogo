@@ -1,10 +1,12 @@
 import { Users } from "lucide-react";
 import { secretVotingLabels } from "@clube-do-jogo/domain";
 import { neutralPaint, voteChoiceOptions } from "@/components/vote-choice-options";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import type { VoteChoice } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function VoteButtons({
+  id,
   value,
   counts,
   hideCounts = false,
@@ -14,6 +16,7 @@ export function VoteButtons({
   onChange,
   className,
 }: {
+  id?: string;
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
   hideCounts?: boolean;
@@ -83,7 +86,7 @@ export function VoteButtons({
                 blocked && "opacity-70",
               )}
             >
-              {count ?? option.label}
+              {count === undefined ? option.label : <RollingNumber id={id && `${id}:${option.value}`} value={count} />}
             </span>
           </button>
         );

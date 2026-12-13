@@ -6,13 +6,16 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { swipeDismissDirection } from '@clube-do-jogo/domain';
+import { swipeDismissDirection, UNDO_TOAST_SPRING, UNDO_TOAST_TRAVEL } from '@clube-do-jogo/domain';
 import { BAR, BAR_GAP } from '@/shell/insets';
 import { useBarVisible } from '@/shell/route';
 import { spring, timing } from '@/theme/motion';
 import { useBackClose } from './back-close';
 import { useCalm } from './feedback';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
+import { Poster } from './media';
+import { achievementBeat } from './haptics';
+import { SparkLayer } from './sparks';
 import { HoldListLayer } from './hold-list';
 import { HoldWheelLayer } from './hold-wheel';
 import { useRadius } from '@/theme';
@@ -28,6 +31,7 @@ export function OverlayHost() {
   }, []);
   return (
     <TrueSheetOverlay>
+      <SparkLayer />
       <ToastHost />
       <MenuHost />
       <PopoverHost />
@@ -245,6 +249,27 @@ function AlertSurface({ id, title, message, confirm = 'Confirmar', cancel, destr
   );
 }
 
+function AchievementBody({ message, game, image }: { message: string; game: string; image: string | null }) {
+  return (
+    <View className="flex-row items-center gap-3">
+      <View>
+        <Poster thumb src={image} title={game} width={36} />
+        <View className="absolute -bottom-1 -right-2 size-5 items-center justify-center rounded-full bg-accent">
+          <Icon name="trophy" size={12} color="accent-fg" />
+        </View>
+      </View>
+      <View className="min-w-0 shrink">
+        <Text numberOfLines={1} className="text-subhead font-semibold">
+          {message}
+        </Text>
+        <Text numberOfLines={1} className="text-caption text-label-2">
+          {game}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function ToastHost() {
   const item = toastBox.useValue();
   const [last, setLast] = useState(item);
@@ -267,11 +292,15 @@ function ToastHost() {
       dragX.set(0);
       dragY.set(0);
     }
-    p.set(open ? withSpring(1, spring.bouncy) : withTiming(0, timing.fade));
-  }, [open, p, dragX, dragY, item?.id]);
+    const entrance = item?.achievement ? spring.release : item?.undo ? UNDO_TOAST_SPRING : spring.bouncy;
+    p.set(!open ? withTiming(0, timing.fade) : calm ? withTiming(1, timing.fade) : withSpring(1, entrance));
+  }, [open, calm, p, dragX, dragY, item?.id, item?.achievement, item?.undo]);
+  const celebrated = item?.open && item.achievement ? item.id : null;
+  useEffect(() => (celebrated === null ? undefined : achievementBeat()), [celebrated]);
+  const travel = calm ? 0 : last?.undo && !last.achievement ? UNDO_TOAST_TRAVEL : 20;
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, p.get() * 2),
-    transform: [{ translateX: dragX.get() }, { translateY: (1 - p.get()) * 20 + dragY.get() }, { scale: 0.96 + 0.04 * p.get() }],
+    transform: [{ translateX: dragX.get() }, { translateY: (1 - p.get()) * travel + dragY.get() }, { scale: calm ? 1 : 0.96 + 0.04 * p.get() }],
   }));
   const close = () => last && dismissToast(last.id);
   const sideways = usePanGesture({
@@ -312,12 +341,16 @@ function ToastHost() {
           accessibilityLiveRegion="polite"
           onLayout={(event) => size.set(event.nativeEvent.layout.width)}
           style={style}
-          className={`min-h-12 max-w-full flex-row items-center gap-3 rounded-[24px] border-hairline border-glass-edge bg-raised py-1.5 pl-5 shadow-lg ${label ? 'pr-1.5' : 'pr-5'}`}
+          className={`min-h-12 max-w-full flex-row items-center gap-3 rounded-[24px] border-hairline border-glass-edge bg-raised py-1.5 shadow-lg ${last.achievement ? 'pl-2' : 'pl-5'} ${label ? 'pr-1.5' : 'pr-5'}`}
         >
           <Animated.View key={last.id} entering={FadeIn.duration(150)} exiting={FadeOut.duration(0)} className="min-w-0 shrink">
-            <Text numberOfLines={last.tone === 'error' ? 3 : 1} className={`text-subhead ${last.tone === 'error' ? 'text-sys-red' : ''}`}>
-              {last.message}
-            </Text>
+            {last.achievement ? (
+              <AchievementBody message={last.message} {...last.achievement} />
+            ) : (
+              <Text numberOfLines={last.tone === 'error' ? 3 : 1} className={`text-subhead ${last.tone === 'error' ? 'text-sys-red' : ''}`}>
+                {last.message}
+              </Text>
+            )}
           </Animated.View>
           {label && (
             <Press

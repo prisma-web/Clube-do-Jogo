@@ -5,6 +5,7 @@ import { emPixels, nativeShadow, useFill, useThemeShape, useThemeTokens, type Fi
 import { Icon, Press, Text, type IconName } from './base';
 import type { MenuItems } from './overlayStore';
 import { Paint } from './paint';
+import { emitSparks } from './sparks';
 
 export type ButtonVariant = 'filled' | 'tinted' | 'gray' | 'plain' | 'destructive' | 'glass';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -104,6 +105,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
     <Press
       label={label ?? title}
       onPress={disabled || loading ? undefined : onPress}
+      onTapAt={look === 'filled' ? emitSparks : undefined}
       menu={menu}
       menuOnTap={menuOnTap}
       disabled={disabled}

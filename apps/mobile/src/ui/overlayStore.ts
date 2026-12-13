@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard } from 'react-native';
+import { ACHIEVEMENT_TOAST_MS } from '@clube-do-jogo/domain';
 import type { IconName } from './icons.gen';
 
 export function box<T>(initial: T) {
@@ -115,6 +116,7 @@ export interface ToastOptions {
   action?: { label: string; onAction: () => void };
   duration?: number;
   tone?: 'default' | 'error';
+  achievement?: { game: string; image: string | null };
 }
 export const toastBox = box<(ToastOptions & { id: number; open: boolean }) | null>(null);
 
@@ -124,7 +126,7 @@ export function toast(options: ToastOptions): number {
   const id = ++ids;
   if (timer) clearTimeout(timer);
   toastBox.set({ ...options, id, open: true });
-  const duration = options.duration ?? (options.undo || options.action ? 6000 : 4000);
+  const duration = options.duration ?? (options.achievement ? ACHIEVEMENT_TOAST_MS : options.undo || options.action ? 6000 : 4000);
   timer = setTimeout(() => dismissToast(id), duration);
   return id;
 }

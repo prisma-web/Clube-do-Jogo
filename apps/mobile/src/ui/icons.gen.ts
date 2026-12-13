@@ -103,6 +103,7 @@ const load = {
   'plus': () => require('lucide-react-native/icons/plus').default as LucideIcon,
   'refresh-cw': () => require('lucide-react-native/icons/refresh-cw').default as LucideIcon,
   'rotate-ccw': () => require('lucide-react-native/icons/rotate-ccw').default as LucideIcon,
+  'save': () => require('lucide-react-native/icons/save').default as LucideIcon,
   'scroll-text': () => require('lucide-react-native/icons/scroll-text').default as LucideIcon,
   'search': () => require('lucide-react-native/icons/search').default as LucideIcon,
   'search-x': () => require('lucide-react-native/icons/search-x').default as LucideIcon,

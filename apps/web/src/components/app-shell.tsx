@@ -37,6 +37,7 @@ import { Skeleton } from "./ui/skeleton";
 import { holdTriggerClass } from "./ui/hold-press";
 import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
+import { QuestMarker } from "./quest-marker";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
@@ -56,7 +57,7 @@ function sectionLinks(club: Club | null) {
   ];
 }
 
-function NotificationsLink({ count }: { count: number }) {
+function NotificationsLink({ count, known }: { count: number; known: boolean }) {
   return (
     <NextLink
       href="/atividade"
@@ -65,7 +66,7 @@ function NotificationsLink({ count }: { count: number }) {
       className="relative grid size-11 shrink-0 place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label"
     >
       <Bell aria-hidden className="size-[22px]" />
-      <Badge count={count} label={`${count} notificações não lidas`} className="absolute right-0.5 top-0.5" />
+      <QuestMarker count={known ? count : null} className="absolute right-0.5 top-0.5" />
     </NextLink>
   );
 }
@@ -261,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <BrandMark className="size-8" />
             <strong className="font-display truncate text-headline">Clube do Jogo</strong>
           </NextLink>
-          <NotificationsLink count={badges.total} />
+          <NotificationsLink count={badges.total} known={badges.known} />
         </div>
         <nav aria-label="Navegação principal" className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           <div className="relative">
@@ -351,7 +352,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {club && isClubHome(pathname) && <ClubSettingsLink slug={club.slug} />}
             {pathname === "/biblioteca" && <LibraryAddButton />}
-            <NotificationsLink count={badges.total} />
+            <NotificationsLink count={badges.total} known={badges.known} />
             <AccountLink />
           </div>
         </header>

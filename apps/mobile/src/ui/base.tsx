@@ -63,6 +63,7 @@ const StyledTouchable = withUniwind(Touchable);
 export interface PressProps extends Omit<TouchableProps, 'onPress' | 'onLongPress'> {
   className?: string;
   onPress?: () => void;
+  onTapAt?: (x: number, y: number) => void;
   onLongPress?: () => void;
   menu?: MenuItems;
   menuOnTap?: boolean;
@@ -72,7 +73,7 @@ export interface PressProps extends Omit<TouchableProps, 'onPress' | 'onLongPres
   label?: string;
 }
 
-export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, menuOnTap, menuAlign, onMenuOpen, onLayout, ...props }: PressProps) {
+export function Press({ feedback = 'scale', label, onPress, onTapAt, onLongPress, menu, menuOnTap, menuAlign, onMenuOpen, onLayout, ...props }: PressProps) {
   const ink = useColor('label');
   const size = useRef({ width: 0, height: 0 });
   const tap = !!menu && !!menuOnTap;
@@ -98,7 +99,11 @@ export function Press({ feedback = 'scale', label, onPress, onLongPress, menu, m
               const id = openMenu(menuAlign ? { x: at.x + width - 60, y: at.y, width: 44, height } : { ...at, width, height }, menu);
               onMenuOpen?.(id);
             }
-          : onPress && (() => onPress())
+          : onPress &&
+            ((e) => {
+              onTapAt?.(e.absoluteX, e.absoluteY);
+              onPress();
+            })
       }
       onLongPress={
         menu && !tap
