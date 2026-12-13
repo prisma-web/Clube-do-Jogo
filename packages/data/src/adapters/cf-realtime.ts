@@ -251,16 +251,41 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
   const fetchTicket = (route: Route, current: () => boolean): Promise<TicketOutcome> =>
     requestTicket(route, current).catch(() => 'failed' as const);
 
+  const scheduleRenew = (
+    connection: Connection,
+    previous: RealtimeSocket,
+    previousExpiry: number,
+    generation: number,
+    delay: number,
+    attempt: number,
+  ) => {
+    clearTimeout(connection.renew);
+    connection.renew = setTimeout(() => {
+      connection.renew = undefined;
+      if (!live(connection) || connection.generation !== generation || connection.socket !== previous) return;
+      if (Date.now() >= previousExpiry) retry(connection, 'CLOSED');
+      else void renew(connection, previous, previousExpiry, attempt);
+    }, delay);
+  };
+
+  const retryRenew = (connection: Connection, previous: RealtimeSocket, previousExpiry: number, generation: number, attempt: number) => {
+    if (!live(connection) || connection.generation !== generation || connection.socket !== previous) return;
+    const remaining = previousExpiry - Date.now();
+    if (remaining <= 0) {
+      retry(connection, 'CLOSED');
+      return;
+    }
+    const backoff = reopenMs[Math.min(attempt, reopenMs.length - 1)];
+    scheduleRenew(connection, previous, previousExpiry, generation, Math.min(backoff, remaining), attempt + 1);
+  };
+
   const goLive = (connection: Connection, socket: RealtimeSocket, authExpiresAt: number | null) => {
     ping(connection, socket);
     if (connection.socket !== socket) return;
     connection.ping = setInterval(() => ping(connection, socket), pingMs);
     if (authExpiresAt === null) return;
     const delay = Math.max(CF_REALTIME_MIN_RENEW_MS, authExpiresAt - Date.now() - renewBeforeMs);
-    connection.renew = setTimeout(() => {
-      connection.renew = undefined;
-      void renew(connection, socket, authExpiresAt);
-    }, delay);
+    scheduleRenew(connection, socket, authExpiresAt, connection.generation, delay, 0);
   };
 
   const wire = (connection: Connection, socket: RealtimeSocket) => {
@@ -308,7 +333,7 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     };
   }
 
-  async function renew(connection: Connection, previous: RealtimeSocket, previousExpiry: number): Promise<void> {
+  async function renew(connection: Connection, previous: RealtimeSocket, previousExpiry: number, attempt = 0): Promise<void> {
     const generation = connection.generation;
     const current = () => live(connection) && connection.generation === generation && connection.socket === previous;
     if (!current() || connection.entries.size === 0) return;
@@ -319,16 +344,31 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       return;
     }
     if (ticket === 'failed') {
-      if (Date.now() < previousExpiry) {
-        connection.renew = setTimeout(() => {
-          connection.renew = undefined;
-          void renew(connection, previous, previousExpiry);
-        }, reopenMs[0]);
-      }
+      retryRenew(connection, previous, previousExpiry, generation, attempt);
       return;
     }
     const next = new Socket!(ticket.url);
     connection.pending = next;
+    const failPending = (refused: boolean) => {
+      if (connection.pending !== next) return;
+      connection.pending = undefined;
+      silence(next, 1000, 'released');
+      if (refused) halt(connection);
+      else retryRenew(connection, previous, previousExpiry, generation, attempt);
+    };
+    const remaining = previousExpiry - Date.now();
+    if (remaining <= 0) {
+      failPending(false);
+      return;
+    }
+    clearTimeout(connection.renew);
+    connection.renew = setTimeout(() => {
+      connection.renew = undefined;
+      if (connection.pending !== next || !current()) return;
+      connection.pending = undefined;
+      silence(next, 1000, 'released');
+      retry(connection, 'CLOSED');
+    }, remaining);
     next.onopen = () => {
       if (connection.pending !== next) return;
       connection.pending = undefined;
@@ -342,11 +382,11 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       wire(connection, next);
       goLive(connection, next, ticket.authExpiresAt);
     };
-    next.onclose = next.onerror = () => {
-      if (connection.pending !== next) return;
-      connection.pending = undefined;
-      silence(next, 1000, 'released');
+    next.onclose = event => {
+      const refused = CF_REALTIME_REFUSED_CODES.has(event.code) && !(event.code === 4001 && event.reason === CF_REALTIME_SESSION_EXPIRED);
+      failPending(refused);
     };
+    next.onerror = () => failPending(false);
   }
 
   const open = (route: Route): Connection => {

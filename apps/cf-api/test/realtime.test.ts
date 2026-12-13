@@ -610,7 +610,7 @@ describe("realtime on Miniflare", () => {
 describe("POST /v1/auth/logout", () => {
   type Call = [string, string, ...unknown[]];
 
-  function hubs(h: ReturnType<typeof createHarness>, clubs: string[]) {
+  function hubs(h: ReturnType<typeof createHarness>, clubs: string[], gotyYears: string[] = []) {
     const calls: Call[] = [];
     const namespace = (kind: string, extra: Record<string, unknown> = {}) => ({
       idFromName: (name: string) => name,
@@ -620,16 +620,22 @@ describe("POST /v1/auth/logout", () => {
             method in target ? target[method] : async (...args: unknown[]) => void calls.push([kind, id, method, ...args]),
         }),
     });
-    (h.env as { USER_DO?: unknown }).USER_DO = namespace("user", { trackedClubs: async () => clubs });
+    const tracked = [
+      ...clubs.map((target) => ({ scope: "club", target })),
+      ...gotyYears.map((target) => ({ scope: "goty", target })),
+    ];
+    (h.env as { USER_DO?: unknown }).USER_DO = namespace("user", { trackedTargets: async () => tracked });
     (h.env as { CLUB_DO?: unknown }).CLUB_DO = namespace("club");
+    (h.env as { GOTY_DO?: unknown }).GOTY_DO = namespace("goty");
     return calls;
   }
 
   for (const scope of ["current", "others", "all"] as const) {
-    it(`closes the ${scope} realtime sockets on the user and every tracked club, and refuses their pending tickets`, async () => {
+    it(`closes the ${scope} realtime sockets on the user and every tracked club or goty hub, and refuses their pending tickets`, async () => {
       const h = createHarness();
       const clubs = [randomUUID(), randomUUID()];
-      const calls = hubs(h, clubs);
+      const gotyYears = ["2026"];
+      const calls = hubs(h, clubs, gotyYears);
       const mine = await h.signInWeb({ sub: "google-logout", email: "logout@gmail.com" });
       await h.signInWeb({ sub: "google-logout", email: "logout@gmail.com" });
       assert.equal((await h.post("/v1/auth/logout", { scope, refresh_token: mine.refreshToken })).status, 204);
@@ -645,7 +651,11 @@ describe("POST /v1/auth/logout", () => {
       };
       assert.deepEqual(
         calls.sort((a, b) => `${a[0]}${a[1]}`.localeCompare(`${b[0]}${b[1]}`)),
-        [...clubs.sort().map((club) => ["club", club, ...expected[scope]("club")]), ["user", userId, ...expected[scope]("user")]],
+        [
+          ...clubs.sort().map((club) => ["club", club, ...expected[scope]("club")]),
+          ...gotyYears.map((edition) => ["goty", edition, ...expected[scope]("goty")]),
+          ["user", userId, ...expected[scope]("user")],
+        ],
       );
     });
   }
@@ -748,10 +758,11 @@ describe("realtime revocation and session expiry on Miniflare", () => {
 
   it("refuses a ticket whose authorization lapsed and closes a socket at its expiry without delivering", async () => {
     const [club, user] = [randomUUID(), randomUUID()];
+    const active = await rt.session(user);
     const url = (ticket: string) => `https://api.test/v1/realtime/ws/club/${club}?ticket=${ticket}`;
-    const lapsed = await mintTicket(TOKEN_ENV, { userId: user, sessionId: "s1", authExpiresAt: Date.now() - 1, scope: "club", target: club }, Date.now());
+    const lapsed = await mintTicket(TOKEN_ENV, { userId: user, sessionId: active.sessionId, authExpiresAt: Date.now() - 1, scope: "club", target: club }, Date.now());
     assert.equal((await rt.upgrade(url(lapsed.ticket))).status, 403);
-    const short = await mintTicket(TOKEN_ENV, { userId: user, sessionId: "s1", authExpiresAt: Date.now() + 1_000, scope: "club", target: club }, Date.now());
+    const short = await mintTicket(TOKEN_ENV, { userId: user, sessionId: active.sessionId, authExpiresAt: Date.now() + 1_000, scope: "club", target: club }, Date.now());
     const expiring = await rt.open(url(short.ticket));
     const fresh = await rt.connect(randomUUID(), { scope: "club", clubId: club });
     await tick(1_100);
@@ -761,6 +772,49 @@ describe("realtime revocation and session expiry on Miniflare", () => {
     assert.equal((await fresh.nextChange()).new.id, "late");
     fresh.close();
   });
+
+  for (const scope of ["all", "current", "others"] as const) {
+    it(`closes open goty sockets, refuses pending goty tickets, and aborts an in-flight club ticket during concurrent ${scope} logout`, async () => {
+      const [club, user] = [randomUUID(), randomUUID()];
+      const caller = await rt.session(user);
+      const target = scope === "others" ? await rt.session(user) : caller;
+      const gotyOpen = await rt.connect(user, { scope: "goty", editionYear: 2026 }, {}, target.headers);
+      const gotyPending = await rt.ticket(user, { scope: "goty", editionYear: 2026 }, target.headers);
+      const keptPending = scope === "others" ? await rt.ticket(user, { scope: "goty", editionYear: 2026 }, caller.headers) : null;
+
+      let membershipStarted = () => undefined;
+      let releaseMembership = () => undefined;
+      const entered = new Promise<void>((resolve) => {
+        membershipStarted = () => resolve();
+      });
+      const gate = new Promise<void>((resolve) => {
+        releaseMembership = () => resolve();
+      });
+      rt.handlers.splice(0, rt.handlers.length, async (call) => {
+        if (call.method === "GET" && call.path === "club_memberships") {
+          membershipStarted();
+          await gate;
+          return { body: [{ club_id: club }] };
+        }
+        return undefined;
+      });
+
+      const inFlight = rt.ticket(user, { scope: "club", clubId: club }, target.headers);
+      await entered;
+      assert.equal((await logout(scope, caller.refreshToken)).status, 204);
+      releaseMembership();
+
+      assert.equal((await inFlight).response.status, 401);
+      assert.deepEqual(await gotyOpen.waitClosed(), { code: 4001, reason: "logged_out" });
+      assert.equal((await rt.upgrade(gotyPending.json.url)).status, 403);
+      if (keptPending) {
+        const admitted = await rt.upgrade(keptPending.json.url);
+        assert.equal(admitted.status, 101);
+        admitted.webSocket?.accept();
+        admitted.webSocket?.close(1000, "done");
+      }
+    });
+  }
 
   it("measures text frames in UTF-8 bytes", async () => {
     const socket = await rt.connect(randomUUID(), { scope: "user" });
@@ -949,9 +1003,13 @@ describe("realtime writes: authoritative targets, database notifications and no-
     const [club, actor, member, meeting, cycle] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const inbox = await svc.connect(member, { scope: "user" });
     const lookups: PostgrestCall[] = [];
+    let updated = false;
     serve(svc, {
       "POST rpc/create_club_meeting": { body: { id: meeting } },
-      "POST rpc/update_club_meeting": { body: { id: meeting } },
+      "POST rpc/update_club_meeting": () => {
+        updated = true;
+        return { body: { id: meeting } };
+      },
       "POST rpc/cancel_club_meeting": { body: { id: meeting } },
       "GET club_meetings": { body: [{ id: meeting, club_id: club, title: "Encontro" }] },
       "POST rpc/set_scoped_club_game": { body: { ok: true } },
@@ -960,6 +1018,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
       "POST rpc/accept_club_invite": { body: club },
       "GET user_notifications": (call) => {
         lookups.push(call);
+        if (call.query.get("kind") === "eq.meeting_changed" && !updated) return { body: [] };
         return { body: [{ id: `b0000000-0000-4000-8000-00000000000${lookups.length}`, user_id: member }] };
       },
     });
@@ -971,26 +1030,63 @@ describe("realtime writes: authoritative targets, database notifications and no-
     assert.ok(since <= started && since >= started - 10_000, String(lookups[0].query.get("created_at")));
     assert.equal(lookups[0].query.get("limit"), "100");
 
-    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Novo" } } })).status, 200);
-    assert.deepEqual((await inbox.nextChange(2)).new, { id: "b0000000-0000-4000-8000-000000000002", user_id: member });
-    assert.equal(lookups[1].query.get("kind"), "eq.meeting_changed");
-    assert.equal(lookups[1].query.get("payload->>meeting_id"), `eq.${meeting}`);
-    assert.equal(lookups[1].query.get("club_id"), `eq.${club}`);
+    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-20T20:00:00Z" } } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(2)).new, { id: "b0000000-0000-4000-8000-000000000003", user_id: member });
+    assert.equal(lookups[2].query.get("kind"), "eq.meeting_changed");
+    assert.equal(lookups[2].query.get("payload->>meeting_id"), `eq.${meeting}`);
+    assert.equal(lookups[2].query.get("club_id"), `eq.${club}`);
 
     assert.equal((await write(svc, actor, "club-meetings", { action: "cancel", args: { target_meeting: meeting } })).status, 200);
-    assert.deepEqual((await inbox.nextChange(3)).new, { id: "b0000000-0000-4000-8000-000000000003", user_id: member });
-    assert.equal(lookups[2].query.get("dedupe_key"), `eq.meeting-cancelled:${meeting}`);
+    assert.deepEqual((await inbox.nextChange(3)).new, { id: "b0000000-0000-4000-8000-000000000004", user_id: member });
+    assert.equal(lookups[3].query.get("dedupe_key"), `eq.meeting-cancelled:${meeting}`);
 
     assert.equal((await write(svc, actor, "club-cycles", { action: "set-game", args: { target_club: club, selected_game_id: "g1", mode: "next" } })).status, 200);
-    assert.deepEqual((await inbox.nextChange(4)).new, { id: "b0000000-0000-4000-8000-000000000004", user_id: member });
-    assert.equal(lookups[3].query.get("dedupe_key"), `eq.cycle-started:${cycle}`);
+    assert.deepEqual((await inbox.nextChange(4)).new, { id: "b0000000-0000-4000-8000-000000000005", user_id: member });
+    assert.equal(lookups[4].query.get("dedupe_key"), `eq.cycle-started:${cycle}`);
 
     assert.equal((await write(svc, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
-    assert.deepEqual((await inbox.nextChange(5)).new, { id: "b0000000-0000-4000-8000-000000000005", user_id: member });
-    assert.equal(lookups[4].query.get("kind"), "eq.invite_accepted");
-    assert.equal(lookups[4].query.get("actor_id"), `eq.${actor}`);
-    assert.equal(lookups[4].query.get("club_id"), `eq.${club}`);
+    assert.deepEqual((await inbox.nextChange(5)).new, { id: "b0000000-0000-4000-8000-000000000006", user_id: member });
+    assert.equal(lookups[5].query.get("kind"), "eq.invite_accepted");
+    assert.equal(lookups[5].query.get("actor_id"), `eq.${actor}`);
+    assert.equal(lookups[5].query.get("club_id"), `eq.${club}`);
     inbox.close();
+  });
+
+  it("does not re-emit prior meeting_changed notifications on a title-only edit within the lookback window", async () => {
+    const [club, actor, member, meeting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const inbox = await svc.connect(member, { scope: "user" });
+    const earlierId = "c0000000-0000-4000-8000-000000000001";
+    const freshId = "c0000000-0000-4000-8000-000000000002";
+    const rows = [{ id: earlierId, user_id: member }];
+    serve(svc, {
+      "POST rpc/update_club_meeting": (call) => {
+        const changes = (call.body as { changes?: Record<string, unknown> }).changes ?? {};
+        if ("starts_at" in changes) rows.push({ id: freshId, user_id: member });
+        return { body: { id: meeting } };
+      },
+      "GET club_meetings": { body: [{ id: meeting, club_id: club, title: "Encontro" }] },
+      "GET user_notifications": () => ({ body: [...rows] }),
+    });
+    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } })).status, 200);
+    assert.deepEqual(await quiet(inbox), [0]);
+
+    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-21T20:00:00Z" } } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(1)).new, { id: freshId, user_id: member });
+    assert.deepEqual(await quiet(inbox), [1]);
+    inbox.close();
+  });
+
+  it("skips club_cycles broadcast when PostgREST readback fails with 503 instead of emitting a false DELETE", async () => {
+    const [club, actor, event] = [randomUUID(), randomUUID(), randomUUID()];
+    const room = await rt.connect(actor, { scope: "club", clubId: club });
+    serve(rt, {
+      "GET club_cycle_changes": { body: [{ club_id: club }] },
+      "POST rpc/scoped_cycle_redo": { body: { ok: true } },
+      "GET club_cycles": { status: 503, body: { message: "unavailable" } },
+    });
+    assert.equal((await write(rt, actor, "club-cycles", { action: "redo", args: { change_event_id: event } })).status, 200);
+    assert.deepEqual(await quiet(room), [0]);
+    room.close();
   });
 
   it("refuses minting a new ticket after logout even before the access token expires, and attaches one shared id per broadcast", async () => {

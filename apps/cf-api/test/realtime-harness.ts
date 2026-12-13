@@ -20,7 +20,7 @@ export const TOKEN_ENV = {
 
 export type PostgrestCall = { method: string; path: string; query: URLSearchParams; body: unknown; authorization: string | null; apikey: string | null };
 export type PostgrestReply = { status?: number; body?: unknown };
-export type PostgrestHandler = (call: PostgrestCall) => PostgrestReply | undefined;
+export type PostgrestHandler = (call: PostgrestCall) => PostgrestReply | Promise<PostgrestReply | undefined> | undefined;
 
 const MIGRATIONS = new URL("../migrations/ops/", import.meta.url);
 
@@ -94,7 +94,7 @@ export async function startRealtime(options: { bindings?: Record<string, string>
               };
               calls.push(call);
               for (const handler of handlers) {
-                const reply = handler(call);
+                const reply = await handler(call);
                 if (reply?.status === 204) return new Response(null, { status: 204 }) as never;
                 if (reply) return Response.json(reply.body ?? null, { status: reply.status ?? 200 }) as never;
               }

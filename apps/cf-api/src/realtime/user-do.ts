@@ -1,23 +1,32 @@
 import { RealtimeHubDO } from "./hub-do";
 
-const CLUB_PREFIX = "club:";
+export type TrackedScope = "club" | "goty";
+export type TrackedTarget = { scope: TrackedScope; target: string };
+
+const TARGET_PREFIX = "target:";
 
 export class UserDO extends RealtimeHubDO {
   protected readonly scope = "user" as const;
 
-  trackClub(clubId: string, expiresAt: number): void {
-    const key = `${CLUB_PREFIX}${clubId.toLowerCase()}`;
+  trackTarget(scope: TrackedScope, target: string, expiresAt: number): void {
+    const key = `${TARGET_PREFIX}${scope}:${target.toLowerCase()}`;
     const known = this.ctx.storage.kv.get<number>(key);
     if (known === undefined || known < expiresAt) this.ctx.storage.kv.put(key, expiresAt);
   }
 
-  trackedClubs(now: number): string[] {
+  trackedTargets(now: number): TrackedTarget[] {
     const kv = this.ctx.storage.kv;
-    const clubs: string[] = [];
-    for (const [key, expiresAt] of kv.list<number>({ prefix: CLUB_PREFIX })) {
-      if (expiresAt <= now) kv.delete(key);
-      else clubs.push(key.slice(CLUB_PREFIX.length));
+    const targets: TrackedTarget[] = [];
+    for (const [key, expiresAt] of kv.list<number>({ prefix: TARGET_PREFIX })) {
+      if (expiresAt <= now) {
+        kv.delete(key);
+        continue;
+      }
+      const entry = key.slice(TARGET_PREFIX.length);
+      const separator = entry.indexOf(":");
+      const scope = entry.slice(0, separator);
+      if (scope === "club" || scope === "goty") targets.push({ scope, target: entry.slice(separator + 1) });
     }
-    return clubs;
+    return targets;
   }
 }

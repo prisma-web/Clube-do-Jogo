@@ -6,7 +6,7 @@ import type { AppEnv, Env } from "../env";
 import { afterResponse } from "../middleware/body";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
-import { clubHub, userHub } from "../realtime/deliver";
+import { hubStub, userHub } from "../realtime/deliver";
 import { CLOSE_LOGGED_OUT_REASON, CLOSE_SIGNED_OUT } from "../realtime/protocol";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
@@ -40,8 +40,8 @@ async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userI
   const code = CLOSE_SIGNED_OUT;
   const reason = CLOSE_LOGGED_OUT_REASON;
   const { userId, sessionId } = revoked;
-  const [clubs] = await Promise.all([
-    user.trackedClubs(now),
+  const [targets] = await Promise.all([
+    user.trackedTargets(now),
     scope === "all"
       ? user.disconnectAll(code, reason)
       : scope === "current"
@@ -49,12 +49,12 @@ async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userI
         : user.disconnectOtherSessions(userId, sessionId, code, reason),
   ]);
   await Promise.all(
-    clubs.map((clubId) => {
-      const club = clubHub(env, clubId);
-      if (!club) return 0;
-      if (scope === "all") return club.disconnectUser(userId, code, reason);
-      if (scope === "current") return club.disconnectSession(sessionId, code, reason);
-      return club.disconnectOtherSessions(userId, sessionId, code, reason);
+    targets.map(({ scope: targetScope, target }) => {
+      const hub = hubStub(env, targetScope, target);
+      if (!hub) return 0;
+      if (scope === "all") return hub.disconnectUser(userId, code, reason);
+      if (scope === "current") return hub.disconnectSession(sessionId, code, reason);
+      return hub.disconnectOtherSessions(userId, sessionId, code, reason);
     }),
   );
 }

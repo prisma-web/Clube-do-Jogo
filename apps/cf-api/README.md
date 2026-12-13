@@ -84,8 +84,8 @@ wire frames and the binding matcher live in `@clube-do-jogo/domain/realtime`, sh
 
 | Route | Caller | What it does |
 | --- | --- | --- |
-| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset), and records the club on the caller's `UserDO` so a logout can reach it |
-| `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target and the ticket before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
+| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
+| `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target, the ticket and `auth_sessions` in `OPS_DB` before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
 | `POST /v1/realtime/internal/broadcast` | `REALTIME_BROADCAST_SECRET` | `{ scope, target, event?, disconnectUserId? }` → `{ delivered, disconnected }`. The event's table must belong to the scope and its row must name the target. `disconnectUserId` (club only) closes that member's sockets with `4003` and refuses their pending tickets before the event goes out. The event is stripped to its structural keys like every other broadcast |
 | `POST /v1/realtime/writes/<table-group>` | member | `{ action, args }`; see below |
 
@@ -100,7 +100,7 @@ ticket 30 s before `authExpiresAt` and swaps sockets without a status change.
 
 Revocation closes the sockets and stamps the object's SQLite storage, so a ticket minted before it is refused
 (`403`) for the 65 s a ticket can live: removing a member stamps the club for that user; `POST /v1/auth/logout`
-closes with `4001` `logged_out` on the member's `UserDO` and on every club it holds a ticket for, per scope:
+closes with `4001` `logged_out` on the member's `UserDO` and on every club and GOTY hub it holds a ticket for, per scope:
 `all` (every session), `current` (that `sid`) or `others` (every `sid` but the caller's). Clients treat `4003` and
 `4001` as final, except `4001` `session_expired`, and reconnect after anything else. `POST /v1/realtime/ticket`
 checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its

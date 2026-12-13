@@ -119,8 +119,14 @@ async function first(db: Postgrest, table: string, filters: Record<string, strin
   return (await db.rows(table, filters, extra))[0];
 }
 
-async function lookup(db: Postgrest, table: string, filters: Record<string, string>, select: string): Promise<PostgrestRow[] | null> {
-  const query = new URLSearchParams({ select });
+async function lookup(
+  db: Postgrest,
+  table: string,
+  filters: Record<string, string>,
+  select: string,
+  extra: Record<string, string> = {},
+): Promise<PostgrestRow[] | null> {
+  const query = new URLSearchParams({ select, ...extra });
   for (const [column, value] of Object.entries(filters)) query.append(column, value);
   const result = await db.call("GET", table, { query });
   return result.ok ? rowsOf(result.body) : null;
@@ -134,14 +140,32 @@ function lowerUuid(value: unknown): string | null {
   return uuid(value) ? String(value).toLowerCase() : null;
 }
 
-async function createdNotifications(ctx: Context, filters: Record<string, string>): Promise<Delivery[]> {
+async function createdNotifications(ctx: Context, filters: Record<string, string>, exclude?: ReadonlySet<string>): Promise<Delivery[]> {
   if (!ctx.service) return [];
-  const rows = await ctx.service.rows("user_notifications", filters, { select: "id,user_id", limit: String(MAX_NOTIFICATIONS) }).catch(() => []);
+  const rows = await ctx.service
+    .rows("user_notifications", filters, { select: "id,user_id", order: "created_at.desc,id.desc", limit: String(MAX_NOTIFICATIONS) })
+    .catch(() => []);
   return rows.flatMap((row) => {
     const id = lowerUuid(row.id);
     const userId = lowerUuid(row.user_id);
-    return id && userId ? routed("user_notifications", "INSERT", { id, user_id: userId }) : [];
+    if (!id || !userId || exclude?.has(id)) return [];
+    return routed("user_notifications", "INSERT", { id, user_id: userId });
   });
+}
+
+async function existingNotificationIds(ctx: Context, filters: Record<string, string>): Promise<Set<string> | null> {
+  if (!ctx.service) return null;
+  const rows = await lookup(ctx.service, "user_notifications", filters, "id", {
+    order: "created_at.desc,id.desc",
+    limit: String(MAX_NOTIFICATIONS),
+  }).catch(() => null);
+  if (rows === null) return null;
+  return new Set(
+    rows.flatMap((row) => {
+      const id = lowerUuid(row.id);
+      return id ? [id] : [];
+    }),
+  );
 }
 
 type MeetingNotificationMode = "create" | "approve" | "decide" | "update" | "cancel";
@@ -160,7 +184,22 @@ function cycleNotifications(ctx: Context, cycleId: unknown): Promise<Delivery[]>
   return createdNotifications(ctx, { dedupe_key: eq(`cycle-started:${cycle}`), created_at: sinceWrite(ctx) });
 }
 
-function meetingNotifications(ctx: Context, meetingId: unknown, clubId: unknown, mode: MeetingNotificationMode): Promise<Delivery[]> {
+function meetingChangedFilters(ctx: Context, meetingId: string, clubId?: string): Record<string, string> {
+  return {
+    kind: eq("meeting_changed"),
+    "payload->>meeting_id": eq(meetingId),
+    ...(clubId ? { club_id: eq(clubId) } : {}),
+    created_at: sinceWrite(ctx),
+  };
+}
+
+function meetingNotifications(
+  ctx: Context,
+  meetingId: unknown,
+  clubId: unknown,
+  mode: MeetingNotificationMode,
+  seenBefore?: ReadonlySet<string> | null,
+): Promise<Delivery[]> {
   const id = lowerUuid(meetingId);
   const club = lowerUuid(clubId);
   if (!id || !club) return Promise.resolve([]);
@@ -171,7 +210,8 @@ function meetingNotifications(ctx: Context, meetingId: unknown, clubId: unknown,
   if (mode === "approve") return createdNotifications(ctx, { dedupe_key: eq(`meeting-created:${id}`), created_at });
   if (mode === "decide") return createdNotifications(ctx, { dedupe_key: eq(`meeting-scheduled:${id}`), created_at });
   if (mode === "cancel") return createdNotifications(ctx, { dedupe_key: eq(`meeting-cancelled:${id}`), created_at });
-  return createdNotifications(ctx, { kind: eq("meeting_changed"), "payload->>meeting_id": eq(id), club_id: eq(club), created_at });
+  if (seenBefore === null) return Promise.resolve([]);
+  return createdNotifications(ctx, meetingChangedFilters(ctx, id, club), seenBefore);
 }
 
 function inviteNotifications(ctx: Context, clubId: unknown): Promise<Delivery[]> {
@@ -260,7 +300,9 @@ function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
 }
 
 async function latestCycle(ctx: Context, clubId: string, notifies: boolean): Promise<Delivery[]> {
-  const row = await first(ctx.db, "club_cycles", { club_id: eq(clubId) }, { order: "month.desc", limit: "1" });
+  const rows = await lookup(ctx.db, "club_cycles", { club_id: eq(clubId) }, "*", { order: "month.desc", limit: "1" }).catch(() => null);
+  if (rows === null) return [];
+  const row = rows[0];
   if (!row) return routed("club_cycles", "DELETE", { club_id: clubId });
   return [...routed("club_cycles", "UPDATE", row), ...(notifies ? await cycleNotifications(ctx, row.id) : [])];
 }
@@ -313,14 +355,27 @@ function meetingAction(
   options: { eventType?: RealtimeEventType; sent?: readonly string[]; notifyMode?: MeetingNotificationMode } = {},
 ): Action {
   const eventType = options.eventType ?? "UPDATE";
-  return rpcAction(rpc, fields, options.sent ?? Object.keys(fields), async (ctx, args, body) => {
-    const id = eventType === "INSERT" ? idOf(body) : String(args.target_meeting);
-    const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
-    return [
-      ...routed("club_meetings", eventType, row),
-      ...(options.notifyMode && row ? await meetingNotifications(ctx, row.id, row.club_id, options.notifyMode) : []),
-    ];
-  });
+  const sent = options.sent ?? Object.keys(fields);
+  return {
+    fields,
+    run: async (ctx, args) => {
+      const targetId = eventType === "INSERT" ? null : lowerUuid(args.target_meeting);
+      const seenBefore =
+        options.notifyMode === "update" && ctx.service && targetId
+          ? await existingNotificationIds(ctx, meetingChangedFilters(ctx, targetId))
+          : undefined;
+      const result = await ctx.db.rpc(rpc, pick(args, sent));
+      const followUp = async () => {
+        const id = eventType === "INSERT" ? idOf(result.body) : String(args.target_meeting);
+        const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
+        return [
+          ...routed("club_meetings", eventType, row),
+          ...(options.notifyMode && row ? await meetingNotifications(ctx, row.id, row.club_id, options.notifyMode, seenBefore) : []),
+        ];
+      };
+      return { result, followUp };
+    },
+  };
 }
 
 function meetingOptionAction(rpc: string, fields: Schema, sent: readonly string[]): Action {

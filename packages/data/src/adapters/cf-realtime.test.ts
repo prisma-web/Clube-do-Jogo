@@ -449,4 +449,105 @@ describe('createCfRealtimePort', () => {
     assert.equal(out.requests.length, 1);
     out.port.close();
   });
+
+  it('retries renewal when the replacement socket fails before opening, and swaps before expiry', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = (ms: number) => () => new Date(Date.now() + ms).toISOString();
+    const { port, requests } = setup(
+      { pongTimeoutMs: 60 * 60_000, reopenMs: [1_000, 5_000] },
+      [
+        { status: 200, authExpiresAt: expiry(60_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+      ],
+    );
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    mock.timers.tick(30_000);
+    await flush();
+    assert.equal(FakeSocket.all.length, 2);
+    FakeSocket.all[1].onerror?.({});
+    mock.timers.tick(999);
+    await flush();
+    assert.equal(FakeSocket.all.length, 2);
+    mock.timers.tick(1);
+    await flush();
+    assert.equal(requests.length, 3);
+    assert.equal(FakeSocket.all.length, 3);
+    const third = FakeSocket.all[2];
+    third.open();
+    assert.deepEqual(first.closedWith, { code: 1000, reason: 'renewed' });
+    third.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'after-retry', club_id: CLUB } }, 'frame-retry');
+    assert.deepEqual(watcher.changes.map(change => (change.new as { id: string }).id), ['after-retry']);
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED']);
+    port.close();
+  });
+
+  it('closes and reconnects at previousExpiry when renewal never opens in time', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = (ms: number) => () => new Date(Date.now() + ms).toISOString();
+    const { port, requests } = setup(
+      { pongTimeoutMs: 60 * 60_000, reopenMs: [1_000, 5_000] },
+      [
+        { status: 200, authExpiresAt: expiry(32_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+      ],
+    );
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    mock.timers.tick(2_000);
+    await flush();
+    assert.equal(FakeSocket.all.length, 2);
+    FakeSocket.all[1].drop(1006);
+    mock.timers.tick(1_000);
+    await flush();
+    assert.equal(FakeSocket.all.length, 3);
+    mock.timers.tick(29_000);
+    await flush();
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED']);
+    assert.deepEqual(first.closedWith, { code: 1000, reason: 'released' });
+    mock.timers.tick(1_000);
+    await flush();
+    assert.equal(requests.length, 4);
+    assert.equal(FakeSocket.all.length, 4);
+    FakeSocket.all[3].open();
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED', 'SUBSCRIBED']);
+    port.close();
+  });
+
+  it('halts immediately when a renewal socket closes with a sign-out code', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = () => new Date(Date.now() + 60_000).toISOString();
+    const { port, requests } = setup(
+      { pongTimeoutMs: 60 * 60_000 },
+      [
+        { status: 200, authExpiresAt: expiry },
+        { status: 200, authExpiresAt: expiry },
+      ],
+    );
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    FakeSocket.all[0].open();
+    mock.timers.tick(30_000);
+    await flush();
+    assert.equal(FakeSocket.all.length, 2);
+    FakeSocket.all[1].drop(4001, 'logged_out');
+    mock.timers.tick(60_000);
+    await flush();
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED']);
+    assert.equal(requests.length, 2);
+    port.close();
+  });
 });

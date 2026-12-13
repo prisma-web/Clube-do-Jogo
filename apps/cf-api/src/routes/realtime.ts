@@ -55,8 +55,12 @@ export function realtimeSocket({ now }: Pick<RealtimeDeps, "now">): Handler<AppE
     const scope = c.req.param("scope");
     const target = c.req.param("target");
     if (!isRealtimeScope(scope) || !isRealtimeTarget(scope, target)) return c.json({ error: "invalid_target" }, 400);
-    const claims = await verifyTicket(c.env, c.req.query("ticket") ?? "", now(), { scope, target });
+    const upgradeNow = now();
+    const claims = await verifyTicket(c.env, c.req.query("ticket") ?? "", upgradeNow, { scope, target });
     if (!claims) return c.json({ error: "invalid_ticket" }, 401);
+    if (claims.authExp <= upgradeNow || !(await hasActiveSession(c.env.OPS_DB, claims.sub, claims.sid, upgradeNow))) {
+      return c.json({ error: "revoked_ticket" }, 403);
+    }
     const stub = hubStub(c.env, scope, target);
     if (!stub) return c.json({ error: "not_configured" }, 503);
     const headers = new Headers(c.req.raw.headers);
@@ -86,15 +90,22 @@ export function realtimeRoutes(deps: RealtimeDeps) {
       const authExpiresAt = user.expiresAt ?? now;
       if (authExpiresAt <= now) return c.json({ error: "unauthorized" }, 401);
       if (!(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, now))) return c.json({ error: "unauthorized" }, 401);
-      if (grant.scope === "club") {
+      let mintNow = now;
+      if (grant.scope !== "user") {
         const tracker = userHub(c.env, userId);
         if (!tracker) return c.json({ error: "not_configured" }, 503);
-        const active = await membership(bearer(c.req.header("authorization")) ?? "", userId, grant.target, c.env);
-        if (active === null) return c.json({ error: "membership_unavailable" }, 503);
-        if (!active) return c.json({ error: "forbidden" }, 403);
-        await tracker.trackClub(grant.target, Math.min(authExpiresAt, now + AUTH_EXP_CAP_MS));
+        if (grant.scope === "club") {
+          const active = await membership(bearer(c.req.header("authorization")) ?? "", userId, grant.target, c.env);
+          if (active === null) return c.json({ error: "membership_unavailable" }, 503);
+          if (!active) return c.json({ error: "forbidden" }, 403);
+        }
+        await tracker.trackTarget(grant.scope, grant.target, Math.min(authExpiresAt, now + AUTH_EXP_CAP_MS));
+        mintNow = deps.now();
+        if (authExpiresAt <= mintNow || !(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, mintNow))) {
+          return c.json({ error: "unauthorized" }, 401);
+        }
       }
-      const { ticket, claims } = await mintTicket(c.env, { userId, sessionId: user.sessionId, authExpiresAt, ...grant }, now);
+      const { ticket, claims } = await mintTicket(c.env, { userId, sessionId: user.sessionId, authExpiresAt, ...grant }, mintNow);
       c.header("cache-control", "no-store");
       return c.json({
         ticket,
