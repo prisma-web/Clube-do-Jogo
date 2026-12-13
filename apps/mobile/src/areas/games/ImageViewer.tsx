@@ -13,6 +13,7 @@ import { imageUrl } from '@/platform/config';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { bounded, GAME_GALLERY_MAX } from '@/ui/bounded';
+import { prefetchWindow, VIEWER_PREFETCH_RADIUS } from '@/ui/prefetch-window';
 
 const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
@@ -122,7 +123,7 @@ function ZoomableImage({ uri, fallback, label, width, height, onZoomChange, onDi
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel={label}>
         <Animated.View style={[{ width, height }, style]}>
-          <Image source={shown} contentFit="contain" style={{ width, height }} priority="high" onError={() => fallback && shown !== fallback && setShown(fallback)} />
+          <Image source={shown} contentFit="contain" cachePolicy="memory-disk" style={{ width, height }} priority="high" onError={() => fallback && shown !== fallback && setShown(fallback)} />
         </Animated.View>
       </View>
     </GestureDetector>
@@ -154,8 +155,9 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor, fall
   const actionLabel = typeof action?.label === 'function' ? action.label(index) : (action?.label ?? '');
 
   useEffect(() => {
-    if (images.length) void Image.prefetch([...images], 'memory-disk');
-  }, [images]);
+    const near = prefetchWindow(images, index, VIEWER_PREFETCH_RADIUS);
+    if (near.length) void Image.prefetch(near, 'memory-disk');
+  }, [images, index]);
 
   const close = () => {
     if (closing.current) return;

@@ -66,7 +66,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   return (
     <View style={{ height: h }} className="overflow-hidden">
       {art ? (
-        <Image source={art} accessible={false} contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
+        <Image source={art} accessible={false} cachePolicy="memory-disk" contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
       ) : (
         <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(160deg, hsl(${hue}, 35%, 26%), hsl(${hue}, 20%, 10%))` }} />
       )}
@@ -75,6 +75,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
         <Image
           source={shot}
           accessible={false}
+          cachePolicy="memory-disk"
           contentFit="cover"
           contentPosition="center"
           priority="high"
