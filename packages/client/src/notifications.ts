@@ -153,7 +153,7 @@ export function createNotificationsReconciler(
       return;
     }
     running = true;
-    const inFlight = queryKeys.some((queryKey) => queryClient.isFetching({ queryKey }) > 0);
+    const inFlight = queryKeys.some((queryKey) => queryClient.isFetching({ queryKey, type: 'active' }) > 0);
     try {
       await Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     } catch {

@@ -135,6 +135,61 @@ describe('unread summary polling', () => {
     client.clear();
   });
 
+  it('ignores abandoned inactive fetches so leaving a notifications or requests screen never loops summary reads', async () => {
+    mock.timers.reset();
+    for (const kind of ['list', 'requests'] as const) {
+      const client = createQueryClient();
+      const scope = { userId: 'ana', isDemo: false, sessionEpoch: kind === 'list' ? 10 : 11 };
+      const id = notificationsLiveId(scope);
+      const { port, status } = fakePort();
+      let summaryReads = 0;
+      let started = () => undefined;
+      const listStarted = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      let releaseList = () => undefined;
+      const listGate = new Promise<void>((resolve) => {
+        releaseList = resolve;
+      });
+      const summary = new QueryObserver(client, {
+        queryKey: keys.notificationSummary(scope),
+        queryFn: async () => {
+          summaryReads += 1;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          return { total: 1, clubs: {} };
+        },
+      });
+      const offSummary = summary.subscribe(() => undefined);
+      const reconciler = createNotificationsReconciler(client, scope, () => isNotificationsLive(id));
+      const shell = retainNotificationsLive(id, port, 'ana', reconciler);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(summaryReads, 1);
+
+      const page = retainNotificationsLive(id, port, 'ana', reconciler);
+      const detail = new QueryObserver(client, {
+        queryKey: kind === 'requests' ? keys.followRequests(scope) : keys.notificationList(scope),
+        staleTime: 0,
+        queryFn: async () => {
+          started();
+          await listGate;
+          return [];
+        },
+      });
+      const offDetail = detail.subscribe(() => undefined);
+      await listStarted;
+      status('SUBSCRIBED');
+      offDetail();
+      page();
+      await new Promise((resolve) => setTimeout(resolve, LIVE_REFRESH_DEBOUNCE_MS + 180));
+      releaseList();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.equal(summaryReads, 2, kind);
+      offSummary();
+      shell();
+      client.clear();
+    }
+  });
+
   it('catches up when the first SUBSCRIBED follows a failed attempt', () => {
     const id = notificationsLiveId({ sessionEpoch: 3, userId: 'ana' });
     const { port, status } = fakePort();
