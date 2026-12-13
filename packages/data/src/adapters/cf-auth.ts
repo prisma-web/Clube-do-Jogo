@@ -1,6 +1,7 @@
 import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../port';
 
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
+export const CF_AUTH_RETRY_MS = 10_000;
 
 export interface RefreshTokenStore {
   get(): Promise<string | null>;
@@ -25,6 +26,7 @@ export type GoogleStartOptions =
 
 export interface AccessTokenOptions {
   forceRefresh?: boolean;
+  rejectedToken?: string;
 }
 
 export interface CfAuthPort extends AuthPort {
@@ -58,7 +60,8 @@ async function errorCode(response: Response): Promise<string> {
 function tokenBody(raw: unknown, now: number): TokenBody {
   const body = (raw ?? {}) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; user?: { id?: unknown; email?: unknown } };
   const userId = body.user?.id;
-  if (typeof body.access_token !== 'string' || !body.access_token || typeof userId !== 'string' || typeof body.expires_in !== 'number') {
+  const expiresIn = body.expires_in;
+  if (typeof body.access_token !== 'string' || !body.access_token || typeof userId !== 'string' || typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
     throw new CfAuthError(502, 'invalid_response');
   }
   const email = typeof body.user?.email === 'string' ? body.user.email : null;
@@ -66,7 +69,7 @@ function tokenBody(raw: unknown, now: number): TokenBody {
     session: {
       userId,
       accessToken: body.access_token,
-      expiresAt: Math.floor(now / 1000) + body.expires_in,
+      expiresAt: Math.floor(now / 1000) + expiresIn,
       ...(email ? { email } : {}),
     },
     refreshToken: typeof body.refresh_token === 'string' && body.refresh_token ? body.refresh_token : null,
@@ -88,15 +91,53 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   let signedOut = false;
   let closed = false;
   let epoch = 0;
+  let resets = 0;
   let inflight: { epoch: number; promise: Promise<AuthSession | null> } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let storeQueue: Promise<unknown> = Promise.resolve();
+  let memoryRefreshToken: string | null = null;
+  let unsaved = false;
+
+  const saveRemembered = async (target: RefreshTokenStore) => {
+    const token = memoryRefreshToken;
+    if (!unsaved || !token) return;
+    try {
+      await target.set(token);
+      if (memoryRefreshToken === token) unsaved = false;
+    } catch {
+      return;
+    }
+  };
 
   const withStore = <T>(task: (target: RefreshTokenStore) => Promise<T>): Promise<T | null> => {
     if (!store) return Promise.resolve(null);
-    const run = storeQueue.then(() => task(store));
+    const run = storeQueue.then(async () => {
+      await saveRemembered(store);
+      return task(store);
+    });
     storeQueue = run.catch(() => undefined);
     return run;
+  };
+
+  const remember = async (token: string) => {
+    memoryRefreshToken = token;
+    unsaved = true;
+    await withStore(async () => null);
+  };
+
+  const forget = () => {
+    memoryRefreshToken = null;
+    unsaved = false;
+  };
+
+  const readRefreshToken = async (): Promise<string | null> => {
+    try {
+      const stored = await withStore(target => target.get());
+      return memoryRefreshToken ?? stored;
+    } catch (error) {
+      if (memoryRefreshToken) return memoryRefreshToken;
+      throw error;
+    }
   };
 
   const emit = (event: AuthChangeEvent, session: AuthSession | null) => {
@@ -113,13 +154,29 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     timer = undefined;
   };
 
+  const arm = (delay: number) => {
+    clearTimer();
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (closed || signedOut || !current) return;
+      if (!expiring(current)) {
+        schedule(current);
+        return;
+      }
+      void ensureFresh(false)
+        .catch(() => null)
+        .then(() => {
+          if (closed || signedOut || timer || !current || current.expiresAt === null || expired(current)) return;
+          if (!expiring(current)) schedule(current);
+          else arm(Math.min(current.expiresAt * 1000 - now(), CF_AUTH_RETRY_MS));
+        });
+    }, delay);
+  };
+
   const schedule = (session: AuthSession) => {
     clearTimer();
     if (closed || session.expiresAt === null) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void ensureFresh(false).catch(() => undefined);
-    }, Math.max(0, session.expiresAt * 1000 - now() - margin));
+    arm(Math.max(0, session.expiresAt * 1000 - now() - margin));
   };
 
   const commit = (session: AuthSession, event: AuthChangeEvent | null) => {
@@ -135,13 +192,14 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     clearTimer();
     const previous = current;
     current = null;
-    if (mobile) await withStore(target => target.clear());
+    forget();
+    if (mobile) await withStore(target => target.clear()).catch(() => null);
     if (announce && previous) emit('SIGNED_OUT', null);
   };
 
   async function runRefresh(started: number, announce: boolean): Promise<AuthSession | null> {
     const stale = () => started !== epoch || closed;
-    const refreshToken = mobile ? await withStore(target => target.get()) : null;
+    const refreshToken = mobile ? await readRefreshToken() : null;
     if (stale()) return current;
     if (mobile && !refreshToken) {
       await drop(announce);
@@ -162,10 +220,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     const body = tokenBody(await response.json(), now());
     if (stale()) return current;
     if (mobile && body.refreshToken) {
-      const rotated = body.refreshToken;
-      await withStore(async target => {
-        if (!stale()) await target.set(rotated);
-      });
+      await remember(body.refreshToken);
       if (stale()) return current;
     }
     const previous = current;
@@ -183,9 +238,9 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     return promise;
   };
 
-  async function ensureFresh(force: boolean): Promise<AuthSession | null> {
+  async function ensureFresh(force: boolean, rejectedToken?: string): Promise<AuthSession | null> {
     if (closed || signedOut) return current;
-    if (!force && current && !expiring(current)) return current;
+    if (current && !expiring(current) && (!force || (rejectedToken !== undefined && current.accessToken !== rejectedToken))) return current;
     try {
       return await refresh();
     } catch (error) {
@@ -208,13 +263,24 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     session: () => ensureFresh(false),
 
     async getAccessToken(tokenOptions = {}) {
-      return (await ensureFresh(tokenOptions.forceRefresh === true))?.accessToken ?? null;
+      const force = tokenOptions.forceRefresh === true;
+      return (await ensureFresh(force, force ? tokenOptions.rejectedToken : undefined))?.accessToken ?? null;
     },
 
     async verifiedUserId() {
-      const token = (await ensureFresh(false))?.accessToken;
-      if (!token) return null;
-      const response = await request(`${baseUrl}/v1/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+      const me = (token: string) => request(`${baseUrl}/v1/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+      const first = (await ensureFresh(false))?.accessToken;
+      if (!first) return null;
+      let token = first;
+      let response = await me(token);
+      if (response.status === 401) {
+        const fresh = (await ensureFresh(true, token))?.accessToken;
+        if (fresh && fresh !== token) {
+          void response.body?.cancel().catch(() => undefined);
+          token = fresh;
+          response = await me(token);
+        }
+      }
       if (response.status === 401) {
         if (current?.accessToken === token) await drop(true);
         return null;
@@ -244,7 +310,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       const serverScope = SERVER_SCOPES[scope];
       if (serverScope === 'others') {
         if (signedOut || closed) return;
-        const refreshToken = mobile ? await withStore(target => target.get()) : null;
+        const refreshToken = mobile ? await readRefreshToken() : null;
         if (mobile && !refreshToken) return;
         const response = await logout(serverScope, refreshToken);
         if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
@@ -252,23 +318,31 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       }
       signedOut = true;
       epoch += 1;
+      resets += 1;
       inflight = null;
       clearTimer();
       current = null;
-      const refreshToken = mobile
-        ? await withStore(async target => {
-            const token = await target.get();
-            await target.clear();
-            return token;
-          })
-        : null;
+      let refreshToken = memoryRefreshToken;
+      forget();
       let failure: unknown = null;
+      if (mobile) {
+        await withStore(async target => {
+          try {
+            refreshToken ??= await target.get();
+          } catch (error) {
+            failure = error;
+          }
+          await target.clear();
+        }).catch((error: unknown) => {
+          failure ??= error;
+        });
+      }
       if (!mobile || refreshToken) {
         try {
           const response = await logout(serverScope, refreshToken);
-          if (!response.ok && response.status !== 401) failure = new CfAuthError(response.status, await errorCode(response));
+          if (!response.ok && response.status !== 401) failure ??= new CfAuthError(response.status, await errorCode(response));
         } catch (error) {
-          failure = error;
+          failure ??= error;
         }
       }
       emit('SIGNED_OUT', null);
@@ -288,6 +362,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
     async exchangeCode(code, codeVerifier) {
       if (!mobile) throw new Error('exchangeCode is the app sign-in; the web signs in through the refresh cookie');
+      const requested = resets;
       const response = await request(`${baseUrl}/v1/auth/exchange`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -297,13 +372,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       const body = tokenBody(await response.json(), now());
       const refreshToken = body.refreshToken;
       if (!refreshToken) throw new CfAuthError(502, 'invalid_response');
+      if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
       epoch += 1;
       inflight = null;
       const started = epoch;
-      await withStore(async target => {
-        if (started === epoch) await target.set(refreshToken);
-      });
-      if (started !== epoch || closed) throw new CfAuthError(409, 'superseded');
+      await remember(refreshToken);
+      if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
       signedOut = false;
       loaded = true;
       commit(body.session, 'SIGNED_IN');
@@ -313,7 +387,9 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     close() {
       closed = true;
       epoch += 1;
+      resets += 1;
       inflight = null;
+      forget();
       clearTimer();
       subscribers.clear();
     },

@@ -8,6 +8,8 @@ import { markNotificationsRead, markNotificationsUnread } from '../notifications
 import { acknowledgeRewardGrant } from '../rewards';
 import type { DataSupabaseClient } from '../supabase';
 import { deleteThreadMessage, postThreadMessage, setThreadReaction } from '../threads';
+import { CLUB_REQUIRED_MESSAGE } from '../club-scope';
+import { createCfAuthPort } from './cf-auth';
 import { createNeonDatabasePort, REALTIME_WRITE_RPCS, type NeonDatabaseOptions } from './neon-postgrest';
 
 const POSTGREST = 'https://ep-club.apirest.sa-east-1.aws.neon.tech/neondb/rest/v1';
@@ -20,7 +22,7 @@ const MEETING = '77777777-7777-4777-8777-777777777777';
 const N1 = '88888888-8888-4888-8888-888888888888';
 const N2 = '99999999-9999-4999-8999-999999999999';
 
-type Sent = { url: URL; method: string; headers: Headers; body: unknown };
+type Sent = { url: URL; method: string; headers: Headers; body: unknown; signal: AbortSignal | null };
 type Reply = { status?: number; body?: unknown; statusText?: string };
 
 function setup(overrides: Partial<NeonDatabaseOptions> = {}, reply: (sent: Sent) => Reply = () => ({ body: null })) {
@@ -42,6 +44,7 @@ function setup(overrides: Partial<NeonDatabaseOptions> = {}, reply: (sent: Sent)
         method: init?.method ?? 'GET',
         headers: new Headers(init?.headers),
         body: raw ? JSON.parse(raw) : undefined,
+        signal: init?.signal ?? null,
       };
       sent.push(call);
       const answer = reply(call);
@@ -55,6 +58,10 @@ function setup(overrides: Partial<NeonDatabaseOptions> = {}, reply: (sent: Sent)
     ...overrides,
   });
   return { db: db as DataSupabaseClient, sent, tokenCalls };
+}
+
+async function flush() {
+  for (let i = 0; i < 10; i += 1) await new Promise(resolve => setImmediate(resolve));
 }
 
 const writeOf = (call: Sent) => ({ path: call.url.pathname.replace('/v1/realtime/writes/', ''), ...(call.body as object) });
@@ -113,6 +120,66 @@ describe('createNeonDatabasePort', () => {
     const { db, sent } = setup({ clubId: CLUB }, () => ({ body: [] }));
     await db.from('votes').select('game_id');
     assert.equal(sent[0].url.searchParams.get('club_id'), `eq.${CLUB}`);
+  });
+
+  it('refuses club tables without a club and still bounds every read with a timeout', async () => {
+    for (const overrides of [{}, { clubId: null }]) {
+      const { db, sent } = setup(overrides, () => ({ body: [] }));
+      const { error } = await db.from('votes').select('game_id').retry(false);
+      assert.match(error?.message ?? '', new RegExp(CLUB_REQUIRED_MESSAGE));
+      assert.equal(sent.length, 0);
+      const games = await db.from('games').select('id');
+      assert.equal(games.error, null);
+      assert.ok(sent[0].signal instanceof AbortSignal);
+    }
+  });
+
+  it('cancels the body of the refused response before retrying', async () => {
+    let cancelled = false;
+    const { db } = setup({
+      fetch: async (_input, init) =>
+        new Headers(init?.headers).get('authorization') === 'Bearer access-1'
+          ? new Response(new ReadableStream({ cancel: () => void (cancelled = true) }), { status: 401 })
+          : Response.json([{ id: 'g1' }]),
+    });
+    const { data } = await db.from('games').select('id');
+    assert.deepEqual(data, [{ id: 'g1' }]);
+    assert.equal(cancelled, true);
+  });
+
+  it('refreshes once for staggered 401s on the same stale token', async () => {
+    let issued = 0;
+    const auth = createCfAuthPort({
+      baseUrl: API,
+      platform: 'web',
+      fetch: async () => Response.json({ access_token: `access-${++issued}`, expires_in: 900, user: { id: USER } }),
+    });
+    const refused: Array<() => void> = [];
+    const { db } = setup({
+      getAccessToken: tokenOptions => auth.getAccessToken(tokenOptions),
+      fetch: (_input, init) =>
+        new Headers(init?.headers).get('authorization') === 'Bearer access-1'
+          ? new Promise<Response>(resolve => refused.push(() => resolve(Response.json({ message: 'JWT expired' }, { status: 401 }))))
+          : Promise.resolve(Response.json([{ id: 'g1' }])),
+    });
+    try {
+      assert.equal(await auth.getAccessToken(), 'access-1');
+      const reads = Array.from({ length: 5 }, () => Promise.resolve(db.from('games').select('id')));
+      await flush();
+      assert.equal(refused.length, 5);
+      for (const refuse of refused) {
+        refuse();
+        await flush();
+      }
+      const results = await Promise.all(reads);
+      assert.deepEqual(
+        results.map(result => result.data),
+        Array.from({ length: 5 }, () => [{ id: 'g1' }]),
+      );
+      assert.equal(issued, 2);
+    } finally {
+      auth.close();
+    }
   });
 });
 

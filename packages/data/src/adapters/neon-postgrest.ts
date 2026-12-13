@@ -3,7 +3,7 @@ import { scopedFetch } from '../club-scope';
 import type { DatabasePort } from '../port';
 import type { Database } from '../supabase';
 
-export type AccessTokenSource = (options?: { forceRefresh?: boolean }) => Promise<string | null>;
+export type AccessTokenSource = (options?: { forceRefresh?: boolean; rejectedToken?: string }) => Promise<string | null>;
 
 export interface NeonDatabaseOptions {
   postgrestUrl: string;
@@ -177,8 +177,9 @@ export function createNeonFetch(options: NeonDatabaseOptions): typeof fetch {
     const token = await options.getAccessToken();
     const response = await send(token);
     if (response.status !== 401) return response;
-    const fresh = await options.getAccessToken({ forceRefresh: true });
+    const fresh = await options.getAccessToken(token ? { forceRefresh: true, rejectedToken: token } : { forceRefresh: true });
     if (!fresh || fresh === token) return response;
+    void response.body?.cancel().catch(() => undefined);
     return send(fresh);
   };
 
@@ -215,6 +216,6 @@ export function createNeonDatabasePort(options: NeonDatabaseOptions): DatabasePo
   const neonFetch = createNeonFetch({ ...options, postgrestUrl });
   return createClient<Database>(postgrestUrl.slice(0, -REST_SUFFIX.length), options.apikey ?? CLIENT_KEY, {
     accessToken: async () => null,
-    global: { fetch: options.clubId ? scopedFetch(options.clubId, neonFetch) : neonFetch },
+    global: { fetch: scopedFetch(options.clubId ?? null, neonFetch) },
   });
 }

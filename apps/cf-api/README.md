@@ -30,9 +30,11 @@ A Google sign-in links to an existing account without a `google_sub` only when t
 
 With `POSTGREST_URL` and `POSTGREST_SERVICE_ROLE_KEY` set, every Google callback calls `ensure_profile(p_user_id,
 p_display_name, p_avatar_url)` with the service role before it opens a session, so a new member never signs in
-without a `profiles` row. The callback fails closed: an account Postgres marks deleted (`42501 Account deleted`)
-returns `error=account_deleted`, and any other failure (`5xx`, network, another refusal) returns
-`error=profile_unavailable`, both without a session. Without either variable the callback skips the call.
+without a `profiles` row. The callback fails closed and opens no session: an account Postgres marks deleted
+(`42501 Account deleted`) fails as `account_deleted`, and any other failure (`5xx`, network, another refusal) as
+`profile_unavailable`. On `platform=mobile` the redirect to the app appends `?error=account_deleted` or
+`?error=profile_unavailable`; on `platform=web` it goes to `${WEB_ORIGIN}/auth/auth-code-error` without an `error`
+parameter. Without either variable the callback skips the call.
 
 `POST /v1/auth/delete-account` needs both variables (`503` otherwise). It checks the session in D1 and, when a refresh
 cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner who must hand the club over answers

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { AuthChangeEvent, AuthSession } from '../port';
-import { CF_AUTH_REFRESH_MARGIN_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const START = Date.parse('2026-12-13T12:00:00Z');
@@ -43,6 +43,24 @@ class MemoryStore implements RefreshTokenStore {
   async clear() {
     this.writes.push(null);
     this.token = null;
+  }
+}
+
+class FlakyStore extends MemoryStore {
+  failWrite = false;
+  failClear = false;
+  failGet = false;
+  override async get() {
+    if (this.failGet) throw new Error('Keychain read failed');
+    return super.get();
+  }
+  override async set(token: string) {
+    if (this.failWrite) throw new Error('Keychain locked');
+    return super.set(token);
+  }
+  override async clear() {
+    if (this.failClear) throw new Error('Keychain delete failed');
+    return super.clear();
   }
 }
 
@@ -320,6 +338,78 @@ describe('createCfAuthPort on the web', () => {
     assert.equal(app.searchParams.has('next'), false);
   });
 
+  it('rearms the proactive refresh when its timer fires a little before the margin', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { port, calls, clock } = setup();
+    await port.session();
+    const due = TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS;
+    clock.now = START + due - 1;
+    mock.timers.tick(due);
+    await flush();
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh']);
+    clock.now += 1;
+    mock.timers.tick(1);
+    await flush();
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/refresh']);
+    assert.equal(await port.getAccessToken(), 'access-2');
+  });
+
+  it('retries the proactive refresh after a transient failure while the token is still valid', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let fail = false;
+    let issued = 0;
+    const { port, calls, clock } = setup({}, {
+      '/v1/auth/refresh': () => (fail ? Response.json({ error: 'unavailable' }, { status: 503 }) : tokens(++issued)),
+    });
+    await port.session();
+    fail = true;
+    const due = TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS;
+    clock.now = START + due;
+    mock.timers.tick(due);
+    await flush();
+    assert.equal(calls.length, 2);
+    fail = false;
+    clock.now += CF_AUTH_RETRY_MS;
+    mock.timers.tick(CF_AUTH_RETRY_MS);
+    await flush();
+    assert.equal(calls.length, 3);
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.equal(calls.length, 3);
+  });
+
+  it('refreshes once and verifies again when /v1/auth/me rejects a token the refresh cookie can renew', async () => {
+    const { port, calls, events, record } = setup({}, {
+      '/v1/auth/me': call => (call.authorization === 'Bearer access-1' ? Response.json({ error: 'invalid_token' }, { status: 401 }) : Response.json({ user_id: USER })),
+    });
+    record();
+    await flush();
+    assert.equal(await port.verifiedUserId(), USER);
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/me', '/v1/auth/refresh', '/v1/auth/me']);
+    assert.equal(calls.at(-1)?.authorization, 'Bearer access-2');
+    assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+    assert.equal((await port.session())?.accessToken, 'access-2');
+  });
+
+  it('skips the forced refresh when the rejected token was already replaced', async () => {
+    const { port, calls } = setup();
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.equal(await port.getAccessToken({ forceRefresh: true, rejectedToken: 'access-1' }), 'access-2');
+    assert.equal(await port.getAccessToken({ forceRefresh: true, rejectedToken: 'access-1' }), 'access-2');
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), 'access-3');
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/refresh', '/v1/auth/refresh']);
+  });
+
+  it('rejects token responses whose expires_in is not a positive finite number', async () => {
+    for (const expiresIn of [0, -5, null, 'NaN']) {
+      const { port } = setup({}, {
+        '/v1/auth/refresh': () => new Response(`{"access_token":"a","expires_in":${expiresIn === 'NaN' ? '"NaN"' : String(expiresIn)},"user":{"id":"${USER}"}}`),
+      });
+      await assert.rejects(port.session(), (error: unknown) => error instanceof CfAuthError && error.code === 'invalid_response');
+    }
+    const { port } = setup({}, { '/v1/auth/refresh': () => new Response(`{"access_token":"a","expires_in":1e999,"user":{"id":"${USER}"}}`) });
+    await assert.rejects(port.session(), (error: unknown) => error instanceof CfAuthError && error.code === 'invalid_response');
+  });
+
   it('refuses exchangeCode on the web, where the cookie carries the session', async () => {
     const { port } = setup();
     await assert.rejects(port.exchangeCode('code', 'verifier'), /refresh cookie/);
@@ -404,5 +494,135 @@ describe('createCfAuthPort in the app', () => {
     assert.equal(store.token, null);
     assert.equal(store.writes.includes('rotated-late'), false);
     assert.equal(await port.session(), null);
+  });
+
+  it('keeps the session and the newest refresh token in memory when the keychain refuses the rotated token', async () => {
+    const store = new FlakyStore('T1');
+    let issued = 0;
+    const { port, calls, clock, events, record } = setup(
+      { platform: 'mobile', refreshTokenStore: store },
+      { '/v1/auth/refresh': call => tokens(++issued, `T${Number(String(call.body.refresh_token).slice(1)) + 1}`) },
+    );
+    store.failWrite = true;
+    record();
+    assert.equal(await port.getAccessToken(), 'access-1');
+    await flush();
+    assert.equal(store.token, 'T1');
+    clock.now = START + 10_001;
+    store.failWrite = false;
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), 'access-2');
+    assert.deepEqual(
+      calls.map(call => call.body.refresh_token),
+      ['T1', 'T2'],
+    );
+    assert.equal(store.token, 'T3');
+    assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+    assert.equal((await port.session())?.accessToken, 'access-2');
+  });
+
+  it('saves the refresh token it kept in memory once the keychain unlocks', async () => {
+    const store = new FlakyStore('T1');
+    let grace = false;
+    const { port, clock } = setup(
+      { platform: 'mobile', refreshTokenStore: store },
+      { '/v1/auth/refresh': () => (grace ? tokens(2) : tokens(1, 'T2')) },
+    );
+    store.failWrite = true;
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.equal(store.token, 'T1');
+    store.failWrite = false;
+    grace = true;
+    clock.now = START + TTL_S * 1000;
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.equal(store.token, 'T2');
+  });
+
+  it('logs out, clears the session and emits SIGNED_OUT before rethrowing when the keychain refuses the delete', async () => {
+    const store = new FlakyStore('stored');
+    const { port, calls, events, record } = setup({ platform: 'mobile', refreshTokenStore: store });
+    record();
+    await port.session();
+    await flush();
+    store.failClear = true;
+    await assert.rejects(port.signOut(), /Keychain delete failed/);
+    assert.deepEqual(calls.at(-1)?.path, '/v1/auth/logout');
+    assert.deepEqual(calls.at(-1)?.body, { scope: 'current', refresh_token: 'rotated-1' });
+    assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+    assert.equal(await port.session(), null);
+    assert.equal(await port.getAccessToken({ forceRefresh: true }), null);
+    assert.equal(calls.filter(call => call.path === '/v1/auth/refresh').length, 1);
+  });
+
+  it('still signs out locally when the keychain cannot be read', async () => {
+    const store = new FlakyStore('stored');
+    const { port, calls, events, record } = setup({ platform: 'mobile', refreshTokenStore: store });
+    store.failGet = true;
+    store.failClear = true;
+    record();
+    await flush();
+    await assert.rejects(port.signOut(), /Keychain read failed/);
+    assert.deepEqual(events, [
+      ['INITIAL_SESSION', null],
+      ['SIGNED_OUT', null],
+    ]);
+    assert.equal(await port.session(), null);
+    assert.deepEqual(calls, []);
+  });
+
+  it('emits SIGNED_OUT when a refused refresh cannot delete the stored token', async () => {
+    const store = new FlakyStore('stored');
+    let refused = false;
+    const { port, clock, events, record } = setup(
+      { platform: 'mobile', refreshTokenStore: store },
+      { '/v1/auth/refresh': () => (refused ? Response.json({ error: 'refresh_token_reused' }, { status: 401 }) : tokens(1, 'rotated-1')) },
+    );
+    record();
+    await port.session();
+    await flush();
+    refused = true;
+    store.failClear = true;
+    clock.now = START + TTL_S * 1000;
+    assert.equal(await port.getAccessToken(), null);
+    assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
+    assert.equal(await port.session(), null);
+  });
+
+  it('lets an exchange finish when the startup load signs out an empty keychain meanwhile', async () => {
+    const store = new MemoryStore();
+    const reading = deferred<string | null>();
+    store.get = () => reading.promise;
+    const gate = deferred<Response>();
+    const { port, events, record } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/exchange': () => gate.promise });
+    record();
+    await flush();
+    const exchanging = port.exchangeCode('exchange-code', 'v'.repeat(43));
+    await flush();
+    reading.resolve(null);
+    await flush();
+    gate.resolve(tokens(100, 'first-refresh'));
+    const session = await exchanging;
+    assert.equal(session.accessToken, 'access-100');
+    assert.equal(store.token, 'first-refresh');
+    assert.deepEqual(events.at(-1), ['SIGNED_IN', session]);
+  });
+
+  it('never stores the refresh token of an exchange that close() or signOut() overtook', async () => {
+    for (const overtake of ['close', 'signOut'] as const) {
+      const store = new MemoryStore();
+      const gate = deferred<Response>();
+      const { port, events, record } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/exchange': () => gate.promise });
+      record();
+      await flush();
+      const exchanging = port.exchangeCode('exchange-code', 'v'.repeat(43));
+      await flush();
+      if (overtake === 'close') port.close();
+      else await port.signOut();
+      gate.resolve(tokens(100, 'first-refresh'));
+      await assert.rejects(exchanging, (error: unknown) => error instanceof CfAuthError && error.code === 'superseded');
+      assert.equal(store.writes.includes('first-refresh'), false);
+      assert.equal(store.token, null);
+      assert.equal(events.some(([event]) => event === 'SIGNED_IN'), false);
+      if (overtake === 'signOut') assert.equal(await port.session(), null);
+    }
   });
 });
