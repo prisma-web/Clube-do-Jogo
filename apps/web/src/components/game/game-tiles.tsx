@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Bookmark, CircleCheck, ListPlus, NotebookPen } from "lucide-react";
-import { addToVoteLabels, canWant, GAME_STATUS_LABELS, type GameStatus } from "@clube-do-jogo/domain";
+import { addToVoteLabels, canWant, GAME_STATUS_LABELS, gameMenuLabels, type GameStatus } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { useClub } from "@/components/club-context";
 import { useAddToVote } from "@/components/game/add-to-vote";
@@ -19,7 +19,7 @@ const tileClass =
 const labelClass = "max-w-full truncate";
 const move = { duration: 0.25, ease: easeOutExpo } as const;
 
-function Tile({ wide, children }: { wide?: boolean; children: React.ReactNode }) {
+function Tile({ children }: { children: React.ReactNode }) {
   return (
     <motion.li
       layout="position"
@@ -27,7 +27,7 @@ function Tile({ wide, children }: { wide?: boolean; children: React.ReactNode })
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={move}
-      className={cn("min-w-0 basis-0", wide ? "grow-[1.25] @max-[22rem]:grow-[1.5]" : "grow")}
+      className="min-w-0 grow basis-0"
     >
       {children}
     </motion.li>
@@ -45,10 +45,10 @@ export function GameTiles({ game, status, onAddToList, className }: { game: Diar
     <ul className={cn("card @container flex overflow-hidden", className)}>
       <AnimatePresence initial={false} mode="popLayout">
         {canWant(status) && (
-          <Tile key="want" wide>
-            <button type="button" aria-pressed={wanted} onClick={() => void want(game, !wanted)} className={tileClass}>
+          <Tile key="want">
+            <button type="button" aria-label={GAME_STATUS_LABELS.want} aria-pressed={wanted} onClick={() => void want(game, !wanted)} className={tileClass}>
               <Bookmark aria-hidden className={cn("size-[1.375rem]", wanted ? "fill-current text-accent-text" : "text-label")} />
-              <span className={labelClass}>{GAME_STATUS_LABELS.want}</span>
+              <span className={labelClass}>{gameMenuLabels.wantShort}</span>
             </button>
           </Tile>
         )}
@@ -59,13 +59,13 @@ export function GameTiles({ game, status, onAddToList, className }: { game: Diar
             heartClassName={cn("text-[1.375rem]", !favorite.data && "text-label")}
             className={tileClass}
           >
-            <span className={labelClass}>Favorito</span>
+            <span className={labelClass}>{gameMenuLabels.favoriteShort}</span>
           </LikeButton>
         </Tile>
         <Tile key="list">
           <button type="button" onClick={onAddToList} className={tileClass}>
             <ListPlus aria-hidden className="size-[1.375rem] text-label" />
-            <span className={labelClass}>Lista</span>
+            <span className={labelClass}>{gameMenuLabels.listShort}</span>
           </button>
         </Tile>
         {clubs.length > 0 && (
@@ -79,7 +79,7 @@ export function GameTiles({ game, status, onAddToList, className }: { game: Diar
         <Tile key="notes">
           <Link href={notesHref(game.id)} className={tileClass}>
             <NotebookPen aria-hidden className="size-[1.375rem] text-label" />
-            <span className={labelClass}>Anotar</span>
+            <span className={labelClass}>{gameMenuLabels.notes}</span>
           </Link>
         </Tile>
       </AnimatePresence>

@@ -462,6 +462,8 @@ test('pins the game and tab menu copy', () => {
     favorite: 'Favoritar',
     unfavorite: 'Remover dos favoritos',
     favoriteShort: 'Favorito',
+    wantShort: 'Quero',
+    notes: 'Anotar',
     list: 'Adicionar a uma lista',
     listShort: 'Lista',
     registrosShort: 'Registros',

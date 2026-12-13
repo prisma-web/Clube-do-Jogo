@@ -961,6 +961,8 @@ export const gameMenuLabels = {
   favorite: 'Favoritar',
   unfavorite: 'Remover dos favoritos',
   favoriteShort: 'Favorito',
+  wantShort: 'Quero',
+  notes: 'Anotar',
   list: 'Adicionar a uma lista',
   listShort: 'Lista',
   registrosShort: 'Registros',

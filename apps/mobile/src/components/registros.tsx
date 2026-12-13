@@ -24,7 +24,7 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
   const { run } = useGameActions();
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
   return (
-    <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2">
+    <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2 pb-2">
       {bounded(gameActions(registros.status, latestRegistro(registros.registros)), FEW_MAX).map((action) => (
         <Button
           key={action.id}
@@ -64,9 +64,17 @@ export function FollowedRegistroRow({ followed: { user, registro } }: { followed
   );
 }
 
-function Tile({ wide, label, onPress, children, selected }: { wide?: boolean; label: string; onPress: () => void; children: React.ReactNode; selected?: boolean }) {
+function TileLabel({ children }: { children: string }) {
   return (
-    <Press feedback="row" label={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} className="h-[3.75rem] min-w-0 items-center justify-center gap-1" style={{ flexGrow: wide ? 1.25 : 1, flexBasis: 0 }}>
+    <Text numberOfLines={1} className="self-stretch px-0.5 text-center text-caption text-label-2">
+      {children}
+    </Text>
+  );
+}
+
+function Tile({ label, onPress, children, selected }: { label: string; onPress: () => void; children: React.ReactNode; selected?: boolean }) {
+  return (
+    <Press feedback="row" label={label} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} className="h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-1">
       {children}
     </Press>
   );
@@ -83,27 +91,27 @@ export function GameTiles({ game, status }: { game: RegistroGame; status: GameSt
   return (
     <Card className="flex-row overflow-hidden">
       {canWant(status) ? (
-        <Tile wide label={GAME_STATUS_LABELS.want} selected={wanted} onPress={() => void want(game, !wanted)}>
+        <Tile label={GAME_STATUS_LABELS.want} selected={wanted} onPress={() => void want(game, !wanted)}>
           <Icon name="bookmark" size={22} fill={wanted} color={wanted ? 'accent-text' : 'label'} />
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} className="px-1 text-caption text-label-2">{GAME_STATUS_LABELS.want}</Text>
+          <TileLabel>{gameMenuLabels.wantShort}</TileLabel>
         </Tile>
       ) : null}
       <LikeButton liked={favorite.data ?? false} onLikedChange={(next) => void setFavorite(game, next)} className="h-[3.75rem] min-w-0 flex-1 items-center justify-center gap-1">
-        Favorito
+        <TileLabel>{gameMenuLabels.favoriteShort}</TileLabel>
       </LikeButton>
       <Tile label={gameMenuLabels.list} onPress={() => addToList(game)}>
         <Icon name="list-plus" size={22} />
-        <Text className="text-caption text-label-2">{gameMenuLabels.listShort}</Text>
+        <TileLabel>{gameMenuLabels.listShort}</TileLabel>
       </Tile>
       {clubs.length > 0 || isDemo ? (
         <Tile label={addToVoteLabels.action} onPress={() => void addToVote(game)}>
           <Icon name="circle-check" size={22} />
-          <Text className="text-caption text-label-2">{addToVoteLabels.short}</Text>
+          <TileLabel>{addToVoteLabels.short}</TileLabel>
         </Tile>
       ) : null}
-      <Tile label="Anotar" onPress={() => go(notesHref(game.id))}>
+      <Tile label={gameMenuLabels.notes} onPress={() => go(notesHref(game.id))}>
         <Icon name="notebook-pen" size={22} />
-        <Text className="text-caption text-label-2">Anotar</Text>
+        <TileLabel>{gameMenuLabels.notes}</TileLabel>
       </Tile>
     </Card>
   );

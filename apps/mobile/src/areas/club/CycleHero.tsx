@@ -33,7 +33,7 @@ export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (statu
   }, [status]);
   return (
     <View className="-mb-1.5 gap-1">
-      <View className="min-h-11">{mine ? <RegistroActions game={registroGameOf(game)} registros={mine} /> : null}</View>
+      <View className="min-h-[3.25rem]">{mine ? <RegistroActions game={registroGameOf(game)} registros={mine} /> : null}</View>
       <View className="flex-row items-center justify-between gap-4">
         {status && mine && mine.registros.length > 0 ? (
           <Press feedback="none" label={GAME_STATUS_LABELS[status]} onPress={() => go(registrosHref(game.id))} className="min-h-11 min-w-0 flex-row items-center gap-2">
