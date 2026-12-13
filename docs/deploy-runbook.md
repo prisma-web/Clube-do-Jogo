@@ -582,7 +582,7 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Cache do catálogo sem conta. A Vercel tira `s-maxage` do `cache-control` que entrega ao navegador, então
       a prova é o `x-vercel-cache`:
       - `curl -sI '<domínio>/api/search?q=hades'` duas vezes seguidas, sem cookie: a primeira mostra
-        `x-vercel-cache: MISS` (ou `STALE`) e a segunda `x-vercel-cache: HIT`.
+        `x-vercel-cache: MISS`, `STALE` ou `HIT` (se o cache já estiver aquecido) e a segunda `x-vercel-cache: HIT`.
       - A mesma chamada com o cookie de sessão de um membro (`-H 'cookie: <sb-…-auth-token>'`), com e sem
         `&anonymous=1` no fim do endereço, mostra `cache-control: private, no-store` e um `x-vercel-cache`
         diferente de `HIT` (`MISS` ou `BYPASS`), nas duas vezes.

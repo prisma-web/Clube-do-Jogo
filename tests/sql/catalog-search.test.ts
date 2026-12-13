@@ -120,6 +120,36 @@ test('searches and sorted pages read the catalog through indexes', async () => {
   }
 });
 
+test('the default planner keeps index scans on a full-size catalog without forcing enable_seqscan off', async () => {
+  type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
+  const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+  await db.query('SAVEPOINT planner_scale');
+  try {
+    await db.query(`INSERT INTO catalog_index(id, title, aliases, priority)
+      SELECT ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0'))::uuid,
+        'Catalog Filler Title ' || g,
+        CASE WHEN g % 7 = 0 THEN ARRAY['Filler Alias ' || g] ELSE ARRAY[]::text[] END,
+        g % 100
+      FROM generate_series(1, 8000) g`);
+    await db.query(`INSERT INTO published_games(id, payload, listed)
+      SELECT ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0'))::uuid,
+        jsonb_build_object('id', ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0')), 'title', 'Catalog Filler Title ' || g),
+        true
+      FROM generate_series(1, 8000) g`);
+    await db.query('ANALYZE catalog_index');
+    await db.query('ANALYZE published_games');
+    for (const query of ['zelda', 'gta', 'hades 2', 'zeroname']) {
+      const { text, values } = catalogSearchSql(query, {});
+      const { rows } = await db.query(`EXPLAIN (FORMAT JSON) ${text}`, values);
+      const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
+      assert.deepEqual(plan.filter(node => node['Node Type'] === 'Seq Scan').map(node => node['Relation Name']), [], query);
+      assert.ok(plan.some(node => node['Index Name'] === 'catalog_index_alias_overflow'), `${query} uses catalog_index_alias_overflow`);
+    }
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT planner_scale');
+  }
+});
+
 test('the tiers still rank as before for typical searches', async () => {
   assert.deepEqual((await ids(catalogSearchSql('gta', {}))).slice(0, 2), ['Grand Theft Auto V', 'Grand Theft Auto: San Andreas']);
   assert.deepEqual(await ids(catalogSearchSql('wikidata:Q17', {})), ['Grand Theft Auto V']);
