@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef } from "react";
-import { gameActions, latestRegistro, type GameAction, type GameRegistros } from "@clube-do-jogo/domain";
+import { useEffect, useRef, useState } from "react";
+import { gameActions, latestRegistro, SAVE_POINT_MS, SAVE_POINT_REDUCED_MS, type GameAction, type GameRegistros } from "@clube-do-jogo/domain";
 import { Button } from "@/components/ui/button";
 import type { DiaryGame } from "@clube-do-jogo/data";
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { cn } from "@/lib/utils";
+import { SavePoint } from "./save-point";
 import { useGameActions } from "./use-game-actions";
 
 const SECOND_TAP_MS = 600;
@@ -22,9 +24,13 @@ export function RegistroActions({
 }) {
   const { run } = useGameActions();
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  const [saving, setSaving] = useState<GameAction[] | null>(null);
+  const settle = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  const actions = saving ?? gameActions(registros.status, latestRegistro(registros.registros));
   return (
     <div role="group" aria-label={`Registrar ${game.title}`} className={cn("flex flex-wrap gap-2", className)}>
-      {gameActions(registros.status, latestRegistro(registros.registros)).map((action) => (
+      {actions.map((action) => (
         <Button
           key={action.id}
           variant={action.primary ? "filled" : "gray"}
@@ -32,11 +38,21 @@ export function RegistroActions({
           onClick={(event) => {
             if (event.timeStamp - lastTap.current < SECOND_TAP_MS) return;
             lastTap.current = event.timeStamp;
-            onRun?.(action);
             void run(game, action);
+            if (action.id !== "start") return onRun?.(action);
+            setSaving(actions);
+            window.clearTimeout(settle.current);
+            settle.current = window.setTimeout(
+              () => {
+                setSaving(null);
+                onRun?.(action);
+              },
+              prefersReducedMotion() ? SAVE_POINT_REDUCED_MS : SAVE_POINT_MS,
+            );
           }}
+          aria-label={saving && action.id === "start" ? action.label : undefined}
         >
-          {action.label}
+          {saving && action.id === "start" ? <SavePoint /> : action.label}
         </Button>
       ))}
     </div>

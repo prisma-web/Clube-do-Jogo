@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { FollowedRegistro } from '@clube-do-jogo/data';
 import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
@@ -15,6 +15,7 @@ import { useAddToList } from './add-to-list';
 import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
+import { SavePoint, useSavePointMs } from './save-point';
 import { useGameActions } from './use-game-actions';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -23,12 +24,18 @@ const SECOND_TAP_MS = 600;
 export function RegistroActions({ game, registros, onRun }: { game: RegistroGame; registros: GameRegistros; onRun?: (action: GameAction) => void }) {
   const { run } = useGameActions();
   const lastTap = useRef(Number.NEGATIVE_INFINITY);
+  const [saving, setSaving] = useState<GameAction[] | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const saveMs = useSavePointMs();
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const actions = saving ?? gameActions(registros.status, latestRegistro(registros.registros));
   return (
     <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2 pb-2">
-      {bounded(gameActions(registros.status, latestRegistro(registros.registros)), FEW_MAX).map((action) => (
+      {bounded(actions, FEW_MAX).map((action) => (
         <Button
           key={action.id}
-          title={action.label}
+          title={saving && action.id === 'start' ? undefined : action.label}
+          label={action.label}
           variant={action.primary ? 'filled' : 'gray'}
           grow={action.primary ? 1.6 : 1}
           className="min-w-0 px-2"
@@ -37,10 +44,18 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
             const now = Date.now();
             if (now - lastTap.current < SECOND_TAP_MS) return;
             lastTap.current = now;
-            onRun?.(action);
             void run(game, action);
+            if (action.id !== 'start') return onRun?.(action);
+            setSaving(actions);
+            clearTimeout(settle.current);
+            settle.current = setTimeout(() => {
+              setSaving(null);
+              onRun?.(action);
+            }, saveMs);
           }}
-        />
+        >
+          {saving && action.id === 'start' ? <SavePoint primary={action.primary} /> : null}
+        </Button>
       ))}
     </View>
   );
