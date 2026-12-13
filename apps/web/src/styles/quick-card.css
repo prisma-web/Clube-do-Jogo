@@ -23,7 +23,6 @@
   top: -50%;
   width: 200%;
   height: 200%;
-  will-change: transform, opacity;
 }
 .qc-face {
   position: absolute;
@@ -46,20 +45,22 @@
   width: 200%;
   height: 200%;
   pointer-events: none;
-  will-change: transform, opacity;
 }
 .qc-under { z-index: 1; }
-.qc-still { will-change: auto; }
+.qc-sheen {
+  position: absolute;
+  left: -30%;
+  top: -30%;
+  z-index: 3;
+  width: 160%;
+  height: 160%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
 .qc-fx.qc-hot,
 .qc-band.qc-hot .qc-layer {
   -webkit-mask-image: radial-gradient(ellipse 36% 32% at 50% 50%, #000 0%, rgb(0 0 0 / 0.6) 42%, rgb(0 0 0 / 0.22) 100%);
   mask-image: radial-gradient(ellipse 36% 32% at 50% 50%, #000 0%, rgb(0 0 0 / 0.6) 42%, rgb(0 0 0 / 0.22) 100%);
-}
-.qc-glare {
-  z-index: 6;
-}
-.qc-glare2 {
-  z-index: 6;
 }
 .qc-sweep { z-index: 5; }
 .qc-rim {
