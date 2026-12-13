@@ -16,7 +16,7 @@ const games = [
   { id: MEMBER_GAME, title: 'Celeste', custom_club_id: null, created_by: 'member-secret', merged_into: null, winner_month: '2026-02' },
   { id: CLUB_GAME, title: 'Club Only', custom_club_id: 'club-1', created_by: 'member-secret', merged_into: null, winner_month: null },
 ];
-const session: { member: boolean } = { member: false };
+const session: { member: boolean; refreshCookie: boolean } = { member: false, refreshCookie: false };
 const origin: Array<{ path: string; cookie: string | null; authorization: string | null }> = [];
 
 function visitorTable(table: string) {
@@ -45,7 +45,20 @@ function visitorTable(table: string) {
 }
 
 mock.module('@supabase/ssr', {
-  exports: { createServerClient: () => ({ auth: { getClaims: async () => ({ data: session.member ? { claims: MEMBER } : null, error: null }) } }) },
+  exports: {
+    createServerClient: (_url: string, _key: string, options?: { cookies?: { setAll?: (values: Array<{ name: string; value: string; options?: Record<string, unknown> }>) => void } }) => ({
+      auth: {
+        getClaims: async () => {
+          if (session.refreshCookie) {
+            options?.cookies?.setAll?.([
+              { name: 'sb-abcd-auth-token', value: 'refreshed-secret-jwt', options: { path: '/', httpOnly: true } },
+            ]);
+          }
+          return { data: session.member ? { claims: MEMBER } : null, error: null };
+        },
+      },
+    }),
+  },
 });
 mock.module('@supabase/supabase-js', {
   exports: { createClient: () => ({ auth: { getClaims: async () => ({ data: session.member ? { claims: MEMBER } : null, error: null }) } }) },
@@ -119,13 +132,14 @@ describe('catalog edge cache in front of the production site', () => {
   });
   beforeEach(() => {
     origin.length = 0;
+    session.refreshCookie = false;
   });
 
   for (const [label, path, upstream, expected] of [
     ['discover', '/v1/catalog/discover?source=rated&q=hades', '/api/discover?anonymous=1&q=hades&source=rated',
       { items: [{ game: { id: PUBLIC_GAME, title: 'Hades', custom_club_id: null } }], hasMore: false }],
     ['search', '/v1/catalog/search?q=hades', '/api/search?anonymous=1&q=hades', [{ id: PUBLIC_GAME, title: 'Hades', custom_club_id: null }]],
-    ['a game', `/v1/catalog/games/${PUBLIC_GAME.toUpperCase()}`, `/api/catalog/games/${PUBLIC_GAME}`, { id: PUBLIC_GAME, title: 'Hades', custom_club_id: null }],
+    ['a game', `/v1/catalog/games/${PUBLIC_GAME.toUpperCase()}`, `/api/catalog/games/${PUBLIC_GAME}?anonymous=1`, { id: PUBLIC_GAME, title: 'Hades', custom_club_id: null }],
   ] as const) {
     test(`${label}: the first read reaches the real handler as a visitor, the second comes from the edge`, async () => {
       const first = await read(path);
@@ -160,6 +174,19 @@ describe('catalog edge cache in front of the production site', () => {
     }
     assert.equal(origin.length, 3);
     assert.ok(origin.every((call) => call.cookie === null && call.authorization === null));
+  });
+
+  test('a direct credentialed game read stays private even when proxy refreshes cookies', async () => {
+    session.refreshCookie = true;
+    for (const url of [
+      `${ORIGIN}/api/catalog/games/${PUBLIC_GAME}`,
+      `${ORIGIN}/api/catalog/games/${PUBLIC_GAME}?anonymous=1`,
+    ]) {
+      const response = await site(new Request(url, { headers: { cookie: 'sb-abcd-auth-token=expiring-jwt' } }));
+      assert.equal(response.status, 200, url);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store', url);
+      assert.ok(response.headers.getSetCookie().some((cookie) => cookie.includes('refreshed-secret-jwt')), url);
+    }
   });
 
   test('a club game and an unknown game are never cached', async () => {

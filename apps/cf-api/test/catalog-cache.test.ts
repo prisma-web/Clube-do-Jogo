@@ -92,7 +92,7 @@ describe("catalog edge cache", () => {
     const first = await get(`/v1/catalog/games/${GAME.toUpperCase()}?fresh=1`);
     assert.equal(first.cache, "MISS");
     assert.equal(first.response.headers.get("cache-control"), "public, s-maxage=900, stale-while-revalidate=1800");
-    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/catalog/games/${GAME}`);
+    assert.equal(worker.calls[0].url.toString(), `${CATALOG_ORIGIN}/api/catalog/games/${GAME}?anonymous=1`);
     assert.equal((await get(`/v1/catalog/games/${GAME}`)).cache, "HIT");
     assert.equal(worker.calls.length, 1);
   });
@@ -182,6 +182,86 @@ describe("catalog edge cache", () => {
     client = "203.0.113.250";
     assert.equal((await get("/v1/catalog/discover?q=limited")).cache, "HIT");
     assert.equal(worker.calls.length, 1);
+  });
+
+  it("preserves Retry-After when bypassing an origin 429", async () => {
+    worker.state.reply = () =>
+      Response.json(
+        { error: "Muitas solicitações." },
+        { status: 429, headers: { "retry-after": "60", "cache-control": "private, no-store" } },
+      );
+    const limited = await get("/v1/catalog/discover?q=upstream-429");
+    assert.equal(limited.status, 429);
+    assert.equal(limited.cache, "BYPASS");
+    assert.equal(limited.response.headers.get("cache-control"), "private, no-store");
+    assert.equal(limited.response.headers.get("retry-after"), "60");
+  });
+});
+
+describe("catalog edge cache stream failures", () => {
+  async function withCacheStub<T>(fn: () => Promise<T>): Promise<T> {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "caches");
+    Object.defineProperty(globalThis, "caches", {
+      configurable: true,
+      value: { default: { match: async () => undefined, put: async () => undefined } },
+    });
+    try {
+      return await fn();
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "caches", previous);
+      else delete (globalThis as Record<string, unknown>).caches;
+    }
+  }
+
+  it("returns 502 BYPASS with private no-store when an upstream body times out mid-stream", async () => {
+    await withCacheStub(async () => {
+      const h = createHarness();
+      (h.env as Env).CATALOG_ORIGIN = CATALOG_ORIGIN;
+      h.outbound.respond = () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new DOMException("The operation timed out.", "TimeoutError"));
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json", "cache-control": "public, s-maxage=120" } },
+        );
+      const response = await h.request("/v1/catalog/discover?q=abort", { headers: { "cf-connecting-ip": "203.0.113.10" } });
+      assert.equal(response.status, 502);
+      assert.equal(response.headers.get("x-catalog-cache"), "BYPASS");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.deepEqual(await response.json(), { error: "catalog_unavailable" });
+    });
+  });
+
+  it("cancels the body and returns 502 catalog_too_large when content-length exceeds the limit", async () => {
+    await withCacheStub(async () => {
+      const h = createHarness();
+      (h.env as Env).CATALOG_ORIGIN = CATALOG_ORIGIN;
+      let canceled = false;
+      h.outbound.respond = () =>
+        new Response(
+          new ReadableStream({
+            cancel() {
+              canceled = true;
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "cache-control": "public, s-maxage=120",
+              "content-length": String(3 * 1024 * 1024),
+            },
+          },
+        );
+      const response = await h.request("/v1/catalog/discover?q=huge", { headers: { "cf-connecting-ip": "203.0.113.11" } });
+      assert.equal(response.status, 502);
+      assert.equal(response.headers.get("x-catalog-cache"), "BYPASS");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.deepEqual(await response.json(), { error: "catalog_too_large" });
+      assert.equal(canceled, true);
+    });
   });
 });
 

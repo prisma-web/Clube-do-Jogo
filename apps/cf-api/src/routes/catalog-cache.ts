@@ -78,7 +78,7 @@ function searchTarget(params: URLSearchParams): Target {
 function gameTarget(id: string): Target {
   if (!UUID.test(id)) throw new BadRequest("invalid_game");
   const canonical = id.toLowerCase();
-  return { key: `/v1/catalog/games/${canonical}`, upstream: `/api/catalog/games/${canonical}`, ttl: GAME_TTL_SECONDS };
+  return { key: `/v1/catalog/games/${canonical}`, upstream: `/api/catalog/games/${canonical}?anonymous=1`, ttl: GAME_TTL_SECONDS };
 }
 
 function catalogOrigin(value: string | undefined): string | null {
@@ -94,11 +94,14 @@ function labelled(response: Response, verdict: Verdict): Response {
   return out;
 }
 
-function bypass(status: number, body: BodyInit): Response {
-  return new Response(body, {
-    status,
-    headers: { "content-type": "application/json", "cache-control": "private, no-store", "x-catalog-cache": "BYPASS" },
-  });
+function bypass(status: number, body: BodyInit, retryAfter?: string | null): Response {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "cache-control": "private, no-store",
+    "x-catalog-cache": "BYPASS",
+  };
+  if (status === 429 && retryAfter) headers["retry-after"] = retryAfter;
+  return new Response(body, { status, headers });
 }
 
 const failure = (status: number, error: string) => bypass(status, JSON.stringify({ error }));
@@ -117,7 +120,10 @@ function shareable(upstream: Response): boolean {
 }
 
 async function boundedBody(response: Response): Promise<ArrayBuffer | null> {
-  if (Number(response.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return null;
+  if (Number(response.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
   const body = await response.arrayBuffer();
   return body.byteLength > MAX_BODY_BYTES ? null : body;
 }
@@ -152,9 +158,14 @@ async function serve(c: Context<AppEnv>, deps: CatalogCacheDeps, target: () => T
     await upstream.body?.cancel();
     return failure(502, "catalog_unavailable");
   }
-  const body = await boundedBody(upstream);
+  let body: ArrayBuffer | null;
+  try {
+    body = await boundedBody(upstream);
+  } catch {
+    return failure(502, "catalog_unavailable");
+  }
   if (!body) return failure(502, "catalog_too_large");
-  if (!shareable(upstream)) return bypass(upstream.status, body);
+  if (!shareable(upstream)) return bypass(upstream.status, body, upstream.headers.get("retry-after"));
 
   const stored = new Response(body, {
     status: 200,

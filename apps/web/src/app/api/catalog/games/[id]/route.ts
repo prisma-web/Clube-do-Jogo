@@ -1,12 +1,12 @@
 import { CATALOG_GAME_COLUMNS } from "@clube-do-jogo/data";
 import { uuidPattern } from "@clube/catalog-contracts";
 import { createVisitorClient } from "@/lib/supabase/server";
-import { SHARED_GAME_CACHE_CONTROL } from "@/lib/public-catalog";
+import { SHARED_GAME_CACHE_CONTROL, sharedCatalogVisitor } from "@/lib/public-catalog";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
@@ -22,7 +22,13 @@ export async function GET(
     if (error) throw error;
     if (!data)
       return Response.json({ error: "Jogo não encontrado." }, { status: 404, headers: PRIVATE });
-    return Response.json(data, { headers: { "Cache-Control": SHARED_GAME_CACHE_CONTROL } });
+    return Response.json(data, {
+      headers: {
+        "Cache-Control": sharedCatalogVisitor(request)
+          ? SHARED_GAME_CACHE_CONTROL
+          : PRIVATE["Cache-Control"],
+      },
+    });
   } catch {
     return Response.json(
       { error: "Jogo temporariamente indisponível." },

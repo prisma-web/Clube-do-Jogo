@@ -62,11 +62,13 @@ copy back, truncation included, and exits `1`.
    ```
 
    If `--apply-schema` ran first, `catalog_web` already exists as `NOLOGIN`: give it the login with
-   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. A role made in the console is fixed with
-   `REVOKE neon_superuser FROM catalog_web;`. `--apply-schema` refuses (and rolls back) while `catalog_web` is
-   `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role but `catalog_app`; it resets `CREATEDB`,
-   `CREATEROLE`, `NOINHERIT` and the connection limit, grants it `catalog_app` and sets its `search_path`
-   (`cgdb, extensions`), `statement_timeout` (5 s) and `idle_in_transaction_session_timeout` (10 s).
+   `ALTER ROLE catalog_web LOGIN PASSWORD '<…>';` instead. If a role was already made in the Neon console, delete it in
+   the console and recreate it with the SQL above on the owner connection (the console assigns `neon_superuser`,
+   `BYPASSRLS` and `REPLICATION` under `cloud_admin`, which the owner role cannot alter or revoke). `--apply-schema`
+   refuses (and rolls back) while `catalog_web` is `SUPERUSER`, `REPLICATION` or `BYPASSRLS`, or belongs to any role
+   but `catalog_app`; it resets `CREATEDB`, `CREATEROLE`, `NOINHERIT` and the connection limit, grants it `catalog_app`
+   and sets its `search_path` (`cgdb, extensions`), `statement_timeout` (5 s) and `idle_in_transaction_session_timeout`
+   (10 s).
 
    `catalog_web` then reads `catalog_index`, `published_games`, `external_game_ids`, `catalog_jobs` and
    `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and

@@ -20,6 +20,7 @@ export function isPublicCatalogApi(method: string, pathname: string) {
 }
 
 const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
+const sharedCatalogGameApi = new RegExp(`^/api/catalog/games/${UUID}$`, "i");
 const VISITOR_COPY = "anonymous";
 const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
 const PRIVATE = "private, no-store";
@@ -30,7 +31,10 @@ export function carriesCredentials(headers: Headers) {
 }
 
 export function catalogRewrite(method: string, url: URL, visitor: boolean) {
-  const shared = visitor && isPublicCatalogApi(method, url.pathname) && SHARED_CATALOG_API.has(url.pathname);
+  const shared =
+    visitor &&
+    isPublicCatalogApi(method, url.pathname) &&
+    (SHARED_CATALOG_API.has(url.pathname) || sharedCatalogGameApi.test(url.pathname));
   if (!shared && !url.searchParams.has(VISITOR_COPY)) return null;
   const target = new URL(url);
   target.searchParams.delete(VISITOR_COPY);
