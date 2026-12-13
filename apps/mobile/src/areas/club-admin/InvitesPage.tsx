@@ -84,7 +84,7 @@ function InviteActions({ secret, clubName }: { secret: InviteSecret; clubName: s
   return (
     <View className="gap-2">
       <Button block icon="link-2" title="Copiar link" onPress={() => void copy(secret.url, 'Link copiado')} />
-      <View className="flex-row gap-2">
+      <View className="flex-row flex-wrap gap-2">
         {secret.code ? <Button grow={1} variant="tinted" icon="copy" title="Copiar código" onPress={() => void copy(secret.code!, 'Código copiado')} /> : null}
         <Button grow={1} variant="tinted" icon="share-2" title="Compartilhar" onPress={() => void share(secret, clubName)} />
       </View>

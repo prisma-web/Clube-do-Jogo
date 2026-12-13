@@ -20,7 +20,7 @@ import {
   type MeetingStatus,
   type RsvpStatus,
 } from '@clube-do-jogo/domain';
-import { calendarTile, formatWeekdayTime } from '@clube-do-jogo/domain/when';
+import { formatWeekdayTime } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
 import { ClubScope } from '@/boot/club-scope';
 import { go } from '@/lib/nav';
@@ -136,26 +136,6 @@ export function RsvpPill({ status }: { status: RsvpStatus }) {
   return <Pill tone={RSVP_TONE[status]} icon={RSVP_ICON[status]} label={RSVP_LABELS[status]} />;
 }
 
-export function DateTile({ date }: { date: string | null }) {
-  const tile = date ? calendarTile(date) : null;
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`size-12 shrink-0 items-center justify-center rounded-control ${tile ? 'bg-fill-3' : 'border-[1.5px] border-separator'}`}>
-      {tile ? (
-        <>
-          <Text className="text-caption2 font-semibold text-accent-text" style={{ lineHeight: 12 }}>
-            {tile.month}
-          </Text>
-          <Text className="tabular text-title3 font-semibold text-label" style={{ lineHeight: 24 }}>
-            {String(tile.day)}
-          </Text>
-        </>
-      ) : (
-        <Text className="text-title3 text-label-3">?</Text>
-      )}
-    </View>
-  );
-}
-
 export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, 'starts_at' | 'location_name' | 'mode' | 'status'> }) {
   const when = meeting.starts_at ? formatWeekdayTime(meeting.starts_at) : MEETING_DATE_UNKNOWN_LABEL;
   const place = meeting.location_name || (meeting.mode === 'online' ? 'Online' : null);
@@ -190,8 +170,8 @@ function RsvpChoice({ status, selected, count, disabled, onPress }: { status: Rs
         haptic.tick();
         onPress();
       }}
-      className={`min-w-0 flex-1 items-center justify-center rounded-control ${count === undefined ? 'h-12 flex-row gap-1.5' : 'h-16 px-1'} ${selected ? '' : 'bg-fill-3'} ${disabled ? 'opacity-70' : ''}`}
-      style={selected ? { backgroundColor: soft(0.24), borderWidth: 1.5, borderColor: soft(0.6) } : undefined}
+      className={`min-w-0 grow items-center justify-center rounded-control px-1 ${count === undefined ? 'h-12' : 'h-16'} ${selected ? '' : 'bg-fill-3'} ${disabled ? 'opacity-70' : ''}`}
+      style={[{ flexBasis: 'auto', flexShrink: 1 }, selected ? { backgroundColor: soft(0.24), borderWidth: 1.5, borderColor: soft(0.6) } : null]}
     >
       {count !== undefined ? (
         <Text className="tabular text-title3 font-semibold" style={{ color, lineHeight: 24 }}>
@@ -200,7 +180,7 @@ function RsvpChoice({ status, selected, count, disabled, onPress }: { status: Rs
       ) : null}
       <View className="flex-row items-center gap-1">
         <Icon name={RSVP_ICON[status]} size={16} color={color} strokeWidth={2.4} />
-        <Text numberOfLines={1} className={`${count === undefined ? 'text-body' : 'text-subhead'} ${selected ? 'font-semibold' : 'font-medium'}`} style={{ color }}>
+        <Text numberOfLines={1} className={`text-subhead ${selected ? 'font-semibold' : 'font-medium'}`} style={{ color }}>
           {RSVP_LABELS[status]}
         </Text>
       </View>

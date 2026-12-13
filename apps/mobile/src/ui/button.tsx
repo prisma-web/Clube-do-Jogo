@@ -108,7 +108,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
       menuOnTap={menuOnTap}
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
+      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${grow && size !== 'sm' ? 'gap-1.5 px-3' : s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
       {...face.pressHandlers}
     >

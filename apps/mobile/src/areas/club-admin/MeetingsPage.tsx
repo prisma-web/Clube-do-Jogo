@@ -12,7 +12,8 @@ import { toast } from '@/ui/overlayStore';
 import { AfterEntry } from '@/ui/page-entry';
 import { Screen } from '@/ui/screen';
 import { MeetingCreateSheet } from './meeting-sheets';
-import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, Pill, RsvpPill } from './pieces';
+import { DateTile } from '@/ui/date-tile';
+import { ChangedPill, MeetingFacts, MeetingStatusPill, Pill, RsvpPill } from './pieces';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function MeetingsSkeleton() {

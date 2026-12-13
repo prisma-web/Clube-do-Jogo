@@ -83,8 +83,8 @@ export function DateTile({ date, className }: { date: string | null; className?:
     >
       {tile ? (
         <>
-          <span className="text-caption2 font-semibold leading-3 text-accent-text">{tile.month}</span>
-          <span className="tabular text-title3 font-semibold leading-6 text-label">{tile.day}</span>
+          <span className="text-[0.625rem] font-semibold leading-3 text-accent-text">{tile.month}</span>
+          <span className="tabular text-[1.0625rem] font-semibold leading-5 text-label">{tile.day}</span>
         </>
       ) : (
         <span className="text-title3 leading-6 text-label-3">?</span>
