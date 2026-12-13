@@ -1,0 +1,9 @@
+{
+  "minor": [
+    "Na votação rápida, uma carta de trás não aparece mais por cima da carta do topo.",
+    "A votação rápida conta os jogos do mês inteiro: o número não cresce mais a cada voto.",
+    "O número de pendentes da aba Votação acompanha os votos da votação rápida na hora.",
+    "Quando um voto não é salvo, a carta volta para o topo e o aviso diz qual jogo ficou sem voto.",
+    "As cartas da votação rápida deslizam com menos travadas no app e no site."
+  ]
+}

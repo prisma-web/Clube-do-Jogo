@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_STACK, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
-import { nextToCapture, parseRawHeader, RAW_HEADER_MAX, spriteKey } from '../../apps/mobile/src/areas/voting/deck/capture';
+import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
+import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
 import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_EDGE, CARD_RATIO } from '../../apps/mobile/src/areas/voting/deck/geometry';
@@ -100,22 +101,58 @@ test('foil rests at its base opacity and slides with the tilt like the old anima
   near(tilted.opacity, 0.95 * HOT_DAMPING);
 });
 
-const ascii = (text: string, tail: number[] = []) => Uint8Array.from([...text].map((char) => char.charCodeAt(0)).concat(tail));
+const card = (id: string) => ({ game: { id } });
+const keyOf = (item: { game: { id: string } }, width: number) => spriteKey(item.game.id, width);
 
-test('a raw capture file starts with its pixel size; the pixels begin right after the bar', () => {
-  assert.deepEqual(parseRawHeader(ascii('945:1320|', [255, 0, 0, 255])), { width: 945, height: 1320, offset: 9 });
-  assert.ok(ascii('99999:99999|').length <= RAW_HEADER_MAX);
-  assert.equal(parseRawHeader(ascii('945:1320', [255, 0])), null);
-  assert.equal(parseRawHeader(ascii('0:3|')), null);
-  assert.equal(parseRawHeader(ascii('a:b|')), null);
+test('sprite keys ignore sub-pixel width noise but change with the card size', () => {
   assert.equal(spriteKey('g1', 300.04), spriteKey('g1', 300));
   assert.notEqual(spriteKey('g1', 300), spriteKey('g1', 310));
 });
 
-test('cards are captured in deck order, skipping ones still waiting for their cover and ones already taken', () => {
-  const items = ['a', 'b', 'c', 'd'];
-  assert.equal(nextToCapture(items, (id) => id, (id) => id !== 'a', (id) => id === 'b'), 'c');
-  assert.equal(nextToCapture(items, (id) => id, () => true, () => true), null);
+test('faces are painted top card first, interleaving the deck and the Votação tab, skipping painted and waiting ones', () => {
+  const deck = { items: ['a', 'b', 'c'].map(card), width: 300 };
+  const tab = { items: ['x', 'y'].map(card), width: 300 };
+  const done = new Set([keyOf(card('a'), 300)]);
+  const waiting = new Set([keyOf(card('x'), 300)]);
+  const next = composeOrder([deck, tab], keyOf, (key) => done.has(key), (key) => !waiting.has(key));
+  assert.equal(next?.item.game.id, 'b');
+  done.add(keyOf(card('b'), 300));
+  assert.equal(composeOrder([deck, tab], keyOf, (key) => done.has(key), (key) => !waiting.has(key))?.item.game.id, 'y');
+  assert.equal(composeOrder([{ items: [card('a')], width: 0 }], keyOf, () => false, () => true), null);
+});
+
+test('a failed face is retried with growing waits, never given up for the session', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(nextRetry), [1000, 3000, 9000, 27000, 30000, 30000]);
+});
+
+test('the cache drops the least recently used faces but never one still on the stack or queued', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e'];
+  const used = new Map([['a', 1], ['b', 5], ['c', 2], ['d', 4], ['e', 3]]);
+  assert.deepEqual(spritesToEvict(keys, new Set(['a']), used, 3), ['c', 'e']);
+  assert.deepEqual(spritesToEvict(keys, new Set(keys), used, 3), []);
+  assert.deepEqual(spritesToEvict(keys, new Set(), used, 8), []);
+});
+
+test('genre tags and consoles wrap like the old flex rows', () => {
+  const flow = flowRows([40, 50, 30], 100, 5);
+  assert.deepEqual(flow, [{ index: 0, x: 0, row: 0 }, { index: 1, x: 45, row: 0 }, { index: 2, x: 0, row: 1 }]);
+  assert.equal(rowCount(flow), 2);
+  assert.deepEqual(flowRows([120], 100, 5), [{ index: 0, x: 0, row: 0 }]);
+});
+
+test('a cover fills its box like contentFit cover, anchored where the old image was', () => {
+  assert.deepEqual(coverCrop(600, 900, { width: 300, height: 300 }, { x: 0.5, y: 0.4 }), { x: 0, y: 120, width: 600, height: 600 });
+  assert.deepEqual(coverCrop(1000, 500, { width: 200, height: 200 }), { x: 250, y: 0, width: 500, height: 500 });
+});
+
+test('a wide cover sits in a window between the title and the facts, as the RN card laid it out', () => {
+  const unit = 3;
+  const plan = letteringPlan({ width: 297, height: 416 }, unit, { titleHeight: 40, gem: true, genreRows: 1, consoleRows: 1, hours: false });
+  assert.equal(plan.top, unit * 4.4 + 40);
+  assert.equal(plan.bottom, 416 - unit * 5 - (unit * 6 + unit * 4.6 + unit * 2.6));
+  const win = coverWindow(plan.stage, 16 / 9);
+  assert.ok(win.width <= plan.stage.width && win.y >= plan.stage.y && win.y + win.height <= plan.stage.y + plan.stage.height);
+  assert.ok(Math.abs(win.width / win.height - 16 / 9) < 1e-9);
 });
 
 function compose(steps: Step[], point: [number, number]): [number, number] {
