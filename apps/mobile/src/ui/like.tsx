@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useColor, useHeartColor } from '@/theme';
 import { easeOutExpo } from '@/theme/motion';
-import { haptic, Icon, Press, Text } from './base';
+import { scheduleOnRN } from 'react-native-worklets';
+import { feedback, Icon, Press, Text } from './base';
 
 const SPARKS = [0, 60, 120, 180, 240, 300];
 
@@ -12,12 +13,13 @@ export function LikeHeart({ liked, burst = 0, size = 22, idle = 'label' }: { lik
   const orange = useColor('sys-orange');
   const pop = useSharedValue(1);
   const fly = useSharedValue(1);
+  const [settled, setSettled] = useState(0);
   useEffect(() => {
     if (!burst) return;
     pop.set(0.55);
     pop.set(withTiming(1, { duration: 320, easing: easeOutExpo }));
     fly.set(0);
-    fly.set(withTiming(1, { duration: 500, easing: Easing.bezier(0.16, 1, 0.3, 1) }));
+    fly.set(withTiming(1, { duration: 500, easing: easeOutExpo }, (finished) => finished && scheduleOnRN(setSettled, burst)));
   }, [burst, pop, fly]);
   const scale = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
   const ring = useAnimatedStyle(() => ({ opacity: 0.9 * (1 - fly.get()), transform: [{ scale: 0.3 + 1.5 * fly.get() }] }));
@@ -26,7 +28,7 @@ export function LikeHeart({ liked, burst = 0, size = 22, idle = 'label' }: { lik
       <Animated.View style={scale}>
         <Icon name="heart" size={size} color={liked ? heart : idle} fill={liked} />
       </Animated.View>
-      {burst > 0 && liked ? (
+      {burst > settled && liked ? (
         <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
           <Animated.View style={[{ position: 'absolute', inset: -size * 0.15, borderRadius: size, borderWidth: size * 0.14, borderColor: heart }, ring]} />
           {SPARKS.map((angle, i) => (
@@ -59,7 +61,7 @@ export function LikeButton({ liked, onLikedChange, label = 'Favorito', children,
       onPress={() => {
         if (!liked) {
           setBurst((b) => b + 1);
-          haptic.light();
+          feedback('toggle');
         }
         onLikedChange(!liked);
       }}

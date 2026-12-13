@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeInLeft, useReducedMotion } from 'react-native-reanimated';
 import {
   buildRetrospectiveMapNodes,
+  motionStagger,
   gameCoverUrl,
   retrospectiveCopy,
   retrospectiveOriginLabel,
@@ -41,13 +42,13 @@ function useFollowRow(active: boolean) {
   return row;
 }
 
-const Medallion = memo(function Medallion({ node, selected, scope }: { node: RetrospectiveMapNode; selected: boolean; scope: RetrospectiveScope }) {
+const Medallion = memo(function Medallion({ node, selected, scope, delay }: { node: RetrospectiveMapNode; selected: boolean; scope: RetrospectiveScope; delay: number }) {
   const inset = Math.round(MEDALLION * 0.09);
   const dim = node.tone === 'skipped' && scope === 'personal';
   return (
     <View style={{ width: MEDALLION, height: MEDALLION }}>
       {selected ? <View pointerEvents="none" className="absolute rounded-full border-[3px] border-accent" style={{ top: -3, left: -3, right: -3, bottom: -3 }} /> : null}
-      <ProgressRing ratio={node.ratio} tone={node.tone} size={MEDALLION} strokeWidth={4} />
+      <ProgressRing ratio={node.ratio} tone={node.tone} size={MEDALLION} strokeWidth={4} delay={delay} />
       <View className="absolute" style={{ top: inset, left: inset }}>
         <RoundCover src={gameCoverUrl(node.stage.game.image_url)} size={MEDALLION - inset * 2} dim={dim} />
       </View>
@@ -64,7 +65,7 @@ function TrailRow({ node, index, last, selected, follow, scope, onSelect }: { no
   const { stage } = node;
   const row = useFollowRow(selected && follow);
   return (
-    <Animated.View ref={row} entering={FadeInLeft.delay(Math.min(index, 12) * ENTER_STEP).duration(timing.open.duration).easing(timing.open.easing)} className="relative">
+    <Animated.View ref={row} entering={FadeInLeft.delay(motionStagger(index, ENTER_STEP)).duration(timing.open.duration).easing(timing.open.easing)} className="relative">
       {last ? null : (
         <View pointerEvents="none" className="absolute" style={{ left: 33, top: 70 }}>
           <DottedLine height={ROW_GAP + 10} />
@@ -78,7 +79,7 @@ function TrailRow({ node, index, last, selected, follow, scope, onSelect }: { no
         className={`min-h-[72px] w-full min-w-0 flex-row items-center gap-3.5 rounded-control p-1.5 pr-3 ${selected ? 'bg-accent-soft' : ''}`}
       >
         <View className="p-0.5">
-          <Medallion node={node} selected={selected} scope={scope} />
+          <Medallion node={node} selected={selected} scope={scope} delay={motionStagger(index, ENTER_STEP) + timing.open.duration} />
         </View>
         <View className="min-w-0 flex-1">
           <Text className="text-footnote text-label-2">

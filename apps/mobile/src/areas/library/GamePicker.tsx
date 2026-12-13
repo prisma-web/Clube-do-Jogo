@@ -5,7 +5,7 @@ import type { DiaryGame } from '@clube-do-jogo/data';
 import { userErrorMessage, type Game } from '@clube-do-jogo/domain';
 import { GameRowBody } from '@/components/GameCollection';
 import { toRegistroGame } from '@/components/registro-store';
-import { Icon, Press, Text } from '@/ui/base';
+import { feedback, Icon, Press, Text } from '@/ui/base';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { SearchField } from '@/ui/fields';
 import { Card } from '@/ui/list';
@@ -84,6 +84,7 @@ export function GamePicker({ taken: cached, onPick, onRemove, suggestions }: { t
   const toggle = async (game: DiaryGame, chosen: boolean) => {
     if (saving.current.has(game.id) || held.has(game.id)) return;
     saving.current.add(game.id);
+    feedback('checkOff');
     setHeld((current) => new Map(current).set(game.id, !chosen));
     try {
       if ((await (chosen ? onRemove(game) : onPick(game))) === false) release(game.id);
