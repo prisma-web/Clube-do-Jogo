@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { Canvas, Picture, processTransform, Skia, type SkColor } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, type SharedValue } from 'react-native-reanimated';
@@ -35,7 +35,7 @@ export interface DeckScene {
 
 export const EMPTY_SCENE: DeckScene = { order: [], sprites: [], lively: [], top: -1, pile: [], back: null, warm: [] };
 
-export function DeckCanvas({ size, origin, width, height, clock, slots, scene, entering, fading, reduced, total, shade }: {
+export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height, clock, slots, scene, entering, fading, reduced, total, shade }: {
   size: { width: number; height: number; top: number };
   origin: { x: number; y: number };
   width: number;
@@ -62,11 +62,13 @@ export function DeckCanvas({ size, origin, width, height, clock, slots, scene, e
     };
   }, [height, size.height, size.width, width]);
 
+  const ox = origin.x;
+  const oy = origin.y;
   const picture = useDerivedValue(() => {
     const { recorder, bounds, backInk } = tools;
     const s = scene.get();
     const canvas = recorder.beginRecording(bounds);
-    canvas.translate(origin.x, origin.y);
+    canvas.translate(ox, oy);
     const t = clock.get();
     if (entering.get() && t < total) {
       const showing = frontShowing(flipPose(phase(t, E.flipAt, E.flipDuration)).angle);
@@ -103,14 +105,14 @@ export function DeckCanvas({ size, origin, width, height, clock, slots, scene, e
       canvas.restore();
     }
     return recorder.finishRecordingAsPicture();
-  });
+  }, [tools, scene, ox, oy, clock, entering, fading, total, slots, width, height, reduced, shadeColor, black]);
 
   return (
     <Canvas pointerEvents="none" style={[styles.canvas, { top: size.top, width: size.width, height: size.height }]}>
       <Picture picture={picture} />
     </Canvas>
   );
-}
+});
 
 export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; width: number }) {
   const tools = useMemo(() => ({ recorder: Skia.PictureRecorder(), bounds: Skia.XYWHRect(0, 0, 1, 1), shade: Skia.Color('#000000') }), []);
@@ -121,7 +123,7 @@ export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; 
     for (const sprite of warm) drawCard(canvas, sprite, { alpha: 1, nx: 0.4, ny: 0.3, foil: true, dim: 0.5, shade: tools.shade });
     if (back) drawBackCard(canvas, back, 1, 0, tools.shade, null);
     return tools.recorder.finishRecordingAsPicture();
-  });
+  }, [tools, scene, width]);
   return (
     <Canvas pointerEvents="none" style={styles.warmer}>
       <Picture picture={picture} />

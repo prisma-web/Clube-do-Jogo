@@ -628,14 +628,14 @@ export function QuickVotingDeck() {
   useEffect(() => () => cardStore.want('deck', [], 0), []);
 
   const idle = quickDeckIdle(deck);
-  const gateState = useRef({ dealing, flying: flights.length > 0, idle });
+  const gateState = useRef({ flying: flights.length > 0, holding: deck.held !== null });
   useLayoutEffect(() => {
-    gateState.current = { dealing, flying: flights.length > 0, idle };
+    gateState.current = { flying: flights.length > 0, holding: deck.held !== null };
   });
   useEffect(() => {
     cardStore.setGate(() => {
       const now = gateState.current;
-      return !now.dealing && !now.flying && now.idle && !touching.get();
+      return !now.flying && !now.holding && !touching.get();
     });
     return () => cardStore.setGate(null);
   }, [touching]);
