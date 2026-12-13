@@ -942,7 +942,7 @@ export class DataClient {
         this.readProgress({ ...progressQuery, historical: true }),
         input.isDemo
           ? demoCommentsFor(cycle.game_id, cycle.month)
-          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }),
+          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }, this.port),
       ]);
       const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
       return buildMonthClosing({

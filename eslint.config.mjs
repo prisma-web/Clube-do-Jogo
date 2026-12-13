@@ -3,7 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { BOUNDED_LISTS_BASELINE } from "./eslint/bounded-lists-baseline.mjs";
 import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
-import { dataBoundaryRules } from "./eslint/data-boundary.mjs";
+import { dataBoundaryPlugin } from "./eslint/data-boundary.mjs";
 import { navTargetsPlugin } from "./eslint/nav-targets.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
 
@@ -99,8 +99,10 @@ const boundaryConfigs = [
     ),
     {
       files: [`${app}/**/*.${SOURCE_EXT}`],
+      plugins: { data: dataBoundaryPlugin },
       rules: {
-        "no-restricted-syntax": ["error", ...dataBoundaryRules("the app", "Add or use a DataClient method in packages/data/src/client.ts."), {
+        "data/no-direct-access": ["error", { where: "the app", remedy: "Add or use a DataClient method in packages/data/src/client.ts." }],
+        "no-restricted-syntax": ["error", {
           selector: SKIPPED_CALL_SELECTOR,
           message: "An optional call skips its arguments when the callee is missing (`onOpen?.(open())` never calls open()). Call it first, then pass the result.",
         }],
@@ -115,8 +117,9 @@ const boundaryConfigs = [
   ]),
   {
     files: [`packages/client/**/*.${SOURCE_EXT}`],
+    plugins: { data: dataBoundaryPlugin },
     rules: {
-      "no-restricted-syntax": ["error", ...dataBoundaryRules("packages/client", "Add or use a DataClient method in packages/data/src/client.ts.")],
+      "data/no-direct-access": ["error", { where: "packages/client", remedy: "Add or use a DataClient method in packages/data/src/client.ts." }],
     },
   },
 
@@ -137,11 +140,12 @@ const boundaryConfigs = [
   {
     files: [`apps/web/src/app/**/*.${SOURCE_EXT}`, `apps/web/src/components/**/*.${SOURCE_EXT}`, `apps/web/src/hooks/**/*.${SOURCE_EXT}`],
     ignores: ["apps/web/src/app/api/**"],
+    plugins: { data: dataBoundaryPlugin },
     rules: {
-      "no-restricted-syntax": ["error", ...dataBoundaryRules(
-        "web UI",
-        "Use useApp().dataClient or a packages/data function over createDataPort(clubId).database; server-only queries go in apps/web/src/app/api.",
-      )],
+      "data/no-direct-access": ["error", {
+        where: "web UI",
+        remedy: "Use useApp().dataClient or a packages/data function over createDataPort(clubId).database; server-only queries go in apps/web/src/app/api.",
+      }],
     },
   },
 ];

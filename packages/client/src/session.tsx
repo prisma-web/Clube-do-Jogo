@@ -45,9 +45,12 @@ export function reader(session: ClientSession): DataSupabaseClient {
   return client;
 }
 
-export function portOf(session: Pick<ClientSession, 'dataPort' | 'supabase' | 'clubSupabase'>, clubId: string | null = null): DataPort | null {
+export function portOf(
+  session: Pick<ClientSession, 'dataPort'> & Partial<Pick<ClientSession, 'supabase' | 'clubSupabase'>>,
+  clubId: string | null = null,
+): DataPort | null {
   if (session.dataPort) return session.dataPort(clubId);
-  const client = clubId ? session.clubSupabase(clubId) : session.supabase();
+  const client = clubId ? session.clubSupabase?.(clubId) : session.supabase?.();
   return client ? createSupabaseDataPort(client) : null;
 }
 

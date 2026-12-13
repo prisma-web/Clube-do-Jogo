@@ -142,7 +142,7 @@ function parseGrant(value: unknown): RewardGrant | null {
 }
 
 async function authenticatedDatabase(port: DataPort, userId: string, operation: string, rawSupabase?: DataSupabaseClient | null) {
-  if (rawSupabase && !rawSupabase.auth && port === createSupabaseDataPort(rawSupabase)) {
+  if (rawSupabase && !rawSupabase.auth) {
     throw new DataError(operation, 'Configure o Supabase para acessar suas recompensas.');
   }
   const verified = await port.auth.verifiedUserId();
@@ -245,12 +245,13 @@ function subscribeRemote(realtime: RealtimePort, input: RewardsSubscriptionOptio
 export function createRewardsClient(options: RewardsClientOptions = {}): RewardsClient {
   const demo = options.demo === true;
   const port = options.port ?? (options.supabase ? createSupabaseDataPort(options.supabase) : null);
+  const rawSupabase = options.port ? null : options.supabase;
   const seenDemoGrants = new Set<string>();
   const read = (input: RewardsQuery) => {
     validateMode(input, demo, 'ler recompensas');
     if (demo) return Promise.resolve(demoEligible(input.userId) ? [demoGrant(seenDemoGrants.has(input.userId))] : []);
     if (!port) return Promise.reject(new DataError('ler recompensas', 'Configure o Supabase para acessar suas recompensas.'));
-    return withDataErrors('ler recompensas', 'Não foi possível carregar suas recompensas.', () => readRemote(port, input, options.supabase));
+    return withDataErrors('ler recompensas', 'Não foi possível carregar suas recompensas.', () => readRemote(port, input, rawSupabase));
   };
   const acknowledge = (input: RewardAcknowledgeInput) => {
     validateMode(input, demo, 'reconhecer recompensa');
@@ -266,7 +267,7 @@ export function createRewardsClient(options: RewardsClientOptions = {}): Rewards
     }
     if (!port) return Promise.reject(new DataError('reconhecer recompensa', 'Configure o Supabase para acessar suas recompensas.'));
     return withDataErrors('reconhecer recompensa', 'Não foi possível reconhecer a recompensa.', async () => {
-      const database = await authenticatedDatabase(port, input.userId, 'reconhecer recompensa', options.supabase);
+      const database = await authenticatedDatabase(port, input.userId, 'reconhecer recompensa', rawSupabase);
       await acknowledgeRewardGrant(database, input.grantId);
     });
   };

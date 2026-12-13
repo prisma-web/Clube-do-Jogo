@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
-import { createSupabaseDataPort, type Database, type DataPort, type DataSupabaseClient } from "@clube-do-jogo/data";
+import type { Database, DataSupabaseClient } from "@clube-do-jogo/data";
+import { createSupabaseDataPort, type DataPort } from "@clube-do-jogo/data/port";
 import { createClubScopedClient, REALTIME_OPTIONS, scopedFetch } from "@clube-do-jogo/data/club-scope";
 let accountClient: DataSupabaseClient | undefined;
 const scopedClients = new Map<string, DataSupabaseClient>();

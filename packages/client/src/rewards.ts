@@ -8,8 +8,11 @@ import { portOf, useClientSession, type ClientSession } from './session';
 
 const demoRewards = createRewardsClient({ demo: true });
 
-const rewardsClient = (session: ClientSession) =>
-  session.isDemo ? demoRewards : createRewardsClient({ supabase: session.supabase(), port: portOf(session) });
+const rewardsClient = (session: ClientSession) => {
+  if (session.isDemo) return demoRewards;
+  const port = portOf(session);
+  return createRewardsClient(port ? { port } : { supabase: session.supabase?.() ?? null });
+};
 
 export function useRewardGrants() {
   const session = useClientSession();
@@ -29,7 +32,7 @@ export function useRewardGrantsRealtime() {
     if (!ready || !userId || isDemo) return;
     const port = portOf({ dataPort, supabase, clubSupabase });
     if (!port) return;
-    return createRewardsClient({ supabase: supabase(), port }).subscribe({
+    return createRewardsClient({ port }).subscribe({
       userId,
       isDemo,
       onEvent: () => void cache.invalidateQueries({ queryKey: keys.rewards({ userId, isDemo, sessionEpoch }) }),

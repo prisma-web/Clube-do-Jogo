@@ -171,12 +171,33 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
           select: () => ({
             eq: () => ({
               order: async () => ({
-                data: [{ id: 'c1', club_id: clubId, month: '2026-12', status: 'active', game_id: null, game: null }],
+                data: [
+                  {
+                    id: 'c1',
+                    club_id: clubId,
+                    month: '2026-12',
+                    status: 'closed',
+                    game_id: 'g1',
+                    started_at: '2026-12-01T00:00:00Z',
+                    closed_at: '2026-12-31T00:00:00Z',
+                    game: { id: 'g1', title: 'Hades', cover_url: null, igdb_id: null, platforms: [] },
+                  },
+                ],
                 error: null,
               }),
             }),
           }),
         };
+      }
+      if (table === 'game_progress' || table === 'cycle_progress_snapshots' || table === 'club_comments' || table === 'comment_reactions') {
+        const query = {
+          select: () => query,
+          eq: () => query,
+          in: () => query,
+          order: async () => ({ data: [], error: null }),
+          then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => resolve({ data: [], error: null }),
+        };
+        return query;
       }
       if (table === 'profiles') {
         return {
@@ -187,6 +208,7 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
                 error: null,
               }),
             }),
+            in: async () => ({ data: [], error: null }),
           }),
         };
       }
@@ -198,6 +220,7 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
                 eq: () => ({
                   maybeSingle: async () => ({ data: { role: 'admin' }, error: null }),
                 }),
+                then: (resolve: (value: { data: unknown[]; error: null }) => unknown) => resolve({ data: [{ user_id: 'ana' }], error: null }),
               }),
             }),
           }),
@@ -207,6 +230,9 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
     },
     realtime: forbiddenRealtime,
     channel: forbiddenRealtime.channel,
+    get auth() {
+      throw new Error('database.auth must not be accessed when a custom DataPort is injected');
+    },
   } as unknown as DataSupabaseClient;
   const auth: AuthPort = {
     ...fixedAuth('ana'),
@@ -222,6 +248,8 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
   const sessionProfile = await portOnlyClient.readSessionProfile('ana', false);
   assert.equal(sessionProfile.profile?.email, 'ana@example.com');
   assert.equal(sessionProfile.clubRole, 'admin');
+  const closing = await portOnlyClient.readMonthClosing({ userId: 'ana', isDemo: false, month: '2026-12' });
+  assert.equal(closing?.month, '2026-12');
 
   const events: string[] = [];
   const stopGoty = portOnlyClient.goty.watchEdition(2026, () => events.push('goty'));

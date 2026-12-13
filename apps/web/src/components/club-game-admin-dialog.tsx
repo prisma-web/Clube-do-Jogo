@@ -77,7 +77,13 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
       activeCycle,
       cycleLoaded,
       async setClubGame(game, mode) {
-        const current = await loadCycle();
+        let current: Awaited<ReturnType<typeof loadCycle>>;
+        try {
+          current = await loadCycle();
+        } catch (error) {
+          showError(error);
+          return { succeeded: false };
+        }
         const { succeeded, data } = await run(
           mode === "next" ? "Iniciando novo ciclo…" : current ? "Trocando jogo do ciclo…" : "Criando ciclo…",
           () => setScopedClubGame(database, { clubId: club.id, gameId: game.id, mode }),
@@ -159,8 +165,15 @@ export function ClubGameAdminDialog({
 
   async function confirm(mode: "current" | "next") {
     setSubmitting(true);
-    const result = await setClubGame(game, mode);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["setClubGame"]>>;
+    try {
+      result = await setClubGame(game, mode);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     dialog.setParam("action", result.undoEventId || null);
     dialog.setParam("source", null);
@@ -169,8 +182,15 @@ export function ClubGameAdminDialog({
 
   async function beginUndo(eventId: string) {
     setSubmitting(true);
-    const preview = await previewClubGameUndo(eventId);
-    setSubmitting(false);
+    let preview: ClubUndoPreview | null;
+    try {
+      preview = await previewClubGameUndo(eventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!preview) return;
     setUndoPreview(preview);
     dialog.setParam("action", eventId);
@@ -180,8 +200,15 @@ export function ClubGameAdminDialog({
   async function confirmUndo() {
     if (!undoEventId) return;
     setSubmitting(true);
-    const result = await undoClubGameChange(undoEventId);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["undoClubGameChange"]>>;
+    try {
+      result = await undoClubGameChange(undoEventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     setUndoPreview(null);
     dialog.setParam("action", result.redoEventId || null);
@@ -192,8 +219,15 @@ export function ClubGameAdminDialog({
   async function redo() {
     if (!undoEventId) return;
     setSubmitting(true);
-    const result = await redoClubGameChange(undoEventId);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["redoClubGameChange"]>>;
+    try {
+      result = await redoClubGameChange(undoEventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     dialog.setParam("action", result.undoEventId || null);
     dialog.setParam("source", null);
