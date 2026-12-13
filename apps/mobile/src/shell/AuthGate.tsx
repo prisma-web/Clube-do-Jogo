@@ -3,7 +3,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useApp } from '@/boot/app-provider';
 
-const PUBLIC = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/legal\//, /^\/convite\//, /^\/dev\//];
+const PUBLIC = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/legal\//, /^\/convite\//, ...(__DEV__ ? [/^\/dev\//] : [])];
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
