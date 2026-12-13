@@ -1,8 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { View } from 'react-native';
+import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from './base';
+
+const collapsed = { height: 0, overflow: 'hidden' } as const;
 
 export interface DisclosureProps {
   summary: ReactNode;
@@ -21,14 +24,20 @@ export function Disclosure({ summary, meta, open: openProp, defaultOpen = false,
   const open = openProp ?? inner;
   const reduced = useReducedMotion();
   const progress = useSharedValue(open ? 1 : 0);
-  const size = useSharedValue(0);
+  const [laidOut, setLaidOut] = useState(open);
+  if (open && !laidOut) setLaidOut(true);
+  if (!open && laidOut && reduced) setLaidOut(false);
 
   useEffect(() => {
-    if (reduced) progress.set(open ? 1 : 0);
-    else progress.set(withTiming(open ? 1 : 0, open ? timing.disclose : timing.discloseOut));
+    if (reduced) {
+      progress.set(open ? 1 : 0);
+      return;
+    }
+    if (open) progress.set(withTiming(1, timing.disclose));
+    else progress.set(withTiming(0, timing.discloseOut, (finished) => finished && scheduleOnRN(setLaidOut, false)));
   }, [open, reduced, progress]);
 
-  const frame = useAnimatedStyle(() => ({ height: size.get() * progress.get(), opacity: progress.get() }));
+  const frame = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ translateY: interpolate(progress.get(), [0, 1], [-6, 0]) }] }));
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.get() * 180}deg` }] }));
 
   const toggle = () => {
@@ -45,17 +54,17 @@ export function Disclosure({ summary, meta, open: openProp, defaultOpen = false,
           <Icon name="chevron-down" size={18} color="label-3" />
         </Animated.View>
       </Press>
-      <Animated.View
-        accessibilityElementsHidden={!open}
-        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        pointerEvents={open ? 'auto' : 'none'}
-        className="overflow-hidden"
-        style={frame}
-      >
-        <View className={`absolute inset-x-0 top-0 ${contentClassName}`} onLayout={(e: LayoutChangeEvent) => size.set(e.nativeEvent.layout.height)}>
+      <View style={laidOut ? undefined : collapsed}>
+        <Animated.View
+          accessibilityElementsHidden={!open}
+          importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={open ? 'auto' : 'none'}
+          className={contentClassName}
+          style={frame}
+        >
           {children}
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
     </View>
   );
 }

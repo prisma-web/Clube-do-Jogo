@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { advanceMotionClock, loopPhase, pingPongPhase } from '@clube-do-jogo/domain';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '@/lib/motion';
 import type { PaintSpec } from '@/theme/surfaces';
 import { Paint } from '@/ui/paint';
+import { useAnyLayerOpen } from '@/ui/presence';
 import forestMobile from '../../assets/themes/luminous-grove/forest-mobile.webp';
 import hearthMobile from '../../assets/themes/cosmic-campfire/hearth-mobile-v2.webp';
 import hearthPlanet from '../../assets/themes/cosmic-campfire/hearth-planet.webp';
@@ -14,7 +16,6 @@ import flameMain from '../../assets/themes/cosmic-campfire/hearth-flame-main.web
 import flameFront from '../../assets/themes/cosmic-campfire/hearth-flame-front.webp';
 
 const WEB_REM = 16;
-const linear = Easing.linear;
 
 export function useSceneMotion(live: boolean): boolean {
   const system = useReducedMotion();
@@ -22,18 +23,18 @@ export function useSceneMotion(live: boolean): boolean {
   return live && !system && !preference;
 }
 
-function useLoop(active: boolean, duration: number, offset = 0, alternate = false): SharedValue<number> {
-  const progress = useSharedValue(offset);
+function useSceneClock(moving: boolean): SharedValue<number> {
+  const covered = useAnyLayerOpen();
+  const clock = useSharedValue(0);
+  const frame = useFrameCallback((info) => {
+    clock.set(advanceMotionClock(clock.get(), info.timeSincePreviousFrame));
+  }, false);
+  const running = moving && !covered;
   useEffect(() => {
-    if (!active) {
-      cancelAnimation(progress);
-      return;
-    }
-    progress.set(offset);
-    progress.set(withRepeat(withTiming(alternate ? 1 : offset + 1, { duration, easing: linear }), -1, alternate));
-    return () => cancelAnimation(progress);
-  }, [active, duration, offset, alternate, progress]);
-  return progress;
+    frame.setActive(running);
+    return () => frame.setActive(false);
+  }, [frame, running]);
+  return clock;
 }
 
 function stop(color: string, ...positions: string[]) {
@@ -82,13 +83,12 @@ const DRIFT = {
   left: { opacity: [0.3, 0.9, 0.4, 0.95, 0.3], x: [0, -16, 10, -14, 0], y: [8, -12, -28, -42, 8] },
 } as const;
 
-function Firefly({ firefly, moving }: { firefly: (typeof fireflies)[number]; moving: boolean }) {
+function Firefly({ firefly, moving, clock }: { firefly: (typeof fireflies)[number]; moving: boolean; clock: SharedValue<number> }) {
   const { width, height } = useWindowDimensions();
-  const progress = useLoop(moving, firefly.duration, firefly.delay / firefly.duration);
   const path = DRIFT[firefly.drift];
   const style = useAnimatedStyle(() => {
     if (!moving) return { opacity: 0.7, transform: [] };
-    const p = progress.get() % 1;
+    const p = loopPhase(clock.get(), firefly.duration, firefly.delay / firefly.duration);
     return {
       opacity: interpolate(p, STEPS, path.opacity),
       transform: [{ translateX: interpolate(p, STEPS, path.x) }, { translateY: interpolate(p, STEPS, path.y) }],
@@ -105,6 +105,7 @@ function Firefly({ firefly, moving }: { firefly: (typeof fireflies)[number]; mov
 export function GroveScene({ live }: { live: boolean }) {
   const { width, height } = useWindowDimensions();
   const moving = useSceneMotion(live);
+  const clock = useSceneClock(moving);
   const art = cover(width, height, { width: 768, height: 1152 });
   const glowRadius = 0.6 * Math.max(width, height);
   const glow: PaintSpec = {
@@ -127,7 +128,7 @@ export function GroveScene({ live }: { live: boolean }) {
       <Paint fill={groveVeil} />
       <Paint fill={glow} />
       {fireflies.map((firefly, i) => (
-        <Firefly key={i} firefly={firefly} moving={moving} />
+        <Firefly key={i} firefly={firefly} moving={moving} clock={clock} />
       ))}
     </View>
   );
@@ -135,13 +136,12 @@ export function GroveScene({ live }: { live: boolean }) {
 
 const PLANET_MS = 160000;
 
-function Planet({ moving }: { moving: boolean }) {
+function Planet({ moving, clock }: { moving: boolean; clock: SharedValue<number> }) {
   const { width, height } = useWindowDimensions();
-  const progress = useLoop(moving, PLANET_MS, 72000 / PLANET_MS);
   const size = 0.19 * width;
   const style = useAnimatedStyle(() => {
     if (!moving) return { transform: [{ translateX: 0.68 * width }] };
-    const p = progress.get() % 1;
+    const p = loopPhase(clock.get(), PLANET_MS, 72000 / PLANET_MS);
     return { transform: [{ translateX: interpolate(p, [0, 0.16, 0.76, 1], [-0.24 * width, -0.24 * width, 1.12 * width, 1.12 * width]) }] };
   });
   return (
@@ -174,11 +174,11 @@ const flames = [
   { source: flameFront, width: 24, height: 49, duration: 650, from: { rotate: -4, x: 0.92, y: 0.95 }, to: { rotate: 5, x: 1.06, y: 1.08 }, reverse: true },
 ] as const;
 
-function Flame({ flame, moving }: { flame: (typeof flames)[number]; moving: boolean }) {
-  const progress = useLoop(moving, flame.duration, 0, true);
+function Flame({ flame, moving, clock }: { flame: (typeof flames)[number]; moving: boolean; clock: SharedValue<number> }) {
   const style = useAnimatedStyle(() => {
     if (!moving) return { transform: [] };
-    const p = flame.reverse ? 1 - progress.get() : progress.get();
+    const wave = pingPongPhase(clock.get(), flame.duration);
+    const p = flame.reverse ? 1 - wave : wave;
     return {
       transform: [
         { rotate: `${interpolate(p, [0, 1], [flame.from.rotate, flame.to.rotate])}deg` },
@@ -194,9 +194,8 @@ function Flame({ flame, moving }: { flame: (typeof flames)[number]; moving: bool
   );
 }
 
-function Glow({ moving }: { moving: boolean }) {
-  const progress = useLoop(moving, 2800, 0, true);
-  const style = useAnimatedStyle(() => ({ opacity: moving ? interpolate(progress.get(), [0, 0.5, 1], [0.62, 0.86, 0.72]) : 0.78 }));
+function Glow({ moving, clock }: { moving: boolean; clock: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ opacity: moving ? interpolate(pingPongPhase(clock.get(), 2800), [0, 0.5, 1], [0.62, 0.86, 0.72]) : 0.78 }));
   return (
     <Animated.View style={[{ position: 'absolute', left: FIRE.width / 2 - 130, bottom: -38, width: 260, height: 190 }, style]}>
       <Paint fill={fireGlow} />
@@ -204,11 +203,10 @@ function Glow({ moving }: { moving: boolean }) {
   );
 }
 
-function Smoke({ moving }: { moving: boolean }) {
-  const progress = useLoop(moving, 6400);
+function Smoke({ moving, clock }: { moving: boolean; clock: SharedValue<number> }) {
   const style = useAnimatedStyle(() => {
     if (!moving) return { opacity: 1, transform: [] };
-    const p = progress.get() % 1;
+    const p = loopPhase(clock.get(), 6400);
     return {
       opacity: interpolate(p, [0, 0.25, 1], [0, 0.38, 0]),
       transform: [{ translateX: interpolate(p, [0, 0.25, 1], [0, 2.94, 10.92]) }, { translateY: interpolate(p, [0, 0.25, 1], [12, -8, -58]) }, { scale: interpolate(p, [0, 0.25, 1], [0.7, 0.88, 1.35]) }],
@@ -234,12 +232,28 @@ const embers = [
 const EMBER_MS = 5000;
 const EMBER_STEPS = [0, 0.15, 0.25, 0.75, 1];
 
-function Ember({ x, delay, left, moving }: { x: number; delay: number; left: boolean; moving: boolean }) {
-  const progress = useLoop(moving, EMBER_MS, delay / EMBER_MS);
+const EMBER = 3;
+const EMBER_SPRITE = EMBER + 2 * 7.5;
+const emberGlow: PaintSpec = {
+  color: null,
+  layers: [
+    {
+      type: 'radial',
+      repeating: false,
+      shape: 'circle',
+      size: ['closest-side'],
+      at: ['50%', '50%'],
+      stops: [stop('#ffc469', '0', '15%'), stop('#ff771e26', '19%'), stop('#ff771e12', '40%'), stop('#ff771e05', '68%'), stop('#ff771e00', '100%')],
+      placement: null,
+    },
+  ],
+};
+
+function Ember({ x, delay, left, moving, clock }: { x: number; delay: number; left: boolean; moving: boolean; clock: SharedValue<number> }) {
   const side = left ? -1 : 1;
   const style = useAnimatedStyle(() => {
     if (!moving) return { opacity: 0 };
-    const p = progress.get() % 1;
+    const p = loopPhase(clock.get(), EMBER_MS, delay / EMBER_MS);
     return {
       opacity: interpolate(p, EMBER_STEPS, [0, 0, 0.9, 0.32, 0]),
       transform: [
@@ -249,7 +263,12 @@ function Ember({ x, delay, left, moving }: { x: number; delay: number; left: boo
       ],
     };
   });
-  return <Animated.View style={[{ position: 'absolute', bottom: 65, left: FIRE.width / 2 - x - 3, width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#ffc469', boxShadow: '0 0 7px #ff771ee0' }, style]} />;
+  const pad = (EMBER_SPRITE - EMBER) / 2;
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', bottom: 65 - pad, left: FIRE.width / 2 - x - EMBER - pad, width: EMBER_SPRITE, height: EMBER_SPRITE }, style]}>
+      <Paint fill={emberGlow} />
+    </Animated.View>
+  );
 }
 
 function Log({ rotate }: { rotate: number }) {
@@ -278,6 +297,7 @@ export function HearthScene({ live }: { live: boolean }) {
   const { width, height } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
   const moving = useSceneMotion(live);
+  const clock = useSceneClock(moving);
   const art = cover(width, height, { width: 941, height: 1672 });
   const glowY = height - 3.4 * WEB_REM - 0.081 * height - bottom;
   const light: PaintSpec = {
@@ -292,17 +312,17 @@ export function HearthScene({ live }: { live: boolean }) {
     <View style={StyleSheet.absoluteFill}>
       <Image source={hearthMobile} contentFit="fill" style={{ position: 'absolute', left: (width - art.width) / 2, top: height - art.height - 58, width: art.width, height: art.height }} />
       <Paint fill={light} />
-      <Planet moving={moving} />
+      <Planet moving={moving} clock={clock} />
       <View style={{ position: 'absolute', left: (width - FIRE.width) / 2, bottom: 7.4 * WEB_REM + bottom, width: FIRE.width, height: FIRE.height, transform: [{ scale: 0.82 }] }}>
-        <Glow moving={moving} />
+        <Glow moving={moving} clock={clock} />
         <Log rotate={17} />
         <Log rotate={-16} />
         {flames.map((flame, i) => (
-          <Flame key={i} flame={flame} moving={moving} />
+          <Flame key={i} flame={flame} moving={moving} clock={clock} />
         ))}
-        <Smoke moving={moving} />
+        <Smoke moving={moving} clock={clock} />
         {embers.map((ember, i) => (
-          <Ember key={i} x={ember.x} delay={ember.delay} left={i % 2 === 0} moving={moving} />
+          <Ember key={i} x={ember.x} delay={ember.delay} left={i % 2 === 0} moving={moving} clock={clock} />
         ))}
       </View>
     </View>

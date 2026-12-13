@@ -60,6 +60,7 @@ export function HorizontalScroller({
     const scroller = ref.current;
     if (!scroller) return;
     let frame = 0;
+    let written = "";
     const measure = () => {
       frame = 0;
       const rtl = getComputedStyle(scroller).direction === "rtl";
@@ -71,10 +72,14 @@ export function HorizontalScroller({
         return [Math.max(opaqueAt - fade, 0), opaqueAt] as const;
       };
       const [left, right] = rtl ? [edge(toEnd), edge(fromStart)] : [edge(fromStart), edge(toEnd)];
-      scroller.style.setProperty("--hs-clear-left", `${left[0]}px`);
-      scroller.style.setProperty("--hs-fade-left", `${left[1]}px`);
-      scroller.style.setProperty("--hs-clear-right", `${right[0]}px`);
-      scroller.style.setProperty("--hs-fade-right", `${right[1]}px`);
+      const edges = `${left[0]} ${left[1]} ${right[0]} ${right[1]}`;
+      if (edges !== written) {
+        written = edges;
+        scroller.style.setProperty("--hs-clear-left", `${left[0]}px`);
+        scroller.style.setProperty("--hs-fade-left", `${left[1]}px`);
+        scroller.style.setProperty("--hs-clear-right", `${right[0]}px`);
+        scroller.style.setProperty("--hs-fade-right", `${right[1]}px`);
+      }
       const next = { start: fromStart > 1, end: toEnd > 1 };
       setMore((current) => (current.start === next.start && current.end === next.end ? current : next));
     };

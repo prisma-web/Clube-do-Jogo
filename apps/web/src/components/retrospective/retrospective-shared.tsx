@@ -75,10 +75,10 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
 
 export function AnimatedBar({ percent, className, index = 0 }: { percent: number; className: string; index?: number }) {
   const reduced = useRetrospectiveReducedMotion();
-  const width = `${Math.max(0, Math.min(100, percent))}%`;
+  const x = `${Math.max(0, Math.min(100, percent)) - 100}%`;
   return (
     <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-fill-2">
-      <motion.span className={cn('block h-full rounded-full', className)} initial={reduced ? false : { width: 0 }} animate={{ width }} transition={revealTransition(reduced, index, 0.05)} />
+      <motion.span className={cn('block h-full rounded-full', className)} initial={reduced ? false : { x: '-100%' }} animate={{ x }} transition={revealTransition(reduced, index, 0.05)} />
     </span>
   );
 }

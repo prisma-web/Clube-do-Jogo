@@ -1,17 +1,29 @@
 import type { Transition } from "motion/react";
+import { MOTION_EASINGS, MOTION_SPRINGS, MOTION_TIMINGS, type MotionSpringName, type MotionTimingName } from "@clube-do-jogo/domain";
 
-export const easeOutExpo = [0.16, 1, 0.3, 1] as const;
-export const easeOutSoft = [0.22, 1, 0.36, 1] as const;
-export const easeSheet = [0.32, 0.72, 0, 1] as const;
+export const easeOutExpo = MOTION_EASINGS.outExpo;
+export const easeOutSoft = MOTION_EASINGS.outSoft;
+export const easeSheet = MOTION_EASINGS.sheet;
+
+function tween(name: MotionTimingName) {
+  const { duration, easing } = MOTION_TIMINGS[name];
+  const [x1, y1, x2, y2] = MOTION_EASINGS[easing];
+  return { type: "tween", duration: duration / 1000, ease: [x1, y1, x2, y2] } satisfies Transition;
+}
+
+function spring(name: MotionSpringName) {
+  const { duration, dampingRatio } = MOTION_SPRINGS[name];
+  return { type: "spring", visualDuration: duration / 1000, bounce: Math.max(0, 1 - dampingRatio) } satisfies Transition;
+}
 
 export const motionTokens = {
-  open: { type: "tween", duration: 0.24, ease: easeOutExpo },
-  fade: { type: "tween", duration: 0.2, ease: "easeOut" },
-  disclose: { type: "tween", duration: 0.3, ease: easeOutExpo },
-  discloseOut: { type: "tween", duration: 0.2, ease: easeOutSoft },
-  zoom: { type: "tween", duration: 0.34, ease: easeSheet },
-  zoomOut: { type: "tween", duration: 0.3, ease: easeOutSoft },
-  release: { type: "spring", visualDuration: 0.32, bounce: 0 },
+  open: tween("open"),
+  fade: tween("fade"),
+  disclose: tween("disclose"),
+  discloseOut: tween("discloseOut"),
+  zoom: tween("zoom"),
+  zoomOut: tween("zoomOut"),
+  release: spring("release"),
 } satisfies Record<string, Transition>;
 
 

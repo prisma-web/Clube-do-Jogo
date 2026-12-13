@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
   categoryMatchesSearch,
   computeBolaoProgress,
@@ -45,6 +45,7 @@ import { RowSelect } from '@/ui/select';
 import { timing } from '@/theme/motion';
 import { EmptySlot, NomineeArt, useToneText, VerdictMark } from './art';
 import { bounded, GOTY_CATEGORIES_MAX } from '@/ui/bounded';
+import { TrackFill } from '@/ui/track-fill';
 
 export function useBolao(state: GotyFullState, userId: string) {
   const mine = useMemo(() => myBolaoPicks(state.bolaoVotes, userId), [state.bolaoVotes, userId]);
@@ -61,16 +62,11 @@ export function useMotionOff(): boolean {
 
 function Bar({ percent, scored }: { percent: number; scored: boolean }) {
   const off = useMotionOff();
-  const width = useSharedValue(percent);
+  const ratio = useSharedValue(percent / 100);
   useEffect(() => {
-    width.set(off ? percent : withTiming(percent, { ...timing.glide, duration: 500 }));
-  }, [off, percent, width]);
-  const style = useAnimatedStyle(() => ({ width: `${width.get()}%` }));
-  return (
-    <View className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-fill-3">
-      <Animated.View className={`h-full rounded-full ${scored ? 'bg-sys-green' : 'bg-accent'}`} style={style} />
-    </View>
-  );
+    ratio.set(off ? percent / 100 : withTiming(percent / 100, { ...timing.glide, duration: 500 }));
+  }, [off, percent, ratio]);
+  return <TrackFill ratio={ratio} className="mt-2.5 h-1.5 rounded-full bg-fill-3" fillClassName={`rounded-full ${scored ? 'bg-sys-green' : 'bg-accent'}`} />;
 }
 
 function Progress({ phase, state, userId, me, announced, onContinue, actions }: { phase: GotyPhase; state: GotyFullState; userId: string; me: GotyLeaderboardEntry | null; announced: number; onContinue: () => void; actions: GotyActions }) {
