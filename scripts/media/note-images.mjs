@@ -30,7 +30,7 @@ async function moveTable(db, storage, table, { execute, batch }) {
     for (const row of rows) {
       counts.found++;
       const match = DATA_URL.exec(row.image_data_url);
-      if (!match) {
+      if (!match || !match[1] || match[1].length % 4 !== 0) {
         skip("not_data_url");
         continue;
       }
