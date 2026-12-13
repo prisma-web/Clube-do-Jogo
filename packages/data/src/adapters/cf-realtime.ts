@@ -16,6 +16,7 @@ export const CF_REALTIME_PING_MS = 25_000;
 export const CF_REALTIME_PONG_TIMEOUT_MS = 10_000;
 export const CF_REALTIME_RENEW_BEFORE_MS = 30_000;
 export const CF_REALTIME_MIN_RENEW_MS = 1_000;
+const MAX_SEEN_FRAME_IDS = 256;
 export const CF_REALTIME_REFUSED_CODES: ReadonlySet<number> = new Set([4001, 4003]);
 export const CF_REALTIME_SESSION_EXPIRED = 'session_expired';
 
@@ -57,6 +58,7 @@ type TicketOutcome = Ticket | 'refused' | 'failed' | 'stale';
 type Connection = {
   route: Route;
   entries: Set<Entry>;
+  seenIds: Set<string>;
   status?: string;
   socket?: RealtimeSocket;
   pending?: RealtimeSocket;
@@ -199,6 +201,14 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     if (typeof raw !== 'string') return;
     const frame = parseRealtimeFrame(raw);
     if (frame?.type !== 'change') return;
+    if (frame.id) {
+      if (connection.seenIds.has(frame.id)) return;
+      connection.seenIds.add(frame.id);
+      if (connection.seenIds.size > MAX_SEEN_FRAME_IDS) {
+        const oldest = connection.seenIds.values().next().value;
+        if (oldest !== undefined) connection.seenIds.delete(oldest);
+      }
+    }
     const change = tableChange(frame.event);
     for (const { bindings, listener } of [...connection.entries]) {
       if (bindings.some(binding => matchesChangeBinding(binding, frame.event))) listener.onChange(change);
@@ -340,7 +350,7 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
   }
 
   const open = (route: Route): Connection => {
-    const connection: Connection = { route, entries: new Set(), generation: 0, attempts: 0, halted: false };
+    const connection: Connection = { route, entries: new Set(), seenIds: new Set(), generation: 0, attempts: 0, halted: false };
     connections.set(route.key, connection);
     void connect(connection);
     return connection;

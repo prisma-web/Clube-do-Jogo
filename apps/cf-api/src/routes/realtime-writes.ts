@@ -144,15 +144,40 @@ async function createdNotifications(ctx: Context, filters: Record<string, string
   });
 }
 
+type MeetingNotificationMode = "create" | "approve" | "decide" | "update" | "cancel";
+
+function sinceWrite(ctx: Context): string {
+  return `gte.${new Date(ctx.startedAt - NOTIFICATION_LOOKBACK_MS).toISOString()}`;
+}
+
 function messageNotifications(ctx: Context, messageId: string): Promise<Delivery[]> {
   return createdNotifications(ctx, { dedupe_key: eq(`message:${messageId}`) });
 }
 
-function actorNotifications(ctx: Context, clubId: unknown): Promise<Delivery[]> {
+function cycleNotifications(ctx: Context, cycleId: unknown): Promise<Delivery[]> {
+  const cycle = lowerUuid(cycleId);
+  if (!cycle) return Promise.resolve([]);
+  return createdNotifications(ctx, { dedupe_key: eq(`cycle-started:${cycle}`), created_at: sinceWrite(ctx) });
+}
+
+function meetingNotifications(ctx: Context, meetingId: unknown, clubId: unknown, mode: MeetingNotificationMode): Promise<Delivery[]> {
+  const id = lowerUuid(meetingId);
+  const club = lowerUuid(clubId);
+  if (!id || !club) return Promise.resolve([]);
+  const created_at = sinceWrite(ctx);
+  if (mode === "create") {
+    return createdNotifications(ctx, { dedupe_key: `in.(meeting-proposed:${id},meeting-scheduled:${id},meeting-created:${id})`, created_at });
+  }
+  if (mode === "approve") return createdNotifications(ctx, { dedupe_key: eq(`meeting-created:${id}`), created_at });
+  if (mode === "decide") return createdNotifications(ctx, { dedupe_key: eq(`meeting-scheduled:${id}`), created_at });
+  if (mode === "cancel") return createdNotifications(ctx, { dedupe_key: eq(`meeting-cancelled:${id}`), created_at });
+  return createdNotifications(ctx, { kind: eq("meeting_changed"), "payload->>meeting_id": eq(id), club_id: eq(club), created_at });
+}
+
+function inviteNotifications(ctx: Context, clubId: unknown): Promise<Delivery[]> {
   const club = lowerUuid(clubId);
   if (!club) return Promise.resolve([]);
-  const since = new Date(ctx.startedAt - NOTIFICATION_LOOKBACK_MS).toISOString();
-  return createdNotifications(ctx, { actor_id: eq(ctx.userId), club_id: eq(club), created_at: `gte.${since}` });
+  return createdNotifications(ctx, { kind: eq("invite_accepted"), actor_id: eq(ctx.userId), club_id: eq(club), created_at: sinceWrite(ctx) });
 }
 
 function rpcAction(
@@ -234,12 +259,13 @@ function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
   return { add: toggle(true), remove: toggle(false) };
 }
 
-async function latestCycle(ctx: Context, clubId: string): Promise<Delivery[]> {
+async function latestCycle(ctx: Context, clubId: string, notifies: boolean): Promise<Delivery[]> {
   const row = await first(ctx.db, "club_cycles", { club_id: eq(clubId) }, { order: "month.desc", limit: "1" });
-  return row ? routed("club_cycles", "UPDATE", row) : routed("club_cycles", "DELETE", { club_id: clubId });
+  if (!row) return routed("club_cycles", "DELETE", { club_id: clubId });
+  return [...routed("club_cycles", "UPDATE", row), ...(notifies ? await cycleNotifications(ctx, row.id) : [])];
 }
 
-function cycleHistory(rpc: string, fields: Schema, sent: readonly string[]): Action {
+function cycleHistory(rpc: string, fields: Schema, sent: readonly string[], notifies: boolean): Action {
   return {
     fields,
     run: async (ctx, args) => {
@@ -249,7 +275,7 @@ function cycleHistory(rpc: string, fields: Schema, sent: readonly string[]): Act
       if (!clubId) return refused(403, "forbidden");
       if (args.club_id !== undefined && String(args.club_id).toLowerCase() !== clubId) return refused(400, "invalid_request");
       const result = await ctx.db.rpc(rpc, pick(args, sent));
-      return { result, followUp: async () => [...(await latestCycle(ctx, clubId)), ...(await actorNotifications(ctx, clubId))] };
+      return { result, followUp: async () => latestCycle(ctx, clubId, notifies) };
     },
   };
 }
@@ -259,17 +285,15 @@ const clubCycles: Record<string, Action> = {
     "set_scoped_club_game",
     { target_club: required(uuid), selected_game_id: required(text(128, 1)), mode: required(text(32, 1)) },
     ["target_club", "selected_game_id", "mode"],
-    async (ctx, args) => {
-      const clubId = String(args.target_club).toLowerCase();
-      return [...(await latestCycle(ctx, clubId)), ...(await actorNotifications(ctx, clubId))];
-    },
+    async (ctx, args) => latestCycle(ctx, String(args.target_club).toLowerCase(), true),
   ),
   undo: cycleHistory(
     "scoped_cycle_undo",
     { club_id: optional(uuid), change_event_id: required(uuid), force_delete: optional(bool) },
     ["change_event_id", "force_delete"],
+    false,
   ),
-  redo: cycleHistory("scoped_cycle_redo", { club_id: optional(uuid), change_event_id: required(uuid) }, ["change_event_id"]),
+  redo: cycleHistory("scoped_cycle_redo", { club_id: optional(uuid), change_event_id: required(uuid) }, ["change_event_id"], true),
 };
 
 const clubSettings: Record<string, Action> = {
@@ -286,13 +310,16 @@ const clubSettings: Record<string, Action> = {
 function meetingAction(
   rpc: string,
   fields: Schema,
-  options: { eventType?: RealtimeEventType; sent?: readonly string[]; notifies?: boolean } = {},
+  options: { eventType?: RealtimeEventType; sent?: readonly string[]; notifyMode?: MeetingNotificationMode } = {},
 ): Action {
   const eventType = options.eventType ?? "UPDATE";
   return rpcAction(rpc, fields, options.sent ?? Object.keys(fields), async (ctx, args, body) => {
     const id = eventType === "INSERT" ? idOf(body) : String(args.target_meeting);
     const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
-    return [...routed("club_meetings", eventType, row), ...(options.notifies && row ? await actorNotifications(ctx, row.club_id) : [])];
+    return [
+      ...routed("club_meetings", eventType, row),
+      ...(options.notifyMode && row ? await meetingNotifications(ctx, row.id, row.club_id, options.notifyMode) : []),
+    ];
   });
 }
 
@@ -327,9 +354,9 @@ const clubMeetings: Record<string, Action> = {
       place_name: meetingText,
       place_url: meetingText,
     },
-    { eventType: "INSERT", notifies: true },
+    { eventType: "INSERT", notifyMode: "create" },
   ),
-  approve: meetingAction("approve_club_meeting", { target_meeting: required(uuid) }, { notifies: true }),
+  approve: meetingAction("approve_club_meeting", { target_meeting: required(uuid) }, { notifyMode: "approve" }),
   "add-option": meetingAction("add_meeting_option", {
     target_meeting: required(uuid),
     option_kind: required(oneOf("time", "place")),
@@ -349,10 +376,10 @@ const clubMeetings: Record<string, Action> = {
       place_name: meetingText,
       place_url: meetingText,
     },
-    { notifies: true },
+    { notifyMode: "decide" },
   ),
-  update: meetingAction("update_club_meeting", { target_meeting: required(uuid), changes: required(plainObject) }, { notifies: true }),
-  cancel: meetingAction("cancel_club_meeting", { target_meeting: required(uuid), reason: meetingText }, { notifies: true }),
+  update: meetingAction("update_club_meeting", { target_meeting: required(uuid), changes: required(plainObject) }, { notifyMode: "update" }),
+  cancel: meetingAction("cancel_club_meeting", { target_meeting: required(uuid), reason: meetingText }, { notifyMode: "cancel" }),
   complete: meetingAction("complete_club_meeting", { target_meeting: required(uuid) }),
   rsvp: meetingAction("set_meeting_rsvp", { target_meeting: required(uuid), rsvp_status: optional(nullable(text(32))), rsvp_reason: meetingText }),
 };
@@ -387,7 +414,7 @@ const clubMemberships: Record<string, Action> = {
         const clubId = lowerUuid(result.body);
         if (!clubId) return [];
         if (active?.some((row) => String(row.club_id).toLowerCase() === clubId)) return [];
-        return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await actorNotifications(ctx, clubId))];
+        return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await inviteNotifications(ctx, clubId))];
       };
       return { result, followUp };
     },

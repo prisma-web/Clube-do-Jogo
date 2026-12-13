@@ -113,9 +113,20 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     }
   }
 
-  const bearer = async (userId: string, sessionId = `session-${userId}`) => ({
-    authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId }, Math.floor(Date.now() / 1000))}`,
-  });
+  const bearer = async (userId: string, sessionId = `session-${userId}`) => {
+    const now = new Date().toISOString();
+    await ops
+      .prepare("INSERT OR IGNORE INTO auth_identities (user_id, email_norm, created_at) VALUES (?1, ?2, ?3)")
+      .bind(userId, `${userId}@example.com`, now)
+      .run();
+    await ops
+      .prepare("INSERT OR IGNORE INTO auth_sessions (id, user_id, refresh_token_hash, expires_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(sessionId, userId, await sha256(`refresh-${sessionId}`), new Date(Date.now() + 86_400_000).toISOString(), now)
+      .run();
+    return {
+      authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId }, Math.floor(Date.now() / 1000))}`,
+    };
+  };
 
   async function session(userId: string) {
     const now = new Date().toISOString();

@@ -38,8 +38,8 @@ class FakeSocket implements RealtimeSocket {
     this.onmessage?.({ data });
   }
 
-  change(event: Record<string, unknown>) {
-    this.receive(JSON.stringify({ type: 'change', event: { commit_timestamp: '2026-12-13T12:00:00Z', old: {}, new: {}, ...event } }));
+  change(event: Record<string, unknown>, id?: string) {
+    this.receive(JSON.stringify({ type: 'change', ...(id ? { id } : {}), event: { commit_timestamp: '2026-12-13T12:00:00Z', old: {}, new: {}, ...event } }));
   }
 
   drop(code = 1006, reason?: string) {
@@ -391,12 +391,13 @@ describe('createCfRealtimePort', () => {
     await flush();
     assert.equal(requests.length, 2);
     const second = FakeSocket.all[1];
-    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'before', club_id: CLUB } });
-    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'ignored', club_id: CLUB } });
+    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'before', club_id: CLUB } }, 'frame-1');
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'ignored', club_id: CLUB } }, 'frame-pre');
     second.open();
     assert.deepEqual(first.closedWith, { code: 1000, reason: 'renewed' });
-    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'stale', club_id: CLUB } });
-    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'after', club_id: CLUB } });
+    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'stale', club_id: CLUB } }, 'frame-stale');
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'before', club_id: CLUB } }, 'frame-1');
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'after', club_id: CLUB } }, 'frame-2');
     assert.deepEqual(watcher.changes.map(change => (change.new as { id: string }).id), ['before', 'after']);
     assert.deepEqual(watcher.statuses, ['SUBSCRIBED']);
     assert.equal(second.sent[0], 'ping');

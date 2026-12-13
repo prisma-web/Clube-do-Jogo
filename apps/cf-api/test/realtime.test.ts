@@ -945,27 +945,81 @@ describe("realtime writes: authoritative targets, database notifications and no-
     for (const socket of [...Object.values(t.sockets), replied]) socket.close();
   });
 
-  it("delivers the notifications a meeting write created, looked up by actor, club and time", async () => {
-    const [club, actor, member, meeting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  it("delivers only the notifications belonging to each meeting, cycle or invite write", async () => {
+    const [club, actor, member, meeting, cycle] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const inbox = await svc.connect(member, { scope: "user" });
     const lookups: PostgrestCall[] = [];
     serve(svc, {
       "POST rpc/create_club_meeting": { body: { id: meeting } },
+      "POST rpc/update_club_meeting": { body: { id: meeting } },
+      "POST rpc/cancel_club_meeting": { body: { id: meeting } },
       "GET club_meetings": { body: [{ id: meeting, club_id: club, title: "Encontro" }] },
+      "POST rpc/set_scoped_club_game": { body: { ok: true } },
+      "GET club_cycles": { body: [{ id: cycle, club_id: club, month: "2026-12" }] },
+      "GET club_memberships": (call) => (call.query.get("club_id") ? { body: [{ club_id: club }] } : { body: [] }),
+      "POST rpc/accept_club_invite": { body: club },
       "GET user_notifications": (call) => {
         lookups.push(call);
-        return { body: [{ id: "b0000000-0000-4000-8000-000000000001", user_id: member }] };
+        return { body: [{ id: `b0000000-0000-4000-8000-00000000000${lookups.length}`, user_id: member }] };
       },
     });
     const started = Date.now();
     assert.equal((await write(svc, actor, "club-meetings", { action: "create", args: { target_club: club, meeting_mode: "in_person" } })).status, 200);
-    assert.deepEqual((await inbox.nextChange()).new, { id: "b0000000-0000-4000-8000-000000000001", user_id: member });
-    assert.equal(lookups[0].query.get("actor_id"), `eq.${actor}`);
-    assert.equal(lookups[0].query.get("club_id"), `eq.${club}`);
+    assert.deepEqual((await inbox.nextChange(1)).new, { id: "b0000000-0000-4000-8000-000000000001", user_id: member });
+    assert.equal(lookups[0].query.get("dedupe_key"), `in.(meeting-proposed:${meeting},meeting-scheduled:${meeting},meeting-created:${meeting})`);
     const since = Date.parse(String(lookups[0].query.get("created_at")).replace(/^gte\./, ""));
     assert.ok(since <= started && since >= started - 10_000, String(lookups[0].query.get("created_at")));
     assert.equal(lookups[0].query.get("limit"), "100");
+
+    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Novo" } } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(2)).new, { id: "b0000000-0000-4000-8000-000000000002", user_id: member });
+    assert.equal(lookups[1].query.get("kind"), "eq.meeting_changed");
+    assert.equal(lookups[1].query.get("payload->>meeting_id"), `eq.${meeting}`);
+    assert.equal(lookups[1].query.get("club_id"), `eq.${club}`);
+
+    assert.equal((await write(svc, actor, "club-meetings", { action: "cancel", args: { target_meeting: meeting } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(3)).new, { id: "b0000000-0000-4000-8000-000000000003", user_id: member });
+    assert.equal(lookups[2].query.get("dedupe_key"), `eq.meeting-cancelled:${meeting}`);
+
+    assert.equal((await write(svc, actor, "club-cycles", { action: "set-game", args: { target_club: club, selected_game_id: "g1", mode: "next" } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(4)).new, { id: "b0000000-0000-4000-8000-000000000004", user_id: member });
+    assert.equal(lookups[3].query.get("dedupe_key"), `eq.cycle-started:${cycle}`);
+
+    assert.equal((await write(svc, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(5)).new, { id: "b0000000-0000-4000-8000-000000000005", user_id: member });
+    assert.equal(lookups[4].query.get("kind"), "eq.invite_accepted");
+    assert.equal(lookups[4].query.get("actor_id"), `eq.${actor}`);
+    assert.equal(lookups[4].query.get("club_id"), `eq.${club}`);
     inbox.close();
+  });
+
+  it("refuses minting a new ticket after logout even before the access token expires, and attaches one shared id per broadcast", async () => {
+    const [club, user] = [randomUUID(), randomUUID()];
+    const active = await rt.session(user);
+    const first = await rt.connect(user, { scope: "club", clubId: club }, {}, active.headers);
+    const second = await rt.connect(user, { scope: "club", clubId: club }, {}, active.headers);
+    assert.equal(
+      (
+        await rt.post(
+          "/v1/realtime/internal/broadcast",
+          { scope: "club", target: club, event: { table: "club_cycles", eventType: "UPDATE", new: { club_id: club, id: "cy1" }, old: {} } },
+          { authorization: `Bearer ${BROADCAST_SECRET}` },
+        )
+      ).status,
+      200,
+    );
+    await first.nextChange();
+    await second.nextChange();
+    const firstFrame = JSON.parse(first.messages.find((raw) => raw.includes('"type":"change"'))!) as { id?: string };
+    const secondFrame = JSON.parse(second.messages.find((raw) => raw.includes('"type":"change"'))!) as { id?: string };
+    assert.ok(typeof firstFrame.id === "string" && firstFrame.id.length > 0);
+    assert.equal(firstFrame.id, secondFrame.id);
+
+    assert.equal((await rt.post("/v1/auth/logout", { scope: "current", refresh_token: active.refreshToken })).status, 204);
+    assert.equal((await first.waitClosed()).code, 4001);
+    assert.equal((await second.waitClosed()).code, 4001);
+    assert.equal((await rt.ticket(user, { scope: "club", clubId: club }, active.headers)).response.status, 401);
+    assert.equal((await rt.ticket(user, { scope: "user" }, active.headers)).response.status, 401);
   });
 
   it("skips broadcasts when nothing changed: zero notifications read, an already-active club, an existing reaction", async () => {

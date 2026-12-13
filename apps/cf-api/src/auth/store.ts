@@ -112,6 +112,14 @@ export async function resolveIdentity(db: D1Database, profile: GoogleProfile, no
   return toIdentity(await bySub.first<{ user_id: string; email_norm: string }>());
 }
 
+export async function hasActiveSession(db: D1Database, userId: string, sessionId: string, now: number): Promise<boolean> {
+  const row = await db
+    .prepare(`SELECT 1 AS ok FROM auth_sessions WHERE id = ?1 AND user_id = ?2 AND revoked_at IS NULL AND expires_at > ?3`)
+    .bind(sessionId, userId, isoAt(now))
+    .first<{ ok: number }>();
+  return row?.ok === 1;
+}
+
 export async function createSession(
   db: D1Database,
   userId: string,

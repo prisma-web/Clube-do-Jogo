@@ -102,8 +102,9 @@ Revocation closes the sockets and stamps the object's SQLite storage, so a ticke
 (`403`) for the 65 s a ticket can live: removing a member stamps the club for that user; `POST /v1/auth/logout`
 closes with `4001` `logged_out` on the member's `UserDO` and on every club it holds a ticket for, per scope:
 `all` (every session), `current` (that `sid`) or `others` (every `sid` but the caller's). Clients treat `4003` and
-`4001` as final, except `4001` `session_expired`, and reconnect after anything else. An access token stays valid
-until its `exp` after a logout, so a ticket minted from it after the logout is still admitted until `authExp`.
+`4001` as final, except `4001` `session_expired`, and reconnect after anything else. `POST /v1/realtime/ticket`
+checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its
+access token has not reached `exp`.
 
 The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
 authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
@@ -118,10 +119,11 @@ client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` o
 `thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
 It runs in the write routes, in the internal route and again in the object before any frame goes out.
 
-`user_notifications` come only from the rows the database created. With `POSTGREST_SERVICE_ROLE_KEY` set, a new
-message reads them by `dedupe_key = message:<id>`, and meeting, cycle and invite writes by `actor_id`, `club_id` and
-`created_at` since the write (100 at most); each row goes to its member's `UserDO`. Edits never notify, and without
-the key no notification event is sent.
+`user_notifications` come only from the rows the database created. With `POSTGREST_SERVICE_ROLE_KEY` set, each write
+reads only the notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`,
+and meeting create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
+`kind = invite_accepted` + `actor_id` + `club_id` for invite joins; 100 at most), and each row goes to its member's
+`UserDO`. Edits never notify on threads, and without the key no notification event is sent.
 
 `POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql`, where
 `session_assured()` accepts this Worker's ES256 tokens (published at `/.well-known/jwks.json`, with the session in

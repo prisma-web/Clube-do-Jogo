@@ -89,7 +89,7 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
   broadcast(event: RealtimeChangeEvent): number {
     const clean = sanitizeRealtimeEvent(event);
     if (!clean) return 0;
-    const frame = JSON.stringify({ type: "change", event: clean });
+    const frame = JSON.stringify({ type: "change", id: crypto.randomUUID(), event: clean });
     const now = Date.now();
     let delivered = 0;
     for (const socket of this.ctx.getWebSockets()) {

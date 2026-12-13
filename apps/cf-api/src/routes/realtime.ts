@@ -1,4 +1,5 @@
 import { Hono, type Handler } from "hono";
+import { hasActiveSession } from "../auth/store";
 import type { AppEnv, Env } from "../env";
 import { capBody, readBody } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
@@ -84,6 +85,7 @@ export function realtimeRoutes(deps: RealtimeDeps) {
       const now = deps.now();
       const authExpiresAt = user.expiresAt ?? now;
       if (authExpiresAt <= now) return c.json({ error: "unauthorized" }, 401);
+      if (!(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, now))) return c.json({ error: "unauthorized" }, 401);
       if (grant.scope === "club") {
         const tracker = userHub(c.env, userId);
         if (!tracker) return c.json({ error: "not_configured" }, 503);

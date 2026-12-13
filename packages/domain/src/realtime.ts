@@ -17,7 +17,7 @@ export interface RealtimeChangeEvent {
 }
 
 export type RealtimeServerFrame =
-  | { type: 'change'; event: RealtimeChangeEvent }
+  | { type: 'change'; id?: string; event: RealtimeChangeEvent }
   | { type: 'connected'; scope: RealtimeScope; target: string };
 
 export const REALTIME_TABLE_SCOPES = {
@@ -168,7 +168,9 @@ export function parseRealtimeFrame(raw: string): RealtimeServerFrame | null {
   if (!isRow(value)) return null;
   if (value.type === 'change') {
     const event = parseRealtimeEvent(value.event);
-    return event ? { type: 'change', event } : null;
+    if (!event) return null;
+    const id = typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 128 ? value.id : undefined;
+    return id ? { type: 'change', id, event } : { type: 'change', event };
   }
   if (value.type === 'connected' && isRealtimeScope(value.scope) && typeof value.target === 'string') {
     return { type: 'connected', scope: value.scope, target: value.target };
