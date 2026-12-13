@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture } from 'react-native-gesture-handler';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { swipeDismissDirection } from '@clube-do-jogo/domain';
 import { BAR, BAR_GAP } from '@/shell/insets';
 import { useBarVisible } from '@/shell/route';
 import { spring, timing } from '@/theme/motion';
 import { useBackClose } from './back-close';
+import { useCalm } from './feedback';
 import { Icon, MAX_FONT_SCALE, Press, Text } from './base';
 import { HoldListLayer } from './hold-list';
 import { HoldWheelLayer } from './hold-wheel';
@@ -254,25 +256,45 @@ function ToastHost() {
   useEffect(() => {
     if (item?.open) AccessibilityInfo.announceForAccessibility(item.message);
   }, [item]);
+  const calm = useCalm();
+  const { width: screen } = useWindowDimensions();
   const p = useSharedValue(0);
-  const drag = useSharedValue(0);
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const size = useSharedValue(0);
   useEffect(() => {
-    if (open) drag.set(0);
+    if (open) {
+      dragX.set(0);
+      dragY.set(0);
+    }
     p.set(open ? withSpring(1, spring.bouncy) : withTiming(0, timing.fade));
-  }, [open, p, drag]);
+  }, [open, p, dragX, dragY, item?.id]);
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, p.get() * 2),
-    transform: [{ translateY: (1 - p.get()) * 20 + drag.get() }, { scale: 0.96 + 0.04 * p.get() }],
+    transform: [{ translateX: dragX.get() }, { translateY: (1 - p.get()) * 20 + dragY.get() }, { scale: 0.96 + 0.04 * p.get() }],
   }));
   const close = () => last && dismissToast(last.id);
-  const pan = usePanGesture({
-    activeOffsetY: [-10, 10],
-    onUpdate: (e) => drag.set(e.translationY > 0 ? e.translationY : e.translationY / 5),
+  const sideways = usePanGesture({
+    activeOffsetX: [-10, 10],
+    failOffsetY: [-10, 10],
+    onUpdate: (e) => dragX.set(e.translationX),
     onDeactivate: (e) => {
-      if (e.translationY > 24 || e.velocityY > 500) scheduleOnRN(close);
-      else drag.set(withSpring(0, spring.snappy));
+      const side = swipeDismissDirection(e.translationX, e.velocityX, size.get());
+      if (side === 0) dragX.set(calm ? 0 : withSpring(0, spring.snappy));
+      else if (calm) scheduleOnRN(close);
+      else dragX.set(withTiming(side * screen, timing.quick, () => scheduleOnRN(close)));
     },
   });
+  const downward = usePanGesture({
+    activeOffsetY: [-10, 10],
+    failOffsetX: [-10, 10],
+    onUpdate: (e) => dragY.set(e.translationY > 0 ? e.translationY : e.translationY / 5),
+    onDeactivate: (e) => {
+      if (e.translationY > 24 || e.velocityY > 500) scheduleOnRN(close);
+      else dragY.set(calm ? 0 : withSpring(0, spring.snappy));
+    },
+  });
+  const pan = useCompetingGestures(sideways, downward);
   const [gone, setGone] = useState(true);
   if (open && gone) setGone(false);
   useEffect(() => {
@@ -288,6 +310,7 @@ function ToastHost() {
       <GestureDetector gesture={pan}>
         <Animated.View
           accessibilityLiveRegion="polite"
+          onLayout={(event) => size.set(event.nativeEvent.layout.width)}
           style={style}
           className={`min-h-12 max-w-full flex-row items-center gap-3 rounded-[24px] border-hairline border-glass-edge bg-raised py-1.5 pl-5 shadow-lg ${label ? 'pr-1.5' : 'pr-5'}`}
         >
