@@ -254,3 +254,12 @@ export async function purgeExpired(db: D1Database, now: number): Promise<void> {
     db.prepare(`DELETE FROM auth_used_refresh_tokens WHERE used_at <= ?1`).bind(isoAt(now - SESSION_TTL_MS)),
   ]);
 }
+
+export function forgetUser(db: D1Database, userId: string): D1PreparedStatement[] {
+  return [
+    db.prepare(`DELETE FROM auth_used_refresh_tokens WHERE session_id IN (SELECT id FROM auth_sessions WHERE user_id = ?1)`).bind(userId),
+    db.prepare(`DELETE FROM auth_sessions WHERE user_id = ?1`).bind(userId),
+    db.prepare(`DELETE FROM auth_exchange_codes WHERE user_id = ?1`).bind(userId),
+    db.prepare(`DELETE FROM auth_identities WHERE user_id = ?1`).bind(userId),
+  ];
+}

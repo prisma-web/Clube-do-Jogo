@@ -740,6 +740,11 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
 - [ ] Opcional: `npx wrangler secret put POSTGREST_SERVICE_ROLE_KEY` com a chave de serviço da mesma API. Com ela,
       as escritas leem as notificações que o banco criou e avisam cada destinatário. Sem ela, nenhum evento de
       notificação sai pelo tempo real.
+- [ ] Com `POSTGREST_URL` e `POSTGREST_SERVICE_ROLE_KEY` juntos, todo login Google chama `ensure_profile` e recusa
+      entrar se ela falhar, e `POST /v1/auth/delete-account` passa a funcionar. Antes de cadastrar o segundo dos
+      dois, confira na Neon que `infra/neon-app/003_neon_profile_lifecycle.sql` foi aplicado
+      (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')` não nulo). Depois, entre com uma conta
+      Google de teste e confira que o login conclui.
 - [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
