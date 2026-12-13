@@ -62,13 +62,16 @@ type Connection = {
   status?: string;
   socket?: RealtimeSocket;
   pending?: RealtimeSocket;
+  authExpiresAt?: number;
   generation: number;
   dialing?: number;
+  renewing?: number;
   attempts: number;
   halted: boolean;
   release?: Timer;
   reopen?: Timer;
   renew?: Timer;
+  expire?: Timer;
   ping?: ReturnType<typeof setInterval>;
   pong?: Timer;
 };
@@ -144,7 +147,9 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     clearInterval(connection.ping);
     clearTimeout(connection.pong);
     clearTimeout(connection.renew);
-    connection.ping = connection.pong = connection.renew = undefined;
+    clearTimeout(connection.expire);
+    connection.ping = connection.pong = connection.renew = connection.expire = undefined;
+    connection.authExpiresAt = undefined;
   };
 
   const stopTimers = (connection: Connection) => {
@@ -284,8 +289,14 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     if (connection.socket !== socket) return;
     connection.ping = setInterval(() => ping(connection, socket), pingMs);
     if (authExpiresAt === null) return;
+    connection.authExpiresAt = authExpiresAt;
+    const generation = connection.generation;
+    connection.expire = setTimeout(() => {
+      connection.expire = undefined;
+      if (live(connection) && connection.generation === generation && connection.socket === socket) retry(connection, 'CLOSED');
+    }, Math.max(0, authExpiresAt - Date.now()));
     const delay = Math.max(CF_REALTIME_MIN_RENEW_MS, authExpiresAt - Date.now() - renewBeforeMs);
-    scheduleRenew(connection, socket, authExpiresAt, connection.generation, delay, 0);
+    scheduleRenew(connection, socket, authExpiresAt, generation, delay, 0);
   };
 
   const wire = (connection: Connection, socket: RealtimeSocket) => {
@@ -337,8 +348,14 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     const generation = connection.generation;
     const current = () => live(connection) && connection.generation === generation && connection.socket === previous;
     if (!current() || connection.entries.size === 0) return;
-    const ticket = await fetchTicket(connection.route, current);
-    if (ticket === 'stale' || !current()) return;
+    connection.renewing = generation;
+    let ticket: TicketOutcome;
+    try {
+      ticket = await fetchTicket(connection.route, current);
+    } finally {
+      if (connection.renewing === generation) connection.renewing = undefined;
+    }
+    if (ticket === 'stale' || !current() || connection.entries.size === 0) return;
     if (ticket === 'refused') {
       halt(connection);
       return;
@@ -361,14 +378,6 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       failPending(false);
       return;
     }
-    clearTimeout(connection.renew);
-    connection.renew = setTimeout(() => {
-      connection.renew = undefined;
-      if (connection.pending !== next || !current()) return;
-      connection.pending = undefined;
-      silence(next, 1000, 'released');
-      retry(connection, 'CLOSED');
-    }, remaining);
     next.onopen = () => {
       if (connection.pending !== next) return;
       connection.pending = undefined;
@@ -413,7 +422,23 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       const entry: Entry = { bindings, listener };
       connection.entries.add(entry);
       if (known && (known.halted || idle(known))) void connect(connection);
-      else if (connection.status) listener.onStatus?.(connection.status);
+      else {
+        if (connection.status) listener.onStatus?.(connection.status);
+        if (
+          known &&
+          connection.socket &&
+          connection.authExpiresAt !== undefined &&
+          !connection.renew &&
+          !connection.pending &&
+          connection.renewing !== connection.generation
+        ) {
+          if (Date.now() >= connection.authExpiresAt) retry(connection, 'CLOSED');
+          else {
+            const delay = Math.max(0, connection.authExpiresAt - Date.now() - renewBeforeMs);
+            scheduleRenew(connection, connection.socket, connection.authExpiresAt, connection.generation, delay, 0);
+          }
+        }
+      }
       return () => {
         if (!connection.entries.delete(entry) || connection.entries.size > 0) return;
         if (!connection.socket || connection.status !== 'SUBSCRIBED') {

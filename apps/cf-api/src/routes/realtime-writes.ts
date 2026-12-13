@@ -47,6 +47,7 @@ const SETTINGS_COLUMNS: ReadonlySet<string> = new Set([
   "default_thread_level",
   "active_theme",
 ]);
+const MEETING_NOTIFY_COLUMNS: ReadonlySet<string> = new Set(["starts_at", "location_name", "location_url", "mode"]);
 
 const uuid: Check = (value) => typeof value === "string" && REALTIME_UUID.test(value);
 const bool: Check = (value) => typeof value === "boolean";
@@ -184,6 +185,10 @@ function cycleNotifications(ctx: Context, cycleId: unknown): Promise<Delivery[]>
   return createdNotifications(ctx, { dedupe_key: eq(`cycle-started:${cycle}`), created_at: sinceWrite(ctx) });
 }
 
+function meetingUpdateNotifies(changes: unknown): boolean {
+  return typeof changes === "object" && changes !== null && Object.keys(changes).some((key) => MEETING_NOTIFY_COLUMNS.has(key));
+}
+
 function meetingChangedFilters(ctx: Context, meetingId: string, clubId?: string): Record<string, string> {
   return {
     kind: eq("meeting_changed"),
@@ -289,8 +294,8 @@ function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
       ]);
       const result = await ctx.db.rpc("set_thread_reaction", { thread_kind: kind, enabled, message_id: messageId, reaction: args.reaction });
       const followUp = async () => {
-        if (!message || (existing !== null && (existing.length > 0) === enabled)) return [];
-        const row = { id: existing?.[0]?.id, [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn] };
+        if (!message || existing === null || (existing.length > 0) === enabled) return [];
+        const row = { id: existing[0]?.id, [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn] };
         return routed(reactions, enabled ? "INSERT" : "DELETE", row);
       };
       return { result, followUp };
@@ -360,17 +365,16 @@ function meetingAction(
     fields,
     run: async (ctx, args) => {
       const targetId = eventType === "INSERT" ? null : lowerUuid(args.target_meeting);
-      const seenBefore =
-        options.notifyMode === "update" && ctx.service && targetId
-          ? await existingNotificationIds(ctx, meetingChangedFilters(ctx, targetId))
-          : undefined;
+      const notifiesUpdate = options.notifyMode === "update" && meetingUpdateNotifies(args.changes);
+      const seenBefore = notifiesUpdate && ctx.service && targetId ? await existingNotificationIds(ctx, meetingChangedFilters(ctx, targetId)) : undefined;
       const result = await ctx.db.rpc(rpc, pick(args, sent));
       const followUp = async () => {
         const id = eventType === "INSERT" ? idOf(result.body) : String(args.target_meeting);
         const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
+        const notify = options.notifyMode && (options.notifyMode !== "update" || notifiesUpdate);
         return [
           ...routed("club_meetings", eventType, row),
-          ...(options.notifyMode && row ? await meetingNotifications(ctx, row.id, row.club_id, options.notifyMode, seenBefore) : []),
+          ...(notify && row ? await meetingNotifications(ctx, row.id, row.club_id, options.notifyMode!, seenBefore) : []),
         ];
       };
       return { result, followUp };
@@ -467,8 +471,8 @@ const clubMemberships: Record<string, Action> = {
       const result = await ctx.db.rpc("accept_club_invite", { invite_hash: args.invite_hash });
       const followUp = async () => {
         const clubId = lowerUuid(result.body);
-        if (!clubId) return [];
-        if (active?.some((row) => String(row.club_id).toLowerCase() === clubId)) return [];
+        if (!clubId || active === null) return [];
+        if (active.some((row) => String(row.club_id).toLowerCase() === clubId)) return [];
         return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await inviteNotifications(ctx, clubId))];
       };
       return { result, followUp };

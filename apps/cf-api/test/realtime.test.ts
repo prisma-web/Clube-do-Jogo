@@ -816,6 +816,46 @@ describe("realtime revocation and session expiry on Miniflare", () => {
     });
   }
 
+  it("refuses a club ticket whose membership lookup started before the member was removed", async () => {
+    const [club, member, admin] = [randomUUID(), randomUUID(), randomUUID()];
+    const active = await rt.session(member);
+    const existing = await rt.connect(member, { scope: "club", clubId: club }, {}, active.headers);
+    let membershipStarted = () => undefined;
+    let releaseMembership = () => undefined;
+    const entered = new Promise<void>((resolve) => {
+      membershipStarted = () => resolve();
+    });
+    const gate = new Promise<void>((resolve) => {
+      releaseMembership = () => resolve();
+    });
+    rt.handlers.splice(0, rt.handlers.length, async (call) => {
+      if (call.method === "GET" && call.path === "club_memberships") {
+        membershipStarted();
+        await gate;
+        return { body: [{ club_id: club }] };
+      }
+      if (call.method === "POST" && call.path === "rpc/manage_club_member") return { status: 204 };
+      return undefined;
+    });
+
+    const inFlight = rt.ticket(member, { scope: "club", clubId: club }, active.headers);
+    await entered;
+    await tick(5);
+    assert.equal(
+      (await rt.post("/v1/realtime/writes/club-memberships", { action: "manage", args: { target_club: club, target_user: member, action: "removed" } }, await rt.bearer(admin))).status,
+      204,
+    );
+    assert.equal((await existing.waitClosed()).code, 4003);
+    releaseMembership();
+
+    const minted = await inFlight;
+    if (minted.response.status === 200) {
+      assert.equal((await rt.upgrade(minted.json.url)).status, 403);
+    } else {
+      assert.ok([401, 403].includes(minted.response.status));
+    }
+  });
+
   it("measures text frames in UTF-8 bytes", async () => {
     const socket = await rt.connect(randomUUID(), { scope: "user" });
     socket.send("😀".repeat(100));
@@ -1087,6 +1127,71 @@ describe("realtime writes: authoritative targets, database notifications and no-
     assert.equal((await write(rt, actor, "club-cycles", { action: "redo", args: { change_event_id: event } })).status, 200);
     assert.deepEqual(await quiet(room), [0]);
     room.close();
+  });
+
+  it("suppresses reaction and invite broadcasts when their pre-read fails with 503", async () => {
+    const [club, actor, message] = [randomUUID(), randomUUID(), randomUUID()];
+    const inbox = await rt.connect(actor, { scope: "user" });
+    const room = await rt.connect(actor, { scope: "club", clubId: club });
+    rt.handlers.splice(0, rt.handlers.length, (call) => {
+      const key = `${call.method} ${call.path}`;
+      if (key === "GET club_comments") return { body: [{ id: message, club_id: club, cycle_id: "cy" }] };
+      if (key === "GET comment_reactions") return { status: 503, body: { message: "unavailable" } };
+      if (key === "POST rpc/set_thread_reaction") return { body: false };
+      if (key === "GET club_memberships") return { status: 503, body: { message: "unavailable" } };
+      if (key === "POST rpc/accept_club_invite") return { body: club };
+      return undefined;
+    });
+    assert.equal((await write(rt, actor, "comment-reactions", { action: "remove", args: { message_id: message, reaction: "🔥" } })).status, 200);
+    assert.equal((await write(rt, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
+    assert.deepEqual(await quiet(inbox, room), [0, 0]);
+    inbox.close();
+    room.close();
+  });
+
+  it("does not duplicate a meeting_changed notification when title and schedule edits overlap", async () => {
+    const [club, actor, member, meeting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const inbox = await svc.connect(member, { scope: "user" });
+    const freshId = "d0000000-0000-4000-8000-000000000001";
+    const rows: Array<{ id: string; user_id: string }> = [];
+    let holdTitle = () => undefined;
+    let releaseTitle = () => undefined;
+    const titleEntered = new Promise<void>((resolve) => {
+      holdTitle = () => resolve();
+    });
+    const titleGate = new Promise<void>((resolve) => {
+      releaseTitle = () => resolve();
+    });
+    let notifLookups = 0;
+    svc.handlers.splice(0, svc.handlers.length, async (call) => {
+      const key = `${call.method} ${call.path}`;
+      if (key === "GET club_meetings") return { body: [{ id: meeting, club_id: club, title: "Encontro" }] };
+      if (key === "GET user_notifications") {
+        notifLookups += 1;
+        return { body: [...rows] };
+      }
+      if (key === "POST rpc/update_club_meeting") {
+        const changes = (call.body as { changes?: Record<string, unknown> }).changes ?? {};
+        if ("title" in changes) {
+          holdTitle();
+          await titleGate;
+        } else if ("starts_at" in changes) {
+          rows.push({ id: freshId, user_id: member });
+        }
+        return { body: { id: meeting } };
+      }
+      return undefined;
+    });
+
+    const titleWrite = write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } });
+    await titleEntered;
+    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-22T20:00:00Z" } } })).status, 200);
+    assert.deepEqual((await inbox.nextChange(1)).new, { id: freshId, user_id: member });
+    releaseTitle();
+    assert.equal((await titleWrite).status, 200);
+    assert.deepEqual(await quiet(inbox), [1]);
+    assert.equal(notifLookups, 2);
+    inbox.close();
   });
 
   it("refuses minting a new ticket after logout even before the access token expires, and attaches one shared id per broadcast", async () => {

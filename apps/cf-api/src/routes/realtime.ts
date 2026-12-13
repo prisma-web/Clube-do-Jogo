@@ -18,7 +18,7 @@ import {
   websocketUrl,
   type RealtimeScope,
 } from "../realtime/protocol";
-import { AUTH_EXP_CAP_MS, mintTicket, verifyTicket } from "../realtime/ticket";
+import { AUTH_EXP_CAP_MS, mintTicket, TICKET_TTL_MS, verifyTicket } from "../realtime/ticket";
 
 export type MembershipCheck = (token: string, userId: string, clubId: string, env: Env) => Promise<boolean | null>;
 
@@ -90,7 +90,6 @@ export function realtimeRoutes(deps: RealtimeDeps) {
       const authExpiresAt = user.expiresAt ?? now;
       if (authExpiresAt <= now) return c.json({ error: "unauthorized" }, 401);
       if (!(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, now))) return c.json({ error: "unauthorized" }, 401);
-      let mintNow = now;
       if (grant.scope !== "user") {
         const tracker = userHub(c.env, userId);
         if (!tracker) return c.json({ error: "not_configured" }, 503);
@@ -100,12 +99,12 @@ export function realtimeRoutes(deps: RealtimeDeps) {
           if (!active) return c.json({ error: "forbidden" }, 403);
         }
         await tracker.trackTarget(grant.scope, grant.target, Math.min(authExpiresAt, now + AUTH_EXP_CAP_MS));
-        mintNow = deps.now();
-        if (authExpiresAt <= mintNow || !(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, mintNow))) {
+        const checkNow = deps.now();
+        if (authExpiresAt <= checkNow || checkNow >= now + TICKET_TTL_MS || !(await hasActiveSession(c.env.OPS_DB, userId, user.sessionId, checkNow))) {
           return c.json({ error: "unauthorized" }, 401);
         }
       }
-      const { ticket, claims } = await mintTicket(c.env, { userId, sessionId: user.sessionId, authExpiresAt, ...grant }, mintNow);
+      const { ticket, claims } = await mintTicket(c.env, { userId, sessionId: user.sessionId, authExpiresAt, ...grant }, now);
       c.header("cache-control", "no-store");
       return c.json({
         ticket,

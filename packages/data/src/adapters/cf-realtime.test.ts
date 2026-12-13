@@ -550,4 +550,87 @@ describe('createCfRealtimePort', () => {
     assert.equal(requests.length, 2);
     port.close();
   });
+
+  it('closes and reconnects at authExpiresAt even when a renewal ticket fetch hangs past expiry', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    let releaseStalled: () => void = () => undefined;
+    let calls = 0;
+    const { port } = setup({
+      pongTimeoutMs: 60 * 60_000,
+      reopenMs: [1_000],
+      fetch: async () => {
+        calls += 1;
+        if (calls === 2) {
+          await new Promise<void>(resolve => {
+            releaseStalled = resolve;
+          });
+        }
+        const expires = calls === 1 ? 32_000 : 15 * 60_000;
+        return Response.json({
+          ticket: `t${calls}`,
+          url: `wss://api.test/v1/realtime/ws/club/${CLUB}?ticket=t${calls}`,
+          authExpiresAt: new Date(Date.now() + expires).toISOString(),
+        });
+      },
+    });
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    mock.timers.tick(2_000);
+    await flush();
+    assert.equal(calls, 2);
+    mock.timers.tick(30_000);
+    await flush();
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED']);
+    assert.deepEqual(first.closedWith, { code: 1000, reason: 'released' });
+    releaseStalled();
+    await flush();
+    mock.timers.tick(1_000);
+    await flush();
+    assert.equal(calls, 3);
+    assert.equal(FakeSocket.all.length, 2);
+    FakeSocket.all[1].open();
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED', 'SUBSCRIBED']);
+    port.close();
+  });
+
+  it('resumes renewal when a listener leaves and returns during the release window across the renew moment', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = (ms: number) => () => new Date(Date.now() + ms).toISOString();
+    const { port, requests } = setup(
+      { pongTimeoutMs: 60 * 60_000, releaseMs: 1_000 },
+      [
+        { status: 200, authExpiresAt: expiry(5_000) },
+        { status: 200, authExpiresAt: expiry(15 * 60_000) },
+      ],
+    );
+    const stop = port.watch(cycles, recorder().listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    mock.timers.tick(600);
+    stop();
+    mock.timers.tick(800);
+    await flush();
+    assert.equal(requests.length, 1);
+    const returning = recorder();
+    port.watch(cycles, returning.listener);
+    mock.timers.tick(1);
+    await flush();
+    assert.equal(requests.length, 2);
+    assert.equal(FakeSocket.all.length, 2);
+    const second = FakeSocket.all[1];
+    second.open();
+    assert.deepEqual(first.closedWith, { code: 1000, reason: 'renewed' });
+    mock.timers.tick(10_000);
+    await flush();
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'survived', club_id: CLUB } }, 'frame-survived');
+    assert.deepEqual(returning.changes.map(change => (change.new as { id: string }).id), ['survived']);
+    assert.deepEqual(returning.statuses, ['SUBSCRIBED']);
+    port.close();
+  });
 });
