@@ -26,6 +26,12 @@ const typos = (word: string) => [
   ...(word.length < 4 ? [] : [word.slice(0, 4), word.slice(1), word.slice(0, -1), `${word[1]}${word[0]}${word.slice(2)}`, `${word.slice(0, 2)}x${word.slice(3)}`]),
 ];
 const derived = [...new Set(titles.flatMap(([title, aliases]) => [title, ...aliases]).flatMap(name => normalizeSearch(name).split(' ')).flatMap(typos))];
+const oddAliases: Array<[string, string, string]> = [
+  ['Quest of Zero', '[0:1]={Zerobased Saga,Firstslot Saga}', 'zerobased'],
+  ['Grid Game', '{{Matrixalias One,Gridalias Two},{Tensoralias Three,Cubealias Four}}', 'tensoralias'],
+  ['Lone Grid', '{{Singlecell Alias}}', 'singlecell'],
+  ['Shifted Ten', '[5:12]={Fivealias,Sixalias,Sevenalias,Eightalias,Ninealias,Tenalias,Elevenalias,Twelvealias}', 'twelvealias'],
+];
 const optionSets: CatalogSearchOptions[] = [{}, { sort: 'rated' }, { limit: 3, offset: 2 }];
 
 function previousSearch(query: string, options: CatalogSearchOptions) {
@@ -53,6 +59,10 @@ before(async () => {
       [id(n), { id: id(n), title, average_rating: n % 5 ? n : null }, n !== 7]);
     if (qid) await db.query("INSERT INTO external_game_ids(game_id, provider, external_id) VALUES ($1, 'wikidata', $2)", [id(n), qid]);
   }
+  for (const [n, [title, aliases]] of oddAliases.entries()) {
+    await db.query('INSERT INTO catalog_index(id, title, aliases, priority) VALUES ($1, $2, $3::text[], 50)', [id(100 + n), title, aliases]);
+    await db.query('INSERT INTO published_games(id, payload, listed) VALUES ($1, $2, true)', [id(100 + n), { id: id(100 + n), title }]);
+  }
 });
 after(async () => {
   await db.query('ROLLBACK').catch(() => undefined);
@@ -75,6 +85,16 @@ test('typos, prefixes and fragments of every name find the same games as the row
   for (const query of derived)
     assert.deepEqual(await ids(catalogSearchSql(query, {})), await ids(previousSearch(query, {})), JSON.stringify(query));
   assert.ok(derived.length > 150);
+});
+
+test('aliases stored off the usual one-based list are still found', async () => {
+  for (const [title, , probe] of oddAliases) assert.ok((await ids(catalogSearchSql(probe, {}))).includes(title), `${probe} finds ${title}`);
+  const words = oddAliases.flatMap(([, aliases]) => aliases.match(/[A-Z][a-z]+/g) ?? []).map(word => word.toLowerCase());
+  for (const query of [...words, 'zerobased saga', 'matrixalias one', 'twelvealias', 'twelvealas'])
+    for (const options of optionSets) {
+      const expected = await ids(previousSearch(query, options));
+      assert.deepEqual(await ids(catalogSearchSql(query, options)), expected, `${JSON.stringify(query)} ${JSON.stringify(options)}`);
+    }
 });
 
 test('searches and sorted pages read the catalog through indexes', async () => {

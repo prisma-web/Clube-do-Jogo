@@ -579,11 +579,17 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Catálogo sem conta: numa janela anônima, `/jogos` mostra jogos, uma ficha abre com "Entrar para
       registrar" (o link volta para a ficha depois de entrar) e `/clubes` mostra a tela de entrada. As capas
       (`image_url`, servidas por `CATALOG_MEDIA_PUBLIC_URL` ou pela IGDB) carregam sem sessão.
-- [ ] Cache do catálogo sem conta: `curl -sI '<domínio>/api/search?q=hades'` duas vezes seguidas sem
-      cookie mostra `cache-control: public, s-maxage=120…` e, na segunda, `x-vercel-cache: HIT`. A mesma
-      chamada com o cookie de sessão de um membro (`-H 'cookie: <sb-…-auth-token>'`) mostra
-      `cache-control: private, no-store` e nunca `HIT`. Se o membro receber `HIT`, reverta o deploy: ele
-      estaria lendo a cópia de visitante.
+- [ ] Cache do catálogo sem conta. A Vercel tira `s-maxage` do `cache-control` que entrega ao navegador, então
+      a prova é o `x-vercel-cache`:
+      - `curl -sI '<domínio>/api/search?q=hades'` duas vezes seguidas, sem cookie: a primeira mostra
+        `x-vercel-cache: MISS` (ou `STALE`) e a segunda `x-vercel-cache: HIT`.
+      - A mesma chamada com o cookie de sessão de um membro (`-H 'cookie: <sb-…-auth-token>'`), com e sem
+        `&anonymous=1` no fim do endereço, mostra `cache-control: private, no-store` e um `x-vercel-cache`
+        diferente de `HIT` (`MISS` ou `BYPASS`), nas duas vezes.
+      - Repita as três chamadas com `-H 'authorization: Bearer <token de um membro>'`: o resultado é o mesmo do
+        cookie.
+      Se o membro receber `HIT` ou `cache-control` com `public`, reverta o deploy: ele estaria lendo ou gravando
+      a cópia de visitante.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 

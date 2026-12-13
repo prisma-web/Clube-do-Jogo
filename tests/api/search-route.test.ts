@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
-const seen = { searches: [] as string[] };
+const seen = { searches: [] as string[], sessions: [] as string[] };
 let claims: { sub: string } | null = { sub: 'member-1' };
 
 mock.module('../../apps/web/src/lib/supabase/server', {
-  exports: { createClient: async () => ({}), getRequestClaims: async () => claims },
+  exports: {
+    createClient: async () => { seen.sessions.push('request'); return {}; },
+    createVisitorClient: () => { seen.sessions.push('visitor'); return {}; },
+    getRequestClaims: async () => claims,
+  },
 });
 mock.module('../../apps/web/src/lib/catalog', {
   exports: { catalog: { search: async (query: string) => { seen.searches.push(query); return []; } } },
@@ -56,16 +60,23 @@ test('a padded query from a signed-out visitor reads the public catalog', async 
 });
 
 test('a catalog page is shared by the CDN only when a visitor reads it on the anonymous address', async () => {
-  const cache = async (path: string) => {
+  const read = async (path: string, headers: Record<string, string> = {}) => {
     const route = path.startsWith('/api/search') ? (await games).GET : (await discover).GET;
-    return (await route(new Request(`https://clube.test${path}`))).headers.get('cache-control');
+    seen.sessions = [];
+    return (await route(new Request(`https://clube.test${path}`, { headers }))).headers.get('cache-control');
   };
+  const session = { cookie: 'sb-abcd-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJtZW1iZXIifQ' };
   for (const path of ['/api/search?q=hades', '/api/discover?source=rated']) {
     claims = null;
-    assert.equal(await cache(`${path}&anonymous=1`), 'public, s-maxage=120, stale-while-revalidate=600', path);
-    assert.equal(await cache(path), 'private, no-store', path);
-    claims = { sub: 'member-1' };
-    assert.equal(await cache(`${path}&anonymous=1`), 'private, no-store', `${path} for a member`);
+    assert.equal(await read(`${path}&anonymous=1`), 'public, s-maxage=120, stale-while-revalidate=600', path);
+    assert.ok(!seen.sessions.includes('request'), `${path} shares a copy read with no member session`);
+    assert.equal(await read(path), 'private, no-store', path);
+    for (const headers of [session, { authorization: 'Bearer member-token' }]) {
+      claims = { sub: 'member-1' };
+      assert.equal(await read(`${path}&anonymous=1`, headers), 'private, no-store', `${path} for a member`);
+      claims = null;
+      assert.equal(await read(`${path}&anonymous=1`, headers), 'private, no-store', `${path} when the session cannot be verified`);
+    }
   }
 });
 

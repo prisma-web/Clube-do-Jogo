@@ -20,17 +20,27 @@ export function isPublicCatalogApi(method: string, pathname: string) {
 }
 
 const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
-const ANONYMOUS = "anonymous";
+const VISITOR_COPY = "anonymous";
 const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
 const PRIVATE = "private, no-store";
 
-export function sharedCatalogUrl(method: string, url: URL) {
-  if (!isPublicCatalogApi(method, url.pathname) || !SHARED_CATALOG_API.has(url.pathname)) return null;
-  const shared = new URL(url);
-  shared.searchParams.set(ANONYMOUS, "1");
-  return shared;
+export function carriesCredentials(headers: Headers) {
+  return headers.has("authorization") || (headers.get("cookie") ?? "").split(";").some((pair) => pair.trimStart().startsWith("sb-"));
 }
 
-export function catalogCacheControl(request: Request, shareable: boolean) {
-  return shareable && new URL(request.url).searchParams.has(ANONYMOUS) ? SHARED : PRIVATE;
+export function catalogRewrite(method: string, url: URL, visitor: boolean) {
+  const shared = visitor && isPublicCatalogApi(method, url.pathname) && SHARED_CATALOG_API.has(url.pathname);
+  if (!shared && !url.searchParams.has(VISITOR_COPY)) return null;
+  const target = new URL(url);
+  target.searchParams.delete(VISITOR_COPY);
+  if (shared) target.searchParams.set(VISITOR_COPY, "1");
+  return target;
+}
+
+export function sharedCatalogVisitor(request: Request) {
+  return new URL(request.url).searchParams.has(VISITOR_COPY) && !carriesCredentials(request.headers);
+}
+
+export function catalogCacheControl(shareable: boolean) {
+  return shareable ? SHARED : PRIVATE;
 }

@@ -9,7 +9,7 @@ export function bearerToken(authorization: string | null | undefined) {
 export function createBearerClient(
   url: string,
   anonKey: string,
-  authorization: string,
+  authorization: string | null,
 ) {
   const token = bearerToken(authorization);
 

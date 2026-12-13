@@ -35,7 +35,7 @@ function candidates(query: string, normalized: string, like: string, text: (valu
     `i.title ILIKE ${like}`,
     `${ALIASES} LIKE ${text(`%${word}%`)}`,
     `${ALIASES} LIKE ${text(`%${run}%`)}`,
-    `cardinality(i.aliases)>${ALIAS_SLOTS}`,
+    `(cardinality(i.aliases)>${ALIAS_SLOTS} OR array_lower(i.aliases,1)<>1 OR array_ndims(i.aliases)<>1)`,
     "i.id=ANY(ARRAY(SELECT game_id FROM ext))",
   ].filter(Boolean).join(" OR ");
 }
