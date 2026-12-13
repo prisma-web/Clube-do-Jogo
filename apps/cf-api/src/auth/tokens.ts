@@ -50,13 +50,14 @@ export async function issueAccessToken(env: Env, claims: SessionUser, nowSeconds
     .sign(privateKey);
 }
 
-export async function verifyAccessToken(env: Env, token: string): Promise<SessionUser | null> {
+export async function verifyAccessToken(env: Env, token: string, now: number): Promise<SessionUser | null> {
   const { verifyKey } = await signingKeys(env);
   try {
     const { payload } = await jwtVerify(token, verifyKey, {
       issuer: env.JWT_ISSUER,
       audience: env.JWT_AUDIENCE,
       algorithms: ["ES256"],
+      currentDate: new Date(now),
     });
     if (typeof payload.sub !== "string" || typeof payload.email !== "string" || typeof payload.sid !== "string") return null;
     return { userId: payload.sub, email: payload.email, sessionId: payload.sid };

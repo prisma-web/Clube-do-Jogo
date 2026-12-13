@@ -7,7 +7,7 @@ const GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
 
 export type GoogleDeps = { keys: JWTVerifyGetKey; fetch: typeof fetch };
 
-export type GoogleProfile = { sub: string; email: string; name: string | null; picture: string | null };
+export type GoogleProfile = { sub: string; email: string; hostedDomain: string | null; name: string | null; picture: string | null };
 
 export function authorizationUrl(params: { clientId: string; redirectUri: string; state: string; codeChallenge: string }): string {
   const url = new URL(GOOGLE_AUTHORIZE_URL);
@@ -48,12 +48,15 @@ export async function exchangeCode(
     audience: params.clientId,
     algorithms: ["RS256"],
   });
-  if (typeof payload.sub !== "string" || typeof payload.email !== "string" || payload.email_verified !== true) {
-    throw new Error("Google id_token lacks a verified email");
+  const sub = typeof payload.sub === "string" ? payload.sub.trim() : "";
+  const email = typeof payload.email === "string" ? payload.email.trim() : "";
+  if (typeof payload.exp !== "number" || payload.aud !== params.clientId || !sub || !email || payload.email_verified !== true) {
+    throw new Error("Google id_token lacks a single audience, an expiry, a subject or a verified email");
   }
   return {
-    sub: payload.sub,
-    email: payload.email,
+    sub,
+    email,
+    hostedDomain: typeof payload.hd === "string" ? payload.hd.toLowerCase() : null,
     name: typeof payload.name === "string" ? payload.name : null,
     picture: typeof payload.picture === "string" ? payload.picture : null,
   };

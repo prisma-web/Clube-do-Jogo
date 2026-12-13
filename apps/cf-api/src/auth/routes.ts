@@ -7,13 +7,13 @@ import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
+  redeemExchangeCode,
   resolveIdentity,
   revokeSessions,
   rotateRefreshToken,
   saveExchangeCode,
   saveOAuthState,
   SESSION_TTL_MS,
-  takeExchangeCode,
   takeOAuthState,
   type LogoutScope,
   type OAuthState,
@@ -66,10 +66,12 @@ function parseStart(c: Context<AppEnv>, codeVerifier: string): OAuthState | null
   return { platform, codeVerifier, redirectUri, nextPath, clientCodeChallenge };
 }
 
-function refreshTokenFrom(c: Context<AppEnv>, body: Body): { token: string; fromCookie: boolean } | null {
+function refreshTokenFrom(c: Context<AppEnv>, body: Body): { token: string; fromCookie: boolean } | Response {
   if (text(body.refresh_token)) return { token: text(body.refresh_token), fromCookie: false };
   const cookie = getCookie(c, REFRESH_COOKIE, "host");
-  return cookie ? { token: cookie, fromCookie: true } : null;
+  if (!cookie) return c.json({ error: "invalid_grant" }, 401);
+  if (c.req.header("origin") !== c.env.WEB_ORIGIN) return c.json({ error: "forbidden_origin" }, 403);
+  return { token: cookie, fromCookie: true };
 }
 
 function setRefreshCookie(c: Context<AppEnv>, refreshToken: string): void {
@@ -94,13 +96,15 @@ async function tokenBody(env: Env, session: SessionUser, now: number) {
   };
 }
 
-const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const header = c.req.header("authorization") ?? "";
-  const user = header.startsWith("Bearer ") ? await verifyAccessToken(c.env, header.slice("Bearer ".length)) : null;
-  if (!user) return c.json({ error: "unauthorized" }, 401);
-  c.set("user", user);
-  await next();
-};
+function requireUser(now: () => number): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const header = c.req.header("authorization") ?? "";
+    const user = header.startsWith("Bearer ") ? await verifyAccessToken(c.env, header.slice("Bearer ".length), now()) : null;
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+    c.set("user", user);
+    await next();
+  };
+}
 
 export function authRoutes({ google, now }: AuthDeps) {
   const auth = new Hono<AppEnv>();
@@ -150,16 +154,16 @@ export function authRoutes({ google, now }: AuthDeps) {
     const identity = await resolveIdentity(c.env.OPS_DB, profile, now());
     if (!identity) return fail("identity_conflict");
 
-    const session = await createSession(c.env.OPS_DB, identity.userId, c.req.header("user-agent") ?? null, now());
+    const userAgent = c.req.header("user-agent") ?? null;
     if (state.platform === "web") {
-      setRefreshCookie(c, session.refreshToken);
+      setRefreshCookie(c, (await createSession(c.env.OPS_DB, identity.userId, userAgent, now())).refreshToken);
       return c.redirect(`${state.redirectUri}${state.nextPath}`, 302);
     }
     const exchange = randomToken();
     await saveExchangeCode(
       c.env.OPS_DB,
       exchange,
-      { userId: identity.userId, ...session, clientCodeChallenge: state.clientCodeChallenge },
+      { userId: identity.userId, clientCodeChallenge: state.clientCodeChallenge, userAgent },
       now() + EXCHANGE_CODE_TTL_MS,
     );
     return c.redirect(withParams(state.redirectUri, { code: exchange, next: state.nextPath }), 302);
@@ -168,16 +172,14 @@ export function authRoutes({ google, now }: AuthDeps) {
   auth.post("/exchange", anonymous, async (c) => {
     const body = await readBody(c);
     const code = text(body.code);
-    const taken = code ? await takeExchangeCode(c.env.OPS_DB, code, now()) : null;
-    if (!taken || taken.clientCodeChallenge !== (await sha256(text(body.code_verifier)))) {
-      return c.json({ error: "invalid_grant" }, 400);
-    }
-    return c.json({ ...(await tokenBody(c.env, taken.session, now())), refresh_token: taken.refreshToken });
+    const redeemed = code ? await redeemExchangeCode(c.env.OPS_DB, code, text(body.code_verifier), now()) : null;
+    if (!redeemed) return c.json({ error: "invalid_grant" }, 400);
+    return c.json({ ...(await tokenBody(c.env, redeemed.session, now())), refresh_token: redeemed.refreshToken });
   });
 
   auth.post("/refresh", anonymous, async (c) => {
     const source = refreshTokenFrom(c, await readBody(c));
-    if (!source) return c.json({ error: "invalid_grant" }, 401);
+    if (source instanceof Response) return source;
     const outcome = await rotateRefreshToken(c.env.OPS_DB, source.token, now());
     if (outcome.kind === "invalid" || outcome.kind === "reused") {
       if (source.fromCookie) clearRefreshCookie(c);
@@ -195,13 +197,13 @@ export function authRoutes({ google, now }: AuthDeps) {
     const scope = LOGOUT_SCOPES.find((known) => known === (body.scope ?? "current"));
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
-    if (!source) return c.json({ error: "invalid_grant" }, 401);
-    await revokeSessions(c.env.OPS_DB, source.token, scope, now());
-    if (source.fromCookie && scope !== "others") clearRefreshCookie(c);
-    return c.body(null, 204);
+    if (source instanceof Response) return source;
+    const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
+    return revoked ? c.body(null, 204) : c.json({ error: "invalid_grant" }, 401);
   });
 
-  auth.get("/me", requireUser, edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {
+  auth.get("/me", requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {
     const user = c.get("user");
     return c.json({ user_id: user.userId, email: user.email, session_id: user.sessionId });
   });

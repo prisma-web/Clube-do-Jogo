@@ -40,7 +40,7 @@ export const WEB_ORIGIN = "https://web.test";
 export const GOOGLE_CLIENT_ID = "google-client-id";
 export const MOBILE_CALLBACK = "clubedojogo-next://auth/callback";
 
-export type GoogleUser = { sub: string; email: string; email_verified?: boolean; name?: string; picture?: string };
+export type GoogleUser = { sub: string; email: string; email_verified?: boolean; name?: string; picture?: string; hd?: string };
 
 const googleKey = await generateKeyPair("RS256");
 const strangerKey = await generateKeyPair("RS256");
@@ -55,21 +55,22 @@ export const currentSigningKey = await signingJwk("current");
 const previousSigningKey = await signingJwk("previous");
 const previousPublicKey = { ...previousSigningKey, d: undefined };
 
-export function idToken(user: GoogleUser, options: { audience?: string; signedBy?: "google" | "stranger" } = {}) {
+export type IdTokenOptions = { audience?: string | string[]; signedBy?: "google" | "stranger"; expires?: boolean };
+
+export function idToken(user: GoogleUser, options: IdTokenOptions = {}) {
   const key = options.signedBy === "stranger" ? strangerKey.privateKey : googleKey.privateKey;
-  return new SignJWT({ email: user.email, email_verified: user.email_verified ?? true, name: user.name, picture: user.picture })
+  const token = new SignJWT({ email: user.email, email_verified: user.email_verified ?? true, name: user.name, picture: user.picture, hd: user.hd })
     .setProtectedHeader({ alg: "RS256", kid: "google-1" })
     .setSubject(user.sub)
     .setIssuer("https://accounts.google.com")
     .setAudience(options.audience ?? GOOGLE_CLIENT_ID)
-    .setIssuedAt()
-    .setExpirationTime("5m")
-    .sign(key);
+    .setIssuedAt();
+  return (options.expires === false ? token : token.setExpirationTime("5m")).sign(key);
 }
 
-export function createHarness() {
+export function createHarness(startAt = "2026-12-13T12:00:00Z") {
   const { d1, sqlite } = createD1();
-  let clock = Date.parse("2026-12-13T12:00:00Z");
+  let clock = Date.parse(startAt);
   const limiterKeys: Record<"READ_LIMITER" | "ANON_LIMITER", string[]> = { READ_LIMITER: [], ANON_LIMITER: [] };
   const blocked = new Set<string>();
   const limiter = (name: "READ_LIMITER" | "ANON_LIMITER") => ({

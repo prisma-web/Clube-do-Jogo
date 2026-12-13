@@ -5,7 +5,8 @@ CREATE TABLE auth_identities (
   display_name TEXT,
   avatar_url TEXT,
   created_at TEXT NOT NULL,
-  linked_at TEXT
+  linked_at TEXT,
+  legacy_link_allowed INTEGER NOT NULL DEFAULT 0 CHECK (legacy_link_allowed IN (0, 1))
 );
 
 CREATE TABLE auth_sessions (
@@ -45,9 +46,8 @@ CREATE INDEX auth_oauth_states_expires_at ON auth_oauth_states(expires_at);
 CREATE TABLE auth_exchange_codes (
   code_hash TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES auth_identities(user_id) ON DELETE CASCADE,
-  session_id TEXT NOT NULL REFERENCES auth_sessions(id) ON DELETE CASCADE,
-  refresh_token TEXT NOT NULL,
   client_code_challenge TEXT NOT NULL,
+  user_agent TEXT,
   expires_at TEXT NOT NULL
 );
 

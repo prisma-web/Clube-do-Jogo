@@ -6,6 +6,7 @@ import { purgeExpired } from "../src/auth/store";
 import { createHarness, GOOGLE_CLIENT_ID, idToken, MOBILE_CALLBACK, WEB_ORIGIN } from "./harness";
 
 const ana = { sub: "google-ana", email: "Ana@Example.com", name: "Ana", picture: "https://img.test/ana.png" };
+const legacyId = "2f1f3c3e-0000-4000-8000-000000000001";
 const bruno = { sub: "google-bruno", email: "bruno@example.com" };
 const verifier = "v".repeat(43);
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -15,6 +16,22 @@ type TokenResponse = { access_token: string; refresh_token?: string; expires_in:
 
 async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
+}
+
+function preloadLegacy(h: ReturnType<typeof createHarness>, email: string, legacyLinkAllowed = 1) {
+  h.sqlite
+    .prepare(
+      "INSERT INTO auth_identities (user_id, email_norm, display_name, created_at, legacy_link_allowed) VALUES (?, ?, 'Ana Legada', '2025-01-01T00:00:00.000Z', ?)",
+    )
+    .run(legacyId, email, legacyLinkAllowed);
+}
+
+function activeSessions(h: ReturnType<typeof createHarness>) {
+  return h.sqlite.prepare("SELECT count(*) AS n FROM auth_sessions WHERE revoked_at IS NULL").get()?.n;
+}
+
+function webCookie(refreshToken: string, origin: string | null = WEB_ORIGIN): Record<string, string> {
+  return origin === null ? { cookie: `__Host-refresh_token=${refreshToken}` } : { cookie: `__Host-refresh_token=${refreshToken}`, origin };
 }
 
 describe("JWKS", () => {
@@ -116,21 +133,26 @@ describe("GET /v1/auth/google/callback", () => {
     assert.equal(h.google.tokenRequests.length, 0);
   });
 
-  it("refuses id_tokens that are unverified, signed by another key or issued to another client", async () => {
+  it("refuses id_tokens that are unverified, signed by another key, issued to another client or missing claims", async () => {
     const h = createHarness();
     const logged = mock.method(console, "error", () => {});
-    for (const token of [
+    const tokens = [
       () => idToken({ ...ana, email_verified: false }),
       () => idToken(ana, { signedBy: "stranger" }),
       () => idToken(ana, { audience: "another-client" }),
-    ]) {
+      () => idToken(ana, { audience: [GOOGLE_CLIENT_ID, "another-client"] }),
+      () => idToken(ana, { expires: false }),
+      () => idToken({ ...ana, sub: " " }),
+      () => idToken({ ...ana, email: " " }),
+    ];
+    for (const token of tokens) {
       const started = await h.start(mobileStart);
       h.google.nextIdToken = token;
       const response = await h.callback(started, "code=c");
       assert.equal(response.headers.get("location"), `${MOBILE_CALLBACK}?error=google_failed`);
     }
     assert.equal(h.sqlite.prepare("SELECT count(*) AS n FROM auth_sessions").get()?.n, 0);
-    assert.equal(logged.mock.callCount(), 3);
+    assert.equal(logged.mock.callCount(), tokens.length);
     logged.mock.restore();
   });
 
@@ -142,20 +164,44 @@ describe("GET /v1/auth/google/callback", () => {
 });
 
 describe("identity resolution", () => {
-  it("links a preloaded Supabase user by normalized email, then finds them by Google sub", async () => {
+  it("links a preloaded Supabase user by normalized Gmail address once, then finds them by Google sub", async () => {
     const h = createHarness();
-    const legacyId = "2f1f3c3e-0000-4000-8000-000000000001";
-    h.sqlite
-      .prepare("INSERT INTO auth_identities (user_id, email_norm, display_name, created_at) VALUES (?, 'ana@example.com', 'Ana Legada', '2025-01-01T00:00:00.000Z')")
-      .run(legacyId);
+    preloadLegacy(h, "ana@gmail.com");
 
-    const first = await h.post("/v1/auth/refresh", { refresh_token: (await h.signInWeb(ana)).refreshToken });
+    const first = await h.post("/v1/auth/refresh", { refresh_token: (await h.signInWeb({ ...ana, email: "Ana@Gmail.com" })).refreshToken });
     assert.equal((await json<TokenResponse>(first)).user.id, legacyId);
-    const second = await h.post("/v1/auth/refresh", { refresh_token: (await h.signInWeb({ ...ana, email: "ana.nova@example.com" })).refreshToken });
-    assert.deepEqual((await json<TokenResponse>(second)).user, { id: legacyId, email: "ana@example.com" });
+    const second = await h.post("/v1/auth/refresh", { refresh_token: (await h.signInWeb({ ...ana, email: "ana.nova@gmail.com" })).refreshToken });
+    assert.deepEqual((await json<TokenResponse>(second)).user, { id: legacyId, email: "ana@gmail.com" });
 
-    const row = h.sqlite.prepare("SELECT google_sub, display_name, linked_at FROM auth_identities WHERE user_id = ?").get(legacyId);
-    assert.deepEqual({ ...row }, { google_sub: ana.sub, display_name: "Ana Legada", linked_at: "2026-12-13T12:00:00.000Z" });
+    const row = h.sqlite.prepare("SELECT google_sub, display_name, linked_at, legacy_link_allowed FROM auth_identities WHERE user_id = ?").get(legacyId);
+    assert.deepEqual({ ...row }, { google_sub: ana.sub, display_name: "Ana Legada", linked_at: "2026-12-13T12:00:00.000Z", legacy_link_allowed: 0 });
+  });
+
+  it("links a preloaded Workspace user when Google's hd claim vouches for the email domain", async () => {
+    const h = createHarness();
+    preloadLegacy(h, "ana@clube.test");
+    const response = await h.post("/v1/auth/refresh", {
+      refresh_token: (await h.signInWeb({ ...ana, email: "ana@clube.test", hd: "Clube.test" })).refreshToken,
+    });
+    assert.equal((await json<TokenResponse>(response)).user.id, legacyId);
+  });
+
+  it("refuses to link a preloaded user when Google does not vouch for the email domain", async () => {
+    for (const user of [{ ...ana, email: "ana@example.com" }, { ...ana, email: "ana@example.com", hd: "other.test" }]) {
+      const h = createHarness();
+      preloadLegacy(h, "ana@example.com");
+      const response = await h.signIn(user, mobileStart);
+      assert.equal(response.headers.get("location"), `${MOBILE_CALLBACK}?error=identity_conflict`);
+      assert.equal(h.sqlite.prepare("SELECT google_sub FROM auth_identities WHERE user_id = ?").get(legacyId)?.google_sub, null);
+    }
+  });
+
+  it("refuses to link an unlinked row that was not opted in for legacy linking", async () => {
+    const h = createHarness();
+    preloadLegacy(h, "ana@gmail.com", 0);
+    const response = await h.signIn({ ...ana, email: "ana@gmail.com" }, mobileStart);
+    assert.equal(response.headers.get("location"), `${MOBILE_CALLBACK}?error=identity_conflict`);
+    assert.equal(h.sqlite.prepare("SELECT google_sub FROM auth_identities WHERE user_id = ?").get(legacyId)?.google_sub, null);
   });
 
   it("creates a UUID v4 identity for a new email", async () => {
@@ -197,11 +243,24 @@ describe("app sign-in", () => {
     assert.equal((await h.post("/v1/auth/exchange", { code, code_verifier: verifier })).status, 400);
   });
 
-  it("burns a code presented with the wrong verifier", async () => {
+  it("opens the session only on redemption and never writes the refresh token to D1", async () => {
+    const h = createHarness();
+    const code = await appCode(h);
+    assert.equal(activeSessions(h), 0);
+    const { refresh_token } = await json<TokenResponse>(await h.post("/v1/auth/exchange", { code, code_verifier: verifier }));
+    assert.equal(activeSessions(h), 1);
+    const tables = h.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+    const stored = JSON.stringify(tables.map(({ name }) => h.sqlite.prepare(`SELECT * FROM ${String(name)}`).all()));
+    assert.ok(refresh_token && !stored.includes(refresh_token));
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token })).status, 200);
+  });
+
+  it("burns a code presented with the wrong verifier without opening a session", async () => {
     const h = createHarness();
     const code = await appCode(h);
     assert.equal((await h.post("/v1/auth/exchange", { code, code_verifier: "w".repeat(43) })).status, 400);
     assert.equal((await h.post("/v1/auth/exchange", { code, code_verifier: verifier })).status, 400);
+    assert.equal(h.sqlite.prepare("SELECT count(*) AS n FROM auth_sessions").get()?.n, 0);
   });
 
   it("expires an unredeemed code after a minute", async () => {
@@ -234,6 +293,16 @@ describe("access tokens", () => {
     assert.deepEqual(h.limiterKeys.READ_LIMITER, [payload.sub]);
   });
 
+  it("are checked by /me against the injected clock, not the wall clock", async () => {
+    const h = createHarness("2020-01-01T00:00:00Z");
+    const { refreshToken } = await h.signInWeb(ana);
+    const { access_token } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    const me = () => h.request("/v1/auth/me", { headers: { authorization: `Bearer ${access_token}` } });
+    assert.equal((await me()).status, 200);
+    h.advance(900_001);
+    assert.equal((await me()).status, 401);
+  });
+
   it("are refused by /me when missing, tampered or signed by an unknown key", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
@@ -251,7 +320,7 @@ describe("POST /v1/auth/refresh", () => {
   it("rotates the cookie for the web without putting the refresh token in the body", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
-    const response = await h.post("/v1/auth/refresh", undefined, { cookie: `__Host-refresh_token=${refreshToken}` });
+    const response = await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
     assert.equal(response.status, 200);
     assert.equal((await json<TokenResponse>(response)).refresh_token, undefined);
     const rotated = /__Host-refresh_token=([^;]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1];
@@ -283,13 +352,25 @@ describe("POST /v1/auth/refresh", () => {
 
   it("refuses unknown and expired tokens and clears a stale cookie", async () => {
     const h = createHarness();
-    const unknown = await h.post("/v1/auth/refresh", undefined, { cookie: "__Host-refresh_token=nope" });
+    const unknown = await h.post("/v1/auth/refresh", undefined, webCookie("nope"));
     assert.equal(unknown.status, 401);
     assert.match(unknown.headers.get("set-cookie") ?? "", /^__Host-refresh_token=; Max-Age=0/);
 
     const { refreshToken } = await h.signInWeb(ana);
     h.advance(30 * 24 * 60 * 60 * 1000 + 1);
     assert.equal((await h.post("/v1/auth/refresh", { refresh_token: refreshToken })).status, 401);
+  });
+
+  it("refuses the cookie from a missing or foreign Origin before touching the session", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    for (const origin of [null, "https://evil.test"]) {
+      const response = await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken, origin));
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    assert.equal(h.sqlite.prepare("SELECT count(*) AS n FROM auth_used_refresh_tokens").get()?.n, 0);
+    assert.equal((await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken))).status, 200);
   });
 });
 
@@ -303,7 +384,7 @@ describe("POST /v1/auth/logout", () => {
       const h = createHarness();
       const [mine] = await threeSessions(h);
       assert.equal((await h.post("/v1/auth/logout", { scope, refresh_token: mine })).status, 204);
-      assert.equal(h.sqlite.prepare("SELECT count(*) AS n FROM auth_sessions WHERE revoked_at IS NULL").get()?.n, remaining, scope);
+      assert.equal(activeSessions(h), remaining, scope);
       assert.equal((await h.post("/v1/auth/refresh", { refresh_token: mine })).status, scope === "others" ? 200 : 401, scope);
     }
   });
@@ -311,11 +392,58 @@ describe("POST /v1/auth/logout", () => {
   it("clears the web cookie and refuses an unknown scope", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
-    const cookie = { cookie: `__Host-refresh_token=${refreshToken}` };
+    const cookie = webCookie(refreshToken);
     assert.equal((await h.post("/v1/auth/logout", { scope: "everything" }, cookie)).status, 400);
     const response = await h.post("/v1/auth/logout", undefined, cookie);
     assert.equal(response.status, 204);
     assert.match(response.headers.get("set-cookie") ?? "", /^__Host-refresh_token=; Max-Age=0/);
+  });
+
+  it("refuses the cookie from a missing or foreign Origin before touching the session", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    for (const origin of [null, "https://evil.test"]) {
+      const response = await h.post("/v1/auth/logout", { scope: "all" }, webCookie(refreshToken, origin));
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
+    assert.equal(activeSessions(h), 1);
+  });
+
+  it("refuses an expired or revoked refresh token without signing out other devices", async () => {
+    const h = createHarness();
+    const { refreshToken: stale } = await h.signInWeb(ana);
+    h.advance(29 * 24 * 60 * 60 * 1000);
+    const { refreshToken: revoked } = await h.signInWeb(ana);
+    const { refreshToken: live } = await h.signInWeb(ana);
+    assert.equal((await h.post("/v1/auth/logout", { refresh_token: revoked })).status, 204);
+    h.advance(2 * 24 * 60 * 60 * 1000);
+
+    for (const token of [stale, revoked]) {
+      for (const scope of ["all", "others"]) {
+        assert.equal((await h.post("/v1/auth/logout", { scope, refresh_token: token })).status, 401, scope);
+      }
+    }
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: live })).status, 200);
+  });
+
+  it("signs out a session whose refresh token a racing tab rotated a moment earlier", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: rotated } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    h.advance(5_000);
+    assert.equal((await h.post("/v1/auth/logout", { refresh_token: refreshToken })).status, 204);
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: rotated })).status, 401);
+    assert.equal(activeSessions(h), 0);
+  });
+
+  it("refuses a rotated refresh token once the grace window has passed", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: rotated } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    h.advance(10_001);
+    assert.equal((await h.post("/v1/auth/logout", { scope: "all", refresh_token: refreshToken })).status, 401);
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: rotated })).status, 200);
   });
 });
 
@@ -332,7 +460,7 @@ describe("purgeExpired", () => {
     const count = (table: string) => h.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n;
     assert.equal(count("auth_oauth_states"), 0);
     assert.equal(count("auth_exchange_codes"), 0);
-    assert.equal(count("auth_sessions"), 2);
+    assert.equal(count("auth_sessions"), 1);
     assert.equal((await h.post("/v1/auth/refresh", { refresh_token: refreshToken })).status, 200);
   });
 });

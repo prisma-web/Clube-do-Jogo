@@ -21,7 +21,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDO"] }],
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "JWT_ISSUER": "https://api.clubedojogo.prismasoft.net",
+    "JWT_ISSUER": "https://clubedojogo-api.prismasoft.net",
     "JWT_AUDIENCE": "authenticated",
     "WEB_ORIGIN": "https://clubedojogo.prismasoft.net",
     "MOBILE_SCHEMES": "clubedojogo,clubedojogo-next"

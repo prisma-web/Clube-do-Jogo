@@ -3,6 +3,7 @@ import type { GoogleProfile } from "./google";
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const REFRESH_REUSE_GRACE_MS = 10_000;
+const GOOGLE_MAIL_DOMAINS = ["gmail.com", "googlemail.com"];
 
 export type Platform = "web" | "mobile";
 
@@ -22,12 +23,20 @@ export type LogoutScope = "current" | "others" | "all";
 
 type SessionRow = { id: string; user_id: string; email_norm: string };
 
+const SESSION_BY_REFRESH_HASH = `SELECT s.id, s.user_id, i.email_norm FROM auth_sessions s JOIN auth_identities i ON i.user_id = s.user_id
+  WHERE s.refresh_token_hash = ?1`;
+
 function toSessionUser(row: SessionRow): SessionUser {
   return { sessionId: row.id, userId: row.user_id, email: row.email_norm };
 }
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function googleOwnsEmail(profile: GoogleProfile, email: string): boolean {
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  return GOOGLE_MAIL_DOMAINS.includes(domain) || profile.hostedDomain === domain;
 }
 
 export async function saveOAuthState(db: D1Database, state: string, value: OAuthState, expiresAt: number): Promise<void> {
@@ -78,16 +87,19 @@ export async function resolveIdentity(db: D1Database, profile: GoogleProfile, no
   const existing = await bySub.first<{ user_id: string; email_norm: string }>();
   if (existing) return toIdentity(existing);
 
-  const linked = await db
-    .prepare(
-      `UPDATE auth_identities
-       SET google_sub = ?1, linked_at = ?2, display_name = COALESCE(display_name, ?3), avatar_url = COALESCE(avatar_url, ?4)
-       WHERE email_norm = ?5 AND google_sub IS NULL
-       RETURNING user_id, email_norm`,
-    )
-    .bind(profile.sub, isoAt(now), profile.name, profile.picture, email)
-    .first<{ user_id: string; email_norm: string }>();
-  if (linked) return toIdentity(linked);
+  if (googleOwnsEmail(profile, email)) {
+    const linked = await db
+      .prepare(
+        `UPDATE auth_identities
+         SET google_sub = ?1, linked_at = ?2, legacy_link_allowed = 0,
+             display_name = COALESCE(display_name, ?3), avatar_url = COALESCE(avatar_url, ?4)
+         WHERE email_norm = ?5 AND google_sub IS NULL AND legacy_link_allowed = 1
+         RETURNING user_id, email_norm`,
+      )
+      .bind(profile.sub, isoAt(now), profile.name, profile.picture, email)
+      .first<{ user_id: string; email_norm: string }>();
+    if (linked) return toIdentity(linked);
+  }
 
   await db
     .prepare(
@@ -121,37 +133,42 @@ export async function createSession(
 export async function saveExchangeCode(
   db: D1Database,
   code: string,
-  value: { userId: string; sessionId: string; refreshToken: string; clientCodeChallenge: string },
+  value: { userId: string; clientCodeChallenge: string; userAgent: string | null },
   expiresAt: number,
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO auth_exchange_codes (code_hash, user_id, session_id, refresh_token, client_code_challenge, expires_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+      `INSERT INTO auth_exchange_codes (code_hash, user_id, client_code_challenge, user_agent, expires_at)
+       VALUES (?1, ?2, ?3, ?4, ?5)`,
     )
-    .bind(await sha256(code), value.userId, value.sessionId, value.refreshToken, value.clientCodeChallenge, isoAt(expiresAt))
+    .bind(await sha256(code), value.userId, value.clientCodeChallenge, value.userAgent, isoAt(expiresAt))
     .run();
 }
 
-export async function takeExchangeCode(
+export async function redeemExchangeCode(
   db: D1Database,
   code: string,
+  codeVerifier: string,
   now: number,
-): Promise<{ session: SessionUser; refreshToken: string; clientCodeChallenge: string } | null> {
+): Promise<{ session: SessionUser; refreshToken: string } | null> {
   const codeHash = await sha256(code);
-  const [found] = await db.batch<SessionRow & { refresh_token: string; client_code_challenge: string; expires_at: string }>([
+  const refreshToken = randomToken();
+  const refreshHash = await sha256(refreshToken);
+  const nowIso = isoAt(now);
+  const [, , opened] = await db.batch<SessionRow>([
     db
       .prepare(
-        `SELECT c.session_id AS id, c.user_id, i.email_norm, c.refresh_token, c.client_code_challenge, c.expires_at
+        `INSERT INTO auth_sessions (id, user_id, refresh_token_hash, expires_at, user_agent, created_at)
+         SELECT ?1, c.user_id, ?2, ?3, c.user_agent, ?4
          FROM auth_exchange_codes c JOIN auth_identities i ON i.user_id = c.user_id
-         WHERE c.code_hash = ?1`,
+         WHERE c.code_hash = ?5 AND c.client_code_challenge = ?6 AND c.expires_at > ?4`,
       )
-      .bind(codeHash),
+      .bind(crypto.randomUUID(), refreshHash, isoAt(now + SESSION_TTL_MS), nowIso, codeHash, await sha256(codeVerifier)),
     db.prepare(`DELETE FROM auth_exchange_codes WHERE code_hash = ?1`).bind(codeHash),
+    db.prepare(SESSION_BY_REFRESH_HASH).bind(refreshHash),
   ]);
-  const row = found.results[0];
-  if (!row || row.expires_at <= isoAt(now)) return null;
-  return { session: toSessionUser(row), refreshToken: row.refresh_token, clientCodeChallenge: row.client_code_challenge };
+  const row = opened.results[0];
+  return row ? { session: toSessionUser(row), refreshToken } : null;
 }
 
 export async function rotateRefreshToken(db: D1Database, refreshToken: string, now: number): Promise<RefreshOutcome> {
@@ -172,12 +189,7 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
          SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3`,
       )
       .bind(oldHash, nowIso, nextHash),
-    db
-      .prepare(
-        `SELECT s.id, s.user_id, i.email_norm FROM auth_sessions s JOIN auth_identities i ON i.user_id = s.user_id
-         WHERE s.refresh_token_hash = ?1`,
-      )
-      .bind(nextHash),
+    db.prepare(SESSION_BY_REFRESH_HASH).bind(nextHash),
   ]);
   const row = rotated.results[0];
   if (row) return { kind: "rotated", session: toSessionUser(row), refreshToken: nextToken };
@@ -198,12 +210,16 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
   return { kind: "reused" };
 }
 
-export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<void> {
+export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<boolean> {
   const session = await db
-    .prepare(`SELECT id, user_id FROM auth_sessions WHERE refresh_token_hash = ?1 AND revoked_at IS NULL`)
-    .bind(await sha256(refreshToken))
+    .prepare(
+      `SELECT id, user_id FROM auth_sessions
+       WHERE revoked_at IS NULL AND expires_at > ?2
+         AND (refresh_token_hash = ?1 OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash = ?1 AND used_at > ?3))`,
+    )
+    .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS))
     .first<{ id: string; user_id: string }>();
-  if (!session) return;
+  if (!session) return false;
   const [where, ...params] = {
     current: ["id = ?2", session.id],
     others: ["user_id = ?2 AND id <> ?3", session.user_id, session.id],
@@ -213,6 +229,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     .prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE revoked_at IS NULL AND ${where}`)
     .bind(isoAt(now), ...params)
     .run();
+  return true;
 }
 
 export async function purgeExpired(db: D1Database, now: number): Promise<void> {
