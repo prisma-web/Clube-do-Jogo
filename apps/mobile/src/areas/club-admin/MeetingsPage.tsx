@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useClubCards, useMeetings } from '@clube-do-jogo/client';
+import { useMeetings } from '@clube-do-jogo/client';
 import type { ClubMembership } from '@clube-do-jogo/data';
 import { canManageClub, meetingCreatedMessage, meetingPlanningCue, meetingSuggestionCount, splitMeetings, type ClubMeetingSummary } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
@@ -11,6 +11,7 @@ import { Card, ListSection } from '@/ui/list';
 import { toast } from '@/ui/overlayStore';
 import { AfterEntry } from '@/ui/page-entry';
 import { Screen } from '@/ui/screen';
+import { useClubCycle } from '../club/use-club-cycle';
 import { MeetingCreateSheet } from './meeting-sheets';
 import { DateTile } from '@/ui/date-tile';
 import { ChangedPill, MeetingFacts, MeetingStatusPill, Pill, RsvpPill } from './pieces';
@@ -55,8 +56,7 @@ function planningTrailing(meeting: ClubMeetingSummary) {
 export function MeetingsPage({ club }: { club: ClubMembership }) {
   const manager = canManageClub(club.role);
   const meetings = useMeetings(club.id);
-  const cards = useClubCards();
-  const gameTitle = cards.data?.find((card) => card.club_id === club.id)?.cycle?.game?.title;
+  const { activeCycle } = useClubCycle();
   const [createOpen, setCreateOpen] = useState(false);
   const base = `/c/${club.slug}`;
   const row = (meeting: ClubMeetingSummary, trailing: ReactNode) => (
@@ -130,7 +130,7 @@ export function MeetingsPage({ club }: { club: ClubMembership }) {
         onClose={() => setCreateOpen(false)}
         clubId={club.id}
         manager={manager}
-        gameTitle={gameTitle}
+        cycle={activeCycle}
         onCreated={(meeting) => {
           void meetings.refetch();
           toast({ message: meetingCreatedMessage(meeting.status) });

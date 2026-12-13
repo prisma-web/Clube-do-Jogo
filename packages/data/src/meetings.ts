@@ -31,6 +31,7 @@ export function createMeeting(supabase: DataSupabaseClient, clubId: string, valu
       meeting_starts_at: values.startsAt,
       place_name: blank(values.placeName),
       place_url: blank(values.placeUrl),
+      ...(values.game === 'next' || values.game === 'none' ? { meeting_game: values.game } : {}),
     },
     'Não foi possível criar o encontro. Tente novamente.',
   );

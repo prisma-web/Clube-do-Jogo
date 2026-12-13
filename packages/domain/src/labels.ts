@@ -5,7 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
-import type { ClubMemberRole } from './meetings';
+import type { ClubMemberRole, MeetingGame } from './meetings';
 import type { ClubTab } from './sections';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
@@ -1154,3 +1154,17 @@ export const searchKindLabels = {
 export function countGames(count: number): string {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
 }
+
+export const meetingGameLabels = {
+  section: 'De qual jogo?',
+  choices: {
+    current: 'Jogo atual',
+    next: 'Próximo jogo (ainda em votação)',
+    none: 'Sem jogo',
+  } satisfies Readonly<Record<MeetingGame, string>>,
+  nextHint: 'O encontro ganha o nome do jogo quando o próximo ciclo começar.',
+  nextMeeting: 'Encontro do próximo jogo',
+  clubMeeting: 'Encontro do clube',
+  meetingOf: (gameTitle: string) => `Encontro de ${gameTitle}`,
+  confirmed: 'Encontro confirmado',
+} as const;

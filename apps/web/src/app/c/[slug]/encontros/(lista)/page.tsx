@@ -161,7 +161,7 @@ export default function MeetingsPage() {
         supabase={createClient(clubId)}
         clubId={clubId!}
         manager={isAdmin}
-        gameTitle={activeCycle?.game?.title}
+        cycle={activeCycle}
         onCreated={(meeting) => {
           void meetings.refetch();
           toast.show({ message: meetingCreatedMessage(meeting.status) });

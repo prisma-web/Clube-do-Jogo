@@ -78,7 +78,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
           supabase={supabase}
           clubId={clubId}
           manager={isAdmin}
-          gameTitle={game?.title}
+          cycle={activeCycle}
           onCreated={(created) => {
             void meetings.refetch();
             toast.show({
