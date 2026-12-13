@@ -9,6 +9,14 @@ export function hubStub(env: Env, scope: RealtimeScope, target: string) {
   return namespace.get(namespace.idFromName(canonicalTarget(scope, target)), { locationHint: "sam" });
 }
 
+export function userHub(env: Env, userId: string) {
+  return env.USER_DO?.get(env.USER_DO.idFromName(canonicalTarget("user", userId)), { locationHint: "sam" }) ?? null;
+}
+
+export function clubHub(env: Env, clubId: string) {
+  return env.CLUB_DO?.get(env.CLUB_DO.idFromName(canonicalTarget("club", clubId)), { locationHint: "sam" }) ?? null;
+}
+
 export async function deliver(env: Env, deliveries: readonly Delivery[]): Promise<{ delivered: number; disconnected: number }> {
   const results = await Promise.all(
     deliveries.map(async ({ scope, target, event, disconnectUserId }) => {

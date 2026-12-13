@@ -23,7 +23,7 @@ type Check = (value: unknown) => boolean;
 type Field = { check: Check; required: boolean };
 type Schema = Record<string, Field>;
 type Args = Record<string, unknown>;
-type Context = { db: Postgrest; userId: string };
+type Context = { db: Postgrest; service: Postgrest | null; userId: string; startedAt: number };
 type Outcome = { result: PostgrestResult; followUp?: () => Promise<Delivery[]> };
 type Action = { fields: Schema; run: (ctx: Context, args: Args) => Promise<Outcome> };
 
@@ -31,6 +31,9 @@ const WRITE_BODY_BYTES = 16 * 1024;
 const MAX_MENTIONS = 50;
 const MAX_NOTIFICATION_IDS = 200;
 const MAX_JSON_ARG_BYTES = 8 * 1024;
+const MAX_NOTIFICATIONS = 100;
+const NOTIFICATION_LOOKBACK_MS = 5_000;
+const SLUG = /^[a-z0-9:._-]+$/i;
 const MEMBER_ACTIONS = ["admin", "member", "transfer", "removed", "banned", "unban", "leave"] as const;
 const LEAVING_STATUS: Readonly<Record<string, string>> = { leave: "left", removed: "removed", banned: "banned" };
 const SETTINGS_COLUMNS: ReadonlySet<string> = new Set([
@@ -64,6 +67,10 @@ const oneOf =
   (value) =>
     typeof value === "string" && values.includes(value);
 const year: Check = (value) => typeof value === "number" && isGotyEdition(value);
+const slug =
+  (max: number): Check =>
+  (value) =>
+    typeof value === "string" && value.length >= 1 && value.length <= max && SLUG.test(value);
 const plainObject: Check = (value) =>
   typeof value === "object" && value !== null && !Array.isArray(value) && JSON.stringify(value).length <= MAX_JSON_ARG_BYTES;
 const scalarOrObject: Check = (value) =>
@@ -108,17 +115,44 @@ function idOf(body: unknown): string | null {
   return typeof id === "string" && REALTIME_UUID.test(id) ? id : null;
 }
 
-function mentioned(row: PostgrestRow | undefined): Delivery[] {
-  if (!row || !Array.isArray(row.mentioned_user_ids)) return [];
-  const ids = [...new Set(row.mentioned_user_ids.filter((id): id is string => uuid(id)).map((id) => id.toLowerCase()))];
-  return ids
-    .filter((id) => id !== String(row.user_id).toLowerCase())
-    .slice(0, MAX_MENTIONS)
-    .flatMap((id) => routed("user_notifications", "INSERT", { user_id: id, club_id: row.club_id ?? null, kind: "mention" }));
-}
-
 async function first(db: Postgrest, table: string, filters: Record<string, string>, extra?: Record<string, string>) {
   return (await db.rows(table, filters, extra))[0];
+}
+
+async function lookup(db: Postgrest, table: string, filters: Record<string, string>, select: string): Promise<PostgrestRow[] | null> {
+  const query = new URLSearchParams({ select });
+  for (const [column, value] of Object.entries(filters)) query.append(column, value);
+  const result = await db.call("GET", table, { query });
+  return result.ok ? rowsOf(result.body) : null;
+}
+
+function refused(status: number, error: string): Outcome {
+  return { result: { ok: false, status, body: { error } } };
+}
+
+function lowerUuid(value: unknown): string | null {
+  return uuid(value) ? String(value).toLowerCase() : null;
+}
+
+async function createdNotifications(ctx: Context, filters: Record<string, string>): Promise<Delivery[]> {
+  if (!ctx.service) return [];
+  const rows = await ctx.service.rows("user_notifications", filters, { select: "id,user_id", limit: String(MAX_NOTIFICATIONS) }).catch(() => []);
+  return rows.flatMap((row) => {
+    const id = lowerUuid(row.id);
+    const userId = lowerUuid(row.user_id);
+    return id && userId ? routed("user_notifications", "INSERT", { id, user_id: userId }) : [];
+  });
+}
+
+function messageNotifications(ctx: Context, messageId: string): Promise<Delivery[]> {
+  return createdNotifications(ctx, { dedupe_key: eq(`message:${messageId}`) });
+}
+
+function actorNotifications(ctx: Context, clubId: unknown): Promise<Delivery[]> {
+  const club = lowerUuid(clubId);
+  if (!club) return Promise.resolve([]);
+  const since = new Date(ctx.startedAt - NOTIFICATION_LOOKBACK_MS).toISOString();
+  return createdNotifications(ctx, { actor_id: eq(ctx.userId), club_id: eq(club), created_at: `gte.${since}` });
 }
 
 function rpcAction(
@@ -154,8 +188,9 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
       { thread_id: required(uuid), message_body: required(text(4000, 1)), reply_to: optional(nullable(uuid)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
       ["thread_id", "message_body", "reply_to", "mentions", "message_spoiler", "message_spoiler_hint"],
       async (ctx, _args, body) => {
-        const row = await reread(idOf(body), ctx);
-        return [...routed(messages, "INSERT", row), ...mentioned(row)];
+        const id = idOf(body);
+        const row = await reread(id, ctx);
+        return [...routed(messages, "INSERT", row), ...(id ? await messageNotifications(ctx, id) : [])];
       },
       { fixed },
     ),
@@ -163,10 +198,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
       "edit_thread_message",
       { message_id: required(uuid), message_body: required(text(4000, 1)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
       ["message_id", "message_body", "mentions", "message_spoiler", "message_spoiler_hint"],
-      async (ctx, args) => {
-        const row = await reread(String(args.message_id), ctx);
-        return [...routed(messages, "UPDATE", row), ...mentioned(row)];
-      },
+      async (ctx, args) => routed(messages, "UPDATE", await reread(String(args.message_id), ctx)),
       { fixed },
     ),
     delete: rpcAction(
@@ -182,27 +214,44 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
 
 function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
   const { messages, reactions, messageKey, threadColumn } = THREADS[kind];
-  const toggle = (enabled: boolean) =>
-    rpcAction(
-      "set_thread_reaction",
-      { message_id: required(uuid), reaction: required(text(32, 1)) },
-      ["message_id", "reaction"],
-      async (ctx, args, body, message) => {
-        if (!message) return [];
-        const wanted = typeof body === "boolean" ? body : enabled;
-        const row = { [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn], user_id: ctx.userId, emoji: args.reaction };
-        return routed(reactions, wanted ? "INSERT" : "DELETE", row);
-      },
-      {
-        fixed: { thread_kind: kind, enabled },
-        before: (ctx, args) => first(ctx.db, messages, { id: eq(String(args.message_id)) }, { select: `id,club_id,${threadColumn}` }),
-      },
-    );
+  const toggle = (enabled: boolean): Action => ({
+    fields: { message_id: required(uuid), reaction: required(text(32, 1)) },
+    run: async (ctx, args) => {
+      const messageId = String(args.message_id);
+      const [message, existing] = await Promise.all([
+        first(ctx.db, messages, { id: eq(messageId) }, { select: `id,club_id,${threadColumn}` }),
+        lookup(ctx.db, reactions, { [messageKey]: eq(messageId), user_id: eq(ctx.userId), emoji: eq(String(args.reaction)) }, "id"),
+      ]);
+      const result = await ctx.db.rpc("set_thread_reaction", { thread_kind: kind, enabled, message_id: messageId, reaction: args.reaction });
+      const followUp = async () => {
+        if (!message || (existing !== null && (existing.length > 0) === enabled)) return [];
+        const row = { id: existing?.[0]?.id, [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn] };
+        return routed(reactions, enabled ? "INSERT" : "DELETE", row);
+      };
+      return { result, followUp };
+    },
+  });
   return { add: toggle(true), remove: toggle(false) };
 }
 
 async function latestCycle(ctx: Context, clubId: string): Promise<Delivery[]> {
-  return routed("club_cycles", "UPDATE", await first(ctx.db, "club_cycles", { club_id: eq(clubId) }, { order: "month.desc", limit: "1" }));
+  const row = await first(ctx.db, "club_cycles", { club_id: eq(clubId) }, { order: "month.desc", limit: "1" });
+  return row ? routed("club_cycles", "UPDATE", row) : routed("club_cycles", "DELETE", { club_id: clubId });
+}
+
+function cycleHistory(rpc: string, fields: Schema, sent: readonly string[]): Action {
+  return {
+    fields,
+    run: async (ctx, args) => {
+      const rows = await lookup(ctx.db, "club_cycle_changes", { id: eq(String(args.change_event_id)) }, "club_id");
+      if (!rows) return refused(502, "upstream_unavailable");
+      const clubId = lowerUuid(rows[0]?.club_id);
+      if (!clubId) return refused(403, "forbidden");
+      if (args.club_id !== undefined && String(args.club_id).toLowerCase() !== clubId) return refused(400, "invalid_request");
+      const result = await ctx.db.rpc(rpc, pick(args, sent));
+      return { result, followUp: async () => [...(await latestCycle(ctx, clubId)), ...(await actorNotifications(ctx, clubId))] };
+    },
+  };
 }
 
 const clubCycles: Record<string, Action> = {
@@ -210,20 +259,17 @@ const clubCycles: Record<string, Action> = {
     "set_scoped_club_game",
     { target_club: required(uuid), selected_game_id: required(text(128, 1)), mode: required(text(32, 1)) },
     ["target_club", "selected_game_id", "mode"],
-    (ctx, args) => latestCycle(ctx, String(args.target_club)),
+    async (ctx, args) => {
+      const clubId = String(args.target_club).toLowerCase();
+      return [...(await latestCycle(ctx, clubId)), ...(await actorNotifications(ctx, clubId))];
+    },
   ),
-  undo: rpcAction(
+  undo: cycleHistory(
     "scoped_cycle_undo",
-    { club_id: required(uuid), change_event_id: required(uuid), force_delete: optional(bool) },
+    { club_id: optional(uuid), change_event_id: required(uuid), force_delete: optional(bool) },
     ["change_event_id", "force_delete"],
-    (ctx, args) => latestCycle(ctx, String(args.club_id)),
   ),
-  redo: rpcAction(
-    "scoped_cycle_redo",
-    { club_id: required(uuid), change_event_id: required(uuid) },
-    ["change_event_id"],
-    (ctx, args) => latestCycle(ctx, String(args.club_id)),
-  ),
+  redo: cycleHistory("scoped_cycle_redo", { club_id: optional(uuid), change_event_id: required(uuid) }, ["change_event_id"]),
 };
 
 const clubSettings: Record<string, Action> = {
@@ -237,12 +283,33 @@ const clubSettings: Record<string, Action> = {
   },
 };
 
-function meetingAction(rpc: string, fields: Schema, options: { eventType?: RealtimeEventType; sent?: readonly string[] } = {}): Action {
+function meetingAction(
+  rpc: string,
+  fields: Schema,
+  options: { eventType?: RealtimeEventType; sent?: readonly string[]; notifies?: boolean } = {},
+): Action {
   const eventType = options.eventType ?? "UPDATE";
   return rpcAction(rpc, fields, options.sent ?? Object.keys(fields), async (ctx, args, body) => {
     const id = eventType === "INSERT" ? idOf(body) : String(args.target_meeting);
-    return id ? routed("club_meetings", eventType, await first(ctx.db, "club_meetings", { id: eq(id) })) : [];
+    const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
+    return [...routed("club_meetings", eventType, row), ...(options.notifies && row ? await actorNotifications(ctx, row.club_id) : [])];
   });
+}
+
+function meetingOptionAction(rpc: string, fields: Schema, sent: readonly string[]): Action {
+  return {
+    fields: { target_meeting: optional(uuid), target_option: required(uuid), ...fields },
+    run: async (ctx, args) => {
+      const rows = await lookup(ctx.db, "club_meeting_options", { id: eq(String(args.target_option)) }, "meeting_id,club_id");
+      if (!rows) return refused(502, "upstream_unavailable");
+      const meetingId = lowerUuid(rows[0]?.meeting_id);
+      const clubId = lowerUuid(rows[0]?.club_id);
+      if (!meetingId || !clubId) return refused(403, "forbidden");
+      if (args.target_meeting !== undefined && String(args.target_meeting).toLowerCase() !== meetingId) return refused(400, "invalid_request");
+      const result = await ctx.db.rpc(rpc, pick(args, sent));
+      return { result, followUp: async () => routed("club_meetings", "UPDATE", { id: meetingId, club_id: clubId }) };
+    },
+  };
 }
 
 const meetingText = optional(nullable(text(2000)));
@@ -260,9 +327,9 @@ const clubMeetings: Record<string, Action> = {
       place_name: meetingText,
       place_url: meetingText,
     },
-    { eventType: "INSERT" },
+    { eventType: "INSERT", notifies: true },
   ),
-  approve: meetingAction("approve_club_meeting", { target_meeting: required(uuid) }),
+  approve: meetingAction("approve_club_meeting", { target_meeting: required(uuid) }, { notifies: true }),
   "add-option": meetingAction("add_meeting_option", {
     target_meeting: required(uuid),
     option_kind: required(oneOf("time", "place")),
@@ -270,22 +337,22 @@ const clubMeetings: Record<string, Action> = {
     place_name: meetingText,
     place_url: meetingText,
   }),
-  "remove-option": meetingAction("remove_meeting_option", { target_meeting: required(uuid), target_option: required(uuid) }, { sent: ["target_option"] }),
-  "option-vote": meetingAction(
-    "set_meeting_option_vote",
-    { target_meeting: required(uuid), target_option: required(uuid), available: required(bool) },
-    { sent: ["target_option", "available"] },
+  "remove-option": meetingOptionAction("remove_meeting_option", {}, ["target_option"]),
+  "option-vote": meetingOptionAction("set_meeting_option_vote", { available: required(bool) }, ["target_option", "available"]),
+  decide: meetingAction(
+    "decide_club_meeting",
+    {
+      target_meeting: required(uuid),
+      time_option: optional(nullable(uuid)),
+      place_option: optional(nullable(uuid)),
+      meeting_starts_at: instant,
+      place_name: meetingText,
+      place_url: meetingText,
+    },
+    { notifies: true },
   ),
-  decide: meetingAction("decide_club_meeting", {
-    target_meeting: required(uuid),
-    time_option: optional(nullable(uuid)),
-    place_option: optional(nullable(uuid)),
-    meeting_starts_at: instant,
-    place_name: meetingText,
-    place_url: meetingText,
-  }),
-  update: meetingAction("update_club_meeting", { target_meeting: required(uuid), changes: required(plainObject) }),
-  cancel: meetingAction("cancel_club_meeting", { target_meeting: required(uuid), reason: meetingText }),
+  update: meetingAction("update_club_meeting", { target_meeting: required(uuid), changes: required(plainObject) }, { notifies: true }),
+  cancel: meetingAction("cancel_club_meeting", { target_meeting: required(uuid), reason: meetingText }, { notifies: true }),
   complete: meetingAction("complete_club_meeting", { target_meeting: required(uuid) }),
   rsvp: meetingAction("set_meeting_rsvp", { target_meeting: required(uuid), rsvp_status: optional(nullable(text(32))), rsvp_reason: meetingText }),
 };
@@ -311,14 +378,25 @@ const clubMemberships: Record<string, Action> = {
       return deliveries;
     },
   ),
-  join: rpcAction("accept_club_invite", { invite_hash: required(text(256, 1)) }, ["invite_hash"], async (ctx, _args, body) =>
-    uuid(body) ? routed("club_memberships", "INSERT", { club_id: String(body).toLowerCase(), user_id: ctx.userId, role: "member", status: "active" }) : [],
-  ),
+  join: {
+    fields: { invite_hash: required(text(256, 1)) },
+    run: async (ctx, args) => {
+      const active = await lookup(ctx.db, "club_memberships", { user_id: eq(ctx.userId), status: "eq.active" }, "club_id");
+      const result = await ctx.db.rpc("accept_club_invite", { invite_hash: args.invite_hash });
+      const followUp = async () => {
+        const clubId = lowerUuid(result.body);
+        if (!clubId) return [];
+        if (active?.some((row) => String(row.club_id).toLowerCase() === clubId)) return [];
+        return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await actorNotifications(ctx, clubId))];
+      };
+      return { result, followUp };
+    },
+  },
 };
 
 const notifications: Record<string, Action> = {
-  read: rpcAction("mark_notifications_read", { ids: optional(uuids(MAX_NOTIFICATION_IDS, 1)) }, ["ids"], async (ctx) =>
-    routed("user_notifications", "UPDATE", { user_id: ctx.userId, read_at: new Date().toISOString() }),
+  read: rpcAction("mark_notifications_read", { ids: optional(uuids(MAX_NOTIFICATION_IDS, 1)) }, ["ids"], async (ctx, _args, body) =>
+    typeof body === "number" && body > 0 ? routed("user_notifications", "UPDATE", { user_id: ctx.userId }) : [],
   ),
   unread: {
     fields: { ids: required(uuids(MAX_NOTIFICATION_IDS, 1)) },
@@ -361,7 +439,7 @@ const gotyEvents: Record<string, Action> = {
 const gotyCategories: Record<string, Action> = {
   winner: rpcAction(
     "set_goty_category_winner",
-    { target_category_id: required(uuid), target_winner_nominee_id: optional(nullable(text(64))) },
+    { target_category_id: required(slug(128)), target_winner_nominee_id: optional(nullable(slug(160))) },
     ["target_category_id", "target_winner_nominee_id"],
     async (ctx, args) => routed("goty_categories", "UPDATE", await first(ctx.db, "goty_categories", { id: eq(String(args.target_category_id)) })),
   ),
@@ -400,7 +478,8 @@ export function realtimeWriteRoutes({ fetch, now }: RealtimeWriteDeps) {
       const userId = c.get("user").userId.toLowerCase();
       const db = Postgrest.for(fetch, c.env, bearer(c.req.header("authorization")) ?? "");
       if (!db) return c.json({ error: "not_configured" }, 503);
-      const outcome = await action.run({ db, userId }, args).catch((error: unknown) => {
+      const service = c.env.POSTGREST_SERVICE_ROLE_KEY ? Postgrest.for(fetch, c.env, c.env.POSTGREST_SERVICE_ROLE_KEY) : null;
+      const outcome = await action.run({ db, service, userId, startedAt: now() }, args).catch((error: unknown) => {
         console.error("realtime write failed", error);
         return null;
       });

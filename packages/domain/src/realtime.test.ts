@@ -6,7 +6,9 @@ import {
   parseRealtimeFrame,
   realtimeEventTarget,
   realtimeTableScope,
+  REALTIME_EVENT_KEYS,
   REALTIME_TABLE_SCOPES,
+  sanitizeRealtimeEvent,
   type RealtimeChangeEvent,
 } from './realtime';
 
@@ -62,4 +64,22 @@ test('parses only well-formed server frames', () => {
   for (const raw of ['pong', '[]', '{}', JSON.stringify({ ...change, event: { ...change.event, table: 'profiles' } }), JSON.stringify({ ...change, event: { ...change.event, eventType: 'TRUNCATE' } }), JSON.stringify({ ...change, event: { ...change.event, new: [] } })]) {
     assert.equal(parseRealtimeFrame(raw), null, raw);
   }
+});
+
+test('strips every realtime event down to the structural keys a client needs to refetch under its own RLS', () => {
+  assert.deepEqual(Object.keys(REALTIME_EVENT_KEYS).sort(), Object.keys(REALTIME_TABLE_SCOPES).sort());
+  const content = { body: 'segredo', spoiler_hint: 'final', mentioned_user_ids: [CLUB], user_id: CLUB, emoji: '🔥', reaction: '🔥', payload: { a: 1 } };
+  for (const table of ['club_comments', 'club_messages', 'comment_reactions', 'club_message_reactions']) {
+    const raw: RealtimeChangeEvent = { table, eventType: 'INSERT', new: { id: 'm1', club_id: CLUB, cycle_id: 'c1', thread_id: 't1', comment_id: 'm0', message_id: 'm0', ...content }, old: { ...content }, commit_timestamp: 'now' };
+    const clean = sanitizeRealtimeEvent(raw);
+    assert.ok(clean, table);
+    for (const row of [clean.new, clean.old]) {
+      for (const key of Object.keys(content)) assert.equal(Object.hasOwn(row, key), false, `${table}.${key}`);
+    }
+    assert.deepEqual(Object.keys(clean.new).sort(), [...REALTIME_EVENT_KEYS[table as keyof typeof REALTIME_EVENT_KEYS]].sort());
+  }
+  assert.deepEqual(sanitizeRealtimeEvent({ table: 'club_messages', eventType: 'INSERT', new: { id: 'm1', club_id: CLUB, thread_id: 't1', body: 'x' }, old: {}, commit_timestamp: 'now' })?.new, { id: 'm1', club_id: CLUB, thread_id: 't1' });
+  assert.deepEqual(sanitizeRealtimeEvent({ table: 'club_memberships', eventType: 'UPDATE', new: { club_id: CLUB, user_id: 'u', role: 'admin', status: 'active' }, old: {}, commit_timestamp: 'now' })?.new, { club_id: CLUB, user_id: 'u' });
+  assert.deepEqual(sanitizeRealtimeEvent({ table: 'goty_categories', eventType: 'UPDATE', new: { id: 'tga2026:goty', edition_year: 2026, winner_nominee_id: 'x' }, old: {}, commit_timestamp: 'now' })?.new, { id: 'tga2026:goty', edition_year: 2026 });
+  assert.equal(sanitizeRealtimeEvent({ table: 'profiles', eventType: 'INSERT', new: {}, old: {}, commit_timestamp: 'now' }), null);
 });

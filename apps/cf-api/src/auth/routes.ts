@@ -6,7 +6,8 @@ import type { AppEnv, Env } from "../env";
 import { afterResponse } from "../middleware/body";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
-import { hubStub } from "../realtime/deliver";
+import { clubHub, userHub } from "../realtime/deliver";
+import { CLOSE_LOGGED_OUT_REASON, CLOSE_SIGNED_OUT } from "../realtime/protocol";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
@@ -32,6 +33,31 @@ const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const LOGOUT_SCOPES: readonly LogoutScope[] = ["current", "others", "all"];
 
 export type AuthDeps = { google: GoogleDeps; now: () => number };
+
+async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userId: string; sessionId: string }, now: number): Promise<void> {
+  const user = userHub(env, revoked.userId);
+  if (!user) return;
+  const code = CLOSE_SIGNED_OUT;
+  const reason = CLOSE_LOGGED_OUT_REASON;
+  const { userId, sessionId } = revoked;
+  const [clubs] = await Promise.all([
+    user.trackedClubs(now),
+    scope === "all"
+      ? user.disconnectAll(code, reason)
+      : scope === "current"
+        ? user.disconnectSession(sessionId, code, reason)
+        : user.disconnectOtherSessions(userId, sessionId, code, reason),
+  ]);
+  await Promise.all(
+    clubs.map((clubId) => {
+      const club = clubHub(env, clubId);
+      if (!club) return 0;
+      if (scope === "all") return club.disconnectUser(userId, code, reason);
+      if (scope === "current") return club.disconnectSession(sessionId, code, reason);
+      return club.disconnectOtherSessions(userId, sessionId, code, reason);
+    }),
+  );
+}
 
 type Body = Record<string, unknown>;
 
@@ -191,11 +217,10 @@ export function authRoutes({ google, now }: AuthDeps) {
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const revokedUserId = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
-    if (source.fromCookie && (!revokedUserId || scope !== "others")) clearRefreshCookie(c);
-    if (!revokedUserId) return c.json({ error: "invalid_grant" }, 401);
-    const userHub = scope === "all" ? hubStub(c.env, "user", revokedUserId) : null;
-    if (userHub) afterResponse(c, () => userHub.disconnectAll());
+    const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
+    if (!revoked) return c.json({ error: "invalid_grant" }, 401);
+    afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));
     return c.body(null, 204);
   });
 

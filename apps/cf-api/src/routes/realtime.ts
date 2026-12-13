@@ -4,7 +4,7 @@ import { capBody, readBody } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
 import { bearer, requireSecret, requireUser } from "../middleware/require-user";
 import type { Fetcher } from "../push/message";
-import { deliver, hubStub } from "../realtime/deliver";
+import { deliver, hubStub, userHub } from "../realtime/deliver";
 import { eq, Postgrest } from "../realtime/postgrest";
 import {
   canonicalTarget,
@@ -17,7 +17,7 @@ import {
   websocketUrl,
   type RealtimeScope,
 } from "../realtime/protocol";
-import { mintTicket, verifyTicket } from "../realtime/ticket";
+import { AUTH_EXP_CAP_MS, mintTicket, verifyTicket } from "../realtime/ticket";
 
 export type MembershipCheck = (token: string, userId: string, clubId: string, env: Env) => Promise<boolean | null>;
 
@@ -75,19 +75,31 @@ export function realtimeRoutes(deps: RealtimeDeps) {
     edgeLimit("READ_LIMITER", (c) => c.get("user").userId),
     capBody(TICKET_BODY_BYTES),
     async (c) => {
-      const userId = c.get("user").userId.toLowerCase();
+      const user = c.get("user");
+      const userId = user.userId.toLowerCase();
       if (!REALTIME_UUID.test(userId)) return c.json({ error: "forbidden" }, 403);
       const grant = ticketTarget(await readBody(c), userId);
       if (!grant) return c.json({ error: "invalid_request" }, 400);
       if (!hubStub(c.env, grant.scope, grant.target)) return c.json({ error: "not_configured" }, 503);
+      const now = deps.now();
+      const authExpiresAt = user.expiresAt ?? now;
+      if (authExpiresAt <= now) return c.json({ error: "unauthorized" }, 401);
       if (grant.scope === "club") {
+        const tracker = userHub(c.env, userId);
+        if (!tracker) return c.json({ error: "not_configured" }, 503);
         const active = await membership(bearer(c.req.header("authorization")) ?? "", userId, grant.target, c.env);
         if (active === null) return c.json({ error: "membership_unavailable" }, 503);
         if (!active) return c.json({ error: "forbidden" }, 403);
+        await tracker.trackClub(grant.target, Math.min(authExpiresAt, now + AUTH_EXP_CAP_MS));
       }
-      const { ticket, claims } = await mintTicket(c.env, { userId, ...grant }, deps.now());
+      const { ticket, claims } = await mintTicket(c.env, { userId, sessionId: user.sessionId, authExpiresAt, ...grant }, now);
       c.header("cache-control", "no-store");
-      return c.json({ ticket, expiresAt: new Date(claims.exp * 1000).toISOString(), url: websocketUrl(c.req.url, grant.scope, grant.target, ticket) });
+      return c.json({
+        ticket,
+        expiresAt: new Date(claims.exp * 1000).toISOString(),
+        authExpiresAt: new Date(claims.authExp).toISOString(),
+        url: websocketUrl(c.req.url, grant.scope, grant.target, ticket),
+      });
     },
   );
 

@@ -11,7 +11,7 @@ export type OAuthState =
   | { platform: "web"; codeVerifier: string; redirectUri: string; nextPath: string }
   | { platform: "mobile"; codeVerifier: string; redirectUri: string; nextPath: string; clientCodeChallenge: string };
 
-export type SessionUser = { sessionId: string; userId: string; email: string };
+export type SessionUser = { sessionId: string; userId: string; email: string; expiresAt?: number };
 
 export type RefreshOutcome =
   | { kind: "rotated"; session: SessionUser; refreshToken: string }
@@ -210,7 +210,12 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
   return { kind: "reused" };
 }
 
-export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<string | null> {
+export async function revokeSessions(
+  db: D1Database,
+  refreshToken: string,
+  scope: LogoutScope,
+  now: number,
+): Promise<{ userId: string; sessionId: string } | null> {
   const session = await db
     .prepare(
       `SELECT id, user_id FROM auth_sessions
@@ -229,7 +234,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     .prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE revoked_at IS NULL AND ${where}`)
     .bind(isoAt(now), ...params)
     .run();
-  return session.user_id;
+  return { userId: session.user_id, sessionId: session.id };
 }
 
 export async function purgeExpired(db: D1Database, now: number): Promise<void> {

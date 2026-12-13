@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { Log, LogLevel, Miniflare, type WebSocket as MiniflareSocket } from "miniflare";
 import { issueAccessToken } from "../src/auth/tokens";
+import { sha256 } from "../src/crypto";
 import type { Env } from "../src/env";
 import { currentSigningKey, WEB_ORIGIN } from "./harness";
 
@@ -18,6 +21,8 @@ export const TOKEN_ENV = {
 export type PostgrestCall = { method: string; path: string; query: URLSearchParams; body: unknown; authorization: string | null; apikey: string | null };
 export type PostgrestReply = { status?: number; body?: unknown };
 export type PostgrestHandler = (call: PostgrestCall) => PostgrestReply | undefined;
+
+const MIGRATIONS = new URL("../migrations/ops/", import.meta.url);
 
 const bundle = await build({
   entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
@@ -101,17 +106,38 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     ],
   });
   await mf.ready;
+  const ops = await mf.getD1Database("OPS_DB");
+  for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
+    for (const statement of readFileSync(new URL(file, MIGRATIONS), "utf8").split(";")) {
+      if (statement.trim()) await ops.prepare(statement).run();
+    }
+  }
 
-  const bearer = async (userId: string) => ({
-    authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId: `session-${userId}` }, Math.floor(Date.now() / 1000))}`,
+  const bearer = async (userId: string, sessionId = `session-${userId}`) => ({
+    authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId }, Math.floor(Date.now() / 1000))}`,
   });
+
+  async function session(userId: string) {
+    const now = new Date().toISOString();
+    const sessionId = randomUUID();
+    const refreshToken = `refresh-${randomUUID()}`;
+    await ops
+      .prepare("INSERT OR IGNORE INTO auth_identities (user_id, email_norm, created_at) VALUES (?1, ?2, ?3)")
+      .bind(userId, `${userId}@example.com`, now)
+      .run();
+    await ops
+      .prepare("INSERT INTO auth_sessions (id, user_id, refresh_token_hash, expires_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(sessionId, userId, await sha256(refreshToken), new Date(Date.now() + 86_400_000).toISOString(), now)
+      .run();
+    return { userId, sessionId, refreshToken, headers: await bearer(userId, sessionId) };
+  }
 
   const post = async (path: string, body: unknown, headers: Record<string, string> = {}) =>
     mf.dispatchFetch(`${API}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 
-  async function ticket(userId: string, body: Record<string, unknown>) {
-    const response = await post("/v1/realtime/ticket", body, await bearer(userId));
-    return { response, json: (await response.json()) as { ticket: string; url: string; expiresAt: string } };
+  async function ticket(userId: string, body: Record<string, unknown>, headers?: Record<string, string>) {
+    const response = await post("/v1/realtime/ticket", body, headers ?? (await bearer(userId)));
+    return { response, json: (await response.json()) as { ticket: string; url: string; expiresAt: string; authExpiresAt: string } };
   }
 
   async function upgrade(url: string, headers: Record<string, string> = {}) {
@@ -120,10 +146,8 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     return mf.dispatchFetch(target.toString(), { headers: { upgrade: "websocket", ...headers } });
   }
 
-  async function connect(userId: string, body: Record<string, unknown>, headers: Record<string, string> = {}) {
-    const minted = await ticket(userId, body);
-    if (minted.response.status !== 200) throw new Error(`ticket ${minted.response.status}`);
-    const response = await upgrade(minted.json.url, headers);
+  async function open(url: string, headers: Record<string, string> = {}) {
+    const response = await upgrade(url, headers);
     if (response.status !== 101 || !response.webSocket) throw new Error(`upgrade ${response.status}`);
     const opened = socket(response.webSocket);
     opened.send("ping");
@@ -131,14 +155,22 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     return opened;
   }
 
+  async function connect(userId: string, body: Record<string, unknown>, headers: Record<string, string> = {}, auth?: Record<string, string>) {
+    const minted = await ticket(userId, body, auth);
+    if (minted.response.status !== 200) throw new Error(`ticket ${minted.response.status}`);
+    return open(minted.json.url, headers);
+  }
+
   return {
     mf,
     calls,
     handlers,
     bearer,
+    session,
     post,
     ticket,
     upgrade,
+    open,
     connect,
     async dispose() {
       await mf.dispose();

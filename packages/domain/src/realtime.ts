@@ -133,6 +133,31 @@ export function parseRealtimeEvent(value: unknown): RealtimeChangeEvent | null {
   };
 }
 
+export const REALTIME_EVENT_KEYS = {
+  club_comments: ['id', 'club_id', 'cycle_id'],
+  comment_reactions: ['id', 'club_id', 'cycle_id', 'comment_id'],
+  club_messages: ['id', 'club_id', 'thread_id'],
+  club_message_reactions: ['id', 'club_id', 'message_id'],
+  club_cycles: ['id', 'club_id', 'month'],
+  club_settings: ['club_id'],
+  club_meetings: ['id', 'club_id'],
+  club_memberships: ['club_id', 'user_id'],
+  user_notifications: ['id', 'user_id'],
+  user_reward_grants: ['id', 'user_id', 'granted_at', 'seen_at', 'updated_at'],
+  goty_events: ['edition_year'],
+  goty_categories: ['id', 'edition_year'],
+} as const satisfies Record<RealtimeTable, readonly string[]>;
+
+function keepKeys(row: RealtimeRow, keys: readonly string[]): RealtimeRow {
+  return Object.fromEntries(keys.filter(key => Object.hasOwn(row, key) && scalar(row[key]) !== null).map(key => [key, row[key]]));
+}
+
+export function sanitizeRealtimeEvent(event: RealtimeChangeEvent): RealtimeChangeEvent | null {
+  if (!realtimeTableScope(event.table)) return null;
+  const keys = REALTIME_EVENT_KEYS[event.table as RealtimeTable];
+  return { table: event.table, eventType: event.eventType, new: keepKeys(event.new, keys), old: keepKeys(event.old, keys), commit_timestamp: event.commit_timestamp };
+}
+
 export function parseRealtimeFrame(raw: string): RealtimeServerFrame | null {
   let value: unknown;
   try {

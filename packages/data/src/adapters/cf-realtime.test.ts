@@ -42,12 +42,12 @@ class FakeSocket implements RealtimeSocket {
     this.receive(JSON.stringify({ type: 'change', event: { commit_timestamp: '2026-12-13T12:00:00Z', old: {}, new: {}, ...event } }));
   }
 
-  drop(code = 1006) {
-    this.onclose?.({ code });
+  drop(code = 1006, reason?: string) {
+    this.onclose?.({ code, reason });
   }
 }
 
-type Ticket = { status: number; scope?: string };
+type Ticket = { status: number; scope?: string; authExpiresAt?: () => string };
 
 function setup(overrides: Partial<CfRealtimeOptions> = {}, tickets: Ticket[] = []) {
   FakeSocket.all = [];
@@ -64,7 +64,11 @@ function setup(overrides: Partial<CfRealtimeOptions> = {}, tickets: Ticket[] = [
       const reply = tickets.shift() ?? { status: 200 };
       if (reply.status !== 200) return Response.json({ error: 'nope' }, { status: reply.status });
       const target = body.scope === 'club' ? body.clubId : body.scope === 'goty' ? body.editionYear : USER;
-      return Response.json({ ticket: `t${requests.length}`, url: `wss://api.test/v1/realtime/ws/${String(body.scope)}/${String(target)}?ticket=t${requests.length}` });
+      return Response.json({
+        ticket: `t${requests.length}`,
+        url: `wss://api.test/v1/realtime/ws/${String(body.scope)}/${String(target)}?ticket=t${requests.length}`,
+        ...(reply.authExpiresAt ? { authExpiresAt: reply.authExpiresAt() } : {}),
+      });
     },
     ...overrides,
   });
@@ -344,5 +348,104 @@ describe('createCfRealtimePort', () => {
     assert.equal(requests.length, 0);
     assert.equal(FakeSocket.all.length, 0);
     port.close();
+  });
+
+  it('forgets a socket that drops during the release window, so a returning listener dials a fresh one', async () => {
+    const { port, requests } = setup();
+    const stop = port.watch(cycles, recorder().listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    stop();
+    mock.timers.tick(100);
+    first.drop(1006);
+    mock.timers.tick(100);
+    const back = recorder();
+    port.watch(cycles, back.listener);
+    await flush();
+    assert.equal(requests.length, 2);
+    assert.equal(FakeSocket.all.length, 2);
+    const second = FakeSocket.all[1];
+    second.open();
+    assert.deepEqual(back.statuses, ['SUBSCRIBED']);
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'c1', club_id: CLUB } });
+    assert.deepEqual(back.changes.map(change => (change.new as { id: string }).id), ['c1']);
+    assert.equal(second.closedWith, null);
+    port.close();
+  });
+
+  it('renews the ticket before the session expires and swaps sockets without a status change', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = () => new Date(Date.now() + 15 * 60_000).toISOString();
+    const { port, requests } = setup({ pongTimeoutMs: 60 * 60_000 }, [{ status: 200, authExpiresAt: expiry }, { status: 200, authExpiresAt: expiry }]);
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    const first = FakeSocket.all[0];
+    first.open();
+    mock.timers.tick(14 * 60_000 + 29_000);
+    await flush();
+    assert.equal(requests.length, 1);
+    mock.timers.tick(1_000);
+    await flush();
+    assert.equal(requests.length, 2);
+    const second = FakeSocket.all[1];
+    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'before', club_id: CLUB } });
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'ignored', club_id: CLUB } });
+    second.open();
+    assert.deepEqual(first.closedWith, { code: 1000, reason: 'renewed' });
+    first.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'stale', club_id: CLUB } });
+    second.change({ table: 'club_cycles', eventType: 'UPDATE', new: { id: 'after', club_id: CLUB } });
+    assert.deepEqual(watcher.changes.map(change => (change.new as { id: string }).id), ['before', 'after']);
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED']);
+    assert.equal(second.sent[0], 'ping');
+    port.close();
+  });
+
+  it('stops when the renewal ticket is refused after sign-out', async () => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-12-13T12:00:00Z') });
+    const expiry = () => new Date(Date.now() + 60_000).toISOString();
+    const { port, requests } = setup({ pongTimeoutMs: 60 * 60_000 }, [{ status: 200, authExpiresAt: expiry }, { status: 401 }]);
+    const watcher = recorder();
+    port.watch(cycles, watcher.listener);
+    await flush();
+    FakeSocket.all[0].open();
+    mock.timers.tick(30_000);
+    await flush();
+    assert.equal(requests.length, 2);
+    assert.deepEqual(watcher.statuses, ['SUBSCRIBED', 'CLOSED']);
+    assert.deepEqual(FakeSocket.all[0].closedWith, { code: 1000, reason: 'released' });
+    mock.timers.tick(10 * 60_000);
+    await flush();
+    assert.equal(requests.length, 2);
+    port.close();
+  });
+
+  it('reconnects after a session_expired close but stays down after logged_out', async () => {
+    const expired = setup();
+    const watcher = recorder();
+    expired.port.watch(cycles, watcher.listener);
+    await flush();
+    FakeSocket.all[0].open();
+    FakeSocket.all[0].drop(4001, 'session_expired');
+    mock.timers.tick(1_000);
+    await flush();
+    assert.equal(expired.requests.length, 2);
+    assert.equal(FakeSocket.all.length, 2);
+    expired.port.close();
+
+    const out = setup();
+    const gone = recorder();
+    out.port.watch(cycles, gone.listener);
+    await flush();
+    FakeSocket.all[0].open();
+    FakeSocket.all[0].drop(4001, 'logged_out');
+    mock.timers.tick(60_000);
+    await flush();
+    assert.deepEqual(gone.statuses, ['SUBSCRIBED', 'CLOSED']);
+    assert.equal(out.requests.length, 1);
+    out.port.close();
   });
 });

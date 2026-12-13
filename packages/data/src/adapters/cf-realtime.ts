@@ -14,7 +14,10 @@ import { CHANNEL_RELEASE_MS, CHANNEL_REOPEN_MS, type ChangeBinding, type ChangeL
 
 export const CF_REALTIME_PING_MS = 25_000;
 export const CF_REALTIME_PONG_TIMEOUT_MS = 10_000;
+export const CF_REALTIME_RENEW_BEFORE_MS = 30_000;
+export const CF_REALTIME_MIN_RENEW_MS = 1_000;
 export const CF_REALTIME_REFUSED_CODES: ReadonlySet<number> = new Set([4001, 4003]);
+export const CF_REALTIME_SESSION_EXPIRED = 'session_expired';
 
 export interface RealtimeSocket {
   send(data: string): void;
@@ -38,6 +41,7 @@ export interface CfRealtimeOptions {
   pongTimeoutMs?: number;
   releaseMs?: number;
   reopenMs?: readonly number[];
+  renewBeforeMs?: number;
 }
 
 export interface CfRealtimePort extends RealtimePort {
@@ -47,20 +51,34 @@ export interface CfRealtimePort extends RealtimePort {
 type Route = { scope: RealtimeScope; target: string; key: string };
 type Entry = { bindings: readonly ChangeBinding[]; listener: ChangeListener };
 type Timer = ReturnType<typeof setTimeout>;
+type Ticket = { url: string; authExpiresAt: number | null };
+type TicketOutcome = Ticket | 'refused' | 'failed' | 'stale';
 
 type Connection = {
   route: Route;
   entries: Set<Entry>;
   status?: string;
   socket?: RealtimeSocket;
+  pending?: RealtimeSocket;
   generation: number;
+  dialing?: number;
   attempts: number;
   halted: boolean;
   release?: Timer;
   reopen?: Timer;
+  renew?: Timer;
   ping?: ReturnType<typeof setInterval>;
   pong?: Timer;
 };
+
+function silence(socket: RealtimeSocket, code: number, reason: string): void {
+  socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
+  try {
+    socket.close(code, reason);
+  } catch {
+    return;
+  }
+}
 
 export function realtimeRoute(bindings: readonly ChangeBinding[], context: { userId?: string | null; clubId?: string | null }): Route | null {
   if (!bindings.length) return null;
@@ -108,6 +126,7 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
   const pongMs = options.pongTimeoutMs ?? CF_REALTIME_PONG_TIMEOUT_MS;
   const releaseMs = options.releaseMs ?? CHANNEL_RELEASE_MS;
   const reopenMs = options.reopenMs?.length ? options.reopenMs : CHANNEL_REOPEN_MS;
+  const renewBeforeMs = options.renewBeforeMs ?? CF_REALTIME_RENEW_BEFORE_MS;
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
   const connections = new Map<string, Connection>();
   let disposed = false;
@@ -119,25 +138,26 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     for (const { listener } of [...connection.entries]) listener.onStatus?.(status);
   };
 
-  const stopTimers = (connection: Connection) => {
+  const stopLive = (connection: Connection) => {
     clearInterval(connection.ping);
     clearTimeout(connection.pong);
+    clearTimeout(connection.renew);
+    connection.ping = connection.pong = connection.renew = undefined;
+  };
+
+  const stopTimers = (connection: Connection) => {
+    stopLive(connection);
     clearTimeout(connection.reopen);
-    connection.ping = connection.pong = connection.reopen = undefined;
+    connection.reopen = undefined;
   };
 
   const detach = (connection: Connection) => {
-    const socket = connection.socket;
-    connection.socket = undefined;
+    const { socket, pending } = connection;
+    connection.socket = connection.pending = undefined;
     connection.generation += 1;
     stopTimers(connection);
-    if (!socket) return;
-    socket.onopen = socket.onmessage = socket.onclose = socket.onerror = null;
-    try {
-      socket.close(1000, 'released');
-    } catch {
-      return;
-    }
+    if (pending) silence(pending, 1000, 'released');
+    if (socket) silence(socket, 1000, 'released');
   };
 
   const teardown = (connection: Connection) => {
@@ -154,6 +174,10 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
   };
 
   const retry = (connection: Connection, status: string) => {
+    if (live(connection) && connection.entries.size === 0) {
+      teardown(connection);
+      return;
+    }
     detach(connection);
     if (!live(connection)) return;
     report(connection, status);
@@ -196,54 +220,41 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     }, pongMs);
   };
 
-  async function connect(connection: Connection): Promise<void> {
-    detach(connection);
-    connection.halted = false;
-    const generation = connection.generation;
-    const current = () => live(connection) && connection.generation === generation;
-    let url: string;
-    try {
-      const token = await options.getAccessToken();
-      if (!current()) return;
-      if (!token || !Socket) {
-        halt(connection);
-        return;
-      }
-      const response = await request(`${baseUrl}/v1/realtime/ticket`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify(ticketBody(connection.route)),
-      });
-      if (!current()) return;
-      if (response.status === 401 || response.status === 403) {
-        halt(connection);
-        return;
-      }
-      if (!response.ok) {
-        retry(connection, 'CHANNEL_ERROR');
-        return;
-      }
-      url = String(((await response.json()) as { url?: unknown }).url ?? '');
-      if (!current()) return;
-      if (!/^wss?:\/\//.test(url)) {
-        retry(connection, 'CHANNEL_ERROR');
-        return;
-      }
-    } catch {
-      if (current()) retry(connection, 'CHANNEL_ERROR');
-      return;
-    }
-    const socket = new Socket!(url);
-    connection.socket = socket;
+  const requestTicket = async (route: Route, current: () => boolean): Promise<TicketOutcome> => {
+    const token = await options.getAccessToken();
+    if (!current()) return 'stale';
+    if (!token || !Socket) return 'refused';
+    const response = await request(`${baseUrl}/v1/realtime/ticket`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(ticketBody(route)),
+    });
+    if (response.status === 401 || response.status === 403) return 'refused';
+    if (!response.ok) return 'failed';
+    const body = (await response.json()) as { url?: unknown; authExpiresAt?: unknown };
+    const url = String(body.url ?? '');
+    if (!/^wss?:\/\//.test(url)) return 'failed';
+    const authExpiresAt = typeof body.authExpiresAt === 'string' ? Date.parse(body.authExpiresAt) : Number.NaN;
+    return { url, authExpiresAt: Number.isFinite(authExpiresAt) ? authExpiresAt : null };
+  };
+
+  const fetchTicket = (route: Route, current: () => boolean): Promise<TicketOutcome> =>
+    requestTicket(route, current).catch(() => 'failed' as const);
+
+  const goLive = (connection: Connection, socket: RealtimeSocket, authExpiresAt: number | null) => {
+    ping(connection, socket);
+    if (connection.socket !== socket) return;
+    connection.ping = setInterval(() => ping(connection, socket), pingMs);
+    if (authExpiresAt === null) return;
+    const delay = Math.max(CF_REALTIME_MIN_RENEW_MS, authExpiresAt - Date.now() - renewBeforeMs);
+    connection.renew = setTimeout(() => {
+      connection.renew = undefined;
+      void renew(connection, socket, authExpiresAt);
+    }, delay);
+  };
+
+  const wire = (connection: Connection, socket: RealtimeSocket) => {
     let failed = false;
-    socket.onopen = () => {
-      if (connection.socket !== socket) return;
-      connection.attempts = 0;
-      report(connection, 'SUBSCRIBED');
-      if (connection.socket !== socket) return;
-      ping(connection, socket);
-      connection.ping = setInterval(() => ping(connection, socket), pingMs);
-    };
     socket.onmessage = event => {
       if (connection.socket === socket) deliver(connection, event.data);
     };
@@ -252,8 +263,79 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     };
     socket.onclose = event => {
       if (connection.socket !== socket) return;
-      if (CF_REALTIME_REFUSED_CODES.has(event.code)) halt(connection);
+      if (connection.entries.size === 0) teardown(connection);
+      else if (event.code === 4001 && event.reason === CF_REALTIME_SESSION_EXPIRED) retry(connection, 'CLOSED');
+      else if (CF_REALTIME_REFUSED_CODES.has(event.code)) halt(connection);
       else retry(connection, failed ? 'CHANNEL_ERROR' : 'CLOSED');
+    };
+  };
+
+  async function connect(connection: Connection): Promise<void> {
+    detach(connection);
+    connection.halted = false;
+    const generation = connection.generation;
+    connection.dialing = generation;
+    const current = () => live(connection) && connection.generation === generation;
+    const ticket = await fetchTicket(connection.route, current);
+    if (ticket === 'stale' || !current()) return;
+    connection.dialing = undefined;
+    if (ticket === 'refused') {
+      halt(connection);
+      return;
+    }
+    if (ticket === 'failed') {
+      retry(connection, 'CHANNEL_ERROR');
+      return;
+    }
+    const socket = new Socket!(ticket.url);
+    connection.socket = socket;
+    wire(connection, socket);
+    socket.onopen = () => {
+      if (connection.socket !== socket) return;
+      connection.attempts = 0;
+      report(connection, 'SUBSCRIBED');
+      if (connection.socket === socket) goLive(connection, socket, ticket.authExpiresAt);
+    };
+  }
+
+  async function renew(connection: Connection, previous: RealtimeSocket, previousExpiry: number): Promise<void> {
+    const generation = connection.generation;
+    const current = () => live(connection) && connection.generation === generation && connection.socket === previous;
+    if (!current() || connection.entries.size === 0) return;
+    const ticket = await fetchTicket(connection.route, current);
+    if (ticket === 'stale' || !current()) return;
+    if (ticket === 'refused') {
+      halt(connection);
+      return;
+    }
+    if (ticket === 'failed') {
+      if (Date.now() < previousExpiry) {
+        connection.renew = setTimeout(() => {
+          connection.renew = undefined;
+          void renew(connection, previous, previousExpiry);
+        }, reopenMs[0]);
+      }
+      return;
+    }
+    const next = new Socket!(ticket.url);
+    connection.pending = next;
+    next.onopen = () => {
+      if (connection.pending !== next) return;
+      connection.pending = undefined;
+      if (!current()) {
+        silence(next, 1000, 'released');
+        return;
+      }
+      stopLive(connection);
+      silence(previous, 1000, 'renewed');
+      connection.socket = next;
+      wire(connection, next);
+      goLive(connection, next, ticket.authExpiresAt);
+    };
+    next.onclose = next.onerror = () => {
+      if (connection.pending !== next) return;
+      connection.pending = undefined;
+      silence(next, 1000, 'released');
     };
   }
 
@@ -263,6 +345,9 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     void connect(connection);
     return connection;
   };
+
+  const idle = (connection: Connection) =>
+    !connection.halted && !connection.socket && !connection.reopen && connection.dialing !== connection.generation;
 
   return {
     watch(bindings, listener) {
@@ -277,7 +362,7 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       connection.release = undefined;
       const entry: Entry = { bindings, listener };
       connection.entries.add(entry);
-      if (known?.halted) void connect(connection);
+      if (known && (known.halted || idle(known))) void connect(connection);
       else if (connection.status) listener.onStatus?.(connection.status);
       return () => {
         if (!connection.entries.delete(entry) || connection.entries.size > 0) return;
