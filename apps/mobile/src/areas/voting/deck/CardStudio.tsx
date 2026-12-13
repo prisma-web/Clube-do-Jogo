@@ -15,12 +15,14 @@ import { CardBase, CardOver } from './CardFace';
 import { CARD_RATIO, CARD_ROOM } from './geometry';
 
 const KEEP = 8;
+const ATTEMPTS = 3;
 const SETTLE_FRAMES = 3;
 const IDLE_WAIT_MS = 1500;
 const SCROLL_REST_MS = 400;
 
 const sprites = box<ReadonlyMap<string, CardSprite | null>>(new Map());
 const backs = box<ReadonlyMap<number, SkImage | null>>(new Map());
+const attempts = box<ReadonlyMap<string, number>>(new Map());
 const taken = new Set<string>();
 const backSlot = (width: number) => Math.round(width * 10);
 
@@ -129,7 +131,13 @@ function CardPlate({ item, width, rest }: { item: RankingItem; width: number; re
     const base = await grab(baseRef, rest).catch(() => null);
     await idle();
     const over = base ? await grab(overRef, rest).catch(() => null) : null;
-    keepSprite(key, base && over ? makeSprite(base, over, cardInk(item.game.id, width), art.layout === 'full' && !!art.cover) : null);
+    if (base && over) {
+      keepSprite(key, makeSprite(base, over, cardInk(item.game.id, width), art.layout === 'full' && !!art.cover));
+      return;
+    }
+    const tried = (attempts.get().get(key) ?? 0) + 1;
+    if (tried >= ATTEMPTS) keepSprite(key, null);
+    else attempts.set(new Map(attempts.get()).set(key, tried));
   }, [art, item.game.id, key, rest, width]);
   useCapture(drawn >= 2, run);
   return (
@@ -181,6 +189,7 @@ function Warmer({ known, made, width }: { known: ReadonlyMap<string, CardSprite 
 export function CardStudio({ items, width, paused = false }: { items: readonly RankingItem[]; width: number; paused?: boolean }) {
   const known = sprites.useValue();
   const made = backs.useValue();
+  const tries = attempts.useValue();
   const needBack = width > 0 && !made.has(backSlot(width));
   useCoverVersion();
   const covers = items.map(cardCover).join('\n');
@@ -188,7 +197,9 @@ export function CardStudio({ items, width, paused = false }: { items: readonly R
     for (const url of covers.split('\n')) void measureCover(url || null);
   }, [covers]);
   const next = width > 0 && !needBack ? nextToCapture(items, (item) => spriteKey(item.game.id, width), coverKnown, (key) => known.has(key) || taken.has(key)) : null;
-  const turn = paused ? null : needBack ? `back@${backSlot(width)}` : next ? spriteKey(next.game.id, width) : null;
+  const nextKey = next ? spriteKey(next.game.id, width) : null;
+  const plateKey = nextKey ? `${nextKey}#${tries.get(nextKey) ?? 0}` : null;
+  const turn = paused ? null : needBack ? `back@${backSlot(width)}` : plateKey;
   const ready = useIdleTurn(turn);
   const rest = useScrollRest();
   return (
@@ -196,7 +207,7 @@ export function CardStudio({ items, width, paused = false }: { items: readonly R
       <Warmer known={known} made={made} width={width} />
       {ready ? (
         <View pointerEvents="none" style={styles.hidden}>
-          {needBack ? <BackPlate width={width} rest={rest} /> : next ? <CardPlate key={spriteKey(next.game.id, width)} item={next} width={width} rest={rest} /> : null}
+          {needBack ? <BackPlate width={width} rest={rest} /> : next ? <CardPlate key={plateKey} item={next} width={width} rest={rest} /> : null}
         </View>
       ) : null}
     </>

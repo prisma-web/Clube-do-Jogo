@@ -13,6 +13,7 @@ import { ThemeBackdrop } from './ThemeBackdrop';
 const ENTRY_FALLBACK_MS = 900;
 const BODY_FALLBACK_MS = 150;
 const TABS_ROUTE = '(tabs)';
+const OVERLAY_ROUTES: ReadonlySet<string> = new Set(['c/[slug]/votacao-rapida']);
 
 interface Transition {
   data?: { closing?: boolean };
@@ -101,7 +102,7 @@ function Page({ name, navigation, children }: { name: string; navigation: Transi
         <PageBody value={body}>
           <PageStages value={stages}>
             <View className="flex-1">
-              <ThemeBackdrop live={focused} />
+              {OVERLAY_ROUTES.has(name) ? null : <ThemeBackdrop live={focused} />}
               <ErrorBoundary>{children}</ErrorBoundary>
             </View>
           </PageStages>

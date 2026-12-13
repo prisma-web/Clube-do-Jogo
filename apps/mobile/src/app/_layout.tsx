@@ -42,6 +42,7 @@ export default function RootLayout() {
                   <NavBridge />
                   <Stack screenLayout={stackPage} screenOptions={{ headerShown: false, animation: 'ios_from_right', contentStyle: { backgroundColor: background } }}>
                     <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+                    <Stack.Screen name="c/[slug]/votacao-rapida" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
                   </Stack>
                   <ErrorBoundary fallback={null}>
                     <SectionScope>

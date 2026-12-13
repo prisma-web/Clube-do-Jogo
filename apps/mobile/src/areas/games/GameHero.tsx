@@ -7,6 +7,7 @@ import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
+import { TrailerPlayer } from './TrailerPlayer';
 
 export function heroHeight(width: number, height: number, top: number) {
   return Math.min((width * 9) / 16, height * 0.44) + top;
@@ -26,6 +27,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   const bg = useColor('bg').slice(0, 7);
   const [failed, setFailed] = useState<readonly string[]>([]);
   const [unavailable, setUnavailable] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const id = youtubeVideoId(trailer);
   const thumbnail = id ? youtubeThumbnailUrl(id) : null;
   const shot = thumbnail && !failed.includes(thumbnail) ? thumbnail : null;
@@ -37,9 +39,29 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   const hue = [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
 
   const play = () => {
-    if (!id) return;
-    void Linking.openURL(youtubeWatchUrl(id)).catch(() => setUnavailable(true));
+    if (id) setPlaying(true);
   };
+
+  if (id && playing && !unavailable)
+    return (
+      <View style={{ height: h, paddingTop: top }} className="bg-black">
+        <TrailerPlayer
+          videoId={id}
+          onUnavailable={() => {
+            setPlaying(false);
+            setUnavailable(true);
+          }}
+        />
+        <View className="absolute inset-x-0 items-center" style={{ top: top + 8 }}>
+          <Press label={trailerLabels.close} onPress={() => setPlaying(false)} className="h-9 flex-row items-center gap-1.5 rounded-full bg-black/55 pl-3 pr-3.5">
+            <Icon name="x" size={16} color="#ffffff" />
+            <Text className="text-subhead font-medium" style={{ color: '#ffffff' }}>
+              {trailerLabels.close}
+            </Text>
+          </Press>
+        </View>
+      </View>
+    );
 
   return (
     <View style={{ height: h }} className="overflow-hidden">

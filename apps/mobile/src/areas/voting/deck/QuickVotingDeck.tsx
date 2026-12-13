@@ -72,15 +72,15 @@ import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../../club/use-club-cycle';
-import { localQuickVotingStore, preloadDeckChrome, sessionQuickVotingStore } from '../quick-voting';
+import { cardArt, localQuickVotingStore, preloadDeckChrome, sessionQuickVotingStore, useCoverVersion } from '../quick-voting';
 import { alpha, mix, useTones, VOTE_CHOICE_OPTIONS, type Tone } from '../tone';
 import { VoteReasonSheet } from '../VoteReasonSheet';
 import { spriteKey } from './capture';
-import { cardAccessibilityLabel } from './CardFace';
+import { CardBase, CardOver, cardAccessibilityLabel } from './CardFace';
 import { CardStudio, useBackImage, useSprites } from './CardStudio';
 import { DeckCanvas, type CardMotion, type PileCard, type SceneCard } from './DeckCanvas';
 import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } from './entrance';
-import { CARD_RATIO, deckCardWidth } from './geometry';
+import { CARD_RATIO, cardRadius, deckCardWidth } from './geometry';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const SETTLE = { duration: 360, dampingRatio: 0.8 } as const;
@@ -127,8 +127,29 @@ function createMotion(depth: number): CardMotion {
   };
 }
 
-function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, reduced, viewport, leanX, leanY, onRelease, onTap, onGone }: {
+const QUICK_DECK_VEIL = 0.84;
+
+function FallbackFace({ item, width, dim, shade }: { item: RankingItem; width: number; dim: SharedValue<number>; shade: string }) {
+  useCoverVersion();
+  const art = cardArt(item);
+  const drawn = useCallback(() => undefined, []);
+  const shaded = useAnimatedStyle(() => ({ opacity: dim.get() }));
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <CardBase item={item} cover={art.cover} layout={art.layout} width={width} onDrawn={drawn} />
+      <View style={StyleSheet.absoluteFill}>
+        <CardOver item={item} cover={art.cover} layout={art.layout} ratio={art.ratio} width={width} onDrawn={drawn} />
+      </View>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: shade, borderRadius: cardRadius(width) }, shaded]} />
+    </View>
+  );
+}
+
+function DeckCard({ item, motion, depth, role, flight, held, shake, interactive, reduced, viewport, leanX, leanY, onRelease, onTap, onGone, face, width, shade }: {
   item: RankingItem;
+  face: boolean;
+  width: number;
+  shade: string;
   motion: CardMotion;
   depth: number;
   role: Role;
@@ -270,6 +291,7 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
           importantForAccessibility={isTop ? 'yes' : 'no-hide-descendants'}
           accessibilityElementsHidden={!isTop}
         >
+          {face ? <FallbackFace item={item} width={width} dim={dim} shade={shade} /> : null}
           {lively ? (
             <>
               <Stamp label={voteChoiceLabels.would_play} tone="positive" choice="would_play" x={x} y={y} enabled place={styles.stampYes} />
@@ -562,7 +584,7 @@ export function QuickVotingDeck() {
 
   return (
     <View
-      style={[styles.screen, { backgroundColor: alpha(bg, 0.96), paddingTop: insets.top, paddingBottom: insets.bottom }]}
+      style={[styles.screen, { backgroundColor: alpha(bg, QUICK_DECK_VEIL), paddingTop: insets.top, paddingBottom: insets.bottom }]}
       onLayout={(event) => {
         const next = event.nativeEvent.layout;
         setFrame((current) => (current && current.width === next.width && current.height === next.height ? current : { width: next.width, height: next.height }));
@@ -638,6 +660,9 @@ export function QuickVotingDeck() {
                     role={layer.role}
                     flight={layer.flight}
                     held={deck.held === layer.item.game.id}
+                    face={!dealing && !spriteOf(layer.item)}
+                    width={width}
+                    shade={bg}
                     shake={layer.role === 'top' ? shake : 0}
                     interactive={idle && !dealing}
                     reduced={reduced}
