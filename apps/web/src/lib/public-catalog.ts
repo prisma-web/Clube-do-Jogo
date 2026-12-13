@@ -18,3 +18,29 @@ const publicCatalogApi = new RegExp(
 export function isPublicCatalogApi(method: string, pathname: string) {
   return (method === "GET" || method === "HEAD") && publicCatalogApi.test(pathname);
 }
+
+const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
+const VISITOR_COPY = "anonymous";
+const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
+const PRIVATE = "private, no-store";
+
+export function carriesCredentials(headers: Headers) {
+  return headers.has("authorization") || (headers.get("cookie") ?? "").split(";").some((pair) => pair.trimStart().startsWith("sb-"));
+}
+
+export function catalogRewrite(method: string, url: URL, visitor: boolean) {
+  const shared = visitor && isPublicCatalogApi(method, url.pathname) && SHARED_CATALOG_API.has(url.pathname);
+  if (!shared && !url.searchParams.has(VISITOR_COPY)) return null;
+  const target = new URL(url);
+  target.searchParams.delete(VISITOR_COPY);
+  if (shared) target.searchParams.set(VISITOR_COPY, "1");
+  return target;
+}
+
+export function sharedCatalogVisitor(request: Request) {
+  return new URL(request.url).searchParams.has(VISITOR_COPY) && !carriesCredentials(request.headers);
+}
+
+export function catalogCacheControl(shareable: boolean) {
+  return shareable ? SHARED : PRIVATE;
+}

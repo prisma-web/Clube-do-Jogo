@@ -1,6 +1,7 @@
 import { isSearchableQuery, normalizeSearchQuery } from "@clube-do-jogo/data";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
 export async function GET(request: Request) {
   const q = normalizeSearchQuery(new URL(request.url).searchParams.get("q"));
   if (!isSearchableQuery(q))
@@ -8,11 +9,12 @@ export async function GET(request: Request) {
       { error: "Busque entre 2 e 120 caracteres." },
       { status: 400 },
     );
-  const db = await createClient();
+  const visitor = sharedCatalogVisitor(request);
+  const signedIn = visitor ? false : getRequestClaims(await createClient()).then(Boolean);
   try {
-    const { items } = await readCatalogPage(q, {}, getRequestClaims(db).then(Boolean));
+    const { items } = await readCatalogPage(q, {}, signedIn);
     return Response.json(items, {
-      headers: { "Cache-Control": "private, no-store" },
+      headers: { "Cache-Control": catalogCacheControl(visitor) },
     });
   } catch {
     return Response.json(

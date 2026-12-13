@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient, getRequestClaims } from "@/lib/supabase/server";
+import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
 import {
   gamePlatformIds,
@@ -79,8 +80,9 @@ export async function GET(request: Request) {
     Math.min(40, Number(searchParams.get("limit")) || 24),
   );
   try {
-    const supabase = await createClient();
-    const requestClaims = getRequestClaims(supabase);
+    const visitor = sharedCatalogVisitor(request);
+    const supabase = visitor ? createVisitorClient() : await createClient();
+    const requestClaims = visitor ? Promise.resolve(null) : getRequestClaims(supabase);
 
     if (catalogSources.has(source)) {
       const page = await readCatalogPage(
@@ -97,10 +99,13 @@ export async function GET(request: Request) {
         },
         requestClaims.then(Boolean),
       );
-      return NextResponse.json({
-        items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
-        hasMore: page.hasMore,
-      });
+      return NextResponse.json(
+        {
+          items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
+          hasMore: page.hasMore,
+        },
+        { headers: { "Cache-Control": catalogCacheControl(visitor) } },
+      );
     }
 
     const claims = await requestClaims;

@@ -3,6 +3,12 @@ import type { Database, DataSupabaseClient } from '@clube-do-jogo/data';
 import { cookies, headers } from 'next/headers';
 import { bearerToken, createBearerClient } from './bearer';
 
+export function createVisitorClient(): DataSupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';
+  return createBearerClient(url, anonKey, null);
+}
+
 export async function createClient(): Promise<DataSupabaseClient> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key';

@@ -579,6 +579,17 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Catálogo sem conta: numa janela anônima, `/jogos` mostra jogos, uma ficha abre com "Entrar para
       registrar" (o link volta para a ficha depois de entrar) e `/clubes` mostra a tela de entrada. As capas
       (`image_url`, servidas por `CATALOG_MEDIA_PUBLIC_URL` ou pela IGDB) carregam sem sessão.
+- [ ] Cache do catálogo sem conta. A Vercel tira `s-maxage` do `cache-control` que entrega ao navegador, então
+      a prova é o `x-vercel-cache`:
+      - `curl -sI '<domínio>/api/search?q=hades'` duas vezes seguidas, sem cookie: a primeira mostra
+        `x-vercel-cache: MISS`, `STALE` ou `HIT` (se o cache já estiver aquecido) e a segunda `x-vercel-cache: HIT`.
+      - A mesma chamada com o cookie de sessão de um membro (`-H 'cookie: <sb-…-auth-token>'`), com e sem
+        `&anonymous=1` no fim do endereço, mostra `cache-control: private, no-store` e um `x-vercel-cache`
+        diferente de `HIT` (`MISS` ou `BYPASS`), nas duas vezes.
+      - Repita as três chamadas com `-H 'authorization: Bearer <token de um membro>'`: o resultado é o mesmo do
+        cookie.
+      Se o membro receber `HIT` ou `cache-control` com `public`, reverta o deploy: ele estaria lendo ou gravando
+      a cópia de visitante.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 
@@ -601,3 +612,34 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
       `.github/workflows/android-release.yml` gera o APK e anexa `product-update.json` ao release, e o
       site passa a mostrar as Novidades por `/api/product-update` (cache de uma hora na CDN). Sem release,
       o site não mostra o diálogo nem a linha "Novidades" em Conta. Veja `docs/mobile-release.md`.
+
+## 8. Cloudflare Worker `apps/cf-api`: push, lembretes e crons
+
+O Worker roda a fila de push, os lembretes de encontro e os agendamentos no D1 `ops`, sem tocar no Postgres. Os
+passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
+
+- [ ] Compare o histórico do D1 com `npx wrangler d1 migrations list OPS_DB --remote` (em `apps/cf-api`). A
+      `0002_push_and_reminders.sql` só cria tabelas e índices novos. Aplique com
+      `npx wrangler d1 migrations apply OPS_DB --remote`.
+- [ ] Cadastre os segredos com `npx wrangler secret put <NOME>`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e
+      `VAPID_SUBJECT` com os mesmos valores da Vercel (as assinaturas dos navegadores estão presas a essa chave
+      pública), `EXPO_PROJECT_ID`, `EXPO_ACCESS_TOKEN` (só com a segurança reforçada do Expo ligada), e dois
+      segredos aleatórios diferentes, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`.
+- [ ] Publique com `npm run deploy --workspace @clube-do-jogo/cf-api`. O cron `*/5 * * * *` começa na hora; com a
+      fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
+      `{"cron":"*/5 * * * *","result":{"claimed":0,...}}`.
+- [ ] Deixe `TRENDING_CRON_URL` sem valor enquanto o workflow **Em alta** estiver ligado, para o recálculo não rodar
+      duas vezes por dia.
+
+**Desligar os workflows do GitHub (só depois do soak):** os workflows **Push worker** e **Em alta** continuam
+ligados até o site e o app enfileirarem em `/v1/push/*`, as assinaturas e instalações estarem copiadas para o D1 e
+o Worker entregar sem erro por uma semana.
+
+- [ ] `gh workflow disable push-worker.yml`. Confira no log do Worker que os ticks seguem entregando.
+- [ ] `npx wrangler secret put TRENDING_CRON_SECRET` (o `CRON_SECRET` da Vercel). Sem a URL o cron segue pulando.
+- [ ] Fora da janela entre 06:00 e 07:00 UTC, em sequência: `gh workflow disable trending.yml` e
+      `npx wrangler secret put TRENDING_CRON_URL` (`https://clubedojogo.prismasoft.net/api/explore/trending`). O
+      workflow roda às 07:00 UTC e o Worker às 06:00 UTC, então desligar um e ligar o outro no mesmo passo mantém
+      um recálculo por dia. Confira `"result":"refreshed"` no log do Worker depois do próximo 06:00 UTC. Se falhar,
+      `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
+- [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.

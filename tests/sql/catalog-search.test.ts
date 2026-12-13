@@ -14,9 +14,24 @@ const titles: Array<[string, string[], number, string?]> = [
   ['Hades II', ['Hades 2'], 65], ['Elden Ring', [], 97], ['Eldest Souls', [], 20], ['Ring Fit Adventure', [], 35],
   ['The Last of Us', ['TLOU'], 93], ['The Witcher 3: Wild Hunt', [], 94], ['Witchery', [], 5], ['Minecraft', [], 98],
   ['Mine Craftsman', [], 1], ['Sonic the Hedgehog', [], 50], ['Señor Sonic', [], 2], ['Résident Évil 4', ['RE4'], 77],
+  ['Kingdom Hearts', ['KH', 'Kingudamu', 'Hearts I', 'KH1', 'Kingdom', 'Hāts', 'KH Final', 'Hearts Final', 'Kingdom Hearts Última'], 55],
+  ['Ōkami', ['Okami HD', 'Ōkami Zekkei-ban'], 45], ['Ori and the Blind Forest', [], 66],
 ];
 const queries = ['', 'zelda', 'zelda ocrina', 'pokemon', 'pokémon', 'gta', 'gta 5', 'ff', 'ff7', 'half-life', 'half life', 'hades', 'hades 2',
-  'eldn ring', 'elden', 'tlou', 'witcher', 'wticher', 'mine', 'sonic', 'resident evil', 're4', 'Q59756366', 'wikidata:Q17', 'a', '!!!', '%_'];
+  'eldn ring', 'elden', 'tlou', 'witcher', 'wticher', 'mine', 'sonic', 'resident evil', 're4', 'Q59756366', 'wikidata:Q17', 'a', '!!!', '%_',
+  'ultima', 'última', 'zekkei', 'okami', 'ōkami', 'hats', 'senor', 'señor', 'kh', 'khf', 'ffx', 'grand auto', 'theft', 'auto v', 'ocarina tme',
+  'heart', 'hearst', 'kingdomhearts', '  zelda  ', 'Zelda: Breath', 'wild', 'vermelho', 'pokemon vermelho', 'q17', 'ZELDA', 'orri'];
+const typos = (word: string) => [
+  ...(word.length < 3 ? [] : [`${word.slice(0, 2)}${word.slice(1)}`]),
+  ...(word.length < 4 ? [] : [word.slice(0, 4), word.slice(1), word.slice(0, -1), `${word[1]}${word[0]}${word.slice(2)}`, `${word.slice(0, 2)}x${word.slice(3)}`]),
+];
+const derived = [...new Set(titles.flatMap(([title, aliases]) => [title, ...aliases]).flatMap(name => normalizeSearch(name).split(' ')).flatMap(typos))];
+const oddAliases: Array<[string, string, string]> = [
+  ['Quest of Zero', '[0:1]={Zerobased Saga,Firstslot Saga}', 'zerobased'],
+  ['Grid Game', '{{Matrixalias One,Gridalias Two},{Tensoralias Three,Cubealias Four}}', 'tensoralias'],
+  ['Lone Grid', '{{Singlecell Alias}}', 'singlecell'],
+  ['Shifted Ten', '[5:12]={Fivealias,Sixalias,Sevenalias,Eightalias,Ninealias,Tenalias,Elevenalias,Twelvealias}', 'twelvealias'],
+];
 const optionSets: CatalogSearchOptions[] = [{}, { sort: 'rated' }, { limit: 3, offset: 2 }];
 
 function previousSearch(query: string, options: CatalogSearchOptions) {
@@ -44,6 +59,10 @@ before(async () => {
       [id(n), { id: id(n), title, average_rating: n % 5 ? n : null }, n !== 7]);
     if (qid) await db.query("INSERT INTO external_game_ids(game_id, provider, external_id) VALUES ($1, 'wikidata', $2)", [id(n), qid]);
   }
+  for (const [n, [title, aliases]] of oddAliases.entries()) {
+    await db.query('INSERT INTO catalog_index(id, title, aliases, priority) VALUES ($1, $2, $3::text[], 50)', [id(100 + n), title, aliases]);
+    await db.query('INSERT INTO published_games(id, payload, listed) VALUES ($1, $2, true)', [id(100 + n), { id: id(100 + n), title }]);
+  }
 });
 after(async () => {
   await db.query('ROLLBACK').catch(() => undefined);
@@ -60,6 +79,75 @@ test('the search returns the same games in the same order as the row-by-row quer
     matched += expected.length;
   }
   assert.ok(matched > 200, 'the cases exercise real matches');
+});
+
+test('typos, prefixes and fragments of every name find the same games as the row-by-row query', async () => {
+  for (const query of derived)
+    assert.deepEqual(await ids(catalogSearchSql(query, {})), await ids(previousSearch(query, {})), JSON.stringify(query));
+  assert.ok(derived.length > 150);
+});
+
+test('aliases stored off the usual one-based list are still found', async () => {
+  for (const [title, , probe] of oddAliases) assert.ok((await ids(catalogSearchSql(probe, {}))).includes(title), `${probe} finds ${title}`);
+  const words = oddAliases.flatMap(([, aliases]) => aliases.match(/[A-Z][a-z]+/g) ?? []).map(word => word.toLowerCase());
+  for (const query of [...words, 'zerobased saga', 'matrixalias one', 'twelvealias', 'twelvealas'])
+    for (const options of optionSets) {
+      const expected = await ids(previousSearch(query, options));
+      assert.deepEqual(await ids(catalogSearchSql(query, options)), expected, `${JSON.stringify(query)} ${JSON.stringify(options)}`);
+    }
+});
+
+test('searches and sorted pages read the catalog through indexes', async () => {
+  type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
+  const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+  const cases: Array<[string, CatalogSearchOptions, string]> = [
+    ['zelda', {}, 'catalog_index_title_words'], ['hades 2', {}, 'catalog_index_alias_words'], ['eldn ring', { sort: 'rated' }, 'catalog_index_title_words'],
+    ['gta', {}, 'catalog_index_title_initials'], ['', {}, 'catalog_index_priority'], ['', { sort: 'rated' }, 'published_games_rating'],
+    ['', { sort: 'recent' }, 'published_games_release'], ['', { sort: 'anticipated' }, 'published_games_release_end'], ['', { year: 2020 }, 'published_games_year'],
+  ];
+  await db.query('SET LOCAL enable_seqscan = off');
+  try {
+    for (const [query, options, index] of cases) {
+      const { text, values } = catalogSearchSql(query, options);
+      const { rows } = await db.query(`EXPLAIN (FORMAT JSON) ${text}`, values);
+      const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
+      const label = `${JSON.stringify(query)} ${JSON.stringify(options)}`;
+      assert.deepEqual(plan.filter(node => node['Node Type'] === 'Seq Scan').map(node => node['Relation Name']), [], label);
+      assert.ok(plan.some(node => node['Index Name'] === index), `${label} uses ${index}`);
+    }
+  } finally {
+    await db.query('SET LOCAL enable_seqscan = on');
+  }
+});
+
+test('the default planner keeps index scans on a full-size catalog without forcing enable_seqscan off', async () => {
+  type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
+  const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+  await db.query('SAVEPOINT planner_scale');
+  try {
+    await db.query(`INSERT INTO catalog_index(id, title, aliases, priority)
+      SELECT ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0'))::uuid,
+        'Catalog Filler Title ' || g,
+        CASE WHEN g % 7 = 0 THEN ARRAY['Filler Alias ' || g] ELSE ARRAY[]::text[] END,
+        g % 100
+      FROM generate_series(1, 8000) g`);
+    await db.query(`INSERT INTO published_games(id, payload, listed)
+      SELECT ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0'))::uuid,
+        jsonb_build_object('id', ('00000000-0000-4000-9632-' || lpad(g::text, 12, '0')), 'title', 'Catalog Filler Title ' || g),
+        true
+      FROM generate_series(1, 8000) g`);
+    await db.query('ANALYZE catalog_index');
+    await db.query('ANALYZE published_games');
+    for (const query of ['zelda', 'gta', 'hades 2', 'zeroname']) {
+      const { text, values } = catalogSearchSql(query, {});
+      const { rows } = await db.query(`EXPLAIN (FORMAT JSON) ${text}`, values);
+      const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
+      assert.deepEqual(plan.filter(node => node['Node Type'] === 'Seq Scan').map(node => node['Relation Name']), [], query);
+      assert.ok(plan.some(node => node['Index Name'] === 'catalog_index_alias_overflow'), `${query} uses catalog_index_alias_overflow`);
+    }
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT planner_scale');
+  }
 });
 
 test('the tiers still rank as before for typical searches', async () => {

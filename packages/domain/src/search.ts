@@ -81,6 +81,10 @@ export function normalizedSql(column: string) {
   return `btrim(regexp_replace(translate(lower(${column}), '${ACCENTED}', '${PLAIN}'), '[^a-z0-9]+', ' ', 'g'))`;
 }
 
+export function acronymSql(normalized: string) {
+  return `regexp_replace(${normalized}, '([a-z0-9])[a-z0-9]*\\s*', '\\1', 'g')`;
+}
+
 export function catalogRankSql(title: string, aliases: string, q: string, tokens: string) {
   return normalizedRankSql(normalizedSql(title), aliases, normalizedSql("al"), q, tokens);
 }
@@ -94,7 +98,7 @@ export function normalizedRankSql(t: string, aliases: string, a: string, q: stri
     WHEN ${words(t)} OR EXISTS (SELECT 1 FROM unnest(${aliases}) al WHERE ${words(a)}) THEN 2
     WHEN ${t} LIKE '%' || ${q} || '%' OR EXISTS (SELECT 1 FROM unnest(${aliases}) al WHERE ${a} LIKE '%' || ${q} || '%') THEN 3
     WHEN length(${q}) >= 2 AND position(' ' IN ${q}) = 0 AND left(${t}, 1) = left(${q}, 1)
-      AND regexp_replace(${t}, '([a-z0-9])[a-z0-9]*\\s*', '\\1', 'g') LIKE ${q} || '%' THEN 3
+      AND ${acronymSql(t)} LIKE ${q} || '%' THEN 3
     WHEN length(${q}) >= 4 AND NOT EXISTS (SELECT 1 FROM unnest(${tokens}::text[]) w
         WHERE (' ' || ${t}) NOT LIKE '% ' || w || '%' AND (length(w) < 4 OR strict_word_similarity(w, ${t}) < 0.38))
       THEN 5 - strict_word_similarity(${q}, ${t})
