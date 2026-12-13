@@ -5,7 +5,7 @@ import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/m
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
 import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
 import { placeParticles } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
-import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
+import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
 import { DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
 
@@ -101,6 +101,13 @@ test('foil rests at its base opacity and slides with the tilt like the old anima
   near(tilted.dx, 0.3 * 300 * 2);
   near(tilted.dy, -0.22 * 400 * 2 * 0.5);
   near(tilted.opacity, 0.95 * HOT_DAMPING);
+});
+
+test('a phone held still shows the foil at its rest level; turning it raises the foil to the moving level', () => {
+  const { foil } = DECK_STYLE;
+  assert.equal(motionStrength(foil.strength, foil.moving, motionAmount(0, 0, foil.response)), foil.strength);
+  assert.equal(motionStrength(foil.strength, foil.moving, motionAmount(0.6, -0.4, foil.response)), foil.moving);
+  near(motionAmount(0.2, 0, foil.response), 0.2 * foil.response);
 });
 
 const card = (id: string) => ({ game: { id } });

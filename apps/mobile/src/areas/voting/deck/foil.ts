@@ -163,6 +163,16 @@ export function tiltMagnitude(nx: number, ny: number): number {
   return Math.min(1, Math.hypot(nx, ny) * 1.25);
 }
 
+export function motionAmount(x: number, y: number, response: number): number {
+  'worklet';
+  return Math.min(1, Math.hypot(x, y) * response);
+}
+
+export function motionStrength(rest: number, moving: number, amount: number): number {
+  'worklet';
+  return rest + (moving - rest) * amount;
+}
+
 export function foilMotion(
   plan: { mx: number; my: number; o0: number; o1: number; damping: number },
   width: number,

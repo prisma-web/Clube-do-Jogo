@@ -2,8 +2,8 @@ import { QUICK_DECK_ENTRANCE } from '@clube-do-jogo/domain';
 
 export const DECK_STYLE = {
   frame: { width: 0.044, radius: 0.068, holo: 0.5 },
-  foil: { strength: 2.2, restX: 0.3, restY: -0.22 },
-  tilt: { degrees: 6, foil: 0.9, range: 18, recenter: 0.015, smoothing: 0.3, deadband: 0.012 },
+  foil: { strength: 1.1, moving: 3, edgeMoving: 1.2, glareMoving: 1.8, sheen: 0.85, sweep: 1.3, response: 2.5 },
+  tilt: { degrees: 6, foil: 1.5, range: 14, recenter: 0.008, smoothing: 0.3, deadband: 0.012 },
   stack: [
     { x: 0, y: 0, rotate: 0, scale: 1 },
     { x: 0, y: 9, rotate: 0, scale: 0.965 },

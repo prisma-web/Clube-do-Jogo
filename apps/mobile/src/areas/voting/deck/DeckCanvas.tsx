@@ -93,7 +93,7 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
         canvas.save();
         processTransform(canvas, pileSteps(t, depth, front ? 'front' : 'back', pose, width, height));
         const dim = depth > 0 ? fadeEasing(phase(t, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
-        if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: shine, ny: shine * -0.6, foil: depth === 0, dim, shade: black });
+        if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: shine, ny: shine * -0.6, turnX: shine * 0.5, turnY: 0, foil: depth === 0, dim, shade: black });
         else if (s.back) drawBackCard(canvas, s.back, 1, showing ? dim : 0, black, backInk);
         canvas.restore();
       }
@@ -116,8 +116,8 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       processTransform(canvas, stackSteps({ px: m.px.get(), py: m.py.get(), pr: m.pr.get(), ps: m.ps.get(), x, y, gx, gy }, lively, reduced, width, height));
       const sprite = s.sprites[slot];
       if (sprite) {
-        const lean = cardTilt(x, y, lively, reduced);
-        drawCard(canvas, sprite, { alpha, nx: clampUnit(lean.nx + gx * DECK_STYLE.tilt.foil), ny: clampUnit(lean.ny + gy * DECK_STYLE.tilt.foil), foil: isTop, dim: m.dim.get(), shade: shadeColor });
+        const lean = cardTilt(x, y, lively && !reduced, false);
+        drawCard(canvas, sprite, { alpha, nx: clampUnit(lean.nx + gx * DECK_STYLE.tilt.foil), ny: clampUnit(lean.ny + gy * DECK_STYLE.tilt.foil), turnX: gx, turnY: gy, foil: isTop, dim: m.dim.get(), shade: shadeColor });
       } else if (s.back) {
         drawBackCard(canvas, s.back, alpha, m.dim.get(), shadeColor, backInk);
       }
@@ -139,7 +139,7 @@ export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; 
     const { warm, back } = scene.get();
     const canvas = tools.recorder.beginRecording(tools.bounds);
     canvas.scale(1 / Math.max(1, width), 1 / Math.max(1, width));
-    for (const sprite of warm) drawCard(canvas, sprite, { alpha: 1, nx: 0.4, ny: 0.3, foil: true, dim: 0.5, shade: tools.shade });
+    for (const sprite of warm) drawCard(canvas, sprite, { alpha: 1, nx: 0.4, ny: 0.3, turnX: 0.4, turnY: 0.3, foil: true, dim: 0.5, shade: tools.shade });
     if (back) drawBackCard(canvas, back, 1, 0, tools.shade, null);
     return tools.recorder.finishRecordingAsPicture();
   }, [tools, scene, width]);

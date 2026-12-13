@@ -1,6 +1,5 @@
-import { BlendMode, FilterMode, MipmapMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRRect, type SkShader } from '@shopify/react-native-skia';
-import { cardFoilPlan, foilMotion, type FoilBlend, type FoilPlan, type FoilShape } from './foil';
-import { clampUnit } from './entrance';
+import { BlendMode, ClipOp, FilterMode, MipmapMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRRect, type SkShader } from '@shopify/react-native-skia';
+import { cardFoilPlan, foilMotion, motionAmount, motionStrength, type FoilBlend, type FoilPlan, type FoilShape } from './foil';
 import { CARD_ROOM, cardEdge, cardRadius } from './geometry';
 import { DECK_STYLE } from './style';
 
@@ -53,6 +52,8 @@ export interface CardInk {
   face: SkRRect;
   window: SkRRect | null;
   lines: InkLine[];
+  sheen: SkPaint;
+  field: SkRect;
   full: SkRect;
   room: SkRect;
 }
@@ -108,6 +109,19 @@ export function inkLayer(plan: FoilPlan): InkLayer {
   return { paint, mx: plan.mx, my: plan.my, o0: plan.o0, o1: plan.o1, damping: plan.damping };
 }
 
+const SHEEN_COLORS = ['rgba(90,230,255,0)', 'rgba(90,230,255,0.55)', 'rgba(255,255,255,0.85)', 'rgba(255,90,220,0.55)', 'rgba(255,205,90,0.5)', 'rgba(130,255,150,0.35)', 'rgba(90,230,255,0)'];
+const SHEEN_STOPS = [0, 0.18, 0.3, 0.42, 0.56, 0.7, 1];
+
+function sheenPaint(width: number, height: number): SkPaint {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setShader(
+    Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: width * 1.1, y: height * 0.45 }, SHEEN_COLORS.map((color) => Skia.Color(color)), SHEEN_STOPS, TileMode.Repeat),
+  );
+  paint.setBlendMode(BlendMode.Screen);
+  return paint;
+}
+
 function inkLine(rrect: SkRRect, color: string, alpha: number): InkLine {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
@@ -146,6 +160,8 @@ export function cardInk(gameId: string, width: number): CardInk {
     face,
     window,
     lines,
+    sheen: sheenPaint(width, height),
+    field: Skia.XYWHRect(-width * 4, -height * 2, width * 9, height * 5),
     full: Skia.XYWHRect(0, 0, width, height),
     room: Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2),
   };
@@ -177,7 +193,7 @@ function shifted(shape: SkRRect, dx: number, dy: number): SkRRect {
 
 function drawLayer(canvas: SkCanvas, layer: InkLayer, ink: CardInk, look: CardLook, outer: SkRRect, inner: SkRRect | null, strength: number) {
   'worklet';
-  const motion = foilMotion(layer, ink.width, ink.height, clampUnit(look.nx + DECK_STYLE.foil.restX), clampUnit(look.ny + DECK_STYLE.foil.restY));
+  const motion = foilMotion(layer, ink.width, ink.height, look.nx, look.ny);
   const opacity = motion.opacity * look.alpha * strength;
   if (opacity <= 0.002) return;
   layer.paint.setAlphaf(Math.min(1, opacity));
@@ -200,6 +216,19 @@ export interface CardLook {
   foil: boolean;
   dim: number;
   shade: SkColor;
+  turnX: number;
+  turnY: number;
+}
+
+function drawSheen(canvas: SkCanvas, ink: CardInk, look: CardLook, amount: number) {
+  'worklet';
+  const travel = (look.turnX + look.turnY * 0.7) * ink.width * DECK_STYLE.foil.sweep;
+  ink.sheen.setAlphaf(Math.min(1, DECK_STYLE.foil.sheen * amount * look.alpha));
+  canvas.save();
+  canvas.clipRRect(ink.face, ClipOp.Intersect, true);
+  canvas.translate(travel, travel * 0.4);
+  canvas.drawRect(ink.field, ink.sheen);
+  canvas.restore();
 }
 
 export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
@@ -208,11 +237,14 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
   if (look.alpha <= 0) return;
   sprite.image.setAlphaf(Math.min(1, look.alpha));
   drawImage(canvas, sprite.base, sprite.baseSource, ink.room, sprite.image);
-  drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face, DECK_STYLE.frame.holo);
+  const { foil } = DECK_STYLE;
+  const amount = motionAmount(look.turnX, look.turnY, foil.response);
+  const strength = motionStrength(foil.strength, foil.moving, amount);
+  drawLayer(canvas, ink.edge, ink, look, ink.outer, ink.face, motionStrength(DECK_STYLE.frame.holo, foil.edgeMoving, amount));
   if (look.foil) {
-    for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null, DECK_STYLE.foil.strength);
+    for (const layer of ink.art) drawLayer(canvas, layer, ink, look, ink.face, null, strength);
     const band = sprite.bleedBand ? ink.window : null;
-    for (const layer of ink.frame) drawLayer(canvas, layer, ink, look, ink.face, band, DECK_STYLE.foil.strength);
+    for (const layer of ink.frame) drawLayer(canvas, layer, ink, look, ink.face, band, strength);
     if (band) {
       for (const line of ink.lines) {
         line.paint.setAlphaf(line.alpha * look.alpha);
@@ -220,8 +252,9 @@ export function drawCard(canvas: SkCanvas, sprite: CardSprite, look: CardLook) {
       }
     }
   }
+  if (look.foil && amount > 0.01) drawSheen(canvas, ink, look, amount);
   drawImage(canvas, sprite.over, sprite.overSource, ink.full, sprite.image);
-  if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null, 1);
+  if (look.foil) for (const layer of ink.glare) drawLayer(canvas, layer, ink, look, ink.face, null, motionStrength(1, foil.glareMoving, amount));
   if (look.dim > 0) {
     sprite.dim.setColor(look.shade);
     sprite.dim.setAlphaf(Math.min(1, look.dim * look.alpha));
