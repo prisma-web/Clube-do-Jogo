@@ -1,0 +1,11 @@
+{
+  "eyebrow": "PERFIL",
+  "title": "Capa do perfil com cores originais e contraste ajustável",
+  "body": "Em Editar capa, a prévia fica sempre à vista e as ferramentas ficam em abas: Jogos, Cor, Contraste e Ajuste. Toque num jogo da capa para mudar só ele, ou aplique na capa inteira.",
+  "highlights": [
+    "Use as cores originais de cada jogo ou escolha uma cor.",
+    "O contraste vai do suave ao forte, sem degraus.",
+    "Quem visita seu perfil vê a capa e os favoritos do mesmo jeito que você."
+  ],
+  "image": { "file": "capa-cores-contraste.webp", "alt": "Editor de capa com a prévia no topo, as abas Jogos, Cor, Contraste e Ajuste e só o primeiro jogo nas cores originais.", "width": 860, "height": 500, "position": "top" }
+}
