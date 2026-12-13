@@ -139,6 +139,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const generationRef = useRef(0);
   const stateRef = useRef(state);
   const recheckRef = useRef<() => void>(() => undefined);
+  const cancelRestoreRef = useRef<() => void>(() => undefined);
   const supabase = getMobileSupabaseClient();
   stateRef.current = state;
   const queryHold = useRef<{ held: boolean; network: boolean; apply: (online: boolean) => void }>({ held: false, network: true, apply: () => undefined });
@@ -243,6 +244,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     let hydrateRequest = 0;
     let started = false;
     let restored: { userId: string; generation: number; seeded: ClubSessionLoad } | null = null;
+    cancelRestoreRef.current = () => {
+      restored = null;
+      holdQueries(false);
+    };
     const config = getSupabaseConfig();
     const storageKey = config ? authStorageKey(config.url) : null;
     const storedAuthUser = async () => (storageKey ? readStoredAuthUser(await nativeStorage.getItem(storageKey).catch(() => null)) : null);
@@ -417,6 +422,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       generationRef.current += 1;
       listener.data.subscription.unsubscribe();
       recheckRef.current = () => undefined;
+      cancelRestoreRef.current = () => undefined;
       holdQueries(false);
       stopRefresh();
     };
@@ -482,6 +488,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
 
   const resetSessionBoundary = useCallback(() => {
     generationRef.current += 1;
+    cancelRestoreRef.current();
     dropQueries();
     forgetStoredQueries();
     resetDemoSession(dataClientFor(demoClubSelection().clubId));
@@ -547,6 +554,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const cycleState = await dataClient.readCycles(true);
     const profile = await dataClient.readProfile('demo-user', true);
     generationRef.current += 1;
+    cancelRestoreRef.current();
     dropQueries();
     const nextEpoch = sessionEpochRef.current + 1;
     sessionEpochRef.current = nextEpoch;
