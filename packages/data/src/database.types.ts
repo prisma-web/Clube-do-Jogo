@@ -2696,16 +2696,19 @@ export type Database = {
           count: number
           day: string
           event: string
+          shard: number
         }
         Insert: {
           count?: number
           day: string
           event: string
+          shard?: number
         }
         Update: {
           count?: number
           day?: string
           event?: string
+          shard?: number
         }
         Relationships: []
       }
