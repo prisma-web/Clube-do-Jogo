@@ -27,11 +27,20 @@ type ClubGameOps = Pick<
   "isAdmin" | "setClubGame" | "previewClubGameUndo" | "undoClubGameChange" | "redoClubGameChange"
 > & { activeCycle: { game_id: string | null; game?: { title?: string | null } | null } | null };
 
-function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGameOps & { cycleLoaded: boolean }) | null {
+function useTargetClubOps(
+  club: Club | null | undefined,
+  open: boolean,
+): (ClubGameOps & { cycleLoaded: boolean; cycleError: boolean; retryCycle: () => void }) | null {
   const { runOptimistic, showError, refreshClubState, isDemo } = useApp();
   const database = useMemo(() => (club ? createDataPort(club.id).database : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
   const [cycleLoaded, setCycleLoaded] = useState(false);
+  const [cycleError, setCycleError] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
+  const retryCycle = useCallback(() => {
+    setCycleError(false);
+    setLoadNonce((current) => current + 1);
+  }, []);
   const fetchCycle = useCallback(async () => {
     if (!database) return null;
     return readActiveCycleSummary(database);
@@ -40,6 +49,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
     const cycle = await fetchCycle();
     setActiveCycle(cycle);
     setCycleLoaded(true);
+    setCycleError(false);
     return cycle;
   }, [fetchCycle]);
   useEffect(() => {
@@ -50,13 +60,18 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
         if (!alive) return;
         setActiveCycle(cycle);
         setCycleLoaded(true);
+        setCycleError(false);
       },
-      () => undefined,
+      (error) => {
+        if (!alive) return;
+        setCycleError(true);
+        showError(error);
+      },
     );
     return () => {
       alive = false;
     };
-  }, [fetchCycle, open]);
+  }, [fetchCycle, loadNonce, open, showError]);
 
   return useMemo(() => {
     if (!club || !database || isDemo) return null;
@@ -76,6 +91,8 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
       isAdmin: club.role === "owner" || club.role === "admin",
       activeCycle,
       cycleLoaded,
+      cycleError,
+      retryCycle,
       async setClubGame(game, mode) {
         let current: Awaited<ReturnType<typeof loadCycle>>;
         try {
@@ -121,7 +138,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
         return { succeeded, undoEventId: data?.undoEventId };
       },
     };
-  }, [activeCycle, cycleLoaded, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, database]);
+  }, [activeCycle, cycleError, cycleLoaded, club, isDemo, loadCycle, refreshClubState, retryCycle, runOptimistic, showError, database]);
 }
 
 export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {
@@ -264,22 +281,36 @@ export function ClubGameAdminDialog({
           {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
 
           {phase === "choose" && (
-            <div className={cn("card divide-y divide-separator overflow-hidden", !cycleKnown && "invisible")}>
-              <ChoiceButton
-                icon={RefreshCw}
-                disabled={isCurrentGame || !cycleKnown}
-                title={clubGameAdminLabels.currentChoiceTitle(Boolean(activeCycle))}
-                description={clubGameAdminLabels.currentChoiceDescription(game.title, isCurrentGame, currentGameTitle, Boolean(activeCycle))}
-                onClick={() => dialog.setParam("modalTab", "confirm-current")}
-              />
-              <ChoiceButton
-                icon={CalendarPlus2}
-                disabled={!cycleKnown}
-                title={clubGameAdminLabels.nextChoiceTitle(game.title, Boolean(activeCycle))}
-                description={clubGameAdminLabels.nextChoiceDescription(Boolean(activeCycle))}
-                onClick={() => dialog.setParam("modalTab", "confirm-next")}
-              />
-            </div>
+            target?.cycleError && !cycleKnown ? (
+              <Notice
+                tone="error"
+                title="Não foi possível carregar o ciclo atual."
+                action={
+                  <Button variant="gray" size="sm" onClick={target.retryCycle}>
+                    Tentar novamente
+                  </Button>
+                }
+              >
+                Tente novamente antes de alterar o jogo do clube.
+              </Notice>
+            ) : (
+              <div className={cn("card divide-y divide-separator overflow-hidden", !cycleKnown && "invisible")}>
+                <ChoiceButton
+                  icon={RefreshCw}
+                  disabled={isCurrentGame || !cycleKnown}
+                  title={clubGameAdminLabels.currentChoiceTitle(Boolean(activeCycle))}
+                  description={clubGameAdminLabels.currentChoiceDescription(game.title, isCurrentGame, currentGameTitle, Boolean(activeCycle))}
+                  onClick={() => dialog.setParam("modalTab", "confirm-current")}
+                />
+                <ChoiceButton
+                  icon={CalendarPlus2}
+                  disabled={!cycleKnown}
+                  title={clubGameAdminLabels.nextChoiceTitle(game.title, Boolean(activeCycle))}
+                  description={clubGameAdminLabels.nextChoiceDescription(Boolean(activeCycle))}
+                  onClick={() => dialog.setParam("modalTab", "confirm-next")}
+                />
+              </div>
+            )
           )}
 
           {(phase === "confirm-current" || phase === "confirm-next") && (

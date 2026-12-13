@@ -54,11 +54,6 @@ function isCapitalizedClass(node) {
   return false;
 }
 
-function isStorageObject(node) {
-  const target = unwrap(node);
-  return target?.type === "MemberExpression" && staticKey(target.property, target.computed) === "storage";
-}
-
 function isDataSourceName(name) {
   if (!name) return false;
   return name
@@ -68,18 +63,14 @@ function isDataSourceName(name) {
     .some((part) => DATA_SOURCE_WORDS.has(part));
 }
 
-function isDataSource(node, dataVars) {
-  const target = unwrap(node);
-  if (!target) return false;
-  if (target.type === "Identifier") return isDataSourceName(target.name) || dataVars.has(target.name);
-  if (target.type === "MemberExpression") {
-    const key = staticKey(target.property, target.computed);
-    if (key === "storage") return false;
-    if (key && isDataSourceName(key)) return true;
-    return isDataSource(target.object, dataVars);
+function findVariable(scope, name) {
+  let current = scope;
+  while (current) {
+    const found = current.set.get(name);
+    if (found) return found;
+    current = current.upper;
   }
-  if (target.type === "CallExpression") return isDataSource(target.callee, dataVars);
-  return false;
+  return null;
 }
 
 function messageFor(method, where, remedy) {
@@ -105,8 +96,52 @@ const noDirectAccess = {
   },
   create(context) {
     const { where, remedy } = context.options[0];
-    const dataVars = new Set();
+    const dataVars = new WeakSet();
+    const storageVars = new WeakSet();
     const reportedMembers = new WeakSet();
+
+    function variableOf(node, name) {
+      return findVariable(context.sourceCode.getScope(node), name);
+    }
+
+    function markData(node, name) {
+      const variable = variableOf(node, name);
+      if (variable) dataVars.add(variable);
+    }
+
+    function markStorage(node, name) {
+      const variable = variableOf(node, name);
+      if (variable) storageVars.add(variable);
+    }
+
+    function isStorageObject(node) {
+      const target = unwrap(node);
+      if (!target) return false;
+      if (target.type === "MemberExpression") return staticKey(target.property, target.computed) === "storage";
+      if (target.type === "Identifier") {
+        const variable = variableOf(target, target.name);
+        return Boolean(variable && storageVars.has(variable));
+      }
+      return false;
+    }
+
+    function isDataSource(node) {
+      const target = unwrap(node);
+      if (!target) return false;
+      if (target.type === "Identifier") {
+        const variable = variableOf(target, target.name);
+        if (variable && storageVars.has(variable)) return false;
+        return isDataSourceName(target.name) || Boolean(variable && dataVars.has(variable));
+      }
+      if (target.type === "MemberExpression") {
+        const key = staticKey(target.property, target.computed);
+        if (key === "storage") return false;
+        if (key && isDataSourceName(key)) return true;
+        return isDataSource(target.object);
+      }
+      if (target.type === "CallExpression") return isDataSource(target.callee);
+      return false;
+    }
 
     function report(node, method) {
       context.report({ node, message: messageFor(method, where, remedy) });
@@ -134,14 +169,13 @@ const noDirectAccess = {
           }
           continue;
         }
-        if (prop.value?.type === "ObjectPattern") {
+        const value = prop.value?.type === "AssignmentPattern" ? prop.value.left : prop.value;
+        if (value?.type === "ObjectPattern") {
           const nextIsData = key === "storage" ? false : isDataSourceName(key) || sourceIsData;
-          checkPattern(prop.value, null, nextIsData);
-        } else if (prop.value?.type === "AssignmentPattern" && prop.value.left?.type === "ObjectPattern") {
-          const nextIsData = key === "storage" ? false : isDataSourceName(key) || sourceIsData;
-          checkPattern(prop.value.left, null, nextIsData);
-        } else if (prop.value?.type === "Identifier" && key !== "storage" && (isDataSourceName(key) || (sourceIsData && (key === "database" || key === "realtime")))) {
-          dataVars.add(prop.value.name);
+          checkPattern(value, null, nextIsData);
+        } else if (value?.type === "Identifier") {
+          if (key === "storage") markStorage(value, value.name);
+          else if (isDataSourceName(key) || (sourceIsData && (key === "database" || key === "realtime"))) markData(value, value.name);
         }
       }
     }
@@ -149,17 +183,21 @@ const noDirectAccess = {
     return {
       VariableDeclarator(node) {
         if (!node.init) return;
-        const sourceIsData = isDataSource(node.init, dataVars);
-        if (node.id.type === "Identifier" && sourceIsData) {
-          dataVars.add(node.id.name);
+        const sourceIsData = isDataSource(node.init);
+        const sourceIsStorage = isStorageObject(node.init);
+        if (node.id.type === "Identifier") {
+          if (sourceIsStorage) markStorage(node.id, node.id.name);
+          else if (sourceIsData) markData(node.id, node.id.name);
         } else if (node.id.type === "ObjectPattern") {
           checkPattern(node.id, node.init, sourceIsData);
         }
       },
       AssignmentExpression(node) {
-        const sourceIsData = isDataSource(node.right, dataVars);
-        if (node.left.type === "Identifier" && sourceIsData) {
-          dataVars.add(node.left.name);
+        const sourceIsData = isDataSource(node.right);
+        const sourceIsStorage = isStorageObject(node.right);
+        if (node.left.type === "Identifier") {
+          if (sourceIsStorage) markStorage(node.left, node.left.name);
+          else if (sourceIsData) markData(node.left, node.left.name);
         } else if (node.left.type === "ObjectPattern") {
           checkPattern(node.left, node.right, sourceIsData);
         }
@@ -179,7 +217,7 @@ const noDirectAccess = {
         if (!method || !FORBIDDEN_METHODS.has(method)) return;
         if (isCapitalizedClass(node.object)) return;
         if (method === "from" && isStorageObject(node.object)) return;
-        if (!isDataSource(node.object, dataVars)) return;
+        if (!isDataSource(node.object)) return;
         report(node, method);
       },
     };
