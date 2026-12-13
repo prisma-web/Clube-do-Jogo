@@ -39,6 +39,7 @@ function useTargetClubOps(
   const [loadNonce, setLoadNonce] = useState(0);
   const retryCycle = useCallback(() => {
     setCycleError(false);
+    setCycleLoaded(false);
     setLoadNonce((current) => current + 1);
   }, []);
   const fetchCycle = useCallback(async () => {
@@ -64,12 +65,15 @@ function useTargetClubOps(
       },
       (error) => {
         if (!alive) return;
+        setCycleLoaded(false);
         setCycleError(true);
         showError(error);
       },
     );
     return () => {
       alive = false;
+      setCycleLoaded(false);
+      setCycleError(false);
     };
   }, [fetchCycle, loadNonce, open, showError]);
 
@@ -281,7 +285,7 @@ export function ClubGameAdminDialog({
           {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
 
           {phase === "choose" && (
-            target?.cycleError && !cycleKnown ? (
+            target?.cycleError ? (
               <Notice
                 tone="error"
                 title="Não foi possível carregar o ciclo atual."

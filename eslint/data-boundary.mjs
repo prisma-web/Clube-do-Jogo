@@ -106,12 +106,15 @@ const noDirectAccess = {
 
     function markData(node, name) {
       const variable = variableOf(node, name);
-      if (variable) dataVars.add(variable);
+      if (!variable) return;
+      storageVars.delete(variable);
+      dataVars.add(variable);
     }
 
     function markStorage(node, name) {
       const variable = variableOf(node, name);
-      if (variable) storageVars.add(variable);
+      if (!variable || dataVars.has(variable)) return;
+      storageVars.add(variable);
     }
 
     function isStorageObject(node) {
@@ -169,13 +172,15 @@ const noDirectAccess = {
           }
           continue;
         }
-        const value = prop.value?.type === "AssignmentPattern" ? prop.value.left : prop.value;
+        const hasDefault = prop.value?.type === "AssignmentPattern";
+        const defaultIsData = hasDefault && isDataSource(prop.value.right);
+        const value = hasDefault ? prop.value.left : prop.value;
         if (value?.type === "ObjectPattern") {
-          const nextIsData = key === "storage" ? false : isDataSourceName(key) || sourceIsData;
+          const nextIsData = key === "storage" && sourceIsData && !hasDefault ? false : isDataSourceName(key) || sourceIsData || defaultIsData;
           checkPattern(value, null, nextIsData);
         } else if (value?.type === "Identifier") {
-          if (key === "storage") markStorage(value, value.name);
-          else if (isDataSourceName(key) || (sourceIsData && (key === "database" || key === "realtime"))) markData(value, value.name);
+          if (key === "storage" && sourceIsData && !hasDefault) markStorage(value, value.name);
+          else if (defaultIsData || isDataSourceName(key) || (sourceIsData && (key === "database" || key === "realtime"))) markData(value, value.name);
         }
       }
     }
@@ -198,6 +203,10 @@ const noDirectAccess = {
         if (node.left.type === "Identifier") {
           if (sourceIsStorage) markStorage(node.left, node.left.name);
           else if (sourceIsData) markData(node.left, node.left.name);
+          else {
+            const variable = variableOf(node.left, node.left.name);
+            if (variable) storageVars.delete(variable);
+          }
         } else if (node.left.type === "ObjectPattern") {
           checkPattern(node.left, node.right, sourceIsData);
         }
