@@ -165,8 +165,7 @@ export function googleSignInFailureReason(code: string | null | undefined): stri
 export function authLinkProblem(params: { reason?: string | null; type?: string | null; google?: boolean }): AuthLinkProblem {
   const reason = params.reason || '';
   const login = { href: '/entrar', label: 'Ir para o login' };
-  const googleReason = params.google ? googleSignInFailureReason(reason) : reason;
-  if (Object.hasOwn(GOOGLE_PROBLEMS, googleReason)) return { ...GOOGLE_PROBLEMS[googleReason], actions: [login] };
+  if (params.google) return { ...GOOGLE_PROBLEMS[googleSignInFailureReason(reason)], actions: [login] };
   const recovery = { href: '/recuperar-senha', label: 'Pedir um novo link' };
   if (params.type === 'recovery')
     return {
@@ -297,7 +296,7 @@ function backendUrl(value: string | null | undefined): string | null {
 export function cloudflareBackend(apiUrl: string | null | undefined, dataApiUrl: string | null | undefined): CloudflareBackend | null {
   const api = backendUrl(apiUrl);
   const data = backendUrl(dataApiUrl);
-  return api && data ? { apiUrl: api, dataApiUrl: data } : null;
+  return api && data?.endsWith('/rest/v1') ? { apiUrl: api, dataApiUrl: data } : null;
 }
 
 const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;

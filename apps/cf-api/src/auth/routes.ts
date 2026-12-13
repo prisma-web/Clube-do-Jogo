@@ -163,7 +163,7 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     }
     if (state.platform === "web") deleteCookie(c, STATE_COOKIE, { prefix: "host" });
     const fail = (error: string) =>
-      c.redirect(state.platform === "web" ? `${c.env.WEB_ORIGIN}/auth/auth-code-error` : withParams(state.redirectUri, { error }), 302);
+      c.redirect(withParams(state.platform === "web" ? `${c.env.WEB_ORIGIN}/auth/auth-code-error` : state.redirectUri, { error }), 302);
 
     const code = c.req.query("code");
     if (!code) return fail("access_denied");

@@ -93,8 +93,8 @@ test('a dev build only reaches a Cloudflare stack on this machine or the LAN', a
   try {
     setEnv({ EXPO_PUBLIC_CF_API_URL: 'https://api.clube.test', EXPO_PUBLIC_NEON_DATA_API_URL: 'https://neon.test/rest/v1' });
     assert.equal(config.getCloudflareBackend(), null);
-    setEnv({ EXPO_PUBLIC_CF_API_URL: 'http://10.0.2.2:8787', EXPO_PUBLIC_NEON_DATA_API_URL: 'http://192.168.1.20:3001' });
-    assert.deepEqual(config.getCloudflareBackend(), { apiUrl: 'http://10.0.2.2:8787', dataApiUrl: 'http://192.168.1.20:3001' });
+    setEnv({ EXPO_PUBLIC_CF_API_URL: 'http://10.0.2.2:8787', EXPO_PUBLIC_NEON_DATA_API_URL: 'http://192.168.1.20:3001/rest/v1' });
+    assert.deepEqual(config.getCloudflareBackend(), { apiUrl: 'http://10.0.2.2:8787', dataApiUrl: 'http://192.168.1.20:3001/rest/v1' });
   } finally {
     Object.assign(globalThis, { __DEV__: false });
   }

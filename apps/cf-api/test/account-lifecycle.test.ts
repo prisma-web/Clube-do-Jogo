@@ -38,7 +38,7 @@ describe("ensure_profile on the Google callback", () => {
   it("refuses a deleted account without opening a session", async () => {
     const h = withPostgrest(() => Response.json({ code: "42501", message: "Account deleted", details: null, hint: null }, { status: 403 }));
     const web = await h.signInWeb(ana);
-    assert.equal(web.response.headers.get("location"), `${WEB_ORIGIN}/auth/auth-code-error`);
+    assert.equal(web.response.headers.get("location"), `${WEB_ORIGIN}/auth/auth-code-error?error=account_deleted`);
     assert.equal(web.refreshToken, "");
     const app = await h.signIn(ana, mobileStart);
     const location = new URL(app.headers.get("location") ?? "");

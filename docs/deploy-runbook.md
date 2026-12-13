@@ -767,7 +767,7 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
       é `SameSite=Lax` e o site o envia com `credentials: 'include'` em `/v1/auth/refresh`, `/logout` e
       `/delete-account`.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker) e
-      `NEXT_PUBLIC_NEON_DATA_API_URL` (a URL da Neon Data API, a mesma de `POSTGREST_URL`). Novo deploy.
+      `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`). Novo deploy.
 - [ ] App: as variables `EXPO_PUBLIC_CF_API_URL` e `EXPO_PUBLIC_NEON_DATA_API_URL` com os mesmos valores, repassadas
       pelos workflows de release ao bundle, e uma tag nova.
 - [ ] Confira nos dois: a tela de entrada mostra só "Continuar com Google"; o login volta para a página pedida;

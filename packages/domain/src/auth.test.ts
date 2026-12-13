@@ -146,20 +146,22 @@ test('authRedirectTarget unwraps Supabase RedirectTo values', () => {
     assert.equal(authRedirectTarget(value, site, '/clubes'), '/clubes', value);
 });
 
-test('cloudflareBackend turns on only with two valid http(s) URLs', () => {
+test('cloudflareBackend turns on only with a Worker URL and a Neon REST endpoint', () => {
   assert.deepEqual(cloudflareBackend('https://api.clube.test/', ' https://neon.test/neondb/rest/v1/ '), {
     apiUrl: 'https://api.clube.test',
     dataApiUrl: 'https://neon.test/neondb/rest/v1',
   });
-  assert.deepEqual(cloudflareBackend('http://localhost:8787', 'http://localhost:3001'), { apiUrl: 'http://localhost:8787', dataApiUrl: 'http://localhost:3001' });
-  assert.equal(cloudflareBackend(undefined, 'https://neon.test'), null);
+  assert.deepEqual(cloudflareBackend('http://localhost:8787', 'http://localhost:3001/rest/v1'), { apiUrl: 'http://localhost:8787', dataApiUrl: 'http://localhost:3001/rest/v1' });
+  assert.equal(cloudflareBackend('https://api.clube.test', 'https://neon.test'), null);
+  assert.equal(cloudflareBackend('https://api.clube.test', 'https://neon.test/rest/v2'), null);
+  assert.equal(cloudflareBackend(undefined, 'https://neon.test/rest/v1'), null);
   assert.equal(cloudflareBackend('https://api.clube.test', ''), null);
   assert.equal(cloudflareBackend('  ', '  '), null);
-  assert.equal(cloudflareBackend('ftp://api.clube.test', 'https://neon.test'), null);
-  assert.equal(cloudflareBackend('api.clube.test', 'https://neon.test'), null);
-  assert.equal(cloudflareBackend('https://user:pass@api.clube.test', 'https://neon.test'), null);
-  assert.equal(cloudflareBackend('https://api.clube.test?x=1', 'https://neon.test'), null);
-  assert.equal(cloudflareBackend('javascript:alert(1)', 'https://neon.test'), null);
+  assert.equal(cloudflareBackend('ftp://api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('https://user:pass@api.clube.test', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('https://api.clube.test?x=1', 'https://neon.test/rest/v1'), null);
+  assert.equal(cloudflareBackend('javascript:alert(1)', 'https://neon.test/rest/v1'), null);
 });
 
 test('cfGoogleStartUrl builds the web start with a safe next', () => {
@@ -208,7 +210,16 @@ test('authLinkProblem explains every Google sign-in failure and only offers the 
   }
   assert.equal(authLinkProblem({ google: true }).title, 'Não foi possível entrar com o Google');
   assert.equal(authLinkProblem({ reason: 'constructor', google: true }).title, 'Não foi possível entrar com o Google');
-  assert.equal(authLinkProblem({ reason: 'account_deleted' }).title, 'Esta conta foi excluída');
+});
+
+test('Supabase link errors keep their original recovery options without Google mode', () => {
+  for (const reason of ['access_denied', 'account_deleted']) {
+    const problem = authLinkProblem({ reason });
+    assert.equal(problem.title, 'Não foi possível confirmar o acesso');
+    assert.deepEqual(problem.actions.map(action => action.href), ['/entrar', '/recuperar-senha']);
+  }
+  assert.equal(authLinkProblem({ reason: 'invalid_state' }).title, 'Este link não vale mais');
+  assert.equal(authLinkProblem({ reason: 'access_denied', type: 'recovery' }).title, 'Este link de recuperação não vale mais');
   assert.equal(authLinkProblem({ reason: 'constructor' }).title, 'Não foi possível confirmar o acesso');
 });
 

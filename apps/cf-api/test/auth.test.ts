@@ -159,7 +159,7 @@ describe("GET /v1/auth/google/callback", () => {
   it("sends a denied consent to the web error page", async () => {
     const h = createHarness();
     const response = await h.callback(await h.start({ platform: "web" }), "error=access_denied");
-    assert.equal(response.headers.get("location"), `${WEB_ORIGIN}/auth/auth-code-error`);
+    assert.equal(response.headers.get("location"), `${WEB_ORIGIN}/auth/auth-code-error?error=access_denied`);
   });
 });
 
