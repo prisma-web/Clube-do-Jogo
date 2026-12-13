@@ -208,10 +208,11 @@ export const holdWheel = {
     }, 16);
   },
   cancel: () => close(false),
-  release(slid: boolean) {
+  release(slid: boolean, at?: { x: number; y: number }) {
     const { req, open } = wheel.get();
     if (!req || !open) return;
-    if (slid) return holdWheel.commit();
+    const aim = at && aimFor(req);
+    if (slid) return holdWheel.commit(aim ? aimAt(aim, at.x, at.y) : litIndex);
     if (req.mode !== 'tap') {
       setLit(null);
       patch({ req: { ...req, mode: 'tap' } });
@@ -389,7 +390,7 @@ function Wheel({ req, level, open, picked, reduced }: { req: WheelRequest; level
 function Lit({ index, style, className, children }: { index: number; style: StyleProp<ViewStyle>; className?: string; children: ReactNode }) {
   const shown = useAnimatedStyle(() => ({ opacity: lit.get() === index ? 1 : 0 }));
   return (
-    <Animated.View pointerEvents="none" style={[style, shown]} className={className}>
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[style, shown]} className={className}>
       {children}
     </Animated.View>
   );

@@ -110,20 +110,23 @@ export function useCoverSamples(urls: readonly string[]): (CoverSample | null | 
 
 const SKIA_IMAGES_MAX = 24;
 const skiaImages = new Map<string, SkImage>();
-const skiaLoading = new Map<string, Promise<void>>();
+const skiaLoading = new Map<string, Promise<SkImage | null>>();
 
-function loadSkiaImage(url: string): Promise<void> {
+function loadSkiaImage(url: string): Promise<SkImage | null> {
+  const cached = skiaImages.get(url);
+  if (cached) return Promise.resolve(cached);
   let request = skiaLoading.get(url);
   if (!request) {
     request = Skia.Data.fromURI(url)
       .then((data) => {
         const image = Skia.Image.MakeImageFromEncoded(data);
-        if (!image) return;
+        if (!image) return null;
         skiaImages.set(url, image);
         const oldest = skiaImages.size > SKIA_IMAGES_MAX ? skiaImages.keys().next().value : undefined;
         if (oldest !== undefined) skiaImages.delete(oldest);
+        return image;
       })
-      .catch(() => undefined)
+      .catch(() => null)
       .finally(() => skiaLoading.delete(url));
     skiaLoading.set(url, request);
   }
@@ -132,20 +135,19 @@ function loadSkiaImage(url: string): Promise<void> {
 
 function useSkiaImages(urls: readonly string[]): (SkImage | null)[] {
   const key = urls.join('\n');
-  const [, setLoaded] = useState(0);
+  const [held, setHeld] = useState<ReadonlyMap<string, SkImage>>(() => new Map());
   useEffect(() => {
     let alive = true;
     for (const url of key ? key.split('\n') : []) {
-      if (skiaImages.has(url)) continue;
-      void loadSkiaImage(url).then(() => {
-        if (alive) setLoaded((count) => count + 1);
+      void loadSkiaImage(url).then((image) => {
+        if (alive && image) setHeld((prev) => (prev.get(url) === image ? prev : new Map(prev).set(url, image)));
       });
     }
     return () => {
       alive = false;
     };
   }, [key]);
-  return urls.map((url) => skiaImages.get(url) ?? null);
+  return urls.map((url) => held.get(url) ?? skiaImages.get(url) ?? null);
 }
 
 let grain: SkImage | null = null;

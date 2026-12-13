@@ -32,7 +32,7 @@ export interface Frame {
 export interface HoldHandlers {
   open: (at: { x: number; y: number; frame: Frame | null }) => boolean;
   drag?: (x: number, y: number, slid: boolean) => void;
-  release: (slid: boolean) => void;
+  release: (slid: boolean, at: { x: number; y: number }) => void;
   cancel: () => void;
 }
 
@@ -62,11 +62,11 @@ export function useHoldGesture(handlers: HoldHandlers, measure?: () => Frame | n
   const openAt = (x: number, y: number) => {
     live.current.open = latest.current.handlers.open({ x, y, frame: latest.current.measure?.() ?? null });
   };
-  const finish = (canceled: boolean, slid: boolean) => {
+  const finish = (canceled: boolean, slid: boolean, x: number, y: number) => {
     if (!live.current.open) return;
     live.current.open = false;
     if (canceled) latest.current.handlers.cancel();
-    else latest.current.handlers.release(slid);
+    else latest.current.handlers.release(slid, { x, y });
   };
   const onUI = usePanGesture({
     enabled: enabled && Boolean(dragOnUI),
@@ -86,7 +86,8 @@ export function useHoldGesture(handlers: HoldHandlers, measure?: () => Frame | n
       const s = finger.get();
       if (!s.down) return;
       finger.set({ ...s, down: false });
-      scheduleOnRN(finish, e.canceled, s.slid);
+      const slid = s.slid || Math.hypot(e.absoluteX - s.x, e.absoluteY - s.y) >= SLIDE_PX;
+      scheduleOnRN(finish, e.canceled, slid, e.absoluteX, e.absoluteY);
     },
   });
   const onJS = usePanGesture({
@@ -111,7 +112,7 @@ export function useHoldGesture(handlers: HoldHandlers, measure?: () => Frame | n
       if (!s.open) return;
       s.open = false;
       if (e.canceled) latest.current.handlers.cancel();
-      else latest.current.handlers.release(s.slid);
+      else latest.current.handlers.release(s.slid, { x: e.absoluteX, y: e.absoluteY });
     },
   });
   return dragOnUI ? onUI : onJS;
