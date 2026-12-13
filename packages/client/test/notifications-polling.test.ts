@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { QueryObserver } from '@tanstack/react-query';
 import { createSupabaseDataPort, type ChangeBinding, type ChangeListener, type DataSupabaseClient, type RealtimePort } from '@clube-do-jogo/data';
+import { keys } from '../src/keys';
 import {
+  createNotificationsReconciler,
   isNotificationsLive,
   LIVE_REFRESH_DEBOUNCE_MS,
   notificationsLiveId,
@@ -10,6 +13,7 @@ import {
   UNREAD_POLL_MS,
   unreadSummaryRefetchInterval,
 } from '../src/notifications';
+import { createQueryClient } from '../src/query-cache';
 
 function fakePort() {
   const watches: Array<{ bindings: readonly ChangeBinding[]; listener: ChangeListener; stopped: boolean }> = [];
@@ -58,18 +62,13 @@ describe('unread summary polling', () => {
     unsubscribe();
   });
 
-  it('catches up once when the socket comes back after a drop, but not on the first connect', () => {
+  it('reconciles once on the first SUBSCRIBED and again after drops, coalescing nearby changes and ignoring duplicate SUBSCRIBED', () => {
     const id = notificationsLiveId({ sessionEpoch: 2, userId: 'ana' });
     const { port, status, change } = fakePort();
     let refreshed = 0;
     const release = retainNotificationsLive(id, port, 'ana', () => {
       refreshed += 1;
     });
-    status('SUBSCRIBED');
-    mock.timers.tick(LIVE_REFRESH_DEBOUNCE_MS);
-    assert.equal(refreshed, 0);
-    status('CLOSED');
-    status('CHANNEL_ERROR');
     status('SUBSCRIBED');
     change();
     mock.timers.tick(LIVE_REFRESH_DEBOUNCE_MS - 1);
@@ -79,7 +78,61 @@ describe('unread summary polling', () => {
     status('SUBSCRIBED');
     mock.timers.tick(LIVE_REFRESH_DEBOUNCE_MS);
     assert.equal(refreshed, 1);
+    status('CLOSED');
+    status('CHANNEL_ERROR');
+    status('SUBSCRIBED');
+    change();
+    mock.timers.tick(LIVE_REFRESH_DEBOUNCE_MS - 1);
+    assert.equal(refreshed, 1);
+    mock.timers.tick(1);
+    assert.equal(refreshed, 2);
     release();
+  });
+
+  it('reconciles a stale unread summary created while an initial fetch was in flight before SUBSCRIBED', async () => {
+    mock.timers.reset();
+    const client = createQueryClient();
+    const scope = { userId: 'ana', isDemo: false, sessionEpoch: 9 };
+    const id = notificationsLiveId(scope);
+    const { port, status } = fakePort();
+    let stored = 0;
+    let reads = 0;
+    let releaseFirst = () => undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let allowFirst = () => undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      allowFirst = resolve;
+    });
+    const observer = new QueryObserver(client, {
+      queryKey: keys.notificationSummary(scope),
+      queryFn: async () => {
+        reads += 1;
+        if (reads === 1) {
+          const snapshot = stored;
+          releaseFirst();
+          await firstGate;
+          return { total: snapshot, clubs: {} };
+        }
+        return { total: stored, clubs: {} };
+      },
+    });
+    const unsub = observer.subscribe(() => undefined);
+    let active = true;
+    const release = retainNotificationsLive(id, port, 'ana', createNotificationsReconciler(client, scope, () => active));
+    await firstStarted;
+    stored = 1;
+    status('SUBSCRIBED');
+    await new Promise((resolve) => setTimeout(resolve, LIVE_REFRESH_DEBOUNCE_MS + 30));
+    allowFirst();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(observer.getCurrentResult().data?.total, 1);
+    assert.equal(reads, 2);
+    active = false;
+    release();
+    unsub();
+    client.clear();
   });
 
   it('catches up when the first SUBSCRIBED follows a failed attempt', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   answerFollowRequest,
   fetchFollowRequests,
@@ -70,7 +70,7 @@ export function retainNotificationsLive(id: string, port: DataPort | RealtimePor
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = true;
-  let dropped = false;
+  let subscribed = false;
   const schedule = () => {
     if (!active) return;
     clearTimeout(timer);
@@ -79,12 +79,14 @@ export function retainNotificationsLive(id: string, port: DataPort | RealtimePor
   const stop = watchNotifications(port, userId, schedule, (status) => {
     if (!active) return;
     if (status !== 'SUBSCRIBED') {
-      dropped = true;
+      subscribed = false;
       setConnected(id, false);
       return;
     }
-    if (dropped) schedule();
-    dropped = false;
+    if (!subscribed) {
+      subscribed = true;
+      schedule();
+    }
     setConnected(id, true);
   });
   live.set(id, {
@@ -136,6 +138,38 @@ export function useNotificationBadges(): NotificationBadges {
   return { total: summary.total, byClub: summary.clubs };
 }
 
+export function createNotificationsReconciler(
+  queryClient: QueryClient,
+  scope: Pick<ClientSession, 'userId' | 'isDemo' | 'sessionEpoch'>,
+  isActive: () => boolean = () => true,
+): () => void {
+  const queryKeys = [keys.notifications(scope), keys.followRequests(scope)];
+  let running = false;
+  let dirty = false;
+  const run = async () => {
+    if (!isActive()) return;
+    if (running) {
+      dirty = true;
+      return;
+    }
+    running = true;
+    const inFlight = queryKeys.some((queryKey) => queryClient.isFetching({ queryKey }) > 0);
+    try {
+      await Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    } catch {
+    } finally {
+      running = false;
+    }
+    if (isActive() && (dirty || inFlight)) {
+      dirty = false;
+      void run();
+    }
+  };
+  return () => {
+    void run();
+  };
+}
+
 export function useNotificationsLive() {
   const session = useClientSession();
   const queryClient = useQueryClient();
@@ -146,9 +180,8 @@ export function useNotificationsLive() {
     const port = portOf({ dataPort, supabase: client, clubSupabase });
     if (!port) return;
     const scope = { userId, isDemo: false, sessionEpoch };
-    return retainNotificationsLive(notificationsLiveId({ sessionEpoch, userId }), port, userId, () => {
-      for (const queryKey of [keys.notifications(scope), keys.followRequests(scope)]) void queryClient.invalidateQueries({ queryKey });
-    });
+    const id = notificationsLiveId({ sessionEpoch, userId });
+    return retainNotificationsLive(id, port, userId, createNotificationsReconciler(queryClient, scope, () => live.has(id)));
   }, [enabled, userId, sessionEpoch, client, clubSupabase, dataPort, queryClient]);
 }
 

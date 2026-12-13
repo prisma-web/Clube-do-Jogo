@@ -283,19 +283,20 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
 }
 
 function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
-  const { messages, reactions, messageKey, threadColumn } = THREADS[kind];
+  const { reactions, messageKey, threadColumn } = THREADS[kind];
   const toggle = (enabled: boolean): Action => ({
     fields: { message_id: required(uuid), reaction: required(text(32, 1)) },
     run: async (ctx, args) => {
-      const messageId = String(args.message_id);
-      const [message, existing] = await Promise.all([
-        first(ctx.db, messages, { id: eq(messageId) }, { select: `id,club_id,${threadColumn}` }),
-        lookup(ctx.db, reactions, { [messageKey]: eq(messageId), user_id: eq(ctx.userId), emoji: eq(String(args.reaction)) }, "id"),
-      ]);
-      const result = await ctx.db.rpc("set_thread_reaction", { thread_kind: kind, enabled, message_id: messageId, reaction: args.reaction });
+      const messageId = String(args.message_id).toLowerCase();
+      const raw = await ctx.db.rpc("set_thread_reaction_outcome", { thread_kind: kind, enabled, message_id: messageId, reaction: args.reaction });
+      const body = raw.ok ? rowsOf(raw.body)[0] : undefined;
+      const result = raw.ok ? { ...raw, body: typeof body?.enabled === "boolean" ? body.enabled : enabled } : raw;
       const followUp = async () => {
-        if (!message || existing === null || (existing.length > 0) === enabled) return [];
-        const row = { id: existing[0]?.id, [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn] };
+        if (body?.changed !== true) return [];
+        const clubId = lowerUuid(body.club_id);
+        const threadId = lowerUuid(body.thread_id);
+        if (!clubId || !threadId) return [];
+        const row = { id: lowerUuid(body.id) ?? undefined, [messageKey]: messageId, club_id: clubId, [threadColumn]: threadId };
         return routed(reactions, enabled ? "INSERT" : "DELETE", row);
       };
       return { result, followUp };
@@ -467,12 +468,12 @@ const clubMemberships: Record<string, Action> = {
   join: {
     fields: { invite_hash: required(text(256, 1)) },
     run: async (ctx, args) => {
-      const active = await lookup(ctx.db, "club_memberships", { user_id: eq(ctx.userId), status: "eq.active" }, "club_id");
-      const result = await ctx.db.rpc("accept_club_invite", { invite_hash: args.invite_hash });
+      const raw = await ctx.db.rpc("accept_club_invite_outcome", { invite_hash: args.invite_hash });
+      const body = raw.ok ? rowsOf(raw.body)[0] : undefined;
+      const clubId = lowerUuid(body?.club_id);
+      const result = raw.ok && clubId ? { ...raw, body: clubId } : raw;
       const followUp = async () => {
-        const clubId = lowerUuid(result.body);
-        if (!clubId || active === null) return [];
-        if (active.some((row) => String(row.club_id).toLowerCase() === clubId)) return [];
+        if (body?.changed !== true || !clubId) return [];
         return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await inviteNotifications(ctx, clubId))];
       };
       return { result, followUp };

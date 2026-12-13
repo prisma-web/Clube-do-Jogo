@@ -348,19 +348,17 @@ describe("realtime on Miniflare", () => {
       },
       {
         path: "comment-reactions",
-        mutation: "POST rpc/set_thread_reaction",
+        mutation: "POST rpc/set_thread_reaction_outcome",
         body: (_s, ids) => ({ action: "add", args: { message_id: ids.message, reaction: "🔥" } }),
         routes: (s, ids) => ({
-          "GET club_comments": { body: [{ id: ids.message, club_id: s.club, cycle_id: ids.cycle }] },
-          "GET comment_reactions": { body: [] },
-          "POST rpc/set_thread_reaction": { body: true },
+          "POST rpc/set_thread_reaction_outcome": { body: { enabled: true, changed: true, id: ids.reaction, club_id: s.club, thread_id: ids.cycle } },
         }),
         expect: [
           {
             socket: "clubSocket",
             table: "comment_reactions",
             eventType: "INSERT",
-            check: (event, s, ids) => assert.deepEqual(event.new, { comment_id: ids.message, club_id: s.club, cycle_id: ids.cycle }),
+            check: (event, s, ids) => assert.deepEqual(event.new, { id: ids.reaction, comment_id: ids.message, club_id: s.club, cycle_id: ids.cycle }),
           },
         ],
       },
@@ -383,13 +381,13 @@ describe("realtime on Miniflare", () => {
       },
       {
         path: "club-message-reactions",
-        mutation: "POST rpc/set_thread_reaction",
+        mutation: "POST rpc/set_thread_reaction_outcome",
         body: (_s, ids) => ({ action: "remove", args: { message_id: ids.message, reaction: "👍" } }),
         routes: (s, ids) => ({
-          "GET club_messages": { body: [{ id: ids.message, club_id: s.club, thread_id: ids.meeting }] },
-          "GET club_message_reactions": (call) =>
-            call.query.get("user_id") === `eq.${s.actor}` && call.query.get("emoji") === "eq.👍" ? { body: [{ id: ids.reaction }] } : { body: [] },
-          "POST rpc/set_thread_reaction": (call) => ((call.body as { enabled: boolean }).enabled === false ? { body: false } : { status: 400 }),
+          "POST rpc/set_thread_reaction_outcome": (call) =>
+            (call.body as { enabled: boolean }).enabled === false
+              ? { body: { enabled: false, changed: true, id: ids.reaction, club_id: s.club, thread_id: ids.meeting } }
+              : { status: 400 },
         }),
         expect: [
           {
@@ -1055,7 +1053,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
       "POST rpc/set_scoped_club_game": { body: { ok: true } },
       "GET club_cycles": { body: [{ id: cycle, club_id: club, month: "2026-12" }] },
       "GET club_memberships": (call) => (call.query.get("club_id") ? { body: [{ club_id: club }] } : { body: [] }),
-      "POST rpc/accept_club_invite": { body: club },
+      "POST rpc/accept_club_invite_outcome": { body: { club_id: club, changed: true } },
       "GET user_notifications": (call) => {
         lookups.push(call);
         if (call.query.get("kind") === "eq.meeting_changed" && !updated) return { body: [] };
@@ -1129,22 +1127,63 @@ describe("realtime writes: authoritative targets, database notifications and no-
     room.close();
   });
 
-  it("suppresses reaction and invite broadcasts when their pre-read fails with 503", async () => {
-    const [club, actor, message] = [randomUUID(), randomUUID(), randomUUID()];
+  it("relies on transactional outcome for reactions and invites with zero pre-reads and preserves HTTP response contracts", async () => {
+    const [club, actor, message, cycle, reactionId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const inbox = await rt.connect(actor, { scope: "user" });
     const room = await rt.connect(actor, { scope: "club", clubId: club });
+    let reacted = false;
+    let joined = false;
+    const preReads: PostgrestCall[] = [];
     rt.handlers.splice(0, rt.handlers.length, (call) => {
       const key = `${call.method} ${call.path}`;
-      if (key === "GET club_comments") return { body: [{ id: message, club_id: club, cycle_id: "cy" }] };
-      if (key === "GET comment_reactions") return { status: 503, body: { message: "unavailable" } };
-      if (key === "POST rpc/set_thread_reaction") return { body: false };
-      if (key === "GET club_memberships") return { status: 503, body: { message: "unavailable" } };
-      if (key === "POST rpc/accept_club_invite") return { body: club };
+      if (call.method === "GET") {
+        preReads.push(call);
+        return { status: 503, body: { message: "unexpected pre-read" } };
+      }
+      if (key === "POST rpc/set_thread_reaction_outcome") {
+        const wanted = Boolean((call.body as { enabled: boolean }).enabled);
+        const changed = reacted !== wanted;
+        reacted = wanted;
+        return { body: { enabled: wanted, changed, id: changed ? reactionId : null, club_id: club, thread_id: cycle } };
+      }
+      if (key === "POST rpc/accept_club_invite_outcome") {
+        const changed = !joined;
+        joined = true;
+        return { body: { club_id: club, changed } };
+      }
       return undefined;
     });
-    assert.equal((await write(rt, actor, "comment-reactions", { action: "remove", args: { message_id: message, reaction: "🔥" } })).status, 200);
-    assert.equal((await write(rt, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
-    assert.deepEqual(await quiet(inbox, room), [0, 0]);
+
+    const removeEmpty = await write(rt, actor, "comment-reactions", { action: "remove", args: { message_id: message, reaction: "🔥" } });
+    assert.equal(removeEmpty.status, 200);
+    assert.equal(await removeEmpty.json(), false);
+    assert.deepEqual(await quiet(room), [0]);
+
+    const add = await write(rt, actor, "comment-reactions", { action: "add", args: { message_id: message, reaction: "🔥" } });
+    assert.equal(add.status, 200);
+    assert.equal(await add.json(), true);
+    assert.equal((await room.nextChange(1)).eventType, "INSERT");
+
+    const addDup = await write(rt, actor, "comment-reactions", { action: "add", args: { message_id: message, reaction: "🔥" } });
+    assert.equal(addDup.status, 200);
+    assert.equal(await addDup.json(), true);
+
+    const remove = await write(rt, actor, "comment-reactions", { action: "remove", args: { message_id: message, reaction: "🔥" } });
+    assert.equal(remove.status, 200);
+    assert.equal(await remove.json(), false);
+    assert.equal((await room.nextChange(2)).eventType, "DELETE");
+
+    const joinFirst = await write(rt, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } });
+    assert.equal(joinFirst.status, 200);
+    assert.equal(await joinFirst.json(), club);
+    assert.equal((await inbox.nextChange(1)).eventType, "INSERT");
+
+    const joinRepeat = await write(rt, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } });
+    assert.equal(joinRepeat.status, 200);
+    assert.equal(await joinRepeat.json(), club);
+
+    assert.deepEqual(await quiet(inbox, room), [1, 2]);
+    assert.equal(preReads.length, 0);
     inbox.close();
     room.close();
   });
@@ -1224,7 +1263,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
   });
 
   it("skips broadcasts when nothing changed: zero notifications read, an already-active club, an existing reaction", async () => {
-    const [club, actor, message] = [randomUUID(), randomUUID(), randomUUID()];
+    const [club, actor, message, cycle, reactionId] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const inbox = await rt.connect(actor, { scope: "user" });
     const room = await rt.connect(actor, { scope: "club", clubId: club });
     let active = true;
@@ -1232,12 +1271,12 @@ describe("realtime writes: authoritative targets, database notifications and no-
     let reacted = true;
     rt.handlers.splice(0, rt.handlers.length, (call) => {
       const key = `${call.method} ${call.path}`;
-      if (key === "GET club_memberships") return { body: call.query.get("club_id") || active ? [{ club_id: club }] : [] };
+      if (key === "GET club_memberships") return { body: [{ club_id: club }] };
       if (key === "POST rpc/mark_notifications_read") return { body: count };
-      if (key === "POST rpc/accept_club_invite") return { body: club };
-      if (key === "GET club_comments") return { body: [{ id: message, club_id: club, cycle_id: "cy" }] };
-      if (key === "GET comment_reactions") return { body: reacted ? [{ id: "r1" }] : [] };
-      if (key === "POST rpc/set_thread_reaction") return { body: true };
+      if (key === "POST rpc/accept_club_invite_outcome") return { body: { club_id: club, changed: !active } };
+      if (key === "POST rpc/set_thread_reaction_outcome") {
+        return { body: { enabled: true, changed: !reacted, id: !reacted ? reactionId : null, club_id: club, thread_id: cycle } };
+      }
       return undefined;
     });
     assert.equal((await write(rt, actor, "notifications", { action: "read", args: {} })).status, 200);
@@ -1255,7 +1294,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
     const second = await inbox.nextChange(2);
     const seen = [first, second].map((event) => `${event.table}:${event.eventType}`).sort();
     assert.deepEqual(seen, ["club_memberships:INSERT", "user_notifications:UPDATE"]);
-    assert.deepEqual((await room.nextChange()).new, { comment_id: message, club_id: club, cycle_id: "cy" });
+    assert.deepEqual((await room.nextChange()).new, { id: reactionId, comment_id: message, club_id: club, cycle_id: cycle });
     inbox.close();
     room.close();
   });

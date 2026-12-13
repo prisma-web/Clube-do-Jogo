@@ -133,11 +133,11 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 | Path | Actions | Broadcast |
 | --- | --- | --- |
 | `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
-| `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction`) | the reaction to the message's `ClubDO`, unless it already was in that state |
+| `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
 | `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
 | `club-settings` | `update` (`PATCH club_settings`) | the returned row |
 | `club-meetings` | `create`, `approve`, `add-option`, `remove-option`, `option-vote`, `decide`, `update`, `cancel`, `complete`, `rsvp` | the meeting; notifications for `create`, `approve`, `decide`, `update` and `cancel` |
-| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite`) | `club_memberships` to the member's `UserDO`, on `join` only when the club was not already active; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
+| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite_outcome`) | `club_memberships` to the member's `UserDO`, on `join` only when the transaction activated the membership; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
 | `notifications` | `read` (`mark_notifications_read`), `unread` (`PATCH user_notifications`) | the caller's `UserDO`, when a row changed |
 | `reward-grants` | `acknowledge` | the grant row |
 | `goty-events`, `goty-categories` | `settings`, `winner` | the edition's `GotyDO` |
