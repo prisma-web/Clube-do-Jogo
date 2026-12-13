@@ -6,6 +6,7 @@ export interface Toast {
   message: string;
   undo?: () => void;
   tone?: 'error';
+  achievement?: { game: string; image: string | null };
 }
 
 export interface ClientSession {

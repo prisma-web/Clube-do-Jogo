@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { createDataClient, type DataSupabaseClient, type DiaryEntry, type DiaryGame, type DiaryPage, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
-import type { GameLog, GameRegistros } from '@clube-do-jogo/domain';
+import { createDataClient, type DataSupabaseClient, type CycleState, type DiaryEntry, type DiaryGame, type DiaryPage, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
+import { achievementLabels, actionForm, registroMessages, type GameLog, type GameRegistros } from '@clube-do-jogo/domain';
 import { demoDiary, demoShelves } from '../src/demo-diary';
 import { keys } from '../src/keys';
 import { profileKeys } from '../src/profile';
@@ -199,5 +199,30 @@ test('a failed save puts the shelves and the registros back', async () => {
   assert.deepEqual(client.getQueryData<ShelfEntry[]>(keys.shelves(live)), []);
   assert.deepEqual(client.getQueryData<GameRegistros>(keys.registros(live, celeste.id)), { status: null, registros: [] });
   assert.equal(toasts.at(-1)?.tone, 'error');
+  client.clear();
+});
+
+test('“Já joguei” and finishing the club game announce an achievement; finishing another game does not', async () => {
+  const demo = session({ userId: 'demo-user', isDemo: true });
+  const client = new QueryClient();
+  const toasts: Toast[] = [];
+  const actions = registroActions({ ...demo, notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined } }, client);
+  const save = async (game: DiaryGame, action: 'add' | 'finish', latest: GameLog | null) => {
+    const form = actionForm(action, { latest, newId: `${game.id}-${action}`, today: '2026-12-13', visibility: 'public' });
+    actions.saveForm(game, form, { status: latest?.status_after ?? null, registros: latest ? [latest] : [] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return toasts.at(-1)!;
+  };
+  const playing = (game: DiaryGame): GameLog => ({ ...log(`${game.id}-open`, game.id, '2026-12-01'), status_after: 'playing' });
+  client.setQueryData<CycleState>(keys.cycles(demo), { months: [], activeMonth: '', cycles: [{ game_id: celeste.id, status: 'active' } as CycleState['cycles'][number]] });
+
+  const played = await save(outerWilds, 'add', null);
+  assert.equal(played.message, achievementLabels.played);
+  assert.deepEqual(played.achievement, { game: 'Outer Wilds', image: null });
+  assert.equal(typeof played.undo, 'function');
+  assert.equal((await save(celeste, 'finish', playing(celeste))).message, achievementLabels.club);
+  const other = await save(outerWilds, 'finish', playing(outerWilds));
+  assert.equal(other.message, registroMessages.saved);
+  assert.equal(other.achievement, undefined);
   client.clear();
 });

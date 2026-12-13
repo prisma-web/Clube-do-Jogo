@@ -3,6 +3,7 @@ import { queryOptions, useQuery, useQueryClient, type InfiniteData, type QueryCl
 import {
   fetchDiaryVisibility,
   fetchFollowedRegistros,
+  fetchGameClubRelations,
   fetchRegistros,
   marksWithStatus,
   removeRegistro,
@@ -10,14 +11,19 @@ import {
   saveWant,
   shelfRatings,
   undoRegistro,
+  type CycleState,
   type DiaryGame,
   type DiaryPage,
+  type GameClubRelation,
   type FollowedRegistro,
   type GameMarksSnapshot,
   type RegistroResult,
   type ShelfEntry,
 } from '@clube-do-jogo/data';
 import {
+  achievementCandidate,
+  achievementLabels,
+  achievementOf,
   applyChange,
   compareEntries,
   diaryErrorMessage,
@@ -218,12 +224,23 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     }
   }
 
-  function change(game: RegistroGameRef, before: GameRegistros, next: GameRegistros, send: () => Promise<RegistroResult>, message: string, { onFail, onSaved, quiet }: SaveOptions = {}): Undo {
+  async function clubGame(gameId: string, ask: boolean): Promise<boolean> {
+    const cycles = queryClient.getQueryData<CycleState>(keys.cycles(session));
+    if (cycles?.cycles.some((cycle) => cycle.status === 'active' && cycle.game_id === gameId)) return true;
+    const relations = () => fetchGameClubRelations(account(session), gameId);
+    const known = queryClient.getQueryData<GameClubRelation[]>(keys.gameClubs(session, gameId));
+    const found = known ?? (ask && !session.isDemo ? await queryClient.fetchQuery({ queryKey: keys.gameClubs(session, gameId), queryFn: relations }).catch(() => []) : []);
+    return found.some((relation) => relation.kind === 'current');
+  }
+
+  function change(game: RegistroGameRef, before: GameRegistros, next: GameRegistros, send: () => Promise<RegistroResult>, message: string, { onFail, onSaved, quiet }: SaveOptions = {}, candidate: 'played' | 'finished' | null = null): Undo {
     const fail = (error: unknown) => show({ message: diaryErrorMessage(error), tone: 'error' });
+    let failed = false;
     const sending = commit(game, before, next, session.isDemo ? () => Promise.resolve({ ...next, undo: null }) : send, (result) => result);
     sending.then(
       () => onSaved?.(),
       (error) => {
+        failed = true;
         if (!onFail) return fail(error);
         dismiss();
         onFail(diaryErrorMessage(error));
@@ -243,7 +260,13 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
         () => undefined,
         (error) => fail(error),
       );
-    if (!quiet) show({ message, undo: () => void undo() });
+    const announce = (achievement: ReturnType<typeof achievementOf>) => {
+      if (failed) return;
+      const shown = achievement ? gameOf(game) : null;
+      show(achievement && shown ? { message: achievementLabels[achievement], undo: () => void undo(), achievement: { game: shown.title, image: shown.image_url } } : { message, undo: () => void undo() });
+    };
+    if (!quiet && candidate) void clubGame(idOf(game), candidate === 'finished').then((club) => announce(achievementOf(candidate, club)));
+    else if (!quiet) announce(null);
     return undo;
   }
 
@@ -251,7 +274,7 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     const gameId = idOf(game);
     const registro = formChange(form);
     const next = applyChange(before.registros, registro, { userId: me, gameId, visibility: form.visibility, now: new Date().toISOString() });
-    return change(game, before, next, () => saveRegistro(account(session), target(gameId), registro, form.expectedStatus), registroMessages.saved, options);
+    return change(game, before, next, () => saveRegistro(account(session), target(gameId), registro, form.expectedStatus), registroMessages.saved, options, achievementCandidate(form));
   }
 
   async function act(game: RegistroGameRef, action: InstantActionId, options?: SaveOptions & { status?: 'paused' }): Promise<Undo> {
