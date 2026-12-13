@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RankingItem } from './types';
-import { answerInRound, quickVotingRound } from './quick-voting';
+import { answerInRound, quickVotingRound, undoInRound } from './quick-voting';
 import { votingProgress } from './voting-progress';
 import {
   ballotProgress,
@@ -148,7 +148,7 @@ test('the deck header counts the whole ballot: with 17 pending of 20 it walks 4 
   for (let vote = 0; vote < 17; vote++) {
     const cards = quickDeckCards(month, ledger, { reviewed: round.reviewed });
     assert.ok(cards.length <= 8, 'the drawn list stays short');
-    const { position, total } = quickDeckPosition(ballotProgress(month, ledger));
+    const { position, total } = quickDeckPosition(ballotProgress(month, ledger, round.reviewed));
     seen.push(`${position} de ${total}`);
     const top = cards[0].game.id;
     round = answerInRound(round, top);
@@ -160,6 +160,15 @@ test('the deck header counts the whole ballot: with 17 pending of 20 it walks 4 
   assert.ok(seen.every(label => label.endsWith('de 20')));
   assert.deepEqual(quickDeckCards(month, ledger, { reviewed: round.reviewed }), []);
   assert.deepEqual(quickDeckPosition(ballotProgress(month, ledger)), { position: 20, total: 20 });
+});
+
+test('the deck header follows the cards answered in this round even when no vote reaches the ledger, and an undo moves it back', () => {
+  const first = quickVotingRound('club:2026-12');
+  const answered = answerInRound(answerInRound(first, 'g04'), 'g05');
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, answered.reviewed)), { position: 6, total: 20 });
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, answerInRound(answered, 'g01').reviewed)), { position: 6, total: 20 });
+  assert.deepEqual(quickDeckPosition(ballotProgress(month, emptyVoteLedger, undoInRound(answered, 'g05').reviewed)), { position: 5, total: 20 });
+  assert.deepEqual(ballotProgress(month, emptyVoteLedger, new Set(['elsewhere'])), ballotProgress(month));
 });
 
 test('the Votação progress counts votes in flight and saved ones before the ranking confirms them', () => {

@@ -54,11 +54,12 @@ import {
   saveQuickVotingRound,
   undoInRound,
   voteChoiceLabels,
-  voteBallot,
   votesHidden,
   votesLocked,
   releaseChoice,
   quickVoteLean,
+  quickVoteFailedMessage,
+  clubErrorMessage,
   usableImageUrl,
   votingProgressLabels,
   wouldPlayUsed,
@@ -173,7 +174,6 @@ export function QuickVotingDeck() {
     isHistorical: chosenIsHistorical,
     activeCycle,
     voteLimit,
-    showError,
   } = useApp();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
@@ -185,8 +185,6 @@ export function QuickVotingDeck() {
   const [returning, setReturning] = useState<string | null>(null);
   const [engaged, setEngaged] = useState(false);
   const [learnedLimit, setLearnedLimit] = useState<{ key: string; limit: number } | null>(null);
-  const ballot = voteBallot(clubId, user?.id, voteMonth);
-  const ledger = useVoteLedger(ballot);
   const [arrival, setArrival] = useState<{ key: string; open: boolean | null } | null>(null);
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
@@ -198,6 +196,7 @@ export function QuickVotingDeck() {
     hidden: votesHidden(privacy),
     me: { ...(profile || { id: user?.id ?? "", name: "Você", avatar_url: null }), reason: null, reasonText: null },
   });
+  const ledger = useVoteLedger(actions.ballot);
   const { refetch } = rankingQuery;
   const refreshRanking = useCallback(
     () => (enabled ? refetch().then((result) => !result.isError) : Promise.resolve(false)),
@@ -488,7 +487,7 @@ export function QuickVotingDeck() {
       setRound((current) => undoInRound(roundForKey(current, limitKey), gameId));
       if (last) setFinished(false);
       if (openNow.current) setReturning(gameId);
-      showError(result.error);
+      toast.show({ message: quickVoteFailedMessage(item.game.title, clubErrorMessage(result.error)), tone: "error", duration: 5000 });
     });
   }
 
@@ -588,7 +587,7 @@ export function QuickVotingDeck() {
 
   if (!clubId || (!shown && !done)) return null;
 
-  const { position, total } = quickDeckPosition(ballotProgress(rankingQuery.data || [], ledger));
+  const { position, total } = quickDeckPosition(ballotProgress(rankingQuery.data || [], ledger, round.reviewed));
   const lean = { "--lean-no": leanNo, "--lean-yes": leanYes, "--lean-mid": leanDown } as unknown as CSSProperties;
 
   return (
@@ -644,7 +643,7 @@ export function QuickVotingDeck() {
                       {votingProgressLabels.quickVoting}
                     </DialogPrimitive.Title>
                     <p
-                      className={cn("tabular w-11 text-right text-subhead text-label-2", !card && "invisible")}
+                      className={cn("tabular min-w-11 shrink-0 whitespace-nowrap text-right text-subhead text-label-2", !card && "invisible")}
                       aria-label={`Jogo ${position} de ${total}`}
                     >
                       {position} de {total}

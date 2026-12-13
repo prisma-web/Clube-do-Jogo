@@ -75,11 +75,15 @@ function ledgerChoice(entry: VoteLedgerEntry): VoteChoice | null {
   return entry.inFlight > 0 ? entry.pending : entry.saved;
 }
 
-export function ballotProgress(items: readonly Pick<RankingItem, 'votedByMe' | 'game'>[], ledger: VoteLedger = emptyVoteLedger): VotingProgress {
+export function ballotProgress(
+  items: readonly Pick<RankingItem, 'votedByMe' | 'game'>[],
+  ledger: VoteLedger = emptyVoteLedger,
+  answered: ReadonlySet<string> = new Set(),
+): VotingProgress {
   let voted = 0;
   for (const item of items) {
     const entry = ledger.get(item.game.id);
-    if (entry ? ledgerChoice(entry) !== null : item.votedByMe) voted++;
+    if (answered.has(item.game.id) || (entry ? ledgerChoice(entry) !== null : item.votedByMe)) voted++;
   }
   return { total: items.length, voted, pending: items.length - voted };
 }
