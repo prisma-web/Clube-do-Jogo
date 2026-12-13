@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Linking, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IMAGE_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from '@clube-do-jogo/domain';
+import { IMAGE_FADE_MS, trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeWatchUrl } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
-import { TrailerPlayer } from './TrailerPlayer';
+import { TRAILER_BAR, type useTrailer } from './TrailerDock';
+import { videoSize } from './trailer-geometry';
+
+const UNDER_COVER = 64;
 
 export function heroHeight(width: number, height: number, top: number) {
   return Math.min((width * 9) / 16, height * 0.44) + top;
@@ -21,14 +24,12 @@ export function OverMedia({ icon, label, onPress, menu }: { icon: IconName; labe
   );
 }
 
-export function GameHero({ title, cover, trailer }: { title: string; cover: string | null; trailer: string | null | undefined }) {
+export function GameHero({ title, cover, trailer }: { title: string; cover: string | null; trailer: ReturnType<typeof useTrailer> }) {
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const bg = useColor('bg').slice(0, 7);
   const [failed, setFailed] = useState<readonly string[]>([]);
-  const [unavailable, setUnavailable] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const id = youtubeVideoId(trailer);
+  const { videoId: id, unavailable } = trailer;
   const thumbnail = id ? youtubeThumbnailUrl(id) : null;
   const shot = thumbnail && !failed.includes(thumbnail) ? thumbnail : null;
   const coverUrl = imageUrl(cover);
@@ -38,27 +39,18 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   const shotWidth = Math.max(width, (h * 16) / 9);
   const hue = [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
 
-  const play = () => {
-    if (id) setPlaying(true);
-  };
-
-  if (id && playing && !unavailable)
+  if (trailer.playing)
     return (
-      <View style={{ height: h, paddingTop: top }} className="bg-black">
-        <TrailerPlayer
-          videoId={id}
-          onUnavailable={() => {
-            setPlaying(false);
-            setUnavailable(true);
-          }}
-        />
-        <View className="absolute inset-x-0 items-center" style={{ top: top + 8 }}>
-          <Press label={trailerLabels.close} onPress={() => setPlaying(false)} className="h-9 flex-row items-center gap-1.5 rounded-full bg-black/55 pl-3 pr-3.5">
-            <Icon name="x" size={16} color="#ffffff" />
-            <Text className="text-subhead font-medium" style={{ color: '#ffffff' }}>
-              {trailerLabels.close}
-            </Text>
-          </Press>
+      <View style={{ height: top + TRAILER_BAR + videoSize(width).height + UNDER_COVER }}>
+        <View className="bg-black" style={{ height: top + TRAILER_BAR + videoSize(width).height }}>
+          <View className="absolute inset-x-0 items-center" style={{ top: top + 12 }}>
+            <Press label={trailerLabels.close} onPress={trailer.stop} className="h-9 flex-row items-center gap-1.5 rounded-full bg-white/20 pl-3 pr-3.5">
+              <Icon name="x" size={16} color="#ffffff" />
+              <Text className="text-subhead font-medium" style={{ color: '#ffffff' }}>
+                {trailerLabels.close}
+              </Text>
+            </Press>
+          </View>
         </View>
       </View>
     );
@@ -88,7 +80,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
       <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0) 40%, ${bg}00 55%, ${bg})` }} />
       {id && !unavailable ? (
         <View className="absolute inset-x-0 items-center" style={{ top: top + (h - top) * 0.46 - 22 }}>
-          <Press label={trailerLabels.title(title)} onPress={play} className="h-11 flex-row items-center gap-2 rounded-full bg-black/45 pl-4 pr-5">
+          <Press label={trailerLabels.title(title)} onPress={trailer.play} className="h-11 flex-row items-center gap-2 rounded-full bg-black/45 pl-4 pr-5">
             <Icon name="play" size={16} fill color="#ffffff" />
             <Text className="text-body font-semibold" style={{ color: '#ffffff' }}>
               {trailerLabels.play}

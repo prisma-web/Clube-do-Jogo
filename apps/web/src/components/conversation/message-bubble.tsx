@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Copy, CornerUpLeft, Ellipsis, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { parseMentions } from "@clube-do-jogo/domain/mentions";
@@ -218,7 +219,7 @@ export const MessageBubble = memo(function MessageBubble({
                 )}
               >
                 <span className="text-[0.85rem] leading-none">{reaction.emoji}</span>
-                {reaction.count}
+                <RollingNumber value={reaction.count} />
               </button>
             ))}
           </div>

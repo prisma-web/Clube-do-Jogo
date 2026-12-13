@@ -3,16 +3,16 @@ import { useNotificationBadges } from '@clube-do-jogo/client';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon, Press } from '@/ui/base';
-import { Badge } from '@/ui/badges';
+import { QuestMarker } from '@/ui/quest-marker';
 import { Avatar } from '@/ui/media';
 
 export function NotificationsButton() {
-  const { total } = useNotificationBadges();
+  const { total, known } = useNotificationBadges();
   return (
     <Press feedback="scale" label={total ? `Notificações, ${total} não lidas` : 'Notificações'} onPress={() => go('/atividade')} className="size-11 items-center justify-center rounded-button">
       <Icon name="bell" size={22} color="label-2" />
       <View className="absolute right-0.5 top-0.5">
-        <Badge count={total} />
+        <QuestMarker count={known ? total : null} />
       </View>
     </Press>
   );

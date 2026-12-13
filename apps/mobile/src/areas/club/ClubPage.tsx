@@ -10,6 +10,7 @@ import { useApp } from '@/boot/app-provider';
 import { ClubScope } from '@/boot/club-scope';
 import { isSwitchingClub } from '@/state/club-session';
 import { go, goBack } from '@/lib/nav';
+import type { IconName } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
 import { TabScreen } from '@/ui/screen';
@@ -21,6 +22,7 @@ import { NowTab } from './NowTab';
 import { ShelfTab } from './ShelfTab';
 
 const FALLBACK: ClubTab = 'agora';
+const TAB_ICONS: Record<ClubTab, IconName> = { agora: 'gamepad-2', votacao: 'trophy', membros: 'users-round', estante: 'library-big' };
 
 type Params = { aba?: string; mes?: string; [QUICK_VOTING_PARAM]?: string };
 
@@ -56,7 +58,7 @@ function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
         value={FALLBACK}
         onChange={() => undefined}
         heading={<Skeleton className="h-7 w-1/2" />}
-        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], content: null }))}
+        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], compactIcon: TAB_ICONS[value], content: null }))}
         loading={error && !switching ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
       />
     );
@@ -86,7 +88,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
   const tab: ClubTab = isClubTab(params.aba) ? params.aba : FALLBACK;
   const quickRequested = params[QUICK_VOTING_PARAM] === QUICK_VOTING_START;
 
-  const reload = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: keys.club(session) })]);
+  const reload = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: keys.club(session) }), queryClient.invalidateQueries({ queryKey: keys.meetingLists(session) })]);
   const month = params.mes ?? null;
   const voting = tab === 'votacao';
 
@@ -117,7 +119,7 @@ function ClubTabs({ club, back }: { club: ClubMembership; back?: boolean }) {
           </View>
         }
         trailing={isClubManager(clubRole) ? <IconButton icon="settings-2" label="Ajustes do clube" variant="plain" onPress={() => go(`/c/${slug}/configuracoes`)} /> : null}
-        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], list: value !== 'agora', onRefresh: reload, content: content[value] }))}
+        tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], compactIcon: TAB_ICONS[value], list: value !== 'agora', onRefresh: reload, content: content[value] }))}
       />
       <ClubSwitcherSheet open={switcher} onClose={() => setSwitcher(false)} tab={tab} />
     </View>

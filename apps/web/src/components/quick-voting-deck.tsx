@@ -39,6 +39,7 @@ import {
   quickDeckFlightTarget,
   quickDeckPreloadCards,
   quickDeckPreparationFresh,
+  quickDeckThrow,
   quickDeckRoundKey,
   quickDeckStaleAfterHidden,
   quickDeckWouldPlayBlocked,
@@ -491,7 +492,7 @@ export function QuickVotingDeck() {
     });
   }
 
-  function fly(item: RankingItem, direction: QuickDeckDirection) {
+  function fly(item: RankingItem, direction: QuickDeckDirection, velocity?: { x: number; y: number }) {
     const id = item.game.id;
     const values = cardValues.get(id) ?? freshValues(id);
     cardValues.delete(id);
@@ -501,11 +502,16 @@ export function QuickVotingDeck() {
       void animate(values.fade, 0, { duration: 0.18, ease: "easeOut" }).then(landed);
       return;
     }
-    const target = quickDeckFlightTarget(
-      direction,
-      { x: values.x.get(), y: values.y.get() },
-      { width: window.innerWidth, height: window.innerHeight },
-    );
+    const from = { x: values.x.get(), y: values.y.get() };
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    if (velocity && direction !== "left") {
+      const path = quickDeckThrow(direction, from, velocity, viewport);
+      const x = animate(values.x, path.x, { type: "tween", duration: path.duration / 1000, ease: [...path.easeX] });
+      const y = animate(values.y, path.y, { type: "tween", duration: path.duration / 1000, ease: [...path.easeY] });
+      void (direction === "down" ? y : x).then(landed);
+      return;
+    }
+    const target = quickDeckFlightTarget(direction, from, viewport);
     if (direction === "down") {
       void animate(values.x, target.x, flight);
       void animate(values.y, target.y, flight).then(landed);
@@ -554,14 +560,14 @@ export function QuickVotingDeck() {
     commit(gameId, "would_not_play", reason, reasonText);
   }
 
-  function choose(gameId: string, choice: VoteChoice, fromDrag = false) {
+  function choose(gameId: string, choice: VoteChoice, velocity?: { x: number; y: number }) {
     const decision = quickDeckDecision({ choice, gameId, topId: card?.game.id ?? null, idle: !holding, wouldPlayBlocked });
     if (decision === "ignore" || !card) {
-      if (fromDrag) springBack(cardValues.get(gameId) ?? null);
+      if (velocity) springBack(cardValues.get(gameId) ?? null);
       return;
     }
     if (decision === "refuse") {
-      refuseWouldPlay(!fromDrag);
+      refuseWouldPlay(!velocity);
       return;
     }
     if (decision === "hold") {
@@ -569,13 +575,13 @@ export function QuickVotingDeck() {
       return;
     }
     setEngaged(true);
-    fly(card, quickDeckDirection(choice));
+    fly(card, quickDeckDirection(choice), velocity);
     commit(gameId, choice);
   }
 
   function onDragEnd(gameId: string, { offset, velocity }: PanInfo) {
     const choice = releaseChoice(offset.x, offset.y, velocity.x, velocity.y);
-    if (choice) choose(gameId, choice, true);
+    if (choice) choose(gameId, choice, velocity);
     else springBack(cardValues.get(gameId) ?? null);
   }
 

@@ -3,8 +3,10 @@ import * as SystemUI from 'expo-system-ui';
 import { Uniwind, useCSSVariable, useUniwind } from 'uniwind';
 import { DEFAULT_THEME, resolveTheme, themes, THEME_STORAGE_KEY, type ThemeId } from '@clube-do-jogo/domain/themes';
 import { getPref, setPref, usePref } from '@/lib/prefs';
+import { hexMix } from './hex';
 
 export type { ThemeId };
+export { hexMix };
 export const THEMES = themes;
 export const REM = 17;
 
@@ -74,16 +76,6 @@ export function useTint(tint: string | null | undefined, fallback = 'accent'): s
 export function useRadius(name: 'control' | 'card' | 'sheet' | 'button' | 'field'): number {
   const raw = useCSSVariable(`--radius-${name}`);
   return typeof raw === 'number' ? raw : parseFloat(String(raw ?? 0)) || 0;
-}
-
-export function hexMix(a: string, b: string, t: number): string {
-  const parse = (h: string) => {
-    const s = h.replace('#', '');
-    return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));
-  };
-  if (!/^#[0-9a-f]{6}/i.test(a) || !/^#[0-9a-f]{6}/i.test(b)) return a;
-  const [x, y] = [parse(a), parse(b)];
-  return `#${x.map((v, i) => Math.round(v * t + y[i] * (1 - t)).toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function useRatingStarColor(): string {

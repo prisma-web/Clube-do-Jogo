@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged, MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL,
-  isMeetingOpen, leadingMeetingOption, meetingActions, meetingCreatedMessage, meetingTabOf, MEETING_TAB_VALUES, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
+  defaultMeetingGame, isMeetingOpen, leadingMeetingOption, meetingGameChoices, meetingGameOf, meetingActions, meetingCreatedMessage, meetingTabOf, MEETING_TAB_VALUES, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
   meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
   rsvpReasonSuggested, showsAttendance, sortMeetingOptions, splitMeetings, withDetailRsvp, withOptionVote, withSummaryRsvp,
   type ClubMeetingDetail, type ClubMeetingSummary, type MeetingStatus,
@@ -66,6 +66,8 @@ test('labels, the "alterado" mark and the suggested reason', () => {
   assert.equal(meetingLabel({ title: null, label: 'Encontro de Hades' }), 'Encontro de Hades');
   assert.equal(meetingLabel({ title: '' }, 'Celeste'), 'Encontro de Celeste');
   assert.equal(meetingLabel({ title: null }), 'Encontro do clube');
+  assert.equal(meetingLabel({ title: null, awaiting_next_cycle: true }), 'Encontro do próximo jogo');
+  assert.equal(meetingLabel({ title: 'Encontro de Chrono Trigger', awaiting_next_cycle: true }), 'Encontro de Chrono Trigger');
   assert.equal(isMeetingChanged({ status: 'scheduled', changed_at: at(-1) }), true);
   assert.equal(isMeetingChanged({ status: 'scheduled', changed_at: null }), false);
   assert.deepEqual([MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL], ['Alterado', 'Data a definir']);
@@ -132,7 +134,7 @@ test('planning cue and copy', () => {
 });
 
 const base = { title: 'Noite', mode: 'in_person' as const, notes: null, starts_at: '2026-12-20T22:00:00.000Z', location_name: 'Café', location_url: null };
-const values = { title: 'Noite', mode: 'in_person' as const, notes: '', startsAt: '2026-12-20T22:00:00.000Z', placeName: 'Café', placeUrl: '' };
+const values = { title: 'Noite', mode: 'in_person' as const, notes: '', startsAt: '2026-12-20T22:00:00.000Z', placeName: 'Café', placeUrl: '', game: null };
 
 test('edit sends only what changed; date and place only when rescheduling is allowed', () => {
   assert.deepEqual(meetingEditChanges(base, values, true), {});
@@ -141,6 +143,28 @@ test('edit sends only what changed; date and place only when rescheduling is all
   assert.deepEqual(meetingEditChanges(base, moved, true), { starts_at: '2026-12-21T22:00:00.000Z', location_name: 'Bar', location_url: 'https://m' });
   assert.deepEqual(meetingEditChanges(base, moved, false), {}, 'without reschedule rights date and place are never sent');
   assert.deepEqual(meetingEditChanges(base, { ...values, startsAt: null }, true), {}, 'a cleared date is not sent');
+  assert.deepEqual(meetingEditChanges(base, { ...values, game: 'current' }, false, 'current'), {}, 'an unchanged game is not sent');
+  assert.deepEqual(meetingEditChanges(base, { ...values, game: 'next' }, false, 'current'), { game: 'next' });
+  assert.deepEqual(meetingEditChanges(base, values, false, null), {}, 'a meeting of an older cycle keeps it until a choice is made');
+  assert.deepEqual(meetingEditChanges(base, { ...values, game: 'current' }, false, null), { game: 'current' });
+});
+
+test('game choice: the date picks the default, and an existing meeting reads back its choice', () => {
+  assert.equal(defaultMeetingGame(null, '2026-12'), 'current', 'no date yet: the current game');
+  assert.equal(defaultMeetingGame('2026-12-20T22:00:00.000Z', '2026-12'), 'current');
+  assert.equal(defaultMeetingGame('2027-01-01T02:00:00.000Z', '2026-12'), 'current', 'still 31 Dec at 23:00 in the club time zone');
+  assert.equal(defaultMeetingGame('2027-01-09T22:00:00.000Z', '2026-12'), 'next', 'after the month of the current cycle');
+  assert.equal(defaultMeetingGame('2027-01-09T22:00:00.000Z', '2026-11'), 'next', 'the production case: 9 Jan while November is still active');
+  assert.equal(defaultMeetingGame('2026-11-30T22:00:00.000Z', '2026-12'), 'current', 'a date before the cycle month is not the next game');
+  assert.equal(defaultMeetingGame(null, null), 'next', 'no current cycle: the next game');
+  assert.equal(defaultMeetingGame('not a date', '2026-12'), 'current');
+  assert.equal(meetingGameOf({ cycle_id: 'c1', awaiting_next_cycle: false }, 'c1'), 'current');
+  assert.equal(meetingGameOf({ cycle_id: null, awaiting_next_cycle: true }, 'c1'), 'next');
+  assert.equal(meetingGameOf({ cycle_id: null, awaiting_next_cycle: false }, 'c1'), 'none');
+  assert.equal(meetingGameOf({ cycle_id: null }, 'c1'), 'none', 'rows from before the column existed');
+  assert.equal(meetingGameOf({ cycle_id: 'old', awaiting_next_cycle: false }, 'c1'), null, 'bound to an older cycle');
+  assert.deepEqual(meetingGameChoices(true), ['current', 'next', 'none']);
+  assert.deepEqual(meetingGameChoices(false), ['next', 'none']);
 });
 
 test('decision: suggested options, another date, later place, and the errors', () => {

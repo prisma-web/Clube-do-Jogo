@@ -11,6 +11,11 @@
   );
 }
 .tone-soft { background: color-mix(in srgb, var(--tone) 16%, transparent); }
+:is([data-choice], [data-my-vote]).tone-neutral.tone-soft {
+  color: var(--label);
+  background: color-mix(in srgb, var(--tone) var(--neutral-fill), transparent);
+  box-shadow: inset 0 0 0 var(--neutral-edge-width) color-mix(in srgb, var(--tone) var(--neutral-edge), transparent);
+}
 
 @layer components {
   .ui-button-filled {
@@ -48,12 +53,10 @@
 
 .rating-star { color: var(--rating-star); }
 
-.favorite-hand-card:nth-child(odd) { rotate: -1.4deg; }
-.favorite-hand-card:nth-child(even) { rotate: 1.4deg; }
+.favorite-hand-card { transform: translateY(calc(var(--drop, 0) * 1px)) rotate(calc(var(--tilt, 0) * 1deg)); }
 @supports (animation-timeline: view(inline)) {
   @media (prefers-reduced-motion: no-preference) {
     .favorite-hand-card:nth-child(n) {
-      rotate: none;
       animation: favorite-hand linear both;
       animation-timeline: view(inline);
     }

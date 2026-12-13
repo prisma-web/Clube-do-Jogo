@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { calendarTile } from '@clube-do-jogo/domain/when';
 import type { GameLog } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { useRadius } from '@/theme';
@@ -45,16 +44,6 @@ export function LogMarks({ log }: { log: Pick<GameLog, 'rating' | 'review'> }) {
           <Icon name="message-square-text" size={14} color="label-2" />
         </View>
       ) : null}
-    </View>
-  );
-}
-
-export function DateTile({ date, size = 44 }: { date: string; size?: number }) {
-  const tile = calendarTile(date);
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="shrink-0 items-center justify-center rounded-control bg-fill-3" style={{ width: size, height: size }}>
-      <Text className="text-caption2 font-semibold leading-3 text-accent-text">{tile.month}</Text>
-      <Text className="tabular text-title3 font-semibold leading-6 text-label">{tile.day}</Text>
     </View>
   );
 }

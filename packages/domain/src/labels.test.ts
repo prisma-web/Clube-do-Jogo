@@ -93,6 +93,7 @@ import {
   notesSyncLabels,
   sortLabels,
   trailerLabels,
+  meetingGameLabels,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -462,6 +463,8 @@ test('pins the game and tab menu copy', () => {
     favorite: 'Favoritar',
     unfavorite: 'Remover dos favoritos',
     favoriteShort: 'Favorito',
+    wantShort: 'Quero',
+    notes: 'Anotar',
     list: 'Adicionar a uma lista',
     listShort: 'Lista',
     registrosShort: 'Registros',
@@ -501,9 +504,10 @@ test('pins the club administration wording', () => {
 });
 
 test('pins the trailer wording', () => {
-  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
+  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.restore, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
     'Trailer',
     'Fechar trailer',
+    'Voltar ao trailer',
     'Não foi possível abrir o trailer',
     'Abrir no YouTube',
     'Trailer de Hades',
@@ -632,4 +636,13 @@ test('pins the words of drag-and-drop sorting', () => {
   assert.equal(sortLabels.dropped('Hades', 3, 5), 'Hades solto na posição 3 de 5.');
   assert.equal(sortLabels.moved('Hades', 1, 5), 'Hades movido para a posição 1 de 5.');
   assert.equal(sortLabels.cancelled('Hades'), 'Movimento cancelado. Hades voltou ao lugar.');
+});
+
+test('pins the words of the meeting game choice', () => {
+  assert.equal(meetingGameLabels.section, 'De qual jogo?');
+  assert.deepEqual(meetingGameLabels.choices, { current: 'Jogo atual', next: 'Próximo jogo (ainda em votação)', none: 'Sem jogo' });
+  assert.equal(meetingGameLabels.nextMeeting, 'Encontro do próximo jogo');
+  assert.equal(meetingGameLabels.meetingOf('Chrono Trigger'), 'Encontro de Chrono Trigger');
+  assert.equal(meetingGameLabels.confirmed, 'Encontro confirmado');
+  assert.equal(meetingGameLabels.gameSet, 'Jogo definido');
 });

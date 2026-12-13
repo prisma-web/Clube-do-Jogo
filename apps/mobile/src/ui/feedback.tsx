@@ -21,7 +21,7 @@ export function EmptyState({ icon, title, message, action }: { icon?: IconName; 
   );
 }
 
-function useCalm() {
+export function useCalm() {
   const system = useReducedMotion();
   const [preferred] = useReduceMotion();
   return system || preferred;

@@ -196,6 +196,12 @@ termina.
 | --- | --- | --- | --- |
 | Check que marca (marcar como jogado, item de lista) | 0–1 | 1 + 5 | Escala com mola curta no ícone, `feedback('checkOff')`; sem partícula no caso comum |
 | Explosão ao marcar (faíscas) | 1 | 1 (≤ 8 views) ou 2 | Até 8 pontos em `transform`/`opacity` desmontados ao fim (`LikeHeart`); acima disso, a camada de efeitos em canvas |
+| Puxar para atualizar (app) | 0–1 | 1 + 5 | Logo do clube segue o puxão; os 4 botões acendem por opacidade e afundam por escala ao atualizar (`pull-mark.tsx`, `pull-mark.ts`) |
+| “Comecei a jogar” | 1 | 1 | Ícone de salvar e barra cheia por `translateX` no próprio botão, por `SAVE_POINT_MS`; a ação sai no toque |
+| Conquista (“Já joguei”, jogo do mês) | 1 | 1 + 5 | Aviso existente com capa e troféu; duas batidas (`ACHIEVEMENT_BEATS`) |
+| Faíscas do tema no botão primário | 1 | 1 (app) / 2 (web) | Só Fogueira (faíscas) e Bosque (vaga-lumes), orçamento fixo em `sparks.ts`; uma camada montada, parada até o toque |
+| Não lidas no sino | 0 | 1 | “!” que pula uma vez quando o número aumenta |
+| Contadores | 0–1 | 1 | `RollingNumber` nos dois apps: só o dígito que mudou rola, e só quando o valor do mesmo item muda |
 | "Votou em tudo" | 3 | 2 ou 3 + 5 | Confete num canvas (atlas de 3–4 formas) ou um dotLottie; `feedback('complete')`; pulável |
 | Abrir um pacote (booster) | 3 | 2 (Skia/Canvas) + shader + 5 | Pacote e cartas como imagens prontas; rasgo e brilho em shader; partículas no mesmo canvas; um relógio só |
 | Baú com letras rítmicas e partículas | 3 | 3 (dotLottie com máquina de estados) ou 2; 4 só se precisar girar livre | Letras e baú na mesma superfície (regra de mistura); partículas na camada de efeitos; som e haptic no ritmo |

@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_STACK, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
-import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
+import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
+import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
-import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
-import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
-import { CARD_EDGE, CARD_RATIO } from '../../apps/mobile/src/areas/voting/deck/geometry';
+import { cardPose, cardTilt, entranceTotal, impactTime, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
+import { placeDust, placeStreaks, placeWisps } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
+import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
+import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
+import { DECK_FINALE, DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
 
 const near = (actual: number, expected: number, message?: string) => assert.ok(Math.abs(actual - expected) < 1e-6, message ?? `${actual} ≠ ${expected}`);
 const box = { x: 0, y: 0, width: 200, height: 100 };
@@ -80,7 +83,7 @@ test('a card plans its edge on the ring box, its foil on the face box, and a ban
   const height = width * CARD_RATIO;
   const rainbow = cardFoilPlan(gameWithFoil('rainbow'), width);
   assert.deepEqual(rainbow.edge.box, { x: -width / 2, y: -height / 2, width: width * 2, height: height * 2 });
-  assert.deepEqual(rainbow.art[0].box, { x: CARD_EDGE - width / 2, y: CARD_EDGE - height / 2, width: width * 2, height: height * 2 });
+  assert.deepEqual(rainbow.art[0].box, { x: cardEdge(width) - width / 2, y: cardEdge(width) - height / 2, width: width * 2, height: height * 2 });
   assert.equal(rainbow.art[0].damping, HOT_DAMPING);
   assert.equal(rainbow.art[1].damping, 1);
   assert.equal(rainbow.band, null);
@@ -99,6 +102,13 @@ test('foil rests at its base opacity and slides with the tilt like the old anima
   near(tilted.dx, 0.3 * 300 * 2);
   near(tilted.dy, -0.22 * 400 * 2 * 0.5);
   near(tilted.opacity, 0.95 * HOT_DAMPING);
+});
+
+test('a phone held still shows the foil at its rest level; turning it raises the foil to the moving level', () => {
+  const { foil } = DECK_STYLE;
+  assert.equal(motionStrength(foil.strength, foil.moving, motionAmount(0, 0, foil.response)), foil.strength);
+  assert.equal(motionStrength(foil.strength, foil.moving, motionAmount(0.6, -0.4, foil.response)), foil.moving);
+  near(motionAmount(0.2, 0, foil.response), 0.2 * foil.response);
 });
 
 const card = (id: string) => ({ game: { id } });
@@ -170,7 +180,7 @@ function compose(steps: Step[], point: [number, number]): [number, number] {
 test('a resting stack card sits at its place in the pile, turned around the bottom centre like the old views', () => {
   const width = 300;
   const height = 420;
-  const place = QUICK_DECK_STACK[1];
+  const place = DECK_STYLE.stack[1];
   const steps = stackSteps({ px: place.x, py: place.y, pr: place.rotate, ps: place.scale, x: 0, y: 0 }, false, false, width, height);
   assert.ok(steps.some((step) => 'perspective' in step && step.perspective === STACK_PERSPECTIVE));
   const flat = steps.filter((step) => !('perspective' in step) && !('rotateX' in step) && !('rotateY' in step));
@@ -196,10 +206,71 @@ test('at the end of the deal every pile card faces up at its stack place, so the
   const identity = (p: number) => p;
   for (let depth = 0; depth < QUICK_DECK_ENTRANCE.maxCards; depth++) {
     const pose = cardPose(t, depth, 12345, identity, identity);
-    const place = QUICK_DECK_STACK[Math.min(depth, QUICK_DECK_STACK.length - 1)];
+    const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
     assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale });
     const steps = pileSteps(t, depth, 'front', pose, 300, 420);
     const flip = steps.find((step): step is { rotateY: number } => 'rotateY' in step);
     near(flip?.rotateY ?? 1, 0);
   }
+});
+
+function recorder(count: number) {
+  const sizes: number[] = [];
+  const xforms = Array.from({ length: count }, () => ({ set: (scos: number, ssin: number) => void sizes.push(Math.hypot(scos, ssin)) }));
+  const drawn = (place: () => void) => {
+    sizes.length = 0;
+    place();
+    assert.equal(sizes.length, count);
+    return sizes.filter((size) => size > 0).length;
+  };
+  return { xforms, drawn };
+}
+
+test('wisps only show while the charge gathers', () => {
+  const { xforms, drawn } = recorder(12);
+  const at = (t: number) => drawn(() => placeWisps(xforms, t, 100, 700, 0, 0, 300, 80));
+  assert.equal(at(99), 0);
+  assert.equal(at(700), 0);
+  assert.ok(at(500) > 0);
+});
+
+test('streaks and dust start at the impact and are gone when their life ends', () => {
+  const { xforms, drawn } = recorder(12);
+  for (const place of [(t: number) => placeStreaks(xforms, t, 1000, 400, 0, 0, 300, 120), (t: number) => placeDust(xforms, t, 1000, 400, 0, 0, 300, 100, 70)]) {
+    assert.equal(drawn(() => place(999)), 0);
+    assert.ok(drawn(() => place(1100)) === 12);
+    assert.equal(drawn(() => place(1400)), 0);
+  }
+});
+
+test('the hit pause holds the impact pose and then carries on late by its length', () => {
+  assert.equal(impactTime(1799, 1800, 50), 1799);
+  assert.equal(impactTime(1800, 1800, 50), 1800);
+  assert.equal(impactTime(1840, 1800, 50), 1800);
+  assert.equal(impactTime(1900, 1800, 50), 1850);
+});
+
+test('the entrance impact finishes inside the entrance, so no effect is cut off', () => {
+  assert.ok(QUICK_DECK_ENTRANCE.burstAt + DECK_STYLE.burst.hold + DECK_STYLE.burst.life <= entranceTotal(false));
+});
+
+test('every thrown card stays drawn until it has left the screen, within the finale', () => {
+  const [width, height, reach] = [400, 900, 60];
+  for (const fromY of [height * 0.25, height * 0.45, height * 0.65]) {
+    for (let i = 0; i < DECK_FINALE.cards; i++) {
+      let last: { y: number } | null = null;
+      for (let t = 0; t <= DECK_FINALE.life; t += 8) {
+        const card = tossedCard(i, t, width, height, fromY, reach);
+        if (card.shown) last = card;
+      }
+      assert.ok(last && last.y - reach > height - 40, `card ${i} stops at ${last?.y}`);
+      assert.equal(tossedCard(i, DECK_FINALE.life - DECK_FINALE.hold, width, height, fromY, reach).shown, false);
+    }
+  }
+});
+
+test('a cover that takes too long gives way to the face without it, and a quick one is used', async () => {
+  assert.equal(await within(Promise.resolve('cover'), 50), 'cover');
+  assert.equal(await within(new Promise<string>(() => {}), 5), null);
+  await assert.rejects(within(Promise.reject(new Error('gone')), 50), /gone/);
 });

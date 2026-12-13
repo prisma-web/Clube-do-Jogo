@@ -14,6 +14,7 @@ import { Icon, Press, Text, type IconName } from '@/ui/base';
 import { Avatar } from '@/ui/media';
 import { useTones, type Tone } from '../voting/tone';
 import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
+import { RollingNumber } from '@/ui/rolling-number';
 
 const MAX_FACES = 7;
 
@@ -86,7 +87,7 @@ export function ProgressCounts({ rows }: { rows: readonly GameProgress[] | undef
         .filter((item) => item.value !== 0)
         .map((item) => (
           <View key={item.label}>
-            <Text className="text-headline tabular">{item.value}</Text>
+            <RollingNumber value={item.value} className="text-headline" />
             <Text className="text-caption text-label-2">{item.label}</Text>
           </View>
         ))}

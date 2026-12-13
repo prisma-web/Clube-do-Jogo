@@ -8,6 +8,7 @@ import { Icon, Press, Text } from '@/ui/base';
 import { Avatar } from '@/ui/media';
 import { alpha, mix } from '../../voting/tone';
 import { bounded, FEW_MAX } from '@/ui/bounded';
+import { RollingNumber } from '@/ui/rolling-number';
 
 const TIME_ESTIMATE = 2.5 * REM;
 const TimeRoom = createContext(TIME_ESTIMATE);
@@ -190,7 +191,7 @@ export const MessageBubble = memo(function MessageBubble({ message, myId, first,
                 <Text className="text-footnote" style={{ lineHeight: 16 }}>
                   {reaction.emoji}
                 </Text>
-                <Text className={`text-caption tabular ${reaction.mine ? 'font-semibold' : 'text-label-2'}`}>{reaction.count}</Text>
+                <RollingNumber value={reaction.count} className={`text-caption ${reaction.mine ? 'font-semibold' : 'text-label-2'}`} />
               </Press>
             ))}
           </View>

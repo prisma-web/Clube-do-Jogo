@@ -34,6 +34,7 @@ import {
   showsAttendance,
   sortMeetingOptions,
 } from "@clube-do-jogo/domain/meetings";
+import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { Conversation } from "@/components/conversation/conversation";
 import { ChangedPill, MeetingStatusPill, Pill, RsvpButtons, RsvpPill } from "@/components/meetings/meeting-bits";
@@ -141,6 +142,7 @@ function MeetingScreen({ meetingId }: { meetingId: string }) {
 function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: ReturnType<typeof useMeeting> }) {
   const { meeting } = detail;
   const { supabase, myId, edit, refresh, fail } = query;
+  const { activeCycle } = useAppPick("activeCycle");
   const toast = useToast();
   const [tab, setTab] = useTabParam("aba", MEETING_TAB_VALUES, "detalhes");
   const [editOpen, setEditOpen] = useState(false);
@@ -448,6 +450,7 @@ function MeetingContent({ detail, query }: { detail: ClubMeetingDetail; query: R
         onOpenChange={setEditOpen}
         supabase={supabase}
         meeting={meeting}
+        cycle={activeCycle}
         reschedule={can("reschedule")}
         onSaved={(saved) => {
           applySaved(saved);

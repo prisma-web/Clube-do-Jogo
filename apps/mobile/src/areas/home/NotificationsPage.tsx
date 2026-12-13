@@ -15,7 +15,7 @@ import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Card, ListTitle } from '@/ui/list';
 import { Avatar, Poster } from '@/ui/media';
 import { ScreenList } from '@/ui/screen';
-import { DateTile } from './parts';
+import { DateTile } from '@/ui/date-tile';
 
 const ICONS: Partial<Record<NotificationKind, IconName>> = {
   meeting_proposed: 'calendar-days',
@@ -38,7 +38,7 @@ const ICONS: Partial<Record<NotificationKind, IconName>> = {
 
 function Leading({ notification, startsAt, onOpen }: { notification: NotificationEntry; startsAt: string | null; onOpen: () => void }) {
   const { kind, actor, payload, cover } = notification;
-  if (startsAt) return <DateTile date={startsAt} />;
+  if (startsAt) return <DateTile date={startsAt} small />;
   if (cover) {
     const gameId = payload.game_id;
     return (

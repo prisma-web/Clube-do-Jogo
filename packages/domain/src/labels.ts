@@ -5,7 +5,7 @@ import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
-import type { ClubMemberRole } from './meetings';
+import type { ClubMemberRole, MeetingGame } from './meetings';
 import type { ClubTab } from './sections';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
@@ -961,6 +961,8 @@ export const gameMenuLabels = {
   favorite: 'Favoritar',
   unfavorite: 'Remover dos favoritos',
   favoriteShort: 'Favorito',
+  wantShort: 'Quero',
+  notes: 'Anotar',
   list: 'Adicionar a uma lista',
   listShort: 'Lista',
   registrosShort: 'Registros',
@@ -1064,6 +1066,7 @@ export const sortLabels = {
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',
+  restore: 'Voltar ao trailer',
   unavailable: 'Não foi possível abrir o trailer',
   openYoutube: 'Abrir no YouTube',
   title: (gameTitle: string) => `Trailer de ${gameTitle}`,
@@ -1151,3 +1154,29 @@ export const searchKindLabels = {
 export function countGames(count: number): string {
   return `${count} ${count === 1 ? 'jogo' : 'jogos'}`;
 }
+
+export const meetingGameLabels = {
+  section: 'De qual jogo?',
+  choices: {
+    current: 'Jogo atual',
+    next: 'Próximo jogo (ainda em votação)',
+    none: 'Sem jogo',
+  } satisfies Readonly<Record<MeetingGame, string>>,
+  nextHint: 'O encontro ganha o nome do jogo quando o próximo ciclo começar.',
+  nextMeeting: 'Encontro do próximo jogo',
+  clubMeeting: 'Encontro do clube',
+  meetingOf: (gameTitle: string) => `Encontro de ${gameTitle}`,
+  confirmed: 'Encontro confirmado',
+  gameSet: 'Jogo definido',
+} as const;
+
+export const achievementLabels = {
+  played: 'Jogo concluído',
+  club: 'Jogo do mês concluído',
+} as const satisfies Record<'played' | 'club', string>;
+
+export const revealPackLabels = {
+  title: 'Pacote de votos',
+  open: 'Abrir o pacote',
+  close: 'Guardar as cartas',
+} as const;

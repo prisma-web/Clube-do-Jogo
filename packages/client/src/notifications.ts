@@ -130,12 +130,14 @@ export function useUnreadSummary() {
 export interface NotificationBadges {
   total: number;
   byClub: Record<string, number>;
+  known: boolean;
 }
 
 export function useNotificationBadges(): NotificationBadges {
   useNotificationsLive();
-  const summary = useUnreadSummary().data ?? EMPTY_SUMMARY;
-  return { total: summary.total, byClub: summary.clubs };
+  const data = useUnreadSummary().data;
+  const summary = data ?? EMPTY_SUMMARY;
+  return { total: summary.total, byClub: summary.clubs, known: data !== undefined };
 }
 
 export function createNotificationsReconciler(

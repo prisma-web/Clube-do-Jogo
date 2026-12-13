@@ -5,6 +5,7 @@ import { emPixels, nativeShadow, useFill, useThemeShape, useThemeTokens, type Fi
 import { Icon, Press, Text, type IconName } from './base';
 import type { MenuItems } from './overlayStore';
 import { Paint } from './paint';
+import { emitSparks } from './sparks';
 
 export type ButtonVariant = 'filled' | 'tinted' | 'gray' | 'plain' | 'destructive' | 'glass';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -104,11 +105,12 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
     <Press
       label={label ?? title}
       onPress={disabled || loading ? undefined : onPress}
+      onTapAt={look === 'filled' ? emitSparks : undefined}
       menu={menu}
       menuOnTap={menuOnTap}
       disabled={disabled}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
-      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
+      className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${grow && size !== 'sm' ? 'gap-1.5 px-3' : s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
       {...face.pressHandlers}
     >

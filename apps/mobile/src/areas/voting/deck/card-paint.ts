@@ -34,7 +34,9 @@ import {
 import { cardInk, inkLayer, makeSprite, type CardSprite } from './card-ink';
 import { containBox, coverCrop, coverWindow, flowRows, letteringPlan, rowCount, type Box } from './card-layout';
 import { foilPlan } from './foil';
-import { CARD_EDGE, CARD_RATIO, CARD_ROOM, cardRadius } from './geometry';
+import { DECK_STYLE } from './style';
+import { paintFrameBody, paintFrameDetail, type FrameLook } from './frame-paint';
+import { CARD_RATIO, CARD_ROOM, cardEdge, cardRadius } from './geometry';
 import { enamel, genreHsl } from './paint';
 
 export const CARD_FONT = 'Geist';
@@ -209,7 +211,7 @@ function shellShadow(canvas: SkCanvas, outer: SkRRect) {
   shadow(canvas, outer, 2, 5, 0, 'rgba(0,0,0,0.45)');
 }
 
-function paintBase(item: RankingItem, cover: SkImage | null, layout: QuickCardLayout, width: number, px: number): SkImage {
+function paintBase(item: RankingItem, cover: SkImage | null, layout: QuickCardLayout, width: number, px: number, look: FrameLook): SkImage {
   const height = width * CARD_RATIO;
   const unit = width / 100;
   const radius = cardRadius(width);
@@ -217,9 +219,10 @@ function paintBase(item: RankingItem, cover: SkImage | null, layout: QuickCardLa
   canvas.translate(CARD_ROOM, CARD_ROOM);
   const outer = rrect({ x: 0, y: 0, width, height }, radius);
   shellShadow(canvas, outer);
-  canvas.drawRRect(outer, paint('#8d929c'));
-  const faceBox = { x: CARD_EDGE, y: CARD_EDGE, width: width - CARD_EDGE * 2, height: height - CARD_EDGE * 2 };
-  const face = rrect(faceBox, radius - CARD_EDGE);
+  paintFrameBody(canvas, width, look, quickCardFoilRecipe(quickCardStyle(item.game.id).foil, quickCardStyle(item.game.id).seed).gold);
+  const edge = cardEdge(width);
+  const faceBox = { x: edge, y: edge, width: width - edge * 2, height: height - edge * 2 };
+  const face = rrect(faceBox, radius - edge);
   canvas.save();
   canvas.clipRRect(face, ClipOp.Intersect, true);
   canvas.drawRRect(face, paint('#0c0c11'));
@@ -323,17 +326,19 @@ function genreTag(canvas: SkCanvas, genre: string, unit: number, x: number, y: n
   label.paint(canvas, x + unit * 2.8, y + unit * 1.25);
 }
 
-function paintOver(fonts: CardFonts, item: RankingItem, cover: SkImage | null, layout: QuickCardLayout, width: number, px: number): SkImage {
+function paintOver(fonts: CardFonts, item: RankingItem, cover: SkImage | null, layout: QuickCardLayout, width: number, px: number, look: FrameLook): SkImage {
   const height = width * CARD_RATIO;
   const unit = width / 100;
   const radius = cardRadius(width);
   const style = quickCardStyle(item.game.id);
   const gold = quickCardFoilRecipe(style.foil, style.seed).gold;
   const facts = gameCardFacts(item.game);
-  const glass = { width: width - CARD_EDGE * 2, height: height - CARD_EDGE * 2 };
+  const edge = cardEdge(width);
+  const glass = { width: width - edge * 2, height: height - edge * 2 };
   const { surface, canvas } = surfaceFor(width, height, px);
-  canvas.translate(CARD_EDGE, CARD_EDGE);
-  const glassShape = rrect({ x: 0, y: 0, ...glass }, radius - CARD_EDGE);
+  paintFrameDetail(canvas, width, look, gold);
+  canvas.translate(edge, edge);
+  const glassShape = rrect({ x: 0, y: 0, ...glass }, radius - edge);
   canvas.save();
   canvas.clipRRect(glassShape, ClipOp.Intersect, true);
 
@@ -477,7 +482,7 @@ function paintOver(fonts: CardFonts, item: RankingItem, cover: SkImage | null, l
   const rim = paint('rgba(255,255,255,0.09)');
   rim.setStyle(PaintStyle.Stroke);
   rim.setStrokeWidth(1);
-  canvas.drawRRect(rrect({ x: 0.5, y: 0.5, width: glass.width - 1, height: glass.height - 1 }, radius - CARD_EDGE - 0.5), rim);
+  canvas.drawRRect(rrect({ x: 0.5, y: 0.5, width: glass.width - 1, height: glass.height - 1 }, radius - edge - 0.5), rim);
   canvas.save();
   canvas.clipRRect(glassShape, ClipOp.Intersect, true);
   canvas.drawRect(Skia.XYWHRect(0, 0, glass.width, 1), paint('rgba(255,255,255,0.16)'));
@@ -489,19 +494,19 @@ export function coverLayout(cover: SkImage | null): QuickCardLayout {
   return cover ? quickCardLayout(cover.width() / cover.height()) : 'full';
 }
 
-export function paintCardBase(item: RankingItem, cover: SkImage | null, width: number, px: number): SkImage {
-  return paintBase(item, cover, coverLayout(cover), width, px);
+export function paintCardBase(item: RankingItem, cover: SkImage | null, width: number, px: number, look: FrameLook): SkImage {
+  return paintBase(item, cover, coverLayout(cover), width, px, look);
 }
 
-export function paintCardOver(fonts: CardFonts, item: RankingItem, cover: SkImage | null, width: number, px: number): SkImage {
-  return paintOver(fonts, item, cover, coverLayout(cover), width, px);
+export function paintCardOver(fonts: CardFonts, item: RankingItem, cover: SkImage | null, width: number, px: number, look: FrameLook): SkImage {
+  return paintOver(fonts, item, cover, coverLayout(cover), width, px, look);
 }
 
 export function cardSprite(item: RankingItem, cover: SkImage | null, base: SkImage, over: SkImage, width: number): CardSprite {
   return makeSprite(base, over, cardInk(item.game.id, width), coverLayout(cover) === 'full' && !!cover);
 }
 
-export function paintCardBack(fonts: CardFonts, art: SkImage | null, mark: SkImage | null, width: number, px: number): SkImage {
+export function paintCardBack(fonts: CardFonts, art: SkImage | null, mark: SkImage | null, width: number, px: number, look: FrameLook): SkImage {
   const height = width * CARD_RATIO;
   const unit = width / 100;
   const radius = cardRadius(width);
@@ -509,16 +514,17 @@ export function paintCardBack(fonts: CardFonts, art: SkImage | null, mark: SkIma
   canvas.translate(CARD_ROOM, CARD_ROOM);
   const outer = rrect({ x: 0, y: 0, width, height }, radius);
   shellShadow(canvas, outer);
-  canvas.drawRRect(outer, paint('#8d929c'));
-  const edge = inkLayer(foilPlan(QUICK_CARD_BACK.edge, { x: -width / 2, y: -height / 2, width: width * 2, height: height * 2 }, false));
-  edge.paint.setAlphaf(edge.o0);
-  edge.paint.setBlendMode(BlendMode.SrcOver);
+  paintFrameBody(canvas, width, look, false);
+  const holo = inkLayer(foilPlan(QUICK_CARD_BACK.edge, { x: -width / 2, y: -height / 2, width: width * 2, height: height * 2 }, false));
+  holo.paint.setAlphaf(holo.o0 * DECK_STYLE.frame.holo);
+  holo.paint.setBlendMode(BlendMode.SrcOver);
   canvas.save();
   canvas.clipRRect(outer, ClipOp.Intersect, true);
-  canvas.drawRect(Skia.XYWHRect(0, 0, width, height), edge.paint);
+  canvas.drawRect(Skia.XYWHRect(0, 0, width, height), holo.paint);
   canvas.restore();
-  const faceBox = { x: CARD_EDGE, y: CARD_EDGE, width: width - CARD_EDGE * 2, height: height - CARD_EDGE * 2 };
-  const face = rrect(faceBox, radius - CARD_EDGE);
+  const edge = cardEdge(width);
+  const faceBox = { x: edge, y: edge, width: width - edge * 2, height: height - edge * 2 };
+  const face = rrect(faceBox, radius - edge);
   canvas.save();
   canvas.clipRRect(face, ClipOp.Intersect, true);
   canvas.drawRRect(face, paint('#0c0c11'));
@@ -566,5 +572,6 @@ export function paintCardBack(fonts: CardFonts, art: SkImage | null, mark: SkIma
     canvas.drawCircle(cx, cy, dot / 2, paint(fill));
   });
   canvas.restore();
+  paintFrameDetail(canvas, width, look, false);
   return snapshot(surface);
 }

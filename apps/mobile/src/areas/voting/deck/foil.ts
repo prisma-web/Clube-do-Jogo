@@ -7,7 +7,7 @@ import {
   type QuickCardPaint,
   type QuickCardStop,
 } from '@clube-do-jogo/domain';
-import { CARD_EDGE, CARD_RATIO } from './geometry';
+import { CARD_RATIO, cardEdge } from './geometry';
 import { nativeColor } from './paint';
 
 export const HOT_DAMPING = 0.6;
@@ -146,7 +146,7 @@ export function cardFoilPlan(gameId: string, width: number): CardFoilPlan {
   const style = quickCardStyle(gameId);
   const recipe = quickCardFoilRecipe(style.foil, style.seed);
   const ring: FoilBox = { x: -width / 2, y: -height / 2, width: width * 2, height: height * 2 };
-  const face: FoilBox = { x: CARD_EDGE - width / 2, y: CARD_EDGE - height / 2, width: width * 2, height: height * 2 };
+  const face: FoilBox = { x: cardEdge(width) - width / 2, y: cardEdge(width) - height / 2, width: width * 2, height: height * 2 };
   return {
     width,
     height,
@@ -161,6 +161,16 @@ export function cardFoilPlan(gameId: string, width: number): CardFoilPlan {
 export function tiltMagnitude(nx: number, ny: number): number {
   'worklet';
   return Math.min(1, Math.hypot(nx, ny) * 1.25);
+}
+
+export function motionAmount(x: number, y: number, response: number): number {
+  'worklet';
+  return Math.min(1, Math.hypot(x, y) * response);
+}
+
+export function motionStrength(rest: number, moving: number, amount: number): number {
+  'worklet';
+  return rest + (moving - rest) * amount;
 }
 
 export function foilMotion(

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   groupNotificationsByDay, groupThreadMessages, isNotificationKind, notificationDestination, notificationTime, isThreadNotificationLevel, messageNotificationKind, notificationCard, notificationGroup, notificationText,
-  NOTIFICATION_KINDS, THREAD_NOTIFICATION_LEVELS, unreadCount,
+  NOTIFICATION_KINDS, notificationMeetingId, THREAD_NOTIFICATION_LEVELS, unreadCount, withCurrentMeetingLabels,
 } from './notifications';
 
 test('notification level decides what a message notifies', () => {
@@ -45,8 +45,12 @@ test('each notification type keeps its own pieces apart', () => {
   assert.deepEqual(notificationCard({ kind: 'meeting_cancelled', payload: meeting }), {
     title: 'Encontro cancelado', subject: 'Encontro de Hades', quote: 'Chuva', startsAt: null, place: null,
   });
-  const changed = (...fields: Array<'time' | 'place' | 'mode'>) => notificationCard({ kind: 'meeting_changed', payload: { changed: fields } }).title;
+  const changed = (...fields: Array<'time' | 'place' | 'mode' | 'game'>) => notificationCard({ kind: 'meeting_changed', payload: { changed: fields } }).title;
   assert.deepEqual([changed('time'), changed('place'), changed('time', 'place'), changed()], ['Nova data', 'Novo local', 'Encontro alterado', 'Encontro alterado']);
+  assert.equal(notificationCard({ kind: 'meeting_changed', payload: { changed: ['game'], status: 'scheduled' } }).title, 'Encontro confirmado');
+  assert.equal(notificationText({ kind: 'meeting_changed', payload: { changed: ['game'], status: 'planning', title: 'Encontro de Chrono Trigger' } }), 'Jogo definido: Encontro de Chrono Trigger');
+  assert.equal(changed('game'), 'Jogo definido');
+  assert.equal(changed('game', 'time'), 'Encontro alterado');
   assert.deepEqual(notificationCard({ kind: 'message_reply', payload: { actor_name: 'Bruno Teixeira', title: 'Encontro de Hades', preview: 'Eu levo' } }), {
     title: 'Bruno respondeu você', subject: 'Encontro de Hades', quote: 'Eu levo', startsAt: null, place: null,
   });
@@ -87,4 +91,21 @@ test('notification destination keeps safe paths and opens meeting threads in the
   const meeting = { kind: 'message_reply' as const, payload: { thread_kind: 'meeting' as const }, href: '/c/turma/encontros/1' };
   assert.equal(notificationDestination(meeting), '/c/turma/encontros/1?aba=conversa');
   assert.equal(notificationDestination({ ...meeting, href: '/c/turma/encontros/1?x=1' }), '/c/turma/encontros/1?x=1');
+});
+
+test('meeting notifications show the current meeting label; the snapshot stays when the meeting is gone', () => {
+  const scheduled = { kind: 'meeting_scheduled' as const, payload: { meeting_id: 'm1', title: 'Encontro de Cyberpunk 2077' } };
+  const message = { kind: 'message_new' as const, payload: { thread_kind: 'meeting' as const, thread_id: 'm1', title: 'Encontro de Cyberpunk 2077' } };
+  const cycleMessage = { kind: 'message_new' as const, payload: { thread_kind: 'cycle' as const, thread_id: 'c1', title: 'Chrono Trigger' } };
+  const gone = { kind: 'meeting_cancelled' as const, payload: { meeting_id: 'm2', title: 'Noite antiga' } };
+  const cycle = { kind: 'cycle_started' as const, payload: { cycle_id: 'c1', game_title: 'Chrono Trigger' } };
+  assert.deepEqual([scheduled, message, cycleMessage, gone, cycle].map(notificationMeetingId), ['m1', 'm1', null, 'm2', null]);
+  const labels = new Map([['m1', 'Encontro de Chrono Trigger'], ['c1', 'not a meeting']]);
+  const [fresh, freshMessage, sameCycleMessage, stale, sameCycle] = withCurrentMeetingLabels([scheduled, message, cycleMessage, gone, cycle], labels);
+  assert.equal(notificationText(fresh), 'Encontro marcado: Encontro de Chrono Trigger');
+  assert.equal(freshMessage.payload.title, 'Encontro de Chrono Trigger');
+  assert.equal(sameCycleMessage, cycleMessage);
+  assert.equal(stale, gone);
+  assert.equal(sameCycle, cycle);
+  assert.equal(scheduled.payload.title, 'Encontro de Cyberpunk 2077', 'the input is not mutated');
 });

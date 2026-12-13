@@ -1,10 +1,12 @@
 import { Users } from "lucide-react";
 import { secretVotingLabels } from "@clube-do-jogo/domain";
-import { voteChoiceOptions } from "@/components/vote-choice-options";
+import { neutralPaint, voteChoiceOptions } from "@/components/vote-choice-options";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import type { VoteChoice } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function VoteButtons({
+  id,
   value,
   counts,
   hideCounts = false,
@@ -14,6 +16,7 @@ export function VoteButtons({
   onChange,
   className,
 }: {
+  id?: string;
   value: VoteChoice | null;
   counts?: Record<VoteChoice, number>;
   hideCounts?: boolean;
@@ -58,6 +61,7 @@ export function VoteButtons({
             key={option.value}
             type="button"
             data-choice={option.value}
+            style={neutralPaint}
             disabled={blocked}
             title={blocked ? "Você já usou todos os seus votos “Jogaria” neste ciclo." : undefined}
             aria-label={[
@@ -73,7 +77,7 @@ export function VoteButtons({
               active ? "tone-soft tone-text" : "bg-fill-4 text-label-2 hover:bg-fill-3 hover:text-label",
             )}
           >
-            <option.Icon aria-hidden className={cn("size-4 shrink-0", hideCounts && "max-[420px]:hidden", active && "fill-current/20", blocked && "opacity-70")} />
+            <option.Icon aria-hidden className={cn("size-4 shrink-0", hideCounts && "max-[420px]:hidden", active && (option.value === "neutral" ? "stroke-[2.8]" : "fill-current/20"), blocked && "opacity-70")} />
             <span
               className={cn(
                 "truncate leading-4",
@@ -82,7 +86,7 @@ export function VoteButtons({
                 blocked && "opacity-70",
               )}
             >
-              {count ?? option.label}
+              {count === undefined ? option.label : <RollingNumber id={id && `${id}:${option.value}`} value={count} />}
             </span>
           </button>
         );
@@ -97,6 +101,7 @@ export function RevealedVote({ value, onSeeVotes, className }: { value: VoteChoi
     <div className={cn("@container flex min-w-0 items-center gap-2", className)}>
       <span
         data-my-vote={value ?? "none"}
+        style={neutralPaint}
         aria-label={option ? `${secretVotingLabels.yourVote}: ${option.label}` : secretVotingLabels.noVote}
         className={cn(
           "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-button px-2.5",

@@ -1,3 +1,4 @@
+import { meetingGameLabels } from './labels';
 import { dayKey, formatClock, formatDayHeading, formatRelative } from './when';
 export type NotificationKind =
   | 'meeting_proposed'
@@ -51,7 +52,7 @@ export interface NotificationPayload {
   starts_at?: string | null;
   mode?: string;
   location_name?: string | null;
-  changed?: Array<'time' | 'place' | 'mode'>;
+  changed?: Array<'time' | 'place' | 'mode' | 'game'>;
   previous_starts_at?: string | null;
   previous_location_name?: string | null;
   reason?: string | null;
@@ -89,7 +90,8 @@ export interface NotificationCard {
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
-function meetingChangeTitle(changed: NotificationPayload['changed']): string {
+function meetingChangeTitle({ changed, status }: Pick<NotificationPayload, 'changed' | 'status'>): string {
+  if (changed?.length === 1 && changed[0] === 'game') return status === 'scheduled' ? meetingGameLabels.confirmed : meetingGameLabels.gameSet;
   if (changed?.length === 1 && changed[0] === 'time') return 'Nova data';
   if (changed?.length === 1 && changed[0] === 'place') return 'Novo local';
   return 'Encontro alterado';
@@ -101,7 +103,7 @@ function notificationCardTitle({ kind, payload }: Pick<UserNotification, 'kind' 
     case 'meeting_proposed': return 'Encontro proposto';
     case 'meeting_created': return 'Novo encontro';
     case 'meeting_scheduled': return 'Encontro marcado';
-    case 'meeting_changed': return meetingChangeTitle(payload.changed);
+    case 'meeting_changed': return meetingChangeTitle(payload);
     case 'meeting_cancelled': return 'Encontro cancelado';
     case 'meeting_rsvp_reminder': return 'Você vai?';
     case 'meeting_reminder': return 'Lembrete de encontro';
@@ -132,6 +134,24 @@ export function notificationCard(notification: Pick<UserNotification, 'kind' | '
     };
   if (kind.startsWith('message_')) return { ...card, subject: text(payload.title), quote: text(payload.preview) };
   return { ...card, subject: text(payload.game_title) };
+}
+
+export function notificationMeetingId(notification: Pick<UserNotification, 'kind' | 'payload'>): string | null {
+  const { kind, payload } = notification;
+  if (kind.startsWith('meeting_')) return text(payload.meeting_id);
+  if (kind.startsWith('message_') && payload.thread_kind === 'meeting') return text(payload.thread_id);
+  return null;
+}
+
+export function withCurrentMeetingLabels<T extends Pick<UserNotification, 'kind' | 'payload'>>(
+  notifications: readonly T[],
+  labelOf: ReadonlyMap<string, string>,
+): T[] {
+  return notifications.map(notification => {
+    const meetingId = notificationMeetingId(notification);
+    const label = meetingId ? labelOf.get(meetingId) : undefined;
+    return label && label !== notification.payload.title ? { ...notification, payload: { ...notification.payload, title: label } } : notification;
+  });
 }
 
 export function notificationText(notification: Pick<UserNotification, 'kind' | 'payload'>): string {

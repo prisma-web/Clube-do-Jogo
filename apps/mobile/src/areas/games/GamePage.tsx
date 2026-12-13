@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Share, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from 'expo-router';
 import { gamePreview, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms } from '@clube-do-jogo/client';
 import { GAME_STATUS_LABELS, type GameStatus, gameDescriptionPreview, gameGalleryImages, gameHref, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels, userErrorMessage } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
@@ -25,6 +26,7 @@ import { GameAdminActions } from './GameAdminActions';
 import { GameHero, heroHeight, OverMedia } from './GameHero';
 import { CustomGameBadge, GameClubRelations, GameGallery, GameInformation, GameMugshots } from './GameSections';
 import { imagesPath } from './paths';
+import { TrailerDock, useTrailer } from './TrailerDock';
 
 function GameTopSkeleton() {
   const posterRadius = usePosterRadius();
@@ -72,12 +74,12 @@ function GameRestSkeleton() {
   );
 }
 
-function GameTop({ game, rating, status, signedIn, badge }: { game: { id: string; title: string; image_url?: string | null; release_year?: number | null; trailer_url?: string | null; duration_hours?: number | null }; rating: number | null; status: GameStatus | null | undefined; signedIn: boolean; badge?: React.ReactNode }) {
+function GameTop({ game, trailer, rating, status, signedIn, badge }: { game: { id: string; title: string; image_url?: string | null; release_year?: number | null; duration_hours?: number | null }; trailer: ReturnType<typeof useTrailer>; rating: number | null; status: GameStatus | null | undefined; signedIn: boolean; badge?: React.ReactNode }) {
   const cover = imageUrl(game.image_url);
   const facts = [game.release_year, game.duration_hours ? `${game.duration_hours} h` : null].filter(Boolean);
   return (
     <>
-      <GameHero title={game.title} cover={game.image_url ?? null} trailer={game.trailer_url} />
+      <GameHero title={game.title} cover={game.image_url ?? null} trailer={trailer} />
       <View className="-mt-16 flex-row items-end gap-4 px-4">
         <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="w-[6.5rem] shrink-0 self-start" style={{ elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
           <Poster src={game.image_url} title={game.title} ratio={2 / 3} hero />
@@ -149,9 +151,12 @@ export function GamePage({ id }: { id: string }) {
   const reveal = useReveal(loading);
   const [preview] = useState(() => (game ? null : gamePreview(id)));
   const known = game ?? (gameQuery.error ? null : preview);
+  const trailer = useTrailer(game?.trailer_url ?? null, useIsFocused());
+  const { videoId } = trailer;
+  const overlay = trailer.playing && videoId ? <TrailerDock videoId={videoId} onUnavailable={trailer.fail} /> : null;
   const ratingValue = !game || game.average_rating === null || game.average_rating === undefined ? null : Math.max(0, Math.min(10, game.average_rating / 10));
   const customClub = game?.custom_club_id ? (clubs.find((c) => c.id === game.custom_club_id) ?? null) : undefined;
-  const frame = known ? <GameTop game={known} rating={ratingValue} status={mine?.status} signedIn={signedIn} badge={customClub !== undefined ? <CustomGameBadge clubName={customClub?.name ?? null} /> : null} /> : null;
+  const frame = known ? <GameTop game={known} trailer={trailer} rating={ratingValue} status={mine?.status} signedIn={signedIn} badge={customClub !== undefined ? <CustomGameBadge clubName={customClub?.name ?? null} /> : null} /> : null;
 
   if (!game && gameQuery.error)
     return (
@@ -166,7 +171,7 @@ export function GamePage({ id }: { id: string }) {
     );
   if (reveal.holding)
     return (
-      <MediaScreen leading={back} trailing={<View className="flex-row gap-2">{shareButton}</View>} frame={frame}>
+      <MediaScreen leading={back} trailing={<View className="flex-row gap-2">{shareButton}</View>} frame={frame} overlay={overlay}>
         {reveal.hold(
           <>
             {known ? null : <GameTopSkeleton />}
@@ -197,6 +202,7 @@ export function GamePage({ id }: { id: string }) {
         </View>
       }
       frame={frame}
+      overlay={overlay}
     >
       <View className="px-4">
           {signedIn && mine ? (

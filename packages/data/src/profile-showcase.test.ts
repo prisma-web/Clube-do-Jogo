@@ -72,6 +72,15 @@ test('reads the showcase from the public profile, with its games even when they 
   ]);
 });
 
+test('per-item looks and the whole-cover look reach every viewer as saved', async () => {
+  const framing = { '*': { tone: 'original', contrast: 70 }, a: { x: 0.2, y: 0.4, zoom: 1.5, tone: 'red', intensity: 30, light: 0.31 }, b: { contrast: 20 } };
+  const viewer = fakeSupabase({ rpc: { data: { ...row, backdrop_framing: framing } }, selects: [{ data: [] }] });
+  assert.deepEqual((await fetchProfileShowcase(viewer.supabase, 'someone-else')).framing, framing);
+  const owner = fakeSupabase({ rpc: {} });
+  await saveProfileShowcase(owner.supabase, 'u1', { ...DEFAULT_SHOWCASE, gameIds: ['a', 'b'], tone: 'light-gray', framing, intensity: null });
+  assert.deepEqual(owner.calls.find(call => call[0] === 'update')?.[1], { backdrop_game_ids: ['a', 'b'], backdrop_tone: 'light-gray', backdrop_framing: framing, backdrop_intensity: null, backdrop_cuts: null });
+});
+
 test('a cover without chosen games asks for no games', async () => {
   const { supabase, calls } = fakeSupabase({ rpc: { data: { ...row, backdrop_game_ids: null } } });
   assert.deepEqual((await fetchProfileShowcase(supabase, 'u1')).games, []);

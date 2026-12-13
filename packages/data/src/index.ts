@@ -29,7 +29,7 @@ export * from './noted-games';
 export * from './public-profile';
 export * from './registros';
 export * from './profiles';
-export * from './notification-images';
+export * from './notification-details';
 export * from './notifications';
 export * from './profile-showcase';
 export * from './rewards';

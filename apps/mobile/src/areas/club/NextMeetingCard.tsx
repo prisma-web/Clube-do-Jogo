@@ -6,7 +6,8 @@ import { go } from '@/lib/nav';
 import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/feedback';
-import { ChangedPill, DateTile, MeetingFacts, MeetingStatusPill, RSVP_ICON, RSVP_TONE, RsvpButtons, useTone } from '../club-admin/pieces';
+import { DateTile } from '@/ui/date-tile';
+import { ChangedPill, MeetingFacts, MeetingStatusPill, RSVP_ICON, RSVP_TONE, RsvpButtons, useTone } from '../club-admin/pieces';
 import { ClubCard } from './ClubCard';
 
 function RsvpSummary({ value, onChange }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void }) {

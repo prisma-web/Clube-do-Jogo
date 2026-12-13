@@ -78,6 +78,7 @@ export const keys = {
   gotyPerson: (s: Scope, year: number, personId: string) => ['goty', ...scopeOf(s), 'person', year, personId] as const,
   gotySearch: (s: Scope, query: string, allYears: boolean) => ['goty', ...scopeOf(s), 'search', query, allYears] as const,
   clubCards: (s: Scope) => ['clubs', ...scopeOf(s), 'cards'] as const,
+  meetingLists: (s: Scope) => ['meetings', ...scopeOf(s)] as const,
   meetings: (s: Scope, clubId: string) => ['meetings', ...scopeOf(s), clubId] as const,
   retrospectiveYear: (s: Scope, clubId: string, year: number) => ['retrospective', ...scopeOf(s), clubId, year] as const,
   notifications: (s: Scope) => ['notifications', ...scopeOf(s)] as const,

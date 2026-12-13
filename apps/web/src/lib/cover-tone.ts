@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { COVER_SAMPLE_SIZE, coverTone, type CoverTone } from "@clube-do-jogo/domain";
+import { COVER_SAMPLE_READ, coverToneOfPixels, type CoverTone } from "@clube-do-jogo/domain";
 import { useHydrated } from "@/hooks/use-hydrated";
 
-const STORAGE_KEY = "clube-do-jogo:cover-tones:v1";
+const STORAGE_KEY = "clube-do-jogo:cover-tones:v2";
 const STORED_MAX = 200;
 const pending = new Map<string, Promise<CoverTone | null>>();
 let stored: Record<string, CoverTone> | null = null;
@@ -38,12 +38,13 @@ function sample(url: string): Promise<CoverTone | null> {
     image.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = COVER_SAMPLE_SIZE.width;
-        canvas.height = COVER_SAMPLE_SIZE.height;
+        canvas.width = COVER_SAMPLE_READ.width;
+        canvas.height = COVER_SAMPLE_READ.height;
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) return resolve(null);
+        context.imageSmoothingQuality = "high";
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(coverTone(context.getImageData(0, 0, canvas.width, canvas.height).data));
+        resolve(coverToneOfPixels(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height));
       } catch {
         resolve(null);
       }

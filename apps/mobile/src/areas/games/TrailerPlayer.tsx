@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { getMobileSiteUrl } from '@/platform';
@@ -16,11 +16,17 @@ var frame=document.getElementById('p');
 function send(kind){window.ReactNativeWebView.postMessage(kind)}
 function command(func,args){frame.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[],id:'p'}),'*')}
 frame.addEventListener('load',function(){frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:'p',channel:'widget'}),'*');command('addEventListener',['onStateChange']);command('addEventListener',['onError'])});
-window.addEventListener('message',function(e){if(e.source!==frame.contentWindow)return;var d=e.data;try{d=typeof d==='string'?JSON.parse(d):d}catch(_){return}if(!d)return;if(d.event==='onError')send('error');else send('ready')});
+window.addEventListener('message',function(e){if(e.source!==frame.contentWindow)return;var d=e.data;try{d=typeof d==='string'?JSON.parse(d):d}catch(_){return}if(!d)return;if(d.event==='onError')send('error');else if(d.event==='onStateChange'&&d.info===1)send('playing');else if(d.event==='onStateChange'&&(d.info===0||d.info===2))send('paused');else send('ready')});
 </script></body></html>`;
 }
 
-export function TrailerPlayer({ videoId, onUnavailable }: { videoId: string; onUnavailable: () => void }) {
+export interface TrailerHandle {
+  pause: () => void;
+}
+
+export function TrailerPlayer({ ref, videoId, onPlaying, onUnavailable }: { ref?: Ref<TrailerHandle>; videoId: string; onPlaying: (playing: boolean) => void; onUnavailable: () => void }) {
+  const web = useRef<WebView<object>>(null);
+  useImperativeHandle(ref, () => ({ pause: () => web.current?.injectJavaScript("command('pauseVideo');true") }), []);
   const origin = getMobileSiteUrl() ?? SITE;
   const [ready, setReady] = useState(false);
   const fail = useRef(onUnavailable);
@@ -35,6 +41,7 @@ export function TrailerPlayer({ videoId, onUnavailable }: { videoId: string; onU
   return (
     <View className="flex-1 bg-black">
       <WebView
+        ref={web}
         originWhitelist={['*']}
         source={{ html: page(videoId, origin), baseUrl: origin }}
         style={{ flex: 1, backgroundColor: '#000000', opacity: ready ? 1 : 0 }}
@@ -49,8 +56,10 @@ export function TrailerPlayer({ videoId, onUnavailable }: { videoId: string; onU
           return false;
         }}
         onMessage={(event) => {
-          if (event.nativeEvent.data === 'error') fail.current();
-          else setReady(true);
+          const kind = event.nativeEvent.data;
+          if (kind === 'error') return fail.current();
+          if (kind !== 'ready') onPlaying(kind === 'playing');
+          setReady(true);
         }}
       />
       {ready ? null : (

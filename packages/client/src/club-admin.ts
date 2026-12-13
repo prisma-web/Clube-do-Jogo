@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   errorText,
   fetchMeeting,
@@ -37,7 +37,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { staleTimeOf, writeQuery } from './query-cache';
-import { account, useClientSession } from './session';
+import { account, useClientSession, type ClientSession } from './session';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && !!session.userId && !session.isDemo;
 const memberOrDemo = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (session.isDemo || !!session.userId);
@@ -134,30 +134,53 @@ export function useClubModeration(clubId: string | null, manager: boolean) {
   });
 }
 
+export function rsvpActions(queryClient: QueryClient, session: ClientSession) {
+  const myId = session.userId ?? '';
+  const lists = keys.meetingLists(session);
+  const detailOf = (meetingId: string) => keys.meeting(session, meetingId);
+  const hold = (meetingId: string) => Promise.all([queryClient.cancelQueries({ queryKey: lists }), queryClient.cancelQueries({ queryKey: detailOf(meetingId) })]);
+  const write = (meetingId: string, status: RsvpStatus | null, reason: string | null) => {
+    queryClient.setQueriesData<ClubMeetingSummary[]>({ queryKey: lists }, current => (current ? withSummaryRsvp(current, meetingId, status) : current));
+    writeQuery<ClubMeetingDetail | null>(queryClient, detailOf(meetingId), current => (current ? withDetailRsvp(current, myId, status, reason) : (current ?? null)));
+  };
+  const settle = (meetingId: string) => Promise.all([queryClient.invalidateQueries({ queryKey: lists }), queryClient.invalidateQueries({ queryKey: detailOf(meetingId) })]);
+  const save = async (meetingId: string, next: RsvpAnswer, previous: RsvpAnswer, send: () => Promise<unknown>) => {
+    await hold(meetingId);
+    write(meetingId, next.status, next.reason);
+    try {
+      await send();
+      return true;
+    } catch (error) {
+      write(meetingId, previous.status, previous.reason);
+      session.notify.show({ message: errorText(error, 'Não foi possível registrar sua resposta.'), tone: 'error' });
+      return false;
+    } finally {
+      void settle(meetingId);
+    }
+  };
+  return { myId, save };
+}
+
+interface RsvpAnswer {
+  status: RsvpStatus | null;
+  reason: string | null;
+}
+
+function useRsvpCaches() {
+  return rsvpActions(useQueryClient(), useClientSession());
+}
+
 export function useMeetings(clubId: string | null | undefined, options: { staleTime?: number } = {}) {
   const session = useClientSession();
-  const queryClient = useQueryClient();
-  const key = keys.meetings(session, clubId ?? '');
+  const rsvp = useRsvpCaches();
   const query = useQuery<ClubMeetingSummary[], Error>({
-    queryKey: key,
+    queryKey: keys.meetings(session, clubId ?? ''),
     enabled: memberOrDemo(session) && !!clubId,
     queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     ...staleTimeOf(options),
   });
-  const apply = (meetingId: string, status: RsvpStatus | null) =>
-    writeQuery<ClubMeetingSummary[]>(queryClient, key, current => withSummaryRsvp(current || [], meetingId, status));
-  const applyRsvp = async (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) => {
-    await queryClient.cancelQueries({ queryKey: key });
-    apply(meetingId, status);
-    try {
-      await setRsvp(account(session), meetingId, status);
-      return true;
-    } catch (error) {
-      apply(meetingId, previous);
-      session.notify.show({ message: errorText(error, 'Não foi possível registrar sua resposta.'), tone: 'error' });
-      return false;
-    }
-  };
+  const applyRsvp = (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) =>
+    rsvp.save(meetingId, { status, reason: null }, { status: previous, reason: null }, () => setRsvp(account(session), meetingId, status));
   const answer = async (meeting: ClubMeetingSummary, status: RsvpStatus) => {
     const previous = meeting.my_rsvp;
     session.notify.dismiss();
@@ -170,8 +193,9 @@ export function useMeetings(clubId: string | null | undefined, options: { staleT
 export function useMeeting(meetingId: string, enabled = true) {
   const session = useClientSession();
   const queryClient = useQueryClient();
+  const rsvp = useRsvpCaches();
   const key = keys.meeting(session, meetingId);
-  const myId = session.userId ?? '';
+  const myId = rsvp.myId;
   const query = useQuery<ClubMeetingDetail | null, Error>({
     queryKey: key,
     enabled: session.ready && !!meetingId && enabled,
@@ -181,18 +205,9 @@ export function useMeeting(meetingId: string, enabled = true) {
   const edit = (update: (detail: ClubMeetingDetail) => ClubMeetingDetail) =>
     writeQuery<ClubMeetingDetail | null>(queryClient, key, current => (current ? update(current) : (current ?? null)));
   const fail = (error: unknown, fallback: string) => session.notify.show({ message: errorText(error, fallback), tone: 'error' });
-  const saveRsvp = async (status: RsvpStatus | null, reason: string | null) => {
-    await queryClient.cancelQueries({ queryKey: key });
+  const saveRsvp = (status: RsvpStatus | null, reason: string | null) => {
     const previous = queryClient.getQueryData<ClubMeetingDetail | null>(key)?.my_rsvp ?? null;
-    edit(current => withDetailRsvp(current, myId, status, reason));
-    try {
-      await setRsvp(account(session), meetingId, status, reason);
-      return true;
-    } catch (error) {
-      edit(current => withDetailRsvp(current, myId, previous?.status ?? null, previous?.reason ?? null));
-      fail(error, 'Não foi possível registrar sua resposta.');
-      return false;
-    }
+    return rsvp.save(meetingId, { status, reason }, { status: previous?.status ?? null, reason: previous?.reason ?? null }, () => setRsvp(account(session), meetingId, status, reason));
   };
   const vote = async (option: MeetingOption) => {
     const available = !option.mine;

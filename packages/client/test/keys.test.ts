@@ -92,6 +92,7 @@ const build: Record<Name, Build> = {
   gotyPerson: (s) => keys.gotyPerson(s, 2026, 'user-2'),
   gotySearch: (s) => keys.gotySearch(s, 'hades', false),
   clubCards: (s) => keys.clubCards(s),
+  meetingLists: (s) => keys.meetingLists(s),
   meetings: (s, clubId) => keys.meetings(s, clubId),
   retrospectiveYear: (s, clubId) => keys.retrospectiveYear(s, clubId, 2026),
   notifications: (s) => keys.notifications(s),
