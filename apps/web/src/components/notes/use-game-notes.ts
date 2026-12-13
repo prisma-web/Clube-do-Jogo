@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { deleteNoteVersion } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
 import { useQuietOptimistic } from "@/components/ui/optimistic";
 import { useToast } from "@/components/ui/toast";
@@ -225,16 +226,8 @@ export function useGameNotes(gameId: string) {
           if (isDemo) return await deleteNote(id);
           const metadata = await getNoteSyncMetadata(userId, id).catch(() => undefined);
           const expectedUpdatedAt = metadata?.baselineUpdatedAt || deleting.updatedAt;
-          const { data, error } = await supabase
-            .from("game_notes")
-            .delete()
-            .eq("id", id)
-            .eq("user_id", userId)
-            .eq("game_id", gameId)
-            .eq("updated_at", expectedUpdatedAt)
-            .select("id");
-          if (error) throw error;
-          if (!data?.length) {
+          const deleted = await deleteNoteVersion(supabase, { noteId: id, userId, gameId, expectedUpdatedAt });
+          if (!deleted) {
             const stillRemote = await remote.get(context, id);
             if (stillRemote) throw new StaleNoteConflictError(id);
           }

@@ -5,8 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useMeeting as useSharedMeeting, useMeetings as useSharedMeetings } from "@clube-do-jogo/client";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
-import { watchChanges } from "@clube-do-jogo/data";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createDataPort } from "@/lib/supabase/client";
 
 function useMeetingChanges(onChange: () => void, only?: string) {
   const { clubId } = useClub();
@@ -17,14 +16,13 @@ function useMeetingChanges(onChange: () => void, only?: string) {
   });
   useEffect(() => {
     if (!clubId || isDemo) return;
-    const supabase = createClient(clubId);
+    const port = createDataPort(clubId);
     let timer: number | undefined;
     const schedule = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => callback.current(), 150);
     };
-    const unsubscribe = watchChanges(
-      supabase,
+    const unsubscribe = port.realtime.watch(
       [{ event: "*", table: "club_meetings", filter: `club_id=eq.${clubId}` }],
       {
         onChange: (payload) => {

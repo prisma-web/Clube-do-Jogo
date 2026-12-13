@@ -11,7 +11,7 @@ import {
   type ThreadNotificationLevel,
   type ThreadState,
 } from '@clube-do-jogo/domain';
-import { watchChanges } from './realtime';
+import type { RealtimePort } from './port';
 import { untypedClient, type DataSupabaseClient } from './supabase';
 
 async function rpc<T>(supabase: DataSupabaseClient, name: string, args: Record<string, unknown>): Promise<T> {
@@ -103,12 +103,12 @@ export function threadTables(kind: ThreadKind, clubId: string, threadId: string)
 }
 
 export function subscribeThread(
-  supabase: DataSupabaseClient,
+  realtime: RealtimePort,
   target: { kind: ThreadKind; threadId: string; clubId: string },
   onChange: (change: ThreadChange) => void,
 ): () => void {
   const tables = threadTables(target.kind, target.clubId, target.threadId);
-  return watchChanges(supabase, [
+  return realtime.watch([
     { event: '*', table: tables.messages, filter: tables.messageFilter },
     { event: '*', table: tables.reactions, filter: tables.reactionFilter },
   ], { onChange });

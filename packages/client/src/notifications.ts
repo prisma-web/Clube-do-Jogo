@@ -16,7 +16,7 @@ import {
 import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
-import { account, useClientSession, type ClientSession } from './session';
+import { account, portOf, useClientSession, type ClientSession } from './session';
 
 const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
 const live = new Map<string, { count: number; stop: () => void }>();
@@ -60,18 +60,18 @@ export function useNotificationsLive() {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const enabled = signedIn(session);
-  const { userId, sessionEpoch, supabase: client } = session;
+  const { userId, sessionEpoch, supabase: client, clubSupabase, dataPort } = session;
   useEffect(() => {
     if (!enabled || !userId) return;
-    const supabase = client();
-    if (!supabase) return;
+    const port = portOf({ dataPort, supabase: client, clubSupabase });
+    if (!port) return;
     const scope = { userId, isDemo: false, sessionEpoch };
     const id = `${sessionEpoch}:${userId}`;
     const current = live.get(id);
     if (current) current.count += 1;
     else {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = watchNotifications(supabase, userId, () => {
+      const stop = watchNotifications(port, userId, () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
           for (const queryKey of [keys.notifications(scope), keys.followRequests(scope)]) void queryClient.invalidateQueries({ queryKey });
@@ -93,7 +93,7 @@ export function useNotificationsLive() {
       entry.stop();
       live.delete(id);
     };
-  }, [enabled, userId, sessionEpoch, client, queryClient]);
+  }, [enabled, userId, sessionEpoch, client, clubSupabase, dataPort, queryClient]);
 }
 
 function adjustSummary(summary: UnreadSummary | undefined, changes: ReadonlyArray<{ clubId: string | null; delta: number }>): UnreadSummary {

@@ -3,6 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { BOUNDED_LISTS_BASELINE } from "./eslint/bounded-lists-baseline.mjs";
 import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
+import { dataBoundaryPlugin } from "./eslint/data-boundary.mjs";
 import { navTargetsPlugin } from "./eslint/nav-targets.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
 
@@ -59,44 +60,7 @@ const noNodeInPackageSource = {
   message: "Both apps bundle this package, so Node built-ins are allowed only in *.test.ts. Node-only code goes in apps/web/src/lib or scripts.",
 };
 
-const TABLE_ACCESS_SELECTOR = [
-  "CallExpression[callee.type='MemberExpression'][callee.property.name='from']",
-  ":not([callee.object.name=/^[A-Z]/])",
-  ":not([callee.object.property.name=/^[A-Z]/])",
-  ":not([callee.object.property.name='storage'])",
-  ":matches([arguments.0.type='Literal'], [arguments.0.type='TemplateLiteral'], [callee.object.name=/supabase|client/i], [callee.object.property.name=/supabase|client/i], [callee.object.callee.property.name='schema'])",
-].join("");
-
 const SKIPPED_CALL_SELECTOR = "ChainExpression > CallExpression[optional=true] > CallExpression.arguments";
-
-const TABLE_ACCESS_PREDATING_RULE = [
-  "apps/web/src/app/c/\\[slug\\]/configuracoes/page.tsx",
-  "apps/web/src/app/c/\\[slug\\]/convites/page.tsx",
-  "apps/web/src/app/c/\\[slug\\]/loja/page.tsx",
-  "apps/web/src/components/club/members-tab.tsx",
-  "apps/web/src/app/c/\\[slug\\]/moderacao/page.tsx",
-  "apps/web/src/app/conta/page.tsx",
-  "apps/web/src/components/club/voting-tab.tsx",
-  "apps/web/src/components/account-data-controls.tsx",
-  "apps/web/src/components/app-provider.tsx",
-  "apps/web/src/components/club-game-admin-dialog.tsx",
-  "apps/web/src/components/club-plan-panel.tsx",
-  "apps/web/src/components/club-provider.tsx",
-  "apps/web/src/components/club/club-art.tsx",
-  "apps/web/src/components/club/club-picture-settings.tsx",
-  "apps/web/src/components/club/club-sheets.tsx",
-  "apps/web/src/components/diary/platforms-sheet.tsx",
-  "apps/web/src/components/diary/profile-preview-banner.tsx",
-  "apps/web/src/components/game/game-wheel.tsx",
-  "apps/web/src/components/goty/goty-club-card.tsx",
-  "apps/web/src/components/notes/cycle-note-snapshots.tsx",
-  "apps/web/src/components/notes/use-cycle-periods.ts",
-  "apps/web/src/components/notes/use-game-notes.ts",
-  "apps/web/src/components/notifications/notification-center.tsx",
-  "apps/web/src/components/progress-list.tsx",
-  "apps/web/src/components/purchase-history.tsx",
-  "apps/web/src/components/quick-voting-deck.tsx",
-];
 
 const webImportsApps = "The web must not import apps/. Move shared code to packages/domain or packages/data.";
 
@@ -135,12 +99,10 @@ const boundaryConfigs = [
     ),
     {
       files: [`${app}/**/*.${SOURCE_EXT}`],
-      ignores: TABLE_ACCESS_PREDATING_RULE,
+      plugins: { data: dataBoundaryPlugin },
       rules: {
+        "data/no-direct-access": ["error", { where: "the app", remedy: "Add or use a DataClient method in packages/data/src/client.ts." }],
         "no-restricted-syntax": ["error", {
-          selector: TABLE_ACCESS_SELECTOR,
-          message: "No table access in the app. Add or use a DataClient method in packages/data/src/client.ts.",
-        }, {
           selector: SKIPPED_CALL_SELECTOR,
           message: "An optional call skips its arguments when the callee is missing (`onOpen?.(open())` never calls open()). Call it first, then pass the result.",
         }],
@@ -155,11 +117,9 @@ const boundaryConfigs = [
   ]),
   {
     files: [`packages/client/**/*.${SOURCE_EXT}`],
+    plugins: { data: dataBoundaryPlugin },
     rules: {
-      "no-restricted-syntax": ["error", {
-        selector: TABLE_ACCESS_SELECTOR,
-        message: "No table access in packages/client. Add or use a DataClient method in packages/data/src/client.ts.",
-      }],
+      "data/no-direct-access": ["error", { where: "packages/client", remedy: "Add or use a DataClient method in packages/data/src/client.ts." }],
     },
   },
 
@@ -179,11 +139,12 @@ const boundaryConfigs = [
   ]),
   {
     files: [`apps/web/src/app/**/*.${SOURCE_EXT}`, `apps/web/src/components/**/*.${SOURCE_EXT}`, `apps/web/src/hooks/**/*.${SOURCE_EXT}`],
-    ignores: ["apps/web/src/app/api/**", ...TABLE_ACCESS_PREDATING_RULE],
+    ignores: ["apps/web/src/app/api/**"],
+    plugins: { data: dataBoundaryPlugin },
     rules: {
-      "no-restricted-syntax": ["error", {
-        selector: TABLE_ACCESS_SELECTOR,
-        message: "No table access in web UI. Use useApp().dataClient (DataClient in packages/data/src/client.ts); server-only queries go in apps/web/src/app/api.",
+      "data/no-direct-access": ["error", {
+        where: "web UI",
+        remedy: "Use useApp().dataClient or a packages/data function over createDataPort(clubId).database; server-only queries go in apps/web/src/app/api.",
       }],
     },
   },

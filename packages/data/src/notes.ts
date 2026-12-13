@@ -371,3 +371,14 @@ export function updateNote(supabase: DataSupabaseClient, input: NoteUpdateInput)
 export function deleteNote(supabase: DataSupabaseClient, input: NoteDeleteInput) {
   return createNotesClient({ supabase }).remove(input);
 }
+
+export async function deleteNoteVersion(
+  database: Pick<DataSupabaseClient, 'from'>,
+  input: { noteId: string; userId: string; gameId: string; expectedUpdatedAt: string },
+): Promise<boolean> {
+  const { data, error } = await database.from('game_notes').delete()
+    .eq('id', input.noteId).eq('user_id', input.userId).eq('game_id', input.gameId).eq('updated_at', input.expectedUpdatedAt)
+    .select('id');
+  if (error) throw error;
+  return Boolean(data?.length);
+}

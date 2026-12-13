@@ -4,13 +4,18 @@ import {
   acknowledgeRewardGrant,
   clearPendingVoteEffects,
   createDataClient,
-  CYCLE_SELECT,
   DEMO_VOTE_LIMIT,
   fetchRewardGrants,
+  patchAccountProfile,
+  previewCycleUndo,
+  readAccountProfile,
   readClubVoteLimit,
-  watchChanges,
+  readScopedCycles,
+  redoCycleChange,
+  setScopedClubGame,
+  undoCycleChange,
+  type CycleUndoPreview,
   type DataClient,
-  type TablesUpdate,
 } from "@clube-do-jogo/data";
 import {
   createContext,
@@ -31,7 +36,7 @@ import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSe
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createDataPort } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api-client";
 import type {
   AppRole,
@@ -119,19 +124,7 @@ interface AppContextValue extends AccountContextValue {
   ) => Promise<{ succeeded: boolean; undoEventId?: string }>;
 }
 
-export interface ClubUndoPreview {
-  event_id: string;
-  cycle_month: string;
-  action: "created" | "game_changed";
-  comments: number;
-  reactions: number;
-  votes: number;
-  ranking_rows: number;
-  progress_snapshots: number;
-  note_snapshots: number;
-  reward_grants: number;
-  blocked?: boolean;
-}
+export type ClubUndoPreview = CycleUndoPreview;
 
 interface ClubUndoResult {
   succeeded: boolean;
@@ -436,13 +429,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const fetchProfile = useCallback(async (id: string) => {
-    const { data, error } = await createClient()
-      .from("profiles")
-      .select("id,name,avatar_url,avatar_crop,bio,created_at")
-      .eq("id", id)
-      .maybeSingle();
-    if (error) throw error;
-    if (data) setProfile(data as Profile);
+    const data = await readAccountProfile(createDataPort().database, id);
+    if (data) setProfile(data);
   }, []);
 
   const fetchRewards = useCallback(
@@ -513,9 +501,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isDemo || !userId) return;
-    const client = createClient();
-    return watchChanges(
-      client,
+    return createDataPort().realtime.watch(
       [{ event: "INSERT", table: "user_reward_grants", filter: `user_id=eq.${userId}` }],
       { onChange: () => void fetchRewards(userId).catch(() => undefined) },
     );
@@ -545,7 +531,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         "Atualizando perfil…",
         () => setProfile(next),
         () => setProfile(previous),
-        () => createClient().from("profiles").update(patch as TablesUpdate<"profiles">).eq("id", user.id),
+        () => patchAccountProfile(createDataPort().database, user.id, patch),
       );
     },
     [isDemo, profile, runOptimistic, user],
@@ -556,6 +542,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const dataClient = useMemo(
     () => createDataClient({
       supabase,
+      port: createDataPort(clubId),
       api: { request: (path, init) => apiFetch(path, init) },
       rankingFormula: ACTIVE_RANKING_FORMULA,
       clubId,
@@ -572,6 +559,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       dataClient,
       supabase: () => (isDemo ? null : createClient()),
       clubSupabase: (id) => (isDemo ? null : createClient(id)),
+      dataPort: (id) => (isDemo ? null : createDataPort(id)),
       newId: () => crypto.randomUUID(),
       notify: { show: (next) => void toast.show(next), dismiss: () => toast.dismiss() },
     }),
@@ -777,7 +765,7 @@ function ClubStateProvider({
   const session = useClientSession();
   const { dataClient } = session;
   const queryClient = useQueryClient();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const port = useMemo(() => createDataPort(clubId), [clubId]);
   const userId = user?.id || null;
   const [cached] = useState(() => {
     const snapshot = clubId && userId && !isDemo ? readClubState(clubId, userId) : null;
@@ -832,19 +820,14 @@ function ClubStateProvider({
       setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [cyclesResponse, nextLimit] = await Promise.all([
-      supabase
-        .from("club_cycles")
-        .select(CYCLE_SELECT)
-        .order("month", { ascending: false }),
-      readClubVoteLimit(supabase, clubId).catch(() => null),
+    const [nextCycles, nextLimit] = await Promise.all([
+      readScopedCycles(port.database),
+      readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
-    if (cyclesResponse.error) throw cyclesResponse.error;
-    const nextCycles = (cyclesResponse.data || []) as unknown as ClubCycle[];
     applyCycles(nextCycles);
     setVoteLimit(nextLimit);
     if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
-  }, [applyCycles, clubId, isDemo, supabase, userId]);
+  }, [applyCycles, clubId, isDemo, port, userId]);
 
   useEffect(() => {
     if (!clubId || !userId) return;
@@ -864,12 +847,11 @@ function ClubStateProvider({
 
   useEffect(() => {
     if (isDemo || !clubId || !userId) return;
-    return watchChanges(
-      supabase,
+    return port.realtime.watch(
       [{ event: "*", table: "club_cycles", filter: `club_id=eq.${clubId}` }],
       { onChange: () => void fetchClubState().catch(() => {}) },
     );
-  }, [clubId, isDemo, supabase, fetchClubState, userId]);
+  }, [clubId, isDemo, port, fetchClubState, userId]);
 
   useEffect(() => {
     if (!isDemo || !userId) return;
@@ -1002,14 +984,11 @@ function ClubStateProvider({
         apply,
         rollback,
         async () => {
-          const result = await supabase.rpc("set_scoped_club_game", {
-            target_club: clubId!,
-            selected_game_id: game.id,
+          ({ undoEventId: rpcUndoEventId } = await setScopedClubGame(port.database, {
+            clubId: clubId!,
+            gameId: game.id,
             mode,
-          });
-          rpcUndoEventId = (result.data as { undo_event_id?: string } | null)
-            ?.undo_event_id;
-          return result;
+          }));
         },
       );
       if (succeeded) {
@@ -1035,9 +1014,9 @@ function ClubStateProvider({
       fetchClubState,
       isDemo,
       month,
+      port,
       runOptimistic,
       showError,
-      supabase,
     ],
   );
 
@@ -1060,17 +1039,14 @@ function ClubStateProvider({
             }
           : null;
       }
-      const result = await supabase.rpc("scoped_cycle_undo_preview", {
-        change_event_id: eventId,
-      });
-      const error = getOperationError(result);
-      if (error) {
+      try {
+        return await previewCycleUndo(port.database, eventId);
+      } catch (error) {
         showError(error);
         return null;
       }
-      return result.data as ClubUndoPreview | null;
     },
-    [isDemo, showError, supabase],
+    [isDemo, port, showError],
   );
 
   const restoreDemo = useCallback(
@@ -1107,19 +1083,11 @@ function ClubStateProvider({
         () => undefined,
         () => undefined,
         async () => {
-          const result = await supabase.rpc("scoped_cycle_undo", {
-            change_event_id: eventId,
-            force_delete: forceDelete,
-          });
-          const data = result.data as {
-            redo_event_id?: string;
-            previous_undo_event_id?: string;
-            redo_expires_at?: string;
-          } | null;
-          rpcRedoEventId = data?.redo_event_id;
-          rpcPreviousUndoEventId = data?.previous_undo_event_id;
-          rpcRedoExpiresAt = data?.redo_expires_at;
-          return result;
+          ({
+            redoEventId: rpcRedoEventId,
+            previousUndoEventId: rpcPreviousUndoEventId,
+            redoExpiresAt: rpcRedoExpiresAt,
+          } = await undoCycleChange(port.database, eventId, forceDelete));
         },
       );
       if (succeeded) await fetchClubState().catch(showError);
@@ -1130,7 +1098,7 @@ function ClubStateProvider({
         redoExpiresAt: rpcRedoExpiresAt,
       };
     },
-    [fetchClubState, isDemo, restoreDemo, runOptimistic, showError, supabase],
+    [fetchClubState, isDemo, port, restoreDemo, runOptimistic, showError],
   );
 
   const redoClubGameChange = useCallback(
@@ -1152,18 +1120,13 @@ function ClubStateProvider({
         () => undefined,
         () => undefined,
         async () => {
-          const result = await supabase.rpc("scoped_cycle_redo", {
-            change_event_id: eventId,
-          });
-          undoEventId = (result.data as { undo_event_id?: string } | null)
-            ?.undo_event_id;
-          return result;
+          ({ undoEventId } = await redoCycleChange(port.database, eventId));
         },
       );
       if (succeeded) await fetchClubState().catch(showError);
       return { succeeded, undoEventId };
     },
-    [fetchClubState, isDemo, restoreDemo, runOptimistic, showError, supabase],
+    [fetchClubState, isDemo, port, restoreDemo, runOptimistic, showError],
   );
 
   const role: AppRole =

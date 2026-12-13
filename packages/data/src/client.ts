@@ -73,6 +73,7 @@ import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, ty
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
+import { createSupabaseDataPort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
 import {
   PLATFORM_ABBREVIATION_MAX_LENGTH,
@@ -263,6 +264,7 @@ export interface SessionProfile {
 
 export interface DataClientOptions {
   supabase?: DataSupabaseClient | null;
+  port?: DataPort | null;
   api?: ApiTransport | null;
   demo?: DemoStore;
   rankingFormula?: RankingFormula;
@@ -768,21 +770,27 @@ export class DataClient {
   readonly retrospective: RetrospectiveDataClient;
   readonly rankingFormula: RankingFormula;
   readonly clubId: string | null;
+  readonly port: DataPort | null;
   private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
   readonly localCatalog: boolean;
 
   constructor(options: DataClientOptions = {}) {
     this.supabase = options.supabase || null;
+    this.port = options.port || (this.supabase ? createSupabaseDataPort(this.supabase) : null);
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.localCatalog = options.localCatalog === true;
-    this.explore = new ExploreDataClient(this.supabase, this.api);
+    this.explore = new ExploreDataClient(this.database(), this.api);
     this.catalogRequests = new CatalogRequestsClient(this.api);
-    this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
-    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
+    this.goty = new GotyDataClient(this.database(), this.demo, this.api, this.port);
+    this.retrospective = new RetrospectiveDataClient(this.database(), this.demo, this.clubId);
+  }
+
+  private database(): DataSupabaseClient | null {
+    return (this.port?.database as DataSupabaseClient | undefined) ?? this.supabase;
   }
 
   private requireClub(operation: string): string {
@@ -791,10 +799,11 @@ export class DataClient {
   }
 
   private client(operation: string) {
-    if (!this.supabase) {
+    const db = this.database();
+    if (!db) {
       throw new DataError(operation, 'Configure o Supabase para acessar sua conta.');
     }
-    return this.supabase;
+    return db;
   }
 
   private transport(operation: string) {
@@ -806,9 +815,8 @@ export class DataClient {
 
   private async authenticatedClient(operation: string, userId: string) {
     const client = this.client(operation);
-    const { data, error } = await client.auth.getUser();
-    if (error) throw error;
-    if (!data.user || data.user.id !== userId) {
+    const verified = await (this.port ?? createSupabaseDataPort(client)).auth.verifiedUserId();
+    if (verified !== userId) {
       throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
     }
     return client;
@@ -919,8 +927,8 @@ export class DataClient {
   }
 
   subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
-    if (!this.supabase || !this.clubId) return () => {};
-    return subscribeThread(this.supabase, { kind, threadId, clubId: this.clubId }, onChange);
+    if (!this.port || !this.clubId) return () => {};
+    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange);
   }
 
   async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
@@ -941,7 +949,7 @@ export class DataClient {
   }
 
   readClubBadges(input: Omit<ClubBadgesQuery, 'clubId'>): Promise<ClubBadgesByMember> {
-    return readClubBadges(this.supabase, { ...input, clubId: this.clubId });
+    return readClubBadges(this.database(), { ...input, clubId: this.clubId });
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
@@ -956,7 +964,7 @@ export class DataClient {
         this.readProgress({ ...progressQuery, historical: true }),
         input.isDemo
           ? demoCommentsFor(cycle.game_id, cycle.month)
-          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }),
+          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }, this.port),
       ]);
       const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
       return buildMonthClosing({
@@ -975,20 +983,20 @@ export class DataClient {
     }
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil da conta.', async () => {
       const client = this.client('ler perfil');
+      const auth = this.port?.auth ?? (client.auth ? createSupabaseDataPort(client).auth : null);
       const [{ data: profile, error: profileError }, membership, session] = await Promise.all([
         client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
         this.clubId
           ? client.from('club_memberships').select('role').eq('club_id', this.clubId).eq('user_id', userId).eq('status', 'active').maybeSingle()
           : Promise.resolve({ data: null, error: null }),
-        client.auth.getSession(),
+        auth ? auth.session().catch(() => null) : Promise.resolve(null),
       ]);
       if (profileError) throw profileError;
       if (membership.error) throw membership.error;
       const role = (membership.data as { role?: unknown } | null)?.role;
       const clubRole: ClubRole | null = role === 'owner' || role === 'admin' || role === 'member' ? role : null;
-      const sessionUser = session.data.session?.user;
-      const withEmail = profile && sessionUser?.id === userId && sessionUser.email
-        ? { ...(profile as Profile), email: sessionUser.email }
+      const withEmail = profile && session?.userId === userId && session.email
+        ? { ...(profile as Profile), email: session.email }
         : profile as Profile | null;
       return { profile: withEmail, isAdmin: isClubManager(clubRole), clubRole };
     });

@@ -1,13 +1,19 @@
 "use client";
 
-import { untypedClient } from "@clube-do-jogo/data";
+import {
+  previewCycleUndo,
+  readActiveCycleSummary,
+  redoCycleChange,
+  setScopedClubGame,
+  undoCycleChange,
+} from "@clube-do-jogo/data";
 import { clubGameAdminLabels, clubGameConfirmParts, clubGameDescription, type ClubGamePhase } from "@clube-do-jogo/domain";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarPlus2, ChevronRight, Crown, RefreshCw, RotateCcw, Undo2 } from "lucide-react";
 import type { Game } from "@/lib/types";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { apiFetch } from "@/lib/api-client";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { type ClubUndoPreview, useApp, useAppPick } from "./app-provider";
 import type { Club } from "./club-context";
 import { cn } from "@/lib/utils";
@@ -21,54 +27,66 @@ type ClubGameOps = Pick<
   "isAdmin" | "setClubGame" | "previewClubGameUndo" | "undoClubGameChange" | "redoClubGameChange"
 > & { activeCycle: { game_id: string | null; game?: { title?: string | null } | null } | null };
 
-const resultError = (result: unknown) =>
-  result && typeof result === "object" && "error" in result ? (result as { error?: unknown }).error || null : null;
-
-function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGameOps & { cycleLoaded: boolean }) | null {
+function useTargetClubOps(
+  club: Club | null | undefined,
+  open: boolean,
+): (ClubGameOps & { cycleLoaded: boolean; cycleError: boolean; retryCycle: () => void }) | null {
   const { runOptimistic, showError, refreshClubState, isDemo } = useAppPick("runOptimistic", "showError", "refreshClubState", "isDemo");
-  const supabase = useMemo(() => (club ? createClient(club.id) : null), [club]);
+  const database = useMemo(() => (club ? createDataPort(club.id).database : null), [club]);
   const [activeCycle, setActiveCycle] = useState<ClubGameOps["activeCycle"]>(null);
   const [cycleLoaded, setCycleLoaded] = useState(false);
+  const [cycleError, setCycleError] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
+  const retryCycle = useCallback(() => {
+    setCycleError(false);
+    setCycleLoaded(false);
+    setLoadNonce((current) => current + 1);
+  }, []);
   const fetchCycle = useCallback(async () => {
-    if (!supabase) return null;
-    const { data } = await supabase
-      .from("club_cycles")
-      .select("month, game_id, game:games(title)")
-      .eq("status", "active")
-      .maybeSingle();
-    return (data as { month: string; game_id: string | null; game: { title: string | null } | null } | null) || null;
-  }, [supabase]);
+    if (!database) return null;
+    return readActiveCycleSummary(database);
+  }, [database]);
   const loadCycle = useCallback(async () => {
     const cycle = await fetchCycle();
     setActiveCycle(cycle);
     setCycleLoaded(true);
+    setCycleError(false);
     return cycle;
   }, [fetchCycle]);
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    void fetchCycle().then((cycle) => {
-      if (!alive) return;
-      setActiveCycle(cycle);
-      setCycleLoaded(true);
-    });
+    void fetchCycle().then(
+      (cycle) => {
+        if (!alive) return;
+        setActiveCycle(cycle);
+        setCycleLoaded(true);
+        setCycleError(false);
+      },
+      (error) => {
+        if (!alive) return;
+        setCycleLoaded(false);
+        setCycleError(true);
+        showError(error);
+      },
+    );
     return () => {
       alive = false;
+      setCycleLoaded(false);
+      setCycleError(false);
     };
-  }, [fetchCycle, open]);
+  }, [fetchCycle, loadNonce, open, showError]);
 
   return useMemo(() => {
-    if (!club || !supabase || isDemo) return null;
+    if (!club || !database || isDemo) return null;
     const after = () => {
-      void loadCycle();
+      void loadCycle().catch(() => undefined);
       void refreshClubState().catch(() => undefined);
     };
-    const run = async <T,>(label: string, rpc: string, args: Record<string, unknown>) => {
+    const run = async <T,>(label: string, operation: () => Promise<T>) => {
       let data: T | null = null;
       const succeeded = await runOptimistic(label, () => undefined, () => undefined, async () => {
-        const result = await untypedClient(supabase).rpc(rpc, args);
-        data = result.data as T | null;
-        return result;
+        data = await operation();
       });
       if (succeeded) after();
       return { succeeded, data: data as T | null };
@@ -77,15 +95,22 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
       isAdmin: club.role === "owner" || club.role === "admin",
       activeCycle,
       cycleLoaded,
+      cycleError,
+      retryCycle,
       async setClubGame(game, mode) {
-        const current = await loadCycle();
-        const { succeeded, data } = await run<{ undo_event_id?: string }>(
+        let current: Awaited<ReturnType<typeof loadCycle>>;
+        try {
+          current = await loadCycle();
+        } catch (error) {
+          showError(error);
+          return { succeeded: false };
+        }
+        const { succeeded, data } = await run(
           mode === "next" ? "Iniciando novo ciclo…" : current ? "Trocando jogo do ciclo…" : "Criando ciclo…",
-          "set_scoped_club_game",
-          { target_club: club.id, selected_game_id: game.id, mode },
+          () => setScopedClubGame(database, { clubId: club.id, gameId: game.id, mode }),
         );
         if (succeeded) {
-          const month = (await loadCycle())?.month;
+          const month = (await loadCycle().catch(() => null))?.month;
           void apiFetch("/api/push/club-game", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -98,38 +123,26 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
               body: JSON.stringify({ clubId: club.id, clubMonth: current.month }),
             }).catch(() => undefined);
         }
-        return { succeeded, undoEventId: data?.undo_event_id };
+        return { succeeded, undoEventId: data?.undoEventId };
       },
       async previewClubGameUndo(eventId) {
-        const result = await supabase.rpc("scoped_cycle_undo_preview", { change_event_id: eventId });
-        const error = resultError(result);
-        if (error) {
+        try {
+          return await previewCycleUndo(database, eventId);
+        } catch (error) {
           showError(error);
           return null;
         }
-        return result.data as ClubUndoPreview | null;
       },
       async undoClubGameChange(eventId, forceDelete = false) {
-        const { succeeded, data } = await run<{ redo_event_id?: string; previous_undo_event_id?: string; redo_expires_at?: string }>(
-          "Revertendo decisão do ciclo…",
-          "scoped_cycle_undo",
-          { change_event_id: eventId, force_delete: forceDelete },
-        );
-        return {
-          succeeded,
-          redoEventId: data?.redo_event_id,
-          previousUndoEventId: data?.previous_undo_event_id,
-          redoExpiresAt: data?.redo_expires_at,
-        };
+        const { succeeded, data } = await run("Revertendo decisão do ciclo…", () => undoCycleChange(database, eventId, forceDelete));
+        return { succeeded, ...data };
       },
       async redoClubGameChange(eventId) {
-        const { succeeded, data } = await run<{ undo_event_id?: string }>("Refazendo decisão do ciclo…", "scoped_cycle_redo", {
-          change_event_id: eventId,
-        });
-        return { succeeded, undoEventId: data?.undo_event_id };
+        const { succeeded, data } = await run("Refazendo decisão do ciclo…", () => redoCycleChange(database, eventId));
+        return { succeeded, undoEventId: data?.undoEventId };
       },
     };
-  }, [activeCycle, cycleLoaded, club, isDemo, loadCycle, refreshClubState, runOptimistic, showError, supabase]);
+  }, [activeCycle, cycleError, cycleLoaded, club, isDemo, loadCycle, refreshClubState, retryCycle, runOptimistic, showError, database]);
 }
 
 export function clubGameDialogId(club?: Pick<Club, "slug"> | null) {
@@ -173,8 +186,15 @@ export function ClubGameAdminDialog({
 
   async function confirm(mode: "current" | "next") {
     setSubmitting(true);
-    const result = await setClubGame(game, mode);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["setClubGame"]>>;
+    try {
+      result = await setClubGame(game, mode);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     dialog.setParam("action", result.undoEventId || null);
     dialog.setParam("source", null);
@@ -183,8 +203,15 @@ export function ClubGameAdminDialog({
 
   async function beginUndo(eventId: string) {
     setSubmitting(true);
-    const preview = await previewClubGameUndo(eventId);
-    setSubmitting(false);
+    let preview: ClubUndoPreview | null;
+    try {
+      preview = await previewClubGameUndo(eventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!preview) return;
     setUndoPreview(preview);
     dialog.setParam("action", eventId);
@@ -194,8 +221,15 @@ export function ClubGameAdminDialog({
   async function confirmUndo() {
     if (!undoEventId) return;
     setSubmitting(true);
-    const result = await undoClubGameChange(undoEventId);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["undoClubGameChange"]>>;
+    try {
+      result = await undoClubGameChange(undoEventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     setUndoPreview(null);
     dialog.setParam("action", result.redoEventId || null);
@@ -206,8 +240,15 @@ export function ClubGameAdminDialog({
   async function redo() {
     if (!undoEventId) return;
     setSubmitting(true);
-    const result = await redoClubGameChange(undoEventId);
-    setSubmitting(false);
+    let result: Awaited<ReturnType<ClubGameOps["redoClubGameChange"]>>;
+    try {
+      result = await redoClubGameChange(undoEventId);
+    } catch (error) {
+      app.showError(error);
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!result.succeeded) return;
     dialog.setParam("action", result.undoEventId || null);
     dialog.setParam("source", null);
@@ -244,22 +285,36 @@ export function ClubGameAdminDialog({
           {!["confirm-undo", "undone"].includes(phase) && <GameDialogPreview game={game} />}
 
           {phase === "choose" && (
-            <div className={cn("card divide-y divide-separator overflow-hidden", !cycleKnown && "invisible")}>
-              <ChoiceButton
-                icon={RefreshCw}
-                disabled={isCurrentGame || !cycleKnown}
-                title={clubGameAdminLabels.currentChoiceTitle(Boolean(activeCycle))}
-                description={clubGameAdminLabels.currentChoiceDescription(game.title, isCurrentGame, currentGameTitle, Boolean(activeCycle))}
-                onClick={() => dialog.setParam("modalTab", "confirm-current")}
-              />
-              <ChoiceButton
-                icon={CalendarPlus2}
-                disabled={!cycleKnown}
-                title={clubGameAdminLabels.nextChoiceTitle(game.title, Boolean(activeCycle))}
-                description={clubGameAdminLabels.nextChoiceDescription(Boolean(activeCycle))}
-                onClick={() => dialog.setParam("modalTab", "confirm-next")}
-              />
-            </div>
+            target?.cycleError ? (
+              <Notice
+                tone="error"
+                title="Não foi possível carregar o ciclo atual."
+                action={
+                  <Button variant="gray" size="sm" onClick={target.retryCycle}>
+                    Tentar novamente
+                  </Button>
+                }
+              >
+                Tente novamente antes de alterar o jogo do clube.
+              </Notice>
+            ) : (
+              <div className={cn("card divide-y divide-separator overflow-hidden", !cycleKnown && "invisible")}>
+                <ChoiceButton
+                  icon={RefreshCw}
+                  disabled={isCurrentGame || !cycleKnown}
+                  title={clubGameAdminLabels.currentChoiceTitle(Boolean(activeCycle))}
+                  description={clubGameAdminLabels.currentChoiceDescription(game.title, isCurrentGame, currentGameTitle, Boolean(activeCycle))}
+                  onClick={() => dialog.setParam("modalTab", "confirm-current")}
+                />
+                <ChoiceButton
+                  icon={CalendarPlus2}
+                  disabled={!cycleKnown}
+                  title={clubGameAdminLabels.nextChoiceTitle(game.title, Boolean(activeCycle))}
+                  description={clubGameAdminLabels.nextChoiceDescription(Boolean(activeCycle))}
+                  onClick={() => dialog.setParam("modalTab", "confirm-next")}
+                />
+              </div>
+            )
           )}
 
           {(phase === "confirm-current" || phase === "confirm-next") && (
