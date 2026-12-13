@@ -1,9 +1,22 @@
 import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { createClient } from "@supabase/supabase-js";
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { isPublicCatalogApi } from "./public-catalog";
 
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
+
+const signedInCatalogRead = /^\/api\/(?:goty\/search-games|catalog\/requests)$/;
+
+export function apiGateBucket(method: string, path: string): RateLimitBucket | null {
+  if (isPublicCatalogApi(method, path)) return null;
+  if ((method === "GET" || method === "HEAD") && signedInCatalogRead.test(path)) return null;
+  if (path.includes("billing")) return "checkout";
+  if (path.startsWith("/api/media/") || /^\/api\/clubs\/[^/]+\/picture$/.test(path)) return "notes";
+  if (path.includes("invites")) return "invite";
+  if (path.includes("push")) return "push";
+  return "catalog";
+}
 
 const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limited"]);
 

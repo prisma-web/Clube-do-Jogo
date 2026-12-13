@@ -25,6 +25,8 @@ export type VoteSideEffectRequest =
   | { route: 'pushRankingLeader'; body: ApiRequestBody<'pushRankingLeader'> }
   | { route: 'pushVotingThreshold'; body: ApiRequestBody<'pushVotingThreshold'> };
 
+export const VOTING_THRESHOLD_SETTLE_MS = 4000;
+
 export function voteSideEffectRequest(effect: VoteSideEffect): VoteSideEffectRequest {
   if (effect.kind === 'ranking-leader') {
     const { clubId, voteMonth, previousLeaderId, leaderId } = effect;
@@ -34,23 +36,38 @@ export function voteSideEffectRequest(effect: VoteSideEffect): VoteSideEffectReq
   return { route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId } };
 }
 
+function post({ route, body }: VoteSideEffectRequest, transport: ApiTransport): void {
+  void transport.request(apiRoutes[route].path, {
+    method: apiRoutes[route].method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => undefined);
+}
+
+const settlingThresholds = new Map<string, { gameIds: string[]; timer: ReturnType<typeof setTimeout> }>();
+
+function settleVotingThreshold(transport: ApiTransport, effect: Extract<VoteSideEffect, { kind: 'voting-threshold' }>): void {
+  const { clubId, voteMonth, gameId } = effect;
+  const key = `${clubId}:${voteMonth}`;
+  const settling = settlingThresholds.get(key);
+  if (settling) clearTimeout(settling.timer);
+  const gameIds = [...(settling?.gameIds.filter(id => id !== gameId) ?? []), gameId];
+  const timer = setTimeout(() => {
+    settlingThresholds.delete(key);
+    post({ route: 'pushVotingThreshold', body: { clubId, action: 'vote-saved', voteMonth, gameId, gameIds } }, transport);
+  }, VOTING_THRESHOLD_SETTLE_MS);
+  settlingThresholds.set(key, { gameIds, timer });
+}
+
 export function sendVoteSideEffects(transport: ApiTransport, effects: readonly VoteSideEffect[]): void {
   for (const effect of effects) {
-    const { route, body } = voteSideEffectRequest(effect);
-    void transport.request(apiRoutes[route].path, {
-      method: apiRoutes[route].method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
+    if (effect.kind === 'voting-threshold') settleVotingThreshold(transport, effect);
+    else post(voteSideEffectRequest(effect), transport);
   }
 }
 
 export function sendQuickVotingPresence(transport: ApiTransport, body: { clubId: string; voteMonth: string; action: 'opened' | 'closed' }): void {
-  void transport.request(apiRoutes.pushVotingThreshold.path, {
-    method: apiRoutes.pushVotingThreshold.method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body satisfies ApiRequestBody<'pushVotingThreshold'>),
-  }).catch(() => undefined);
+  post({ route: 'pushVotingThreshold', body }, transport);
 }
 
 export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: AddToVoteScope): Promise<AddToVoteTarget> {

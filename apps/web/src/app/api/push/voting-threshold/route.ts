@@ -13,11 +13,21 @@ type RequestBody = {
   action?: unknown;
   voteMonth?: unknown;
   gameId?: unknown;
+  gameIds?: unknown;
 };
 type ThresholdRecipient = {
   recipient_user_id: string;
   notification_sequence: number;
 };
+
+const MAX_SAVED_GAMES = 50;
+
+function savedGameIds({ gameId, gameIds }: RequestBody): string[] {
+  const ids = [gameId, ...(Array.isArray(gameIds) ? gameIds : [])].filter(
+    (id): id is string => typeof id === "string" && id.length > 0,
+  );
+  return [...new Set(ids)].slice(0, MAX_SAVED_GAMES);
+}
 
 function validMonth(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
@@ -61,26 +71,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ changed: Boolean(data) });
   }
 
-  const gameId = typeof body.gameId === "string" ? body.gameId : "";
-  if (action !== "vote-saved" || !gameId)
+  const gameIds = savedGameIds(body);
+  if (action !== "vote-saved" || !gameIds.length)
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ sent: 0, configured: false });
 
   const { data: votes, error: votesError } = await admin
     .from("votes")
-    .select("user_id, created_at")
+    .select("game_id, user_id")
     .eq("club_id", club.id)
     .eq("vote_month", voteMonth)
-    .eq("game_id", gameId)
-    .order("created_at", { ascending: true })
-    .limit(1);
+    .in("game_id", gameIds)
+    .order("created_at", { ascending: true });
   if (votesError)
     return databaseErrorResponse(
       votesError,
       "Não foi possível validar o jogo.",
     );
-  if (!votes?.length || votes[0].user_id !== user.id)
+  const firstVoters = new Map<string, string>();
+  for (const vote of votes ?? [])
+    if (!firstVoters.has(vote.game_id)) firstVoters.set(vote.game_id, vote.user_id);
+  if (![...firstVoters.values()].includes(user.id))
     return NextResponse.json({ sent: 0, changed: false });
 
   const { data: recipients, error: recipientsError } = await admin.rpc(

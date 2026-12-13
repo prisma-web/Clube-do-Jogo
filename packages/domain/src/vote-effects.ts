@@ -41,13 +41,9 @@ export function voteSideEffects(input: VoteSideEffectInput): VoteSideEffect[] {
   const effects: VoteSideEffect[] = [];
   const { clubId, voteMonth, gameId } = input;
   if (input.ranking && !input.ranking.hidden) {
-    effects.push({
-      kind: 'ranking-leader',
-      clubId,
-      voteMonth,
-      previousLeaderId: rankingLeaderId(input.ranking.previous),
-      leaderId: rankingLeaderId(input.ranking.next),
-    });
+    const previousLeaderId = rankingLeaderId(input.ranking.previous);
+    const leaderId = rankingLeaderId(input.ranking.next);
+    if (previousLeaderId !== leaderId) effects.push({ kind: 'ranking-leader', clubId, voteMonth, previousLeaderId, leaderId });
   }
   if (input.choice && !input.previousChoice) effects.push({ kind: 'voting-threshold', clubId, voteMonth, gameId });
   return effects;

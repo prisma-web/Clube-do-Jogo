@@ -31,11 +31,16 @@ test('a first vote that takes the lead asks for the leader push, then the thresh
   );
 });
 
-test('the leader push is asked even when the local leader did not change, so the server can catch up', () => {
+test('a vote that keeps the visible leader asks for no leader push', () => {
   const next = optimisticRanking(previous, { gameId: leader.game.id, choice: 'neutral' }, me, 'preference');
   assert.deepEqual(
     voteSideEffects({ clubId, voteMonth, gameId: leader.game.id, choice: 'neutral', previousChoice: 'would_play', ranking: { previous, next, hidden: false } }),
-    [{ kind: 'ranking-leader', clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: leader.game.id }],
+    [],
+  );
+  const empty: RankingItem[] = [];
+  assert.deepEqual(
+    voteSideEffects({ clubId, voteMonth, gameId: 'g', choice: null, previousChoice: 'neutral', ranking: { previous: empty, next: empty, hidden: false } }),
+    [],
   );
 });
 
