@@ -761,10 +761,14 @@ export class DataClient {
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.localCatalog = options.localCatalog === true;
-    this.explore = new ExploreDataClient(this.supabase, this.api);
+    this.explore = new ExploreDataClient(this.database(), this.api);
     this.catalogRequests = new CatalogRequestsClient(this.api);
-    this.goty = new GotyDataClient(this.supabase, this.demo, this.api);
-    this.retrospective = new RetrospectiveDataClient(this.supabase, this.demo, this.clubId);
+    this.goty = new GotyDataClient(this.database(), this.demo, this.api, this.port);
+    this.retrospective = new RetrospectiveDataClient(this.database(), this.demo, this.clubId);
+  }
+
+  private database(): DataSupabaseClient | null {
+    return (this.port?.database as DataSupabaseClient | undefined) ?? this.supabase;
   }
 
   private requireClub(operation: string): string {
@@ -773,10 +777,11 @@ export class DataClient {
   }
 
   private client(operation: string) {
-    if (!this.supabase) {
+    const db = this.database();
+    if (!db) {
       throw new DataError(operation, 'Configure o Supabase para acessar sua conta.');
     }
-    return this.supabase;
+    return db;
   }
 
   private transport(operation: string) {
@@ -922,7 +927,7 @@ export class DataClient {
   }
 
   readClubBadges(input: Omit<ClubBadgesQuery, 'clubId'>): Promise<ClubBadgesByMember> {
-    return readClubBadges(this.supabase, { ...input, clubId: this.clubId });
+    return readClubBadges(this.database(), { ...input, clubId: this.clubId });
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
@@ -956,20 +961,20 @@ export class DataClient {
     }
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil da conta.', async () => {
       const client = this.client('ler perfil');
+      const auth = this.port?.auth ?? (client.auth ? createSupabaseDataPort(client).auth : null);
       const [{ data: profile, error: profileError }, membership, session] = await Promise.all([
         client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
         this.clubId
           ? client.from('club_memberships').select('role').eq('club_id', this.clubId).eq('user_id', userId).eq('status', 'active').maybeSingle()
           : Promise.resolve({ data: null, error: null }),
-        client.auth.getSession(),
+        auth ? auth.session().catch(() => null) : Promise.resolve(null),
       ]);
       if (profileError) throw profileError;
       if (membership.error) throw membership.error;
       const role = (membership.data as { role?: unknown } | null)?.role;
       const clubRole: ClubRole | null = role === 'owner' || role === 'admin' || role === 'member' ? role : null;
-      const sessionUser = session.data.session?.user;
-      const withEmail = profile && sessionUser?.id === userId && sessionUser.email
-        ? { ...(profile as Profile), email: sessionUser.email }
+      const withEmail = profile && session?.userId === userId && session.email
+        ? { ...(profile as Profile), email: session.email }
         : profile as Profile | null;
       return { profile: withEmail, isAdmin: isClubManager(clubRole), clubRole };
     });

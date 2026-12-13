@@ -34,13 +34,13 @@ export function useClientSession(): ClientSession {
 }
 
 export function account(session: ClientSession): DataSupabaseClient {
-  const client = session.supabase();
+  const client = (portOf(session)?.database as DataSupabaseClient | undefined) ?? null;
   if (!client || !session.userId) throw new Error('Entre na sua conta para continuar.');
   return client;
 }
 
 export function reader(session: ClientSession): DataSupabaseClient {
-  const client = session.supabase();
+  const client = (portOf(session)?.database as DataSupabaseClient | undefined) ?? null;
   if (!client) throw new Error(profileLabels.loadFailedMessage);
   return client;
 }

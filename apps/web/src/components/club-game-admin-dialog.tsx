@@ -34,7 +34,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
   const [cycleLoaded, setCycleLoaded] = useState(false);
   const fetchCycle = useCallback(async () => {
     if (!database) return null;
-    return readActiveCycleSummary(database).catch(() => null);
+    return readActiveCycleSummary(database);
   }, [database]);
   const loadCycle = useCallback(async () => {
     const cycle = await fetchCycle();
@@ -45,11 +45,14 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    void fetchCycle().then((cycle) => {
-      if (!alive) return;
-      setActiveCycle(cycle);
-      setCycleLoaded(true);
-    });
+    void fetchCycle().then(
+      (cycle) => {
+        if (!alive) return;
+        setActiveCycle(cycle);
+        setCycleLoaded(true);
+      },
+      () => undefined,
+    );
     return () => {
       alive = false;
     };
@@ -58,7 +61,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
   return useMemo(() => {
     if (!club || !database || isDemo) return null;
     const after = () => {
-      void loadCycle();
+      void loadCycle().catch(() => undefined);
       void refreshClubState().catch(() => undefined);
     };
     const run = async <T,>(label: string, operation: () => Promise<T>) => {
@@ -80,7 +83,7 @@ function useTargetClubOps(club: Club | null | undefined, open: boolean): (ClubGa
           () => setScopedClubGame(database, { clubId: club.id, gameId: game.id, mode }),
         );
         if (succeeded) {
-          const month = (await loadCycle())?.month;
+          const month = (await loadCycle().catch(() => null))?.month;
           void apiFetch("/api/push/club-game", {
             method: "POST",
             headers: { "Content-Type": "application/json" },

@@ -5,6 +5,7 @@ export interface AuthSession {
   userId: string;
   accessToken: string;
   expiresAt: number | null;
+  email?: string | null;
 }
 
 export type AuthChangeEvent =
@@ -40,12 +41,17 @@ export interface DataPort {
 type SupabaseSession = {
   access_token: string;
   expires_at?: number;
-  user: { id: string };
+  user: { id: string; email?: string | null };
 } | null;
 
 function toAuthSession(session: SupabaseSession): AuthSession | null {
   if (!session) return null;
-  return { userId: session.user.id, accessToken: session.access_token, expiresAt: session.expires_at ?? null };
+  return {
+    userId: session.user.id,
+    accessToken: session.access_token,
+    expiresAt: session.expires_at ?? null,
+    ...(session.user.email ? { email: session.user.email } : {}),
+  };
 }
 
 export function createSupabaseAuthPort(client: DataSupabaseClient): AuthPort {

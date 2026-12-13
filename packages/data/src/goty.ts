@@ -1,6 +1,6 @@
 import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, type GotyResolveCoversResponse, type GotySearchGamesResponse } from './api-contracts';
-import { watchChanges } from './realtime';
+import { createSupabaseDataPort, type DataPort } from './port';
 import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
 import {
   gotyCopy,
@@ -183,11 +183,13 @@ function responseError(response: { error: unknown }): void {
 
 export class GotyDataClient {
   private readonly supabase: DataSupabaseClient | null;
+  private readonly port: DataPort | null;
   private readonly demo: DemoStore | null;
   private readonly api: ApiTransport | null;
 
-  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, api?: ApiTransport | null) {
+  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, api?: ApiTransport | null, port?: DataPort | null) {
     this.supabase = supabase ?? null;
+    this.port = port ?? (this.supabase ? createSupabaseDataPort(this.supabase) : null);
     this.demo = demo ?? null;
     this.api = api ?? null;
   }
@@ -221,10 +223,11 @@ export class GotyDataClient {
   }
 
   private client(operation: string): DataSupabaseClient {
-    if (!this.supabase) {
+    const db = (this.port?.database as DataSupabaseClient | undefined) ?? this.supabase;
+    if (!db) {
       throw new DataError(operation, 'Configure o Supabase para sincronizar o GOTY 2026.');
     }
-    return this.supabase;
+    return db;
   }
 
   async readFullState(scope: GotyScope): Promise<GotyFullState> {
@@ -366,10 +369,10 @@ export class GotyDataClient {
   }
 
   watchEdition(editionYear: number, onChange: () => void): () => void {
-    const client = this.supabase;
-    if (!client) return () => undefined;
+    const realtime = this.port?.realtime;
+    if (!realtime) return () => undefined;
     const filter = `edition_year=eq.${editionYear}`;
-    return watchChanges(client, [
+    return realtime.watch([
       { event: 'UPDATE', table: 'goty_events', filter },
       { event: 'UPDATE', table: 'goty_categories', filter },
     ], { onChange });

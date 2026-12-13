@@ -1,4 +1,5 @@
-import { watchChanges, type TableChange } from './realtime';
+import type { TableChange } from './realtime';
+import { createSupabaseDataPort, type DataPort, type DatabasePort, type RealtimePort } from './port';
 import type { DataSupabaseClient } from './supabase';
 import {
   demoGames,
@@ -37,6 +38,7 @@ export interface RewardsClient {
 
 export interface RewardsClientOptions {
   supabase?: DataSupabaseClient | null;
+  port?: DataPort | null;
   demo?: boolean;
 }
 
@@ -139,16 +141,17 @@ function parseGrant(value: unknown): RewardGrant | null {
   return { id, reward_id: rewardId, granted_at: grantedAt, seen_at: seenAt, reward };
 }
 
-async function authenticatedClient(supabase: DataSupabaseClient, userId: string, operation: string) {
-  if (!supabase.auth) throw new DataError(operation, 'Configure o Supabase para acessar suas recompensas.');
-  const { data, error } = await supabase.auth.getUser();
-  if (error) throw error;
-  if (!data.user || data.user.id !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
-  return supabase;
+async function authenticatedDatabase(port: DataPort, userId: string, operation: string, rawSupabase?: DataSupabaseClient | null) {
+  if (rawSupabase && !rawSupabase.auth && port === createSupabaseDataPort(rawSupabase)) {
+    throw new DataError(operation, 'Configure o Supabase para acessar suas recompensas.');
+  }
+  const verified = await port.auth.verifiedUserId();
+  if (verified !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
+  return port.database;
 }
 
-export async function fetchRewardGrants(supabase: DataSupabaseClient, userId: string): Promise<RewardGrant[]> {
-  const { data, error } = await supabase
+export async function fetchRewardGrants(database: DatabasePort, userId: string): Promise<RewardGrant[]> {
+  const { data, error } = await database
     .from('user_reward_grants')
     .select(REWARD_SELECT)
     .eq('user_id', userId)
@@ -159,14 +162,14 @@ export async function fetchRewardGrants(supabase: DataSupabaseClient, userId: st
     .filter((grant): grant is RewardGrant => Boolean(grant));
 }
 
-export async function acknowledgeRewardGrant(supabase: DataSupabaseClient, grantId: string): Promise<void> {
-  const { error } = await supabase.rpc('acknowledge_reward_grant', { target_grant_id: grantId });
+export async function acknowledgeRewardGrant(database: DatabasePort, grantId: string): Promise<void> {
+  const { error } = await database.rpc('acknowledge_reward_grant', { target_grant_id: grantId });
   if (error) throw error;
 }
 
-async function readRemote(supabase: DataSupabaseClient, input: RewardsQuery): Promise<RewardGrant[]> {
-  const client = await authenticatedClient(supabase, input.userId, 'ler recompensas');
-  return fetchRewardGrants(client, input.userId);
+async function readRemote(port: DataPort, input: RewardsQuery, rawSupabase?: DataSupabaseClient | null): Promise<RewardGrant[]> {
+  const database = await authenticatedDatabase(port, input.userId, 'ler recompensas', rawSupabase);
+  return fetchRewardGrants(database, input.userId);
 }
 
 function demoEligible(userId: string) {
@@ -225,9 +228,9 @@ function eventFromPayload(
   };
 }
 
-function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptionOptions): () => void {
+function subscribeRemote(realtime: RealtimePort, input: RewardsSubscriptionOptions): () => void {
   const seen = new Set<string>();
-  return watchChanges(supabase, [{ event: '*', table: 'user_reward_grants', filter: `user_id=eq.${input.userId}` }], {
+  return realtime.watch([{ event: '*', table: 'user_reward_grants', filter: `user_id=eq.${input.userId}` }], {
     onChange: payload => {
       const event = eventFromPayload(payload, input);
       if (!event || seen.has(event.key)) return;
@@ -241,12 +244,13 @@ function subscribeRemote(supabase: DataSupabaseClient, input: RewardsSubscriptio
 
 export function createRewardsClient(options: RewardsClientOptions = {}): RewardsClient {
   const demo = options.demo === true;
+  const port = options.port ?? (options.supabase ? createSupabaseDataPort(options.supabase) : null);
   const seenDemoGrants = new Set<string>();
   const read = (input: RewardsQuery) => {
     validateMode(input, demo, 'ler recompensas');
     if (demo) return Promise.resolve(demoEligible(input.userId) ? [demoGrant(seenDemoGrants.has(input.userId))] : []);
-    if (!options.supabase) return Promise.reject(new DataError('ler recompensas', 'Configure o Supabase para acessar suas recompensas.'));
-    return withDataErrors('ler recompensas', 'Não foi possível carregar suas recompensas.', () => readRemote(options.supabase as DataSupabaseClient, input));
+    if (!port) return Promise.reject(new DataError('ler recompensas', 'Configure o Supabase para acessar suas recompensas.'));
+    return withDataErrors('ler recompensas', 'Não foi possível carregar suas recompensas.', () => readRemote(port, input, options.supabase));
   };
   const acknowledge = (input: RewardAcknowledgeInput) => {
     validateMode(input, demo, 'reconhecer recompensa');
@@ -260,17 +264,17 @@ export function createRewardsClient(options: RewardsClientOptions = {}): Rewards
       seenDemoGrants.add(input.userId);
       return Promise.resolve();
     }
-    if (!options.supabase) return Promise.reject(new DataError('reconhecer recompensa', 'Configure o Supabase para acessar suas recompensas.'));
+    if (!port) return Promise.reject(new DataError('reconhecer recompensa', 'Configure o Supabase para acessar suas recompensas.'));
     return withDataErrors('reconhecer recompensa', 'Não foi possível reconhecer a recompensa.', async () => {
-      const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'reconhecer recompensa');
-      await acknowledgeRewardGrant(client, input.grantId);
+      const database = await authenticatedDatabase(port, input.userId, 'reconhecer recompensa', options.supabase);
+      await acknowledgeRewardGrant(database, input.grantId);
     });
   };
   const subscribe = (input: RewardsSubscriptionOptions) => {
     validateMode(input, demo, 'assinar recompensas');
     if (demo) return () => undefined;
-    if (!options.supabase) return () => undefined;
-    return subscribeRemote(options.supabase as DataSupabaseClient, input);
+    if (!port) return () => undefined;
+    return subscribeRemote(port.realtime, input);
   };
   return { read, acknowledge, subscribe };
 }

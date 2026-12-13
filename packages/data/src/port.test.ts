@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDataClient, DataError } from './index';
+import { createDataClient, createRewardsClient, DataError, watchNotifications } from './index';
 import { createSupabaseDataPort, type AuthPort, type DataPort, type RealtimePort } from './port';
 import type { ChangeBinding, ChangeListener, TableChange } from './realtime';
 import type { DataSupabaseClient } from './supabase';
@@ -152,4 +152,98 @@ test('a DataClient given only Supabase derives the Supabase port, and none witho
   assert.equal(createDataClient({ supabase }).port, createSupabaseDataPort(supabase));
   assert.equal(createDataClient().port, null);
   assert.deepEqual(createDataClient().subscribeThread('cycle', 'cycle-1', () => undefined)(), undefined);
+});
+
+test('GOTY, rewards, notifications and DataClient reads use an injected DataPort without touching Supabase Realtime', async () => {
+  const { realtime, watched } = recordingRealtime();
+  const forbiddenRealtime = {
+    channel() {
+      throw new Error('Supabase Realtime must not open when a custom DataPort is injected');
+    },
+    removeChannel() {
+      throw new Error('Supabase Realtime must not close when a custom DataPort is injected');
+    },
+  };
+  const database = {
+    from(table: string) {
+      if (table === 'club_cycles') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({
+                data: [{ id: 'c1', club_id: clubId, month: '2026-12', status: 'active', game_id: null, game: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: { id: 'ana', name: 'Ana', avatar_url: null, avatar_crop: null, bio: null, created_at: '2026-01-01T00:00:00Z' },
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'club_memberships') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: { role: 'admin' }, error: null }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    },
+    realtime: forbiddenRealtime,
+    channel: forbiddenRealtime.channel,
+  } as unknown as DataSupabaseClient;
+  const auth: AuthPort = {
+    ...fixedAuth('ana'),
+    async session() {
+      return { userId: 'ana', accessToken: 'tok', expiresAt: null, email: 'ana@example.com' };
+    },
+  };
+  const port: DataPort = { auth, realtime, database };
+
+  const portOnlyClient = createDataClient({ port, clubId });
+  const cycles = await portOnlyClient.readCycles(false);
+  assert.equal(cycles.activeMonth, '2026-12');
+  const sessionProfile = await portOnlyClient.readSessionProfile('ana', false);
+  assert.equal(sessionProfile.profile?.email, 'ana@example.com');
+  assert.equal(sessionProfile.clubRole, 'admin');
+
+  const events: string[] = [];
+  const stopGoty = portOnlyClient.goty.watchEdition(2026, () => events.push('goty'));
+  const stopRewards = createRewardsClient({ port }).subscribe({
+    userId: 'ana',
+    isDemo: false,
+    onEvent: (event) => events.push(`reward:${event.grantId}`),
+  });
+  const stopNotifications = watchNotifications(port, 'ana', () => events.push('notif'));
+
+  assert.equal(watched.length, 3);
+  watched[0].listener.onChange({ table: 'goty_events' } as TableChange);
+  watched[1].listener.onChange({
+    eventType: 'INSERT',
+    new: { id: 'g1', user_id: 'ana', granted_at: '2026-12-13T00:00:00Z' },
+    old: {},
+  } as TableChange);
+  watched[2].listener.onChange({ table: 'user_notifications' } as TableChange);
+  assert.deepEqual(events, ['goty', 'reward:g1', 'notif']);
+
+  stopGoty();
+  stopRewards();
+  stopNotifications();
+  assert.deepEqual(watched.map((entry) => entry.stopped), [true, true, true]);
 });

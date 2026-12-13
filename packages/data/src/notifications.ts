@@ -1,7 +1,7 @@
 import { notificationCenterLabels, type UserNotification } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
 import { withNotificationImages, type NotificationEntry } from './notification-images';
-import { watchChanges } from './realtime';
+import { createSupabaseDataPort, type DataPort, type RealtimePort } from './port';
 import type { DataSupabaseClient } from './supabase';
 
 export const NOTIFICATIONS_PAGE = 60;
@@ -53,6 +53,17 @@ export function markNotificationsUnread(supabase: DataSupabaseClient, ids: reado
   });
 }
 
-export function watchNotifications(supabase: DataSupabaseClient, userId: string, onChange: () => void): () => void {
-  return watchChanges(supabase, [{ event: '*', table: 'user_notifications', filter: `user_id=eq.${userId}` }], { onChange });
+function realtimeOf(source: DataSupabaseClient | DataPort | RealtimePort): RealtimePort {
+  if ('watch' in source && typeof source.watch === 'function') return source;
+  if ('realtime' in source && source.realtime && 'watch' in source.realtime && typeof source.realtime.watch === 'function') return source.realtime;
+  return createSupabaseDataPort(source as DataSupabaseClient).realtime;
+}
+
+export function watchNotifications(
+  source: DataSupabaseClient | DataPort | RealtimePort,
+  userId: string,
+  onChange: () => void,
+  onStatus?: (status: string) => void,
+): () => void {
+  return realtimeOf(source).watch([{ event: '*', table: 'user_notifications', filter: `user_id=eq.${userId}` }], { onChange, onStatus });
 }
