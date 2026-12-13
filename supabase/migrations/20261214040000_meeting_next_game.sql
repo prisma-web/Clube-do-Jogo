@@ -1,4 +1,4 @@
--- ci: destructive-approved replaces create_club_meeting(uuid, text, text, text, timestamptz, text, text, uuid) with the same function plus a trailing optional meeting_game argument in one transaction, so every live caller keeps working; no data change
+-- ci: destructive-approved replaces create_club_meeting(uuid, text, text, text, timestamptz, text, text, uuid) with the same function plus a trailing optional meeting_game argument in one transaction, so every live caller keeps working; release_cycle_meetings deletes only the meeting-game notices of a cycle being undone, as announce_club_cycle does for cycle_started; no other data change
 BEGIN;
 
 ALTER TABLE public.club_meetings ADD COLUMN IF NOT EXISTS awaiting_next_cycle boolean NOT NULL DEFAULT false;
@@ -21,6 +21,7 @@ CREATE OR REPLACE FUNCTION public.notify_meeting(
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE club clubs; zone text; label text := meeting_label(m); moment text; actor_name text; title text; body text;
  game_bound boolean := target_kind = 'meeting_changed' AND coalesce(extra->'changed', '[]'::jsonb) = '["game"]'::jsonb;
+ game_confirmed boolean := game_bound AND m.status = 'scheduled';
 BEGIN
  SELECT c.* INTO club FROM clubs c WHERE c.id = m.club_id;
  SELECT s.timezone INTO zone FROM club_settings s WHERE s.club_id = m.club_id;
@@ -28,7 +29,8 @@ BEGIN
    ELSE to_char(m.starts_at AT TIME ZONE coalesce(zone, 'America/Fortaleza'), 'DD/MM "às" HH24:MI') END;
  SELECT coalesce(nullif(btrim(p.name), ''), 'Alguém') INTO actor_name FROM profiles p WHERE p.id = auth.uid();
  title = CASE
-   WHEN game_bound THEN 'Encontro confirmado'
+   WHEN game_confirmed THEN 'Encontro confirmado'
+   WHEN game_bound THEN 'Jogo definido'
    WHEN target_kind = 'meeting_proposed' THEN coalesce(actor_name, 'Alguém') || ' propôs um encontro'
    WHEN target_kind = 'meeting_created' THEN 'Novo encontro em planejamento'
    WHEN target_kind = 'meeting_scheduled' THEN 'Encontro marcado'
@@ -37,7 +39,8 @@ BEGIN
    WHEN target_kind = 'meeting_rsvp_reminder' THEN 'Você vai ao encontro?'
    ELSE 'O encontro é daqui a pouco' END || ' · ' || club.name;
  body = CASE
-   WHEN game_bound THEN label || ' confirmado' || coalesce(' — ' || moment, '') || '.'
+   WHEN game_confirmed THEN label || ' confirmado' || coalesce(' — ' || moment, '') || '.'
+   WHEN game_bound THEN label || ': jogo definido.'
    WHEN target_kind = 'meeting_proposed' THEN label || '. Aprove ou recuse a proposta.'
    WHEN target_kind = 'meeting_created' THEN label || '. Sugira datas e lugares.'
    WHEN target_kind = 'meeting_scheduled' THEN label || coalesce(' — ' || moment, '') || '. Você vai?'
@@ -129,8 +132,12 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.update_club_meeting(target_meeting uuid, changes jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE m club_meetings; before club_meetings; actor text; manager boolean; changed text[] := '{}'; moment timestamptz;
+DECLARE m club_meetings; before club_meetings; actor text; manager boolean; changed text[] := '{}'; moment timestamptz; club uuid;
 BEGIN
+ IF changes ? 'game' THEN
+  SELECT x.club_id INTO club FROM club_meetings x WHERE x.id = target_meeting;
+  IF club IS NOT NULL AND club_role(club) IS NOT NULL THEN PERFORM 1 FROM clubs c WHERE c.id = club FOR UPDATE; END IF;
+ END IF;
  m = meeting_for_update(target_meeting);
  actor = club_role(m.club_id);
  before = m;
@@ -202,6 +209,54 @@ BEGIN
  RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
 END $$;
 
+CREATE OR REPLACE FUNCTION public.cancel_club_meeting(target_meeting uuid, reason text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE m club_meetings; actor text; previous text; engaged uuid[];
+BEGIN
+ m = meeting_for_update(target_meeting);
+ actor = club_role(m.club_id);
+ IF actor NOT IN ('owner', 'admin') AND NOT (m.status = 'proposed' AND m.created_by = auth.uid()) THEN
+  RAISE EXCEPTION 'Action not permitted' USING ERRCODE = '42501';
+ END IF;
+ IF m.status NOT IN ('proposed', 'planning', 'scheduled') THEN
+  RAISE EXCEPTION 'meeting_invalid_state' USING ERRCODE = 'P0001', HINT = 'Este encontro já foi encerrado.';
+ END IF;
+ previous = m.status;
+ UPDATE club_meetings x SET status = 'cancelled', cancelled_at = now(), cancel_reason = nullif(btrim(reason), ''), awaiting_next_cycle = false, updated_at = now()
+ WHERE x.id = m.id RETURNING * INTO m;
+ INSERT INTO club_audit_events (club_id, actor_id, action, payload)
+ VALUES (m.club_id, auth.uid(), 'meeting.cancel', jsonb_build_object('meeting_id', m.id, 'previous_status', previous));
+ SELECT coalesce(array_agg(DISTINCT e.user_id), '{}'::uuid[]) INTO engaged FROM (
+  SELECT r.user_id FROM club_meeting_rsvps r WHERE r.meeting_id = m.id
+  UNION SELECT v.user_id FROM club_meeting_option_votes v WHERE v.meeting_id = m.id
+  UNION SELECT o.proposed_by FROM club_meeting_options o WHERE o.meeting_id = m.id
+  UNION SELECT m.created_by) e
+ JOIN club_memberships mem ON mem.club_id = m.club_id AND mem.user_id = e.user_id AND mem.status = 'active';
+ PERFORM notify_meeting(m, 'meeting_cancelled',
+  CASE WHEN previous = 'proposed' THEN engaged ELSE club_member_ids(m.club_id) END, engaged,
+  jsonb_build_object('reason', m.cancel_reason, 'previous_status', previous), 'meeting-cancelled:' || m.id);
+ RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.complete_club_meeting(target_meeting uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE m club_meetings; actor text;
+BEGIN
+ m = meeting_for_update(target_meeting);
+ actor = club_role(m.club_id);
+ IF actor NOT IN ('owner', 'admin') THEN RAISE EXCEPTION 'Action not permitted' USING ERRCODE = '42501'; END IF;
+ IF m.status <> 'scheduled' THEN
+  RAISE EXCEPTION 'meeting_invalid_state' USING ERRCODE = 'P0001', HINT = 'Só encontros marcados podem ser concluídos.';
+ END IF;
+ IF m.starts_at > now() THEN
+  RAISE EXCEPTION 'meeting_not_started' USING ERRCODE = 'P0001', HINT = 'O encontro ainda não aconteceu.';
+ END IF;
+ UPDATE club_meetings x SET status = 'done', completed_at = now(), awaiting_next_cycle = false, updated_at = now() WHERE x.id = m.id RETURNING * INTO m;
+ INSERT INTO club_audit_events (club_id, actor_id, action, payload)
+ VALUES (m.club_id, auth.uid(), 'meeting.done', jsonb_build_object('meeting_id', m.id));
+ RETURN to_jsonb(m) || jsonb_build_object('label', meeting_label(m));
+END $$;
+
 CREATE OR REPLACE FUNCTION public.bind_waiting_meetings() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE m club_meetings;
@@ -213,7 +268,8 @@ BEGIN
  LOOP
   PERFORM notify_meeting(m, 'meeting_changed',
    CASE WHEN m.status = 'proposed' THEN club_member_ids(m.club_id, ARRAY['owner', 'admin']) ELSE club_member_ids(m.club_id) END,
-   NULL, jsonb_build_object('changed', jsonb_build_array('game')), 'meeting-game:' || m.id || ':' || NEW.id);
+   CASE WHEN m.status = 'scheduled' THEN NULL ELSE '{}'::uuid[] END,
+   jsonb_build_object('changed', jsonb_build_array('game')), 'meeting-game:' || m.id || ':' || NEW.id);
  END LOOP;
  RETURN NULL;
 END $$;
@@ -224,6 +280,9 @@ CREATE TRIGGER bind_waiting_meetings AFTER INSERT ON public.club_cycles
 CREATE OR REPLACE FUNCTION public.release_cycle_meetings() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
+ DELETE FROM user_notifications n
+ WHERE n.club_id = OLD.club_id AND n.kind = 'meeting_changed'
+   AND n.dedupe_key IN (SELECT 'meeting-game:' || x.id || ':' || OLD.id FROM club_meetings x WHERE x.cycle_id = OLD.id);
  UPDATE club_meetings x SET cycle_id = NULL, awaiting_next_cycle = true, updated_at = now()
  WHERE x.cycle_id = OLD.id AND x.status IN ('proposed', 'planning', 'scheduled');
  RETURN OLD;
@@ -241,5 +300,9 @@ REVOKE ALL ON FUNCTION public.create_club_meeting(uuid, text, text, text, timest
 GRANT EXECUTE ON FUNCTION public.create_club_meeting(uuid, text, text, text, timestamptz, text, text, uuid, text) TO authenticated;
 REVOKE ALL ON FUNCTION public.update_club_meeting(uuid, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.update_club_meeting(uuid, jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.cancel_club_meeting(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_club_meeting(uuid, text) TO authenticated;
+REVOKE ALL ON FUNCTION public.complete_club_meeting(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.complete_club_meeting(uuid) TO authenticated;
 
 COMMIT;

@@ -1164,4 +1164,5 @@ export const meetingGameLabels = {
   clubMeeting: 'Encontro do clube',
   meetingOf: (gameTitle: string) => `Encontro de ${gameTitle}`,
   confirmed: 'Encontro confirmado',
+  gameSet: 'Jogo definido',
 } as const;

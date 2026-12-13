@@ -641,4 +641,5 @@ test('pins the words of the meeting game choice', () => {
   assert.equal(meetingGameLabels.nextMeeting, 'Encontro do próximo jogo');
   assert.equal(meetingGameLabels.meetingOf('Chrono Trigger'), 'Encontro de Chrono Trigger');
   assert.equal(meetingGameLabels.confirmed, 'Encontro confirmado');
+  assert.equal(meetingGameLabels.gameSet, 'Jogo definido');
 });
