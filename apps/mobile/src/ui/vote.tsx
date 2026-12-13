@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { voteChoiceAriaLabel, voteChoiceLabels, voteLimitReachedHint, type VoteChoice } from '@clube-do-jogo/domain';
+import { NEUTRAL_SELECTED, voteChoiceAriaLabel, voteChoiceLabels, voteLimitReachedHint, type VoteChoice } from '@clube-do-jogo/domain';
 import { hexMix, useColors, useDark, useThemeId, type ThemeId } from '@/theme';
 import { feedback, Press, Text, type IconName } from './base';
 import { iconNamed } from './icons.gen';
@@ -88,7 +88,8 @@ export function VoteButtons({
         const active = value === option.value;
         const blocked = option.value === 'would_play' && wouldPlayBlocked && !active;
         const count = hideCounts ? undefined : counts?.[option.value];
-        const ink = active ? hexMix(tone, label, dark ? 0.7 : 0.26) : label2;
+        const solid = active && option.value === 'neutral';
+        const ink = solid ? label : active ? hexMix(tone, label, dark ? 0.7 : 0.26) : label2;
         const showIcon = !(hideCounts && width <= 420);
         const shadow = active ? (look.edge ? `inset 0 0 0 ${look.edge}px ${withAlpha(tone, 0.48)}` : 'none') : look.rest;
         return (
@@ -100,9 +101,9 @@ export function VoteButtons({
             accessibilityState={closed ? { disabled: blocked } : { selected: active, disabled: blocked }}
             onPress={() => pick(option.value)}
             className={`h-9 min-w-0 flex-1 flex-row items-center justify-center gap-1.5 rounded-button px-1 ${active ? '' : 'bg-fill-4'}`}
-            style={active ? { backgroundColor: withAlpha(tone, 0.16), boxShadow: shadow } : { boxShadow: shadow }}
+            style={solid ? { backgroundColor: withAlpha(tone, NEUTRAL_SELECTED.fill), borderWidth: NEUTRAL_SELECTED.edgeWidth, borderColor: withAlpha(tone, NEUTRAL_SELECTED.edge) } : active ? { backgroundColor: withAlpha(tone, 0.16), boxShadow: shadow } : { boxShadow: shadow }}
           >
-            {showIcon ? <View className={blocked ? 'opacity-70' : ''}>{createElement(iconNamed(option.icon), { size: 16, color: ink, strokeWidth: 2, fill: active ? withAlpha(ink, 0.2) : 'none' })}</View> : null}
+            {showIcon ? <View className={blocked ? 'opacity-70' : ''}>{createElement(iconNamed(option.icon), { size: 16, color: ink, strokeWidth: solid ? 2.8 : 2, fill: active && !solid ? withAlpha(ink, 0.2) : 'none' })}</View> : null}
             <Text numberOfLines={1} color={ink} className={`shrink ${count === undefined ? 'text-footnote' : 'tabular text-subhead'} ${active ? 'font-semibold' : ''} ${blocked ? 'opacity-70' : ''}`}>
               {count ?? voteChoiceLabels[option.value]}
             </Text>

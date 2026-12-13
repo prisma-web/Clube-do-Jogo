@@ -78,6 +78,7 @@ export * from './vote-outcome';
 export * from './vote-reason';
 export * from './swipe-dismiss';
 export * from './segment-layout';
+export * from './vote-paint';
 export * from './voting-progress';
 export * from './id-set';
 export * from './vote-ledger';
