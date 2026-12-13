@@ -1,0 +1,397 @@
+import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../port';
+
+export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
+export const CF_AUTH_RETRY_MS = 10_000;
+
+export interface RefreshTokenStore {
+  get(): Promise<string | null>;
+  set(token: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export type CfAuthPlatform = 'web' | 'mobile';
+
+export interface CfAuthOptions {
+  baseUrl: string;
+  platform: CfAuthPlatform;
+  refreshTokenStore?: RefreshTokenStore;
+  fetch?: typeof fetch;
+  now?: () => number;
+  refreshMarginMs?: number;
+}
+
+export type GoogleStartOptions =
+  | { platform: 'web'; next?: string }
+  | { platform: 'mobile'; redirectUri: string; codeChallenge: string; next?: string };
+
+export interface AccessTokenOptions {
+  forceRefresh?: boolean;
+  rejectedToken?: string;
+}
+
+export interface CfAuthPort extends AuthPort {
+  googleStartUrl(options: GoogleStartOptions): string;
+  exchangeCode(code: string, codeVerifier: string): Promise<AuthSession>;
+  getAccessToken(options?: AccessTokenOptions): Promise<string | null>;
+  close(): void;
+}
+
+export class CfAuthError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(`cf-api auth ${status}: ${code}`);
+    this.name = 'CfAuthError';
+  }
+}
+
+type Listener = (event: AuthChangeEvent, session: AuthSession | null) => void;
+type Subscriber = { listener: Listener; ready: boolean };
+type TokenBody = { session: AuthSession; refreshToken: string | null };
+
+const SERVER_SCOPES: Readonly<Record<SignOutScope, 'current' | 'all' | 'others'>> = { local: 'current', global: 'all', others: 'others' };
+
+async function errorCode(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof body?.error === 'string' ? body.error : `http_${response.status}`;
+}
+
+function tokenBody(raw: unknown, now: number): TokenBody {
+  const body = (raw ?? {}) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; user?: { id?: unknown; email?: unknown } };
+  const userId = body.user?.id;
+  const expiresIn = body.expires_in;
+  if (typeof body.access_token !== 'string' || !body.access_token || typeof userId !== 'string' || typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+    throw new CfAuthError(502, 'invalid_response');
+  }
+  const email = typeof body.user?.email === 'string' ? body.user.email : null;
+  return {
+    session: {
+      userId,
+      accessToken: body.access_token,
+      expiresAt: Math.floor(now / 1000) + expiresIn,
+      ...(email ? { email } : {}),
+    },
+    refreshToken: typeof body.refresh_token === 'string' && body.refresh_token ? body.refresh_token : null,
+  };
+}
+
+export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
+  const request = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+  const now = options.now ?? Date.now;
+  const margin = options.refreshMarginMs ?? CF_AUTH_REFRESH_MARGIN_MS;
+  const baseUrl = options.baseUrl.replace(/\/+$/, '');
+  const mobile = options.platform === 'mobile';
+  const store = options.refreshTokenStore;
+  if (mobile && !store) throw new Error('createCfAuthPort: the app needs a refreshTokenStore');
+
+  const subscribers = new Set<Subscriber>();
+  let current: AuthSession | null = null;
+  let loaded = false;
+  let signedOut = false;
+  let closed = false;
+  let epoch = 0;
+  let resets = 0;
+  let inflight: { epoch: number; promise: Promise<AuthSession | null> } | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let storeQueue: Promise<unknown> = Promise.resolve();
+  let memoryRefreshToken: string | null = null;
+  let unsaved = false;
+
+  const saveRemembered = async (target: RefreshTokenStore) => {
+    const token = memoryRefreshToken;
+    if (!unsaved || !token) return;
+    try {
+      await target.set(token);
+      if (memoryRefreshToken === token) unsaved = false;
+    } catch {
+      return;
+    }
+  };
+
+  const withStore = <T>(task: (target: RefreshTokenStore) => Promise<T>): Promise<T | null> => {
+    if (!store) return Promise.resolve(null);
+    const run = storeQueue.then(async () => {
+      await saveRemembered(store);
+      return task(store);
+    });
+    storeQueue = run.catch(() => undefined);
+    return run;
+  };
+
+  const remember = async (token: string) => {
+    memoryRefreshToken = token;
+    unsaved = true;
+    await withStore(async () => null);
+  };
+
+  const forget = () => {
+    memoryRefreshToken = null;
+    unsaved = false;
+  };
+
+  const readRefreshToken = async (): Promise<string | null> => {
+    try {
+      const stored = await withStore(target => target.get());
+      return memoryRefreshToken ?? stored;
+    } catch (error) {
+      if (memoryRefreshToken) return memoryRefreshToken;
+      throw error;
+    }
+  };
+
+  const emit = (event: AuthChangeEvent, session: AuthSession | null) => {
+    for (const subscriber of [...subscribers]) {
+      if (subscriber.ready && subscribers.has(subscriber)) subscriber.listener(event, session);
+    }
+  };
+
+  const expiring = (session: AuthSession) => session.expiresAt === null || session.expiresAt * 1000 - now() <= margin;
+  const expired = (session: AuthSession) => session.expiresAt !== null && session.expiresAt * 1000 <= now();
+
+  const clearTimer = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+
+  const arm = (delay: number) => {
+    clearTimer();
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (closed || signedOut || !current) return;
+      if (!expiring(current)) {
+        schedule(current);
+        return;
+      }
+      void ensureFresh(false)
+        .catch(() => null)
+        .then(() => {
+          if (closed || signedOut || timer || !current || current.expiresAt === null || expired(current)) return;
+          if (!expiring(current)) schedule(current);
+          else arm(Math.min(current.expiresAt * 1000 - now(), CF_AUTH_RETRY_MS));
+        });
+    }, delay);
+  };
+
+  const schedule = (session: AuthSession) => {
+    clearTimer();
+    if (closed || session.expiresAt === null) return;
+    arm(Math.max(0, session.expiresAt * 1000 - now() - margin));
+  };
+
+  const commit = (session: AuthSession, event: AuthChangeEvent | null) => {
+    current = session;
+    schedule(session);
+    if (event) emit(event, session);
+  };
+
+  const drop = async (announce: boolean) => {
+    signedOut = true;
+    epoch += 1;
+    inflight = null;
+    clearTimer();
+    const previous = current;
+    current = null;
+    forget();
+    if (mobile) await withStore(target => target.clear()).catch(() => null);
+    if (announce && previous) emit('SIGNED_OUT', null);
+  };
+
+  async function runRefresh(started: number, announce: boolean): Promise<AuthSession | null> {
+    const stale = () => started !== epoch || closed;
+    const refreshToken = mobile ? await readRefreshToken() : null;
+    if (stale()) return current;
+    if (mobile && !refreshToken) {
+      await drop(announce);
+      return null;
+    }
+    const response = await request(`${baseUrl}/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      ...(mobile ? {} : { credentials: 'include' as const }),
+    });
+    if (stale()) return current;
+    if (response.status === 401) {
+      await drop(announce);
+      return null;
+    }
+    if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
+    const body = tokenBody(await response.json(), now());
+    if (stale()) return current;
+    if (mobile && body.refreshToken) {
+      await remember(body.refreshToken);
+      if (stale()) return current;
+    }
+    const previous = current;
+    commit(body.session, announce ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);
+    return body.session;
+  }
+
+  const refresh = (): Promise<AuthSession | null> => {
+    if (inflight && inflight.epoch === epoch) return inflight.promise;
+    const started = epoch;
+    const promise: Promise<AuthSession | null> = runRefresh(started, loaded).finally(() => {
+      if (inflight?.promise === promise) inflight = null;
+    });
+    inflight = { epoch: started, promise };
+    return promise;
+  };
+
+  async function ensureFresh(force: boolean, rejectedToken?: string): Promise<AuthSession | null> {
+    if (closed || signedOut) return current;
+    if (current && !expiring(current) && (!force || (rejectedToken !== undefined && current.accessToken !== rejectedToken))) return current;
+    try {
+      return await refresh();
+    } catch (error) {
+      if (!force && current && !expired(current)) return current;
+      throw error;
+    } finally {
+      loaded = true;
+    }
+  }
+
+  const logout = (scope: 'current' | 'all' | 'others', refreshToken: string | null) =>
+    request(`${baseUrl}/v1/auth/logout`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(refreshToken ? { scope, refresh_token: refreshToken } : { scope }),
+      ...(mobile ? {} : { credentials: 'include' as const }),
+    });
+
+  return {
+    session: () => ensureFresh(false),
+
+    async getAccessToken(tokenOptions = {}) {
+      const force = tokenOptions.forceRefresh === true;
+      return (await ensureFresh(force, force ? tokenOptions.rejectedToken : undefined))?.accessToken ?? null;
+    },
+
+    async verifiedUserId() {
+      const me = (token: string) => request(`${baseUrl}/v1/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+      const first = (await ensureFresh(false))?.accessToken;
+      if (!first) return null;
+      let token = first;
+      let response = await me(token);
+      if (response.status === 401) {
+        const fresh = (await ensureFresh(true, token))?.accessToken;
+        if (fresh && fresh !== token) {
+          void response.body?.cancel().catch(() => undefined);
+          token = fresh;
+          response = await me(token);
+        }
+      }
+      if (response.status === 401) {
+        if (current?.accessToken === token) await drop(true);
+        return null;
+      }
+      if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
+      const body = (await response.json()) as { user_id?: unknown };
+      if (typeof body.user_id !== 'string') throw new CfAuthError(502, 'invalid_response');
+      return body.user_id;
+    },
+
+    onChange(listener) {
+      const subscriber: Subscriber = { listener, ready: false };
+      subscribers.add(subscriber);
+      void ensureFresh(false)
+        .catch(() => null)
+        .then(() => {
+          if (!subscribers.has(subscriber) || closed) return;
+          subscriber.ready = true;
+          listener('INITIAL_SESSION', current);
+        });
+      return () => {
+        subscribers.delete(subscriber);
+      };
+    },
+
+    async signOut(scope = 'local') {
+      const serverScope = SERVER_SCOPES[scope];
+      if (serverScope === 'others') {
+        if (signedOut || closed) return;
+        const refreshToken = mobile ? await readRefreshToken() : null;
+        if (mobile && !refreshToken) return;
+        const response = await logout(serverScope, refreshToken);
+        if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
+        return;
+      }
+      signedOut = true;
+      epoch += 1;
+      resets += 1;
+      inflight = null;
+      clearTimer();
+      current = null;
+      let refreshToken = memoryRefreshToken;
+      forget();
+      let failure: unknown = null;
+      if (mobile) {
+        await withStore(async target => {
+          try {
+            refreshToken ??= await target.get();
+          } catch (error) {
+            failure = error;
+          }
+          await target.clear();
+        }).catch((error: unknown) => {
+          failure ??= error;
+        });
+      }
+      if (!mobile || refreshToken) {
+        try {
+          const response = await logout(serverScope, refreshToken);
+          if (!response.ok && response.status !== 401) failure ??= new CfAuthError(response.status, await errorCode(response));
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      emit('SIGNED_OUT', null);
+      if (failure) throw failure;
+    },
+
+    googleStartUrl(start) {
+      const url = new URL(`${baseUrl}/v1/auth/google/start`);
+      url.searchParams.set('platform', start.platform);
+      if (start.next) url.searchParams.set('next', start.next);
+      if (start.platform === 'mobile') {
+        url.searchParams.set('redirect_uri', start.redirectUri);
+        url.searchParams.set('code_challenge', start.codeChallenge);
+      }
+      return url.toString();
+    },
+
+    async exchangeCode(code, codeVerifier) {
+      if (!mobile) throw new Error('exchangeCode is the app sign-in; the web signs in through the refresh cookie');
+      const requested = resets;
+      const response = await request(`${baseUrl}/v1/auth/exchange`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code, code_verifier: codeVerifier }),
+      });
+      if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
+      const body = tokenBody(await response.json(), now());
+      const refreshToken = body.refreshToken;
+      if (!refreshToken) throw new CfAuthError(502, 'invalid_response');
+      if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
+      epoch += 1;
+      inflight = null;
+      const started = epoch;
+      await remember(refreshToken);
+      if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
+      signedOut = false;
+      loaded = true;
+      commit(body.session, 'SIGNED_IN');
+      return body.session;
+    },
+
+    close() {
+      closed = true;
+      epoch += 1;
+      resets += 1;
+      inflight = null;
+      forget();
+      clearTimer();
+      subscribers.clear();
+    },
+  };
+}

@@ -265,3 +265,16 @@ export async function purgePushHistory(db: D1Database, now: number): Promise<voi
     db.prepare(`DELETE FROM push_state WHERE updated_at <= ?1`).bind(now - STATE_RETENTION_MS),
   ]);
 }
+
+export function stopUserPush(db: D1Database, userId: string, now: number): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(`UPDATE push_subscriptions SET disabled_at = ?2, updated_at = ?2, version = version + 1 WHERE user_id = ?1 AND disabled_at IS NULL`)
+      .bind(userId, now),
+    db
+      .prepare(`UPDATE native_push_installations SET disabled_at = ?2, updated_at = ?2, version = version + 1 WHERE user_id = ?1 AND disabled_at IS NULL`)
+      .bind(userId, now),
+    db.prepare(`UPDATE push_outbox SET ${CANCEL}, updated_at = ?2 WHERE user_id = ?1 AND status IN ('pending', 'leased')`).bind(userId, now),
+    db.prepare(`UPDATE meeting_reminders SET canceled_at = ?2 WHERE user_id = ?1 AND sent_at IS NULL AND canceled_at IS NULL`).bind(userId, now),
+  ];
+}

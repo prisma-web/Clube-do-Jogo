@@ -40,7 +40,7 @@ export function signingKeys(env: Env): Promise<SigningKeys> {
 
 export async function issueAccessToken(env: Env, claims: SessionUser, nowSeconds: number): Promise<string> {
   const { kid, privateKey } = await signingKeys(env);
-  return new SignJWT({ role: "authenticated", email: claims.email, sid: claims.sessionId })
+  return new SignJWT({ role: "authenticated", email: claims.email, sid: claims.sessionId, session_id: claims.sessionId })
     .setProtectedHeader({ alg: "ES256", typ: "JWT", kid })
     .setSubject(claims.userId)
     .setIssuer(env.JWT_ISSUER)
@@ -59,8 +59,10 @@ export async function verifyAccessToken(env: Env, token: string, now: number): P
       algorithms: ["ES256"],
       currentDate: new Date(now),
     });
-    if (typeof payload.sub !== "string" || typeof payload.email !== "string" || typeof payload.sid !== "string") return null;
-    return { userId: payload.sub, email: payload.email, sessionId: payload.sid };
+    const sessionId = payload.sid ?? payload.session_id;
+    if (typeof payload.sub !== "string" || typeof payload.email !== "string" || typeof sessionId !== "string") return null;
+    if (payload.sid !== undefined && payload.session_id !== undefined && payload.sid !== payload.session_id) return null;
+    return { userId: payload.sub, email: payload.email, sessionId, expiresAt: typeof payload.exp === "number" ? payload.exp * 1000 : undefined };
   } catch {
     return null;
   }

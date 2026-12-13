@@ -16,6 +16,7 @@ jobs on D1 `ops`. Nothing calls it yet: the web and the app still sign in and se
 | `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; an old token reused after 10 s revokes the session |
 | `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, or one rotated in the last 10 s |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
+| `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 
 Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authenticated"`, `aud` and `iss`. Sessions
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
@@ -24,6 +25,24 @@ D1 keeps only hashes of refresh tokens and exchange codes.
 A Google sign-in links to an existing account without a `google_sub` only when that row has
 `legacy_link_allowed = 1` and Google vouches for the email: a verified Gmail address, or a Workspace account whose
 `hd` claim is the email's domain. Linking clears the flag. Set it only on the accounts migrated from Supabase.
+
+### Profile and account deletion
+
+With `POSTGREST_URL` and `POSTGREST_SERVICE_ROLE_KEY` set, every Google callback calls `ensure_profile(p_user_id,
+p_display_name, p_avatar_url)` with the service role before it opens a session, so a new member never signs in
+without a `profiles` row. The callback fails closed and opens no session: an account Postgres marks deleted
+(`42501 Account deleted`) fails as `account_deleted`, and any other failure (`5xx`, network, another refusal) as
+`profile_unavailable`. On `platform=mobile` the redirect to the app appends `?error=account_deleted` or
+`?error=profile_unavailable`; on `platform=web` it goes to `${WEB_ORIGIN}/auth/auth-code-error` without an `error`
+parameter. Without either variable the callback skips the call.
+
+`POST /v1/auth/delete-account` needs both variables (`503` otherwise). It checks the session in D1 and, when a refresh
+cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner who must hand the club over answers
+`400`) is relayed as is and D1 stays untouched. Once Postgres answers `deleted`, `anonymized` or `absent`, one D1
+batch removes the member's identity, sessions, used refresh tokens and exchange codes, disables their web
+subscriptions and app installations, and cancels their pending pushes and reminders. The response clears the
+refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the member closes with `4001 logged_out`.
+Calling it again after a D1 failure is safe: the function answers `anonymized` or `absent` the second time.
 
 ## Push
 
@@ -73,6 +92,114 @@ while it still holds that row's lease, and disables the target only before the l
 and never disables a target that was re-registered, even in the same millisecond, or whose lease lapsed. The tick's
 counts report only rows it settled.
 
+## Realtime
+
+Three SQLite-backed Durable Object classes replace Supabase Realtime, each placed with `locationHint: "sam"`:
+`UserDO` (one per member: `user_notifications`, `user_reward_grants`, `club_memberships`), `ClubDO` (one per club:
+`club_cycles`, `club_settings`, `club_meetings`, `club_comments`, `comment_reactions`, `club_messages`,
+`club_message_reactions`) and `GotyDO` (one per edition: `goty_events`, `goty_categories`). The table map, the
+wire frames and the binding matcher live in `@clube-do-jogo/domain/realtime`, shared with the client adapter
+`createCfRealtimePort` in `@clube-do-jogo/data`. Nothing calls these routes until the `N4b` cutover.
+
+| Route | Caller | What it does |
+| --- | --- | --- |
+| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
+| `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target, the ticket and `auth_sessions` in `OPS_DB` before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
+| `POST /v1/realtime/internal/broadcast` | `REALTIME_BROADCAST_SECRET` | `{ scope, target, event?, disconnectUserId? }` → `{ delivered, disconnected }`. The event's table must belong to the scope and its row must name the target. `disconnectUserId` (club only) closes that member's sockets with `4003` and refuses their pending tickets before the event goes out. The event is stripped to its structural keys like every other broadcast |
+| `POST /v1/realtime/writes/<table-group>` | member | `{ action, args }`; see below |
+
+A ticket is `base64url(claims).base64url(HMAC-SHA256)`, with `sub`, `scope`, `target`, `exp` (60 s), a random
+`jti`, the caller's session `sid`, `iat` (ms) and `authExp`: the access token's `exp` in ms, at most 15 minutes after
+`iat`. The key is `REALTIME_TICKET_SECRET` when set, otherwise an HKDF-SHA256 key derived from `JWT_SIGNING_KEY`
+with info `clube-do-jogo:realtime-ticket:v1`. Sockets use the Hibernation API: `ping` gets `pong` from the runtime
+without waking the object, each socket keeps `{ userId, sid, scope, target, connectedAt, authExp }` as its
+attachment, and a client message over 256 UTF-8 bytes closes it with `1009`. Once `authExp` passes, the next
+broadcast or message closes the socket with `4001` `session_expired` instead of delivering; the client renews its
+ticket 30 s before `authExpiresAt` and swaps sockets without a status change.
+
+Revocation closes the sockets and stamps the object's SQLite storage, so a ticket minted before it is refused
+(`403`) for the 65 s a ticket can live: removing a member stamps the club for that user; `POST /v1/auth/logout`
+closes with `4001` `logged_out` on the member's `UserDO` and on every club and GOTY hub it holds a ticket for, per scope:
+`all` (every session), `current` (that `sid`) or `others` (every `sid` but the caller's). Clients treat `4003` and
+`4001` as final, except `4001` `session_expired`, and reconnect after anything else. `POST /v1/realtime/ticket`
+checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its
+access token has not reached `exp`.
+
+The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
+authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
+inside `waitUntil`, and only when a row changed. Every id is checked as a UUID, an edition year or a GOTY key
+(`[a-z0-9:._-]`, up to 128 characters for a category and 160 for a nominee) and every argument and settings column
+is on a list before anything reaches a URL or the database. A club is routed by the row's `club_id`, never by the
+id the client sent: undo and redo read the club of `club_cycle_changes`, and option votes and removals read the
+meeting and club of `club_meeting_options`, before the write.
+
+Every event is an invalidation: `sanitizeRealtimeEvent` in `@clube-do-jogo/domain/realtime` keeps only the keys a
+client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` on user tables, `cycle_id`,
+`thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
+It runs in the write routes, in the internal route and again in the object before any frame goes out.
+
+`user_notifications` come only from the rows the database created. With `POSTGREST_SERVICE_ROLE_KEY` set, each write
+reads only the notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`,
+and meeting create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
+`kind = invite_accepted` + `actor_id` + `club_id` for invite joins; 100 at most), and each row goes to its member's
+`UserDO`. Edits never notify on threads, and without the key no notification event is sent.
+
+`POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql`, where
+`session_assured()` accepts this Worker's ES256 tokens (published at `/.well-known/jwks.json`, with the session in
+both `sid` and `session_id`). The production Supabase database checks `session_id` against `auth.sessions`, so it
+cannot take these tokens, and the site and the app keep Supabase Realtime until the `N4b` cutover.
+
+| Path | Actions | Broadcast |
+| --- | --- | --- |
+| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
+| `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
+| `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
+| `club-settings` | `update` (`PATCH club_settings`) | the returned row |
+| `club-meetings` | `create`, `approve`, `add-option`, `remove-option`, `option-vote`, `decide`, `update`, `cancel`, `complete`, `rsvp` | the meeting; notifications for `create`, `approve`, `decide`, `update` and `cancel` |
+| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite_outcome`) | `club_memberships` to the member's `UserDO`, on `join` only when the transaction activated the membership; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
+| `notifications` | `read` (`mark_notifications_read`), `unread` (`PATCH user_notifications`) | the caller's `UserDO`, when a row changed |
+| `reward-grants` | `acknowledge` | the grant row |
+| `goty-events`, `goty-categories` | `settings`, `winner` | the edition's `GotyDO` |
+
+## Catalog cache
+
+Public catalog reads go through the Workers Cache API (`caches.default`) in front of the site, so a repeated search
+or Explorar page never wakes the Neon `clube-cgdb` compute. Every route answers `503` until `CATALOG_ORIGIN` is set,
+and also when it is not a bare public `https` origin (no IP, port, credentials, path or `.localhost`, `.local`,
+`.internal` host). Every request, cache hits included, counts against `ANON_LIMITER` per `CF-Connecting-IP`.
+
+| Route | Origin | Edge TTL |
+| --- | --- | --- |
+| `GET /v1/catalog/discover` | `/api/discover?anonymous=1` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/search?q=` | `/api/search?anonymous=1` | `s-maxage=300, stale-while-revalidate=600` |
+| `GET /v1/catalog/games/:id` | `/api/catalog/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
+
+`anonymous=1` asks the site for its visitor copy, the one it marks `public` (the site's proxy adds it as well for any
+caller without a session). `/api/catalog/games/:id` reads the `games` row with the visitor client and the public
+catalog columns only, never a session, so it answers the same to everyone; a club game or an unknown id answers
+`404`. `/api/games/:id` is the local preview route and answers `404` in production.
+
+The cache key is the route plus its allowlisted parameters, normalized and sorted: `source` (`popular`, `rated`,
+`recent` or `anticipated`; the member-only `friends` and `ranking` answer `400`), `q` (trimmed, 120 characters at
+most), `genre`, `platform` and `year` (positive integers, anything else dropped as the origin drops it), `offset` and
+`limit` (integers, the defaults `0` and `24` left out). Search takes only `q`, trimmed with inner spaces collapsed,
+2 to 120 characters. A game id must be a UUID and is lowercased. Every other parameter is dropped before the key and
+the origin request are built; `anonymous=1` is added to the origin request only.
+
+The origin request is a fresh `GET` with only `Accept: application/json`: no `Cookie`, `Authorization`,
+`X-Forwarded-*`, `X-Real-IP` or other client header, and redirects are not followed. A credentialed caller gets the
+same anonymous response as everyone else. The Worker stores a response only when it is a `200` JSON body of at most
+2 MiB whose `Cache-Control` is `public` or carries `s-maxage`, has no `private`, `no-store` or `no-cache`, and comes
+without `Set-Cookie` and without `Vary` on `Cookie`, `Authorization` or `*`. Anything else is relayed as
+`Cache-Control: private, no-store` (JSON) or answered `502` (a redirect or a non-JSON body). Every response carries
+`x-catalog-cache: HIT`, `MISS` or `BYPASS`.
+
+The site's anonymous limiter keys on the client address, so all cache misses share the Worker's egress addresses
+there. The Cache API works on the custom domain only, not on `*.workers.dev`. Set `CATALOG_ORIGIN` with
+`npx wrangler secret put CATALOG_ORIGIN` (`https://clubedojogo.prismasoft.net`) when the clients move to these routes;
+the catalog database itself moves to Neon `clube-cgdb` with `npm run db:cgdb-to-neon`
+([`infra/catalog-db/neon/README.md`](../../infra/catalog-db/neon/README.md)).
+
 ## Local
 
 ```sh
@@ -81,7 +208,8 @@ npx wrangler d1 migrations apply OPS_DB --local
 npm run dev --workspace @clube-do-jogo/cf-api
 ```
 
-`wrangler dev` reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SIGNING_KEY` and the push secrets below from
+`test/realtime.test.ts` bundles the Worker with esbuild and runs it, with the three realtime objects, on Miniflare,
+with PostgREST faked through the outbound service. `wrangler dev` reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SIGNING_KEY` and the push secrets below from
 `apps/cf-api/.dev.vars` (git-ignored). `npx wrangler dev --test-scheduled` exposes `/__scheduled?cron=*/5+*+*+*+*`
 to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` prints a fresh private JWK.
 

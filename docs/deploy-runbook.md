@@ -729,6 +729,27 @@ o Worker entregar sem erro por uma semana.
       `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
 - [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.
 
+**Tempo real em Durable Objects (`/v1/realtime/*`):** o deploy cria as classes `UserDO`, `ClubDO` e `GotyDO`
+(migração `v2` do `wrangler.jsonc`, SQLite, plano Free). Nada usa estas rotas até o corte do `N4b`: o site e o app
+seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como está.
+
+- [ ] `npx wrangler secret put POSTGREST_URL` com a URL da Neon Data API, só depois que o `N4a` aplicar
+      `001_neon_auth_compat.sql` (ali `session_assured()` valida o token ES256 do Worker, pelo JWKS do `cf-api`). O
+      Supabase de produção confere `session_id` em `auth.sessions` e recusa esses tokens, então não aponte para
+      ele. Se a API pedir, `POSTGREST_APIKEY`. Sem a URL, os tickets de clube e as escritas respondem `503`.
+- [ ] Opcional: `npx wrangler secret put POSTGREST_SERVICE_ROLE_KEY` com a chave de serviço da mesma API. Com ela,
+      as escritas leem as notificações que o banco criou e avisam cada destinatário. Sem ela, nenhum evento de
+      notificação sai pelo tempo real.
+- [ ] Com `POSTGREST_URL` e `POSTGREST_SERVICE_ROLE_KEY` juntos, todo login Google chama `ensure_profile` e recusa
+      entrar se ela falhar, e `POST /v1/auth/delete-account` passa a funcionar. Antes de cadastrar o segundo dos
+      dois, confira na Neon que `infra/neon-app/003_neon_profile_lifecycle.sql` foi aplicado
+      (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')` não nulo). Depois, entre com uma conta
+      Google de teste e confira que o login conclui.
+- [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
+      (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
+- [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
+      trocar a chave de login invalida só os tickets de até 60 s em voo.
+
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 
 Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e

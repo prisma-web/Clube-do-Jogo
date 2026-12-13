@@ -11,7 +11,7 @@ export function publicCatalogGame<T extends Game>(game: T): Game {
 
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
-  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?)$`,
+  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?|catalog/games/${UUID})$`,
   "i",
 );
 
@@ -20,16 +20,21 @@ export function isPublicCatalogApi(method: string, pathname: string) {
 }
 
 const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
+const sharedCatalogGameApi = new RegExp(`^/api/catalog/games/${UUID}$`, "i");
 const VISITOR_COPY = "anonymous";
 const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
 const PRIVATE = "private, no-store";
+export const SHARED_GAME_CACHE_CONTROL = "public, s-maxage=900, stale-while-revalidate=1800";
 
 export function carriesCredentials(headers: Headers) {
   return headers.has("authorization") || (headers.get("cookie") ?? "").split(";").some((pair) => pair.trimStart().startsWith("sb-"));
 }
 
 export function catalogRewrite(method: string, url: URL, visitor: boolean) {
-  const shared = visitor && isPublicCatalogApi(method, url.pathname) && SHARED_CATALOG_API.has(url.pathname);
+  const shared =
+    visitor &&
+    isPublicCatalogApi(method, url.pathname) &&
+    (SHARED_CATALOG_API.has(url.pathname) || sharedCatalogGameApi.test(url.pathname));
   if (!shared && !url.searchParams.has(VISITOR_COPY)) return null;
   const target = new URL(url);
   target.searchParams.delete(VISITOR_COPY);

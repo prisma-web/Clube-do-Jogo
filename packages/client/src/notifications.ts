@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   answerFollowRequest,
   fetchFollowRequests,
@@ -9,8 +9,10 @@ import {
   markNotificationsUnread,
   removeFollower,
   watchNotifications,
+  type DataPort,
   type FollowRequest,
   type NotificationEntry,
+  type RealtimePort,
   type UnreadSummary,
 } from '@clube-do-jogo/data';
 import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
@@ -19,7 +21,85 @@ import { patchQuery, writeQuery } from './query-cache';
 import { account, portOf, useClientSession, type ClientSession } from './session';
 
 const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
+export const UNREAD_POLL_MS = 5 * 60_000;
+export const LIVE_REFRESH_DEBOUNCE_MS = 150;
+
 const live = new Map<string, { count: number; stop: () => void }>();
+const connected = new Set<string>();
+const connectionListeners = new Set<() => void>();
+
+export function notificationsLiveId(session: Pick<ClientSession, 'sessionEpoch' | 'userId'>): string {
+  return `${session.sessionEpoch}:${session.userId ?? ''}`;
+}
+
+function setConnected(id: string, value: boolean) {
+  if (connected.has(id) === value) return;
+  if (value) connected.add(id);
+  else connected.delete(id);
+  for (const listener of [...connectionListeners]) listener();
+}
+
+export function subscribeNotificationsLive(listener: () => void): () => void {
+  connectionListeners.add(listener);
+  return () => {
+    connectionListeners.delete(listener);
+  };
+}
+
+export function isNotificationsLive(id: string): boolean {
+  return connected.has(id);
+}
+
+export function unreadSummaryRefetchInterval(liveConnected: boolean): number | false {
+  return liveConnected ? false : UNREAD_POLL_MS;
+}
+
+export function retainNotificationsLive(id: string, port: DataPort | RealtimePort, userId: string, refresh: () => void): () => void {
+  const release = () => {
+    const entry = live.get(id);
+    if (!entry) return;
+    entry.count -= 1;
+    if (entry.count > 0) return;
+    live.delete(id);
+    entry.stop();
+  };
+  const current = live.get(id);
+  if (current) {
+    current.count += 1;
+    return release;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let active = true;
+  let subscribed = false;
+  const schedule = () => {
+    if (!active) return;
+    clearTimeout(timer);
+    timer = setTimeout(refresh, LIVE_REFRESH_DEBOUNCE_MS);
+  };
+  const stop = watchNotifications(port, userId, schedule, (status) => {
+    if (!active) return;
+    if (status !== 'SUBSCRIBED') {
+      subscribed = false;
+      setConnected(id, false);
+      return;
+    }
+    if (!subscribed) {
+      subscribed = true;
+      schedule();
+    }
+    setConnected(id, true);
+  });
+  live.set(id, {
+    count: 1,
+    stop: () => {
+      active = false;
+      clearTimeout(timer);
+      stop();
+      setConnected(id, false);
+    },
+  });
+  return release;
+}
 
 function signedIn(session: ClientSession) {
   return session.ready && Boolean(session.userId) && !session.isDemo;
@@ -37,11 +117,13 @@ export function useNotifications() {
 
 export function useUnreadSummary() {
   const session = useClientSession();
+  const id = notificationsLiveId(session);
+  const liveConnected = useSyncExternalStore(subscribeNotificationsLive, () => isNotificationsLive(id), () => false);
   return useQuery<UnreadSummary, Error>({
     queryKey: keys.notificationSummary(session),
     enabled: signedIn(session),
     queryFn: () => fetchUnreadSummary(account(session)),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: unreadSummaryRefetchInterval(liveConnected),
   });
 }
 
@@ -58,6 +140,38 @@ export function useNotificationBadges(): NotificationBadges {
   return { total: summary.total, byClub: summary.clubs, known: data !== undefined };
 }
 
+export function createNotificationsReconciler(
+  queryClient: QueryClient,
+  scope: Pick<ClientSession, 'userId' | 'isDemo' | 'sessionEpoch'>,
+  isActive: () => boolean = () => true,
+): () => void {
+  const queryKeys = [keys.notifications(scope), keys.followRequests(scope)];
+  let running = false;
+  let dirty = false;
+  const run = async () => {
+    if (!isActive()) return;
+    if (running) {
+      dirty = true;
+      return;
+    }
+    running = true;
+    const inFlight = queryKeys.some((queryKey) => queryClient.isFetching({ queryKey, type: 'active' }) > 0);
+    try {
+      await Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    } catch {
+    } finally {
+      running = false;
+    }
+    if (isActive() && (dirty || inFlight)) {
+      dirty = false;
+      void run();
+    }
+  };
+  return () => {
+    void run();
+  };
+}
+
 export function useNotificationsLive() {
   const session = useClientSession();
   const queryClient = useQueryClient();
@@ -68,33 +182,8 @@ export function useNotificationsLive() {
     const port = portOf({ dataPort, supabase: client, clubSupabase });
     if (!port) return;
     const scope = { userId, isDemo: false, sessionEpoch };
-    const id = `${sessionEpoch}:${userId}`;
-    const current = live.get(id);
-    if (current) current.count += 1;
-    else {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const stop = watchNotifications(port, userId, () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          for (const queryKey of [keys.notifications(scope), keys.followRequests(scope)]) void queryClient.invalidateQueries({ queryKey });
-        }, 150);
-      });
-      live.set(id, {
-        count: 1,
-        stop: () => {
-          clearTimeout(timer);
-          stop();
-        },
-      });
-    }
-    return () => {
-      const entry = live.get(id);
-      if (!entry) return;
-      entry.count -= 1;
-      if (entry.count > 0) return;
-      entry.stop();
-      live.delete(id);
-    };
+    const id = notificationsLiveId({ sessionEpoch, userId });
+    return retainNotificationsLive(id, port, userId, createNotificationsReconciler(queryClient, scope, () => live.has(id)));
   }, [enabled, userId, sessionEpoch, client, clubSupabase, dataPort, queryClient]);
 }
 

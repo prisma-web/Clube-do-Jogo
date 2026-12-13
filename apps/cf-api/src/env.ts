@@ -1,11 +1,17 @@
 import type { SessionUser } from "./auth/store";
 import type { RateLimitDO } from "./durable-objects/rate-limit-do";
+import type { ClubDO } from "./realtime/club-do";
+import type { GotyDO } from "./realtime/goty-do";
+import type { UserDO } from "./realtime/user-do";
 
 export interface Env {
   OPS_DB: D1Database;
   READ_LIMITER: RateLimit;
   ANON_LIMITER: RateLimit;
   RATE_LIMIT_DO: DurableObjectNamespace<RateLimitDO>;
+  USER_DO?: DurableObjectNamespace<UserDO>;
+  CLUB_DO?: DurableObjectNamespace<ClubDO>;
+  GOTY_DO?: DurableObjectNamespace<GotyDO>;
   JWT_ISSUER: string;
   JWT_AUDIENCE: string;
   WEB_ORIGIN: string;
@@ -23,6 +29,12 @@ export interface Env {
   PUSH_WORKER_SECRET?: string;
   TRENDING_CRON_URL?: string;
   TRENDING_CRON_SECRET?: string;
+  REALTIME_TICKET_SECRET?: string;
+  REALTIME_BROADCAST_SECRET?: string;
+  POSTGREST_URL?: string;
+  POSTGREST_APIKEY?: string;
+  POSTGREST_SERVICE_ROLE_KEY?: string;
+  CATALOG_ORIGIN?: string;
 }
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };
