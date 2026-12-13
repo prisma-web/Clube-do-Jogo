@@ -44,7 +44,8 @@ import {
   quickDeckWouldPlayBlocked,
   quickVotingLimitMessage,
   quickVotingOpensOnArrival,
-  quickVotingPosition,
+  quickDeckPosition,
+  ballotProgress,
   quickVotingRound,
   readQuickVotingClosedAt,
   recordQuickVotingClosed,
@@ -575,7 +576,7 @@ export function QuickVotingDeck() {
 
   if (!clubId || (!shown && !done)) return null;
 
-  const { position, total } = quickVotingPosition(round, cards.length);
+  const { position, total } = quickDeckPosition(ballotProgress(rankingQuery.data || [], ledger));
   const lean = { "--lean-no": leanNo, "--lean-yes": leanYes, "--lean-mid": leanDown } as unknown as CSSProperties;
 
   return (

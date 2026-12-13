@@ -1,5 +1,5 @@
 import type { RankingItem, VoteChoice } from './types';
-import { pendingVotingItems } from './voting-progress';
+import { pendingVotingItems, type VotingProgress } from './voting-progress';
 
 export interface VoteLedgerEntry {
   readonly inFlight: number;
@@ -73,6 +73,19 @@ export function quickDeckCards<T extends DeckItem>(
 
 function ledgerChoice(entry: VoteLedgerEntry): VoteChoice | null {
   return entry.inFlight > 0 ? entry.pending : entry.saved;
+}
+
+export function ballotProgress(items: readonly Pick<RankingItem, 'votedByMe' | 'game'>[], ledger: VoteLedger = emptyVoteLedger): VotingProgress {
+  let voted = 0;
+  for (const item of items) {
+    const entry = ledger.get(item.game.id);
+    if (entry ? ledgerChoice(entry) !== null : item.votedByMe) voted++;
+  }
+  return { total: items.length, voted, pending: items.length - voted };
+}
+
+export function quickDeckPosition(progress: VotingProgress): { position: number; total: number } {
+  return { position: Math.min(progress.total, progress.voted + 1), total: progress.total };
 }
 
 export function wouldPlayUsed(

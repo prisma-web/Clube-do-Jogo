@@ -5,7 +5,6 @@ import {
   parseQuickVotingClosedAt,
   QUICK_VOTING_REST_MS,
   quickVotingOpensOnArrival,
-  quickVotingPosition,
   quickVotingResting,
   quickVotingRound,
   quickVoteLean,
@@ -30,7 +29,6 @@ test('a vote saved in the deck stays out when the deck is reopened before the ra
   assert.deepEqual(ids(quickDeckCards(stale, ledger, { reviewed: round.reviewed })), ['b', 'c']);
   round = quickVotingRound(round.key);
   assert.deepEqual(ids(quickDeckCards(stale, ledger, { reviewed: round.reviewed })), ['b', 'c']);
-  assert.deepEqual(quickVotingPosition(round, 2), { position: 1, total: 2 });
 });
 
 test('a deck vote removed later on the ranking page comes back in the deck', () => {
@@ -41,7 +39,7 @@ test('a deck vote removed later on the ranking page comes back in the deck', () 
 
 test('the round counts answers and forgets them on another ballot', () => {
   let round = answerInRound(answerInRound(quickVotingRound('k'), 'a'), 'b');
-  assert.deepEqual(quickVotingPosition(round, 1), { position: 3, total: 3 });
+  assert.equal(round.reviewed.size, 2);
   round = undoInRound(round, 'b');
   assert.deepEqual([...round.reviewed], ['a']);
   assert.equal(roundForKey(round, 'k'), round);

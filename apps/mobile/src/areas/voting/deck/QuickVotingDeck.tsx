@@ -47,7 +47,8 @@ import {
   quickDeckStep,
   quickVoteLean,
   quickVotingLimitMessage,
-  quickVotingPosition,
+  quickDeckPosition,
+  ballotProgress,
   quickVotingRound,
   roundForKey,
   recordQuickVotingClosed,
@@ -399,7 +400,7 @@ export function QuickVotingDeck() {
   const context = { roundKey, topId: top?.game.id ?? null, wouldPlayUsed: used, voteLimit };
   const wouldPlayBlocked = quickDeckStateBlocked(deck, context);
   const finished = !top && flights.length === 0 && round.reviewed.size > 0;
-  const { position, total } = quickVotingPosition(round, cards.length);
+  const { position, total } = quickDeckPosition(ballotProgress(ranking, ledger));
 
   function dispatch(event: QuickDeckEvent) {
     const step = quickDeckStep(machine.current, event, context);
