@@ -1,9 +1,10 @@
 import { safeNext } from "@clube-do-jogo/domain/auth";
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomToken, sha256 } from "../crypto";
 import type { AppEnv, Env } from "../env";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
+import { requireUser } from "../middleware/require-user";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
@@ -19,7 +20,7 @@ import {
   type OAuthState,
   type SessionUser,
 } from "./store";
-import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken, verifyAccessToken } from "./tokens";
+import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from "./tokens";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const EXCHANGE_CODE_TTL_MS = 60 * 1000;
@@ -93,16 +94,6 @@ async function tokenBody(env: Env, session: SessionUser, now: number) {
     token_type: "bearer",
     expires_in: ACCESS_TOKEN_TTL_SECONDS,
     user: { id: session.userId, email: session.email },
-  };
-}
-
-function requireUser(now: () => number): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    const header = c.req.header("authorization") ?? "";
-    const user = header.startsWith("Bearer ") ? await verifyAccessToken(c.env, header.slice("Bearer ".length), now()) : null;
-    if (!user) return c.json({ error: "unauthorized" }, 401);
-    c.set("user", user);
-    await next();
   };
 }
 

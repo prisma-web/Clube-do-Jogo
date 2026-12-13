@@ -1,19 +1,27 @@
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
 import { GOOGLE_JWKS_URL } from "./auth/google";
-import { purgeExpired } from "./auth/store";
+import { cronJobs } from "./cron/schedule";
 import type { Env } from "./env";
 
 export { RateLimitDO } from "./durable-objects/rate-limit-do";
 
+const outbound = (input: string, init: RequestInit) => fetch(input, init);
+
 const app = createApp({
   google: { keys: createRemoteJWKSet(new URL(GOOGLE_JWKS_URL)), fetch: (input, init) => fetch(input, init) },
+  fetch: outbound,
   now: Date.now,
 });
 
+const jobs = cronJobs(outbound);
+
 export default {
   fetch: app.fetch,
-  scheduled: async (_controller, env) => {
-    await purgeExpired(env.OPS_DB, Date.now());
+  scheduled: async (controller, env) => {
+    const job = jobs[controller.cron];
+    if (!job) throw new Error(`no job for cron "${controller.cron}"`);
+    const result = await job(env, Date.now);
+    console.log(JSON.stringify({ cron: controller.cron, result }));
   },
 } satisfies ExportedHandler<Env>;
