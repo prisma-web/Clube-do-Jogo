@@ -14,6 +14,7 @@ mock.module('../../apps/web/src/lib/catalog-projection', { exports: { projectCat
 
 const games = import('../../apps/web/src/app/api/search/route');
 const platforms = import('../../apps/web/src/app/api/platforms/search/route');
+const discover = import('../../apps/web/src/app/api/discover/route');
 
 beforeEach(() => {
   seen.searches = [];
@@ -52,6 +53,20 @@ test('a padded query from a signed-out visitor reads the public catalog', async 
   claims = null;
   assert.equal((await GET(call('/api/search', '%20hades%20'))).status, 200);
   assert.deepEqual(seen.searches, ['hades']);
+});
+
+test('a catalog page is shared by the CDN only when a visitor reads it on the anonymous address', async () => {
+  const cache = async (path: string) => {
+    const route = path.startsWith('/api/search') ? (await games).GET : (await discover).GET;
+    return (await route(new Request(`https://clube.test${path}`))).headers.get('cache-control');
+  };
+  for (const path of ['/api/search?q=hades', '/api/discover?source=rated']) {
+    claims = null;
+    assert.equal(await cache(`${path}&anonymous=1`), 'public, s-maxage=120, stale-while-revalidate=600', path);
+    assert.equal(await cache(path), 'private, no-store', path);
+    claims = { sub: 'member-1' };
+    assert.equal(await cache(`${path}&anonymous=1`), 'private, no-store', `${path} for a member`);
+  }
 });
 
 test('/api/platforms/search matches the trimmed, single-spaced query', async () => {

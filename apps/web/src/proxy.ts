@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { anonymousGate, apiGate } from "@/lib/rate-limit";
 import { resolveTheme } from "@clube-do-jogo/domain/themes";
 import { OWN_PROFILE, PROFILE_THEME_COOKIE, profileInPath } from "@/lib/profile-theme";
-import { isPublicCatalogApi } from "@/lib/public-catalog";
+import { isPublicCatalogApi, sharedCatalogUrl } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 
@@ -138,7 +138,8 @@ export async function proxy(request: NextRequest) {
           { error: "Entre na sua conta para ver o catálogo agora." },
           { status: 503 },
         );
-      return response;
+      const shared = sharedCatalogUrl(request.method, request.nextUrl);
+      return shared && !response.cookies.getAll().length ? NextResponse.rewrite(shared) : response;
     }
     const bucket = path.includes("billing")
       ? "checkout"

@@ -7,6 +7,7 @@ import {
 } from "@clube-do-jogo/domain";
 import { contractJson } from "@/lib/api-route";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { catalogCacheControl } from "@/lib/public-catalog";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 
 const json = contractJson<"exploreHome">();
@@ -20,7 +21,7 @@ function failed(section: string) {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const db = await createClient();
   const signedIn = getRequestClaims(db).then(Boolean);
   const games = (sort: DiscoverSource): Promise<Game[] | null> =>
@@ -34,6 +35,6 @@ export async function GET() {
     return json({ error: "Não foi possível carregar o Início." }, { status: 503 });
   return json(
     withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [] }),
-    { headers: { "Cache-Control": "private, no-store" } },
+    { headers: { "Cache-Control": catalogCacheControl(request, Boolean(community && recent && upcoming) && !(await signedIn)) } },
   );
 }

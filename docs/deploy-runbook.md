@@ -579,6 +579,11 @@ produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C
 - [ ] Catálogo sem conta: numa janela anônima, `/jogos` mostra jogos, uma ficha abre com "Entrar para
       registrar" (o link volta para a ficha depois de entrar) e `/clubes` mostra a tela de entrada. As capas
       (`image_url`, servidas por `CATALOG_MEDIA_PUBLIC_URL` ou pela IGDB) carregam sem sessão.
+- [ ] Cache do catálogo sem conta: `curl -sI '<domínio>/api/search?q=hades'` duas vezes seguidas sem
+      cookie mostra `cache-control: public, s-maxage=120…` e, na segunda, `x-vercel-cache: HIT`. A mesma
+      chamada com o cookie de sessão de um membro (`-H 'cookie: <sb-…-auth-token>'`) mostra
+      `cache-control: private, no-store` e nunca `HIT`. Se o membro receber `HIT`, reverta o deploy: ele
+      estaria lendo a cópia de visitante.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isPublicCatalogApi, publicCatalogGame } from '../../apps/web/src/lib/public-catalog';
+import { isPublicCatalogApi, publicCatalogGame, sharedCatalogUrl } from '../../apps/web/src/lib/public-catalog';
 import { anonymousClientKey, clientAddress, limitAddress } from '../../apps/web/src/lib/rate-limit';
 
 const GAME = '0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11';
@@ -24,6 +24,19 @@ test('signed out, only GET reads of the catalog reach the API', () => {
     '/api/push/subscribe',
   ])
     assert.equal(isPublicCatalogApi('GET', path), false, path);
+});
+
+test('signed out, catalog pages move to an address only visitors reach, keeping their query', () => {
+  for (const path of ['/api/discover?source=rated&offset=24', '/api/explore', '/api/search?q=hades']) {
+    const url = new URL(`https://clube.test${path}`);
+    const shared = sharedCatalogUrl('GET', url)!;
+    assert.equal(shared.pathname, url.pathname, path);
+    assert.equal(shared.searchParams.get('anonymous'), '1', path);
+    for (const [key, value] of url.searchParams) assert.equal(shared.searchParams.get(key), value, `${path} ${key}`);
+    assert.equal(sharedCatalogUrl('POST', url), null, `POST ${path}`);
+  }
+  for (const path of ['/api/search/all?q=hades', `/api/games/${GAME}`, '/api/platforms/search?q=switch', '/api/notes'])
+    assert.equal(sharedCatalogUrl('GET', new URL(`https://clube.test${path}`)), null, path);
 });
 
 test('a signed-out answer carries the catalog columns only', () => {

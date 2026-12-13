@@ -35,6 +35,8 @@ const community = (trending: number) => ({
   trending: games('community', trending).map((item) => ({ game: item, people: 2 })),
 });
 
+const explore = (query = '') => new Request(`https://clube.test/api/explore${query}`);
+
 mock.method(console, 'error', () => undefined);
 
 beforeEach(() => {
@@ -46,7 +48,7 @@ beforeEach(() => {
 
 test('/api/explore keeps community trends when there are enough and drops thin sections', async () => {
   rpc.explore_home = { data: community(4), error: null };
-  const body = await (await (await home).GET()).json();
+  const body = await (await (await home).GET(explore())).json();
   assert.deepEqual(searches.map(({ sort }) => sort).sort(), ['anticipated', 'recent']);
   assert.equal(body.trending[0].people, 2);
   assert.deepEqual([body.lists.length, body.people.length, body.recent.length, body.upcoming.length], [0, 2, 12, 12]);
@@ -55,11 +57,11 @@ test('/api/explore keeps community trends when there are enough and drops thin s
 
 test('/api/explore shows the saved trending list as it is and never fills it with arbitrary catalog games', async () => {
   rpc.explore_home = { data: community(3), error: null };
-  let body = await (await (await home).GET()).json();
+  let body = await (await (await home).GET(explore())).json();
   assert.deepEqual(body.trending, [], 'a thin list is hidden, not padded');
   assert.ok(!searches.some(({ sort }) => sort === 'popular'));
   rpc.explore_home = { data: null, error: { message: 'down' } };
-  const response = await (await home).GET();
+  const response = await (await home).GET(explore());
   body = await response.json();
   assert.deepEqual([response.status, body.trending, body.recent.length], [200, [], 12]);
 });
@@ -67,10 +69,22 @@ test('/api/explore shows the saved trending list as it is and never fills it wit
 test('/api/explore answers 503 only when nothing can be read', async () => {
   catalogDown = true;
   rpc.explore_home = { data: community(4), error: null };
-  const partial = await (await home).GET();
+  const partial = await (await home).GET(explore());
   assert.deepEqual([partial.status, (await partial.json()).recent], [200, []]);
   rpc = {};
-  assert.equal((await (await home).GET()).status, 503);
+  assert.equal((await (await home).GET(explore())).status, 503);
+});
+
+test('/api/explore lets the CDN share only a complete home read by a visitor on the anonymous address', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  const cache = async (query: string) => (await (await home).GET(explore(query))).headers.get('cache-control');
+  assert.equal(await cache('?anonymous=1'), 'public, s-maxage=120, stale-while-revalidate=600');
+  assert.equal(await cache(''), 'private, no-store');
+  claims = { sub: 'member-1' };
+  assert.equal(await cache('?anonymous=1'), 'private, no-store', 'a member never gets a shared copy');
+  claims = null;
+  rpc = {};
+  assert.equal(await cache('?anonymous=1'), 'private, no-store', 'a home missing a section is not shared');
 });
 
 test('/api/search/all brings a few games, lists and people, each saying if there is more', async () => {

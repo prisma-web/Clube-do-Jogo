@@ -1,6 +1,7 @@
 import { isSearchableQuery, normalizeSearchQuery } from "@clube-do-jogo/data";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { catalogCacheControl } from "@/lib/public-catalog";
 export async function GET(request: Request) {
   const q = normalizeSearchQuery(new URL(request.url).searchParams.get("q"));
   if (!isSearchableQuery(q))
@@ -10,9 +11,10 @@ export async function GET(request: Request) {
     );
   const db = await createClient();
   try {
-    const { items } = await readCatalogPage(q, {}, getRequestClaims(db).then(Boolean));
+    const signedIn = getRequestClaims(db).then(Boolean);
+    const { items } = await readCatalogPage(q, {}, signedIn);
     return Response.json(items, {
-      headers: { "Cache-Control": "private, no-store" },
+      headers: { "Cache-Control": catalogCacheControl(request, !(await signedIn)) },
     });
   } catch {
     return Response.json(

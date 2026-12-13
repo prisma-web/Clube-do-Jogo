@@ -14,9 +14,18 @@ const titles: Array<[string, string[], number, string?]> = [
   ['Hades II', ['Hades 2'], 65], ['Elden Ring', [], 97], ['Eldest Souls', [], 20], ['Ring Fit Adventure', [], 35],
   ['The Last of Us', ['TLOU'], 93], ['The Witcher 3: Wild Hunt', [], 94], ['Witchery', [], 5], ['Minecraft', [], 98],
   ['Mine Craftsman', [], 1], ['Sonic the Hedgehog', [], 50], ['Señor Sonic', [], 2], ['Résident Évil 4', ['RE4'], 77],
+  ['Kingdom Hearts', ['KH', 'Kingudamu', 'Hearts I', 'KH1', 'Kingdom', 'Hāts', 'KH Final', 'Hearts Final', 'Kingdom Hearts Última'], 55],
+  ['Ōkami', ['Okami HD', 'Ōkami Zekkei-ban'], 45], ['Ori and the Blind Forest', [], 66],
 ];
 const queries = ['', 'zelda', 'zelda ocrina', 'pokemon', 'pokémon', 'gta', 'gta 5', 'ff', 'ff7', 'half-life', 'half life', 'hades', 'hades 2',
-  'eldn ring', 'elden', 'tlou', 'witcher', 'wticher', 'mine', 'sonic', 'resident evil', 're4', 'Q59756366', 'wikidata:Q17', 'a', '!!!', '%_'];
+  'eldn ring', 'elden', 'tlou', 'witcher', 'wticher', 'mine', 'sonic', 'resident evil', 're4', 'Q59756366', 'wikidata:Q17', 'a', '!!!', '%_',
+  'ultima', 'última', 'zekkei', 'okami', 'ōkami', 'hats', 'senor', 'señor', 'kh', 'khf', 'ffx', 'grand auto', 'theft', 'auto v', 'ocarina tme',
+  'heart', 'hearst', 'kingdomhearts', '  zelda  ', 'Zelda: Breath', 'wild', 'vermelho', 'pokemon vermelho', 'q17', 'ZELDA', 'orri'];
+const typos = (word: string) => [
+  ...(word.length < 3 ? [] : [`${word.slice(0, 2)}${word.slice(1)}`]),
+  ...(word.length < 4 ? [] : [word.slice(0, 4), word.slice(1), word.slice(0, -1), `${word[1]}${word[0]}${word.slice(2)}`, `${word.slice(0, 2)}x${word.slice(3)}`]),
+];
+const derived = [...new Set(titles.flatMap(([title, aliases]) => [title, ...aliases]).flatMap(name => normalizeSearch(name).split(' ')).flatMap(typos))];
 const optionSets: CatalogSearchOptions[] = [{}, { sort: 'rated' }, { limit: 3, offset: 2 }];
 
 function previousSearch(query: string, options: CatalogSearchOptions) {
@@ -60,6 +69,35 @@ test('the search returns the same games in the same order as the row-by-row quer
     matched += expected.length;
   }
   assert.ok(matched > 200, 'the cases exercise real matches');
+});
+
+test('typos, prefixes and fragments of every name find the same games as the row-by-row query', async () => {
+  for (const query of derived)
+    assert.deepEqual(await ids(catalogSearchSql(query, {})), await ids(previousSearch(query, {})), JSON.stringify(query));
+  assert.ok(derived.length > 150);
+});
+
+test('searches and sorted pages read the catalog through indexes', async () => {
+  type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
+  const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+  const cases: Array<[string, CatalogSearchOptions, string]> = [
+    ['zelda', {}, 'catalog_index_title_words'], ['hades 2', {}, 'catalog_index_alias_words'], ['eldn ring', { sort: 'rated' }, 'catalog_index_title_words'],
+    ['gta', {}, 'catalog_index_title_initials'], ['', {}, 'catalog_index_priority'], ['', { sort: 'rated' }, 'published_games_rating'],
+    ['', { sort: 'recent' }, 'published_games_release'], ['', { sort: 'anticipated' }, 'published_games_release_end'], ['', { year: 2020 }, 'published_games_year'],
+  ];
+  await db.query('SET LOCAL enable_seqscan = off');
+  try {
+    for (const [query, options, index] of cases) {
+      const { text, values } = catalogSearchSql(query, options);
+      const { rows } = await db.query(`EXPLAIN (FORMAT JSON) ${text}`, values);
+      const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
+      const label = `${JSON.stringify(query)} ${JSON.stringify(options)}`;
+      assert.deepEqual(plan.filter(node => node['Node Type'] === 'Seq Scan').map(node => node['Relation Name']), [], label);
+      assert.ok(plan.some(node => node['Index Name'] === index), `${label} uses ${index}`);
+    }
+  } finally {
+    await db.query('SET LOCAL enable_seqscan = on');
+  }
 });
 
 test('the tiers still rank as before for typical searches', async () => {

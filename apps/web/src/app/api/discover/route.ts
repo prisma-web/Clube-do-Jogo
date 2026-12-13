@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { catalogCacheControl } from "@/lib/public-catalog";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
 import {
   gamePlatformIds,
@@ -97,10 +98,13 @@ export async function GET(request: Request) {
         },
         requestClaims.then(Boolean),
       );
-      return NextResponse.json({
-        items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
-        hasMore: page.hasMore,
-      });
+      return NextResponse.json(
+        {
+          items: page.items.map((game) => ({ game }) satisfies DiscoverItem),
+          hasMore: page.hasMore,
+        },
+        { headers: { "Cache-Control": catalogCacheControl(request, !(await requestClaims)) } },
+      );
     }
 
     const claims = await requestClaims;
