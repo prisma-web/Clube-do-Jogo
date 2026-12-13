@@ -5,6 +5,9 @@ import { cronJobs } from "./cron/schedule";
 import type { Env } from "./env";
 
 export { RateLimitDO } from "./durable-objects/rate-limit-do";
+export { ClubDO } from "./realtime/club-do";
+export { GotyDO } from "./realtime/goty-do";
+export { UserDO } from "./realtime/user-do";
 
 const outbound = (input: string, init: RequestInit) => fetch(input, init);
 

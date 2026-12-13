@@ -210,7 +210,7 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
   return { kind: "reused" };
 }
 
-export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<boolean> {
+export async function revokeSessions(db: D1Database, refreshToken: string, scope: LogoutScope, now: number): Promise<string | null> {
   const session = await db
     .prepare(
       `SELECT id, user_id FROM auth_sessions
@@ -219,7 +219,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     )
     .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS))
     .first<{ id: string; user_id: string }>();
-  if (!session) return false;
+  if (!session) return null;
   const [where, ...params] = {
     current: ["id = ?2", session.id],
     others: ["user_id = ?2 AND id <> ?3", session.user_id, session.id],
@@ -229,7 +229,7 @@ export async function revokeSessions(db: D1Database, refreshToken: string, scope
     .prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE revoked_at IS NULL AND ${where}`)
     .bind(isoAt(now), ...params)
     .run();
-  return true;
+  return session.user_id;
 }
 
 export async function purgeExpired(db: D1Database, now: number): Promise<void> {

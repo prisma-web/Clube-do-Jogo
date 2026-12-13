@@ -16,9 +16,17 @@
     { "name": "ANON_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "RATE_LIMIT_DO", "class_name": "RateLimitDO" }]
+    "bindings": [
+      { "name": "RATE_LIMIT_DO", "class_name": "RateLimitDO" },
+      { "name": "USER_DO", "class_name": "UserDO" },
+      { "name": "CLUB_DO", "class_name": "ClubDO" },
+      { "name": "GOTY_DO", "class_name": "GotyDO" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDO"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RateLimitDO"] },
+    { "tag": "v2", "new_sqlite_classes": ["UserDO", "ClubDO", "GotyDO"] }
+  ],
   "triggers": { "crons": ["*/5 * * * *", "17 * * * *", "0 6 * * *"] },
   "vars": {
     "JWT_ISSUER": "https://clubedojogo-api.prismasoft.net",

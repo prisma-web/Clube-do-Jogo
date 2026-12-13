@@ -1,4 +1,5 @@
 export * from './account-preferences';
+export * from './adapters/cf-realtime';
 export * from './api';
 export * from './api-contracts';
 export * from './comments';

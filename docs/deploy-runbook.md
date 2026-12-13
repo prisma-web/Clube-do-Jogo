@@ -729,6 +729,18 @@ o Worker entregar sem erro por uma semana.
       `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
 - [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.
 
+**Tempo real em Durable Objects (`/v1/realtime/*`):** o deploy cria as classes `UserDO`, `ClubDO` e `GotyDO`
+(migração `v2` do `wrangler.jsonc`, SQLite, plano Free). Nada usa estas rotas até o corte do `N4b`: o site e o app
+seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como está.
+
+- [ ] `npx wrangler secret put POSTGREST_URL` (a URL REST que aceita o token do Worker, por exemplo
+      `https://<projeto>/rest/v1`) e, se a API pedir, `POSTGREST_APIKEY`. Sem a URL, os tickets de clube e as
+      escritas respondem `503`.
+- [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
+      (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
+- [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
+      trocar a chave de login invalida só os tickets de até 60 s em voo.
+
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 
 Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e

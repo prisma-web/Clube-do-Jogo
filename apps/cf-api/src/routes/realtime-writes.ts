@@ -1,0 +1,415 @@
+import { isGotyEdition } from "@clube-do-jogo/domain/realtime";
+import { Hono } from "hono";
+import type { AppEnv } from "../env";
+import { afterResponse, capBody, readBody, type Body } from "../middleware/body";
+import { edgeLimit } from "../middleware/rate-limit";
+import { bearer, requireUser } from "../middleware/require-user";
+import type { Fetcher } from "../push/message";
+import { deliver, type Delivery } from "../realtime/deliver";
+import { eq, Postgrest, rowsOf, type PostgrestResult, type PostgrestRow } from "../realtime/postgrest";
+import {
+  changeEvent,
+  isRealtimeTarget,
+  realtimeEventTarget,
+  realtimeTableScope,
+  REALTIME_UUID,
+  type RealtimeEventType,
+  type RealtimeTable,
+} from "../realtime/protocol";
+
+export type RealtimeWriteDeps = { fetch: Fetcher; now: () => number };
+
+type Check = (value: unknown) => boolean;
+type Field = { check: Check; required: boolean };
+type Schema = Record<string, Field>;
+type Args = Record<string, unknown>;
+type Context = { db: Postgrest; userId: string };
+type Outcome = { result: PostgrestResult; followUp?: () => Promise<Delivery[]> };
+type Action = { fields: Schema; run: (ctx: Context, args: Args) => Promise<Outcome> };
+
+const WRITE_BODY_BYTES = 16 * 1024;
+const MAX_MENTIONS = 50;
+const MAX_NOTIFICATION_IDS = 200;
+const MAX_JSON_ARG_BYTES = 8 * 1024;
+const MEMBER_ACTIONS = ["admin", "member", "transfer", "removed", "banned", "unban", "leave"] as const;
+const LEAVING_STATUS: Readonly<Record<string, string>> = { leave: "left", removed: "removed", banned: "banned" };
+const SETTINGS_COLUMNS: ReadonlySet<string> = new Set([
+  "vote_limit",
+  "vote_limit_custom",
+  "cycle_days",
+  "timezone",
+  "member_invites",
+  "secret_voting",
+  "art",
+  "default_thread_level",
+  "active_theme",
+]);
+
+const uuid: Check = (value) => typeof value === "string" && REALTIME_UUID.test(value);
+const bool: Check = (value) => typeof value === "boolean";
+const text =
+  (max: number, min = 0): Check =>
+  (value) =>
+    typeof value === "string" && [...value].length >= min && [...value].length <= max;
+const nullable =
+  (check: Check): Check =>
+  (value) =>
+    value === null || check(value);
+const uuids =
+  (max: number, min = 0): Check =>
+  (value) =>
+    Array.isArray(value) && value.length >= min && value.length <= max && value.every(uuid);
+const oneOf =
+  (...values: readonly string[]): Check =>
+  (value) =>
+    typeof value === "string" && values.includes(value);
+const year: Check = (value) => typeof value === "number" && isGotyEdition(value);
+const plainObject: Check = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && JSON.stringify(value).length <= MAX_JSON_ARG_BYTES;
+const scalarOrObject: Check = (value) =>
+  value === null || ["string", "number", "boolean"].includes(typeof value) || plainObject(value);
+const settingsChanges: Check = (value) =>
+  plainObject(value) &&
+  Object.keys(value as Body).length > 0 &&
+  Object.entries(value as Body).every(([column, cell]) => SETTINGS_COLUMNS.has(column) && scalarOrObject(cell));
+
+const required = (check: Check): Field => ({ check, required: true });
+const optional = (check: Check): Field => ({ check, required: false });
+
+function parseArgs(schema: Schema, value: unknown): Args | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const input = value as Body;
+  for (const key of Object.keys(input)) if (!Object.hasOwn(schema, key)) return null;
+  for (const [key, field] of Object.entries(schema)) {
+    if (!Object.hasOwn(input, key) || input[key] === undefined) {
+      if (field.required) return null;
+      continue;
+    }
+    if (!field.check(input[key])) return null;
+  }
+  return input;
+}
+
+function pick(args: Args, keys: readonly string[]): Args {
+  return Object.fromEntries(keys.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
+}
+
+function routed(table: RealtimeTable, eventType: RealtimeEventType, row: PostgrestRow | undefined): Delivery[] {
+  if (!row) return [];
+  const scope = realtimeTableScope(table);
+  if (!scope) return [];
+  const event = changeEvent(table, eventType, row);
+  const target = realtimeEventTarget(scope, event);
+  return target && isRealtimeTarget(scope, target) ? [{ scope, target, event }] : [];
+}
+
+function idOf(body: unknown): string | null {
+  const id = rowsOf(body)[0]?.id;
+  return typeof id === "string" && REALTIME_UUID.test(id) ? id : null;
+}
+
+function mentioned(row: PostgrestRow | undefined): Delivery[] {
+  if (!row || !Array.isArray(row.mentioned_user_ids)) return [];
+  const ids = [...new Set(row.mentioned_user_ids.filter((id): id is string => uuid(id)).map((id) => id.toLowerCase()))];
+  return ids
+    .filter((id) => id !== String(row.user_id).toLowerCase())
+    .slice(0, MAX_MENTIONS)
+    .flatMap((id) => routed("user_notifications", "INSERT", { user_id: id, club_id: row.club_id ?? null, kind: "mention" }));
+}
+
+async function first(db: Postgrest, table: string, filters: Record<string, string>, extra?: Record<string, string>) {
+  return (await db.rows(table, filters, extra))[0];
+}
+
+function rpcAction(
+  rpc: string,
+  fields: Schema,
+  sent: readonly string[],
+  followUp: (ctx: Context, args: Args, body: unknown, before: PostgrestRow | undefined) => Promise<Delivery[]>,
+  options: { fixed?: Args; before?: (ctx: Context, args: Args) => Promise<PostgrestRow | undefined> } = {},
+): Action {
+  return {
+    fields,
+    run: async (ctx, args) => {
+      const before = options.before ? await options.before(ctx, args) : undefined;
+      const result = await ctx.db.rpc(rpc, { ...options.fixed, ...pick(args, sent) });
+      return { result, followUp: () => followUp(ctx, args, result.body, before) };
+    },
+  };
+}
+
+const THREADS = {
+  cycle: { messages: "club_comments", reactions: "comment_reactions", messageKey: "comment_id", threadColumn: "cycle_id" },
+  meeting: { messages: "club_messages", reactions: "club_message_reactions", messageKey: "message_id", threadColumn: "thread_id" },
+} as const;
+
+function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
+  const { messages } = THREADS[kind];
+  const fixed = { thread_kind: kind };
+  const spoiler = { message_spoiler: optional(bool), message_spoiler_hint: optional(nullable(text(200))) };
+  const reread = (id: string | null, ctx: Context) => (id ? first(ctx.db, messages, { id: eq(id) }) : Promise.resolve(undefined));
+  return {
+    create: rpcAction(
+      "post_thread_message",
+      { thread_id: required(uuid), message_body: required(text(4000, 1)), reply_to: optional(nullable(uuid)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
+      ["thread_id", "message_body", "reply_to", "mentions", "message_spoiler", "message_spoiler_hint"],
+      async (ctx, _args, body) => {
+        const row = await reread(idOf(body), ctx);
+        return [...routed(messages, "INSERT", row), ...mentioned(row)];
+      },
+      { fixed },
+    ),
+    edit: rpcAction(
+      "edit_thread_message",
+      { message_id: required(uuid), message_body: required(text(4000, 1)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
+      ["message_id", "message_body", "mentions", "message_spoiler", "message_spoiler_hint"],
+      async (ctx, args) => {
+        const row = await reread(String(args.message_id), ctx);
+        return [...routed(messages, "UPDATE", row), ...mentioned(row)];
+      },
+      { fixed },
+    ),
+    delete: rpcAction(
+      "delete_thread_message",
+      { message_id: required(uuid) },
+      ["message_id"],
+      async (ctx, args, _body, before) =>
+        kind === "cycle" ? routed(messages, "DELETE", before) : routed(messages, "UPDATE", await reread(String(args.message_id), ctx)),
+      { fixed, before: (ctx, args) => reread(String(args.message_id), ctx) },
+    ),
+  };
+}
+
+function threadReactions(kind: keyof typeof THREADS): Record<string, Action> {
+  const { messages, reactions, messageKey, threadColumn } = THREADS[kind];
+  const toggle = (enabled: boolean) =>
+    rpcAction(
+      "set_thread_reaction",
+      { message_id: required(uuid), reaction: required(text(32, 1)) },
+      ["message_id", "reaction"],
+      async (ctx, args, body, message) => {
+        if (!message) return [];
+        const wanted = typeof body === "boolean" ? body : enabled;
+        const row = { [messageKey]: message.id, club_id: message.club_id, [threadColumn]: message[threadColumn], user_id: ctx.userId, emoji: args.reaction };
+        return routed(reactions, wanted ? "INSERT" : "DELETE", row);
+      },
+      {
+        fixed: { thread_kind: kind, enabled },
+        before: (ctx, args) => first(ctx.db, messages, { id: eq(String(args.message_id)) }, { select: `id,club_id,${threadColumn}` }),
+      },
+    );
+  return { add: toggle(true), remove: toggle(false) };
+}
+
+async function latestCycle(ctx: Context, clubId: string): Promise<Delivery[]> {
+  return routed("club_cycles", "UPDATE", await first(ctx.db, "club_cycles", { club_id: eq(clubId) }, { order: "month.desc", limit: "1" }));
+}
+
+const clubCycles: Record<string, Action> = {
+  "set-game": rpcAction(
+    "set_scoped_club_game",
+    { target_club: required(uuid), selected_game_id: required(text(128, 1)), mode: required(text(32, 1)) },
+    ["target_club", "selected_game_id", "mode"],
+    (ctx, args) => latestCycle(ctx, String(args.target_club)),
+  ),
+  undo: rpcAction(
+    "scoped_cycle_undo",
+    { club_id: required(uuid), change_event_id: required(uuid), force_delete: optional(bool) },
+    ["change_event_id", "force_delete"],
+    (ctx, args) => latestCycle(ctx, String(args.club_id)),
+  ),
+  redo: rpcAction(
+    "scoped_cycle_redo",
+    { club_id: required(uuid), change_event_id: required(uuid) },
+    ["change_event_id"],
+    (ctx, args) => latestCycle(ctx, String(args.club_id)),
+  ),
+};
+
+const clubSettings: Record<string, Action> = {
+  update: {
+    fields: { club_id: required(uuid), changes: required(settingsChanges) },
+    run: async (ctx, args) => {
+      const query = new URLSearchParams({ club_id: eq(String(args.club_id)), select: "*" });
+      const result = await ctx.db.call("PATCH", "club_settings", { query, body: args.changes });
+      return { result, followUp: async () => routed("club_settings", "UPDATE", rowsOf(result.body)[0]) };
+    },
+  },
+};
+
+function meetingAction(rpc: string, fields: Schema, options: { eventType?: RealtimeEventType; sent?: readonly string[] } = {}): Action {
+  const eventType = options.eventType ?? "UPDATE";
+  return rpcAction(rpc, fields, options.sent ?? Object.keys(fields), async (ctx, args, body) => {
+    const id = eventType === "INSERT" ? idOf(body) : String(args.target_meeting);
+    return id ? routed("club_meetings", eventType, await first(ctx.db, "club_meetings", { id: eq(id) })) : [];
+  });
+}
+
+const meetingText = optional(nullable(text(2000)));
+const instant = optional(nullable(text(40)));
+
+const clubMeetings: Record<string, Action> = {
+  create: meetingAction(
+    "create_club_meeting",
+    {
+      target_club: required(uuid),
+      meeting_title: meetingText,
+      meeting_mode: required(text(32, 1)),
+      meeting_notes: meetingText,
+      meeting_starts_at: instant,
+      place_name: meetingText,
+      place_url: meetingText,
+    },
+    { eventType: "INSERT" },
+  ),
+  approve: meetingAction("approve_club_meeting", { target_meeting: required(uuid) }),
+  "add-option": meetingAction("add_meeting_option", {
+    target_meeting: required(uuid),
+    option_kind: required(oneOf("time", "place")),
+    option_starts_at: instant,
+    place_name: meetingText,
+    place_url: meetingText,
+  }),
+  "remove-option": meetingAction("remove_meeting_option", { target_meeting: required(uuid), target_option: required(uuid) }, { sent: ["target_option"] }),
+  "option-vote": meetingAction(
+    "set_meeting_option_vote",
+    { target_meeting: required(uuid), target_option: required(uuid), available: required(bool) },
+    { sent: ["target_option", "available"] },
+  ),
+  decide: meetingAction("decide_club_meeting", {
+    target_meeting: required(uuid),
+    time_option: optional(nullable(uuid)),
+    place_option: optional(nullable(uuid)),
+    meeting_starts_at: instant,
+    place_name: meetingText,
+    place_url: meetingText,
+  }),
+  update: meetingAction("update_club_meeting", { target_meeting: required(uuid), changes: required(plainObject) }),
+  cancel: meetingAction("cancel_club_meeting", { target_meeting: required(uuid), reason: meetingText }),
+  complete: meetingAction("complete_club_meeting", { target_meeting: required(uuid) }),
+  rsvp: meetingAction("set_meeting_rsvp", { target_meeting: required(uuid), rsvp_status: optional(nullable(text(32))), rsvp_reason: meetingText }),
+};
+
+function membershipChange(clubId: string, userId: string, action: string): PostgrestRow {
+  if (action === "admin" || action === "member") return { club_id: clubId, user_id: userId, role: action, status: "active" };
+  if (action === "transfer") return { club_id: clubId, user_id: userId, role: "owner", status: "active" };
+  return { club_id: clubId, user_id: userId, status: LEAVING_STATUS[action] ?? "removed" };
+}
+
+const clubMemberships: Record<string, Action> = {
+  manage: rpcAction(
+    "manage_club_member",
+    { target_club: required(uuid), target_user: required(uuid), action: required(oneOf(...MEMBER_ACTIONS)) },
+    ["target_club", "target_user", "action"],
+    async (ctx, args) => {
+      const clubId = String(args.target_club).toLowerCase();
+      const userId = String(args.target_user).toLowerCase();
+      const action = String(args.action);
+      const deliveries = routed("club_memberships", "UPDATE", membershipChange(clubId, userId, action));
+      if (action === "transfer") deliveries.push(...routed("club_memberships", "UPDATE", { club_id: clubId, user_id: ctx.userId, role: "admin", status: "active" }));
+      if (LEAVING_STATUS[action]) deliveries.push({ scope: "club", target: clubId, disconnectUserId: userId });
+      return deliveries;
+    },
+  ),
+  join: rpcAction("accept_club_invite", { invite_hash: required(text(256, 1)) }, ["invite_hash"], async (ctx, _args, body) =>
+    uuid(body) ? routed("club_memberships", "INSERT", { club_id: String(body).toLowerCase(), user_id: ctx.userId, role: "member", status: "active" }) : [],
+  ),
+};
+
+const notifications: Record<string, Action> = {
+  read: rpcAction("mark_notifications_read", { ids: optional(uuids(MAX_NOTIFICATION_IDS, 1)) }, ["ids"], async (ctx) =>
+    routed("user_notifications", "UPDATE", { user_id: ctx.userId, read_at: new Date().toISOString() }),
+  ),
+  unread: {
+    fields: { ids: required(uuids(MAX_NOTIFICATION_IDS, 1)) },
+    run: async (ctx, args) => {
+      const ids = (args.ids as string[]).join(",");
+      const query = new URLSearchParams({ id: `in.(${ids})`, user_id: eq(ctx.userId), select: "*" });
+      const result = await ctx.db.call("PATCH", "user_notifications", { query, body: { read_at: null } });
+      return { result, followUp: async () => routed("user_notifications", "UPDATE", rowsOf(result.body)[0]) };
+    },
+  },
+};
+
+const rewardGrants: Record<string, Action> = {
+  acknowledge: rpcAction("acknowledge_reward_grant", { target_grant_id: required(uuid) }, ["target_grant_id"], async (ctx, args) =>
+    routed("user_reward_grants", "UPDATE", await first(ctx.db, "user_reward_grants", { id: eq(String(args.target_grant_id)) })),
+  ),
+};
+
+const gotyEvents: Record<string, Action> = {
+  settings: rpcAction(
+    "set_goty_event_settings",
+    {
+      target_edition_year: required(year),
+      next_status: optional(nullable(text(32))),
+      next_voting_closes_at: instant,
+      clear_voting_closes_at: optional(bool),
+      next_personal_voting_open: optional(nullable(bool)),
+    },
+    ["target_edition_year", "next_status", "next_voting_closes_at", "clear_voting_closes_at", "next_personal_voting_open"],
+    async (ctx, args, body) =>
+      routed(
+        "goty_events",
+        "UPDATE",
+        rowsOf(body).find((row) => row.edition_year === args.target_edition_year) ??
+          (await first(ctx.db, "goty_events", { edition_year: eq(Number(args.target_edition_year)) })),
+      ),
+  ),
+};
+
+const gotyCategories: Record<string, Action> = {
+  winner: rpcAction(
+    "set_goty_category_winner",
+    { target_category_id: required(uuid), target_winner_nominee_id: optional(nullable(text(64))) },
+    ["target_category_id", "target_winner_nominee_id"],
+    async (ctx, args) => routed("goty_categories", "UPDATE", await first(ctx.db, "goty_categories", { id: eq(String(args.target_category_id)) })),
+  ),
+};
+
+export const REALTIME_WRITES: Readonly<Record<string, Record<string, Action>>> = {
+  "cycle-comments": threadMessages("cycle"),
+  "comment-reactions": threadReactions("cycle"),
+  "club-messages": threadMessages("meeting"),
+  "club-message-reactions": threadReactions("meeting"),
+  "club-cycles": clubCycles,
+  "club-settings": clubSettings,
+  "club-meetings": clubMeetings,
+  "club-memberships": clubMemberships,
+  notifications,
+  "reward-grants": rewardGrants,
+  "goty-events": gotyEvents,
+  "goty-categories": gotyCategories,
+};
+
+function upstreamResponse(result: PostgrestResult): Response {
+  if (result.status === 204 || result.status === 205 || result.status === 304) return new Response(null, { status: result.status });
+  return Response.json(result.body ?? null, { status: result.status });
+}
+
+export function realtimeWriteRoutes({ fetch, now }: RealtimeWriteDeps) {
+  const writes = new Hono<AppEnv>();
+  const member = [requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), capBody(WRITE_BODY_BYTES)] as const;
+
+  for (const [path, actions] of Object.entries(REALTIME_WRITES)) {
+    writes.post(`/${path}`, ...member, async (c) => {
+      const body = await readBody(c);
+      const action = typeof body.action === "string" && Object.hasOwn(actions, body.action) ? actions[body.action] : null;
+      const args = action ? parseArgs(action.fields, body.args ?? {}) : null;
+      if (!action || !args) return c.json({ error: "invalid_request" }, 400);
+      const userId = c.get("user").userId.toLowerCase();
+      const db = Postgrest.for(fetch, c.env, bearer(c.req.header("authorization")) ?? "");
+      if (!db) return c.json({ error: "not_configured" }, 503);
+      const outcome = await action.run({ db, userId }, args).catch((error: unknown) => {
+        console.error("realtime write failed", error);
+        return null;
+      });
+      if (!outcome) return c.json({ error: "upstream_unavailable" }, 502);
+      const { result, followUp } = outcome;
+      if (result.ok && followUp) afterResponse(c, async () => deliver(c.env, await followUp()));
+      return upstreamResponse(result);
+    });
+  }
+
+  return writes;
+}

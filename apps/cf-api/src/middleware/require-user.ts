@@ -3,10 +3,6 @@ import { verifyAccessToken } from "../auth/tokens";
 import { secretMatches } from "../crypto";
 import type { AppEnv } from "../env";
 
-function bearer(header: string | undefined): string | null {
-  return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
-}
-
 export function requireUser(now: () => number): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const token = bearer(c.req.header("authorization"));
@@ -17,7 +13,11 @@ export function requireUser(now: () => number): MiddlewareHandler<AppEnv> {
   };
 }
 
-export function requireSecret(name: "PUSH_ENQUEUE_SECRET" | "PUSH_WORKER_SECRET"): MiddlewareHandler<AppEnv> {
+export function bearer(header: string | undefined): string | null {
+  return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
+}
+
+export function requireSecret(name: "PUSH_ENQUEUE_SECRET" | "PUSH_WORKER_SECRET" | "REALTIME_BROADCAST_SECRET"): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const expected = c.env[name];
     if (!expected) return c.json({ error: "not_configured" }, 503);

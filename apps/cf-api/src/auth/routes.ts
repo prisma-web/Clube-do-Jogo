@@ -3,8 +3,10 @@ import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomToken, sha256 } from "../crypto";
 import type { AppEnv, Env } from "../env";
+import { afterResponse } from "../middleware/body";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
+import { hubStub } from "../realtime/deliver";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
@@ -189,9 +191,12 @@ export function authRoutes({ google, now }: AuthDeps) {
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
-    if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
-    return revoked ? c.body(null, 204) : c.json({ error: "invalid_grant" }, 401);
+    const revokedUserId = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    if (source.fromCookie && (!revokedUserId || scope !== "others")) clearRefreshCookie(c);
+    if (!revokedUserId) return c.json({ error: "invalid_grant" }, 401);
+    const userHub = scope === "all" ? hubStub(c.env, "user", revokedUserId) : null;
+    if (userHub) afterResponse(c, () => userHub.disconnectAll());
+    return c.body(null, 204);
   });
 
   auth.get("/me", requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), (c) => {
