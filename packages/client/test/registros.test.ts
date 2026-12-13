@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { createDataClient, type DataSupabaseClient, type DiaryEntry, type DiaryGame, type DiaryPage, type ShelfEntry } from '@clube-do-jogo/data';
+import { createDataClient, type DataSupabaseClient, type DiaryEntry, type DiaryGame, type DiaryPage, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
 import type { GameLog, GameRegistros } from '@clube-do-jogo/domain';
 import { demoDiary, demoShelves } from '../src/demo-diary';
 import { keys } from '../src/keys';
@@ -110,9 +110,11 @@ test('a demo save fills the demo shelves and diary and patches the cached ones',
   const toasts: Toast[] = [];
   const actions = registroActions({ ...demo, notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined } }, client);
   client.setQueryData<ShelfEntry[]>(keys.shelves(demo), []);
+  client.setQueryData<GameMarksSnapshot>(keys.marks(demo), { status: [['hades', 'finished']], favorites: [] });
   client.setQueryData(profileKeys.logs(demo, 'demo-user', null), pages({ entries: [], hasMore: false }));
   await actions.act(celeste, 'start');
   await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(client.getQueryData<GameMarksSnapshot>(keys.marks(demo))?.status, [['hades', 'finished'], ['celeste', 'playing']]);
   assert.deepEqual(client.getQueryData<ShelfEntry[]>(keys.shelves(demo))?.map((item) => [item.game.id, item.status]), [['celeste', 'playing']]);
   assert.deepEqual(client.getQueryData<InfiniteData<DiaryPage>>(profileKeys.logs(demo, 'demo-user', null))?.pages[0].entries.map((item) => item.game_id), ['celeste']);
   assert.ok(demoShelves().some((item) => item.game.id === 'celeste' && item.status === 'playing'));

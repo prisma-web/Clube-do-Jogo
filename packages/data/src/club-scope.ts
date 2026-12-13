@@ -19,10 +19,28 @@ export const clubScopedTables: ReadonlySet<string> = new Set([
 ]);
 
 export const CLUB_REQUIRED_MESSAGE = 'Escolha um clube para continuar.';
+export const REST_TIMEOUT_MS = 15_000;
+
+function withTimeout(init: RequestInit | undefined, ms: number): { init: RequestInit; done: () => void } {
+  const controller = new AbortController();
+  const outer = init?.signal;
+  const abort = () => controller.abort(outer?.reason);
+  if (outer?.aborted) abort();
+  else outer?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(() => controller.abort(new Error('timeout')), ms);
+  return {
+    init: { ...init, signal: controller.signal },
+    done: () => {
+      clearTimeout(timer);
+      outer?.removeEventListener('abort', abort);
+    },
+  };
+}
 
 export function scopedFetch(
   clubId: string | null,
   baseFetch: typeof fetch = fetch,
+  timeoutMs = REST_TIMEOUT_MS,
 ): typeof fetch {
   return async (input, init) => {
     const url = new URL(
@@ -61,7 +79,13 @@ export function scopedFetch(
           url.searchParams.set('on_conflict', `club_id,${conflict}`);
       }
     }
-    return baseFetch(url, init);
+    if (!url.pathname.includes('/rest/v1/')) return baseFetch(url, init);
+    const timed = withTimeout(init, timeoutMs);
+    try {
+      return await baseFetch(url, timed.init);
+    } finally {
+      timed.done();
+    }
   };
 }
 

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { queryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
-import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type ShelfEntry } from '@clube-do-jogo/data';
+import { DIARY_PAGE_SIZE, fetchDiaryPage, fetchFavorites, fetchGameMarks, fetchProfileStats, fetchShelves, type DiaryEntry, type DiaryGame, type DiaryPage, type FavoriteEntry, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
 import { audienceCode, genreLabels, libraryEntries, type GameRegistros, type GameStatus, type ProfileAudience, type ProfileStats } from '@clube-do-jogo/domain';
 import { gamePlatformIds } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { demoDiary, demoFavoriteEntries, demoShelves } from './demo-diary';
@@ -37,48 +37,54 @@ export interface GameMarks {
   favorites: ReadonlySet<string>;
 }
 
-const statusMaps = new WeakMap<readonly ShelfEntry[], ReadonlyMap<string, GameStatus>>();
-const favoriteSets = new WeakMap<readonly FavoriteEntry[], ReadonlySet<string>>();
-const noStatus: ReadonlyMap<string, GameStatus> = new Map();
-const noFavorites: ReadonlySet<string> = new Set();
+export const MARKS_STALE_MS = 10 * 60_000;
 
-function statusMap(entries: readonly ShelfEntry[] | undefined) {
-  if (!entries) return noStatus;
-  let map = statusMaps.get(entries);
-  if (!map) statusMaps.set(entries, (map = new Map(entries.map((entry) => [entry.game.id, entry.status]))));
-  return map;
+function demoMarks(): GameMarksSnapshot {
+  return { status: demoShelves().map((entry) => [entry.game.id, entry.status]), favorites: demoFavoriteEntries().map((entry) => entry.game.id) };
 }
 
-function favoriteSet(entries: readonly FavoriteEntry[] | undefined) {
-  if (!entries) return noFavorites;
-  let set = favoriteSets.get(entries);
-  if (!set) favoriteSets.set(entries, (set = new Set(entries.map((entry) => entry.game.id))));
-  return set;
+export function marksQuery(session: ClientSession, enabled = true) {
+  return queryOptions<GameMarksSnapshot, Error>({
+    queryKey: keys.marks(session),
+    enabled: enabled && session.ready && (!!session.userId || session.isDemo),
+    staleTime: MARKS_STALE_MS,
+    queryFn: () => (session.isDemo ? Promise.resolve(demoMarks()) : fetchGameMarks(account(session), session.userId!)),
+  });
+}
+
+const markMaps = new WeakMap<GameMarksSnapshot, GameMarks>();
+const noMarks: GameMarks = { status: new Map(), favorites: new Set() };
+
+export function gameMarksOf(snapshot: GameMarksSnapshot | undefined): GameMarks {
+  if (!snapshot) return noMarks;
+  let marks = markMaps.get(snapshot);
+  if (!marks) markMaps.set(snapshot, (marks = { status: new Map(snapshot.status), favorites: new Set(snapshot.favorites) }));
+  return marks;
 }
 
 export function useGameMarks(enabled = true): GameMarks {
-  const shelves = useShelves(enabled);
-  const favorites = useFavoriteGames(enabled);
-  return useMemo(() => ({ status: statusMap(shelves.data), favorites: favoriteSet(favorites.data) }), [shelves.data, favorites.data]);
+  const marks = useQuery(marksQuery(useClientSession(), enabled));
+  return gameMarksOf(marks.data);
 }
 
 export const selectShelfStatus =
   (gameId: string) =>
-  (entries: readonly ShelfEntry[]): GameStatus | null =>
-    statusMap(entries).get(gameId) ?? null;
+  (snapshot: GameMarksSnapshot): GameStatus | null =>
+    gameMarksOf(snapshot).status.get(gameId) ?? null;
 
 export function useShelfStatus(gameId: string, enabled = true): GameStatus | null {
   const session = useClientSession();
   const select = useMemo(() => selectShelfStatus(gameId), [gameId]);
-  return useQuery({ ...shelvesQuery(session, enabled), select, refetchOnMount: false }).data ?? null;
+  return useQuery({ ...marksQuery(session, enabled), select, refetchOnMount: false }).data ?? null;
 }
 
 export function cachedGameMarks(queryClient: QueryClient, session: ClientSession, gameId: string): { status: GameStatus | null; favorite: boolean } {
   const registros = queryClient.getQueryData<GameRegistros>(keys.registros(session, gameId));
   const favorite = queryClient.getQueryData<boolean>(keys.favorite(session, gameId));
+  const marks = gameMarksOf(queryClient.getQueryData<GameMarksSnapshot>(keys.marks(session)));
   return {
-    status: registros ? registros.status : (statusMap(queryClient.getQueryData<ShelfEntry[]>(keys.shelves(session))).get(gameId) ?? null),
-    favorite: favorite ?? favoriteSet(queryClient.getQueryData<FavoriteEntry[]>(keys.favorites(session))).has(gameId),
+    status: registros ? registros.status : (marks.status.get(gameId) ?? null),
+    favorite: favorite ?? marks.favorites.has(gameId),
   };
 }
 

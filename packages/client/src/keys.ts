@@ -50,6 +50,7 @@ export const keys = {
   clubModeration: (s: Scope, clubId: string, manager: boolean) => ['club-moderation', ...scopeOf(s), clubId, manager] as const,
   shelves: (s: Scope) => ['diary', ...scopeOf(s), 'shelves'] as const,
   favorites: (s: Scope) => ['diary', ...scopeOf(s), 'favorites'] as const,
+  marks: (s: Scope) => ['diary', ...scopeOf(s), 'marks'] as const,
   logs: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'logs', userId] as const,
   stats: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'stats', userId] as const,
   lists: (s: Scope, ownerId: string) => ['diary', ...scopeOf(s), 'lists', ownerId] as const,

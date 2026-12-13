@@ -73,6 +73,7 @@ export * from './quick-voting-card';
 export * from './quick-card-back';
 export * from './quick-voting-deck';
 export * from './vote-effects';
+export * from './vote-outcome';
 export * from './vote-reason';
 export * from './swipe-dismiss';
 export * from './voting-progress';

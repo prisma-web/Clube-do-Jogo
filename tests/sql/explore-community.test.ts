@@ -211,6 +211,10 @@ step('friends: followers-only rows need a follow, libraries need a shared club',
   await db.query("UPDATE account_preferences SET library_visibility = 'club_members' WHERE user_id = $1", [w.U.C]);
   await db.query("UPDATE game_statuses SET status = 'finished' WHERE user_id = $1 AND game_id = $2", [w.U.C, G0]);
   await as('D');
+  assert.deepEqual((await friends()).playing.map((item) => item.game.id), [G0], 'the feed is kept for five minutes per member');
+  await asRoot();
+  await db.query("UPDATE private.explore_cache SET computed_at = now() - interval '6 minutes'");
+  await as('D');
   assert.deepEqual((await friends()).playing.map((item) => item.game.id), [G1], 'an open library wins over the records');
   await as('F');
   assert.deepEqual(await friends(), { friends: 0, playing: [], activity: [], lists: [] });
@@ -260,4 +264,22 @@ step('search_key is the same normalisation the catalog search uses', async () =>
   assert.deepEqual(
     (await rows<{ key: string }>('SELECT private.search_key(s) AS key FROM unnest($1::text[]) WITH ORDINALITY t(s, n) ORDER BY n', [samples])).map((row) => row.key),
     (await rows<{ key: string }>(`SELECT ${normalizedSql('s')} AS key FROM unnest($1::text[]) WITH ORDINALITY t(s, n) ORDER BY n`, [samples])).map((row) => row.key));
+});
+
+step('home shares one cached community section, then drops authors each reader blocked or cannot see', async () => {
+  const { logs } = await scene();
+  await as('D');
+  assert.deepEqual(mine((await home()).reviews, logs), ['public']);
+  await asRoot();
+  assert.equal((await rows('SELECT 1 FROM private.explore_cache WHERE cache_key = $1', ['home-shared'])).length, 1);
+  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES ($1, $2)', [w.U.F, w.U.C]);
+  await as('F');
+  assert.deepEqual(mine((await home()).reviews, logs), [], 'a block hides the author from the shared section at once');
+  await as('D');
+  assert.deepEqual(mine((await home()).reviews, logs), ['public'], 'other readers still see it');
+  await asRoot();
+  await db.query("UPDATE account_preferences SET profile_locked = true WHERE user_id = $1", [w.U.C]);
+  await db.query("UPDATE private.explore_cache SET computed_at = now() - interval '6 minutes'");
+  await as('D');
+  assert.deepEqual(mine((await home()).reviews, logs), [], 'a locked profile leaves the shared section when it is rebuilt');
 });

@@ -262,6 +262,16 @@ salva. Não altera dados, então não pede backup além do passo 1 de sempre.
       perfil não trancado; nada privado conta); com a base pequena de hoje é normal a seção ficar escondida. Se o workflow parar, a lista some do Explorar
       depois de 3 dias e o workflow falha (sem `CRON_SECRET` ele também falha).
 
+### Contagens de votos e Explorar em cache (`20261214030000_vote_tallies_cast_vote.sql`, `20261214030100_explore_cache.sql`)
+
+Só acrescentam: duas tabelas em `private` (contagens por jogo e cache do Explorar), um gatilho em `votes` e as
+funções `cast_vote`, `club_ranking`, `explore_home` e `explore_friends` (mesmas assinaturas). A primeira preenche
+as contagens a partir dos votos existentes na mesma transação. Não apagam nada; o passo 1 de sempre basta.
+
+- [ ] Depois do merge, confira que as contagens batem com os votos (deve voltar zero linhas):
+      `select t.club_id, t.vote_month, t.game_id from private.club_vote_tallies t full join (select club_id, vote_month, game_id, count(*) filter (where choice='would_play') y, count(*) filter (where choice='neutral') n, count(*) filter (where choice='would_not_play') x from votes group by 1,2,3) v using (club_id, vote_month, game_id) where coalesce(t.would_play,0) <> coalesce(v.y,0) or coalesce(t.neutral,0) <> coalesce(v.n,0) or coalesce(t.would_not_play,0) <> coalesce(v.x,0);`
+- [ ] O Explorar (Início) e o feed de amigos passam a mudar no máximo a cada 5 minutos; é esperado.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
@@ -441,6 +451,16 @@ relevância (título exato, começo do título, começo de palavra, trecho, inic
 da ordem escolhida; a regra está em `packages/domain/src/search.ts`. Ela usa `strict_word_similarity` do
 `pg_trgm`, que a migração `20261203010000_cgdb_schema.sql` cria no schema `extensions`. O
 `catalog:check-cgdb` do passo C4 abaixo confere isso com o papel do app.
+
+### Cache das capas na borda da Cloudflare
+
+As capas em `clubedojogo-img.prismasoft.net` já saem do R2 com `Cache-Control: public, max-age=31536000, immutable`
+(conferido em 13/12/2026), mas a resposta vem com `cf-cache-status: DYNAMIC`: a Cloudflare não guarda as imagens
+na borda e cada visitante novo vai ao R2.
+
+- [ ] Cloudflare → prismasoft.net → Caching → Cache Rules → nova regra: hostname igual a
+      `clubedojogo-img.prismasoft.net`, **Eligible for cache**, Edge TTL "Use cache-control header". Depois,
+      `curl -sI <uma capa> | grep cf-cache-status` deve mostrar `HIT` na segunda chamada.
 
 ### Carga do CGDB (dia do deploy)
 

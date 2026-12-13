@@ -1,4 +1,4 @@
-import type { DataSupabaseClient, Json } from './supabase';
+import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from './supabase';
 import { demoCommentsFor } from '@clube-do-jogo/domain/demo';
 import {
   buildMonthClosing,
@@ -13,6 +13,7 @@ import {
   OPEN_VOTE_PRIVACY,
   parsePendingVotes,
   parseVoteParticipation,
+  parseVoteOutcome,
   parseVotePrivacy,
   voteSideEffects,
   rankingScore,
@@ -52,6 +53,7 @@ import type {
   VotePrivacy,
   VoteReason,
   VoteEffectsInput,
+  VoteOutcome,
   VoteSideEffect,
 } from '@clube-do-jogo/domain';
 import { readApiJson, type ApiTransport } from './api';
@@ -185,6 +187,26 @@ export type VoteEffectsContext = VoteEffectsInput;
 export interface VoteWriteResult {
   error: unknown;
   effects: VoteSideEffect[];
+  outcome?: VoteOutcome | null;
+}
+
+function missingRpc(error: unknown): boolean {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  return code === 'PGRST202' || code === '42883';
+}
+
+async function castVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown; outcome: VoteOutcome | null }> {
+  const negative = write.choice === 'would_not_play';
+  const { data, error } = await client.rpc('cast_vote', rpcArgsWithNulls<'cast_vote'>({
+    target_club: clubId,
+    target_vote_month: write.voteMonth,
+    target_game: write.gameId,
+    target_choice: write.choice,
+    target_reason: negative ? write.reason || null : null,
+    target_reason_text: negative ? write.reasonText?.trim() || null : null,
+  }));
+  if (error && missingRpc(error)) return { ...(await writeVoteRow(client, clubId, write)), outcome: null };
+  return { error: error ?? null, outcome: error ? null : parseVoteOutcome(data) };
 }
 
 async function writeVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown }> {
@@ -1371,11 +1393,11 @@ export class DataClient {
 
   async castVote(write: VoteWrite, context?: VoteEffectsContext): Promise<VoteWriteResult> {
     const clubId = this.requireClub('salvar voto');
-    const { error } = await writeVoteRow(this.client('salvar voto'), clubId, write);
+    const { error, outcome } = await castVoteRow(this.client('salvar voto'), clubId, write);
     const effects = error || !context
       ? []
       : voteSideEffects({ clubId, voteMonth: write.voteMonth, gameId: write.gameId, choice: write.choice, ...context });
-    return { error, effects };
+    return { error, effects, outcome };
   }
 
   removeVote(write: Omit<VoteWrite, 'choice' | 'reason' | 'reasonText'>, context?: VoteEffectsContext): Promise<VoteWriteResult> {

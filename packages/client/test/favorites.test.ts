@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient } from '@tanstack/react-query';
-import { createDataClient, type DataSupabaseClient, type DiaryGame, type FavoriteEntry } from '@clube-do-jogo/data';
+import { createDataClient, type DataSupabaseClient, type DiaryGame, type FavoriteEntry, type GameMarksSnapshot } from '@clube-do-jogo/data';
 import { demoFavoriteEntries } from '../src/demo-diary';
 import { favoriteActions } from '../src/favorites';
 import { keys } from '../src/keys';
@@ -59,4 +59,14 @@ test('a failed favorite puts the list and the mark back', async () => {
   assert.equal(queryClient.getQueryData(keys.favorite(session, 'hades')), false);
   assert.equal(toasts.at(-1)?.tone, 'error');
   queryClient.clear();
+});
+
+test('a favorite and its undo update the compact marks every game card reads', async () => {
+  const { queryClient, session, toasts, actions } = setup();
+  queryClient.setQueryData<GameMarksSnapshot>(keys.marks(session), { status: [['gris', 'playing']], favorites: ['gris'] });
+  assert.equal(await actions.setFavorite(hades, true), true);
+  assert.deepEqual(queryClient.getQueryData<GameMarksSnapshot>(keys.marks(session))?.favorites, ['gris', 'hades']);
+  toasts[0].undo?.();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(queryClient.getQueryData<GameMarksSnapshot>(keys.marks(session)), { status: [['gris', 'playing']], favorites: ['gris'] });
 });

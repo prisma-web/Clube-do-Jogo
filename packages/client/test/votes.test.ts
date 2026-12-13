@@ -27,11 +27,13 @@ const leader = ranked(1, 2);
 const runnerUp = ranked(2, 1);
 const mine = applyMyVote(ranked(3, 0), me, 'would_play', 'preference');
 
-function setup({ reply = { status: 201 }, club = clubId as string | null, isDemo = false }: { reply?: Reply; club?: string | null; isDemo?: boolean } = {}) {
+function setup({ reply: fixed = { status: 201 }, replies, club = clubId as string | null, isDemo = false }: { reply?: Reply; replies?: (table: string) => Reply; club?: string | null; isDemo?: boolean } = {}) {
   const writes: { method: string; table: string }[] = [];
   const network: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    writes.push({ method: init?.method ?? 'GET', table: url.pathname.split('/').pop() ?? '' });
+    const table = url.pathname.split('/').pop() ?? '';
+    writes.push({ method: init?.method ?? 'GET', table });
+    const reply = replies?.(table) ?? fixed;
     return reply.body === undefined
       ? new Response(null, { status: reply.status })
       : new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } });
@@ -78,7 +80,7 @@ test('a saved quick vote writes once and sends the leader and threshold pushes',
   const { actions, writes, pushes } = setup();
   const result = await actions.quickVote(runnerUp, 'would_play');
   assert.deepEqual(result, { saved: true, limitReached: false, error: null });
-  assert.deepEqual(writes, [{ method: 'POST', table: 'votes' }]);
+  assert.deepEqual(writes, [{ method: 'POST', table: 'cast_vote' }]);
   assert.deepEqual(pushes, [
     { path: '/api/push/ranking-leader', body: { clubId, voteMonth, previousLeaderId: leader.game.id, leaderId: runnerUp.game.id } },
     { path: '/api/push/voting-threshold', body: { clubId, action: 'vote-saved', voteMonth, gameId: runnerUp.game.id } },
@@ -124,14 +126,14 @@ test('a preference that throws rolls the ranking back and shows the error', asyn
 test('undoing a removed vote writes it back without sending any push', async () => {
   const { actions, writes, pushes, shown, cached } = setup();
   await actions.setPreference(mine, null);
-  assert.deepEqual(writes, [{ method: 'DELETE', table: 'votes' }]);
+  assert.deepEqual(writes, [{ method: 'POST', table: 'cast_vote' }]);
   assert.deepEqual(pushes.map((push) => push.path), ['/api/push/ranking-leader']);
   assert.equal(cached()?.find((item) => item.game.id === mine.game.id)?.myChoice ?? null, null);
   const undo = shown[0]?.undo;
   assert.ok(undo);
   undo();
   await until(() => writes.length === 2);
-  assert.deepEqual(writes[1], { method: 'POST', table: 'votes' });
+  assert.deepEqual(writes[1], { method: 'POST', table: 'cast_vote' });
   await until(() => cached()?.find((item) => item.game.id === mine.game.id)?.myChoice === 'would_play');
   assert.deepEqual(pushes.map((push) => push.path), ['/api/push/ranking-leader']);
 });
@@ -145,4 +147,25 @@ test('a quick vote in the demo shows in the ranking at once, survives a refetch 
   assert.equal(reread.find((row) => row.game.id === runnerUp.game.id)?.myChoice, 'neutral', 'a refetch keeps the vote');
   assert.deepEqual(writes, []);
   assert.deepEqual(pushes, []);
+});
+
+test('the counts cast_vote returns replace the cached ones, so the ranking needs no refetch', async () => {
+  const counts = { would_play: 5, neutral: 0, would_not_play: 0 };
+  const { actions, writes, cached } = setup({ replies: () => ({ status: 200, body: {
+    game_id: runnerUp.game.id, vote_month: voteMonth, privacy: 'open', my_choice: 'would_play', counts, leader_id: runnerUp.game.id,
+  } }) });
+  await actions.setPreference(runnerUp, 'would_play');
+  assert.deepEqual(writes, [{ method: 'POST', table: 'cast_vote' }]);
+  assert.equal(cached()?.[0].game.id, runnerUp.game.id);
+  assert.deepEqual(cached()?.[0].choiceCounts, counts);
+  assert.equal(cached()?.[0].myChoice, 'would_play');
+});
+
+test('before the cast_vote migration lands the vote falls back to the votes table', async () => {
+  const { actions, writes } = setup({ replies: (table) => table === 'cast_vote'
+    ? { status: 404, body: { code: 'PGRST202', message: 'Could not find the function public.cast_vote', details: null, hint: null } }
+    : { status: 201 } });
+  const result = await actions.quickVote(runnerUp, 'would_play');
+  assert.deepEqual(result, { saved: true, limitReached: false, error: null });
+  assert.deepEqual(writes, [{ method: 'POST', table: 'cast_vote' }, { method: 'POST', table: 'votes' }]);
 });

@@ -64,6 +64,7 @@ const build: Record<Name, Build> = {
   clubModeration: (s, clubId) => keys.clubModeration(s, clubId, true),
   shelves: (s) => keys.shelves(s),
   favorites: (s) => keys.favorites(s),
+  marks: (s) => keys.marks(s),
   logs: (s) => keys.logs(s, 'user-1'),
   stats: (s) => keys.stats(s, 'user-1'),
   lists: (s) => keys.lists(s, 'user-1'),

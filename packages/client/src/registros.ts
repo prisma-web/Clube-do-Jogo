@@ -4,6 +4,7 @@ import {
   fetchDiaryVisibility,
   fetchFollowedRegistros,
   fetchRegistros,
+  marksWithStatus,
   removeRegistro,
   saveRegistro,
   saveWant,
@@ -12,6 +13,7 @@ import {
   type DiaryGame,
   type DiaryPage,
   type FollowedRegistro,
+  type GameMarksSnapshot,
   type RegistroResult,
   type ShelfEntry,
 } from '@clube-do-jogo/data';
@@ -36,7 +38,7 @@ import {
 import { demoGame, demoRegistros, keepDemoRegistros } from './demo-diary';
 import { keys } from './keys';
 import { profileKeys } from './profile';
-import { writeQuery } from './query-cache';
+import { patchQuery, writeQuery } from './query-cache';
 import { account, scopeOf, useClientSession, type ClientSession } from './session';
 
 export type RegistroGameRef = string | DiaryGame;
@@ -179,6 +181,7 @@ export function registroActions(session: ClientSession, queryClient: QueryClient
     const state: GameRegistros = { status: next.status, registros: next.registros };
     if (session.isDemo) keepDemoRegistros(gameId, game, state);
     writeQuery<GameRegistros>(queryClient, keyOf(gameId), state);
+    patchQuery<GameMarksSnapshot>(queryClient, keys.marks(session), (marks) => marksWithStatus(marks, gameId, state.status));
     const shelved = rewrite<ShelfEntry[]>(keys.shelves(session), (entries) => shelfWith(entries, gameId, game, state));
     const logged = logKeys().map((queryKey) => rewrite<InfiniteData<DiaryPage, unknown>>(queryKey, (diary) => diaryWith(diary, gameId, game, state.registros)));
     return shelved && logged.every(Boolean);
