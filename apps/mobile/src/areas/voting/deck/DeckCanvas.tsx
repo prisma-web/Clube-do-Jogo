@@ -5,9 +5,9 @@ import { Easing, useDerivedValue, useSharedValue, type SharedValue } from 'react
 import type { RankingItem } from '@clube-do-jogo/domain';
 import { drawBackCard, drawCard, type BackSprite, type CardSprite } from './card-ink';
 import { cardStore } from './card-store';
-import { cardPose, cardTilt, clampUnit, frontShowing, flipPose, phase, pileSteps, stackDim, stackSteps } from './entrance';
+import { cardPose, cardTilt, clampUnit, frontShowing, flipPose, impactTime, phase, pileSteps, stackDim, stackSteps } from './entrance';
 import { cardRadius } from './geometry';
-import { drawHalo, drawSparks, type Burst } from './particles';
+import { drawOver, drawUnder, type Burst } from './particles';
 import { DECK_STYLE, DECK_TIMELINE as E } from './style';
 import type { Tilt } from './tilt';
 
@@ -78,27 +78,29 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
     canvas.translate(ox, oy);
     const t = clock.get();
     if (entering.get() && t < total) {
-      const showing = frontShowing(flipPose(phase(t, E.flipAt, E.flipDuration)).angle);
-      const sweep = phase(t, E.burstAt, DECK_STYLE.burst.life);
+      const held = impactTime(t, E.burstAt, DECK_STYLE.burst.hold);
+      const showing = frontShowing(flipPose(phase(held, E.flipAt, E.flipDuration)).angle);
+      const sweep = phase(held, E.burstAt, DECK_STYLE.burst.life);
       const shine = sweep > 0 && sweep < 1 ? Math.sin(sweep * Math.PI * 2) * 0.9 : 0;
-      const tremor = t < E.dealStart ? phase(t, E.chargeAt, E.dealStart - E.chargeAt) : 0;
-      const shake = tremor * tremor * DECK_STYLE.charge.shake;
-      if (burst) drawHalo(canvas, burst, t, width, height);
+      const built = held < E.dealStart ? phase(held, E.chargeAt, E.dealStart - E.chargeAt) : 0;
+      const hit = held >= E.burstAt ? 1 - phase(held, E.burstAt, DECK_STYLE.burst.kickLife) : 0;
+      const shake = built * built * DECK_STYLE.charge.shake + hit * hit * DECK_STYLE.burst.kick;
       canvas.save();
-      if (shake > 0) canvas.translate(Math.sin(t * 0.11) * shake, Math.cos(t * 0.137) * shake);
+      if (shake > 0) canvas.translate(Math.sin(held * 0.19) * shake, Math.cos(held * 0.27) * shake);
+      if (burst) drawUnder(canvas, burst, held, width, height);
       for (let depth = s.pile.length - 1; depth >= 0; depth--) {
         const card = s.pile[depth];
-        const pose = cardPose(t, depth, card.seed, dealEasing, fanEasing);
+        const pose = cardPose(held, depth, card.seed, dealEasing, fanEasing);
         const front = showing && !!card.sprite;
         canvas.save();
-        processTransform(canvas, pileSteps(t, depth, front ? 'front' : 'back', pose, width, height));
-        const dim = depth > 0 ? fadeEasing(phase(t, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
+        processTransform(canvas, pileSteps(held, depth, front ? 'front' : 'back', pose, width, height));
+        const dim = depth > 0 ? fadeEasing(phase(held, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
         if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: shine, ny: shine * -0.6, turnX: shine * 0.5, turnY: 0, foil: depth === 0, dim, shade: black });
         else if (s.back) drawBackCard(canvas, s.back, 1, showing ? dim : 0, black, backInk);
         canvas.restore();
       }
+      if (burst) drawOver(canvas, burst, held, width, height);
       canvas.restore();
-      if (burst) drawSparks(canvas, burst, t, width, height);
       return recorder.finishRecordingAsPicture();
     }
     const fade = fading.get() ? phase(t, 0, E.reducedDuration) : 1;

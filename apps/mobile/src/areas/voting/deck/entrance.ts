@@ -30,6 +30,11 @@ export function phase(t: number, start: number, duration: number): number {
   return Math.min(1, Math.max(0, (t - start) / duration));
 }
 
+export function impactTime(t: number, at: number, hold: number): number {
+  'worklet';
+  return t < at ? t : Math.max(at, t - hold);
+}
+
 export function stackPose(depth: number): CardPose {
   'worklet';
   const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];

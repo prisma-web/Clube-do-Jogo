@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
-import { cardPose, cardTilt, entranceTotal, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
-import { placeConfetti, placePops, tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
-import { placeParticles } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
+import { cardPose, cardTilt, entranceTotal, impactTime, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
+import { placeDust, placeStreaks, placeWisps } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
 import { DECK_FINALE, DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
@@ -214,28 +214,57 @@ test('at the end of the deal every pile card faces up at its stack place, so the
   }
 });
 
-test('the particle burst is silent before the charge and after it ends, and moves every sprite in between', () => {
-  const placed: number[] = [];
-  const xforms = Array.from({ length: 12 }, () => ({ set: (scos: number, ssin: number) => void placed.push(Math.hypot(scos, ssin)) }));
-  for (const t of [QUICK_DECK_ENTRANCE.chargeAt - 1, QUICK_DECK_ENTRANCE.burstAt + DECK_STYLE.burst.life]) {
-    placed.length = 0;
-    placeParticles(xforms, t, 300, 420);
-    assert.ok(placed.every((scale) => scale === 0));
-  }
-  placed.length = 0;
-  placeParticles(xforms, QUICK_DECK_ENTRANCE.burstAt + 80, 300, 420);
-  assert.equal(placed.length, xforms.length);
-  assert.ok(placed.every((scale) => scale > 0));
+function recorder(count: number) {
+  const sizes: number[] = [];
+  const xforms = Array.from({ length: count }, () => ({ set: (scos: number, ssin: number) => void sizes.push(Math.hypot(scos, ssin)) }));
+  const drawn = (place: () => void) => {
+    sizes.length = 0;
+    place();
+    assert.equal(sizes.length, count);
+    return sizes.filter((size) => size > 0).length;
+  };
+  return { xforms, drawn };
+}
+
+test('wisps only show while the charge gathers', () => {
+  const { xforms, drawn } = recorder(12);
+  const at = (t: number) => drawn(() => placeWisps(xforms, t, 100, 700, 0, 0, 300, 80));
+  assert.equal(at(99), 0);
+  assert.equal(at(700), 0);
+  assert.ok(at(500) > 0);
 });
 
-test('the end of the deck leaves nothing on screen once its time is over', () => {
-  const sizes: number[] = [];
-  const xforms = Array.from({ length: 24 }, () => ({ set: (scos: number, ssin: number) => void sizes.push(Math.hypot(scos, ssin)) }));
-  placePops(xforms, DECK_FINALE.life, 400, 900, 200, 400);
-  placeConfetti(xforms, DECK_FINALE.life, 400, 900);
-  assert.ok(sizes.every((size) => size === 0));
-  for (let i = 0; i < DECK_FINALE.cards; i++) assert.equal(tossedCard(i, DECK_FINALE.life, 400, 900).shown, false);
-  sizes.length = 0;
-  placePops(xforms, 200, 400, 900, 200, 400);
-  assert.ok(sizes.some((size) => size > 0));
+test('streaks and dust start at the impact and are gone when their life ends', () => {
+  const { xforms, drawn } = recorder(12);
+  for (const place of [(t: number) => placeStreaks(xforms, t, 1000, 400, 0, 0, 300, 120), (t: number) => placeDust(xforms, t, 1000, 400, 0, 0, 300, 100, 70)]) {
+    assert.equal(drawn(() => place(999)), 0);
+    assert.ok(drawn(() => place(1100)) === 12);
+    assert.equal(drawn(() => place(1400)), 0);
+  }
+});
+
+test('the hit pause holds the impact pose and then carries on late by its length', () => {
+  assert.equal(impactTime(1799, 1800, 50), 1799);
+  assert.equal(impactTime(1800, 1800, 50), 1800);
+  assert.equal(impactTime(1840, 1800, 50), 1800);
+  assert.equal(impactTime(1900, 1800, 50), 1850);
+});
+
+test('the entrance impact finishes inside the entrance, so no effect is cut off', () => {
+  assert.ok(QUICK_DECK_ENTRANCE.burstAt + DECK_STYLE.burst.hold + DECK_STYLE.burst.life <= entranceTotal(false));
+});
+
+test('every thrown card stays drawn until it has left the screen, within the finale', () => {
+  const [width, height, reach] = [400, 900, 60];
+  for (const fromY of [height * 0.25, height * 0.45, height * 0.65]) {
+    for (let i = 0; i < DECK_FINALE.cards; i++) {
+      let last: { y: number } | null = null;
+      for (let t = 0; t <= DECK_FINALE.life; t += 8) {
+        const card = tossedCard(i, t, width, height, fromY, reach);
+        if (card.shown) last = card;
+      }
+      assert.ok(last && last.y - reach > height - 40, `card ${i} stops at ${last?.y}`);
+      assert.equal(tossedCard(i, DECK_FINALE.life - DECK_FINALE.hold, width, height, fromY, reach).shown, false);
+    }
+  }
 });
