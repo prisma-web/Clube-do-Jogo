@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DEMO_CLUB, readActiveMembershipRows, sortClubsByName, type ActiveMembershipRow } from "@clube-do-jogo/data";
 import { createClient, createDataPort } from "@/lib/supabase/client";
+import { cfBackend } from "@/lib/cf-backend";
+import { webCf } from "@/lib/cf-ports";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
@@ -62,7 +64,7 @@ export function clubSlugFromPath(pathname: string) {
 export function ClubProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const slug = clubSlugFromPath(pathname);
-  const demo = !process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const demo = !cfBackend && !process.env.NEXT_PUBLIC_SUPABASE_URL;
   const cached = useSyncExternalStore(noSubscription, readClubsCache, () => null);
   const [session, setSession] = useState<{ accountId: string | null } | null>(
     demo ? { accountId: "demo-user" } : null,
@@ -74,11 +76,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (demo) return;
-    const supabase = createClient();
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, next) => {
-      const nextId = event === "SIGNED_OUT" ? null : next?.user.id || null;
+    const apply = (nextId: string | null) => {
       setSession((current) =>
         current && current.accountId === nextId ? current : { accountId: nextId },
       );
@@ -87,7 +85,12 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         setFetched(null);
         setFailure(null);
       }
-    });
+    };
+    const cf = webCf();
+    if (cf) return cf.auth.onChange((event, next) => apply(event === "SIGNED_OUT" ? null : next?.userId || null));
+    const {
+      data: { subscription },
+    } = createClient().auth.onAuthStateChange((event, next) => apply(event === "SIGNED_OUT" ? null : next?.user.id || null));
     return () => subscription.unsubscribe();
   }, [demo]);
 

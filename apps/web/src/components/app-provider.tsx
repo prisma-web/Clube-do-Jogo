@@ -37,6 +37,8 @@ import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient, createDataPort } from "@/lib/supabase/client";
+import { cfBackend } from "@/lib/cf-backend";
+import { webCf } from "@/lib/cf-ports";
 import { apiFetch } from "@/lib/api-client";
 import type {
   AppRole,
@@ -176,8 +178,8 @@ const MONTH_STORAGE_PREFIX = "clube-do-jogo:selected-month:";
 const DEMO_REWARD_STORAGE_KEY = "clube-do-jogo:demo-reward-seen:ori";
 const ORI_REWARD_MONTH = "2026-07";
 const isDemoEnvironment =
-  !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  !cfBackend &&
+  (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
 const noSubscription = () => () => {};
 
@@ -456,30 +458,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isDemo) return;
-    const { data: listener } = createClient().auth.onAuthStateChange(
-      (event, session) => {
-        const next = session?.user ?? null;
-        const nextId = next?.id ?? null;
-        if (knownIdentity.current !== undefined && knownIdentity.current !== nextId) {
-          clearPendingVoteEffects();
-          dropQueries(queryClient);
-          setSessionEpoch((epoch) => epoch + 1);
-        }
-        knownIdentity.current = nextId;
-        setSessionKnown(true);
-        setUser((current) => {
-          if (!next) return null;
-          if (current?.id === next.id && event !== "USER_UPDATED")
-            return current;
-          return next;
-        });
-        if (!next) {
-          clearClubStateCache();
-          setProfile(null);
-          setRewardGrants([]);
-        }
-      },
-    );
+    const apply = (event: string, next: AccountContextValue["user"]) => {
+      const nextId = next?.id ?? null;
+      if (knownIdentity.current !== undefined && knownIdentity.current !== nextId) {
+        clearPendingVoteEffects();
+        dropQueries(queryClient);
+        setSessionEpoch((epoch) => epoch + 1);
+      }
+      knownIdentity.current = nextId;
+      setSessionKnown(true);
+      setUser((current) => {
+        if (!next) return null;
+        if (current?.id === next.id && event !== "USER_UPDATED")
+          return current;
+        return next;
+      });
+      if (!next) {
+        clearClubStateCache();
+        setProfile(null);
+        setRewardGrants([]);
+      }
+    };
+    const cf = webCf();
+    if (cf)
+      return cf.auth.onChange((event, session) =>
+        apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null),
+      );
+    const { data: listener } = createClient().auth.onAuthStateChange((event, session) => apply(event, session?.user ?? null));
     return () => listener.subscription.unsubscribe();
   }, [isDemo, queryClient]);
 
@@ -653,6 +658,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!isDemo)
       await runOperation("Saindo da conta…", async () => {
         await releaseBrowserPush();
+        const cf = webCf();
+        if (cf) return cf.auth.signOut();
         return createClient().auth.signOut();
       });
   }, [dataClient, isDemo, notify, queryClient, runOperation, userId]);

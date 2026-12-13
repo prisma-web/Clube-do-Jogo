@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { fetchEnabledOAuthProviders } from "@clube-do-jogo/data";
 import {
   AUTH_MESSAGES,
+  authLinkProblem,
   authMessage,
+  cfGoogleStartUrl,
   confirmationSentMessage,
+  GOOGLE_SIGN_IN,
   isUnconfirmedEmailError,
   OAUTH_PROVIDERS,
   PASSWORD_MIN_LENGTH,
@@ -15,6 +18,7 @@ import {
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
+import { cfBackend } from "@/lib/cf-backend";
 import { loginReturnPath } from "@/lib/redirects";
 import { Captcha } from "./captcha";
 import { useHydrated } from "@/hooks/use-hydrated";
@@ -37,6 +41,71 @@ function loadEnabledProviders() {
 }
 
 export function AuthScreen({ loading = false }: { loading?: boolean }) {
+  if (loading) {
+    return (
+      <main
+        role="status"
+        aria-label="Abrindo o Clube do Jogo"
+        className="grid min-h-svh place-items-center bg-bg"
+      >
+        <BrandMark className="size-16 animate-pulse" />
+      </main>
+    );
+  }
+  return cfBackend ? <GoogleAuthScreen apiUrl={cfBackend.apiUrl} /> : <PasswordAuthScreen />;
+}
+
+function LegalFooter() {
+  return (
+    <p className="text-footnote text-label-3">
+      Ao continuar você aceita os{" "}
+      <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
+        Termos
+      </Link>{" "}
+      e a{" "}
+      <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
+        Privacidade
+      </Link>
+      .
+    </p>
+  );
+}
+
+const noSubscription = () => () => {};
+const readSearch = () => window.location.search;
+const readServerSearch = () => "";
+
+function GoogleAuthScreen({ apiUrl }: { apiUrl: string }) {
+  const hydrated = useHydrated();
+  const search = useSyncExternalStore(noSubscription, readSearch, readServerSearch);
+  const [leaving, setLeaving] = useState(false);
+  const params = new URLSearchParams(search);
+  const reason = params.get("error") || params.get("reason");
+  const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+  return (
+    <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
+      {problem && (
+        <Notice tone="error" title={problem.title} className="mb-5">
+          {problem.detail}
+        </Notice>
+      )}
+      <Button
+        block
+        size="lg"
+        loading={leaving}
+        disabled={!hydrated}
+        onClick={() => {
+          setLeaving(true);
+          window.location.assign(cfGoogleStartUrl({ apiUrl, platform: "web", next: loginReturnPath(window.location) }));
+        }}
+      >
+        {GOOGLE_SIGN_IN.button}
+      </Button>
+    </AuthFrame>
+  );
+}
+
+function PasswordAuthScreen() {
   const supabase = createClient();
   const hydrated = useHydrated();
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -59,18 +128,6 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
       active = false;
     };
   }, []);
-
-  if (loading) {
-    return (
-      <main
-        role="status"
-        aria-label="Abrindo o Clube do Jogo"
-        className="grid min-h-svh place-items-center bg-bg"
-      >
-        <BrandMark className="size-16 animate-pulse" />
-      </main>
-    );
-  }
 
   const captchaPending = Boolean(
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !captchaToken,
@@ -167,19 +224,7 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
           <span className="hidden min-[900px]:inline">{signup ? "Crie sua conta" : "Boas-vindas de volta"}</span>
         </>
       }
-      footer={
-        <p className="text-footnote text-label-3">
-          Ao continuar você aceita os{" "}
-          <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
-            Termos
-          </Link>{" "}
-          e a{" "}
-          <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
-            Privacidade
-          </Link>
-          .
-        </p>
-      }
+      footer={<LegalFooter />}
     >
       <Segmented
         label="Entrar ou criar conta"

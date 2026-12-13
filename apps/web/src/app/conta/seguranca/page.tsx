@@ -23,6 +23,8 @@ import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Copy, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
 import { AccountDataControls } from "@/components/account-data-controls";
+import { GoogleSecurity } from "@/components/google-security";
+import { webCf } from "@/lib/cf-ports";
 import { Button } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { Notice } from "@/components/ui/form";
@@ -47,6 +49,11 @@ function asResult(run: Promise<CredentialChange | void>): Promise<{ error: unkno
 }
 
 export default function Security() {
+  const cf = webCf();
+  return cf ? <GoogleSecurity cf={cf} /> : <PasswordSecurity />;
+}
+
+function PasswordSecurity() {
   const [password, setPassword] = useState("");
   const [nonce, setNonce] = useState("");
   const [needsReauthentication, setNeedsReauthentication] = useState(false);

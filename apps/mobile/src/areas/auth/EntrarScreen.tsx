@@ -4,7 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import {
   AUTH_MESSAGES,
   authMessage,
+  authLinkProblem,
   confirmationSentMessage,
+  GOOGLE_SIGN_IN,
   isUnconfirmedEmailError,
   OAUTH_PROVIDERS,
   PASSWORD_MIN_LENGTH,
@@ -12,7 +14,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
-import { getMobileSupabaseClient } from '@/platform';
+import { getMobileCf, getMobileSupabaseClient, type MobileCfBackend } from '@/platform';
 import { Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Segmented } from '@/ui/controls';
@@ -21,7 +23,7 @@ import { Notice } from '@/ui/form';
 import { AuthFrame } from './AuthFrame';
 import { Captcha, captchaRequired } from './Captcha';
 import { emailRedirectUrl, rememberNext, returnPath } from './links';
-import { startOAuth, useOAuthProviders } from './oauth';
+import { startGoogleSignIn, startOAuth, useOAuthProviders } from './oauth';
 
 type Mode = 'login' | 'signup';
 
@@ -47,6 +49,69 @@ function LegalFooter() {
 }
 
 export function EntrarScreen() {
+  const cf = getMobileCf();
+  return cf ? <GoogleEntrar cf={cf} /> : <PasswordEntrar />;
+}
+
+function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
+  const { enterDemo, error: sessionError } = useApp();
+  const params = useLocalSearchParams<{ next?: string; error?: string; reason?: string }>();
+  const next = returnPath(params.next);
+  const [busy, setBusy] = useState<'google' | 'demo' | null>(null);
+  const [error, setError] = useState('');
+  const reason = params.error || params.reason;
+  const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+
+  async function google() {
+    setBusy('google');
+    setError('');
+    rememberNext(next);
+    try {
+      await startGoogleSignIn(cf, next);
+    } catch {
+      setError(GOOGLE_SIGN_IN.unavailable);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function demo() {
+    setBusy('demo');
+    setError('');
+    try {
+      await enterDemo();
+      go(next, { replace: true });
+    } catch (demoError) {
+      setError(demoError instanceof Error ? demoError.message : AUTH_MESSAGES.signInFailed);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const shownError = error || sessionError || '';
+  return (
+    <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
+      {problem && !shownError ? (
+        <View className="mb-5">
+          <Notice tone="error" title={problem.title}>
+            {problem.detail}
+          </Notice>
+        </View>
+      ) : null}
+      {shownError ? (
+        <View className="mb-5">
+          <Notice tone="error">{shownError}</Notice>
+        </View>
+      ) : null}
+      <Button title={GOOGLE_SIGN_IN.button} size="lg" block loading={busy === 'google'} disabled={!!busy} onPress={() => void google()} />
+      <View className="mt-6">
+        <Button title="Explorar no modo demonstração" variant="plain" block loading={busy === 'demo'} disabled={!!busy} onPress={() => void demo()} />
+      </View>
+    </AuthFrame>
+  );
+}
+
+function PasswordEntrar() {
   const { userId, isDemo, mfaChallenge, enterDemo, error: sessionError } = useApp();
   const params = useLocalSearchParams<{ next?: string }>();
   const next = returnPath(params.next);

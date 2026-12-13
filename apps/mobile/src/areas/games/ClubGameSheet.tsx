@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useClubGameAdmin, useGame, type ClubGameDeps } from '@clube-do-jogo/client';
 import type { ClubGameChangeMode, ClubGameChangePreview, ClubGameUndoPreview } from '@clube-do-jogo/data';
 import { clubGameAdminLabels, clubGameConfirmParts, clubGameDescription, userErrorMessage, type ClubGamePhase, type Game } from '@clube-do-jogo/domain';
-import { createMobileApiTransport, getMobileClubSupabaseClient, getMobileSupabaseClient } from '@/platform';
+import { getMobileApiTransport, getMobileClubSupabaseClient } from '@/platform';
 import { dispatchClubGamePush } from '@/platform/club-push';
 import { Icon, Press, Text, haptic, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
@@ -17,7 +17,7 @@ import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const deps: ClubGameDeps = {
   clientFor: (clubId) => getMobileClubSupabaseClient(clubId),
-  push: (input) => void dispatchClubGamePush(() => createMobileApiTransport(getMobileSupabaseClient()), input),
+  push: (input) => void dispatchClubGamePush(getMobileApiTransport, input),
 };
 
 type State = {

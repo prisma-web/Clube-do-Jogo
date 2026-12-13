@@ -28,33 +28,61 @@ function resolveApiUrl(path: string, baseValue: string) {
 
 const SESSION_EXPIRED = 'Sua sessão expirou. Entre novamente para continuar.';
 
-export function createMobileApiTransport(client: SupabaseClient | null, apiBaseUrlOverride?: string) {
+export interface ApiTokenSource {
+  getAccessToken(options?: { forceRefresh?: boolean; rejectedToken?: string }): Promise<string | null>;
+}
+
+type SessionClient = Pick<SupabaseClient, 'auth'>;
+
+function supabaseTokens(client: SessionClient): ApiTokenSource {
+  return {
+    async getAccessToken(options) {
+      if (options?.forceRefresh) {
+        const refreshed = await client.auth.refreshSession();
+        return refreshed.error ? null : refreshed.data.session?.access_token ?? null;
+      }
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      return data.session?.access_token ?? null;
+    },
+  };
+}
+
+function tokenSource(auth: SessionClient | ApiTokenSource): ApiTokenSource {
+  return 'getAccessToken' in auth ? auth : supabaseTokens(auth);
+}
+
+export function createMobileApiTransport(auth: SessionClient | ApiTokenSource | null, apiBaseUrlOverride?: string) {
+  const tokens = auth ? tokenSource(auth) : null;
   return {
     async request(path: string, init?: RequestInit) {
       const base = apiBaseUrlOverride ?? getApiBaseUrl();
       if (!base) throw new Error('Configure EXPO_PUBLIC_API_BASE_URL para explorar jogos.');
-      if (!client) throw new Error('Configure o Supabase para acessar a API.');
-      const { data, error } = await client.auth.getSession();
-      if (error) throw new Error('Não foi possível validar sua sessão.');
-      if (!data.session?.access_token) throw new ApiError(401, SESSION_EXPIRED);
+      if (!tokens) throw new Error('Configure o Supabase para acessar a API.');
+      let token: string | null;
+      try {
+        token = await tokens.getAccessToken();
+      } catch {
+        throw new Error('Não foi possível validar sua sessão.');
+      }
+      if (!token) throw new ApiError(401, SESSION_EXPIRED);
 
       const url = resolveApiUrl(path, base);
-      const send = (token: string) => {
+      const send = (bearer: string) => {
         const headers = new Headers(init?.headers);
         headers.delete('Authorization');
         headers.delete('Cookie');
-        headers.set('Authorization', `Bearer ${token}`);
+        headers.set('Authorization', `Bearer ${bearer}`);
         return fetch(url, { ...init, headers, credentials: 'omit', redirect: 'error' });
       };
 
-      const response = await send(data.session.access_token);
+      const response = await send(token);
       if (response.status !== 401) return response;
 
-      const refreshed = await client.auth.refreshSession();
-      const token = refreshed.data.session?.access_token;
-      if (refreshed.error || !token) throw new ApiError(401, SESSION_EXPIRED);
+      const fresh = await tokens.getAccessToken({ forceRefresh: true, rejectedToken: token }).catch(() => null);
+      if (!fresh) throw new ApiError(401, SESSION_EXPIRED);
 
-      const retry = await send(token);
+      const retry = await send(fresh);
       if (retry.status === 401) {
         throw new ApiError(401, 'O servidor recusou o acesso mesmo com a sessão renovada.', 'refused-after-refresh');
       }

@@ -4,6 +4,7 @@ import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
 import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
+import { cfBackend } from "@/lib/cf-backend";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
   const target = catalogRewrite(request.method, request.nextUrl, visitor);
@@ -160,7 +161,7 @@ export async function proxy(request: NextRequest) {
         { status: 429, headers: { "Retry-After": "60" } },
       );
   }
-  if (!isApi && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
+  if (!isApi && !cfBackend && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
     const { data: verified } = await db.auth.getClaims();
     if (verified?.claims?.sub && path !== "/verificar" && !path.startsWith("/auth/")) {
       (db.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;

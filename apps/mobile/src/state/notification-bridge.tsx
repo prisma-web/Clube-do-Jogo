@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { createMobileApiTransport, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
+import { getMobileApiTransport, getMobileCf, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
 import { createExpoNotificationsAdapter } from '@/platform/notifications';
 import { createNativePushApi } from '@/platform/push-api';
 import {
@@ -32,12 +32,13 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
   const boundaryUserId = userId ?? mfaChallenge?.userId ?? null;
   const adapter = useMemo(() => createExpoNotificationsAdapter(), []);
   const controller = useMemo<PushController>(() => {
-    const client = getMobileSupabaseClient();
+    const cf = getMobileCf();
+    const client = cf ? null : getMobileSupabaseClient();
     return createPushController({
       adapter,
-      api: createNativePushApi(createMobileApiTransport(client)),
+      api: createNativePushApi(getMobileApiTransport()),
       storage: nativeStorage,
-      sessionAssured: () => mobileSessionAssured(client),
+      sessionAssured: cf ? async () => Boolean(await cf.auth.session().catch(() => null)) : () => mobileSessionAssured(client),
     });
   }, [adapter]);
   const navigation = useMemo(() => new PushNavigationCoordinator(), []);

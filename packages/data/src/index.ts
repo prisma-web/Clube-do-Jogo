@@ -1,4 +1,5 @@
 export * from './account-preferences';
+export * from './adapters/cf-account';
 export * from './adapters/cf-auth';
 export * from './adapters/cf-data-port';
 export * from './adapters/cf-realtime';
