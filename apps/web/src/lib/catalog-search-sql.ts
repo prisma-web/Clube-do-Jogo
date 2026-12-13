@@ -83,10 +83,12 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
     n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${normalizedSql("i.title")} AS nt,
       ARRAY(SELECT ${normalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlist ? `
       WHERE ${shortlist}` : ""}),
-    r AS MATERIALIZED (SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
-      n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n)
-    SELECT p.payload FROM published_games p JOIN r i ON i.id=p.id
-    WHERE p.listed AND (i.rank IS NOT NULL OR i.external OR i.raw)${where}
+    r AS MATERIALIZED (SELECT s.id, s.priority, s.rank, s.external FROM (
+      SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
+        n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n
+    ) s WHERE s.rank IS NOT NULL OR s.external OR s.raw)
+    SELECT p.payload FROM r i
+    CROSS JOIN LATERAL (SELECT p.id, p.payload FROM published_games p WHERE p.id=i.id AND p.listed${where} LIMIT 1) p
     ORDER BY CASE WHEN i.external THEN 0 ELSE COALESCE(i.rank,3) END,${order}`;
   return { text, values };
 }
