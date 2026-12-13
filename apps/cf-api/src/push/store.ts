@@ -66,33 +66,42 @@ export type InstallationInput = {
   appVersion: string | null;
 };
 
-export async function registerInstallation(db: D1Database, input: InstallationInput, now: number) {
-  const [previous, transferred] = await db.batch<{ expo_push_token?: string }>([
+export type RegisterOutcome =
+  | { kind: "linked"; linkedAt: string; rotated: boolean; transferred: boolean }
+  | { kind: "token_owned_by_other" };
+
+export async function registerInstallation(db: D1Database, input: InstallationInput, now: number): Promise<RegisterOutcome> {
+  const [previous, released, saved] = await db.batch<{ expo_push_token?: string; user_id?: string }>([
     db
       .prepare(`SELECT expo_push_token FROM native_push_installations WHERE user_id = ?1 AND installation_id = ?2 AND disabled_at IS NULL`)
       .bind(input.userId, input.installationId),
     db
       .prepare(
         `UPDATE native_push_installations SET disabled_at = ?4, updated_at = ?4
-         WHERE (installation_id = ?2 OR expo_push_token = ?3) AND user_id <> ?1 AND disabled_at IS NULL
-         RETURNING id`,
+         WHERE expo_push_token = ?3 AND disabled_at IS NULL
+           AND ((user_id = ?1 AND installation_id <> ?2) OR (user_id <> ?1 AND installation_id = ?2))
+         RETURNING user_id`,
       )
       .bind(input.userId, input.installationId, input.expoPushToken, now),
     db
       .prepare(
         `INSERT INTO native_push_installations (id, user_id, installation_id, expo_push_token, platform, app_version, created_at, updated_at)
-         VALUES (${NEW_ID}, ?1, ?2, ?3, ?4, ?5, ?6, ?6)
+         SELECT ${NEW_ID}, ?1, ?2, ?3, ?4, ?5, ?6, ?6
+         WHERE NOT EXISTS (SELECT 1 FROM native_push_installations WHERE expo_push_token = ?3 AND disabled_at IS NULL AND user_id <> ?1)
          ON CONFLICT (user_id, installation_id) DO UPDATE SET
            expo_push_token = excluded.expo_push_token, platform = excluded.platform, app_version = excluded.app_version,
-           updated_at = excluded.updated_at, disabled_at = NULL`,
+           updated_at = excluded.updated_at, disabled_at = NULL
+         RETURNING id`,
       )
       .bind(input.userId, input.installationId, input.expoPushToken, input.platform, input.appVersion, now),
   ]);
+  if (!saved.results.length) return { kind: "token_owned_by_other" };
   const previousToken = previous.results[0]?.expo_push_token;
   return {
+    kind: "linked",
     linkedAt: new Date(now).toISOString(),
     rotated: previousToken !== undefined && previousToken !== input.expoPushToken,
-    transferred: transferred.results.length > 0,
+    transferred: released.results.some((row) => row.user_id !== input.userId),
   };
 }
 
@@ -116,9 +125,9 @@ export type EnqueueInput = {
   state?: { key: string; value: string | null };
 };
 
-function fanOut(db: D1Database, channel: Channel, input: EnqueueInput, now: number): D1PreparedStatement {
+function fanOut(db: D1Database, channel: Channel, input: EnqueueInput, opId: string, now: number): D1PreparedStatement {
   const prefix = input.state ? `?1 || ':' || (SELECT sequence FROM push_state WHERE state_key = ?5)` : "?1";
-  const gate = input.state ? `AND EXISTS (SELECT 1 FROM push_state WHERE state_key = ?5 AND updated_at = ?4 AND value_text IS ?6)` : "";
+  const gate = input.state ? `AND EXISTS (SELECT 1 FROM push_state WHERE state_key = ?5 AND last_op_id = ?6)` : "";
   return db
     .prepare(
       `INSERT OR IGNORE INTO push_outbox (id, dedupe_key, channel, user_id, target_id, payload_json, next_attempt_at, created_at, updated_at)
@@ -132,25 +141,27 @@ function fanOut(db: D1Database, channel: Channel, input: EnqueueInput, now: numb
       JSON.stringify(input.message),
       JSON.stringify(input.userIds),
       now,
-      ...(input.state ? [input.state.key, input.state.value] : []),
+      ...(input.state ? [input.state.key, opId] : []),
     );
 }
 
 export async function enqueuePush(db: D1Database, input: EnqueueInput, now: number): Promise<{ queued: number; changed: boolean }> {
+  const opId = crypto.randomUUID();
   const casState = input.state
     ? [
         db
           .prepare(
-            `INSERT INTO push_state (state_key, value_text, sequence, updated_at) VALUES (?1, ?2, 1, ?3)
+            `INSERT INTO push_state (state_key, value_text, sequence, updated_at, last_op_id) VALUES (?1, ?2, 1, ?3, ?4)
              ON CONFLICT (state_key) DO UPDATE SET
-               value_text = excluded.value_text, sequence = push_state.sequence + 1, updated_at = excluded.updated_at
+               value_text = excluded.value_text, sequence = push_state.sequence + 1, updated_at = excluded.updated_at,
+               last_op_id = excluded.last_op_id
              WHERE push_state.value_text IS NOT excluded.value_text
              RETURNING sequence`,
           )
-          .bind(input.state.key, input.state.value, now),
+          .bind(input.state.key, input.state.value, now, opId),
       ]
     : [];
-  const results = await db.batch([...casState, ...input.channels.map((channel) => fanOut(db, channel, input, now))]);
+  const results = await db.batch([...casState, ...input.channels.map((channel) => fanOut(db, channel, input, opId, now))]);
   const queued = results.slice(casState.length).reduce((total, result) => total + result.results.length, 0);
   return { queued, changed: input.state ? results[0].results.length > 0 : true };
 }
@@ -163,38 +174,47 @@ export type ReminderInput = {
   message: Pick<PushMessage, "title" | "body" | "url">;
 };
 
-export async function scheduleReminders(db: D1Database, input: ReminderInput, now: number): Promise<number> {
-  const { results } = await db
-    .prepare(
-      `INSERT INTO meeting_reminders (id, meeting_id, club_id, user_id, remind_at, title, body, url, created_at)
-       SELECT ${NEW_ID}, ?1, ?2, value, ?3, ?4, ?5, ?6, ?7 FROM json_each(?8) WHERE true
-       ON CONFLICT (meeting_id, user_id, remind_at) DO UPDATE SET
-         club_id = excluded.club_id, title = excluded.title, body = excluded.body, url = excluded.url, canceled_at = NULL
-       WHERE meeting_reminders.sent_at IS NULL
-       RETURNING id`,
-    )
-    .bind(input.meetingId, input.clubId, input.remindAt, input.message.title, input.message.body, input.message.url, now, JSON.stringify(input.userIds))
-    .all();
-  return results.length;
+function keyRange(prefix: string): [string, string] {
+  return [prefix, `${prefix.slice(0, -1)};`];
 }
 
-function reminderDedupePrefix(meetingId: string): string {
-  return `meeting:${meetingId}:`;
+const reminderKeys = (meetingId: string, remindAt?: number) => keyRange(remindAt === undefined ? `meeting:${meetingId}:` : `meeting:${meetingId}:${remindAt}:`);
+
+const CANCEL_REMINDER_DELIVERIES = `UPDATE push_outbox SET status = 'canceled', lease_until = NULL, lease_token = NULL, updated_at = ?3
+  WHERE dedupe_key >= ?1 AND dedupe_key < ?2 AND status IN ('pending', 'leased')`;
+
+export async function scheduleReminders(db: D1Database, input: ReminderInput, now: number): Promise<number> {
+  const recipients = JSON.stringify(input.userIds);
+  const [, , saved] = await db.batch([
+    db
+      .prepare(
+        `UPDATE meeting_reminders SET canceled_at = ?3
+         WHERE meeting_id = ?1 AND user_id IN (SELECT value FROM json_each(?2)) AND remind_at <> ?4 AND sent_at IS NULL AND canceled_at IS NULL`,
+      )
+      .bind(input.meetingId, recipients, now, input.remindAt),
+    db
+      .prepare(`${CANCEL_REMINDER_DELIVERIES} AND NOT (dedupe_key >= ?4 AND dedupe_key < ?5) AND user_id IN (SELECT value FROM json_each(?6))`)
+      .bind(...reminderKeys(input.meetingId), now, ...reminderKeys(input.meetingId, input.remindAt), recipients),
+    db
+      .prepare(
+        `INSERT INTO meeting_reminders (id, meeting_id, club_id, user_id, remind_at, title, body, url, created_at)
+         SELECT ${NEW_ID}, ?1, ?2, value, ?3, ?4, ?5, ?6, ?7 FROM json_each(?8) WHERE true
+         ON CONFLICT (meeting_id, user_id, remind_at) DO UPDATE SET
+           club_id = excluded.club_id, title = excluded.title, body = excluded.body, url = excluded.url, canceled_at = NULL
+         WHERE meeting_reminders.sent_at IS NULL
+         RETURNING id`,
+      )
+      .bind(input.meetingId, input.clubId, input.remindAt, input.message.title, input.message.body, input.message.url, now, recipients),
+  ]);
+  return saved.results.length;
 }
 
 export async function cancelReminders(db: D1Database, meetingId: string, now: number): Promise<{ canceled: number; dropped: number }> {
-  const prefix = reminderDedupePrefix(meetingId);
   const [canceled, dropped] = await db.batch([
     db
       .prepare(`UPDATE meeting_reminders SET canceled_at = ?2 WHERE meeting_id = ?1 AND sent_at IS NULL AND canceled_at IS NULL RETURNING id`)
       .bind(meetingId, now),
-    db
-      .prepare(
-        `UPDATE push_outbox SET status = 'dead', last_error = 'canceled', updated_at = ?3
-         WHERE dedupe_key >= ?1 AND dedupe_key < ?2 AND status = 'pending'
-         RETURNING id`,
-      )
-      .bind(prefix, `${prefix.slice(0, -1)};`, now),
+    db.prepare(`${CANCEL_REMINDER_DELIVERIES} RETURNING id`).bind(...reminderKeys(meetingId), now),
   ]);
   return { canceled: canceled.results.length, dropped: dropped.results.length };
 }
@@ -203,7 +223,7 @@ export async function purgePushHistory(db: D1Database, now: number): Promise<voi
   const history = now - HISTORY_RETENTION_MS;
   const disabled = now - DISABLED_TARGET_RETENTION_MS;
   await db.batch([
-    db.prepare(`DELETE FROM push_outbox WHERE status IN ('sent', 'failed', 'dead') AND updated_at <= ?1`).bind(history),
+    db.prepare(`DELETE FROM push_outbox WHERE status IN ('sent', 'failed', 'dead', 'canceled') AND updated_at <= ?1`).bind(history),
     db.prepare(`DELETE FROM meeting_reminders WHERE sent_at <= ?1 OR canceled_at <= ?1`).bind(history),
     db.prepare(`DELETE FROM push_subscriptions WHERE disabled_at <= ?1`).bind(disabled),
     db.prepare(`DELETE FROM native_push_installations WHERE disabled_at <= ?1`).bind(disabled),

@@ -8,6 +8,12 @@ export const VAPID_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
 export type VapidKeys = { publicKey: string; privateKey: string; subject: string };
 
+const MAILTO_SUBJECT = /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isVapidSubject(subject: string): boolean {
+  return MAILTO_SUBJECT.test(subject) || (URL.canParse(subject) && new URL(subject).protocol === "https:");
+}
+
 export type SenderOverrides = { salt?: Uint8Array<ArrayBuffer>; senderKeys?: CryptoKeyPair };
 
 function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
@@ -68,6 +74,7 @@ function base64json(value: unknown): string {
 }
 
 export async function vapidAuthorization(endpoint: string, keys: VapidKeys, nowMs: number): Promise<string> {
+  if (!isVapidSubject(keys.subject)) throw new Error("VAPID_SUBJECT must be a mailto: address or an https: URL");
   const publicPoint = uncompressedPoint(keys.publicKey, "VAPID_PUBLIC_KEY");
   const signingKey = await crypto.subtle.importKey(
     "jwk",

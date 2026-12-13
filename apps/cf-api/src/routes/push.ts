@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { runPushTick } from "../cron/push-worker";
 import { fromBase64url } from "../crypto";
 import type { AppEnv } from "../env";
@@ -26,6 +27,9 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_KEY = /^[A-Za-z0-9:._-]{1,200}$/;
 const MAX_RECIPIENTS = 1000;
 const REMINDER_PAST_TOLERANCE_MS = 60_000;
+const MEMBER_BODY_BYTES = 16 * 1024;
+const SERVICE_BODY_BYTES = 128 * 1024;
+const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 type Body = Record<string, unknown>;
 
@@ -36,6 +40,19 @@ async function readBody(c: Context<AppEnv>): Promise<Body> {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function capBody(maxSize: number) {
+  return bodyLimit({ maxSize, onError: (c) => c.json({ error: "payload_too_large" }, 413) });
+}
+
+function instant(value: string): number | null {
+  const match = ISO_INSTANT.exec(value);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1, 4).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return Date.parse(value);
 }
 
 function invalid(c: Context<AppEnv>) {
@@ -76,8 +93,8 @@ function pushState(value: unknown): EnqueueInput["state"] | null | undefined {
 
 export function pushRoutes({ fetch, now }: PushDeps) {
   const push = new Hono<AppEnv>();
-  const member = [requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId)] as const;
-  const service = requireSecret("PUSH_ENQUEUE_SECRET");
+  const member = [requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), capBody(MEMBER_BODY_BYTES)] as const;
+  const service = [requireSecret("PUSH_ENQUEUE_SECRET"), capBody(SERVICE_BODY_BYTES)] as const;
 
   push.post("/subscribe", ...member, async (c) => {
     const body = await readBody(c);
@@ -118,6 +135,7 @@ export function pushRoutes({ fetch, now }: PushDeps) {
     if (!fields || (platform !== "android" && platform !== "ios")) return invalid(c);
     if (text(body.projectId) !== c.env.EXPO_PROJECT_ID) return c.json({ error: "invalid_project" }, 400);
     const result = await registerInstallation(c.env.OPS_DB, { userId: c.get("user").userId, ...fields, platform, appVersion }, now());
+    if (result.kind === "token_owned_by_other") return c.json({ error: "push_token_owned_by_other" }, 409);
     return c.json({
       installation: { installationId: fields.installationId, projectId: c.env.EXPO_PROJECT_ID, platform, linkedAt: result.linkedAt },
       rotated: result.rotated,
@@ -132,7 +150,7 @@ export function pushRoutes({ fetch, now }: PushDeps) {
     return c.json({ unlinked });
   });
 
-  push.post("/enqueue", service, async (c) => {
+  push.post("/enqueue", ...service, async (c) => {
     const body = await readBody(c);
     const eventKey = text(body.eventKey);
     const message = parsePushMessage(body.message);
@@ -143,20 +161,20 @@ export function pushRoutes({ fetch, now }: PushDeps) {
     return c.json(await enqueuePush(c.env.OPS_DB, { eventKey, message, userIds: recipients, channels, state }, now()));
   });
 
-  push.post("/reminders", service, async (c) => {
+  push.post("/reminders", ...service, async (c) => {
     const body = await readBody(c);
     const meetingId = text(body.meetingId);
     const clubId = text(body.clubId);
     const recipients = userIds(body.userIds);
-    const remindAt = Date.parse(text(body.remindAt));
+    const remindAt = instant(text(body.remindAt));
     const message = parsePushMessage({ title: body.title, body: body.body, url: body.url });
-    if (!ID.test(meetingId) || !ID.test(clubId) || !recipients || !message || !Number.isFinite(remindAt)) return invalid(c);
+    if (!ID.test(meetingId) || !ID.test(clubId) || !recipients || !message || remindAt === null) return invalid(c);
     if (remindAt < now() - REMINDER_PAST_TOLERANCE_MS) return c.json({ error: "remind_at_in_past" }, 400);
     const scheduled = await scheduleReminders(c.env.OPS_DB, { meetingId, clubId, userIds: recipients, remindAt, message }, now());
     return c.json({ scheduled });
   });
 
-  push.delete("/reminders/:meetingId", service, async (c) => {
+  push.delete("/reminders/:meetingId", ...service, async (c) => {
     const meetingId = c.req.param("meetingId");
     if (!ID.test(meetingId)) return invalid(c);
     return c.json(await cancelReminders(c.env.OPS_DB, meetingId, now()));

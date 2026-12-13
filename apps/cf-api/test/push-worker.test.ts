@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { LEASE_MS, MAX_DELIVERIES_PER_TICK, RETRY_DELAYS_MS, runPushTick } from "../src/cron/push-worker";
 import { cronJobs } from "../src/cron/schedule";
 import { EXPO_PUSH_URL } from "../src/push/expo-push";
-import { enqueuePush, purgePushHistory, scheduleReminders } from "../src/push/store";
+import { cancelReminders, enqueuePush, purgePushHistory, scheduleReminders } from "../src/push/store";
 import { createHarness, type OutboundCall } from "./harness";
 import { decryptWithNode, receiver } from "./web-push-receiver";
 
@@ -83,6 +83,7 @@ describe("push worker tick", () => {
     assert.match(headers.authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/);
     assert.deepEqual(JSON.parse(decryptWithNode(web.init.body as Uint8Array, ana.keys, ana.auth).toString("utf8")), { ...reminder, tag });
     const expo = h.outbound.calls.find((call) => call.url === EXPO_PUSH_URL);
+    assert.equal(expo?.init.redirect, "manual");
     assert.deepEqual(JSON.parse(String(expo?.init.body)), [
       { to: ANA_TOKEN, title: reminder.title, body: reminder.body, sound: "default", channelId: "default", data: { url: reminder.url, tag } },
     ]);
@@ -110,6 +111,72 @@ describe("push worker tick", () => {
     assert.equal((await tick(h)).claimed, 0);
     assert.equal(h.outbound.calls.length, 0);
   });
+
+  it("never sends a reminder canceled while its delivery is leased, even when that attempt fails transiently", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    let release: (response: Response) => void = () => {};
+    const stalledResponse = new Promise<Response>((resolve) => (release = resolve));
+    h.outbound.respond = () => stalledResponse;
+    const stalled = tick(h);
+    while (!h.outbound.calls.length) await new Promise((resolve) => setImmediate(resolve));
+
+    const response = await h.request(`/v1/push/reminders/${MEETING}`, { method: "DELETE", headers: { authorization: `Bearer ${h.env.PUSH_ENQUEUE_SECRET}` } });
+    assert.deepEqual(await response.json(), { canceled: 0, dropped: 1 });
+    release(new Response(null, { status: 503 }));
+    await stalled;
+    assert.deepEqual(rows(h, "SELECT status, lease_token FROM push_outbox"), [{ status: "canceled", lease_token: null }]);
+
+    h.advance(LEASE_MS + RETRY_DELAYS_MS[0]);
+    h.outbound.calls.length = 0;
+    h.outbound.respond = () => new Response(null, { status: 201 });
+    assert.equal((await tick(h)).claimed, 0);
+    assert.equal(h.outbound.calls.length, 0);
+  });
+
+  it("drops the earlier reminder's queued retry when the meeting is rescheduled", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    h.outbound.respond = () => new Response(null, { status: 503 });
+    assert.equal((await tick(h)).retried, 1);
+
+    const later = h.now() + 60 * 60_000;
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: later, message }, h.now());
+    h.outbound.respond = () => new Response(null, { status: 201 });
+    h.advance(RETRY_DELAYS_MS[0]);
+    assert.equal((await tick(h)).claimed, 0);
+    h.advance(later - h.now());
+    assert.deepEqual(await tick(h), { reminders: 1, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.equal(h.outbound.calls.length, 2);
+  });
+
+  for (const channel of ["web", "expo"] as const) {
+    it(`keeps the ${channel} target when a tick that lost its lease hears it is gone after another tick delivered`, async () => {
+      const h = createHarness();
+      if (channel === "web") addWebSubscription(h, ANA);
+      else addInstallation(h, ANA);
+      await enqueue(h, "club:1:game", [ANA], [channel]);
+      const gone =
+        channel === "web" ? new Response(null, { status: 410 }) : Response.json({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] });
+      const delivered = channel === "web" ? new Response(null, { status: 201 }) : Response.json({ data: [{ status: "ok", id: "t" }] });
+      let release: (response: Response) => void = () => {};
+      const stalledResponse = new Promise<Response>((resolve) => (release = resolve));
+      h.outbound.respond = () => (h.outbound.calls.length === 1 ? stalledResponse : delivered);
+
+      const stalled = tick(h);
+      while (!h.outbound.calls.length) await new Promise((resolve) => setImmediate(resolve));
+      h.advance(LEASE_MS);
+      assert.equal((await tick(h)).sent, 1);
+      release(gone);
+      await stalled;
+
+      assert.deepEqual(rows(h, "SELECT status, last_error FROM push_outbox"), [{ status: "sent", last_error: null }]);
+      const table = channel === "web" ? "push_subscriptions" : "native_push_installations";
+      assert.deepEqual(rows(h, `SELECT disabled_at FROM ${table}`), [{ disabled_at: null }]);
+    });
+  }
 
   it("never lets two overlapping ticks deliver the same row, and reclaims a lease that expired", async () => {
     const h = createHarness();
@@ -270,6 +337,38 @@ describe("hourly cleanup", () => {
   });
 });
 
+describe("hourly cleanup indexes", () => {
+  it("purges canceled deliveries with the rest of the history", async () => {
+    const h = createHarness();
+    addWebSubscription(h, ANA);
+    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, userIds: [ANA], remindAt: h.now(), message }, h.now());
+    h.outbound.respond = () => new Response(null, { status: 503 });
+    await tick(h);
+    assert.deepEqual(await cancelReminders(h.env.OPS_DB, MEETING, h.now()), { canceled: 0, dropped: 1 });
+    h.advance(7 * 24 * 60 * 60_000);
+    await purgePushHistory(h.env.OPS_DB, h.now());
+    assert.equal(rows(h, "SELECT id FROM push_outbox").length + rows(h, "SELECT id FROM meeting_reminders").length, 0);
+  });
+
+  it("reaches every row it purges through an index", async () => {
+    const h = createHarness();
+    const statements: { sql: string; params: (string | number)[] }[] = [];
+    const db = {
+      prepare: (sql: string) => h.env.OPS_DB.prepare(sql),
+      batch: (list: D1PreparedStatement[]) => {
+        statements.push(...(list as unknown as typeof statements));
+        return h.env.OPS_DB.batch(list);
+      },
+    } as unknown as D1Database;
+    await purgePushHistory(db, h.now());
+    assert.equal(statements.length, 5);
+    for (const { sql, params } of statements) {
+      const plan = h.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params).map((row) => String(row.detail));
+      assert.ok(plan.every((detail) => !detail.startsWith("SCAN ")), `${sql}\n${plan.join("\n")}`);
+    }
+  });
+});
+
 describe("cron triggers", () => {
   const wrangler = JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8")) as { triggers: { crons: string[] } };
 
@@ -291,5 +390,26 @@ describe("cron triggers", () => {
 
     h.outbound.respond = () => new Response(null, { status: 500 });
     await assert.rejects(trending(h.env, h.now()), /HTTP 500/);
+  });
+
+  it("refuses a trending URL on a loopback, private or credentialed host without calling it", async () => {
+    const h = createHarness();
+    const trending = cronJobs(h.fetch)["0 6 * * *"];
+    for (const url of [
+      "http://clubedojogo.test/api/explore/trending",
+      "https://127.0.0.1/api/explore/trending",
+      "https://localhost/api/explore/trending",
+      "https://[::1]/api/explore/trending",
+      "https://169.254.169.254/latest/meta-data",
+      "https://10.0.0.8/trending",
+      "https://printer.local/trending",
+      "https://api.internal/trending",
+      "https://user:pass@clubedojogo.test/trending",
+      "https://clubedojogo.test:8443/trending",
+    ]) {
+      Object.assign(h.env, { TRENDING_CRON_URL: url, TRENDING_CRON_SECRET: "cron-secret" });
+      await assert.rejects(trending(h.env, h.now()), /TRENDING_CRON_URL/, url);
+    }
+    assert.equal(h.outbound.calls.length, 0);
   });
 });

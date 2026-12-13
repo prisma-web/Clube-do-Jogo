@@ -625,7 +625,10 @@ ligados até o site e o app enfileirarem em `/v1/push/*`, as assinaturas e insta
 o Worker entregar sem erro por uma semana.
 
 - [ ] `gh workflow disable push-worker.yml`. Confira no log do Worker que os ticks seguem entregando.
-- [ ] `npx wrangler secret put TRENDING_CRON_URL` (`https://clubedojogo.prismasoft.net/api/explore/trending`) e
-      `npx wrangler secret put TRENDING_CRON_SECRET` (o `CRON_SECRET` da Vercel). Depois do próximo 06:00 UTC com
-      `"result":"refreshed"` no log, `gh workflow disable trending.yml`.
+- [ ] `npx wrangler secret put TRENDING_CRON_SECRET` (o `CRON_SECRET` da Vercel). Sem a URL o cron segue pulando.
+- [ ] Fora da janela entre 06:00 e 07:00 UTC, em sequência: `gh workflow disable trending.yml` e
+      `npx wrangler secret put TRENDING_CRON_URL` (`https://clubedojogo.prismasoft.net/api/explore/trending`). O
+      workflow roda às 07:00 UTC e o Worker às 06:00 UTC, então desligar um e ligar o outro no mesmo passo mantém
+      um recálculo por dia. Confira `"result":"refreshed"` no log do Worker depois do próximo 06:00 UTC. Se falhar,
+      `gh workflow enable trending.yml` e `npx wrangler secret delete TRENDING_CRON_URL`.
 - [ ] Num PR, apague `.github/workflows/push-worker.yml` e `.github/workflows/trending.yml`.

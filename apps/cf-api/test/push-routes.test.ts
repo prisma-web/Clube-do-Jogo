@@ -169,6 +169,58 @@ describe("/v1/push/native-installations", () => {
     assert.deepEqual(await unlinked.json(), { unlinked: true });
   });
 
+  it("never lets another account take over an installation by its id alone or its token alone", async () => {
+    const h = createHarness();
+    await asUser(h, ANA, "POST", "/v1/push/native-installations", installation("install-shared", expoToken("ana")));
+
+    const sameId = await asUser(h, BRUNO, "POST", "/v1/push/native-installations", installation("install-shared", expoToken("bruno")));
+    assert.equal(sameId.status, 200);
+    assert.equal((await sameId.json() as { transferred: boolean }).transferred, false);
+
+    const sameToken = await asUser(h, BRUNO, "POST", "/v1/push/native-installations", installation("install-bruno", expoToken("ana")));
+    assert.equal(sameToken.status, 409);
+    assert.deepEqual(await sameToken.json(), { error: "push_token_owned_by_other" });
+    assert.deepEqual(
+      rows(h, "SELECT user_id, installation_id, disabled_at IS NULL AS active FROM native_push_installations ORDER BY user_id"),
+      [
+        { user_id: ANA, installation_id: "install-shared", active: 1 },
+        { user_id: BRUNO, installation_id: "install-shared", active: 1 },
+      ],
+    );
+
+    const sameDevice = await asUser(h, BRUNO, "POST", "/v1/push/native-installations", installation("install-shared", expoToken("ana")));
+    assert.equal((await sameDevice.json() as { transferred: boolean }).transferred, true);
+    assert.deepEqual(
+      rows(h, "SELECT user_id, expo_push_token, disabled_at IS NULL AS active FROM native_push_installations ORDER BY user_id"),
+      [
+        { user_id: ANA, expo_push_token: expoToken("ana"), active: 0 },
+        { user_id: BRUNO, expo_push_token: expoToken("ana"), active: 1 },
+      ],
+    );
+  });
+
+  it("keeps one active installation per Expo token when a member registers it under a new installation id", async () => {
+    const h = createHarness();
+    await asUser(h, ANA, "POST", "/v1/push/native-installations", installation("install-ana-1", expoToken("ana")));
+    const reinstalled = await asUser(h, ANA, "POST", "/v1/push/native-installations", installation("install-ana-2", expoToken("ana")));
+    assert.equal(reinstalled.status, 200);
+    assert.deepEqual(rows(h, "SELECT installation_id FROM native_push_installations WHERE disabled_at IS NULL"), [{ installation_id: "install-ana-2" }]);
+
+    assert.deepEqual(await (await asService(h, "POST", "/v1/push/enqueue", { eventKey: "club:1:game", userIds: [ANA], message })).json(), {
+      queued: 1,
+      changed: true,
+    });
+    h.outbound.respond = () => Response.json({ data: [{ status: "ok", id: "t" }] });
+    delete (h.env as { VAPID_PUBLIC_KEY?: string }).VAPID_PUBLIC_KEY;
+    assert.equal((await (await asService(h, "POST", "/v1/push/worker", undefined, PUSH_WORKER_SECRET)).json() as { sent: number }).sent, 1);
+    assert.deepEqual(JSON.parse(String(h.outbound.calls[0].init.body)).map((sent: { to: string }) => sent.to), [expoToken("ana")]);
+    assert.throws(() =>
+      h.sqlite
+        .prepare("INSERT INTO native_push_installations (id, user_id, installation_id, expo_push_token, platform, created_at, updated_at) VALUES ('x', ?, 'install-ana-3', ?, 'ios', 0, 0)")
+        .run(ANA, expoToken("ana")),
+    );
+  });
+
   it("rejects malformed tokens, unknown platforms, another Expo project and missing auth", async () => {
     const h = createHarness();
     for (const body of [
@@ -239,6 +291,19 @@ describe("POST /v1/push/enqueue", () => {
     assert.equal(rows(h, "SELECT DISTINCT substr(dedupe_key, 1, instr(dedupe_key, ':web') - 1) AS k FROM push_outbox WHERE channel = 'web'").length, 3);
   });
 
+  it("queues only for the call that changed push_state when two calls land in the same millisecond", async () => {
+    const h = createHarness();
+    await seed(h);
+    const state = { key: "ranking-leader:club-1:2026-12", value: "hades" };
+    const first = await asService(h, "POST", "/v1/push/enqueue", { eventKey: "ranking-leader:club-1", userIds: [ANA], message, state });
+    const second = await asService(h, "POST", "/v1/push/enqueue", { eventKey: "ranking-leader:club-1", userIds: [BRUNO], message, state });
+    assert.deepEqual([await first.json(), await second.json()], [
+      { queued: 2, changed: true },
+      { queued: 0, changed: false },
+    ]);
+    assert.deepEqual(rows(h, "SELECT DISTINCT user_id FROM push_outbox"), [{ user_id: ANA }]);
+  });
+
   it("rejects malformed events, messages, recipients and state", async () => {
     const h = createHarness();
     const valid = { eventKey: "club:1:game", userIds: [ANA], message };
@@ -277,6 +342,23 @@ describe("/v1/push/reminders", () => {
     assert.equal(rows(h, "SELECT id FROM meeting_reminders WHERE canceled_at IS NULL").length, 2);
   });
 
+  it("replaces a member's unsent reminder when the meeting is rescheduled", async () => {
+    const h = createHarness();
+    const later = "2026-12-15T22:00:00.000Z";
+    await asService(h, "POST", "/v1/push/reminders", reminder);
+    assert.deepEqual(await (await asService(h, "POST", "/v1/push/reminders", { ...reminder, remindAt: later })).json(), { scheduled: 2 });
+    assert.deepEqual(rows(h, "SELECT DISTINCT remind_at FROM meeting_reminders WHERE canceled_at IS NULL"), [{ remind_at: Date.parse(later) }]);
+  });
+
+  it("rejects a remindAt that is not a real calendar date", async () => {
+    const h = createHarness();
+    for (const remindAt of ["2027-02-30T12:00:00Z", "2027-04-31T12:00:00Z", "2027-13-01T12:00:00Z", "2027-02-28T25:00:00Z", "2027-02-28"]) {
+      assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, remindAt })).status, 400, remindAt);
+    }
+    assert.equal(rows(h, "SELECT id FROM meeting_reminders").length, 0);
+    assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, remindAt: "2028-02-29T12:00:00-03:00" })).status, 200);
+  });
+
   it("rejects reminders in the past and malformed ids", async () => {
     const h = createHarness();
     assert.deepEqual(await (await asService(h, "POST", "/v1/push/reminders", { ...reminder, remindAt: "2026-12-13T11:00:00Z" })).json(), {
@@ -285,6 +367,23 @@ describe("/v1/push/reminders", () => {
     assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, meetingId: "../x" })).status, 400);
     assert.equal((await asService(h, "POST", "/v1/push/reminders", { ...reminder, remindAt: "tomorrow" })).status, 400);
     assert.equal((await asService(h, "DELETE", "/v1/push/reminders/a%20b")).status, 400);
+  });
+});
+
+describe("request body limits", () => {
+  it("answers 413 before parsing a body over the route's limit", async () => {
+    const h = createHarness();
+    const mebibyte = "x".repeat(1024 * 1024);
+    const enqueue = await asService(h, "POST", "/v1/push/enqueue", { eventKey: "club:1:game", userIds: [ANA], message, padding: mebibyte });
+    assert.equal(enqueue.status, 413);
+    assert.deepEqual(await enqueue.json(), { error: "payload_too_large" });
+    const reminder = await asService(h, "POST", "/v1/push/reminders", { meetingId: MEETING, padding: "x".repeat(129 * 1024) });
+    assert.equal(reminder.status, 413);
+    const subscribe = await asUser(h, ANA, "POST", "/v1/push/subscribe", { ...subscription(), padding: "x".repeat(17 * 1024) });
+    assert.equal(subscribe.status, 413);
+    const install = await asUser(h, ANA, "POST", "/v1/push/native-installations", { ...installation(), padding: "x".repeat(17 * 1024) });
+    assert.equal(install.status, 413);
+    assert.equal(rows(h, "SELECT id FROM push_subscriptions").length + rows(h, "SELECT id FROM native_push_installations").length, 0);
   });
 });
 

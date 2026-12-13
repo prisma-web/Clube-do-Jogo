@@ -90,8 +90,20 @@ function claimStatements(db: D1Database, now: number, token: string, limit: numb
   ];
 }
 
+const TARGET_ADDRESS = { web: "endpoint", expo: "expo_push_token" } as const satisfies Record<Channel, string>;
+
+function disableGoneTarget(db: D1Database, row: ClaimedRow, token: string, now: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE ${TARGET_TABLES[row.channel]} SET disabled_at = ?3, updated_at = ?3
+       WHERE id = ?1 AND user_id = ?2 AND ${TARGET_ADDRESS[row.channel]} IS ?4 AND disabled_at IS NULL
+         AND EXISTS (SELECT 1 FROM push_outbox WHERE id = ?5 AND status = 'leased' AND lease_token = ?6)`,
+    )
+    .bind(row.target_id, row.user_id, now, row.channel === "web" ? row.endpoint : row.expo_push_token, row.id, token);
+}
+
 function finish(db: D1Database, row: ClaimedRow, outcome: DeliveryOutcome, token: string, now: number): D1PreparedStatement[] {
-  const owned = "WHERE id = ?1 AND lease_token = ?2";
+  const owned = "WHERE id = ?1 AND status = 'leased' AND lease_token = ?2";
   const release = "lease_until = NULL, lease_token = NULL, updated_at = ?3";
   if (outcome.kind === "sent") {
     return [db.prepare(`UPDATE push_outbox SET status = 'sent', sent_at = ?3, last_error = NULL, ${release} ${owned}`).bind(row.id, token, now)];
@@ -105,24 +117,8 @@ function finish(db: D1Database, row: ClaimedRow, outcome: DeliveryOutcome, token
     ];
   }
   const status = outcome.kind === "failed" ? "failed" : "dead";
-  const statements = [
-    db.prepare(`UPDATE push_outbox SET status = '${status}', last_error = ?4, ${release} ${owned}`).bind(row.id, token, now, outcome.error),
-  ];
-  if (outcome.kind === "gone") {
-    statements.push(
-      row.channel === "web"
-        ? db
-            .prepare(`UPDATE push_subscriptions SET disabled_at = ?3, updated_at = ?3 WHERE id = ?1 AND user_id = ?2 AND endpoint IS ?4 AND disabled_at IS NULL`)
-            .bind(row.target_id, row.user_id, now, row.endpoint)
-        : db
-            .prepare(
-              `UPDATE native_push_installations SET disabled_at = ?3, updated_at = ?3
-               WHERE id = ?1 AND user_id = ?2 AND expo_push_token IS ?4 AND disabled_at IS NULL`,
-            )
-            .bind(row.target_id, row.user_id, now, row.expo_push_token),
-    );
-  }
-  return statements;
+  const settle = db.prepare(`UPDATE push_outbox SET status = '${status}', last_error = ?4, ${release} ${owned}`).bind(row.id, token, now, outcome.error);
+  return outcome.kind === "gone" ? [disableGoneTarget(db, row, token, now), settle] : [settle];
 }
 
 async function deliver(env: Env, deps: PushWorkerDeps, rows: ClaimedRow[], now: number): Promise<DeliveryOutcome[]> {

@@ -107,6 +107,9 @@ What changes against the Vercel worker above:
 - A tick leases at most 10 deliveries for 2 minutes and sends every Expo row of the tick in one request, which keeps
   it under the 50 subrequests of the Workers Free plan.
 - Push receipts are not polled. `DeviceNotRegistered` is acted on when Expo returns it in the ticket.
+- An Expo token keeps one active installation. It moves to another account only when the installation id and the
+  token both match; the Vercel RPC moves it on either. A token active on another account under a different
+  installation id answers `409`.
 - Recipient filtering (`push_enabled`, blocks, club membership) stays with the caller, which reads Postgres when an
   event happens, not on the tick.
 

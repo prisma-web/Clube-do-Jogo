@@ -11,6 +11,7 @@ CREATE TABLE push_subscriptions (
 );
 
 CREATE INDEX push_subscriptions_user_id ON push_subscriptions(user_id);
+CREATE INDEX push_subscriptions_disabled_at ON push_subscriptions(disabled_at);
 
 CREATE TABLE native_push_installations (
   id TEXT PRIMARY KEY,
@@ -26,8 +27,8 @@ CREATE TABLE native_push_installations (
 );
 
 CREATE INDEX native_push_installations_user_id ON native_push_installations(user_id);
-CREATE INDEX native_push_installations_installation_id ON native_push_installations(installation_id);
-CREATE INDEX native_push_installations_expo_push_token ON native_push_installations(expo_push_token);
+CREATE INDEX native_push_installations_disabled_at ON native_push_installations(disabled_at);
+CREATE UNIQUE INDEX native_push_installations_active_token ON native_push_installations(expo_push_token) WHERE disabled_at IS NULL;
 
 CREATE TABLE push_outbox (
   id TEXT PRIMARY KEY,
@@ -36,7 +37,7 @@ CREATE TABLE push_outbox (
   user_id TEXT NOT NULL,
   target_id TEXT NOT NULL,
   payload_json TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'leased', 'sent', 'failed', 'dead')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'leased', 'sent', 'failed', 'dead', 'canceled')),
   attempts INTEGER NOT NULL DEFAULT 0,
   max_attempts INTEGER NOT NULL DEFAULT 5,
   next_attempt_at INTEGER NOT NULL,
@@ -71,10 +72,14 @@ CREATE TABLE meeting_reminders (
 
 CREATE INDEX meeting_reminders_due ON meeting_reminders(sent_at, canceled_at, remind_at);
 CREATE INDEX meeting_reminders_user_id ON meeting_reminders(user_id);
+CREATE INDEX meeting_reminders_canceled_at ON meeting_reminders(canceled_at);
 
 CREATE TABLE push_state (
   state_key TEXT PRIMARY KEY,
   value_text TEXT,
   sequence INTEGER NOT NULL DEFAULT 0,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  last_op_id TEXT
 );
+
+CREATE INDEX push_state_updated_at ON push_state(updated_at);

@@ -16,6 +16,7 @@ export function fromBase64url(value: string): Uint8Array<ArrayBuffer> | null {
 export async function secretMatches(given: string, expected: string | undefined): Promise<boolean> {
   if (!expected) return false;
   const [a, b] = await Promise.all([given, expected].map((value) => crypto.subtle.digest("SHA-256", encoder.encode(value))));
+  if (typeof crypto.subtle.timingSafeEqual === "function") return crypto.subtle.timingSafeEqual(a, b);
   const left = new Uint8Array(a);
   const right = new Uint8Array(b);
   let difference = 0;

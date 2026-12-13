@@ -36,12 +36,14 @@ the secret is unset.
 | `POST /v1/push/subscribe` | member | `{ endpoint, keys: { p256dh, auth } }`. Accepts only FCM, Mozilla, Windows and Apple push hosts over plain `https` (no IP, port or credentials), a P-256 `p256dh` and a 16-byte `auth`. Another member's endpoint answers `409` unless the browser presents the same keys |
 | `DELETE /v1/push/subscribe` | member | `{ endpoint }` disables the caller's subscription |
 | `GET /v1/push/subscribe/status?endpoint=` | member | `{ subscribed, count, owned }` |
-| `POST /v1/push/native-installations` | member | `{ installationId, expoPushToken, projectId, platform, appVersion? }` → `{ installation, rotated, transferred }`. Disables the same installation or token on any other account |
+| `POST /v1/push/native-installations` | member | `{ installationId, expoPushToken, projectId, platform, appVersion? }` → `{ installation, rotated, transferred }`. An Expo token has one active installation: registering it under a new `installationId` disables the member's older one. It moves from another account only when both `installationId` and `expoPushToken` match (the same phone, signed into a new account); the token alone answers `409` |
 | `DELETE /v1/push/native-installations` | member | `{ installationId, expoPushToken }` → `{ unlinked }` |
 | `POST /v1/push/enqueue` | `PUSH_ENQUEUE_SECRET` | `{ eventKey, userIds, message: { title, body, url, tag }, state?: { key, value } }` → `{ queued, changed }`. One outbox row per active subscription and installation, deduplicated by `eventKey`. With `state`, queues only when `value` differs from the stored one, and keys the event by the new sequence |
-| `POST /v1/push/reminders` | `PUSH_ENQUEUE_SECRET` | `{ meetingId, clubId, userIds, remindAt, title, body, url }` → `{ scheduled }`. Upserts one reminder per member |
-| `DELETE /v1/push/reminders/:meetingId` | `PUSH_ENQUEUE_SECRET` | Cancels the unsent reminders and drops their queued deliveries → `{ canceled, dropped }` |
+| `POST /v1/push/reminders` | `PUSH_ENQUEUE_SECRET` | `{ meetingId, clubId, userIds, remindAt, title, body, url }` → `{ scheduled }`. Keeps one reminder per member and meeting: a new `remindAt` cancels the member's earlier unsent reminder and its queued deliveries |
+| `DELETE /v1/push/reminders/:meetingId` | `PUSH_ENQUEUE_SECRET` | Cancels the unsent reminders and marks their pending and in-flight deliveries `canceled` → `{ canceled, dropped }` |
 | `POST /v1/push/worker` | `PUSH_WORKER_SECRET` | Runs one delivery tick, the same as the five-minute cron |
+
+Member routes refuse a body over 16 KiB and service routes one over 128 KiB with `413`, before parsing it.
 
 The recipients' push preferences and blocks live in Postgres, so the caller of `enqueue` and `reminders` filters
 `userIds` before it calls.
@@ -55,14 +57,18 @@ read; push receipts are not.
 | Cron | Job |
 | --- | --- |
 | `*/5 * * * *` | `runPushTick`: turns up to 50 due reminders into outbox rows, then leases up to 10 due deliveries for 2 minutes and sends them. It reads and writes only D1 `ops` and makes no outbound request when nothing is due, so Postgres stays asleep. 10 Web Push requests plus one Expo request stay under the Free plan's 50 subrequests |
-| `17 * * * *` | Purges expired auth rows, sent, failed and dead deliveries and finished reminders older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
-| `0 6 * * *` | `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset |
+| `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries and finished reminders older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
+| `0 6 * * *` | `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name |
 
 A delivery that fails with a network error, HTTP 429 or 5xx, or Expo `MessageRateExceeded` is retried after 1 min,
 5 min, 30 min and 2 h, then marked `dead`. Web Push `404` or `410`, Expo `DeviceNotRegistered` and an endpoint that
 fails the host check disable the subscription or installation and mark the row `dead` at once. Any other `4xx` or
-Expo error marks it `failed`. A tick only writes a row back while it still holds that row's lease token, so a tick
-that outlives its lease cannot overwrite the one that reclaimed it.
+Expo error marks it `failed`.
+
+Delivery is at least once. A tick leases each row for 2 minutes, and a later tick claims a row whose lease ran out,
+so a send that outlives its lease can reach the device twice. A tick settles a row, and disables a gone target, only
+while it still holds that row's lease. A late answer to a lapsed lease therefore never overwrites the tick that
+reclaimed the row, never revives a canceled row and never disables a target that another tick reached.
 
 ## Local
 
@@ -85,11 +91,11 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 
    | Secret | Value |
    | --- | --- |
-   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | The Vercel values, copied as they are. Browser subscriptions are bound to that public key |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | The Vercel values, copied as they are. Browser subscriptions are bound to that public key. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
    | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`) |
-   | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set only when the GitHub workflow is retired |
+   | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
    `npx wrangler d1 migrations apply OPS_DB --remote` and `npm run deploy --workspace @clube-do-jogo/cf-api`.

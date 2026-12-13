@@ -1,5 +1,5 @@
 import type { DeliveryOutcome, Fetcher } from "./message";
-import { encryptAes128gcm, vapidAuthorization, type VapidKeys } from "./vapid-webcrypto";
+import { encryptAes128gcm, isVapidSubject, vapidAuthorization, type VapidKeys } from "./vapid-webcrypto";
 
 const PUSH_SERVICE_HOSTS = ["android.googleapis.com", "fcm.googleapis.com", "updates.push.services.mozilla.com"];
 const PUSH_SERVICE_SUFFIXES = [".notify.windows.com", ".push.apple.com"];
@@ -65,5 +65,5 @@ export async function sendWebPush(
 
 export function vapidKeys(env: { VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string; VAPID_SUBJECT?: string }): VapidKeys | null {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = env;
-  return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
+  return publicKey && privateKey && subject && isVapidSubject(subject) ? { publicKey, privateKey, subject } : null;
 }

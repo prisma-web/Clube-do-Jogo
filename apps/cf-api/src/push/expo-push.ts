@@ -40,6 +40,7 @@ export async function sendExpoPush(fetcher: Fetcher, deliveries: ExpoDelivery[],
           data: { url: message.url, tag: message.tag },
         })),
       ),
+      redirect: "manual",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {

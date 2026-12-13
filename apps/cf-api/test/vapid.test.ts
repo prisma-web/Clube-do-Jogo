@@ -3,6 +3,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { describe, it } from "node:test";
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
 import { encryptAes128gcm, MAX_PLAINTEXT_BYTES, vapidAuthorization } from "../src/push/vapid-webcrypto";
+import { vapidKeys } from "../src/push/web-push";
 import { decryptWithNode, receiver } from "./web-push-receiver";
 
 const rfc8291 = {
@@ -115,5 +116,21 @@ describe("VAPID", () => {
       "ES256",
     );
     await assert.rejects(jwtVerify(token, strangerKey, { currentDate: new Date(now) }), /signature/);
+  });
+
+  it("refuses a subject that is not a mailto: address or an https: URL", async () => {
+    const ecdh = createECDH("prime256v1");
+    ecdh.generateKeys();
+    const env = { VAPID_PUBLIC_KEY: ecdh.getPublicKey().toString("base64url"), VAPID_PRIVATE_KEY: ecdh.getPrivateKey().toString("base64url") };
+    const keys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY };
+    const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
+    for (const subject of ["push@clubedojogo.test", "mailto:", "mailto:no-at-sign", "http://clubedojogo.test", "https://", "javascript:alert(1)"]) {
+      await assert.rejects(vapidAuthorization(endpoint, { ...keys, subject }, 0), /VAPID_SUBJECT/, subject);
+      assert.equal(vapidKeys({ ...env, VAPID_SUBJECT: subject }), null, subject);
+    }
+    for (const subject of ["mailto:push@clubedojogo.test", "https://clubedojogo.test/contato"]) {
+      assert.match(await vapidAuthorization(endpoint, { ...keys, subject }, 0), /^vapid t=/);
+      assert.deepEqual(vapidKeys({ ...env, VAPID_SUBJECT: subject }), { ...keys, subject });
+    }
   });
 });
