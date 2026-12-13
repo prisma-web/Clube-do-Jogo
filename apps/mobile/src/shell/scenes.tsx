@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, { interpolate, useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { advanceMotionClock, loopPhase, pingPongPhase } from '@clube-do-jogo/domain';
+import { advanceMotionClock, loopPhase, MOTION_CLOCK_MAX_STEP_MS, pingPongPhase } from '@clube-do-jogo/domain';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReduceMotion } from '@/lib/motion';
 import type { PaintSpec } from '@/theme/surfaces';
@@ -27,7 +27,7 @@ function useSceneClock(moving: boolean): SharedValue<number> {
   const covered = useAnyLayerOpen();
   const clock = useSharedValue(0);
   const frame = useFrameCallback((info) => {
-    clock.set(advanceMotionClock(clock.get(), info.timeSincePreviousFrame));
+    clock.set(advanceMotionClock(clock.get(), info.timeSincePreviousFrame, MOTION_CLOCK_MAX_STEP_MS));
   }, false);
   const running = moving && !covered;
   useEffect(() => {

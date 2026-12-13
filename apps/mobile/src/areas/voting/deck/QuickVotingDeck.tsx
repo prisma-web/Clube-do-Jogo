@@ -216,10 +216,12 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
     if (!shake || role !== 'top') return;
     if (reduced) {
       x.set(0);
+      y.set(0);
       return;
     }
     x.set(withSequence(withTiming(14, SHAKE), withTiming(-10, SHAKE), withTiming(6, SHAKE), withTiming(0, { ...SHAKE, duration: 160 })));
-  }, [reduced, role, shake, x]);
+    y.set(withSpring(0, SETTLE));
+  }, [reduced, role, shake, x, y]);
 
   useEffect(() => {
     if (role !== 'flying' || !flight) return;
@@ -458,13 +460,13 @@ export function QuickVotingDeck() {
     });
   }
 
-  function choose(gameId: string, choice: VoteChoice, fromDrag: boolean) {
+  function choose(gameId: string, choice: VoteChoice) {
     const item = live.find((entry) => entry.game.id === gameId);
     const step = dispatch({ type: 'choose', gameId, choice });
     if (step.blocked) {
       haptic.warn();
       if (voteLimit !== null) toast({ message: quickVotingLimitMessage(voteLimit) });
-      if (!fromDrag) setShake((n) => n + 1);
+      setShake((n) => n + 1);
       return;
     }
     if (step.askReason) {
@@ -482,7 +484,7 @@ export function QuickVotingDeck() {
   });
 
   const onRelease = useCallback((gameId: string, choice: VoteChoice | null) => {
-    if (choice) chooseRef.current(gameId, choice, true);
+    if (choice) chooseRef.current(gameId, choice);
   }, []);
   const onTap = useCallback((gameId: string) => {
     const step = dispatchRef.current({ type: 'open', gameId });
@@ -749,7 +751,7 @@ export function QuickVotingDeck() {
                 reduced={reduced}
                 leanX={leanX}
                 leanY={leanY}
-                onPress={() => top && choose(top.game.id, option.value, false)}
+                onPress={() => top && choose(top.game.id, option.value)}
               />
             ))}
           </View>

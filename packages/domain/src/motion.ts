@@ -77,8 +77,9 @@ export function pingPongPhase(clock: number, duration: number, offset = 0): numb
   return q <= 1 ? q : 2 - q;
 }
 
-export function advanceMotionClock(clock: number, frameMs: number | null | undefined, maxStep: number = MOTION_CLOCK_MAX_STEP_MS): number {
+export function advanceMotionClock(clock: number, frameMs: number | null | undefined, maxStep?: number): number {
   'worklet';
-  const step = typeof frameMs === 'number' && Number.isFinite(frameMs) && frameMs > 0 ? Math.min(frameMs, maxStep) : 0;
+  const cap = maxStep ?? MOTION_CLOCK_MAX_STEP_MS;
+  const step = typeof frameMs === 'number' && Number.isFinite(frameMs) && frameMs > 0 ? Math.min(frameMs, cap) : 0;
   return clock + step;
 }
