@@ -9,7 +9,7 @@ const { as, asRoot, attempt, call, failure, rows, step, notifications } = helper
 type Meeting = { id: string; status: string; cycle_id: string | null; awaiting_next_cycle: boolean; label: string; title: string | null };
 const inDays = (days: number) => new Date(Date.now() + days * 86400e3).toISOString();
 const REPAIRED = 'ee5bfde3-e355-4988-984e-74a73bc8e0c7';
-const repair = readFileSync(new URL('../../supabase/migrations/20261214040100_repair_chrono_trigger_meeting.sql', import.meta.url), 'utf8')
+const repair = readFileSync(new URL('../../supabase/migrations/20261214050100_repair_chrono_trigger_meeting.sql', import.meta.url), 'utf8')
   .replace(/^\s*(BEGIN|COMMIT);/gm, '');
 
 async function openNextCycle(game = w.GAMES[2]) {
