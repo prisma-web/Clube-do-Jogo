@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Image as RNImage, PixelRatio } from 'react-native';
-import { Skia, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { Skia, type SkData, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { RankingItem } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor, useThemeId } from '@/theme';
@@ -11,11 +11,12 @@ import geist900 from '../../../../assets/fonts/Geist-900.ttf';
 import { disposeSprite, makeBackSprite, type BackSprite, type CardSprite } from './card-ink';
 import { CARD_FONT, cardSprite, paintCardBack, paintCardBase, paintCardOver, type CardFonts } from './card-paint';
 import type { FrameLook } from './frame-paint';
-import { composeOrder, nextRetry, spriteKey, spritesToEvict } from './capture';
+import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from './capture';
 import { CARD_RATIO } from './geometry';
 
 const KEEP = 8;
 const COVER_TRIES = 3;
+const COVER_WAIT_MS = 700;
 const PAUSE_POLL_MS = 120;
 const IDLE_WAIT_MS = 600;
 const DISPOSE_AFTER_MS = 3000;
@@ -32,6 +33,7 @@ const failures = new Map<string, { tries: number; retryAt: number }>();
 const backs = new Map<number, BackSprite>();
 const wants = new Map<string, Wanted>();
 const coverless = new Set<string>();
+const fetches = new Map<string, { data: Promise<SkData>; since: number }>();
 const listeners = new Set<() => void>();
 let gate: () => boolean = () => true;
 let fonts: Promise<CardFonts> | null = null;
@@ -117,8 +119,36 @@ function evict(): boolean {
   return gone.length > 0;
 }
 
-async function loadCover(url: string): Promise<SkImage | null> {
-  const data = await Skia.Data.fromURI(url);
+function fetchCover(url: string) {
+  let fetch = fetches.get(url);
+  if (!fetch) {
+    fetch = { data: Skia.Data.fromURI(url), since: Date.now() };
+    fetch.data.catch(() => undefined);
+    fetches.set(url, fetch);
+  }
+  return fetch;
+}
+
+async function loadCover(url: string, late: (arrived: boolean) => void): Promise<SkImage | null> {
+  const fetch = fetchCover(url);
+  let data: SkData | null;
+  try {
+    data = await within(fetch.data, fetch.since + COVER_WAIT_MS - Date.now());
+  } catch (error) {
+    fetches.delete(url);
+    throw error;
+  }
+  if (!data) {
+    fetch.data.then(
+      () => late(true),
+      () => {
+        fetches.delete(url);
+        late(false);
+      },
+    );
+    return null;
+  }
+  fetches.delete(url);
   await open();
   const image = Skia.Image.MakeImageFromEncoded(data);
   data.dispose();
@@ -130,9 +160,27 @@ async function compose(item: RankingItem, width: number, key: string) {
   const face = await loadFonts();
   const url = imageUrl(item.game.image_url);
   const failure = failures.get(key);
-  const tries = failure?.tries ?? 0;
+  let tries = failure?.tries ?? 0;
   let cover: SkImage | null = null;
-  if (url && (tries < COVER_TRIES || sprites.has(key))) cover = await loadCover(url);
+  let waiting = false;
+  if (url && (tries < COVER_TRIES || sprites.has(key))) {
+    const late = (arrived: boolean) => {
+      failures.set(key, arrived ? { tries, retryAt: 0 } : { tries: tries + 1, retryAt: Date.now() + nextRetry(tries + 1) });
+      wake?.();
+      void pump();
+    };
+    try {
+      cover = await loadCover(url, late);
+      waiting = !cover;
+    } catch {
+      tries += 1;
+    }
+  }
+  const again = () => (waiting ? Number.POSITIVE_INFINITY : Date.now() + nextRetry(tries));
+  if (url && !cover && coverless.has(key) && sprites.has(key)) {
+    failures.set(key, { tries, retryAt: again() });
+    return;
+  }
   try {
     await open();
     const painted = look;
@@ -149,7 +197,7 @@ async function compose(item: RankingItem, width: number, key: string) {
     used.set(key, ++clock);
     if (url && !cover) {
       coverless.add(key);
-      failures.set(key, { tries, retryAt: Date.now() + nextRetry(tries) });
+      failures.set(key, { tries, retryAt: again() });
     } else {
       coverless.delete(key);
       failures.delete(key);
@@ -182,7 +230,7 @@ async function pump() {
       const due = (key: string) => (failures.get(key)?.retryAt ?? 0) <= now;
       const next = composeOrder([...wants.values()], (item, w) => spriteKey(item.game.id, w), (key) => sprites.has(key) && !(coverless.has(key) && due(key)), due);
       if (!next) {
-        const waits = [...failures.values()].map((entry) => entry.retryAt - now).filter((ms) => ms > 0);
+        const waits = [...failures.values()].map((entry) => entry.retryAt - now).filter((ms) => ms > 0 && Number.isFinite(ms));
         if (waits.length && pinned().size) {
           await sleep(Math.min(...waits));
           continue;
@@ -217,6 +265,11 @@ export const cardStore = {
   want(client: string, items: readonly RankingItem[], width: number) {
     if (items.length && width > 0) wants.set(client, { items, width });
     else wants.delete(client);
+    for (const item of width > 0 ? items : []) {
+      const key = spriteKey(item.game.id, width);
+      const url = imageUrl(item.game.image_url);
+      if (url && !sprites.has(key) && !failures.has(key)) fetchCover(url);
+    }
     if (evict()) emit();
     wake?.();
     void pump();

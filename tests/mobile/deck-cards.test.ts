@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
-import { composeOrder, nextRetry, spriteKey, spritesToEvict } from '../../apps/mobile/src/areas/voting/deck/capture';
+import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
 import { cardPose, cardTilt, entranceTotal, impactTime, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
 import { tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
@@ -267,4 +267,10 @@ test('every thrown card stays drawn until it has left the screen, within the fin
       assert.equal(tossedCard(i, DECK_FINALE.life - DECK_FINALE.hold, width, height, fromY, reach).shown, false);
     }
   }
+});
+
+test('a cover that takes too long gives way to the face without it, and a quick one is used', async () => {
+  assert.equal(await within(Promise.resolve('cover'), 50), 'cover');
+  assert.equal(await within(new Promise<string>(() => {}), 5), null);
+  await assert.rejects(within(Promise.reject(new Error('gone')), 50), /gone/);
 });
