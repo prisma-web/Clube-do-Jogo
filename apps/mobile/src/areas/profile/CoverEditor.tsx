@@ -1,38 +1,48 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import Svg, { ClipPath, Defs, Polygon } from 'react-native-svg';
 import { useClientSession, useOwnShowcaseActions, usePersonLibrary, useProfileDiary, useProfileFavorites, useProfileShowcase } from '@clube-do-jogo/client';
 import type { ProfileShowcase, ShowcaseGame } from '@clube-do-jogo/data';
 import {
-  BACKDROP_TONES,
+  COVER_COLOR_OPTIONS,
+  COVER_CONTRAST_STEP,
   COVER_GAMES_MAX,
   COVER_INTENSITY_STEP,
+  COVER_TOOLS,
   COVER_ZOOM_STEP,
   CUT_LIMIT,
   DEFAULT_FRAMING,
   FRAMING_ZOOM_MAX,
+  ORIGINAL_COLORS,
+  ORIGINAL_SWATCH_COLORS,
   automaticCover,
   backdropFraming,
-  backdropIntensity,
   backdropLeans,
   backdropPanelAt,
   backdropPanelFrame,
-  backdropPanelOutline,
   backdropSwatchColor,
   backdropTone,
   backdropToneTints,
   coverAdd,
-  coverColorTitle,
+  coverColorLabel,
   coverCutLabel,
   coverEditorLabels,
+  coverFollowWhole,
   coverFrameLabel,
   coverGamesCount,
+  coverItemLook,
+  coverItemOwnsLook,
+  coverItemScopeLabel,
+  coverLights,
+  coverPalette,
+  coverPanels,
   coverRemoveLabel,
   coverResetFramingLabel,
+  coverRestyle,
   coverStageHint,
+  coverStyle,
   coverToSave,
   coverZoomPercent,
   cutGrip,
@@ -46,40 +56,39 @@ import {
   moveLabel,
   profileCoverFollowsFavorites,
   profileCoverGames,
-  profileCoverTone,
   profileLabels,
   sameFraming,
   userErrorMessage,
   type BackdropBand,
   type BackdropFraming,
-  type BackdropTone,
+  type CoverLook,
+  type CoverLookPatch,
+  type CoverPalette,
+  type CoverPanel,
+  type CoverScope,
+  type CoverStyle,
+  type CoverTool,
   type FrameSize,
 } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { REM, useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
+import { Segmented } from '@/ui/controls';
 import { EmptyState } from '@/ui/feedback';
 import { Notice } from '@/ui/form';
-import { Card, ListTitle } from '@/ui/list';
+import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { Sheet, useDiscardGuard } from '@/ui/sheet';
 import { Slider } from '@/ui/slider';
 import { Sortable, SortableGrip } from '@/ui/sortable';
-import { CUT, PORTRAIT, ProfileBackdrop, useBackdropBand, useCoverSamples, type BackdropLive } from './ProfileBackdrop';
+import { CUT, PORTRAIT, ProfileBackdrop, useBackdropBand, useCoverArt, type BackdropLive } from './ProfileBackdrop';
 import { bounded } from '@/ui/bounded';
 
 const GRIP_REACH = 24;
 const GRIP = 1.5 * REM;
 const CUT_STEP = 0.1;
 const IDENTITY_RISE = 1.14;
-
-interface StagePanel {
-  id: string;
-  title: string;
-  url: string;
-  framing: BackdropFraming;
-}
 
 interface StageModel {
   band: BackdropBand;
@@ -112,76 +121,63 @@ function Grip({ band, index, live, onCuts }: { band: BackdropBand; index: number
   );
 }
 
-function Selection({ band, index }: { band: BackdropBand; index: number }) {
-  const accent = useColor('accent');
-  const points = backdropPanelOutline(band, index)
-    .map((point) => `${point.x},${point.y}`)
-    .join(' ');
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
-      <Svg width={band.width} height={band.height}>
-        <Defs>
-          <ClipPath id="cover-selection">
-            <Polygon points={points} />
-          </ClipPath>
-        </Defs>
-        <Polygon points={points} fill="none" stroke="#000" strokeOpacity={0.5} strokeWidth={8} clipPath="url(#cover-selection)" />
-        <Polygon points={points} fill="none" stroke={accent} strokeWidth={5} clipPath="url(#cover-selection)" />
-      </Svg>
-    </View>
-  );
-}
-
-function Stage({
+const Stage = memo(function Stage({
   width,
   panels,
   seed,
   cuts,
-  tone,
-  intensity,
+  whole,
+  palette,
   selected,
   identity,
   onSelect,
   onFraming,
   onCuts,
-  onRemove,
 }: {
   width: number;
-  panels: readonly StagePanel[];
+  panels: readonly CoverPanel[];
   seed: string;
   cuts: number[] | null;
-  tone: BackdropTone;
-  intensity: number;
+  whole: CoverLook;
+  palette: CoverPalette;
   selected: string | null;
   identity?: ReactNode;
   onSelect: (id: string | null) => void;
   onFraming: (id: string, framing: BackdropFraming) => void;
   onCuts: (cuts: number[] | null) => void;
-  onRemove: (id: string) => void;
 }) {
   const { height } = useBackdropBand();
-  const [identityHeight, setIdentityHeight] = useState(0);
-  const band: BackdropBand = { width, height, cut: CUT, leans: backdropLeans(panels.length, seed, cuts) };
-  const found = useCoverSamples(panels.map((panel) => imageUrl(panel.url) ?? panel.url));
-  const images = found.map((sample) => (sample ? { width: sample.width, height: sample.height } : null));
+  const leans = useMemo(() => backdropLeans(panels.length, seed, cuts), [panels.length, seed, cuts]);
+  const band = useMemo<BackdropBand>(() => ({ width, height, cut: CUT, leans }), [width, height, leans]);
+  const arts = useCoverArt(panels.map((panel) => imageUrl(panel.url) ?? panel.url));
+  const sizesKey = arts.map((art) => (art ? `${art.width}x${art.height}` : '-')).join(',');
+  const images = useMemo(() => arts.map((art) => (art ? { width: art.width, height: art.height } : null)), [sizesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const liveFraming = useSharedValue<{ id: string; framing: BackdropFraming } | null>(null);
   const liveLeans = useSharedValue<number[] | null>(null);
-  const live: BackdropLive = { framing: liveFraming, leans: liveLeans };
+  const liveSelected = useSharedValue(-1);
+  const live = useMemo<BackdropLive>(() => ({ framing: liveFraming, leans: liveLeans, selected: liveSelected }), [liveFraming, liveLeans, liveSelected]);
   const model = useSharedValue<StageModel>({ band, ids: [], framings: [], images: [] });
+  const selectedId = useSharedValue<string | null>(selected);
   const drag = useSharedValue<Drag | null>(null);
+  const idsKey = panels.map((panel) => panel.id).join('\n');
   const framingKey = JSON.stringify(panels.map((panel) => panel.framing));
   const cutsKey = JSON.stringify(cuts);
+  const selectedIndex = panels.findIndex((panel) => panel.id === selected);
 
   useEffect(() => {
-    model.set({ band, ids: panels.map((panel) => panel.id), framings: panels.map((panel) => panel.framing), images });
-  });
-  const panelsKey = panels.map((panel) => panel.id).join('\n');
+    model.set({ band, ids: idsKey ? idsKey.split('\n') : [], framings: JSON.parse(framingKey) as BackdropFraming[], images });
+  }, [model, band, idsKey, framingKey, images]);
+  useEffect(() => {
+    selectedId.set(selected);
+    liveSelected.set(selectedIndex);
+  }, [selectedId, liveSelected, selected, selectedIndex]);
   useEffect(() => {
     if (!drag.get()) liveFraming.set(null);
-  }, [framingKey, panelsKey, drag, liveFraming]);
+  }, [framingKey, idsKey, drag, liveFraming]);
   useEffect(() => {
     if (!drag.get()) liveLeans.set(null);
-  }, [cutsKey, panelsKey, drag, liveLeans]);
+  }, [cutsKey, idsKey, drag, liveLeans]);
+
   const commitCuts = (next: number[]) => {
     if (JSON.stringify(next) === cutsKey) liveLeans.set(null);
     else onCuts(next);
@@ -209,14 +205,17 @@ function Stage({
     const grip = cutGripAt(geometry, { x, y }, GRIP_REACH);
     if (grip !== null) {
       drag.set({ turn: true, index: grip, lean: geometry.leans[grip] });
-      scheduleOnRN(onSelect, null);
       return;
     }
     const index = backdropPanelAt(geometry, { x, y });
     const id = ids[index];
     if (id === undefined) return;
     drag.set({ turn: false, index, id, moved: false });
-    scheduleOnRN(onSelect, id);
+    if (selectedId.get() !== id) {
+      selectedId.set(id);
+      liveSelected.set(index);
+      scheduleOnRN(onSelect, id);
+    }
   };
   const move = (dx: number, dy: number) => {
     'worklet';
@@ -227,9 +226,9 @@ function Stage({
       const lean = leanAfterDrag(geometry, current.lean, dx);
       drag.set({ ...current, lean });
       const cut = leanCut(geometry.leans, current.index, lean);
-      const leans: number[] = [];
-      for (let index = 0; index < cut.length; index++) leans.push(cut[index] / 100);
-      liveLeans.set(leans);
+      const next: number[] = [];
+      for (let index = 0; index < cut.length; index++) next.push(cut[index] / 100);
+      liveLeans.set(next);
       return;
     }
     const frame = backdropPanelFrame(geometry, current.index);
@@ -252,10 +251,10 @@ function Stage({
     drag.set(null);
     if (!current) return;
     if (current.turn) {
-      const leans = liveLeans.get();
-      if (!leans) return;
+      const moving = liveLeans.get();
+      if (!moving) return;
       const next: number[] = [];
-      for (let index = 0; index < leans.length; index++) next.push(Math.round(leans[index] * 100));
+      for (let index = 0; index < moving.length; index++) next.push(Math.round(moving[index] * 100));
       scheduleOnRN(commitCuts, next);
       return;
     }
@@ -298,130 +297,109 @@ function Stage({
   });
   const gesture = useSimultaneousGestures(pan, pinch, reset);
 
-  const selectedIndex = panels.findIndex((panel) => panel.id === selected);
-  const current = selectedIndex >= 0 ? panels[selectedIndex] : null;
   const slot = panels.length ? width / panels.length : 0;
   const identityTop = height - PORTRAIT * IDENTITY_RISE - 4;
-  const zoomBy = (panel: StagePanel, index: number, factor: number) => {
+  const zoomBy = (panel: CoverPanel, index: number, factor: number) => {
     const frame = backdropPanelFrame(band, index);
     onFraming(panel.id, framingAfterZoom(panel.framing, panel.framing.zoom * factor, { x: frame.width / 2, y: Math.min(frame.height, band.height) / 2 }, frame, images[index]));
   };
 
   return (
-    <View className="border-b-hairline border-separator bg-bg">
-      <View className="overflow-hidden" style={{ height: Math.max(height, identity ? identityTop + identityHeight : 0) }}>
-        <ProfileBackdrop panels={panels} seed={seed} cuts={cuts} tone={tone} intensity={intensity} width={width} height={height} live={enabled ? live : undefined} />
-        {current ? <Selection band={band} index={selectedIndex} /> : null}
-        {enabled ? (
-          <GestureDetector gesture={gesture}>
-            <View collapsable={false} style={{ position: 'absolute', left: 0, top: 0, width, height }}>
-              {bounded(panels, COVER_GAMES_MAX).map((panel, index) => (
-                <View
-                  key={panel.id}
-                  accessible
-                  accessibilityRole="adjustable"
-                  accessibilityLabel={coverFrameLabel(panel.title)}
-                  accessibilityState={{ selected: panel.id === selected }}
-                  accessibilityValue={{ text: coverZoomPercent(panel.framing.zoom) }}
-                  accessibilityActions={[{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }]}
-                  onAccessibilityAction={(e) => {
-                    const action = e.nativeEvent.actionName;
-                    if (action === 'activate') onSelect(panel.id);
-                    else zoomBy(panel, index, action === 'increment' ? COVER_ZOOM_STEP : 1 / COVER_ZOOM_STEP);
-                  }}
-                  style={{ position: 'absolute', top: 0, left: index * slot, width: slot, height }}
-                />
-              ))}
-              {bounded(band.leans, COVER_GAMES_MAX).map((_, index) => (
-                <Grip key={index} band={band} index={index} live={live} onCuts={onCuts} />
-              ))}
-            </View>
-          </GestureDetector>
-        ) : null}
-        {identity ? (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onLayout={(e) => setIdentityHeight(e.nativeEvent.layout.height)}
-            className="absolute inset-x-0 px-4 pb-2"
-            style={{ top: identityTop }}
-          >
-            {identity}
+    <View className="overflow-hidden border-b-hairline border-separator bg-bg" style={{ height }}>
+      <ProfileBackdrop panels={panels} seed={seed} cuts={cuts} whole={whole} palette={palette} width={width} height={height} live={enabled ? live : undefined} />
+      {enabled ? (
+        <GestureDetector gesture={gesture}>
+          <View collapsable={false} style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+            {bounded(panels, COVER_GAMES_MAX).map((panel, index) => (
+              <View
+                key={panel.id}
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel={coverFrameLabel(panel.title)}
+                accessibilityState={{ selected: panel.id === selected }}
+                accessibilityValue={{ text: coverZoomPercent(panel.framing.zoom) }}
+                accessibilityActions={[{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }]}
+                onAccessibilityAction={(e) => {
+                  const action = e.nativeEvent.actionName;
+                  if (action === 'activate') onSelect(panel.id);
+                  else zoomBy(panel, index, action === 'increment' ? COVER_ZOOM_STEP : 1 / COVER_ZOOM_STEP);
+                }}
+                style={{ position: 'absolute', top: 0, left: index * slot, width: slot, height }}
+              />
+            ))}
+            {bounded(band.leans, COVER_GAMES_MAX).map((_, index) => (
+              <Grip key={index} band={band} index={index} live={live} onCuts={onCuts} />
+            ))}
           </View>
-        ) : null}
-      </View>
-      <View className="min-h-12 flex-row items-center gap-1 pl-4 pr-2">
-        {current ? (
-          <>
-            <Text numberOfLines={1} className="min-w-0 flex-1 text-subhead font-medium text-label">
-              {current.title}
-            </Text>
-            <IconButton
-              icon="minus"
-              variant="plain"
-              label={coverEditorLabels.zoomOut}
-              disabled={current.framing.zoom <= framingZoomMin(backdropPanelFrame(band, selectedIndex), images[selectedIndex])}
-              onPress={() => zoomBy(current, selectedIndex, 1 / COVER_ZOOM_STEP)}
-            />
-            <Text className="tabular text-center text-footnote text-label-2" style={{ width: 2.75 * REM }}>
-              {coverZoomPercent(current.framing.zoom)}
-            </Text>
-            <IconButton icon="plus" variant="plain" label={coverEditorLabels.zoomIn} disabled={current.framing.zoom >= FRAMING_ZOOM_MAX} onPress={() => zoomBy(current, selectedIndex, COVER_ZOOM_STEP)} />
-            <IconButton icon="rotate-ccw" variant="plain" label={coverResetFramingLabel(current.title)} disabled={sameFraming(current.framing, DEFAULT_FRAMING)} onPress={() => onFraming(current.id, DEFAULT_FRAMING)} />
-            <IconButton icon="x" variant="plain" label={coverRemoveLabel(current.title)} onPress={() => onRemove(current.id)} />
-          </>
-        ) : (
-          <>
-            <Text className="flex-1 text-footnote text-label-2">{coverStageHint(panels.length)}</Text>
-            {cuts && panels.length > 1 ? <IconButton icon="rotate-ccw" variant="plain" label={coverEditorLabels.autoCuts} onPress={() => onCuts(null)} /> : null}
-          </>
-        )}
-      </View>
+        </GestureDetector>
+      ) : null}
+      {identity ? (
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="absolute inset-x-0 px-4" style={{ top: identityTop }}>
+          {identity}
+        </View>
+      ) : null}
     </View>
   );
-}
+});
 
-function ToneSwatches({ value, onChange }: { value: string; onChange: (key: string) => void }) {
-  const accent = useColor('accent');
+function ColorSwatch({ color, selected, accent, onPress }: { color: string; selected: boolean; accent: string; onPress: () => void }) {
   const bg = useColor('bg');
+  const original = color === ORIGINAL_COLORS;
+  const fill = original ? null : backdropSwatchColor(backdropTone(color), accent);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={coverEditorLabels.colorGroup} className="-mx-4" contentContainerStyle={{ paddingHorizontal: 0.625 * REM }}>
-      {BACKDROP_TONES.map((option) => {
-        const selected = option.key === value;
-        const color = backdropSwatchColor(option, accent);
-        return (
-          <Press
-            key={option.key}
-            label={option.label}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            onPress={() => onChange(option.key)}
-            className="size-11 items-center justify-center rounded-full"
-          >
-            <View className="size-8 items-center justify-center rounded-full" style={{ backgroundColor: color, borderWidth: selected ? 0 : 1, borderColor: 'rgba(0,0,0,0.18)' }}>
-              {selected ? <View className="absolute rounded-full" style={{ left: 2, top: 2, right: 2, bottom: 2, borderWidth: 2, borderColor: bg }} /> : null}
-              {selected ? <Icon name="check" size={REM} strokeWidth={3} color="#ffffff" /> : null}
-            </View>
-          </Press>
-        );
-      })}
-    </ScrollView>
+    <Press label={coverColorLabel(color)} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress} className="size-11 items-center justify-center rounded-full">
+      <View className="size-8 items-center justify-center overflow-hidden rounded-full" style={{ backgroundColor: fill ?? undefined, borderWidth: selected ? 0 : 1, borderColor: 'rgba(0,0,0,0.18)' }}>
+        {original ? (
+          <View className="absolute inset-0 flex-row flex-wrap">
+            {bounded(ORIGINAL_SWATCH_COLORS, ORIGINAL_SWATCH_COLORS.length).map((swatch) => (
+              <View key={swatch} style={{ width: '50%', height: '50%', backgroundColor: swatch }} />
+            ))}
+          </View>
+        ) : null}
+        {selected ? <View className="absolute rounded-full" style={{ left: 2, top: 2, right: 2, bottom: 2, borderWidth: 2, borderColor: bg }} /> : null}
+        {selected ? <Icon name="check" size={REM} strokeWidth={3} color="#ffffff" /> : null}
+      </View>
+    </Press>
   );
 }
 
-function IntensitySlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const percent = (level: number) => `${level}%`;
+function ScopePicker({ scope, title, onChange }: { scope: CoverScope; title: string | null; onChange: (scope: CoverScope) => void }) {
+  if (!title) return <Text className="mb-2 text-footnote text-label-2">{coverEditorLabels.scopeHint}</Text>;
   return (
-    <View className="mt-1 min-h-11 flex-row items-center gap-3 px-1">
-      <Text className="shrink-0 text-footnote text-label-2">{coverEditorLabels.intensity}</Text>
-      <Slider min={0} max={100} step={COVER_INTENSITY_STEP} value={value} onChange={onChange} label={coverEditorLabels.intensity} format={percent} ticks className="min-w-0 flex-1" />
+    <Segmented
+      label={coverEditorLabels.scope}
+      block
+      size="sm"
+      value={scope}
+      onChange={onChange}
+      options={[
+        { value: 'whole', label: coverEditorLabels.scopeWhole },
+        { value: 'item', label: coverItemScopeLabel(title) },
+      ]}
+      className="mb-3"
+    />
+  );
+}
+
+function FollowWhole({ visible, onPress }: { visible: boolean; onPress: () => void }) {
+  return visible ? <Button variant="plain" size="sm" icon="rotate-ccw" title={coverEditorLabels.followWhole} onPress={onPress} className="mt-1 self-start" /> : null;
+}
+
+function LookSlider({ label, value, step, onChange, format }: { label: string; value: number; step: number; onChange: (value: number) => void; format: (value: number) => string }) {
+  return (
+    <View className="min-h-11 flex-row items-center gap-3">
+      <Text className="shrink-0 text-footnote text-label-2" style={{ width: 5.5 * REM }}>
+        {label}
+      </Text>
+      <Slider min={0} max={100} step={step} value={value} onChange={onChange} label={label} format={format} className="min-w-0 flex-1" />
       <Text className="tabular shrink-0 text-right text-footnote text-label-2" style={{ width: 2.5 * REM }}>
-        {percent(value)}
+        {format(value)}
       </Text>
     </View>
   );
 }
+
+const percent = (value: number) => `${value}%`;
 
 function Editor({
   seed,
@@ -443,35 +421,47 @@ function Editor({
   const { saveCover, restoreCover } = useOwnShowcaseActions();
   const scroll = useAnimatedRef<Animated.ScrollView>();
   const [width, setWidth] = useState(0);
+  const [tool, setTool] = useState<CoverTool>('games');
   const [games, setGames] = useState<readonly ShowcaseGame[]>(startingGames);
-  const [tone, setTone] = useState(profileCoverTone(initial).key);
-  const [intensity, setIntensity] = useState(backdropIntensity(initial.intensity));
+  const [style, setStyle] = useState<CoverStyle>(() => coverStyle(initial));
   const [framing, setFraming] = useState<Record<string, BackdropFraming>>(() => Object.fromEntries(startingGames.map((game) => [game.id, backdropFraming(initial.framing, game.id)])));
   const [cuts, setCuts] = useState(initial.cuts);
   const [selected, setSelected] = useState<string | null>(null);
+  const [scope, setScope] = useState<CoverScope>('item');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const next = coverToSave({ games, tone, intensity, framing, cuts });
-  const dirty = useDiscardGuard(next);
+  const { height: stageHeight } = useBackdropBand();
+  const palette = useMemo(() => coverPalette(initial.theme), [initial.theme]);
+  const stored = useMemo(() => coverLights(initial.framing), [initial.framing]);
+  const dirty = useDiscardGuard(coverToSave({ games, style, framing, cuts }));
 
   const byId = new Map([...startingGames, ...options].map((game) => [game.id, game]));
   const chosen = new Set(games.map((game) => game.id));
   const rest = [...byId.values()].filter((game) => !chosen.has(game.id));
   const full = games.length >= COVER_GAMES_MAX;
-  const currentTone = backdropTone(tone);
-  const panels: StagePanel[] = games.flatMap((game) => {
-    const url = game.image_url?.trim();
-    return url ? [{ id: game.id, title: game.title, url, framing: framing[game.id] ?? DEFAULT_FRAMING }] : [];
-  });
+  const panels = useMemo(() => coverPanels(games, style, framing, stored), [games, style, framing, stored]);
+  const arts = useCoverArt(panels.map((panel) => imageUrl(panel.url) ?? panel.url));
+  const current = panels.find((panel) => panel.id === selected) ?? null;
+  const currentIndex = current ? panels.indexOf(current) : -1;
+  const active: CoverScope = current ? scope : 'whole';
+  const look = coverItemLook(style, active === 'item' ? selected : null);
+  const owns = current ? coverItemOwnsLook(style, current.id) : false;
+  const itemLook = current ? style.items[current.id] : undefined;
 
+  const select = useCallback((id: string | null) => {
+    setSelected(id);
+    if (id) setScope('item');
+  }, []);
+  const reframe = useCallback((id: string, value: BackdropFraming) => setFraming((map) => ({ ...map, [id]: value })), []);
+  const restyle = (change: CoverLookPatch) => setStyle((now) => coverRestyle(now, active, selected, change));
   const remove = (id: string) => {
     setGames((list) => list.filter((game) => game.id !== id));
-    setSelected((current) => (current === id ? null : current));
+    setSelected((now) => (now === id ? null : now));
   };
   const add = (game: ShowcaseGame) => {
     if (full) return;
     setGames((list) => coverAdd(list, game));
-    if (game.image_url?.trim()) setSelected(game.id);
+    if (game.image_url?.trim()) select(game.id);
   };
   const submit = async (action: () => Promise<void>) => {
     if (saving) return;
@@ -485,105 +475,171 @@ function Editor({
       setSaving(false);
     }
   };
+  const save = () => {
+    const lights = { ...stored };
+    panels.forEach((panel, index) => {
+      const luminance = arts[index]?.luminance;
+      if (typeof luminance === 'number') lights[panel.id] = luminance;
+    });
+    return saveCover(coverToSave({ games, style, framing, cuts, lights }));
+  };
+
+  const accent = palette.accent;
+  const tints = look.color !== ORIGINAL_COLORS && backdropToneTints(backdropTone(look.color));
+  const zoomFrame = current ? backdropPanelFrame({ width, height: stageHeight, cut: CUT, leans: backdropLeans(panels.length, seed, cuts) }, currentIndex) : null;
+
+  const tools = (
+    <View className="flex-1">
+      <View className="px-4 pb-2 pt-3">
+        <Segmented label={coverEditorLabels.tools} block value={tool} onChange={setTool} options={COVER_TOOLS} />
+      </View>
+      {tool === 'games' ? (
+        <Animated.ScrollView ref={scroll} nestedScrollEnabled showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 0.5 * REM, paddingBottom: 1.5 * REM }}>
+          <View className="mb-2 flex-row items-center justify-between px-4">
+            <Text className="text-footnote font-semibold uppercase text-label-2">{`${coverEditorLabels.games} ${coverGamesCount(games.length)}`}</Text>
+          </View>
+          {profileCoverFollowsFavorites(initial) ? <Text className="mb-2 px-4 text-footnote text-label-2">{coverEditorLabels.followsFavorites}</Text> : null}
+          {(!games.length && suggested.length > 0) || hasProfileCover(initial) ? (
+            <View className="mb-3 flex-row flex-wrap gap-2">
+              {!games.length && suggested.length > 0 ? <Button variant="tinted" size="sm" icon="heart" title={coverEditorLabels.useFavorites} disabled={saving} onPress={() => setGames(suggested)} /> : null}
+              {hasProfileCover(initial) ? <Button variant="tinted" size="sm" icon="rotate-ccw" title={coverEditorLabels.restore} disabled={saving} onPress={() => void submit(restoreCover)} /> : null}
+            </View>
+          ) : null}
+          {games.length ? (
+            <Card>
+              <Sortable
+                items={games.map((game) => game.id)}
+                scrollRef={scroll}
+                onOrderChange={(order) => setGames(order.flatMap((id) => byId.get(id) ?? []))}
+                renderItem={(id) => {
+                  const game = byId.get(id);
+                  if (!game) return <View />;
+                  const on = selected === id;
+                  const framed = Boolean(game.image_url?.trim());
+                  return (
+                    <View className={`min-h-[3.75rem] flex-row items-center pr-1 ${on ? 'bg-fill-4' : 'bg-surface-card'}`}>
+                      <Press
+                        feedback="row"
+                        label={game.title}
+                        disabled={!framed}
+                        accessibilityState={{ selected: on, disabled: !framed }}
+                        onPress={() => select(on ? null : id)}
+                        className="min-h-[3.75rem] min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4"
+                      >
+                        <Poster src={game.image_url} title={game.title} thumb width={2.25 * REM} />
+                        <Text numberOfLines={1} className={`min-w-0 flex-1 text-body ${on ? 'font-medium text-accent-text' : 'text-label'}`}>
+                          {game.title}
+                        </Text>
+                      </Press>
+                      <IconButton icon="x" variant="plain" label={coverRemoveLabel(game.title)} onPress={() => remove(id)} />
+                      <SortableGrip label={moveLabel(game.title)} />
+                    </View>
+                  );
+                }}
+              />
+            </Card>
+          ) : null}
+          {rest.length ? (
+            <>
+              <Text className="mb-1.5 mt-4 px-4 text-footnote text-label-2">{full ? coverEditorLabels.full : coverEditorLabels.pick}</Text>
+              <Card>
+                {rest.map((game, index) => (
+                  <Press
+                    key={game.id}
+                    feedback="row"
+                    label={`${game.title}, ${coverEditorLabels.addToCover}`}
+                    disabled={full}
+                    onPress={() => add(game)}
+                    className={`min-h-[3.5rem] flex-row items-center gap-3 px-4 py-1.5 ${full ? 'opacity-70' : ''} ${index ? 'border-t-hairline border-separator' : ''}`}
+                  >
+                    <Poster src={game.image_url} title={game.title} thumb width={2 * REM} />
+                    <Text numberOfLines={1} className="min-w-0 flex-1 text-body text-label-2">
+                      {game.title}
+                    </Text>
+                    <Icon name="plus" size={1.25 * REM} color="accent-text" />
+                  </Press>
+                ))}
+              </Card>
+            </>
+          ) : null}
+          {!byId.size ? <Text className="px-4 text-subhead text-label-2">{coverEditorLabels.noGames}</Text> : null}
+        </Animated.ScrollView>
+      ) : (
+        <View className="flex-1 px-4 pt-1">
+          {tool === 'color' ? (
+            <>
+              <ScopePicker scope={active} title={current?.title ?? null} onChange={setScope} />
+              <View accessibilityRole="radiogroup" accessibilityLabel={coverEditorLabels.colorGroup} className="-mx-1.5 flex-row flex-wrap">
+                {COVER_COLOR_OPTIONS.map((color) => (
+                  <ColorSwatch key={color} color={color} accent={accent} selected={look.color === color} onPress={() => restyle({ color })} />
+                ))}
+              </View>
+              {tints ? <LookSlider label={coverEditorLabels.intensity} value={look.intensity} step={COVER_INTENSITY_STEP} onChange={(intensity) => restyle({ intensity })} format={percent} /> : null}
+              <FollowWhole visible={active === 'item' && owns && (itemLook?.color !== undefined || itemLook?.intensity !== undefined)} onPress={() => current && setStyle((now) => coverFollowWhole(now, current.id, ['color', 'intensity']))} />
+            </>
+          ) : null}
+          {tool === 'contrast' ? (
+            <>
+              <ScopePicker scope={active} title={current?.title ?? null} onChange={setScope} />
+              <LookSlider label={coverEditorLabels.contrast} value={look.contrast} step={COVER_CONTRAST_STEP} onChange={(contrast) => restyle({ contrast })} format={percent} />
+              <View className="flex-row justify-between pl-[6.25rem] pr-12">
+                <Text className="text-caption text-label-2">{coverEditorLabels.contrastSoft}</Text>
+                <Text className="text-caption text-label-2">{coverEditorLabels.contrastStrong}</Text>
+              </View>
+              <FollowWhole visible={active === 'item' && itemLook?.contrast !== undefined} onPress={() => current && setStyle((now) => coverFollowWhole(now, current.id, ['contrast']))} />
+            </>
+          ) : null}
+          {tool === 'frame' ? (
+            current && zoomFrame ? (
+              <>
+                <Text numberOfLines={1} className="mb-1 text-subhead font-medium text-label">
+                  {current.title}
+                </Text>
+                <View className="min-h-12 flex-row items-center gap-1">
+                  <IconButton
+                    icon="minus"
+                    variant="gray"
+                    label={coverEditorLabels.zoomOut}
+                    disabled={current.framing.zoom <= framingZoomMin(zoomFrame, arts[currentIndex])}
+                    onPress={() => reframe(current.id, framingAfterZoom(current.framing, current.framing.zoom / COVER_ZOOM_STEP, { x: zoomFrame.width / 2, y: zoomFrame.height / 2 }, zoomFrame, arts[currentIndex]))}
+                  />
+                  <Text className="tabular text-center text-subhead text-label" style={{ width: 3.25 * REM }}>
+                    {coverZoomPercent(current.framing.zoom)}
+                  </Text>
+                  <IconButton
+                    icon="plus"
+                    variant="gray"
+                    label={coverEditorLabels.zoomIn}
+                    disabled={current.framing.zoom >= FRAMING_ZOOM_MAX}
+                    onPress={() => reframe(current.id, framingAfterZoom(current.framing, current.framing.zoom * COVER_ZOOM_STEP, { x: zoomFrame.width / 2, y: zoomFrame.height / 2 }, zoomFrame, arts[currentIndex]))}
+                  />
+                  <View className="flex-1" />
+                  <IconButton icon="rotate-ccw" variant="plain" label={coverResetFramingLabel(current.title)} disabled={sameFraming(current.framing, DEFAULT_FRAMING)} onPress={() => reframe(current.id, DEFAULT_FRAMING)} />
+                  <IconButton icon="trash-2" variant="plain" label={coverRemoveLabel(current.title)} onPress={() => remove(current.id)} />
+                </View>
+                <Text className="mt-2 text-footnote text-label-2">{coverStageHint(panels.length)}</Text>
+              </>
+            ) : (
+              <Text className="text-footnote text-label-2">{panels.length ? coverEditorLabels.frameHint : coverStageHint(0)}</Text>
+            )
+          ) : null}
+          {tool === 'frame' && cuts && panels.length > 1 ? <Button variant="plain" size="sm" icon="rotate-ccw" title={coverEditorLabels.autoCuts} onPress={() => setCuts(null)} className="mt-2 self-start" /> : null}
+        </View>
+      )}
+    </View>
+  );
 
   return (
     <View className="flex-1" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {width > 0 ? (
-        <Stage
-          width={width}
-          panels={panels}
-          seed={seed}
-          cuts={cuts}
-          tone={currentTone}
-          intensity={intensity}
-          selected={selected}
-          identity={identity}
-          onSelect={setSelected}
-          onFraming={(id, value) => setFraming((map) => ({ ...map, [id]: value }))}
-          onCuts={setCuts}
-          onRemove={remove}
-        />
-      ) : null}
-      <Animated.ScrollView ref={scroll} nestedScrollEnabled showsVerticalScrollIndicator={false} className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 1.25 * REM, paddingBottom: 1.5 * REM }}>
-        <ListTitle>{`${coverEditorLabels.games} ${coverGamesCount(games.length)}`}</ListTitle>
-        {profileCoverFollowsFavorites(initial) ? <Text className="mb-2 px-4 text-footnote text-label-2">{coverEditorLabels.followsFavorites}</Text> : null}
-        {(!games.length && suggested.length > 0) || hasProfileCover(initial) ? (
-          <View className="mb-3 flex-row flex-wrap gap-2">
-            {!games.length && suggested.length > 0 ? <Button variant="tinted" size="sm" icon="heart" title={coverEditorLabels.useFavorites} disabled={saving} onPress={() => setGames(suggested)} /> : null}
-            {hasProfileCover(initial) ? <Button variant="tinted" size="sm" icon="rotate-ccw" title={coverEditorLabels.restore} disabled={saving} onPress={() => void submit(restoreCover)} /> : null}
-          </View>
-        ) : null}
-        {games.length ? (
-          <Card>
-            <Sortable
-              items={games.map((game) => game.id)}
-              scrollRef={scroll}
-              onOrderChange={(order) => setGames(order.flatMap((id) => byId.get(id) ?? []))}
-              renderItem={(id) => {
-                const game = byId.get(id);
-                if (!game) return <View />;
-                const active = selected === id;
-                const framed = Boolean(game.image_url?.trim());
-                return (
-                  <View className={`min-h-[3.75rem] flex-row items-center pr-1 ${active ? 'bg-fill-4' : 'bg-surface-card'}`}>
-                    <Press
-                      feedback="row"
-                      label={game.title}
-                      disabled={!framed}
-                      accessibilityState={{ selected: active, disabled: !framed }}
-                      onPress={() => setSelected(active ? null : id)}
-                      className="min-h-[3.75rem] min-w-0 flex-1 flex-row items-center gap-3 py-2 pl-4"
-                    >
-                      <Poster src={game.image_url} title={game.title} thumb width={2.25 * REM} />
-                      <Text numberOfLines={1} className={`min-w-0 flex-1 text-body ${active ? 'font-medium text-accent-text' : 'text-label'}`}>
-                        {game.title}
-                      </Text>
-                    </Press>
-                    <IconButton icon="x" variant="plain" label={coverRemoveLabel(game.title)} onPress={() => remove(id)} />
-                    <SortableGrip label={moveLabel(game.title)} />
-                  </View>
-                );
-              }}
-            />
-          </Card>
-        ) : null}
-        {rest.length ? (
-          <>
-            <Text className="mb-1.5 mt-4 px-4 text-footnote text-label-2">{full ? coverEditorLabels.full : coverEditorLabels.pick}</Text>
-            <Card>
-              {rest.map((game, index) => (
-                <Press
-                  key={game.id}
-                  feedback="row"
-                  label={`${game.title}, ${coverEditorLabels.addToCover}`}
-                  disabled={full}
-                  onPress={() => add(game)}
-                  className={`min-h-[3.5rem] flex-row items-center gap-3 px-4 py-1.5 ${full ? 'opacity-70' : ''} ${index ? 'border-t-hairline border-separator' : ''}`}
-                >
-                  <Poster src={game.image_url} title={game.title} thumb width={2 * REM} />
-                  <Text numberOfLines={1} className="min-w-0 flex-1 text-body text-label-2">
-                    {game.title}
-                  </Text>
-                  <Icon name="plus" size={1.25 * REM} color="accent-text" />
-                </Press>
-              ))}
-            </Card>
-          </>
-        ) : null}
-        {!byId.size ? <Text className="px-4 text-subhead text-label-2">{coverEditorLabels.noGames}</Text> : null}
-        <View className="mt-6">
-          <ListTitle>{coverColorTitle(currentTone)}</ListTitle>
-          <ToneSwatches value={tone} onChange={setTone} />
-          {backdropToneTints(currentTone) ? <IntensitySlider value={intensity} onChange={setIntensity} /> : null}
-        </View>
-      </Animated.ScrollView>
+      {width > 0 ? <Stage width={width} panels={panels} seed={seed} cuts={cuts} whole={style.whole} palette={palette} selected={selected} identity={identity} onSelect={select} onFraming={reframe} onCuts={setCuts} /> : null}
+      {tools}
       <View className="border-t-hairline border-separator bg-sheet px-4 pb-4 pt-3">
         {error ? (
           <Notice tone="error" className="mb-3">
             {error}
           </Notice>
         ) : null}
-        <Button block title={coverEditorLabels.save} loading={saving} disabled={!dirty} onPress={() => void submit(() => saveCover(next))} />
+        <Button block title={coverEditorLabels.save} loading={saving} disabled={!dirty} onPress={() => void submit(save)} />
       </View>
     </View>
   );
