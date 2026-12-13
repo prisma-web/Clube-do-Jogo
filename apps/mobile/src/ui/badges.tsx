@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import { useRadius } from '@/theme';
 import { easeOutExpo } from '@/theme/motion';
 import { Text } from './base';
+import { RollingNumber } from './rolling-number';
 
 const badgeTones = {
   alert: { box: 'bg-sys-red-solid', ink: 'text-white' },
@@ -39,7 +40,7 @@ export function Counts({ items, align = 'start', className = '' }: { items: read
     <View className={`flex-row flex-wrap gap-x-5 gap-y-1 ${className}`}>
       {shown.map((item) => (
         <View key={item.label} className={align === 'center' ? 'items-center' : ''}>
-          <Text className="tabular text-headline text-label">{item.value}</Text>
+          {typeof item.value === 'number' ? <RollingNumber value={item.value} className="text-headline text-label" /> : <Text className="tabular text-headline text-label">{item.value}</Text>}
           <Text numberOfLines={1} className={`text-caption text-label-2 ${align === 'center' ? 'text-center' : ''}`}>
             {item.label}
           </Text>
