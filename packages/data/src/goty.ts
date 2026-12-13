@@ -1,6 +1,7 @@
 import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, type GotyResolveCoversResponse, type GotySearchGamesResponse } from './api-contracts';
-import { rpcArgsAcceptingNull, uniqueTopic, type DataSupabaseClient } from './supabase';
+import { watchChanges } from './realtime';
+import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
 import {
   gotyCopy,
   UserFacingError,
@@ -367,13 +368,11 @@ export class GotyDataClient {
   watchEdition(editionYear: number, onChange: () => void): () => void {
     const client = this.supabase;
     if (!client) return () => undefined;
-    const change = { event: 'UPDATE', schema: 'public', filter: `edition_year=eq.${editionYear}` } as const;
-    const channel = client
-      .channel(uniqueTopic(`goty:${editionYear}`))
-      .on('postgres_changes', { ...change, table: 'goty_events' }, onChange)
-      .on('postgres_changes', { ...change, table: 'goty_categories' }, onChange)
-      .subscribe();
-    return () => void client.removeChannel(channel);
+    const filter = `edition_year=eq.${editionYear}`;
+    return watchChanges(client, [
+      { event: 'UPDATE', table: 'goty_events', filter },
+      { event: 'UPDATE', table: 'goty_categories', filter },
+    ], { onChange });
   }
 
   async saveBolaoVote(input: SaveBolaoVoteInput): Promise<GotyBolaoVote> {

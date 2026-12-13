@@ -77,6 +77,17 @@ test('club-scoped client shares the account session and pins every club request'
   assert.equal(new Headers(request.init?.headers).get('Authorization'), 'Bearer account-token');
 });
 
+test('every club-scoped client rides the account realtime socket', async () => {
+  const account = createClient(API, 'anon-key', { auth: { persistSession: false } });
+  const first = createClubScopedClient(account, { url: API, key: 'anon-key', clubId: CLUB });
+  const second = createClubScopedClient(account, { url: API, key: 'anon-key', clubId: 'club-2' });
+  assert.equal(first.realtime, account.realtime);
+  assert.equal(second.realtime, account.realtime);
+  const channel = first.channel('club-topic');
+  assert.deepEqual(account.getChannels(), [channel]);
+  assert.deepEqual(second.getChannels(), [channel]);
+});
+
 function club(id: string, joinedAt: string, overrides: Partial<ClubMembership> = {}): ClubMembership {
   return { id, name: id, slug: `${id}-slug`, role: 'member', joinedAt, ...overrides };
 }

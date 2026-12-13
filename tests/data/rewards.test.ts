@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { acknowledgeRewardGrant, createRewardsClient, fetchRewardGrants, type RewardRealtimeEvent } from '@clube-do-jogo/data';
+import { acknowledgeRewardGrant, CHANNEL_RELEASE_MS, createRewardsClient, fetchRewardGrants, type RewardRealtimeEvent } from '@clube-do-jogo/data';
 
 type Row = Record<string, unknown>;
 
@@ -94,14 +94,16 @@ function fakeSupabase(userId: string, rows: Row[], failure: ServerError | null =
       rpcCalls.push({ name, args });
       return { data: null, error: failure };
     },
-    channel: () => {
-      const channel = new FakeChannel();
-      channels.push(channel);
-      return channel;
-    },
-    removeChannel: async () => {
-      removedChannels += 1;
-      return 'ok';
+    realtime: {
+      channel: () => {
+        const channel = new FakeChannel();
+        channels.push(channel);
+        return channel;
+      },
+      removeChannel: async () => {
+        removedChannels += 1;
+        return 'ok';
+      },
     },
   } as unknown as SupabaseClient;
   return {
@@ -173,7 +175,8 @@ test('acknowledge sends only the idempotent server RPC on every repeat', async (
   await assert.rejects(client.acknowledge({ userId: 'member', isDemo: false, grantId: 'grant-ori' }), /autorizada/i);
 });
 
-test('realtime is scoped, deduplicated and cleaned up', () => {
+test('realtime is scoped, deduplicated and cleaned up', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const fake = fakeSupabase('member', [rawGrant()]);
   const client = createRewardsClient({ supabase: fake.supabase });
   const events: RewardRealtimeEvent[] = [];
@@ -193,6 +196,7 @@ test('realtime is scoped, deduplicated and cleaned up', () => {
   unsubscribe();
   fake.channels[0]?.emit(payload);
   assert.equal(events.length, 1);
+  t.mock.timers.tick(CHANNEL_RELEASE_MS);
   assert.equal(fake.removedChannels, 1);
 });
 
@@ -207,7 +211,8 @@ test('demo grants derive from the demo cycle and seen state remains account scop
 });
 
 
-test('reward consumers share a channel and release it only after the last unsubscribe', () => {
+test('reward consumers share a channel and release it only after the last unsubscribe', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const backend = fakeSupabase('member', []);
   const firstEvents: RewardRealtimeEvent[] = [];
   const secondEvents: RewardRealtimeEvent[] = [];
@@ -220,16 +225,19 @@ test('reward consumers share a channel and release it only after the last unsubs
   assert.equal(firstEvents.length, 1);
   assert.equal(secondEvents.length, 1);
   stopFirst();
+  t.mock.timers.tick(CHANNEL_RELEASE_MS);
   assert.equal(backend.removedChannels, 0);
   backend.channels[0].emit({ eventType: 'INSERT', new: { id: 'grant-2', user_id: 'member' }, old: {} });
   assert.equal(firstEvents.length, 1);
   assert.equal(secondEvents.length, 2);
   stopSecond();
   stopSecond();
+  t.mock.timers.tick(CHANNEL_RELEASE_MS);
   assert.equal(backend.removedChannels, 1);
   const stopThird = first.subscribe({ userId: 'member', isDemo: false, onEvent: event => firstEvents.push(event) });
   assert.equal(backend.channels.length, 2);
   stopThird();
+  t.mock.timers.tick(CHANNEL_RELEASE_MS);
   assert.equal(backend.removedChannels, 2);
 });
 

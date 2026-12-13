@@ -3,10 +3,11 @@
 import {
   acknowledgeRewardGrant,
   createDataClient,
+  CYCLE_SELECT,
   DEMO_VOTE_LIMIT,
   fetchRewardGrants,
   readClubVoteLimit,
-  uniqueTopic,
+  watchChanges,
   type DataClient,
   type TablesUpdate,
 } from "@clube-do-jogo/data";
@@ -30,7 +31,6 @@ import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath } from "@/lib/profile-theme";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { subscribeChannel } from "@/lib/realtime";
 import { apiFetch } from "@/lib/api-client";
 import type {
   AppRole,
@@ -475,23 +475,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isDemo || !userId) return;
     const client = createClient();
-    const unsubscribe = subscribeChannel(client, () =>
-      client.channel(uniqueTopic(`reward-grants:${userId}`)).on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "user_reward_grants",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => {
-          void fetchRewards(userId).catch(() => undefined);
-        },
-      ),
+    return watchChanges(
+      client,
+      [{ event: "INSERT", table: "user_reward_grants", filter: `user_id=eq.${userId}` }],
+      { onChange: () => void fetchRewards(userId).catch(() => undefined) },
     );
-    return () => {
-      unsubscribe();
-    };
   }, [fetchRewards, isDemo, userId]);
 
   useEffect(() => {
@@ -803,9 +791,7 @@ function ClubStateProvider({
     const [cyclesResponse, nextLimit] = await Promise.all([
       supabase
         .from("club_cycles")
-        .select(
-          "id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (*)",
-        )
+        .select(CYCLE_SELECT)
         .order("month", { ascending: false }),
       readClubVoteLimit(supabase, clubId).catch(() => null),
     ]);
@@ -834,21 +820,11 @@ function ClubStateProvider({
 
   useEffect(() => {
     if (isDemo || !clubId || !userId) return;
-    const unsubscribe = subscribeChannel(supabase, () =>
-      supabase.channel(uniqueTopic(`cycles:${clubId}`)).on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "club_cycles",
-          filter: `club_id=eq.${clubId}`,
-        },
-        () => void fetchClubState().catch(() => {}),
-      ),
+    return watchChanges(
+      supabase,
+      [{ event: "*", table: "club_cycles", filter: `club_id=eq.${clubId}` }],
+      { onChange: () => void fetchClubState().catch(() => {}) },
     );
-    return () => {
-      unsubscribe();
-    };
   }, [clubId, isDemo, supabase, fetchClubState, userId]);
 
   useEffect(() => {

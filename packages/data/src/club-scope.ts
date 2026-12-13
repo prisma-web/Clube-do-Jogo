@@ -72,17 +72,18 @@ export interface ClubScopedClientConfig {
   fetch?: typeof fetch;
 }
 
+const ACCOUNT_MEMBERS: ReadonlySet<PropertyKey> = new Set(['auth', 'realtime', 'channel', 'getChannels', 'removeChannel', 'removeAllChannels']);
+
 export function createClubScopedClient(account: DataSupabaseClient, config: ClubScopedClientConfig): DataSupabaseClient {
   const scoped = createClient<Database>(config.url, config.key, {
     accessToken: async () => (await account.auth.getSession()).data.session?.access_token || null,
     global: { fetch: scopedFetch(config.clubId, config.fetch) },
-    realtime: REALTIME_OPTIONS,
   });
   return new Proxy(scoped, {
     get(target, property) {
-      if (property === 'auth') return account.auth;
-      const value = Reflect.get(target, property);
-      return typeof value === 'function' ? value.bind(target) : value;
+      const owner = ACCOUNT_MEMBERS.has(property) ? account : target;
+      const value = Reflect.get(owner, property);
+      return typeof value === 'function' ? value.bind(owner) : value;
     },
   });
 }

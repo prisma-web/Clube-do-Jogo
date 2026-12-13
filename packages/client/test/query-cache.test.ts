@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { createDataClient } from '@clube-do-jogo/data';
 import { keys } from '../src/keys';
 import {
@@ -10,7 +10,7 @@ import {
   createQueryClient,
   isPlainData,
   PERSISTED_CACHE,
-  refetchOnFocus,
+  refetchWhenOld,
   shouldRetryQuery,
   persistedCacheKey,
   persistQueries,
@@ -362,6 +362,31 @@ test('queries do not retry statements the database cancelled or refused under lo
 });
 
 test('a returning focus refetches only data older than five minutes', () => {
-  assert.equal(refetchOnFocus({ state: { dataUpdatedAt: Date.now() - 60_000 } }), false);
-  assert.equal(refetchOnFocus({ state: { dataUpdatedAt: Date.now() - 6 * 60_000 } }), true);
+  assert.equal(refetchWhenOld({ state: { dataUpdatedAt: Date.now() - 60_000 } }), false);
+  assert.equal(refetchWhenOld({ state: { dataUpdatedAt: Date.now() - 6 * 60_000 } }), true);
+});
+
+test('coming back online refetches only data older than five minutes', async (t) => {
+  t.after(() => onlineManager.setOnline(true));
+  const queryClient = createQueryClient();
+  let fresh = 0;
+  let old = 0;
+  queryClient.setQueryData(['fresh'], 'cached', { updatedAt: Date.now() - 60_000 });
+  queryClient.setQueryData(['old'], 'cached', { updatedAt: Date.now() - 6 * 60_000 });
+  const observers = [
+    new QueryObserver(queryClient, { queryKey: ['fresh'], queryFn: async () => String(++fresh), staleTime: 0, refetchOnMount: false }),
+    new QueryObserver(queryClient, { queryKey: ['old'], queryFn: async () => String(++old), staleTime: 0, refetchOnMount: false }),
+  ];
+  const stops = observers.map(observer => observer.subscribe(() => undefined));
+  t.after(() => stops.forEach(stop => stop()));
+  queryClient.mount();
+  t.after(() => {
+    queryClient.unmount();
+    queryClient.clear();
+  });
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await settle();
+  assert.equal(fresh, 0);
+  assert.equal(old, 1);
 });
