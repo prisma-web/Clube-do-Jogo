@@ -2,6 +2,7 @@ import { formatLocalClock } from './dates';
 import { dayKey, formatDayHeading } from './when';
 import { notesTimeline, type NoteSeparator } from './registros';
 import type { GameLog } from './diary';
+import { noteImageSource, type NoteImageFields } from './note-image';
 
 export const NOTE_BODY_MAX_LENGTH = 10_000;
 export const NOTE_BODY_COUNTER_FROM = NOTE_BODY_MAX_LENGTH - 1000;
@@ -119,10 +120,9 @@ export function noteThumbRatio(width: number, height: number): number {
   return Math.min(NOTE_THUMB_MAX_RATIO, Math.max(NOTE_THUMB_MIN_RATIO, width / height));
 }
 
-export interface NoteWithImage {
+export interface NoteWithImage extends NoteImageFields {
   id: string;
   createdAt: string;
-  imageDataUrl?: string;
 }
 
 export interface NoteImages {
@@ -131,11 +131,14 @@ export interface NoteImages {
   indexOf: (noteId: string) => number;
 }
 
-export function noteImages(notes: readonly NoteWithImage[]): NoteImages {
+export function noteImages(notes: readonly NoteWithImage[], urls?: ReadonlyMap<string, string>): NoteImages {
   const ordered = [...notes]
-    .filter(note => note.imageDataUrl)
+    .flatMap(note => {
+      const image = noteImageSource(note, urls);
+      return image ? [{ id: note.id, createdAt: note.createdAt, image }] : [];
+    })
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const images = ordered.map(note => note.imageDataUrl!);
+  const images = ordered.map(note => note.image);
   const noteIds = ordered.map(note => note.id);
   const positions = new Map(noteIds.map((id, index) => [id, index]));
   return { images, noteIds, indexOf: noteId => positions.get(noteId) ?? -1 };

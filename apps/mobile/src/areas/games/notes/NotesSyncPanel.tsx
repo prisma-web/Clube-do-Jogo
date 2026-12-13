@@ -1,12 +1,14 @@
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import { formatLocalClock, notesSyncLabels, type LocalNote } from '@clube-do-jogo/domain';
+import { formatLocalClock, noteImageSource, notesSyncLabels, type LocalNote } from '@clube-do-jogo/domain';
 import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import type { NotesSyncSummary } from '@/state/notes-offline-cache';
 import { Icon, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { Card } from '@/ui/list';
-import type { NoteConflict, PendingLocalNote } from './notes-sync';
+import { useMobileNoteImageUrls, type NoteConflict, type PendingLocalNote } from './notes-sync';
+
+const NO_IMAGES: LocalNote[] = [];
 
 export interface NotesSyncActions {
   retry(): void;
@@ -25,12 +27,14 @@ function when(value: string) {
 }
 
 function Version({ title, note }: { title: string; note: LocalNote | null }) {
+  const imageUrls = useMobileNoteImageUrls(note ? [note] : NO_IMAGES);
+  const image = note ? noteImageSource(note, imageUrls) : undefined;
   return (
     <View className="flex-1 rounded-control bg-fill-4 p-3">
       <Text className="text-caption font-semibold text-label-2">{title}</Text>
       {note ? (
         <>
-          {note.imageDataUrl ? <Image source={{ uri: note.imageDataUrl }} contentFit="cover" style={{ height: 80, width: '100%', borderRadius: 8, marginTop: 8 }} /> : null}
+          {image ? <Image source={{ uri: image }} contentFit="cover" style={{ height: 80, width: '100%', borderRadius: 8, marginTop: 8 }} /> : null}
           <Text numberOfLines={6} className="mt-1 text-footnote text-label">
             {note.body || notesSyncLabels.noText}
           </Text>

@@ -23,10 +23,10 @@ async function storage(path, init = {}) {
   });
 }
 
-export async function ensureLocalBucket(bucket) {
+export async function ensureLocalBucket(bucket, { public: visible = true } = {}) {
   const status = await fetch(`${LOCAL_API}/storage/v1/status`).catch(() => null);
   if (!status?.ok) throw new Error("storage-api local não está rodando (veja docs/media-r2.md, \"Testar localmente\").");
-  const response = await storage("bucket", { method: "POST", body: JSON.stringify({ id: bucket, name: bucket, public: true }) });
+  const response = await storage("bucket", { method: "POST", body: JSON.stringify({ id: bucket, name: bucket, public: visible }) });
   if (!response.ok && !/already exists|Duplicate/i.test(await response.text())) throw new Error(`bucket ${bucket}: HTTP ${response.status}`);
 }
 

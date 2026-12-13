@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImagePlus, Pencil, X } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { NOTE_BODY_COUNTER_FROM, NOTE_BODY_MAX_LENGTH, noteImageLabels, noteSceneReference } from "@clube-do-jogo/domain";
+import { NOTE_BODY_COUNTER_FROM, NOTE_BODY_MAX_LENGTH, noteImageLabels, noteImageSource, noteSceneReference } from "@clube-do-jogo/domain";
+import { useWebNoteImageUrls } from "@/lib/note-images";
 import type { LocalNote } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { readDraftImage, writeDraftImage } from "./draft-image";
@@ -24,6 +25,7 @@ const FOLD_DELAY_MS = 350;
 export interface NoteDraft {
   body: string;
   imageDataUrl?: string;
+  imageKey?: string;
 }
 
 function readDraft(key: string) {
@@ -71,6 +73,7 @@ export function NoteComposer({
   const [body, setBody] = useState("");
   const [draftImage, setDraftImage] = useState<string>();
   const [editImage, setEditImage] = useState<string>();
+  const [editImageKey, setEditImageKey] = useState<string>();
   const [draftImageLoaded, setDraftImageLoaded] = useState(false);
   const [start] = useState(() => peekNoteStart(gameId));
   const [scene, setScene] = useState<NoteStart | null>(start);
@@ -81,9 +84,12 @@ export function NoteComposer({
   const imagePick = useRef(0);
   const imageDataUrl = editing ? editImage : draftImage;
   const setImageDataUrl = editing ? setEditImage : setDraftImage;
-  const current = useRef({ body, imageDataUrl });
+  const imageKey = editing ? editImageKey : undefined;
+  const keyedImage = useWebNoteImageUrls(imageKey ? [{ imageKey }] : []);
+  const attached = Boolean(imageDataUrl || imageKey);
+  const current = useRef({ body, attached });
   useEffect(() => {
-    current.current = { body, imageDataUrl };
+    current.current = { body, attached };
   });
   useEffect(() => () => window.clearTimeout(fold.current), []);
 
@@ -114,6 +120,7 @@ export function NoteComposer({
     setScene(null);
     setBody(editing ? editing.body : readDraft(draftKey));
     setEditImage(editing?.imageDataUrl);
+    setEditImageKey(editing?.imageKey);
   }
 
   const pickedFor = useRef(editingId);
@@ -182,6 +189,7 @@ export function NoteComposer({
         return;
       }
       apply(dataUrl);
+      setEditImageKey(undefined);
     } catch {
       if (pick === imagePick.current) setImageError(noteImageLabels.unreadable);
     } finally {
@@ -190,8 +198,8 @@ export function NoteComposer({
   }
 
   const trimmed = body.trim();
-  const canSave = Boolean(trimmed || imageDataUrl) && !preparingImage && !disabled;
-  const open = focused || Boolean(body || imageDataUrl || preparingImage || imageError || editing);
+  const canSave = Boolean(trimmed || attached) && !preparingImage && !disabled;
+  const open = focused || Boolean(body || attached || preparingImage || imageError || editing);
 
   async function submit() {
     if (!canSave) return;
@@ -199,22 +207,25 @@ export function NoteComposer({
       toast.show({ message: "A anotação pode ter até 10.000 caracteres.", tone: "error" });
       return;
     }
-    const sent = { body: trimmed, imageDataUrl };
+    const sent = { body: trimmed, imageDataUrl, imageKey };
     const sentEditing = editing;
     const previousBody = body;
     setBody("");
     setImageDataUrl(undefined);
+    setEditImageKey(undefined);
     setImageError("");
     if (sentEditing) onCancelEdit();
     const saved = await onSubmit(sent, sentEditing);
-    if (!saved && !current.current.body && !current.current.imageDataUrl) {
+    if (!saved && !current.current.body && !current.current.attached) {
       setBody(previousBody);
-      if (sentEditing) setEditImage(sent.imageDataUrl);
-      else setDraftImage(sent.imageDataUrl);
+      if (sentEditing) {
+        setEditImage(sent.imageDataUrl);
+        setEditImageKey(sent.imageKey);
+      } else setDraftImage(sent.imageDataUrl);
     }
   }
 
-  const attachLabel = imageDataUrl ? "Trocar imagem" : "Anexar imagem";
+  const attachLabel = attached ? "Trocar imagem" : "Anexar imagem";
   const attach = (
     <button
       type="button"
@@ -228,7 +239,7 @@ export function NoteComposer({
       <ImagePlus aria-hidden className="size-5" />
     </button>
   );
-  const preview = imageDataUrl || (preparingImage ? scene?.imageUrl : undefined);
+  const preview = noteImageSource({ imageDataUrl, imageKey }, keyedImage) || (preparingImage ? scene?.imageUrl : undefined);
 
   return (
     <div className="glass-strong rounded-[calc(min(var(--r-field),22px)+6px)] p-1.5 text-label">
@@ -257,16 +268,19 @@ export function NoteComposer({
             <div className="relative shrink-0">
               <img
                 src={preview}
-                alt={imageDataUrl ? "Imagem anexada" : "Cena da galeria"}
-                className={cn("h-16 max-w-32 rounded-[10px] bg-fill-4 object-cover", !imageDataUrl && "opacity-70")}
+                alt={attached ? "Imagem anexada" : "Cena da galeria"}
+                className={cn("h-16 max-w-32 rounded-[10px] bg-fill-4 object-cover", !attached && "opacity-70")}
               />
-              {imageDataUrl && (
+              {attached && (
                 <button
                   type="button"
                   aria-label="Remover imagem"
                   onPointerDown={keepFocus}
                   onMouseDown={keepFocus}
-                  onClick={() => setImageDataUrl(undefined)}
+                  onClick={() => {
+                    setImageDataUrl(undefined);
+                    setEditImageKey(undefined);
+                  }}
                   className="hit glass absolute -right-2 -top-2 grid size-6 place-items-center rounded-full text-label"
                 >
                   <X className="size-3.5" />

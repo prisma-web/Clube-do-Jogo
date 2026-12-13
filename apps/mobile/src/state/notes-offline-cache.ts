@@ -26,7 +26,8 @@ function isCachedNote(value: unknown, gameId: string, userId: string): value is 
   const note = value as Partial<LocalNote>;
   return typeof note.id === 'string' && note.userId === userId && note.gameId === gameId
     && typeof note.body === 'string' && typeof note.createdAt === 'string' && typeof note.updatedAt === 'string'
-    && (note.imageDataUrl === undefined || typeof note.imageDataUrl === 'string');
+    && (note.imageDataUrl === undefined || typeof note.imageDataUrl === 'string')
+    && (note.imageKey === undefined || typeof note.imageKey === 'string');
 }
 
 export function serializeNotesCache(notes: readonly LocalNote[], savedAt: string): string {

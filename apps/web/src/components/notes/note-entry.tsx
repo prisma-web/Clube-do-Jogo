@@ -1,13 +1,14 @@
 "use client";
 
-import { memo, useState } from "react";
-import { Clock3, Ellipsis, Pencil, Trash2 } from "lucide-react";
+import { memo, useState, useSyncExternalStore } from "react";
+import { onlineManager } from "@tanstack/react-query";
+import { Clock3, CloudOff, Ellipsis, Images, Pencil, Trash2 } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { LocalNote } from "@/lib/types";
 import { formatClock } from "@/lib/when";
 import { cn } from "@/lib/utils";
-import { NOTE_THUMB_FALLBACK_RATIO, noteThumbRatio } from "@clube-do-jogo/domain";
+import { hasNoteImage, NOTE_THUMB_FALLBACK_RATIO, noteImageSource, notesJournalLabels, noteThumbRatio } from "@clube-do-jogo/domain";
 
 const thumbLooks = new Map<string, { ratio: number; color?: string }>();
 
@@ -26,7 +27,7 @@ function averageColor(image: HTMLImageElement) {
   }
 }
 
-function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen?: (note: LocalNote) => void }) {
+function NoteThumb({ note, src, onOpen }: { note: LocalNote; src: string; onOpen?: (note: LocalNote) => void }) {
   const key = `${note.id}:${note.updatedAt}`;
   const [look, setLook] = useState(() => thumbLooks.get(key));
   return (
@@ -38,7 +39,7 @@ function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen?: (note: LocalNot
       style={{ aspectRatio: look?.ratio ?? NOTE_THUMB_FALLBACK_RATIO, backgroundColor: look?.color }}
     >
       <img
-        src={note.imageDataUrl}
+        src={src}
         alt=""
         decoding="async"
         onLoad={(event) => {
@@ -54,11 +55,30 @@ function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen?: (note: LocalNot
   );
 }
 
+const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
+const isOnline = () => onlineManager.isOnline();
+
+function MissingNoteThumb() {
+  const online = useSyncExternalStore(subscribeOnline, isOnline, () => true);
+  return (
+    <div
+      role="img"
+      aria-label={online ? notesJournalLabels.imageLoading : notesJournalLabels.imageOffline}
+      className="mt-3 flex h-44 max-w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[min(var(--r-card),14px)] bg-fill-4 px-4 text-label-3 sm:h-56"
+      style={{ aspectRatio: NOTE_THUMB_FALLBACK_RATIO }}
+    >
+      {online ? <Images className="size-5" aria-hidden /> : <CloudOff className="size-5" aria-hidden />}
+      {!online && <span className="text-center text-footnote text-label-2">{notesJournalLabels.imageOffline}</span>}
+    </div>
+  );
+}
+
 export const NoteEntry = memo(function NoteEntry({
   note,
   pending,
   editing,
   highlighted,
+  imageUrls,
   onOpenImage,
   onEdit,
   onDelete,
@@ -67,11 +87,13 @@ export const NoteEntry = memo(function NoteEntry({
   pending?: boolean;
   editing?: boolean;
   highlighted?: boolean;
+  imageUrls?: ReadonlyMap<string, string>;
   onOpenImage?: (note: LocalNote) => void;
   onEdit?: (note: LocalNote) => void;
   onDelete?: (note: LocalNote) => void;
 }) {
   const edited = note.updatedAt !== note.createdAt;
+  const image = noteImageSource(note, imageUrls);
   return (
     <article
       id={`note-${note.id}`}
@@ -121,7 +143,7 @@ export const NoteEntry = memo(function NoteEntry({
           {note.body}
         </p>
       )}
-      {note.imageDataUrl && <NoteThumb key={note.updatedAt} note={note} onOpen={onOpenImage} />}
+      {image ? <NoteThumb key={note.updatedAt} note={note} src={image} onOpen={onOpenImage} /> : hasNoteImage(note) && <MissingNoteThumb />}
     </article>
   );
 });

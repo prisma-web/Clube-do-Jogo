@@ -13,12 +13,14 @@ import { formatDayHeading } from "@/lib/when";
 import { NotesTimelineSkeleton } from "./skeleton";
 import { NoteEntry } from "./note-entry";
 import { buildTimeline, noteImages } from "@clube-do-jogo/domain";
+import { useWebNoteImageUrls } from "@/lib/note-images";
 
 export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "title">; month: string }) {
   const query = useCycleNoteSnapshots(game.id, month);
   const notes = query.data;
   const gallery = useUrlDialog("gallery", { source: `notes-${game.id}-${month}` });
-  const gallerySet = useMemo(() => noteImages(notes || []), [notes]);
+  const imageUrls = useWebNoteImageUrls(notes || []);
+  const gallerySet = useMemo(() => noteImages(notes || [], imageUrls), [imageUrls, notes]);
   const { images } = gallerySet;
   const requested = Number(gallery.getParam("image") || 0);
   const galleryIndex = Number.isInteger(requested) && requested >= 0 && requested < images.length ? requested : 0;
@@ -49,6 +51,7 @@ export function CycleNoteSnapshots({ game, month }: { game: Pick<Game, "id" | "t
                   <NoteEntry
                     key={note.id}
                     note={note}
+                    imageUrls={imageUrls}
                     onOpenImage={(item) => gallery.show({ image: Math.max(0, gallerySet.indexOf(item.id)) })}
                   />
                 ))}

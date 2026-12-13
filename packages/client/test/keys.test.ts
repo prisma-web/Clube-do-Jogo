@@ -32,6 +32,7 @@ const build: Record<Name, Build> = {
   visibility: (s) => keys.visibility(s),
   favorite: (s) => keys.favorite(s, 'g'),
   catalog: (s) => keys.catalog(s),
+  noteImageUrls: (s) => keys.noteImageUrls(s, ['notes/u/k.webp']),
   noteTimes: (s) => keys.noteTimes(s, 'g'),
   cyclePeriods: (s, clubId) => keys.cyclePeriods(s, 'g', [clubId]),
   noteSnapshots: (s) => keys.noteSnapshots(s, 'g', '2026-12'),

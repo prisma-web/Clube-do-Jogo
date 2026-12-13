@@ -1,5 +1,5 @@
 import type { DataSupabaseClient } from './supabase';
-import type { LocalNote } from '@clube-do-jogo/domain';
+import { noteImageKeyOwnedBy, sameNoteImage, type LocalNote } from '@clube-do-jogo/domain';
 import type { DataScope } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { DataError, SERVER_RULE_MESSAGES, withDataErrors } from './errors';
@@ -14,6 +14,29 @@ export function noteImageRejection(dataUrl: string | undefined): 'note_image_inv
   if (!NOTE_IMAGE_DATA_URL_PATTERN.test(dataUrl)) return 'note_image_invalid';
   if (dataUrl.length > NOTE_IMAGE_MAX_DATA_URL_LENGTH) return 'note_image_too_large';
   return null;
+}
+
+export type NoteImageColumns = { image_data_url: string | null; image_key?: string | null };
+
+export function noteImageColumns(note: Pick<LocalNote, 'imageDataUrl' | 'imageKey'>, write: 'insert' | 'update'): NoteImageColumns {
+  if (note.imageKey) return { image_data_url: null, image_key: note.imageKey };
+  if (note.imageDataUrl || write === 'insert') return { image_data_url: note.imageDataUrl || null };
+  return { image_data_url: null, image_key: null };
+}
+
+export function missingImageKeyColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  return error?.code === 'PGRST204' && /image_key/.test(error.message || '');
+}
+
+export async function writeNoteImageColumns<T extends { error: { code?: string; message?: string } | null }>(
+  columns: NoteImageColumns,
+  write: (columns: NoteImageColumns) => PromiseLike<T>,
+): Promise<T> {
+  const result = await write(columns);
+  if (columns.image_key !== null || !missingImageKeyColumn(result.error)) return result;
+  const legacy = { ...columns };
+  delete legacy.image_key;
+  return write(legacy);
 }
 
 export interface NotesQuery extends DataScope {
@@ -72,6 +95,7 @@ type NoteRow = {
   game_id: string;
   body: string;
   image_data_url: string | null;
+  image_key?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -100,7 +124,8 @@ function validateNote(note: LocalNote, userId: string, gameId: string, operation
   if (note.userId !== userId || note.gameId !== gameId) throw new DataError(operation, 'A anotação não pertence a esta conta e jogo.');
   if (typeof note.body !== 'string' || note.body.length > 10000) throw new DataError(operation, 'A anotação deve ter no máximo 10000 caracteres.');
   if (typeof note.imageDataUrl !== 'undefined' && typeof note.imageDataUrl !== 'string') throw new DataError(operation, 'A imagem da anotação é inválida.');
-  if (!note.body.trim() && !note.imageDataUrl) throw new DataError(operation, 'A anotação precisa de texto ou imagem.');
+  if (typeof note.imageKey !== 'undefined' && (!noteImageKeyOwnedBy(note.imageKey, userId) || note.imageDataUrl)) throw new DataError(operation, 'A imagem da anotação é inválida.');
+  if (!note.body.trim() && !note.imageDataUrl && !note.imageKey) throw new DataError(operation, 'A anotação precisa de texto ou imagem.');
   if (typeof note.createdAt !== 'string' || !note.createdAt || typeof note.updatedAt !== 'string' || !note.updatedAt) {
     throw new DataError(operation, 'Os horários da anotação são inválidos.');
   }
@@ -112,6 +137,7 @@ function noteFromRow(value: unknown, userId: string, gameId: string, operation: 
   const id = noteId || row.id || row.note_id;
   if (typeof id !== 'string' || typeof row.user_id !== 'string' || typeof row.game_id !== 'string'
     || typeof row.body !== 'string' || (row.image_data_url !== null && typeof row.image_data_url !== 'string')
+    || (row.image_key !== undefined && row.image_key !== null && typeof row.image_key !== 'string')
     || typeof row.created_at !== 'string' || typeof row.updated_at !== 'string') return null;
   if (row.user_id !== userId || row.game_id !== gameId) return null;
   if (!id || !row.created_at || !row.updated_at) return null;
@@ -121,6 +147,7 @@ function noteFromRow(value: unknown, userId: string, gameId: string, operation: 
     gameId: row.game_id,
     body: row.body,
     imageDataUrl: row.image_data_url || undefined,
+    ...(row.image_key ? { imageKey: row.image_key } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -133,7 +160,7 @@ function noteFromRow(value: unknown, userId: string, gameId: string, operation: 
 }
 
 function matchesSavedNote(remote: LocalNote, input: LocalNote) {
-  return remote.id === input.id && remote.body === input.body && remote.imageDataUrl === input.imageDataUrl
+  return remote.id === input.id && remote.body === input.body && sameNoteImage(remote, input)
     && Date.parse(remote.createdAt) === Date.parse(input.createdAt)
     && Date.parse(remote.updatedAt) === Date.parse(input.updatedAt);
 }
@@ -251,7 +278,7 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
         user_id: input.note.userId,
         game_id: input.note.gameId,
         body: input.note.body,
-        image_data_url: input.note.imageDataUrl || null,
+        ...noteImageColumns(input.note, 'insert'),
         created_at: input.note.createdAt,
         updated_at: input.note.updatedAt,
       }).select('*').single();
@@ -277,12 +304,12 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
     if (!options.supabase) throw new DataError('atualizar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('atualizar anotação', 'Não foi possível atualizar a anotação.', async () => {
       const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'atualizar anotação');
-      const { data, error } = await client.from('game_notes').update({
+      const { data, error } = await writeNoteImageColumns(noteImageColumns(input.note, 'update'), columns => client.from('game_notes').update({
         body: input.note.body,
-        image_data_url: input.note.imageDataUrl || null,
+        ...columns,
         updated_at: input.note.updatedAt,
       }).eq('id', input.note.id).eq('user_id', input.userId).eq('game_id', input.note.gameId)
-        .eq('updated_at', input.expectedUpdatedAt).select('*').maybeSingle();
+        .eq('updated_at', input.expectedUpdatedAt).select('*').maybeSingle());
       if (error) throw error;
       const note = noteFromRow(data, input.userId, input.note.gameId, 'atualizar anotação');
       if (note) return note;

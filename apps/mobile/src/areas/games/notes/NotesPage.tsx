@@ -1,21 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
+import { onlineManager } from '@tanstack/react-query';
 import { useCyclePeriods, useGame, useGameRegistros } from '@clube-do-jogo/client';
 import {
   buildTimeline,
   formatLocalClock,
   formatPartialDate,
   gameHref,
+  hasNoteImage,
   NOTE_BODY_MAX_LENGTH,
   NOTE_DELETE_UNDO_MS,
   NOTE_THUMB_FALLBACK_RATIO,
   noteImageCaption,
   noteImages,
+  noteImageSource,
   notesJournalLabels,
   noteThumbRatio,
   todayISO,
@@ -51,6 +54,7 @@ import {
   useDeleteNote,
   useNoteDraft,
   useNotes,
+  useMobileNoteImageUrls,
   useNotesPendingQueue,
 } from './notes-sync';
 
@@ -67,14 +71,14 @@ export function NotesPage({ gameId, focusId }: { gameId: string; focusId?: strin
   return <Journal key={`${sessionEpoch}:${userId}:${isDemo}:${gameId}`} gameId={gameId} focusId={focusId} />;
 }
 
-function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen: () => void }) {
+function NoteThumb({ note, src, onOpen }: { note: LocalNote; src: string; onOpen: () => void }) {
   const key = `${note.id}:${note.updatedAt}`;
   const [ratio, setRatio] = useState(() => thumbRatios.get(key) ?? NOTE_THUMB_FALLBACK_RATIO);
   const radius = Math.min(useRadius('card'), 14);
   return (
     <Press label={notesJournalLabels.openImage} onPress={onOpen} className="mt-3 h-44 max-w-full self-start overflow-hidden bg-fill-4" style={{ aspectRatio: ratio, borderRadius: radius }}>
       <Image
-        source={{ uri: note.imageDataUrl }}
+        source={{ uri: src }}
         contentFit="cover"
         style={{ width: '100%', height: '100%' }}
         onLoad={(event) => {
@@ -88,6 +92,24 @@ function NoteThumb({ note, onOpen }: { note: LocalNote; onOpen: () => void }) {
   );
 }
 
+const subscribeOnline = (listener: () => void) => onlineManager.subscribe(listener);
+const isOnline = () => onlineManager.isOnline();
+
+function MissingNoteThumb() {
+  const online = useSyncExternalStore(subscribeOnline, isOnline);
+  const radius = Math.min(useRadius('card'), 14);
+  return (
+    <View
+      accessibilityLabel={online ? notesJournalLabels.imageLoading : notesJournalLabels.imageOffline}
+      className="mt-3 h-44 max-w-full items-center justify-center gap-1.5 self-start overflow-hidden bg-fill-4 px-4"
+      style={{ aspectRatio: NOTE_THUMB_FALLBACK_RATIO, borderRadius: radius }}
+    >
+      <Icon name={online ? 'images' : 'cloud-off'} size={20} color="label-3" />
+      {online ? null : <Text className="text-center text-footnote text-label-2">{notesJournalLabels.imageOffline}</Text>}
+    </View>
+  );
+}
+
 function NoteEntry({
   note,
   pending,
@@ -95,6 +117,7 @@ function NoteEntry({
   editing,
   highlighted,
   actions,
+  image,
   onOpenImage,
   register,
 }: {
@@ -104,6 +127,7 @@ function NoteEntry({
   editing: boolean;
   highlighted: boolean;
   actions: ReturnType<MenuFor>;
+  image: string | undefined;
   onOpenImage: (note: LocalNote) => void;
   register: (id: string, view: ViewInstance | null) => void;
 }) {
@@ -158,7 +182,7 @@ function NoteEntry({
               <Text className="mt-1 text-body leading-relaxed text-label">{note.body}</Text>
             </Press>
           ) : null}
-          {note.imageDataUrl ? <NoteThumb key={note.updatedAt} note={note} onOpen={() => onOpenImage(note)} /> : null}
+          {image ? <NoteThumb key={note.updatedAt} note={note} src={image} onOpen={() => onOpenImage(note)} /> : hasNoteImage(note) ? <MissingNoteThumb /> : null}
           {editing ? <View pointerEvents="none" className="absolute inset-0 border-2 border-accent" style={{ borderRadius: radius }} /> : null}
         </Card>
     </View>
@@ -285,7 +309,8 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     return hidden.size ? merged.filter((note) => !hidden.has(note.id)) : merged;
   }, [confirmedNotes, hidden, queue]);
   const segments = useMemo(() => buildTimeline(notes, periods, registros), [notes, periods, registros]);
-  const gallery = useMemo(() => noteImages(notes), [notes]);
+  const imageUrls = useMobileNoteImageUrls(notes);
+  const gallery = useMemo(() => noteImages(notes, imageUrls), [imageUrls, notes]);
   const summary = summarizeNotesSync({
     confirmed: confirmedNotes,
     queue,
@@ -297,6 +322,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
   const ready = Boolean(notesQuery.data || offline.cache);
   const loading = !ready && (notesQuery.isLoading || offline.loading || notesQuery.fetchStatus === 'paused');
   const draft = draftState.draft;
+  const draftImage = useMobileNoteImageUrls(draft.imageKey ? [{ imageKey: draft.imageKey }] : NO_NOTES);
   const editing = draft.target?.kind === 'edit' ? draft.target : null;
   const busy = draftState.loading || pendingQueue.loading;
 
@@ -308,7 +334,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
   const opened = useRef(false);
   const lastSubmit = useRef(0);
   const imagePick = useRef(0);
-  const stash = useRef<{ body: string; imageDataUrl?: string } | null>(null);
+  const stash = useRef<{ body: string; imageDataUrl?: string; imageKey?: string } | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(highlightTimer.current), []);
 
@@ -408,14 +434,14 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
   const restoreStash = () => {
     const kept = stash.current;
     stash.current = null;
-    if (kept && (kept.body || kept.imageDataUrl)) draftState.setDraft({ body: kept.body, imageDataUrl: kept.imageDataUrl, updatedAt: new Date().toISOString() });
+    if (kept && (kept.body || kept.imageDataUrl || kept.imageKey)) draftState.setDraft({ body: kept.body, imageDataUrl: kept.imageDataUrl, imageKey: kept.imageKey, updatedAt: new Date().toISOString() });
     else draftState.clearDraft();
   };
   const beginEdit = (note: LocalNote) => {
-    if (!editing) stash.current = { body: draft.body, imageDataUrl: draft.imageDataUrl };
+    if (!editing) stash.current = { body: draft.body, imageDataUrl: draft.imageDataUrl, imageKey: draft.imageKey };
     imagePick.current += 1;
     setImageError('');
-    draftState.setDraft({ target: { kind: 'edit', id: note.id, createdAt: note.createdAt, expectedUpdatedAt: note.updatedAt }, body: note.body, imageDataUrl: note.imageDataUrl, updatedAt: new Date().toISOString() });
+    draftState.setDraft({ target: { kind: 'edit', id: note.id, createdAt: note.createdAt, expectedUpdatedAt: note.updatedAt }, body: note.body, imageDataUrl: note.imageDataUrl, imageKey: note.imageKey, updatedAt: new Date().toISOString() });
     setTimeout(() => input.current?.focus(), 50);
   };
   const cancelEdit = () => {
@@ -445,7 +471,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
 
   const submit = () => {
     const text = draft.body.trim();
-    if ((!text && !draft.imageDataUrl) || busy || preparing || !userId) return;
+    if ((!text && !hasNoteImage(draft)) || busy || preparing || !userId) return;
     const now = Date.now();
     if (now - lastSubmit.current < DOUBLE_TAP_MS) return;
     lastSubmit.current = now;
@@ -456,7 +482,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     setImageError('');
     if (editing) {
       pendingQueue.submitUpdate(
-        { id: editing.id, userId, gameId, body: text, imageDataUrl: draft.imageDataUrl, createdAt: editing.createdAt, updatedAt: new Date().toISOString() },
+        { id: editing.id, userId, gameId, body: text, imageDataUrl: draft.imageDataUrl, imageKey: draft.imageKey, createdAt: editing.createdAt, updatedAt: new Date().toISOString() },
         editing.expectedUpdatedAt,
       );
       haptic.light();
@@ -466,7 +492,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     pinned.current = true;
     opened.current = true;
     const target = draft.target || { kind: 'new' as const, id: createNativeNoteId(), createdAt: new Date().toISOString() };
-    pendingQueue.submitCreate({ id: target.id, userId, gameId, body: text, imageDataUrl: draft.imageDataUrl, createdAt: target.createdAt, updatedAt: target.createdAt });
+    pendingQueue.submitCreate({ id: target.id, userId, gameId, body: text, imageDataUrl: draft.imageDataUrl, imageKey: draft.imageKey, createdAt: target.createdAt, updatedAt: target.createdAt });
     haptic.light();
     draftState.clearDraft();
   };
@@ -483,7 +509,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
       setPreparing(true);
       const dataUrl = await prepareNoteImage(picked);
       if (pick !== imagePick.current) return;
-      setDraft((current) => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
+      setDraft((current) => ({ ...current, imageDataUrl: dataUrl, imageKey: undefined, updatedAt: new Date().toISOString() }));
     } catch (error) {
       if (pick === imagePick.current) setImageError(error instanceof Error && error.message ? error.message : 'Não foi possível abrir as fotos. Tente novamente.');
     } finally {
@@ -500,7 +526,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
     const focus = setTimeout(() => input.current?.focus(), 350);
     void prepareNoteImageFromUrl(start.imageUrl)
       .then((dataUrl) => {
-        if (pick === imagePick.current) setDraft((current) => ({ ...current, imageDataUrl: dataUrl, updatedAt: new Date().toISOString() }));
+        if (pick === imagePick.current) setDraft((current) => ({ ...current, imageDataUrl: dataUrl, imageKey: undefined, updatedAt: new Date().toISOString() }));
       })
       .catch(() => {
         if (pick !== imagePick.current) return;
@@ -597,6 +623,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
                     editing={editing?.id === note.id}
                     highlighted={highlightedId === note.id}
                     actions={menuFor(note)}
+                    image={noteImageSource(note, imageUrls)}
                     onOpenImage={openImage}
                     register={register}
                   />
@@ -610,7 +637,8 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
         <NoteComposer
           inputRef={input}
           body={draft.body}
-          imageDataUrl={draft.imageDataUrl}
+          image={noteImageSource(draft, draftImage)}
+          attached={hasNoteImage(draft)}
           scenePreview={scene?.imageUrl}
           preparing={preparing}
           imageError={imageError}
@@ -618,7 +646,7 @@ function Journal({ gameId, focusId }: { gameId: string; focusId?: string }) {
           disabled={busy || !ready}
           onChangeBody={(body) => setDraft((current) => ({ ...current, body, updatedAt: new Date().toISOString() }))}
           onPickImage={() => void pickImage()}
-          onRemoveImage={() => setDraft((current) => ({ ...current, imageDataUrl: undefined, updatedAt: new Date().toISOString() }))}
+          onRemoveImage={() => setDraft((current) => ({ ...current, imageDataUrl: undefined, imageKey: undefined, updatedAt: new Date().toISOString() }))}
           onCancelEdit={cancelEdit}
           onSubmit={submit}
         />

@@ -1094,6 +1094,8 @@ export const notesJournalLabels = {
   copy: 'Copiar texto',
   copied: 'Texto copiado.',
   openImage: 'Abrir imagem da anotação',
+  imageLoading: 'Carregando a imagem da anotação',
+  imageOffline: 'Imagem indisponível offline',
   placeholder: 'Escreva uma anotação…',
   placeholderScene: 'Escreva sobre isto…',
   newNote: 'Nova anotação',

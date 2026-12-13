@@ -37,6 +37,13 @@ test('cache de notas faz ida e volta e descarta linhas de outro usuário ou jogo
   assert.equal(parsed.savedAt, '2026-09-10T13:00:00.000Z');
 });
 
+test('cache de notas guarda a chave privada da imagem, não a imagem', () => {
+  const imageKey = `notes/user-1/${'b'.repeat(64)}.webp`;
+  const parsed = parseNotesCache(serializeNotesCache([note('k', '', { imageKey })], '2026-09-10T13:00:00.000Z'), { gameId: 'game-1', userId: 'user-1' });
+  assert.equal(parsed?.notes[0].imageKey, imageKey);
+  assert.equal(parsed?.notes[0].imageDataUrl, undefined);
+});
+
 test('cache ausente ou corrompido vira null em vez de lançar', () => {
   const scope = { gameId: 'game-1', userId: 'user-1' };
   assert.equal(parseNotesCache(null, scope), null);

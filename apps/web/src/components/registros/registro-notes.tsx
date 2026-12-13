@@ -8,17 +8,19 @@ import { Sheet } from "@/components/ui/sheet";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { formatDayHeading } from "@/lib/when";
+import { useWebNoteImageUrls } from "@/lib/note-images";
 
 function Notes({ game, registro, registros }: { game: DiaryGame; registro: GameLog; registros: readonly GameLog[] }) {
   const { notes } = useGameNotes(game.id);
   const shown = notesOfRegistro(notes ?? [], registro, registros).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const imageUrls = useWebNoteImageUrls(shown);
   return (
     <DelayedSkeleton loading={!notes} fallback={<NotesTimelineSkeleton />}>
       <ul className="space-y-4">
         {shown.map((note) => (
           <li key={note.id}>
             <h3 className="mb-1.5 px-1 text-footnote font-semibold text-label-2">{formatDayHeading(note.createdAt)}</h3>
-            <NoteEntry note={note} />
+            <NoteEntry note={note} imageUrls={imageUrls} />
           </li>
         ))}
       </ul>
