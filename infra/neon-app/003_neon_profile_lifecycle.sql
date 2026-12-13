@@ -8,6 +8,18 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.api_caller() FROM PUBLIC, anon, authenticated;
 
+CREATE OR REPLACE FUNCTION private.assured_uid()
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+ SELECT CASE WHEN session_assured() THEN auth.uid() END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.assured_uid() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.assured_uid() TO anon, authenticated, service_role;
+
 CREATE INDEX IF NOT EXISTS profiles_deleted_idx ON public.profiles (id) WHERE deleted_at IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION private.deleted_account_ids()
@@ -83,19 +95,24 @@ BEGIN
   RAISE EXCEPTION 'Service role required' USING ERRCODE = '42501';
  END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('neon_account_lifecycle:' || p_user_id::text, 0));
+ PERFORM set_config('clube.account_deletion', 'on', true);
  PERFORM c.id FROM clubs c JOIN club_memberships m ON m.club_id = c.id
- WHERE m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active'
+ WHERE m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active' AND c.archived_at IS NULL
  ORDER BY c.id FOR UPDATE OF c;
  INSERT INTO private.deleted_accounts (user_id) VALUES (p_user_id) ON CONFLICT (user_id) DO NOTHING;
  IF to_regclass('private.explore_cache') IS NOT NULL THEN DELETE FROM private.explore_cache; END IF;
  PERFORM 1 FROM profiles WHERE id = p_user_id FOR UPDATE;
- IF NOT FOUND THEN RETURN jsonb_build_object('user_id', p_user_id, 'outcome', 'absent'); END IF;
+ IF NOT FOUND THEN
+  PERFORM set_config('clube.account_deletion', '', true);
+  RETURN jsonb_build_object('user_id', p_user_id, 'outcome', 'absent');
+ END IF;
 
  SELECT string_agg(c.slug, ', ' ORDER BY c.slug) INTO owned
  FROM club_memberships m JOIN clubs c ON c.id = m.club_id
- WHERE m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active'
+ WHERE m.user_id = p_user_id AND m.role = 'owner' AND m.status = 'active' AND c.archived_at IS NULL
    AND EXISTS (SELECT 1 FROM club_memberships o
-               WHERE o.club_id = m.club_id AND o.user_id <> p_user_id AND o.status = 'active');
+               WHERE o.club_id = m.club_id AND o.user_id <> p_user_id AND o.status = 'active'
+                 AND NOT (o.user_id = ANY ((SELECT private.deleted_account_ids())::uuid[])));
  IF owned IS NOT NULL THEN
   RAISE EXCEPTION 'Transfer club ownership before deleting the account: %', owned USING ERRCODE = 'P0001';
  END IF;
@@ -123,6 +140,7 @@ BEGIN
 
  IF cardinality(held) = 0 THEN
   DELETE FROM profiles WHERE id = p_user_id;
+  PERFORM set_config('clube.account_deletion', '', true);
   RETURN jsonb_build_object('user_id', p_user_id, 'outcome', 'deleted');
  END IF;
 
@@ -161,6 +179,7 @@ BEGIN
   backdrop_tone = NULL, backdrop_game_ids = NULL, backdrop_framing = NULL, backdrop_intensity = NULL,
   backdrop_cuts = NULL, favorite_genres = NULL, profile_theme = NULL, deleted_at = now()
  WHERE id = p_user_id;
+ PERFORM set_config('clube.account_deletion', '', true);
  RETURN jsonb_build_object('user_id', p_user_id, 'outcome', 'anonymized', 'kept_for', to_jsonb(held));
 END $function$;
 
@@ -196,15 +215,19 @@ CREATE OR REPLACE FUNCTION private.assert_live_actor()
 AS $function$
 DECLARE
  actor uuid;
- gone timestamptz;
 BEGIN
- IF private.api_caller() NOT IN ('anon', 'anonymous', 'authenticated') THEN RETURN NEW; END IF;
- actor := auth.uid();
- IF actor IS NULL THEN RETURN NEW; END IF;
- SELECT p.deleted_at INTO gone FROM profiles p WHERE p.id = actor FOR KEY SHARE;
- IF gone IS NOT NULL OR EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = actor) THEN
-  RAISE EXCEPTION 'Account deleted' USING ERRCODE = '42501';
+ IF private.api_caller() IN ('anon', 'anonymous', 'authenticated') THEN
+  actor := auth.uid();
+  IF actor IS NOT NULL THEN
+   IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('neon_account_lifecycle:' || actor::text, 0)) THEN
+    RAISE EXCEPTION 'Account deletion in progress' USING ERRCODE = '42501';
+   END IF;
+   IF NOT session_assured() THEN
+    RAISE EXCEPTION 'Account deleted' USING ERRCODE = '42501';
+   END IF;
+  END IF;
  END IF;
+ IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $function$;
 
@@ -215,11 +238,14 @@ DECLARE
   owner regclass;
 BEGIN
   FOR owner IN
-    SELECT DISTINCT c.conrelid::regclass FROM pg_constraint c
+    SELECT c.oid::regclass FROM pg_class c
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND c.relrowsecurity AND NOT c.relispartition
+    UNION
+    SELECT c.conrelid::regclass FROM pg_constraint c
     WHERE c.contype = 'f' AND c.confrelid = 'public.profiles'::regclass
     ORDER BY 1
   LOOP
-    EXECUTE format('CREATE OR REPLACE TRIGGER neon_live_actor BEFORE INSERT OR UPDATE ON %s FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor()', owner);
+    EXECUTE format('CREATE OR REPLACE TRIGGER neon_live_actor BEFORE INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor()', owner);
   END LOOP;
 END $$;
 
@@ -249,8 +275,34 @@ END $$;
 
 DO $$
 DECLARE
+  fn regprocedure;
+  kept regprocedure[] := ARRAY['public.session_assured()', 'private.assured_uid()', 'public.ensure_profile(uuid,text,text)']::regprocedure[];
+  scope text := $q$
+    FROM pg_proc p
+    WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prokind = 'f'
+      AND p.prorettype <> 'trigger'::regtype AND NOT (p.oid::regprocedure = ANY ($1))$q$;
+  definition text;
+  head text;
+  stray text;
+BEGIN
+  FOR fn IN EXECUTE 'SELECT p.oid::regprocedure' || scope || $q$ AND pg_get_functiondef(p.oid) LIKE '%auth.uid()%' ORDER BY 1$q$ USING kept LOOP
+    definition := pg_get_functiondef(fn);
+    head := split_part(definition, E'\n', 1);
+    EXECUTE replace(head, 'auth.uid()', 'private.assured_uid()')
+      || replace(substr(definition, length(head) + 1), 'auth.uid()', '(SELECT private.assured_uid())');
+  END LOOP;
+  EXECUTE 'SELECT string_agg(p.oid::regprocedure::text, '', '')' || scope || $q$ AND pg_get_functiondef(p.oid) ~* 'auth"?\s*\.\s*"?uid"?\s*\('$q$ INTO stray USING kept;
+  IF stray IS NOT NULL THEN
+    RAISE EXCEPTION 'Cannot route the caller through private.assured_uid() in %', stray;
+  END IF;
+END $$;
+
+DO $$
+DECLARE
   patch record;
   body text;
+  old text;
+  new text;
 BEGIN
   FOR patch IN
     SELECT * FROM (VALUES
@@ -291,6 +343,22 @@ BEGIN
        $new$FROM club_memberships m WHERE m.club_id = club.id AND m.status = 'active' AND NOT (m.user_id = ANY ((SELECT private.deleted_account_ids())::uuid[])))$new$),
       ('public.preview_club_invite(text)', 'JOIN profiles p ON p.id = m.user_id',
        'JOIN profiles p ON p.id = m.user_id AND p.deleted_at IS NULL'),
+      ('public.preview_club_invite(text)', 'FROM profiles p WHERE p.id = invitation.invited_by)',
+       'FROM profiles p WHERE p.id = invitation.invited_by AND NOT (p.id = ANY ((SELECT private.deleted_account_ids())::uuid[])))'),
+      ('public.list_club_invites(uuid,boolean)', 'LEFT JOIN profiles p ON p.id = v.invited_by',
+       'LEFT JOIN profiles p ON p.id = v.invited_by AND NOT (p.id = ANY ((SELECT private.deleted_account_ids())::uuid[]))'),
+      ('private.person_card(uuid)', 'LEFT JOIN profiles p ON p.id = target_user;',
+       'LEFT JOIN profiles p ON p.id = target_user AND NOT (target_user = ANY (private.deleted_account_ids()));'),
+      ('private.person_card(uuid)', $old$'name', coalesce(p.name, 'Membro')$old$,
+       $new$'name', coalesce(p.name, CASE WHEN target_user = ANY (private.deleted_account_ids()) THEN 'Conta excluída' ELSE 'Membro' END)$new$),
+      ('public.protect_custom_game()', $old$IF TG_OP = 'INSERT' THEN$old$,
+       $new$IF TG_OP = 'UPDATE' AND current_setting('clube.account_deletion', true) = 'on'
+    AND coalesce(nullif(current_setting('role', true), 'none'), session_user::text) NOT IN ('anon', 'anonymous', 'authenticated')
+    AND OLD.created_by IS NOT NULL AND NEW.created_by IS NULL
+    AND to_jsonb(NEW) - 'created_by' = to_jsonb(OLD) - 'created_by' THEN
+  RETURN NEW;
+ END IF;
+ IF TG_OP = 'INSERT' THEN$new$),
       ('public.explore_home()', $old$THEN '{}'::uuid[] ELSE private.hidden_profile_ids() END$old$,
        'THEN private.deleted_account_ids() ELSE private.hidden_profile_ids() END'),
       ('private.explore_home_shared()', $old$SELECT coalesce(array_agg(p.user_id), '{}'::uuid[]) AS ids FROM account_preferences p WHERE p.profile_locked$old$,
@@ -298,10 +366,12 @@ BEGIN
     ) v(fn, old, new)
   LOOP
     body := pg_get_functiondef(patch.fn::regprocedure);
-    CONTINUE WHEN position(patch.new IN body) > 0;
-    IF cardinality(string_to_array(body, patch.old)) <> 2 THEN
-      RAISE EXCEPTION 'Cannot hide deleted accounts in %: expected one "%"', patch.fn, patch.old;
+    old := replace(patch.old, 'auth.uid()', '(SELECT private.assured_uid())');
+    new := replace(patch.new, 'auth.uid()', '(SELECT private.assured_uid())');
+    CONTINUE WHEN position(new IN body) > 0;
+    IF cardinality(string_to_array(body, old)) <> 2 THEN
+      RAISE EXCEPTION 'Cannot patch %: expected one "%"', patch.fn, old;
     END IF;
-    EXECUTE replace(body, patch.old, patch.new);
+    EXECUTE replace(body, old, new);
   END LOOP;
 END $$;

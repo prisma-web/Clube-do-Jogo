@@ -308,7 +308,7 @@ async function withClients<T>(count: number, body: (clients: pg.Client[], waitsO
   }
 }
 
-async function whileDeletionIsOpen(victim: Person, write: (w: Session, client: pg.Client) => Promise<string | null>) {
+async function whileDeletionIsOpen(victim: Person, write: (w: Session, client: pg.Client) => Promise<string | null>, waits = true) {
   return withClients(2, async ([deleter, writer], waitsOn) => {
     const d = session(deleter, keys);
     const w = session(writer, keys);
@@ -317,8 +317,8 @@ async function whileDeletionIsOpen(victim: Person, write: (w: Session, client: p
     const outcome = (await d.call<{ outcome: string }>('delete_user_account_data($1)', [victim.id])).outcome;
     await w.begin();
     await writer.query("SET LOCAL statement_timeout = '10s'");
-    const writing = write(w, writer);
-    assert.equal(await waitsOn(writer, deleter), true, 'the write waits for the uncommitted deletion');
+    const writing = waits ? write(w, writer) : Promise.resolve(await write(w, writer));
+    if (waits) assert.equal(await waitsOn(writer, deleter), true, 'the write waits for the uncommitted deletion');
     await deleter.query('COMMIT');
     const failure = await writing;
     await writer.query('ROLLBACK');
@@ -326,7 +326,7 @@ async function whileDeletionIsOpen(victim: Person, write: (w: Session, client: p
   });
 }
 
-test('writes that start while the deletion is open fail once it commits and leave nothing behind', async () => {
+test('writes that start while the deletion is open fail and leave nothing behind', async () => {
   const W = {
     A: person(81, 'a@gmail.com'), N: person(82, 'n@gmail.com'), U: person(83, 'u@gmail.com'), G: person(84, 'g@gmail.com'),
     O3: person(85, 'o3@gmail.com'), J3: person(86, 'j3@gmail.com'), O4: person(87, 'o4@gmail.com'), J4: person(88, 'j4@gmail.com'),
@@ -371,8 +371,8 @@ test('writes that start while the deletion is open fail once it commits and leav
     await w.asUser(W.G);
     const { error } = await w.attempt("INSERT INTO game_logs(game_id, visibility, status_after) VALUES ($1, 'public', 'playing')", [game]);
     return error ? error.message : null;
-  });
-  assert.deepEqual([logged.outcome, logged.failure], ['anonymized', 'Account deleted']);
+  }, false);
+  assert.deepEqual([logged.outcome, logged.failure], ['anonymized', 'Account deletion in progress']);
 
   const joined = await whileDeletionIsOpen(W.O3, async (w) => {
     await w.asUser(W.J3);
@@ -431,4 +431,307 @@ test('writes that start while the deletion is open fail once it commits and leav
     ]);
     assert.equal(await logs(W.T), 0, 'the write that finished first is removed by the deletion');
   });
+});
+
+async function rolledBack<T>(body: (c: Session, client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: URLS.app });
+  await client.connect();
+  const c = session(client, keys);
+  try {
+    await c.begin();
+    return await body(c, client);
+  } finally {
+    await client.query('ROLLBACK').catch(() => undefined);
+    await client.end();
+  }
+}
+
+async function soloClub(owner: Person, slug: string) {
+  return committed(async (c) => {
+    await c.asUser(owner);
+    return c.call<string>('(create_club($1, $2)).id', [slug, slug]);
+  });
+}
+
+async function join(club: string, owner: Person, members: Person[]) {
+  const invite = await committed(async (c) => {
+    await c.asUser(owner);
+    return c.call<{ code: string | null; token: string }>('create_club_invite($1)', [club]);
+  });
+  for (const who of members) {
+    await committed(async (c) => {
+      await c.asUser(who);
+      await c.call('redeem_club_invite($1)', [invite.code ?? invite.token]);
+    });
+  }
+  return invite.token;
+}
+
+const clubState = (client: pg.Client, ids: string[]) => rowsOf(client, `SELECT c.slug, c.archived_at IS NOT NULL AS archived,
+    count(*) FILTER (WHERE m.status = 'active')::int AS active
+  FROM clubs c LEFT JOIN club_memberships m ON m.club_id = c.id WHERE c.id = ANY ($1)
+  GROUP BY c.slug, c.archived_at ORDER BY c.slug`, [ids]);
+
+test('an owner deletes the account when the club is archived or its only other member is a deleted account', async () => {
+  const O = { A: person(101, 'arquiva@gmail.com'), X: person(102, 'fica@gmail.com'), B: person(103, 'dono@gmail.com'), S: person(104, 'sumiu@gmail.com') };
+  await committed(async (c) => {
+    await c.asService();
+    for (const who of Object.values(O)) await c.call('ensure_profile($1)', [who.id]);
+  });
+  const archived = await soloClub(O.A, 'arquivado-cheio');
+  await join(archived, O.A, [O.X]);
+  await committed(async (c) => {
+    await c.asUser(O.A);
+    await c.call('archive_club($1)', [archived]);
+  });
+  const ghosted = await soloClub(O.B, 'so-com-fantasma');
+  await join(ghosted, O.B, [O.S]);
+  await committed(async (_c, client) => softDeleteAsTheCopyDoes(client, O.S));
+
+  await committed(async (c) => {
+    await c.asService();
+    assert.equal((await c.call<{ outcome: string }>('delete_user_account_data($1)', [O.A.id])).outcome, 'deleted');
+    assert.equal((await c.call<{ outcome: string }>('delete_user_account_data($1)', [O.B.id])).outcome, 'deleted');
+  });
+  await committed(async (_c, client) => {
+    assert.deepEqual(await clubState(client, [archived, ghosted]), [
+      { slug: 'arquivado-cheio', archived: true, active: 1 },
+      { slug: 'so-com-fantasma', archived: true, active: 1 },
+    ]);
+  });
+});
+
+test('deleting the creator of a custom game keeps the game, and no session can clear a creator itself', async () => {
+  const C = { H: person(111, 'cria@gmail.com'), K: person(112, 'guarda@gmail.com'), T: person(113, 'tenta@gmail.com') };
+  await committed(async (c, client) => {
+    await c.asService();
+    for (const who of Object.values(C)) await c.call('ensure_profile($1)', [who.id]);
+    await c.asOwner();
+    await client.query("INSERT INTO role_events(target_user_id, changed_by, previous_role, new_role) VALUES ($1, $1, 'member', 'admin')", [C.K.id]);
+  });
+  const games: Record<string, string> = {};
+  for (const [key, who] of Object.entries(C)) {
+    const club = await soloClub(who, `custom-${key.toLowerCase()}`);
+    games[key] = await committed(async (c) => {
+      await c.asUser(who);
+      await c.resetLimits();
+      return c.call<string>('(create_custom_game($1, $2)).id', [club, `Jogo próprio ${key}`]);
+    });
+  }
+  await committed(async (c) => {
+    await c.asService();
+    assert.equal((await c.call<{ outcome: string }>('delete_user_account_data($1)', [C.H.id])).outcome, 'deleted');
+    assert.equal((await c.call<{ outcome: string }>('delete_user_account_data($1)', [C.K.id])).outcome, 'anonymized');
+  });
+  await committed(async (_c, client) => {
+    const kept = await rowsOf(client, 'SELECT title, created_by::text AS created_by, custom_club_id IS NOT NULL AS custom FROM games WHERE id = ANY ($1) ORDER BY title', [Object.values(games)]);
+    assert.deepEqual(kept, [
+      { title: 'Jogo próprio H', created_by: null, custom: true },
+      { title: 'Jogo próprio K', created_by: null, custom: true },
+      { title: 'Jogo próprio T', created_by: C.T.id, custom: true },
+    ]);
+  });
+  await rolledBack(async (c, client) => {
+    await client.query('GRANT UPDATE ON games TO authenticated');
+    await client.query('CREATE POLICY parity_update ON games FOR UPDATE TO authenticated USING (true)');
+    await c.asUser(C.T);
+    await client.query("SELECT set_config('clube.account_deletion', 'on', true)");
+    const { error } = await c.attempt('UPDATE games SET created_by = NULL WHERE id = $1', [games.T]);
+    assert.deepEqual([error?.code, error?.message], ['42501', 'custom_game_scope']);
+  });
+});
+
+test('an invite sent by a deleted account shows no inviter name or picture', async () => {
+  const I = { O: person(121, 'dona@gmail.com'), N: person(122, 'nina@gmail.com'), V: person(123, 'visita@gmail.com') };
+  await committed(async (c) => {
+    await c.asService();
+    for (const [key, who] of Object.entries(I)) await c.call('ensure_profile($1, $2, $3)', [who.id, `Pessoa ${key}`, `https://cdn.test/${key}.png`]);
+  });
+  const club = await soloClub(I.O, 'convite-fantasma');
+  await join(club, I.O, [I.N]);
+  const token = await committed(async (c) => {
+    await c.asUser(I.O);
+    await c.call("manage_club_member($1, $2, 'admin')", [club, I.N.id]);
+    await c.asUser(I.N);
+    return (await c.call<{ token: string }>('create_club_invite($1)', [club])).token;
+  });
+  await committed(async (_c, client) => softDeleteAsTheCopyDoes(client, I.N));
+
+  await committed(async (c, client) => {
+    for (const viewer of ['anon', 'V'] as const) {
+      if (viewer === 'anon') await c.asAnon();
+      else await c.asUser(I.V);
+      await c.resetLimits();
+      const preview = await c.call<{ inviter: unknown; club: { slug: string } }>('preview_club_invite($1)', [token]);
+      assert.deepEqual([preview.club.slug, preview.inviter], ['convite-fantasma', null], `${viewer} sees the deleted inviter`);
+    }
+    await c.asUser(I.O);
+    const invites = await c.call<Array<{ invited_by: { id: string; name: string; avatar_url: string | null; avatar_crop: unknown } }>>('list_club_invites($1, true)', [club]);
+    const sent = invites.filter((invite) => invite.invited_by.id === I.N.id);
+    assert.equal(sent.length, 1);
+    assert.deepEqual([sent[0].invited_by.name, sent[0].invited_by.avatar_url, sent[0].invited_by.avatar_crop], ['Membro', null, null]);
+    await c.asOwner();
+    assert.deepEqual(await c.call('private.person_card($1)', [I.N.id]), { id: I.N.id, name: 'Conta excluída', avatar_url: null, avatar_crop: null });
+    assert.deepEqual((await client.query('SELECT name FROM profiles WHERE id = $1', [I.N.id])).rows, [{ name: 'Pessoa N' }], 'the copy keeps the soft-deleted data');
+  });
+});
+
+test('a session that is not assured reads and writes as nobody, with or without a JWK', async () => {
+  const F = { V: person(131, 'vota@gmail.com'), L: person(132, 'tranca@gmail.com'), S: person(133, 'saiu@gmail.com') };
+  const game = id(1301);
+  const month = '2026-12';
+  await committed(async (c, client) => {
+    await c.asService();
+    for (const who of Object.values(F)) await c.call('ensure_profile($1)', [who.id]);
+    await c.asOwner();
+    await client.query('INSERT INTO games(id, title) VALUES ($1, $2)', [game, 'Jogo da urna']);
+    await client.query("INSERT INTO account_preferences(user_id, profile_locked, library_visibility) VALUES ($1, true, 'club_members')", [F.L.id]);
+    await client.query("UPDATE user_roles SET role = 'admin' WHERE user_id = $1", [F.L.id]);
+  });
+  const club = await soloClub(F.V, 'urna-trancada');
+  const token = await join(club, F.V, [F.L, F.S]);
+  await committed(async (c, client) => {
+    await c.asOwner();
+    await client.query(`INSERT INTO club_cycles(club_id, month, game_id, status, started_at, ends_at)
+      VALUES ($1, '2026-11', $2, 'active', now() - interval '10 days', now() + interval '20 days')`, [club, game]);
+    for (const who of [F.L, F.S]) {
+      await c.asUser(who);
+      await c.resetLimits();
+      assert.equal((await c.call<{ my_choice: string }>("cast_vote($1, $2, $3, 'would_play')", [club, month, game])).my_choice, 'would_play');
+    }
+    await c.asUser(F.L);
+    assert.deepEqual(await c.call('ARRAY[can_view_profile($1), can_read_library($1)]', [F.L.id]), [true, true], 'the assured owner reads its own locked profile');
+  });
+  const stale = await committed(async (c) => c.token(F.S));
+  await committed(async (_c, client) => softDeleteAsTheCopyDoes(client, F.S));
+  await committed(async (c) => c.resetLimits());
+
+  const forged = new pg.Client({ connectionString: URLS.app });
+  await forged.connect();
+  const f = session(forged, keys);
+  try {
+    await forged.query('BEGIN');
+    await forged.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: F.L.id, sid: 'forjada', role: 'authenticated', email: F.L.email })]);
+    await forged.query('SET LOCAL ROLE authenticated');
+    assert.deepEqual(await f.call('ARRAY[auth.uid()::text, session_assured()::text]'), [F.L.id, 'false'], 'pg_session_jwt still answers auth.uid() from the forged claims');
+    for (const choice of [null, 'would_play']) {
+      assert.match((await f.failure('cast_vote($1, $2, $3, $4)', [club, month, game, choice])) || '', /Authentication required/);
+    }
+    for (const ids of ['visible_profile_ids()', 'readable_library_user_ids()', 'my_club_ids()', 'my_followee_ids()']) {
+      assert.deepEqual(await f.call(ids), [], ids);
+    }
+    assert.equal(await f.call("public_profile($1)->'can_view'", [F.L.id]), false);
+    assert.equal(await f.call('can_view_profile($1)', [F.L.id]), false);
+    assert.equal(await f.call('can_read_library($1) IS TRUE', [F.L.id]), false);
+    assert.equal(await f.call("preview_club_invite($1)->'membership'", [token]), null);
+    assert.equal(await f.call("consume_request_limit('catalog')"), false);
+    assert.equal(await f.call('is_admin()'), false, 'a forged admin sub is no admin');
+    assert.match((await f.failure("create_club('Clube forjado', 'clube-forjado')")) || '', /Authentication required/);
+  } finally {
+    await forged.query('ROLLBACK');
+    await forged.end();
+  }
+  await committed(async (_c, client) => {
+    assert.deepEqual(await rowsOf(client, 'SELECT 1 FROM request_limits WHERE actor = $1', [F.L.id]), [], 'the forged session burns no quota of the person it names');
+  });
+
+  await committed(async (c) => {
+    await c.asJwt(stale);
+    assert.equal(await c.call('session_assured()'), false);
+    assert.match((await c.failure('cast_vote($1, $2, $3, NULL)', [club, month, game])) || '', /Authentication required/);
+    assert.deepEqual(await c.call('visible_profile_ids()'), []);
+    assert.equal(await c.call("preview_club_invite($1)->'membership'", [token]), null);
+  });
+});
+
+test('a write racing the deletion never deadlocks: it fails at once and the deletion goes through', async () => {
+  const E = { T: person(141, 'lista@gmail.com'), Q: person(142, 'diario@gmail.com') };
+  const game = id(1401);
+  await committed(async (c, client) => {
+    await c.asService();
+    for (const who of Object.values(E)) await c.call('ensure_profile($1)', [who.id]);
+    await c.asOwner();
+    await client.query('INSERT INTO games(id, title) VALUES ($1, $2)', [game, 'Jogo travado']);
+    await client.query("INSERT INTO game_lists(owner_id, title, visibility) VALUES ($1, 'Minha lista', 'public')", [E.T.id]);
+    await client.query("INSERT INTO game_logs(user_id, game_id, visibility, status_after) VALUES ($1, $2, 'public', 'playing')", [E.Q.id, game]);
+  });
+  const race = async (victim: Person, lock: string, write: (w: Session) => Promise<pg.DatabaseError | null>) =>
+    withClients(2, async ([writer, deleter], waitsOn) => {
+      const w = session(writer, keys);
+      const d = session(deleter, keys);
+      await w.begin();
+      await w.asUser(victim);
+      await w.resetLimits();
+      await writer.query("SET LOCAL statement_timeout = '10s'");
+      assert.equal((await writer.query(lock, [victim.id])).rowCount, 1);
+      await d.begin();
+      await d.asService();
+      await deleter.query("SET LOCAL statement_timeout = '10s'");
+      const deleting = d.attempt<{ value: { outcome: string } }>('SELECT delete_user_account_data($1) AS value', [victim.id]);
+      assert.equal(await waitsOn(deleter, writer), true, 'the deletion waits for the row the session locked');
+      const failure = await write(w);
+      await writer.query('ROLLBACK');
+      const deleted = await deleting;
+      await deleter.query('COMMIT');
+      return { write: failure?.code, deletion: deleted.error?.code ?? deleted.rows[0].value.outcome };
+    });
+
+  assert.deepEqual(await race(E.T, 'SELECT id FROM game_lists WHERE owner_id = $1 FOR UPDATE', async (w) =>
+    (await w.attempt("UPDATE game_lists SET title = 'Renomeada' WHERE owner_id = auth.uid()")).error), { write: '42501', deletion: 'deleted' });
+  assert.deepEqual(await race(E.Q, 'SELECT id FROM game_logs WHERE user_id = $1 FOR UPDATE', async (w) =>
+    (await w.attempt('SELECT save_registro($1, $2, $3)', [game, JSON.stringify({ id: randomUUID(), status_after: 'finished', finished_on: '2026-12-02', finished_precision: 'day', visibility: 'public' }), null])).error),
+  { write: '42501', deletion: 'deleted' });
+  await committed(async (_c, client) => {
+    assert.deepEqual(await rowsOf(client, 'SELECT id FROM profiles WHERE id = ANY ($1)', [[E.T.id, E.Q.id]]), []);
+  });
+});
+
+test('while a deletion is open, the account cannot touch tables that do not point at profiles', async () => {
+  const P = { V: person(151, 'admin@gmail.com'), W: person(152, 'outro@gmail.com') };
+  const game = id(1501);
+  await committed(async (c, client) => {
+    await c.asService();
+    for (const who of Object.values(P)) await c.call('ensure_profile($1)', [who.id]);
+    await c.asOwner();
+    await client.query('INSERT INTO games(id, title) VALUES ($1, $2)', [game, 'Jogo comentado']);
+    await client.query("INSERT INTO user_roles(user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'", [P.V.id]);
+  });
+  const club = await soloClub(P.W, 'clube-do-outro');
+  await join(club, P.W, [P.V]);
+  const comment = await committed(async (c, client) => {
+    await c.asUser(P.W);
+    await c.call("manage_club_member($1, $2, 'admin')", [club, P.V.id]);
+    await c.asOwner();
+    await client.query(`INSERT INTO club_cycles(club_id, month, game_id, status, started_at, ends_at)
+      VALUES ($1, '2026-12', $2, 'active', now() - interval '10 days', now() + interval '20 days')`, [club, game]);
+    await c.asUser(P.W);
+    await c.resetLimits();
+    return (await client.query("INSERT INTO club_comments(club_id, user_id, game_id, club_month, body) VALUES ($1, auth.uid(), $2, '2026-12', 'Comentário do outro') RETURNING id", [club, game])).rows[0].id as string;
+  });
+  const goty = async () => committed(async (_c, client) => rowsOf(client, 'SELECT status, updated_at FROM goty_events WHERE edition_year = 2026'));
+  const before = await goty();
+  const failures = await withClients(2, async ([deleter, writer]) => {
+    const d = session(deleter, keys);
+    const w = session(writer, keys);
+    await d.begin();
+    await d.asService();
+    assert.equal((await d.call<{ outcome: string }>('delete_user_account_data($1)', [P.V.id])).outcome, 'deleted');
+    await w.begin();
+    await w.asUser(P.V);
+    await writer.query("SET LOCAL statement_timeout = '5s'");
+    const out = [
+      (await w.attempt('UPDATE club_settings SET vote_limit = 2, vote_limit_custom = true WHERE club_id = $1', [club])).error,
+      (await w.attempt('DELETE FROM club_comments WHERE id = $1', [comment])).error,
+      (await w.attempt("SELECT set_goty_event_settings(2026, 'locked')")).error,
+    ].map((error) => [error?.code, error?.message]);
+    await writer.query('ROLLBACK');
+    await deleter.query('COMMIT');
+    return out;
+  });
+  assert.deepEqual(failures, Array(3).fill(['42501', 'Account deletion in progress']));
+  await committed(async (_c, client) => {
+    assert.deepEqual(await rowsOf(client, 'SELECT vote_limit_custom FROM club_settings WHERE club_id = $1', [club]), [{ vote_limit_custom: false }]);
+    assert.equal((await rowsOf(client, 'SELECT 1 FROM club_comments WHERE id = $1', [comment])).length, 1);
+  });
+  assert.deepEqual(await goty(), before);
 });

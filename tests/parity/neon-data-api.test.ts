@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { issuer, session, URLS, type Person } from './neon-session';
@@ -105,6 +106,42 @@ test('the fallback build of 001 reads request.jwt.claims when pg_session_jwt is 
   } finally {
     await plain.query('ROLLBACK');
     await plain.end();
+  }
+});
+
+test('001 runs as a non-superuser database owner when the API roles were created without ADMIN OPTION for it', async () => {
+  const admin = new pg.Client({ connectionString: URLS.source });
+  await admin.connect();
+  const database = `neon_owned_${Date.now()}`;
+  try {
+    await admin.query(`DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neondb_owner') THEN CREATE ROLE neondb_owner LOGIN CREATEROLE; END IF;
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN CREATE ROLE authenticator LOGIN NOINHERIT; END IF;
+    END $$`);
+    await admin.query(`CREATE DATABASE ${database} OWNER neondb_owner`);
+    const url = new URL(URLS.source);
+    url.pathname = `/${database}`;
+    url.username = 'neondb_owner';
+    const owner = new pg.Client({ connectionString: url.toString() });
+    const warnings: string[] = [];
+    owner.on('notice', (notice) => warnings.push(notice.message ?? ''));
+    await owner.connect();
+    try {
+      const file = readFileSync('infra/neon-app/001_neon_auth_compat.sql', 'utf8');
+      const held = await owner.query(`SELECT rolsuper, pg_has_role('authenticated', 'USAGE') AS usage FROM pg_roles WHERE rolname = current_user`);
+      assert.deepEqual(held.rows[0], { rolsuper: false, usage: false }, 'the owner neither is a superuser nor holds authenticated');
+      await owner.query(file);
+      await owner.query(file);
+      assert.ok(warnings.some((w) => w.includes('authenticated') && w.includes('authenticator')), warnings.join('\n'));
+      const [state] = (await owner.query(`SELECT to_regprocedure('auth.uid()') IS NOT NULL AS uid, to_regprocedure('auth.role()') IS NOT NULL AS role,
+        has_schema_privilege('authenticated', 'auth', 'USAGE') AS usage`)).rows;
+      assert.deepEqual(state, { uid: true, role: true, usage: true });
+    } finally {
+      await owner.end();
+    }
+  } finally {
+    await admin.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    await admin.end();
   }
 });
 

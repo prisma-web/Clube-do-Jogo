@@ -18,19 +18,23 @@ END $$;
 
 DO $$
 DECLARE
-  connector text;
+  grantee text;
+  api_role text;
 BEGIN
-  FOREACH connector IN ARRAY ARRAY['authenticator', 'pgrst_authenticator'] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = connector) THEN
-      EXECUTE format('GRANT anon, authenticated, service_role TO %I', connector);
-    END IF;
+  FOR grantee, api_role IN
+    SELECT g.rolname, r.name
+    FROM pg_roles g
+    CROSS JOIN unnest(CASE WHEN g.rolname = 'anonymous' THEN ARRAY['anon'] ELSE ARRAY['anon', 'authenticated', 'service_role'] END) r(name)
+    WHERE g.rolname IN ('authenticator', 'pgrst_authenticator', 'anonymous', current_user) AND NOT g.rolsuper
+    ORDER BY 1, 2
+  LOOP
+    CONTINUE WHEN pg_has_role(grantee, api_role, 'MEMBER');
+    BEGIN
+      EXECUTE format('GRANT %I TO %I', api_role, grantee);
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE WARNING '% was not granted to %: grant it from a role that holds ADMIN OPTION on %', api_role, grantee, api_role;
+    END;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anonymous') THEN
-    GRANT anon TO anonymous;
-  END IF;
-  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
-    EXECUTE format('GRANT anon, authenticated, service_role TO %I', current_user);
-  END IF;
 END $$;
 
 CREATE SCHEMA IF NOT EXISTS extensions;

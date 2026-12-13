@@ -13,7 +13,7 @@ const PUSH_TABLES = [
 ];
 const NEON_ONLY_FUNCTIONS = [
   'public.ensure_profile(uuid,text,text)', 'public.delete_user_account_data(uuid)', 'private.api_caller()',
-  'private.deleted_account_ids()', 'private.guard_deleted_profile()', 'private.assert_live_actor()',
+  'private.deleted_account_ids()', 'private.guard_deleted_profile()', 'private.assert_live_actor()', 'private.assured_uid()',
 ];
 const NEON_ONLY_POLICY = ':hide_deleted_accounts:';
 const NEON_ONLY_TRIGGERS = [':neon_live_actor', ':neon_guard_deleted_profile'];
@@ -420,7 +420,8 @@ async function identities(source, opts) {
   const list = [];
   const withoutEmail = [];
   for (const row of rows) {
-    const chosen = mapped.get(row.user_id) ?? (row.email ? mapped.get(normalizeEmail(row.email)) : undefined) ?? row.email;
+    const raw = mapped.get(row.user_id) ?? (row.email ? mapped.get(normalizeEmail(row.email)) : undefined) ?? row.email;
+    const chosen = typeof raw === 'string' ? raw.trim() : '';
     if (!chosen) {
       withoutEmail.push(row.user_id);
       continue;

@@ -18,6 +18,7 @@ const PEOPLE = [
 const DELETED = { id: id(5), email: 'gone@gmail.com' };
 const ANONYMOUS = { id: id(6), email: null };
 const NO_EMAIL = { id: id(7), email: null };
+const BLANK_EMAIL = { id: id(8), email: '   ' };
 const GAMES = [id(201), id(202), id(203)];
 const SCRIPT = 'scripts/migration/supabase-to-neon.mjs';
 const SECRET_EMAILS = ['ana.legacy@example.com', 'bia@gmail.com', 'caio@outlook.com', 'duda@gmail.com', 'caio.google@gmail.com'];
@@ -53,7 +54,7 @@ async function populateSource() {
   }
   await source.query("INSERT INTO auth.users(id, email, deleted_at) VALUES ($1, $2, now())", [DELETED.id, DELETED.email]);
   await source.query('INSERT INTO auth.users(id, email, is_anonymous) VALUES ($1, $2, true)', [ANONYMOUS.id, ANONYMOUS.email]);
-  await source.query('INSERT INTO auth.users(id, email) VALUES ($1, $2)', [NO_EMAIL.id, NO_EMAIL.email]);
+  for (const who of [NO_EMAIL, BLANK_EMAIL]) await source.query('INSERT INTO auth.users(id, email) VALUES ($1, $2)', [who.id, who.email]);
   for (const [n, game] of GAMES.entries()) await source.query('INSERT INTO games(id, title, duration_hours) VALUES ($1, $2, 12.5)', [game, `Jogo migrado ${n}`]);
   await source.query('CREATE SEQUENCE private.parity_counter');
   await source.query("SELECT nextval('private.parity_counter') FROM generate_series(1, 41)");
@@ -148,7 +149,7 @@ test('the guards refuse Supabase-shaped targets, a target equal to the source an
   assert.equal(pooled.status, 2);
   assert.match(pooled.stderr, /looks like Supabase/);
   const sourceProfiles = Number((await source.query('SELECT count(*) AS n FROM profiles')).rows[0].n);
-  assert.equal(sourceProfiles, PEOPLE.length + 3);
+  assert.equal(sourceProfiles, PEOPLE.length + 4);
 });
 
 test('execute copies every table 1:1 with checksums, keeps sequences and exports D1 identities', async () => {
@@ -163,7 +164,7 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   const result = JSON.parse(readFileSync(report, 'utf8'));
   assert.equal(result.committed, true);
   assert.ok(result.elapsedMs < 60_000, `${result.elapsedMs} ms`);
-  assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id] });
+  assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id, BLANK_EMAIL.id] });
   assert.equal(result.sequences, 1);
 
   const tables = Object.keys(result.sourceRows);
