@@ -7,7 +7,7 @@ installWebCrypto({ digest: (algorithm, data) => digest(DIGESTS[algorithm], data)
 
 import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
-import { createClubScopedClient, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { createClubScopedClient, REALTIME_OPTIONS, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { getSupabaseConfig } from './config';
 import { nativeStorage } from './storage';
 
@@ -30,6 +30,7 @@ export function getMobileSupabaseClient(): DataSupabaseClient | null {
       flowType: 'pkce',
     },
     global: { fetch: scopedFetch(null) },
+    realtime: REALTIME_OPTIONS,
   });
   return mobileClient;
 }

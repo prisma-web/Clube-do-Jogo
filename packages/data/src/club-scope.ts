@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database, DataSupabaseClient } from './supabase';
 
+export const REALTIME_OPTIONS = {
+  timeout: 20_000,
+  reconnectAfterMs: (tries: number) => Math.min(60_000, 2_000 * 2 ** Math.max(0, tries - 1)) + Math.round(Math.random() * 3_000),
+};
+
 export const clubScopedTables: ReadonlySet<string> = new Set([
   'votes',
   'club_comments',
@@ -71,6 +76,7 @@ export function createClubScopedClient(account: DataSupabaseClient, config: Club
   const scoped = createClient<Database>(config.url, config.key, {
     accessToken: async () => (await account.auth.getSession()).data.session?.access_token || null,
     global: { fetch: scopedFetch(config.clubId, config.fetch) },
+    realtime: REALTIME_OPTIONS,
   });
   return new Proxy(scoped, {
     get(target, property) {
