@@ -501,9 +501,10 @@ test('pins the club administration wording', () => {
 });
 
 test('pins the trailer wording', () => {
-  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
+  assert.deepEqual([trailerLabels.play, trailerLabels.close, trailerLabels.restore, trailerLabels.unavailable, trailerLabels.openYoutube, trailerLabels.title('Hades')], [
     'Trailer',
     'Fechar trailer',
+    'Voltar ao trailer',
     'Não foi possível abrir o trailer',
     'Abrir no YouTube',
     'Trailer de Hades',
