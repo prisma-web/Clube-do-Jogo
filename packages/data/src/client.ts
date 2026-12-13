@@ -254,6 +254,7 @@ export const CATALOG_GAME_COLUMNS =
 export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
 const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
 const CYCLE_GAME_COLUMNS = `${CATALOG_GAME_COLUMNS},release_date,created_by,merged_into`;
+export const CYCLE_SELECT = `${CYCLE_COLUMNS}, game:games (${CYCLE_GAME_COLUMNS})`;
 
 type RawVote = {
   game_id: string;
@@ -800,7 +801,7 @@ export class DataClient {
       const clubId = this.requireClub('ler ciclos');
       const { data, error } = await this.client('ler ciclos')
         .from('club_cycles')
-        .select(`${CYCLE_COLUMNS}, game:games (${CYCLE_GAME_COLUMNS})`)
+        .select(CYCLE_SELECT)
         .eq('club_id', clubId)
         .order('month', { ascending: false });
       if (error) throw error;

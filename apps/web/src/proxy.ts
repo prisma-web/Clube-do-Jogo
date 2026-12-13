@@ -3,11 +3,19 @@ import { createServerClient } from "@supabase/ssr";
 import { anonymousGate, apiGate } from "@/lib/rate-limit";
 import { resolveTheme } from "@clube-do-jogo/domain/themes";
 import { OWN_PROFILE, PROFILE_THEME_COOKIE, profileInPath } from "@/lib/profile-theme";
-import { isPublicCatalogApi } from "@/lib/public-catalog";
+import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 
 const PROFILE_THEME_WAIT_MS = 800;
+
+function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
+  const target = catalogRewrite(request.method, request.nextUrl, visitor);
+  if (!target) return response;
+  const rewrite = NextResponse.rewrite(target, { request });
+  response.cookies.getAll().forEach((cookie) => rewrite.cookies.set(cookie));
+  return rewrite;
+}
 
 export async function proxy(request: NextRequest) {
   if (
@@ -138,7 +146,7 @@ export async function proxy(request: NextRequest) {
           { error: "Entre na sua conta para ver o catálogo agora." },
           { status: 503 },
         );
-      return response;
+      return catalogResponse(request, response, !carriesCredentials(request.headers) && !response.cookies.getAll().length);
     }
     const bucket = path.includes("billing")
       ? "checkout"
@@ -193,7 +201,7 @@ export async function proxy(request: NextRequest) {
       else if (request.cookies.has(PROFILE_THEME_COOKIE)) response.cookies.delete({ name: PROFILE_THEME_COOKIE, path: "/perfil" });
     }
   }
-  return response;
+  return isApi ? catalogResponse(request, response, false) : response;
 }
 export const config = {
   matcher: [

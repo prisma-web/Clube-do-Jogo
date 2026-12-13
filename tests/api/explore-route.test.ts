@@ -8,10 +8,19 @@ let claims: { sub: string } | null = null;
 let rpc: Record<string, { data: unknown; error: unknown }> = {};
 let searches: Array<{ query: string; sort?: string; limit?: number }> = [];
 let catalogDown = false;
+let sessions: string[] = [];
+
+const client = (session: string) => ({
+  rpc: async (name: string) => {
+    sessions.push(`${session}:${name}`);
+    return rpc[name] ?? { data: null, error: { message: `no ${name}` } };
+  },
+});
 
 mock.module('../../apps/web/src/lib/supabase/server', {
   exports: {
-    createClient: async () => ({ rpc: async (name: string) => rpc[name] ?? { data: null, error: { message: `no ${name}` } } }),
+    createClient: async () => client('request'),
+    createVisitorClient: () => client('visitor'),
     getRequestClaims: async () => claims,
   },
 });
@@ -35,6 +44,10 @@ const community = (trending: number) => ({
   trending: games('community', trending).map((item) => ({ game: item, people: 2 })),
 });
 
+const explore = (query = '', headers: Record<string, string> = {}) => new Request(`https://clube.test/api/explore${query}`, { headers });
+const SHARED = 'public, s-maxage=120, stale-while-revalidate=600';
+const SESSION_COOKIE = { cookie: 'clube-tema=noite; sb-abcd-auth-token.0=base64-eyJhY2Nlc3NfdG9rZW4iOiJtZW1iZXIifQ' };
+
 mock.method(console, 'error', () => undefined);
 
 beforeEach(() => {
@@ -42,11 +55,12 @@ beforeEach(() => {
   rpc = {};
   searches = [];
   catalogDown = false;
+  sessions = [];
 });
 
 test('/api/explore keeps community trends when there are enough and drops thin sections', async () => {
   rpc.explore_home = { data: community(4), error: null };
-  const body = await (await (await home).GET()).json();
+  const body = await (await (await home).GET(explore())).json();
   assert.deepEqual(searches.map(({ sort }) => sort).sort(), ['anticipated', 'recent']);
   assert.equal(body.trending[0].people, 2);
   assert.deepEqual([body.lists.length, body.people.length, body.recent.length, body.upcoming.length], [0, 2, 12, 12]);
@@ -55,11 +69,11 @@ test('/api/explore keeps community trends when there are enough and drops thin s
 
 test('/api/explore shows the saved trending list as it is and never fills it with arbitrary catalog games', async () => {
   rpc.explore_home = { data: community(3), error: null };
-  let body = await (await (await home).GET()).json();
+  let body = await (await (await home).GET(explore())).json();
   assert.deepEqual(body.trending, [], 'a thin list is hidden, not padded');
   assert.ok(!searches.some(({ sort }) => sort === 'popular'));
   rpc.explore_home = { data: null, error: { message: 'down' } };
-  const response = await (await home).GET();
+  const response = await (await home).GET(explore());
   body = await response.json();
   assert.deepEqual([response.status, body.trending, body.recent.length], [200, [], 12]);
 });
@@ -67,10 +81,42 @@ test('/api/explore shows the saved trending list as it is and never fills it wit
 test('/api/explore answers 503 only when nothing can be read', async () => {
   catalogDown = true;
   rpc.explore_home = { data: community(4), error: null };
-  const partial = await (await home).GET();
+  const partial = await (await home).GET(explore());
   assert.deepEqual([partial.status, (await partial.json()).recent], [200, []]);
   rpc = {};
-  assert.equal((await (await home).GET()).status, 503);
+  assert.equal((await (await home).GET(explore())).status, 503);
+});
+
+test('/api/explore lets the CDN share only a complete home read by a visitor on the anonymous address', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  const cache = async (query: string, headers?: Record<string, string>) =>
+    (await (await home).GET(explore(query, headers))).headers.get('cache-control');
+  assert.equal(await cache('?anonymous=1'), SHARED);
+  assert.equal(await cache(''), 'private, no-store');
+  claims = { sub: 'member-1' };
+  assert.equal(await cache('?anonymous=1', SESSION_COOKIE), 'private, no-store', 'a member never gets a shared copy');
+  claims = null;
+  rpc = {};
+  assert.equal(await cache('?anonymous=1'), 'private, no-store', 'a home missing a section is not shared');
+});
+
+test('/api/explore reads a shared visitor home without any member session', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  const response = await (await home).GET(explore('?anonymous=1'));
+  assert.equal(response.headers.get('cache-control'), SHARED);
+  assert.deepEqual(sessions, ['visitor:explore_home'], 'the shared copy comes from a client with no cookies and no token');
+  assert.ok(!JSON.stringify((await response.json()).recent).includes('created_by'), 'the shared copy carries the public columns only');
+});
+
+test('/api/explore never shares a request that carries a session, even when the session cannot be verified', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  claims = null;
+  for (const headers of [SESSION_COOKIE, { authorization: 'Bearer member-token' }]) {
+    sessions = [];
+    const response = await (await home).GET(explore('?anonymous=1', headers));
+    assert.equal(response.headers.get('cache-control'), 'private, no-store', JSON.stringify(headers));
+    assert.deepEqual(sessions, ['request:explore_home'], JSON.stringify(headers));
+  }
 });
 
 test('/api/search/all brings a few games, lists and people, each saying if there is more', async () => {

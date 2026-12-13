@@ -8,7 +8,6 @@ import {
   createCommentsClient,
   createNotesClient,
   NotesConflictError,
-  type CommentRealtimeEvent,
 } from '@clube-do-jogo/data';
 import type { LocalNote } from '@clube-do-jogo/domain';
 
@@ -125,36 +124,9 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null }> {
   }
 }
 
-class FakeChannel {
-  private readonly handlers = new Map<string, Array<(payload: unknown) => void>>();
-  private statusHandler: ((status: string) => void) | undefined;
-
-  on(_event: string, filter: { table: string }, handler: (payload: unknown) => void) {
-    const current = this.handlers.get(filter.table) || [];
-    current.push(handler);
-    this.handlers.set(filter.table, current);
-    return this;
-  }
-
-  subscribe(handler?: (status: string) => void) {
-    this.statusHandler = handler;
-    handler?.('SUBSCRIBED');
-    return this;
-  }
-
-  emit(table: string, payload: unknown) {
-    this.handlers.get(table)?.forEach(handler => handler(payload));
-  }
-
-  status(status: string) {
-    this.statusHandler?.(status);
-  }
-}
-
 function fakeSupabase(userId: string, seed: Record<string, FakeRow[]> = {}) {
   const rows = new Map(Object.entries(seed).map(([table, values]) => [table, values.map(copyRow)]));
   const calls: Array<{ table: string; method: string; value?: unknown }> = [];
-  const channels: FakeChannel[] = [];
   let currentUserId = userId;
   const supabase = {
     auth: {
@@ -164,16 +136,8 @@ function fakeSupabase(userId: string, seed: Record<string, FakeRow[]> = {}) {
     from(table: string) {
       return new FakeQuery(table, rows, calls);
     },
-    channel() {
-      const channel = new FakeChannel();
-      channels.push(channel);
-      return channel;
-    },
-    removeChannel() {
-      return Promise.resolve('ok');
-    },
   } as unknown as SupabaseClient;
-  return { supabase, rows, calls, channels, setUserId: (nextUserId: string) => { currentUserId = nextUserId; } };
+  return { supabase, rows, calls, setUserId: (nextUserId: string) => { currentUserId = nextUserId; } };
 }
 
 function localNote(userId: string, gameId: string, overrides: Partial<LocalNote> = {}): LocalNote {
@@ -223,7 +187,7 @@ test('comentários constroem threads, perfis e reações pelo ciclo e clube filt
   assert.equal(comments[0]?.reactions[0]?.reactedByMe, true);
 });
 
-test('comentários rejeitam histórico, aplicam mutações próprias e deduplicam realtime', async () => {
+test('comentários rejeitam histórico e aplicam mutações próprias', async () => {
   const fake = fakeSupabase('member', {
     club_comments: [],
     comment_reactions: [],
@@ -250,30 +214,11 @@ test('comentários rejeitam histórico, aplicam mutações próprias e deduplica
   assert.equal(fake.rows.get('comment_reactions')?.[0]?.club_id, CLUB);
   await client.setReaction({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', commentId: created.id, emoji: '💜', enabled: false });
 
-  const events: CommentRealtimeEvent[] = [];
-  const statuses: string[] = [];
-  const unsubscribe = client.subscribe({
-    userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09', onEvent: event => events.push(event), onStatus: status => statuses.push(status),
-  });
-  assert.deepEqual(statuses, ['SUBSCRIBED']);
-  const payload = {
-    eventType: 'INSERT',
-    new: { id: created.id, user_id: 'member', game_id: 'game-1', club_month: '2026-09', parent_id: null, created_at: edited.created_at, updated_at: edited.updated_at },
-    old: {},
-  };
-  fake.channels[0]?.emit('club_comments', payload);
-  fake.channels[0]?.emit('club_comments', payload);
-  assert.equal(events.length, 1);
-  fake.channels[0]?.emit('club_comments', { eventType: 'DELETE', old: { id: created.id } });
-  assert.equal(events.length, 2);
   fake.setUserId('other');
   await assert.rejects(
     client.read({ userId: 'member', isDemo: false, gameId: 'game-1', clubMonth: '2026-09' }),
     /autorizada/i,
   );
-  unsubscribe();
-  fake.channels[0]?.emit('club_comments', payload);
-  assert.equal(events.length, 2);
 });
 
 test('notas preservam identidade, imagem e timestamps e leem snapshots sem escrever', async () => {

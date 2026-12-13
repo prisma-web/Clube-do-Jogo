@@ -11,7 +11,8 @@ import {
   type ThreadNotificationLevel,
   type ThreadState,
 } from '@clube-do-jogo/domain';
-import { uniqueTopic, untypedClient, type DataSupabaseClient } from './supabase';
+import { watchChanges } from './realtime';
+import { untypedClient, type DataSupabaseClient } from './supabase';
 
 async function rpc<T>(supabase: DataSupabaseClient, name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await untypedClient(supabase).rpc(name, args);
@@ -77,27 +78,28 @@ export function setThreadLevel(supabase: DataSupabaseClient, kind: ThreadKind, t
 
 export interface ThreadChange {
   eventType: string;
+  table: string;
+  new: Record<string, unknown>;
   old: Record<string, unknown>;
 }
 
-export function threadChangeId(change: ThreadChange): string | null {
-  const id = change.old.id ?? change.old.message_id ?? change.old.comment_id;
-  return typeof id === 'string' ? id : null;
+const REACTION_TABLES: ReadonlySet<string> = new Set(['club_message_reactions', 'comment_reactions']);
+
+function changedMessageId(change: ThreadChange): unknown {
+  if (!REACTION_TABLES.has(change.table)) return change.eventType === 'DELETE' ? change.old.id : null;
+  const row = change.eventType === 'DELETE' ? change.old : change.new;
+  return row.message_id ?? row.comment_id;
 }
 
 export function threadChangeMatters(change: ThreadChange, loaded: readonly Pick<ThreadMessage, 'id'>[] | undefined): boolean {
-  if (change.eventType !== 'DELETE') return true;
-  const id = threadChangeId(change);
-  return id === null || !loaded || loaded.some(message => message.id === id);
+  const id = changedMessageId(change);
+  return typeof id !== 'string' || !loaded || loaded.some(message => message.id === id);
 }
 
 export function threadTables(kind: ThreadKind, clubId: string, threadId: string) {
-  return {
-    messages: kind === 'cycle' ? 'club_comments' : 'club_messages',
-    reactions: kind === 'cycle' ? 'comment_reactions' : 'club_message_reactions',
-    messageFilter: kind === 'cycle' ? `club_id=eq.${clubId}` : `thread_id=eq.${threadId}`,
-    reactionFilter: `club_id=eq.${clubId}`,
-  };
+  return kind === 'cycle'
+    ? { messages: 'club_comments', reactions: 'comment_reactions', messageFilter: `cycle_id=eq.${threadId}`, reactionFilter: `cycle_id=eq.${threadId}` }
+    : { messages: 'club_messages', reactions: 'club_message_reactions', messageFilter: `thread_id=eq.${threadId}`, reactionFilter: `club_id=eq.${clubId}` };
 }
 
 export function subscribeThread(
@@ -106,19 +108,10 @@ export function subscribeThread(
   onChange: (change: ThreadChange) => void,
 ): () => void {
   const tables = threadTables(target.kind, target.clubId, target.threadId);
-  const client = untypedClient(supabase);
-  let channel: ReturnType<typeof client.channel> | null = null;
-  const timer = setTimeout(() => {
-    channel = client
-      .channel(uniqueTopic(`thread:${target.kind}:${target.threadId}`))
-      .on('postgres_changes', { event: '*', schema: 'public', table: tables.messages, filter: tables.messageFilter }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: tables.reactions, filter: tables.reactionFilter }, onChange)
-      .subscribe();
-  }, 0);
-  return () => {
-    clearTimeout(timer);
-    if (channel) void client.removeChannel(channel);
-  };
+  return watchChanges(supabase, [
+    { event: '*', table: tables.messages, filter: tables.messageFilter },
+    { event: '*', table: tables.reactions, filter: tables.reactionFilter },
+  ], { onChange });
 }
 
 export function demoThread(kind: ThreadKind, threadId: string, comments: readonly ClubComment[] = demoComments): ThreadState {

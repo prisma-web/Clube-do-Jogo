@@ -49,18 +49,36 @@ test('conversa: o erro do banco sobe para quem chamou', async () => {
   await assert.rejects(readThreadPage(supabase, 'club', 't1'), { code: '42501' });
 });
 
-test('conversa ao vivo: ciclo escuta os comentários do clube; conversa solta escuta só a própria conversa', () => {
-  assert.deepEqual(threadTables('cycle', 'k1', 'c1'), { messages: 'club_comments', reactions: 'comment_reactions', messageFilter: 'club_id=eq.k1', reactionFilter: 'club_id=eq.k1' });
+test('conversa ao vivo: ciclo escuta só o próprio ciclo; conversa solta escuta só a própria conversa', () => {
+  assert.deepEqual(threadTables('cycle', 'k1', 'c1'), { messages: 'club_comments', reactions: 'comment_reactions', messageFilter: 'cycle_id=eq.c1', reactionFilter: 'cycle_id=eq.c1' });
   assert.deepEqual(threadTables('club', 'k1', 't1'), { messages: 'club_messages', reactions: 'club_message_reactions', messageFilter: 'thread_id=eq.t1', reactionFilter: 'club_id=eq.k1' });
 });
 
 test('conversa ao vivo: apagar algo que não está na tela não recarrega', () => {
   const loaded = [{ id: 'm1' }];
-  assert.equal(threadChangeMatters({ eventType: 'INSERT', old: {} }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { id: 'm1' } }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { message_id: 'm9' } }, loaded), false);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: {} }, loaded), true);
-  assert.equal(threadChangeMatters({ eventType: 'DELETE', old: { id: 'm9' } }, undefined), true);
+  const message = (eventType: string, old: Record<string, unknown>, row: Record<string, unknown> = {}) => ({ eventType, table: 'club_messages', new: row, old });
+  assert.equal(threadChangeMatters(message('INSERT', {}, { id: 'm2' }), loaded), true);
+  assert.equal(threadChangeMatters(message('DELETE', { id: 'm1' }), loaded), true);
+  assert.equal(threadChangeMatters(message('DELETE', { id: 'm9' }), loaded), false);
+  assert.equal(threadChangeMatters(message('DELETE', {}), loaded), true);
+  assert.equal(threadChangeMatters(message('DELETE', { id: 'm9' }), undefined), true);
+});
+
+test('conversa ao vivo: reação em mensagem de outra conversa do clube não recarrega', () => {
+  const loaded = [{ id: 'm1' }];
+  const reaction = (eventType: string, row: Record<string, unknown>, table = 'club_message_reactions') =>
+    eventType === 'DELETE' ? { eventType, table, new: {}, old: row } : { eventType, table, new: row, old: {} };
+  assert.equal(threadChangeMatters(reaction('INSERT', { id: 'r1', message_id: 'm1' }), loaded), true);
+  assert.equal(threadChangeMatters(reaction('INSERT', { id: 'r2', message_id: 'outra' }), loaded), false);
+  assert.equal(threadChangeMatters(reaction('INSERT', { id: 'r3', comment_id: 'm1' }, 'comment_reactions'), loaded), true);
+  assert.equal(threadChangeMatters(reaction('INSERT', { id: 'r4', message_id: 'outra' }), undefined), true);
+  assert.equal(threadChangeMatters(reaction('DELETE', { id: 'r5', message_id: 'outra' }), loaded), false);
+});
+
+test('conversa ao vivo: reação removida sem a mensagem no evento ainda recarrega', () => {
+  const loaded = [{ id: 'm1' }];
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', table: 'club_message_reactions', new: {}, old: { id: 'r1' } }, loaded), true);
+  assert.equal(threadChangeMatters({ eventType: 'DELETE', table: 'comment_reactions', new: {}, old: { id: 'r2' } }, loaded), true);
 });
 
 test('conversa na demonstração: comentários e respostas em ordem, com citação e reações', () => {
