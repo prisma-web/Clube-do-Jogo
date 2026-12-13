@@ -735,3 +735,46 @@ test('while a deletion is open, the account cannot touch tables that do not poin
   });
   assert.deepEqual(await goty(), before);
 });
+
+test('unassured and deleted sessions are still rejected by assure_reader, profile_stats, profile_follows and api_gate', async () => {
+  const live = person(161, 'vivo-stats@gmail.com');
+  const gone = person(162, 'excluido-stats@gmail.com');
+  const game = id(1601);
+  await committed(async (c, client) => {
+    await c.asService();
+    await c.call('ensure_profile($1, $2)', [live.id, 'Pessoa Viva']);
+    await c.call('ensure_profile($1, $2)', [gone.id, 'Pessoa Excluida']);
+    await c.asOwner();
+    await client.query('INSERT INTO games(id, title) VALUES ($1, $2)', [game, 'Jogo Publico']);
+    await c.asUser(live);
+    await c.call('save_registro($1, $2, $3)', [
+      game,
+      JSON.stringify({ id: randomUUID(), status_after: 'finished', finished_on: '2026-12-03', finished_precision: 'day', review: 'Excelente campanha principal do começo ao fim.', visibility: 'public' }),
+      null,
+    ]);
+    await c.asService();
+    assert.equal((await c.call<{ outcome: string }>('delete_user_account_data($1)', [gone.id])).outcome, 'deleted');
+  });
+
+  await committed(async (c) => {
+    await c.asAnon();
+    const anonStats = await c.call<{ logs: number; visible: boolean }>('profile_stats($1)', [live.id]);
+    assert.equal(anonStats.visible, true);
+    assert.equal(anonStats.logs, 1);
+  });
+
+  await committed(async (c) => {
+    await c.asUser(live);
+    assert.equal(await c.call<string>('api_gate($1)', ['catalog']), 'ok');
+  });
+
+  await committed(async (c) => {
+    await c.asUser(gone);
+    assert.equal((await c.attempt('SELECT private.assure_reader()')).error?.code, '42501');
+    assert.equal((await c.attempt('SELECT explore_home()')).error?.code, '42501');
+    assert.equal((await c.attempt('SELECT search_people()')).error?.code, '42501');
+    assert.equal((await c.attempt('SELECT profile_stats($1)', [live.id])).error?.code, '42501');
+    assert.equal((await c.attempt('SELECT profile_follows($1)', [live.id])).error?.code, '42501');
+    assert.equal(await c.call<string>('api_gate($1)', ['catalog']), 'unassured');
+  });
+});

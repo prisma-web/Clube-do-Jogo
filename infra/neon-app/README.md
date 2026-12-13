@@ -70,14 +70,17 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 - **Sessão não garantida**: `private.assured_uid()` devolve `auth.uid()` só quando `session_assured()` é verdadeiro,
   senão `NULL`. O `003` troca `auth.uid()` por ela (`(SELECT private.assured_uid())` no corpo, para o planejador
   avaliar uma vez por consulta, e `private.assured_uid()` em valores padrão de parâmetro, como o de `is_admin`) em
-  toda função de `public` e `private`, `SECURITY DEFINER` ou não, menos funções de gatilho, `session_assured()` e
-  `ensure_profile`. Assim um `sub` forjado sem JWK ou o token de uma conta excluída é tratado como anônimo:
-  `visible_profile_ids()` e `readable_library_user_ids()` devolvem `{}`, `public_profile`, `can_view_profile` e
-  `can_read_library` respondem como para um visitante, `preview_club_invite` não devolve `membership`,
-  `consume_request_limit` devolve `false` sem gastar a cota da pessoa nomeada, `is_admin()` devolve `false` e
-  `cast_vote`, `create_club` e as outras RPCs de escrita recusam com `Authentication required`. As funções de
-  gatilho continuam lendo `auth.uid()`, porque lá `NULL` quer dizer escrita do sistema; a escrita de uma sessão não
-  garantida não chega a elas, porque `neon_live_actor` a recusa.
+  toda função de `public` e `private`, `SECURITY DEFINER` ou não, menos funções de gatilho, `session_assured()`,
+  `ensure_profile` e as quatro funções que distinguem visitante (`auth.uid() IS NULL`) de sessão inválida ou excluída
+  (`private.assure_reader()`, `public.profile_stats(uuid)`, `public.profile_follows(uuid,text,integer)` e
+  `public.api_gate(text)` — estas continuam devolvendo `42501` ou `'unassured'` antes de ler dados). Nas demais, um
+  `sub` forjado sem JWK ou o token de uma conta excluída é tratado como anônimo: `visible_profile_ids()` e
+  `readable_library_user_ids()` devolvem `{}`, `public_profile`, `can_view_profile` e `can_read_library` respondem
+  como para um visitante, `preview_club_invite` não devolve `membership`, `consume_request_limit` devolve `false` sem
+  gastar a cota da pessoa nomeada, `is_admin()` devolve `false` e `cast_vote`, `create_club` e as outras RPCs de
+  escrita recusam com `Authentication required`. As funções de gatilho continuam lendo `auth.uid()`, porque lá `NULL`
+  quer dizer escrita do sistema; a escrita de uma sessão não garantida não chega a elas, porque `neon_live_actor` a
+  recusa.
 - **`list_own_sessions()`**: devolve só a sessão atual, montada do JWT (`sid`, `iat`), até o app
   listar sessões pelo `apps/cf-api`.
 - **FKs**: reancorar em `profiles` mantém a integridade e o efeito cascata que a exclusão de

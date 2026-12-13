@@ -276,7 +276,11 @@ END $$;
 DO $$
 DECLARE
   fn regprocedure;
-  kept regprocedure[] := ARRAY['public.session_assured()', 'private.assured_uid()', 'public.ensure_profile(uuid,text,text)']::regprocedure[];
+  kept regprocedure[] := ARRAY[
+    'public.session_assured()', 'private.assured_uid()', 'public.ensure_profile(uuid,text,text)',
+    'private.assure_reader()', 'public.profile_stats(uuid)', 'public.profile_follows(uuid,text,integer)',
+    'public.api_gate(text)'
+  ]::regprocedure[];
   scope text := $q$
     FROM pg_proc p
     WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prokind = 'f'
