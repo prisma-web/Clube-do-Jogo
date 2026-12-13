@@ -259,7 +259,7 @@ function AchievementBody({ message, game, image }: { message: string; game: stri
         </View>
       </View>
       <View className="min-w-0 shrink">
-        <Text numberOfLines={1} className="text-subhead font-semibold">
+        <Text className="text-subhead font-semibold">
           {message}
         </Text>
         <Text numberOfLines={1} className="text-caption text-label-2">
