@@ -361,3 +361,33 @@ export function saveListItemNote(supabase: DataSupabaseClient, listId: string, g
 export function reorderList(supabase: DataSupabaseClient, listId: string, gameIds: string[]) {
   return done(supabase.rpc("reorder_game_list", { target_list: listId, game_ids: gameIds }));
 }
+
+export interface GameMarksSnapshot {
+  status: Array<[string, GameStatus]>;
+  favorites: string[];
+}
+
+export const GAME_MARKS_LIMIT = 5000;
+
+export async function fetchGameMarks(supabase: DataSupabaseClient, userId: string): Promise<GameMarksSnapshot> {
+  const [statuses, favorites] = await Promise.all([
+    supabase.from("game_statuses").select("game_id,status").eq("user_id", userId).limit(GAME_MARKS_LIMIT),
+    supabase.from("favorite_games").select("game_id").eq("user_id", userId).limit(GAME_MARKS_LIMIT),
+  ]);
+  if (statuses.error) fail(statuses.error);
+  if (favorites.error) fail(favorites.error);
+  return {
+    status: ((statuses.data || []) as Array<{ game_id: string; status: GameStatus }>).map((row) => [row.game_id, row.status]),
+    favorites: ((favorites.data || []) as Array<{ game_id: string }>).map((row) => row.game_id),
+  };
+}
+
+export function marksWithStatus(marks: GameMarksSnapshot, gameId: string, status: GameStatus | null): GameMarksSnapshot {
+  const rest = marks.status.filter(([id]) => id !== gameId);
+  return { ...marks, status: status ? [...rest, [gameId, status]] : rest };
+}
+
+export function marksWithFavorite(marks: GameMarksSnapshot, gameId: string, favorite: boolean): GameMarksSnapshot {
+  const rest = marks.favorites.filter((id) => id !== gameId);
+  return { ...marks, favorites: favorite ? [...rest, gameId] : rest };
+}
