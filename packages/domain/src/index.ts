@@ -106,3 +106,4 @@ export * from './pull-mark';
 export * from './odometer';
 export * from './sparks';
 export * from './micro-interactions';
+export * from './reveal-pack';

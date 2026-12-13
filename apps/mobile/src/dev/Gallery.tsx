@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useLocalSearchParams } from 'expo-router';
-import { chooseDate, dateChoiceLabels, demoGames, todayISO, type PartialDate } from '@clube-do-jogo/domain';
+import { chooseDate, dateChoiceLabels, demoGames, REVEAL_PACK, revealCards, todayISO, type PartialDate } from '@clube-do-jogo/domain';
+import { RevealPack } from '@/areas/voting/RevealPack';
 import { resolveTheme } from '@clube-do-jogo/domain/themes';
 import { setThemePref, THEMES, useThemePref } from '@/theme';
 import { haptic, Icon, Text } from '@/ui/base';
@@ -27,6 +28,8 @@ import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 
 const game = demoGames[0];
+
+const packCards = revealCards(demoGames.slice(0, REVEAL_PACK.cards).map((item, index) => ({ game: item, totalPoints: (index * 7) % 11, myChoice: 'would_play' as const })));
 
 const wheelMenu = (shape: 'full' | 'half'): QuickMenu => ({
   title: shape === 'full' ? game.title : 'Registrar',
@@ -115,6 +118,7 @@ const PARTS = [
   { value: 'visual', label: 'Visual' },
   { value: 'formularios', label: 'Formulários' },
   { value: 'menus', label: 'Menus' },
+  { value: 'pacote', label: 'Pacote (protótipo)' },
 ] as const;
 type Part = (typeof PARTS)[number]['value'];
 
@@ -238,6 +242,7 @@ export function Gallery() {
       </Block>
       ) : null}
       {part === 'visual' ? <VisualBlocks /> : null}
+      {part === 'pacote' ? <RevealPack cards={packCards} /> : null}
       {part === 'formularios' ? <FormBlocks /> : null}
       {part === 'menus' ? (
       <>

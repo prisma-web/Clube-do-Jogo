@@ -28,8 +28,7 @@ import {
   votingTabLabels,
   type RankingGroup,
   type RankingView,
-  wouldPlayUsed,
-} from "@clube-do-jogo/domain";
+  wouldPlayUsed, REVEAL_PACK_PROTOTYPE, revealCards } from "@clube-do-jogo/domain";
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
@@ -40,6 +39,7 @@ import { useApp } from "@/components/app-provider";
 import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
 import { RevealedVote, VoteButtons } from "@/components/vote-buttons";
+import { RevealPack } from "@/components/club/reveal-pack";
 import { RollingNumber } from "@/components/ui/rolling-number";
 import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
 import { GameLink } from "@/components/game/game-link";
@@ -505,6 +505,7 @@ export function VotingTab() {
       )}
 
       <div className="min-h-[50svh]">
+        {REVEAL_PACK_PROTOTYPE && locked && !isHistorical && ranking.length > 0 && <RevealPack cards={revealCards(ranking)} />}
         {noCycleYet ? (
           <EmptyState
             icon={<Trophy />}

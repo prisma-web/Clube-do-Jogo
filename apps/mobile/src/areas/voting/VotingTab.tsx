@@ -30,8 +30,7 @@ import {
   type RankingView,
   type VoteChoice,
   type VoteLedger,
-  type VoteReason,
-} from '@clube-do-jogo/domain';
+  type VoteReason, REVEAL_PACK_PROTOTYPE, revealCards } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { useGateTurn } from '@/areas/gates/turn';
 import { go } from '@/lib/nav';
@@ -61,6 +60,7 @@ import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
 import { VoteButtons } from '@/ui/vote';
 import { RevealedVote } from './RevealedVote';
+import { RevealPack } from './RevealPack';
 import { RollingNumber } from '@/ui/rolling-number';
 import { VoteParticipationSheet } from './VoteParticipationSheet';
 import { VoteReasonSheet } from './VoteReasonSheet';
@@ -485,6 +485,8 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
           </Card>
         ) : null
       ) : null}
+
+      {REVEAL_PACK_PROTOTYPE && locked && !historical && ranking.length ? <RevealPack cards={revealCards(ranking)} /> : null}
 
       {!noCycleYet && !(rankingQuery.data && !ranking.length) ? (
         <View className="gap-3">

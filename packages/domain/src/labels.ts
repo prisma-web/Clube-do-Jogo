@@ -1159,3 +1159,9 @@ export const achievementLabels = {
   played: 'Jogo concluído',
   club: 'Jogo do mês concluído',
 } as const satisfies Record<'played' | 'club', string>;
+
+export const revealPackLabels = {
+  title: 'Pacote de votos',
+  open: 'Abrir o pacote',
+  close: 'Guardar as cartas',
+} as const;

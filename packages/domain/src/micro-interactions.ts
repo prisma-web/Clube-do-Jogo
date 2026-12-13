@@ -34,6 +34,3 @@ export function achievementOf(candidate: 'played' | 'finished', isClubGame: bool
   if (isClubGame) return 'club';
   return candidate === 'played' ? 'played' : null;
 }
-
-export const REVEAL_PACK_PROTOTYPE: boolean = false;
-export const REVEAL_PACK = { dealMs: 90, flipMs: 420, glowMs: 360 } as const;

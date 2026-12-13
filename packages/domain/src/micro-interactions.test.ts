@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { achievementCandidate, achievementOf, REVEAL_PACK_PROTOTYPE, unreadIncreased } from './micro-interactions';
+import { achievementCandidate, achievementOf, unreadIncreased } from './micro-interactions';
 import { actionForm } from './registros';
 
 const form = (action: Parameters<typeof actionForm>[0], latest: Parameters<typeof actionForm>[1]['latest'] = null) =>
@@ -35,8 +35,4 @@ test('o ponto de exclamação só pula quando as não lidas aumentam depois de c
   assert.equal(unreadIncreased(2, 3), true);
   assert.equal(unreadIncreased(3, 3), false);
   assert.equal(unreadIncreased(3, 0), false);
-});
-
-test('o protótipo do pacote de votos está desligado', () => {
-  assert.equal(REVEAL_PACK_PROTOTYPE, false);
 });
