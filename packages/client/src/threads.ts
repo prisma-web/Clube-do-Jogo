@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { demoThread, threadChangeMatters } from '@clube-do-jogo/data';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { demoThread, threadChangeMatters, type ThreadChange } from '@clube-do-jogo/data';
 import {
   appendMessage,
   clubErrorMessage,
@@ -26,8 +26,42 @@ import { keys } from './keys';
 import { writeQuery } from './query-cache';
 import { useClientSession } from './session';
 
-const THREAD_STALE_MS = 15_000;
-const THREAD_RELOAD_DELAY_MS = 500;
+export const THREAD_QUERY = { staleTime: 0, refetchOnReconnect: true } as const;
+export const THREAD_RELOAD_DELAY_MS = 500;
+
+export function followThread(input: {
+  queryClient: QueryClient;
+  queryKey: QueryKey;
+  subscribe: (onChange: (change: ThreadChange) => void) => () => void;
+  edits: () => number;
+}): () => void {
+  const { queryClient, queryKey, edits } = input;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+  let dirty = false;
+  let stopped = false;
+  const request = () => {
+    if (running) dirty = true;
+    else timer ??= setTimeout(() => void reload(), THREAD_RELOAD_DELAY_MS);
+  };
+  const reload = async () => {
+    timer = undefined;
+    running = true;
+    dirty = false;
+    const seen = edits();
+    await queryClient.refetchQueries({ queryKey, exact: true });
+    running = false;
+    if (!stopped && (dirty || seen !== edits())) request();
+  };
+  const stop = input.subscribe((change) => {
+    if (threadChangeMatters(change, queryClient.getQueryData<ThreadState>(queryKey)?.messages)) request();
+  });
+  return () => {
+    stopped = true;
+    stop();
+    clearTimeout(timer);
+  };
+}
 
 export interface ThreadAuthor {
   id: string;
@@ -47,7 +81,7 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
   const query = useQuery<ThreadState, Error>({
     queryKey: key,
     enabled: !!threadId && session.ready && (!!session.userId || isDemo),
-    staleTime: THREAD_STALE_MS,
+    ...THREAD_QUERY,
     queryFn: async () => {
       if (isDemo) return demoThread(kind, threadId!);
       const page = await dataClient.readThreadPage(kind, threadId!);
@@ -66,32 +100,12 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
   const keyId = JSON.stringify(key);
   useEffect(() => {
     if (isDemo || !threadId) return;
-    const queryKey = JSON.parse(keyId) as readonly unknown[];
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = (delay: number) => {
-      if (timer !== undefined) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        void reload();
-      }, delay);
-    };
-    const reload = async () => {
-      const seen = version.current;
-      try {
-        const page = await dataClient.readThreadPage(kind, threadId);
-        if (seen !== version.current) return schedule(150);
-        queryClient.setQueryData<ThreadState>(queryKey, (current) => mergeLatestPage(current, page));
-      } catch {
-        return;
-      }
-    };
-    const stop = dataClient.subscribeThread(kind, threadId, (change) => {
-      if (threadChangeMatters(change, queryClient.getQueryData<ThreadState>(queryKey)?.messages)) schedule(THREAD_RELOAD_DELAY_MS);
+    return followThread({
+      queryClient,
+      queryKey: JSON.parse(keyId) as QueryKey,
+      subscribe: (onChange) => dataClient.subscribeThread(kind, threadId, onChange),
+      edits: () => version.current,
     });
-    return () => {
-      stop();
-      clearTimeout(timer);
-    };
   }, [dataClient, isDemo, keyId, kind, queryClient, threadId]);
 
   const send = async (text: string, picked: readonly MentionPerson[], replyTo: ThreadMessage | null, spoiler: MessageSpoiler | null = null) => {

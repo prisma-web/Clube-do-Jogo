@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { CHANNEL_RELEASE_MS, watchChanges, type ChangeBinding, type TableChange } from './realtime';
+import { CHANNEL_RELEASE_MS, CHANNEL_REOPEN_MS, watchChanges, type ChangeBinding, type TableChange } from './realtime';
 import type { DataSupabaseClient } from './supabase';
 
 class FakeChannel {
@@ -106,14 +106,88 @@ test('a subscriber that returns within the grace period keeps the same channel',
   }
 });
 
-test('late subscribers learn the current status and a closed channel is reopened', () => {
+test('late subscribers learn the current status', () => {
   const { supabase, opened } = fakeRealtime();
   watchChanges(supabase, notifications, { onChange: () => undefined });
   opened[0].report('SUBSCRIBED');
   const statuses: string[] = [];
   watchChanges(supabase, notifications, { onChange: () => undefined, onStatus: status => statuses.push(status) });
   assert.deepEqual(statuses, ['SUBSCRIBED']);
-  opened[0].report('CLOSED');
-  watchChanges(supabase, notifications, { onChange: () => undefined });
-  assert.equal(opened.length, 2);
+});
+
+test('a channel that closes with nobody listening is opened fresh by the next subscriber', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened } = fakeRealtime();
+    watchChanges(supabase, notifications, { onChange: () => undefined })();
+    opened[0].report('CLOSED');
+    watchChanges(supabase, notifications, { onChange: () => undefined });
+    assert.equal(opened.length, 2);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a channel the server closes under active subscribers reopens and keeps delivering to them', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened } = fakeRealtime();
+    const first: string[] = [];
+    const second: string[] = [];
+    watchChanges(supabase, notifications, { onChange: change => first.push(String(change.new.id)) });
+    watchChanges(supabase, notifications, { onChange: change => second.push(String(change.new.id)) });
+    opened[0].report('SUBSCRIBED');
+    opened[0].report('CLOSED');
+    mock.timers.tick(CHANNEL_REOPEN_MS[0] - 1);
+    assert.equal(opened.length, 1);
+    mock.timers.tick(1);
+    assert.equal(opened.length, 2);
+    assert.notEqual(opened[1].topic, opened[0].topic);
+    opened[1].emit('user_notifications', { id: 'n1' });
+    assert.deepEqual(first, ['n1']);
+    assert.deepEqual(second, ['n1']);
+    const late: string[] = [];
+    watchChanges(supabase, notifications, { onChange: change => late.push(String(change.new.id)) });
+    assert.equal(opened.length, 2);
+    opened[1].emit('user_notifications', { id: 'n2' });
+    assert.deepEqual(late, ['n2']);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a channel that keeps closing backs off and stops retrying once its subscribers leave', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened } = fakeRealtime();
+    const stop = watchChanges(supabase, notifications, { onChange: () => undefined });
+    opened[0].report('CLOSED');
+    mock.timers.tick(CHANNEL_REOPEN_MS[0]);
+    opened[1].report('CLOSED');
+    mock.timers.tick(CHANNEL_REOPEN_MS[1] - 1);
+    assert.equal(opened.length, 2);
+    mock.timers.tick(1);
+    assert.equal(opened.length, 3);
+    opened[2].report('CLOSED');
+    stop();
+    mock.timers.tick(CHANNEL_REOPEN_MS[2] + CHANNEL_RELEASE_MS);
+    assert.equal(opened.length, 3);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('closing our own released channel does not reopen it', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { supabase, opened, removed } = fakeRealtime();
+    watchChanges(supabase, notifications, { onChange: () => undefined })();
+    mock.timers.tick(CHANNEL_RELEASE_MS);
+    assert.deepEqual(removed, [opened[0]]);
+    opened[0].report('CLOSED');
+    mock.timers.tick(CHANNEL_REOPEN_MS[CHANNEL_REOPEN_MS.length - 1]);
+    assert.equal(opened.length, 1);
+  } finally {
+    mock.timers.reset();
+  }
 });

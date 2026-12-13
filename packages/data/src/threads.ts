@@ -78,27 +78,22 @@ export function setThreadLevel(supabase: DataSupabaseClient, kind: ThreadKind, t
 
 export interface ThreadChange {
   eventType: string;
+  table: string;
   new: Record<string, unknown>;
   old: Record<string, unknown>;
 }
 
-export function threadChangeId(change: ThreadChange): string | null {
-  const id = change.old.id ?? change.old.message_id ?? change.old.comment_id;
-  return typeof id === 'string' ? id : null;
-}
+const REACTION_TABLES: ReadonlySet<string> = new Set(['club_message_reactions', 'comment_reactions']);
 
-function reactedMessageId(change: ThreadChange): string | null {
+function changedMessageId(change: ThreadChange): unknown {
+  if (!REACTION_TABLES.has(change.table)) return change.eventType === 'DELETE' ? change.old.id : null;
   const row = change.eventType === 'DELETE' ? change.old : change.new;
-  const id = row.message_id ?? row.comment_id;
-  return typeof id === 'string' ? id : null;
+  return row.message_id ?? row.comment_id;
 }
 
 export function threadChangeMatters(change: ThreadChange, loaded: readonly Pick<ThreadMessage, 'id'>[] | undefined): boolean {
-  const reacted = reactedMessageId(change);
-  if (reacted) return !loaded || loaded.some(message => message.id === reacted);
-  if (change.eventType !== 'DELETE') return true;
-  const id = threadChangeId(change);
-  return id === null || !loaded || loaded.some(message => message.id === id);
+  const id = changedMessageId(change);
+  return typeof id !== 'string' || !loaded || loaded.some(message => message.id === id);
 }
 
 export function threadTables(kind: ThreadKind, clubId: string, threadId: string) {
