@@ -313,6 +313,7 @@ export interface ScreenTab<T extends string> {
   value: T;
   label: string;
   icon?: IconName;
+  compactIcon?: IconName;
   content: ReactNode;
   list?: boolean;
   onRefresh?: () => Promise<unknown>;
@@ -464,7 +465,7 @@ export function TabScreen<T extends string>({ tabs, value, onChange, label, acce
     <View className="flex-1">
       <TopBar {...header} />
       <View className="gap-3 px-4 pt-2">
-        <Segmented block label={label} value={value} position={loading === undefined ? position : undefined} options={tabs.map(({ value: option, label: text, icon }) => ({ value: option, label: text, icon }))} onChange={pick} />
+        <Segmented block label={label} value={value} position={loading === undefined ? position : undefined} options={tabs.map(({ value: option, label: text, icon, compactIcon }) => ({ value: option, label: text, icon, compactIcon }))} onChange={pick} />
         {accessory}
       </View>
       {loading !== undefined ? (

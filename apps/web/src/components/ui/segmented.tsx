@@ -67,7 +67,7 @@ function SegmentedControl<T extends string>({
             tabIndex={option.value === value ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative z-10 flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--r-button)-2px))] px-3.5 transition-colors duration-150",
+              "relative z-10 flex min-w-fit flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[max(0px,calc(var(--r-button)-2px))] px-2 transition-colors duration-150 sm:px-3.5",
               size === "sm" ? "hit h-7 text-footnote" : "h-9 text-subhead coarse:h-10",
               selected ? "font-semibold text-label" : "text-label-2 hover:text-label",
             )}
