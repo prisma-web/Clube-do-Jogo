@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { catalogRankSql, normalizeSearch, normalizedSql } from '@clube-do-jogo/domain/search';
+import { catalogRankSql, foldedSql, normalizeSearch, normalizedSql, quickNormalizedSql } from '@clube-do-jogo/domain/search';
 import { catalogSearchSql, type CatalogSearchOptions } from '../../apps/web/src/lib/catalog-search-sql';
 import { connect } from './phase2-helpers';
 
@@ -166,4 +166,63 @@ test('the first-letter guard before the acronym check never changes its answer',
   [titles.flatMap(([title, aliases]) => [title, ...aliases]), queries.map(normalizeSearch).filter(q => q && !q.includes(' '))]);
   assert.ok(rows[0].hits >= 3, 'some acronyms match');
   assert.equal(rows[0].differ, 0);
+});
+
+test('one- and two-letter searches find the same games as the row-by-row query', async () => {
+  const extra: Array<[string, string[]]> = [
+    ['Straße Kit', ['ß-Edition']], ['ÆON Flux', []], ['İt Takes Two', ['Ít']], ['F.F. Deluxe', []], ['K-H Saga', []], ['Ñandú', []],
+    ['100% Orange', ['50_50']], ['Under_score', []], ['Back\\slash', []], ['IT', []], ['Ōtomo', ['Ō']], ['Tetris 99', ['T 9']],
+  ];
+  const curated = ['it', 'i', 't', 'ti', 'kh', 'k h', 'ff', 'f f', 'f.f', 'k-h', 'ß', 'ss', 'ñ', 'n', 'ō', 'o', 'æ', 'ae', 'é', 'e', '%', '_',
+    'a%', 'i_', '\\', '10', '99', '0', '2', 'a b', 'it t', 't t', 'İ', 'ı', 'IT', ' it ', 'ít', 'x', 'q', 'ok', 'ta tw', 'b s', 't 9', '0%',
+    'h 2', 'gt a', 're', 'ōt', 'ün', 'ÍT', 'I T', 'it2', 'a-b-c', 'rïnk'];
+  await db.query('SAVEPOINT short_searches');
+  try {
+    for (const [n, [title, aliases]] of extra.entries()) {
+      await db.query('INSERT INTO catalog_index(id, title, aliases, priority) VALUES ($1, $2, $3, $4)', [id(200 + n), title, aliases, 30 + n]);
+      await db.query('INSERT INTO published_games(id, payload, listed) VALUES ($1, $2, true)', [id(200 + n), { id: id(200 + n), title }]);
+    }
+    const names = [...titles, ...extra].flatMap(([title, aliases]) => [title, ...aliases]).map(normalizeSearch);
+    const fragments = [...new Set(names.flatMap(name => Array.from({ length: name.length }, (_, i) => [name.slice(i, i + 1), name.slice(i, i + 2)]).flat()))]
+      .filter(fragment => fragment.trim() && !curated.includes(fragment));
+    assert.ok(fragments.length > 150);
+    for (const query of [...curated, ...fragments])
+      for (const options of curated.includes(query) ? optionSets : [{}]) {
+        const expected = await ids(previousSearch(query, options));
+        assert.deepEqual(await ids(catalogSearchSql(query, options)), expected, `${JSON.stringify(query)} ${JSON.stringify(options)}`);
+      }
+    await db.query('UPDATE catalog_index SET aliases = ARRAY[NULL]::text[] WHERE id = $1', [id(201)]);
+    assert.deepEqual(await ids(catalogSearchSql('kh')), await ids(previousSearch('kh', {})), 'a null alias keeps the existing rank');
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT short_searches');
+  }
+});
+
+test('a two-letter search ranks only the games that can contain it', async () => {
+  type Plan = { 'Subplan Name'?: string; 'Actual Rows'?: number; Plans?: Plan[] };
+  const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
+  await db.query('SAVEPOINT short_scale');
+  try {
+    await db.query(`INSERT INTO catalog_index(id, title, aliases, priority)
+      SELECT ('00000000-0000-4000-9633-' || lpad(g::text, 12, '0'))::uuid, 'Filler Game ' || g, ARRAY['Filler Alias ' || g], g % 100
+      FROM generate_series(1, 2000) g`);
+    for (const query of ['kh', 'ff', 'k', 'k h', 'z']) {
+      const { text, values } = catalogSearchSql(query, {});
+      const { rows } = await db.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values);
+      const ranked = nodes(rows[0]['QUERY PLAN'][0].Plan).find(node => node['Subplan Name'] === 'CTE n');
+      assert.ok(ranked && (ranked['Actual Rows'] ?? Infinity) < titles.length, `${query} ranked ${ranked?.['Actual Rows']} rows`);
+    }
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT short_scale');
+  }
+});
+
+test('the ASCII shortcut folds and normalizes every name exactly like the indexed expression', async () => {
+  const samples = [...titles.flatMap(([title, aliases]) => [title, ...aliases]), 'ÁÉÍÓÚ Çedilla', 'Straße', 'ÆON', 'İstanbul', 'Ōkami Ōtomo', 'ǅemal',
+    'ﬁnal', 'Ⅻ Roman', '１２３ Fullwidth', 'Ñandú', 'Señor', '  spaced  ', '', 'áccent', 'Zoë & Ünïcødé', 'Ελληνικά', '日本語ゲーム', 'emoji 🎮 game', 'tab\there'];
+  const { rows } = await db.query(`SELECT count(*) FILTER (WHERE ${quickNormalizedSql('s')} IS DISTINCT FROM ${normalizedSql('s')})::int AS words,
+      count(*) FILTER (WHERE ${foldedSql('s')} IS DISTINCT FROM translate(lower(s), 'áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż', 'aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz'))::int AS folds,
+      count(*)::int AS total
+    FROM unnest($1::text[] || ARRAY[NULL::text]) s`, [samples]);
+  assert.deepEqual(rows[0], { words: 0, folds: 0, total: samples.length + 1 });
 });

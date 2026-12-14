@@ -2,7 +2,7 @@ import type { CatalogClient } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { dayKey } from "@clube-do-jogo/domain/dates";
 import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
-import { acronymSql, normalizeSearch, normalizedRankSql, normalizedSql } from "@clube-do-jogo/domain/search";
+import { acronymSql, foldedSql, normalizeSearch, normalizedRankSql, normalizedSql, quickNormalizedSql } from "@clube-do-jogo/domain/search";
 
 export type CatalogSearchOptions = NonNullable<Parameters<CatalogClient["search"]>[1]>;
 
@@ -21,11 +21,14 @@ function orderFor(sort: CatalogSearchOptions["sort"]) {
   return "i.priority DESC";
 }
 
-function candidates(query: string, normalized: string, like: string, text: (value: string) => string) {
+type Param = (value: unknown, cast: string) => string;
+
+function candidates(query: string, normalized: string, like: string, param: Param) {
+  const text = (value: string) => param(value, "text");
   const tokens = normalized.split(" ");
   const word = longest(tokens.filter((token) => /^[a-z0-9]+$/.test(token)));
   const run = longest(query.match(/[A-Za-z0-9]+/g) ?? []).toLowerCase();
-  if (word.length < 3 || run.length < 3) return "";
+  if (word.length < 3 || run.length < 3) return tokens.every((token) => token.length < 4) ? shortCandidates(tokens, like, param) : "";
   const end = word.slice(-2);
   return [
     word.length < 4
@@ -37,6 +40,19 @@ function candidates(query: string, normalized: string, like: string, text: (valu
     `${ALIASES} LIKE ${text(`%${run}%`)}`,
     `i.id=ANY(ARRAY(SELECT x.id FROM catalog_index x WHERE cardinality(x.aliases)>${ALIAS_SLOTS} OR array_lower(x.aliases,1)<>1 OR array_ndims(x.aliases)<>1))`,
     "i.id=ANY(ARRAY(SELECT game_id FROM ext))",
+  ].filter(Boolean).join(" OR ");
+}
+
+function shortCandidates(tokens: string[], like: string, param: Param) {
+  const parts = param(tokens.map((token) => `%${token}%`), "text[]");
+  return [
+    "i.id=ANY(ARRAY(SELECT game_id FROM ext))",
+    tokens.length === 1 && tokens[0].length > 1
+      ? `i.id=ANY(ARRAY(SELECT x.id FROM catalog_index x WHERE ${acronymSql(normalizedSql("x.title"))} LIKE ${param(`${tokens[0]}%`, "text")}))`
+      : "",
+    `${foldedSql("i.title")} LIKE ALL(${parts})`,
+    `i.title ILIKE ${like}`,
+    `EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a IS NULL OR ${foldedSql("a")} LIKE ALL(${parts}) OR a ILIKE ${like})`,
   ].filter(Boolean).join(" OR ");
 }
 
@@ -73,19 +89,19 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
   }
   const raw = param(trimmed, "text");
   const like = param(`%${query.replace(/[\\%_]/g, "\\$&")}%`, "text");
-  const shortlist = normalized ? candidates(query, normalized, like, (value) => param(value, "text")) : "";
+  const shortlist = normalized ? candidates(query, normalized, like, param) : "";
   const rank = normalized
     ? normalizedRankSql("n.nt", "n.na", "al", param(normalized, "text"), param(normalized.split(" "), "text[]"))
     : "0";
   const text = `WITH ext AS MATERIALIZED (SELECT e.game_id FROM external_game_ids e
       WHERE (e.external_id=${raw} OR e.external_id=substr(${raw},strpos(${raw},':')+1))
         AND (e.external_id=${raw} OR e.provider||':'||e.external_id=${raw})),
-    n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${normalizedSql("i.title")} AS nt,
-      ARRAY(SELECT ${normalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlist ? `
+    n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${quickNormalizedSql("i.title")} AS nt,
+      ARRAY(SELECT ${quickNormalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlist ? `
       WHERE ${shortlist}` : ""}),
     r AS MATERIALIZED (SELECT s.id, s.priority, s.rank, s.external FROM (
       SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
-        n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n
+        n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n${normalized ? " OFFSET 0" : ""}
     ) s WHERE s.rank IS NOT NULL OR s.external OR s.raw)
     SELECT p.payload FROM r i
     CROSS JOIN LATERAL (SELECT p.id, p.payload FROM published_games p WHERE p.id=i.id AND p.listed${where} LIMIT 1) p
