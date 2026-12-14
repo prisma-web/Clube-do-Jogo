@@ -75,7 +75,19 @@ copy back, truncation included, and exits `1`.
    `UPDATE (demand)` on `catalog_index`. Every other `cgdb` table, column and write answers `42501`.
 2. Dry run, then `--execute --apply-schema` as above, during a quiet hour (the copy is a snapshot: catalog writes
    after it starts stay in Supabase).
-3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host and redeploy.
+3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
+   (`ep-…-pooler.<region>.aws.neon.tech`, `sslmode=verify-full`) and redeploy.
+
+   The Neon pooler rejects the `-c role=catalog_app` startup option that `apps/web/src/lib/catalog-pool.ts` sends
+   elsewhere (`08P01 unsupported startup parameter in options: role`). On that host the site sends no `options` and
+   keeps the session as `catalog_web`: its grants come from `INHERIT` membership in `catalog_app`, and its
+   `search_path` and `statement_timeout` from the role settings above. `statement_timeout` (5 s) still travels in
+   the startup packet, which the pooler accepts. The site refuses any other login on the pooler host before
+   connecting, so the owner never serves the catalog there. The host is the one `pg` resolves from the URL, a
+   `?host=` parameter included; Supabase, local and direct Neon hosts keep the role option.
+
+   After the redeploy, a catalog search answers, and `SELECT current_user, session_user, current_setting('search_path')`
+   through the pooler as `catalog_web` returns `catalog_web`, `catalog_web`, `cgdb, extensions`.
 4. After seven days without catalog errors, a later migration drops `cgdb` from Supabase.
 
 `tests/sql/cgdb-to-neon.test.ts` runs the script between two databases of a throwaway Postgres 17
