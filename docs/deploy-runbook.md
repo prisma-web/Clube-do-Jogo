@@ -353,6 +353,8 @@ as contagens a partir dos votos existentes na mesma transação. Não apagam nad
 - [ ] **Não** definir `NEXT_PUBLIC_CF_API_URL` nem `NEXT_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
       **Login só com Google**). Com as duas preenchidas, o site entra só pelo Google no `cf-api` e lê os dados pela
       Neon Data API; com uma delas vazia ou inválida, tudo segue no Supabase.
+- [ ] Opcional: `NEXT_PUBLIC_CATALOG_EDGE_URL`, a descoberta do Explorar dos visitantes pelo cache do `cf-api`.
+      Só depois da subseção **Catálogo dos visitantes na borda** do passo 8.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
       `NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK`, `CATALOG_SOURCE=local-file`, `CATALOG_LOCAL_DIR`,
       `CATALOG_PILOT_DIR`, `CATALOG_SCRIPTS_DIR`, `LOCAL_LOW_MEMORY`, `LOCAL_PREVIEW_BUILD`,
@@ -756,6 +758,39 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
       trocar a chave de login invalida só os tickets de até 60 s em voo.
+
+**Catálogo dos visitantes na borda (`/v1/catalog/discover`):** com `NEXT_PUBLIC_CATALOG_EDGE_URL`, quem abre o
+Explorar no site sem conta e fora de clube lê a lista pública (`popular`, `recent`, `anticipated`, `rated`, com
+busca, gênero, plataforma, ano e página) pelo Worker. Um acerto no cache evita consultar o banco do catálogo. Membros, clubes,
+`friends`, `ranking`, o filtro de mês, a demonstração e a prévia local seguem em `/api/discover`. O pedido à borda
+sai sem cookies, credenciais ou referência à página de origem e recusa redirecionamentos. O site pode manter o
+login pelo Supabase. O app nativo não tem esse modo e não muda.
+
+- [ ] No Worker, `CATALOG_ORIGIN` = `https://clubedojogo.prismasoft.net` (`apps/cf-api/README.md`, Catalog cache) e
+      `WEB_ORIGIN` igual à origem exata do site, que o CORS exige. O cache só funciona no domínio próprio, não no
+      `*.workers.dev`.
+- [ ] A partir do commit integrado em `master`, publique o Worker antes de ativar a variável da Vercel.
+      Para publicar só o catálogo, defina `CATALOG_WORKER_CONFIG` com o caminho absoluto da configuração
+      atual do Worker. Confira se `main` aponta para `apps/cf-api/src/index.ts` desse commit e preserve os
+      vínculos do D1 e dos Durable Objects e os agendamentos atuais.
+      Se os crons de push ainda estão desligados, mantenha a configuração sem crons. Na raiz, execute
+      `npm run deploy --workspace @clube-do-jogo/cf-api -- --config "$CATALOG_WORKER_CONFIG"`.
+      Confira no painel da Cloudflare se a versão publicada é a que está recebendo o tráfego.
+- [ ] Em um `429` da origem, o Worker expõe `x-catalog-cache: BYPASS` ao navegador por CORS. Nesse caso o
+      navegador consulta `/api/discover` uma vez e respeita o limite do site para o visitante. O `429` do próprio
+      Worker e os demais `4xx` encerram o pedido sem nova tentativa.
+- [ ] Antes de ativar o cache no site, confira se `curl -s -H 'Origin: https://clubedojogo.prismasoft.net' -D - -o /dev/null
+      '<URL do Worker>/v1/catalog/discover?source=recent'` responde `200` com `access-control-allow-origin` igual à
+      origem do site e, na segunda chamada, `x-catalog-cache: HIT`.
+- [ ] Na Vercel (Production), defina `NEXT_PUBLIC_CATALOG_EDGE_URL` com a origem do Worker em `https://host` (porta
+      opcional), sem caminho, credenciais, `?`, `#` nem IPv6 literal. Qualquer outro valor, ou a variável vazia, deixa tudo
+      em `/api/discover`. O valor entra no bundle e no `connect-src` do CSP no build, então só vale após novo deploy.
+- [ ] Abra o Explorar numa janela anônima e confira se a aba Rede mostra `/v1/catalog/discover` no domínio do
+      Worker. Com a conta logada, a mesma consulta deve ir apenas a `/api/discover`.
+- [ ] Buscas com mais de 120 caracteres vão direto ao site, sem corte do texto. Erro de rede, bloqueio por
+      CORS ou `5xx` da borda geram uma única tentativa no site. Se o `5xx` veio da origem, ela pode receber
+      duas chamadas no total. Cancelar o pedido impede a nova tentativa.
+- [ ] Para desligar o cache de visitantes, remova a variável e faça novo deploy da web.
 
 **Login só com Google (cliente do `N4a`, ligado no corte do `N4b`):** o site e o app já sabem entrar pelo
 `cf-api`, mas só fazem isso com as duas variáveis de cada lado preenchidas. Antes de ligar:

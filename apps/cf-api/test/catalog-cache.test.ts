@@ -179,20 +179,23 @@ describe("catalog edge cache", () => {
     const limited = await get("/v1/catalog/discover?q=limited");
     assert.equal(limited.status, 429);
     assert.equal(limited.response.headers.get("retry-after"), "60");
+    assert.equal(limited.cache, null);
     client = "203.0.113.250";
     assert.equal((await get("/v1/catalog/discover?q=limited")).cache, "HIT");
     assert.equal(worker.calls.length, 1);
   });
 
-  it("preserves Retry-After when bypassing an origin 429", async () => {
+  it("exposes the cache verdict over CORS and preserves Retry-After for an origin 429", async () => {
     worker.state.reply = () =>
       Response.json(
         { error: "Muitas solicitações." },
         { status: 429, headers: { "retry-after": "60", "cache-control": "private, no-store" } },
       );
-    const limited = await get("/v1/catalog/discover?q=upstream-429");
+    const limited = await get("/v1/catalog/discover?q=upstream-429", { origin: "https://web.test" });
     assert.equal(limited.status, 429);
     assert.equal(limited.cache, "BYPASS");
+    assert.equal(limited.response.headers.get("access-control-allow-origin"), "https://web.test");
+    assert.match(limited.response.headers.get("access-control-expose-headers") ?? "", /\bx-catalog-cache\b/i);
     assert.equal(limited.response.headers.get("cache-control"), "private, no-store");
     assert.equal(limited.response.headers.get("retry-after"), "60");
   });

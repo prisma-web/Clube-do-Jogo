@@ -41,6 +41,7 @@ import { cfBackend } from "@/lib/cf-backend";
 import { webCf } from "@/lib/cf-ports";
 import { watchCfSession } from "@/lib/cf-session";
 import { apiFetch } from "@/lib/api-client";
+import { catalogVisitorEdge, webApiTransport } from "@/lib/catalog-edge";
 import type {
   AppRole,
   ClubCycle,
@@ -551,16 +552,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const profileOnScreen = profileInPath(pathname);
   const profileId = profileOnScreen === OWN_PROFILE ? userId : profileOnScreen;
+  const catalogEdge = catalogVisitorEdge({ sessionKnown, userId, clubId, isDemo });
   const dataClient = useMemo(
     () => createDataClient({
       supabase,
       port: createDataPort(clubId),
-      api: { request: (path, init) => apiFetch(path, init) },
+      api: webApiTransport(catalogEdge),
       rankingFormula: ACTIVE_RANKING_FORMULA,
       clubId,
       localCatalog: clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true",
     }),
-    [clubId, supabase],
+    [catalogEdge, clubId, supabase],
   );
   const clientSession = useMemo<ClientSession>(
     () => ({
