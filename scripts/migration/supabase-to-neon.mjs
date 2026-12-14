@@ -245,34 +245,40 @@ async function schemaPlan(source, target, sourceTables, opts) {
   return { problems, copies, drift, extraTargetTables: [...targetTables].filter((t) => !sourceTables.includes(t)) };
 }
 
-async function checksum(db, table, exclude) {
-  const { rows: [row] } = await db.query(
-    `SELECT count(*)::bigint AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS sum
-     FROM (SELECT md5((to_jsonb(t) - $1::text[])::text) AS h FROM ONLY ${qualified(table)} t) x`, [exclude]);
-  return { rows: Number(row.rows), sum: row.sum };
+async function perItem(db, list, select, values) {
+  if (!list.length) return [];
+  const { rows } = await db.query(list.map((item, i) => `SELECT ${i} AS i, ${select(item, i)}`).join('\nUNION ALL\n'), values);
+  const byIndex = new Map(rows.map((row) => [row.i, row]));
+  return list.map((_, i) => byIndex.get(i));
+}
+
+async function checksums(db, list) {
+  const rows = await perItem(db, list, ({ table }, i) => `count(*)::bigint AS rows, md5(coalesce(string_agg(h, '' ORDER BY h), '')) AS sum
+    FROM (SELECT md5((to_jsonb(t) - $${i + 1}::text[])::text) AS h FROM ONLY ${qualified(table)} t) x`, list.map(({ exclude }) => exclude));
+  return rows.map((row) => ({ rows: Number(row.rows), sum: row.sum }));
 }
 
 async function counts(db, list) {
-  const result = {};
-  for (const table of list) {
-    result[table] = Number((await db.query(`SELECT count(*)::bigint AS n FROM ONLY ${qualified(table)}`)).rows[0].n);
-  }
-  return result;
+  const rows = await perItem(db, list, (table) => `count(*)::bigint AS n FROM ONLY ${qualified(table)}`);
+  return Object.fromEntries(list.map((table, i) => [table, Number(rows[i].n)]));
 }
 
-async function copyTable(source, target, plan) {
+async function copyTable(source, target, plan, expected) {
   const cols = plan.insertColumns.map((col) => `"${col.replaceAll('"', '""')}"`).join(', ');
   const insert = `INSERT INTO ${qualified(plan.table)} (${cols}) ${plan.identity ? 'OVERRIDING SYSTEM VALUE ' : ''}
     SELECT ${cols} FROM jsonb_populate_recordset(NULL::${qualified(plan.table)}, $1::jsonb)`;
-  await source.query(`DECLARE copy_rows NO SCROLL CURSOR FOR SELECT to_jsonb(t)::text AS r FROM ONLY ${qualified(plan.table)} t`);
   let copied = 0;
-  for (;;) {
-    const { rows } = await source.query(`FETCH ${BATCH_ROWS} FROM copy_rows`);
+  while (copied < expected) {
+    const read = [
+      copied === 0 && `DECLARE copy_rows NO SCROLL CURSOR FOR SELECT to_jsonb(t)::text AS r FROM ONLY ${qualified(plan.table)} t`,
+      `FETCH ${BATCH_ROWS} FROM copy_rows`,
+      copied + BATCH_ROWS >= expected && 'CLOSE copy_rows',
+    ].filter(Boolean).join(';\n');
+    const { rows } = [await source.query(read)].flat().find((result) => result.command === 'FETCH');
     if (!rows.length) break;
     await target.query(insert, [`[${rows.map((row) => row.r).join(',')}]`]);
     copied += rows.length;
   }
-  await source.query('CLOSE copy_rows');
   return copied;
 }
 
@@ -428,16 +434,13 @@ async function orphans(db, list) {
             array(SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY k(n, o) JOIN pg_attribute a ON a.attrelid = c.confrelid AND a.attnum = k.n ORDER BY k.o) AS parent_cols
      FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
      WHERE c.contype = 'f' AND n.nspname || '.' || t.relname = ANY ($1)`, [list]);
-  const broken = [];
-  for (const fk of rows) {
-    const id = (name) => `"${name.replaceAll('"', '""')}"`;
+  const id = (name) => `"${name.replaceAll('"', '""')}"`;
+  const hits = await perItem(db, rows, (fk) => {
     const present = fk.child_cols.map((col) => `c.${id(col)} IS NOT NULL`).join(' AND ');
     const match = fk.child_cols.map((col, i) => `p.${id(fk.parent_cols[i])} = c.${id(col)}`).join(' AND ');
-    const { rows: [hit] } = await db.query(
-      `SELECT count(*)::bigint AS n FROM ${fk.child} c WHERE ${present} AND NOT EXISTS (SELECT 1 FROM ${fk.parent} p WHERE ${match})`);
-    if (Number(hit.n) > 0) broken.push(`${fk.child}.${fk.conname}: ${hit.n} rows`);
-  }
-  return broken;
+    return `count(*)::bigint AS n FROM ${fk.child} c WHERE ${present} AND NOT EXISTS (SELECT 1 FROM ${fk.parent} p WHERE ${match})`;
+  });
+  return rows.flatMap((fk, i) => (Number(hits[i].n) > 0 ? [`${fk.child}.${fk.conname}: ${hits[i].n} rows`] : []));
 }
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
@@ -557,16 +560,20 @@ async function run(opts) {
     for (const guard of guards) if (guard.suspend) report.suspended[guard.kind] += 1;
     if (opts.truncate) await target.query(`TRUNCATE ${truncateList.map((table) => `ONLY ${qualified(table)}`).join(', ')}`);
     report.copied = {};
-    for (const entry of plan.copies) report.copied[entry.table] = await copyTable(source, target, entry);
+    for (const entry of plan.copies) report.copied[entry.table] = await copyTable(source, target, entry, report.sourceRows[entry.table]);
     await markSoftDeleted(target, softDeleted);
     const restarted = await restartSequences(source, target, sourceSequences);
     const mismatches = [];
     report.checksums = {};
-    for (const entry of plan.copies) {
-      const [from, to] = await Promise.all([checksum(source, entry.table, []), checksum(target, entry.table, entry.targetOnly)]);
+    const [sourceSums, targetSums] = await Promise.all([
+      checksums(source, plan.copies.map((entry) => ({ table: entry.table, exclude: [] }))),
+      checksums(target, plan.copies.map((entry) => ({ table: entry.table, exclude: entry.targetOnly }))),
+    ]);
+    plan.copies.forEach((entry, i) => {
+      const [from, to] = [sourceSums[i], targetSums[i]];
       report.checksums[entry.table] = { rows: from.rows, sum: from.sum };
       if (from.rows !== to.rows || from.sum !== to.sum) mismatches.push(`${entry.table}: ${from.rows}/${from.sum} -> ${to.rows}/${to.sum}`);
-    }
+    });
     mismatches.push(...await sequenceMismatches(target, restarted), ...await softDeleteMismatches(target, softDeleted));
     report.sequences = restarted.length;
     const broken = await orphans(target, copyList);
