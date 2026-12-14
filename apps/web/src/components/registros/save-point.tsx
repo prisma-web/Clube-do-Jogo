@@ -1,15 +1,19 @@
 "use client";
 
-import { Save } from "lucide-react";
-import { SAVE_POINT_MS } from "@clube-do-jogo/domain";
+import type { CSSProperties } from "react";
+import { SAVE_POINT_IMPACT_MS, SAVE_POINT_SPARKS } from "@clube-do-jogo/domain";
 
 export function SavePoint() {
   return (
-    <span aria-hidden className="save-point">
-      <Save />
-      <span className="save-point-track">
-        <span style={{ animationDuration: `${SAVE_POINT_MS * 0.8}ms` }} />
+    <span aria-hidden className="save-point" style={{ "--save-point-impact": `${SAVE_POINT_IMPACT_MS}ms` } as CSSProperties}>
+      <span className="save-point-clip">
+        <span className="save-point-flash" />
+        <span className="save-point-shine" />
       </span>
+      <span className="save-point-ring" />
+      {SAVE_POINT_SPARKS.map((spark, index) => (
+        <span key={index} className="save-point-spark" style={{ left: `${spark.left}%`, top: `${spark.top}%`, width: spark.size, height: spark.size, "--spark-x": `${spark.x}px`, "--spark-y": `${spark.y}px` } as CSSProperties} />
+      ))}
     </span>
   );
 }

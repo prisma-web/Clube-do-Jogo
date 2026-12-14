@@ -90,9 +90,10 @@ export interface ButtonProps {
   label?: string;
   textClassName?: string;
   wrap?: boolean;
+  wrapTitle?: (title: ReactNode) => ReactNode;
 }
 
-export function Button({ title, children, icon, iconAfter, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, wrap, onPress, menu, menuOnTap, label }: ButtonProps) {
+export function Button({ title, children, icon, iconAfter, variant = 'filled', size = 'md', block, grow, loading, disabled, className = '', textClassName, wrap, wrapTitle, onPress, menu, menuOnTap, label }: ButtonProps) {
   const look = disabled && !loading && variant !== 'plain' ? 'gray' : variant;
   const face = useButtonLook(look, !disabled);
   const radius = useRadius('button');
@@ -101,6 +102,11 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
   const s = sizes[size];
   const token = useThemeTokens();
   const caps = token('control-case') === 'uppercase' ? { textTransform: 'uppercase' as const, letterSpacing: emPixels(token('control-tracking'), 17) } : null;
+  const text = title ? (
+    <Text numberOfLines={wrap ? 2 : 1} className={`${textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} ${wrap ? 'shrink text-center' : ''}`} style={[{ color: tint }, caps]}>
+      {title}
+    </Text>
+  ) : null;
   return (
     <Press
       label={label ?? title}
@@ -116,11 +122,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
     >
       <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
-      {title ? (
-        <Text numberOfLines={wrap ? 2 : 1} className={`${textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} ${wrap ? 'shrink text-center' : ''}`} style={[{ color: tint }, caps]}>
-          {title}
-        </Text>
-      ) : null}
+      {wrapTitle ? wrapTitle(text) : text}
       {iconAfter ? <Icon name={iconAfter} size={s.icon} color={tint} /> : null}
       {children}
     </Press>

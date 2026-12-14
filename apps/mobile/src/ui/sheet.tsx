@@ -44,6 +44,7 @@ export interface SheetProps {
   cancel?: boolean;
   size?: 'auto' | 'half' | 'full';
   scroll?: boolean;
+  draggable?: boolean;
   children: ReactNode;
   onClosed?: () => void;
   scrollKey?: unknown;
@@ -51,7 +52,7 @@ export interface SheetProps {
 
 const DETENTS = { auto: ['auto'], half: [0.55, 1], full: [1] } as const;
 
-export function Sheet({ open, onClose, title, description, hideTitle, trailing, footer, dirty = false, cancel, size = 'auto', scroll = true, children, onClosed, scrollKey }: SheetProps) {
+export function Sheet({ open, onClose, title, description, hideTitle, trailing, footer, dirty = false, cancel, size = 'auto', scroll = true, draggable = true, children, onClosed, scrollKey }: SheetProps) {
   const sheet = useRef<TrueSheet>(null);
   const up = useRef(false);
   const own = useAnimatedRef<Animated.ScrollView>();
@@ -141,6 +142,7 @@ export function Sheet({ open, onClose, title, description, hideTitle, trailing, 
       grabberOptions={{ width: 36, height: 6, topMargin: 8, color: grabber, adaptive: false }}
       accessibilityOptions={{ paneTitle: title, grabberLabel: 'Puxador' }}
       dismissible={!guarded}
+      draggable={draggable}
       onDismissAttempt={() => void leave()}
       onDidDismiss={() => {
         showing(false);

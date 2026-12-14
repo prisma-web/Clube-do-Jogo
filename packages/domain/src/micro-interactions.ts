@@ -4,6 +4,17 @@ import type { RegistroForm } from './registros';
 
 export const SAVE_POINT_MS = 720;
 export const SAVE_POINT_REDUCED_MS = 360;
+export const SAVE_POINT_IMPACT_MS = 110;
+export const SAVE_POINT_SPARKS: readonly { left: number; top: number; x: number; y: number; size: number }[] = [
+  { left: 4, top: 10, x: -24, y: -18, size: 7 },
+  { left: 28, top: 0, x: -10, y: -24, size: 5 },
+  { left: 68, top: 0, x: 12, y: -22, size: 8 },
+  { left: 96, top: 12, x: 26, y: -16, size: 5 },
+  { left: 96, top: 88, x: 22, y: 18, size: 7 },
+  { left: 64, top: 100, x: 8, y: 24, size: 5 },
+  { left: 32, top: 100, x: -14, y: 22, size: 8 },
+  { left: 4, top: 86, x: -26, y: 14, size: 5 },
+];
 
 export const UNDO_TOAST_SPRING = { duration: 340, dampingRatio: 0.68 } as const;
 export const UNDO_TOAST_TRAVEL = 34;
