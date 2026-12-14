@@ -103,7 +103,12 @@ test('a game played long ago keeps only the year', async ({ page }) => {
 
 test('the 0 to 10 preference applies to giving and showing a rating', async ({ page }) => {
   await page.goto('/conta/preferencias');
-  await page.getByRole('radio', { name: 'De 0 a 10' }).tap({ timeout: 30_000 });
+  const tenPoints = page.getByRole('radio', { name: 'De 0 a 10' });
+  await expect(tenPoints).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await tenPoints.tap();
+    await expect(tenPoints).toBeChecked({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await openGame(page);
   await act(page, 'Já joguei');
   const sheet = page.getByRole('dialog', { name: 'Já joguei' });

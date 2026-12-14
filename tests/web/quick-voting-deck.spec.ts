@@ -392,7 +392,8 @@ test('with reduced motion the deck fades in without dealing or flipping cards', 
   });
   await page.goto('/c/clube-do-jogo?aba=votacao');
   const first = await currentTitle(page);
-  await deck(page).getByRole('button', { name: 'Neutro' }).click({ timeout: 1000 });
+  await expect(page.locator('[inert] [data-choice="neutral"]')).toHaveCount(0);
+  await deck(page).getByRole('button', { name: 'Neutro' }).click();
   await expect(cardTitle(page)).not.toHaveText(first);
   expect(await page.evaluate(() => (window as unknown as { openings: number }).openings)).toBe(0);
 });

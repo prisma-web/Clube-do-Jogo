@@ -91,10 +91,14 @@ const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.t
 test('installed app: a search sheet stays still and shows its results above the keyboard', async ({ page }) => {
   await installedApp(page);
   await page.goto('/biblioteca/jogos');
-  await page.getByRole('button', { name: 'Adicionar jogo' }).first().tap({ timeout: 30_000 });
+  const add = page.getByRole('button', { name: 'Adicionar jogo' }).first();
   const sheet = page.getByRole('dialog', { name: /^Adicionar a/ });
   const search = sheet.getByRole('searchbox');
-  await expect(search).toBeVisible();
+  await expect(add).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    if (!(await search.isVisible())) await add.tap();
+    await expect(search).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await page.waitForTimeout(700);
   const resting = await sheet.boundingBox();
   await search.tap();

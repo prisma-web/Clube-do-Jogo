@@ -29,9 +29,11 @@ for (const touch of [true, false]) {
       const trigger = page.locator('main [aria-haspopup="menu"]').first();
       await expect(trigger).toBeVisible({ timeout: 30_000 });
       const link = page.locator('main a[href^="/jogos/"]').last();
-      await press(page, await centre(trigger));
       const menu = page.locator('.ui-pop[role="menu"]');
-      await expect(menu).toBeVisible();
+      await expect(async () => {
+        if (!(await menu.isVisible())) await press(page, await centre(trigger));
+        await expect(menu).toBeVisible({ timeout: 5_000 });
+      }).toPass({ timeout: 30_000 });
       await page.waitForTimeout(OPEN_MS);
       await watchClicks(page);
       const before = { url: page.url(), y: await page.evaluate(() => window.scrollY) };

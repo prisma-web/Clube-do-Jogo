@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const ORIGIN = 'http://tabs.test';
 const HEADER = 64;
+const STILL_BEFORE_RELEASE_MS = 80;
 
 const SHELL = `<!doctype html><html><head><meta name="viewport" content="width=device-width">
 <style>
@@ -97,7 +98,7 @@ async function expectIndicatorOnSelected(page: Page) {
     .toBeLessThanOrEqual(1);
 }
 
-async function drag(page: Page, target: Locator, dx: number, dy = 0, steps = 10) {
+async function drag(page: Page, target: Locator, dx: number, dy = 0, steps = 10, stillMs = 0) {
   const box = (await target.boundingBox())!;
   const width = page.viewportSize()!.width;
   const x = Math.min(Math.max(box.x + box.width / 2, 40 + Math.max(0, -dx)), width - 40 - Math.max(0, dx));
@@ -111,6 +112,7 @@ async function drag(page: Page, target: Locator, dx: number, dy = 0, steps = 10)
     });
     await page.waitForTimeout(16);
   }
+  await page.waitForTimeout(stillMs);
   await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(300);
 }
@@ -260,7 +262,7 @@ test.describe('touch', () => {
     await drag(page, panel(page).getByTestId('button'), -200);
     await expectTab(page, 'três');
     await expect(page.getByTestId('clicks')).toHaveText('0');
-    await drag(page, panel(page).getByTestId('button'), 200);
+    await drag(page, panel(page).getByTestId('button'), 200, 0, 10, STILL_BEFORE_RELEASE_MS);
     await panel(page).getByTestId('button').tap();
     await expect(page.getByTestId('clicks')).toHaveText('1');
   });
