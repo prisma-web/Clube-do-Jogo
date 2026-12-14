@@ -71,6 +71,7 @@ import {
   type FrameSize,
 } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REM, useColor } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
@@ -419,6 +420,7 @@ function Editor({
   onDone: () => void;
 }) {
   const { saveCover, restoreCover } = useOwnShowcaseActions();
+  const insets = useSafeAreaInsets();
   const scroll = useAnimatedRef<Animated.ScrollView>();
   const [width, setWidth] = useState(0);
   const [tool, setTool] = useState<CoverTool>('games');
@@ -633,7 +635,7 @@ function Editor({
     <View className="flex-1" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width > 0 ? <Stage width={width} panels={panels} seed={seed} cuts={cuts} whole={style.whole} palette={palette} selected={selected} identity={identity} onSelect={select} onFraming={reframe} onCuts={setCuts} /> : null}
       {tools}
-      <View className="border-t-hairline border-separator bg-sheet px-4 pb-4 pt-3">
+      <View className="border-t-hairline border-separator bg-sheet px-4 pt-3" style={{ paddingBottom: Math.max(REM, insets.bottom + 0.5 * REM) }}>
         {error ? (
           <Notice tone="error" className="mb-3">
             {error}
@@ -710,7 +712,7 @@ function FreshCover({ profileId, identity, onDone }: { profileId: string; identi
 
 export function CoverEditorSheet({ open, onClose, profileId, identity }: { open: boolean; onClose: () => void; profileId: string; identity?: ReactNode }) {
   return (
-    <Sheet open={open} onClose={onClose} title={profileLabels.editCover} size="full" scroll={false}>
+    <Sheet open={open} onClose={onClose} title={profileLabels.editCover} size="full" scroll={false} draggable={false}>
       {open ? <FreshCover profileId={profileId} identity={identity} onDone={onClose} /> : null}
     </Sheet>
   );

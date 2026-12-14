@@ -52,6 +52,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
   const widths = block ? (layout?.widths ?? []) : even ? options.map(() => even) : [];
   const fit = layout?.fit ?? 'equal';
   const shape = widths.map((width) => width.toFixed(1)).join();
+  const base = widths[0] ?? 0;
   const index = Math.max(0, options.findIndex((o) => o.value === value));
   const chosen = useSharedValue(index);
   const slide = useSharedValue(index);
@@ -95,7 +96,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
   const thumb = useAnimatedStyle(() => {
     const shown = position ? (tapped.get() >= 0 ? tapAt.get() : position.get()) : slide.get();
     const slot = thumbBox(shown, widths);
-    return { opacity: position ? 1 : placed.get(), width: slot.width, transform: [{ translateX: slot.x }] };
+    return { opacity: position ? 1 : placed.get(), transform: [{ translateX: slot.x }, { scaleX: base ? slot.width / base : 1 }] };
   }, [shape, position]);
   const dark = useDark();
   const radius = Math.max(0, useRadius('button') - 2);
@@ -123,7 +124,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
         <Animated.View
           pointerEvents="none"
           className={`absolute bottom-0.5 left-0.5 top-0.5 ${dark ? 'bg-fill' : 'bg-white'}`}
-          style={[{ borderRadius: radius, elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, thumb]}
+          style={[{ width: base, transformOrigin: 'left', borderRadius: radius, elevation: 2, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } }, thumb]}
         />
       ) : null}
       {options.map((o, i) => (
