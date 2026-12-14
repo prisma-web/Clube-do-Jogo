@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { cfBackend, cfConnectSources } from "./src/lib/cf-backend";
 import { localPreviewRefusal } from "./src/lib/local-preview";
 import { mediaConfig, mediaOrigins, mediaPrivateConfig, privateMediaOrigins } from "./src/lib/media-config";
 
@@ -51,7 +52,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   `img-src ${imageSources.join(" ")}`,
   "font-src 'self'",
-  `connect-src 'self' ${authOrigin} ${authSocket}`,
+  `connect-src ${["'self'", authOrigin, authSocket, ...cfConnectSources(cfBackend)].join(" ")}`,
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com",
   "media-src 'self' blob:",
   "worker-src 'self'",
