@@ -131,6 +131,9 @@ test('the fallback build of 001 reads request.jwt.claims when pg_session_jwt is 
     };
     await plain.query('SET LOCAL ROLE authenticated');
     assert.deepEqual(await probe({ sub: U.B.id, sid: 's' }), { uid: U.B.id, role: 'authenticated', jwt: { sub: U.B.id, sid: 's' } });
+    await plain.query("SELECT set_config('request.jwt.claim.sub', $1, true)", [U.C.id]);
+    assert.deepEqual(await probe({ sub: U.B.id }), { uid: U.C.id, role: 'authenticated', jwt: { sub: U.B.id } });
+    await plain.query("SELECT set_config('request.jwt.claim.sub', '', true)");
     assert.deepEqual(await probe({ sub: '' }), { uid: null, role: 'anon', jwt: { sub: '' } });
     assert.deepEqual(await probe(null), { uid: null, role: 'anon', jwt: {} });
     await plain.query("SELECT set_config('request.jwt.claims', 'not json', true)");
@@ -231,7 +234,9 @@ test('without a JWK, the Data API gateway session (authenticator, SET ROLE authe
     assert.deepEqual(sessions.map((x: { id: string }) => x.id), [me.sessionId], 'SECURITY DEFINER still sees the authenticated role GUC');
     assert.equal((await gateway.query("UPDATE profiles SET name = 'Gil Neon' WHERE id = $1", [me.id])).rowCount, 1);
 
-    await request('authenticated', verified);
+    const next = decodeJwt(await s.token(person(93, 'hana@gmail.com')));
+    assert.equal((await request('authenticated', next)).uid, next.sub, 'the next request on the same connection reads the next person');
+    assert.equal((await request('authenticated', verified)).uid, me.id);
     await gateway.query('RESET ROLE');
     await gateway.query('SAVEPOINT bare');
     await assert.rejects(query('SELECT session_assured()'), /permission denied/, 'the gateway login without SET ROLE is no session');

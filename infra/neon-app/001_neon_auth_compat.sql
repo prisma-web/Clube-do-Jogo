@@ -83,19 +83,23 @@ BEGIN
   END IF;
 END $$;
 
-CREATE OR REPLACE FUNCTION auth_compat.request_claims() RETURNS jsonb LANGUAGE sql STABLE
-BEGIN ATOMIC
-  SELECT CASE WHEN jsonb_typeof(c.claims) = 'object' THEN c.claims END
-  FROM (SELECT CASE WHEN pg_input_is_valid(g.raw, 'jsonb') THEN g.raw::jsonb END AS claims
-        FROM (SELECT nullif(current_setting('request.jwt.claims', true), '') AS raw) g) c;
-END;
+CREATE OR REPLACE FUNCTION auth_compat.request_claims() RETURNS jsonb LANGUAGE plpgsql STABLE
+SET search_path TO pg_catalog, pg_temp AS $$
+DECLARE
+  raw text := nullif(current_setting('request.jwt.claims', true), '');
+  claims jsonb;
+BEGIN
+  IF raw IS NULL OR NOT pg_input_is_valid(raw, 'jsonb') THEN RETURN NULL; END IF;
+  claims := raw::jsonb;
+  RETURN CASE WHEN jsonb_typeof(claims) = 'object' THEN claims END;
+END $$;
 
 DO $$
 DECLARE
   extension boolean := EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_session_jwt');
   trusted_body text := 'SELECT true';
-  jwt_body text;
-  uid_body text;
+  jwt_body text := 'BEGIN RETURN coalesce(auth_compat.request_claims(), ''{}''::jsonb); END';
+  sub_source text := $source$auth_compat.jwt()->>'sub'$source$;
 BEGIN
   IF extension THEN
     trusted_body := $body$
@@ -113,26 +117,30 @@ BEGIN
     $sql$;
     GRANT EXECUTE ON FUNCTION auth_compat.verified_session() TO anon, authenticated, service_role;
     jwt_body := $body$
-      SELECT coalesce(CASE WHEN jsonb_typeof(c.claims) = 'object' THEN c.claims END, '{}'::jsonb)
-      FROM (SELECT CASE WHEN coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '' THEN auth_compat.verified_session()
-                        WHEN auth_compat.claims_trusted() THEN auth_compat.request_claims() END AS claims) c
-    $body$;
-    uid_body := $body$
-      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
-      FROM (SELECT auth_compat.jwt()->>'sub' AS sub) s
+      DECLARE
+        claims jsonb;
+      BEGIN
+        IF coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '' THEN
+          claims := auth_compat.verified_session();
+        ELSIF auth_compat.claims_trusted() THEN
+          claims := auth_compat.request_claims();
+        END IF;
+        RETURN coalesce(CASE WHEN jsonb_typeof(claims) = 'object' THEN claims END, '{}'::jsonb);
+      END
     $body$;
   ELSE
-    jwt_body := $body$
-      SELECT coalesce(auth_compat.request_claims(), '{}'::jsonb)
-    $body$;
-    uid_body := $body$
-      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
-      FROM (SELECT coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth_compat.jwt()->>'sub') AS sub) s
-    $body$;
+    sub_source := $source$coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth_compat.jwt()->>'sub')$source$;
   END IF;
   EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.claims_trusted() RETURNS boolean LANGUAGE sql STABLE BEGIN ATOMIC %s; END', trusted_body);
-  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.jwt() RETURNS jsonb LANGUAGE sql STABLE BEGIN ATOMIC %s; END', jwt_body);
-  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.uid() RETURNS uuid LANGUAGE sql STABLE BEGIN ATOMIC %s; END', uid_body);
+  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.jwt() RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path TO pg_catalog, pg_temp AS %L', jwt_body);
+  EXECUTE format($sql$
+    CREATE OR REPLACE FUNCTION auth_compat.uid() RETURNS uuid LANGUAGE plpgsql STABLE SET search_path TO pg_catalog, pg_temp AS $fn$
+    DECLARE
+      sub text := %s;
+    BEGIN
+      RETURN CASE WHEN sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN sub::uuid END;
+    END $fn$
+  $sql$, sub_source);
 
   IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
                  AND d.objid = to_regprocedure('auth.jwt()') AND d.deptype = 'e') THEN

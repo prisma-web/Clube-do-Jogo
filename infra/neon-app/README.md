@@ -68,12 +68,11 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 
 - **Schema `auth` gerenciado**: no Neon hospedado, `auth` e as funções do `pg_session_jwt` pertencem a `cloud_admin`.
   O `neondb_owner` tem `USAGE` em `auth` mas não `CREATE` nem `GRANT OPTION`, e `anon`, `anonymous`, `authenticated`,
-  `service_role` e `authenticator` não têm `USAGE` nenhum ali, só `EXECUTE` em `auth.uid()` e `auth.jwt()`. Um corpo
-  de função que o Postgres analisa ao executar (SQL comum, `plpgsql`, inlining) resolve `auth.` com os privilégios de
-  quem chama e falha com `permission denied for schema auth`. Por isso nada do app cita `auth`: as tabelas de
-  compatibilidade e `role()` moram em `auth_compat`, e as funções de `auth_compat` são `SECURITY INVOKER` com corpo
-  `BEGIN ATOMIC`, analisado uma vez na criação pelo dono, que guarda a função da extensão pelo OID.
-  Quem chama só precisa de `USAGE` em `auth_compat` e `EXECUTE`. Policies e views também guardam OIDs.
+  `service_role` e `authenticator` não têm `USAGE` ali. O papel `authenticated` pode executar `auth.session()`,
+  mas resolver esse nome durante a requisição falha com `permission denied for schema auth`.
+  Só `auth_compat.verified_session()` chama a extensão. O Postgres analisa seu corpo `BEGIN ATOMIC` na criação,
+  com os privilégios do dono, e guarda o OID de `auth.session()`. A execução continua com os privilégios de
+  quem chama, como em todas as funções de `auth_compat` (`SECURITY INVOKER`).
 - **`auth_compat.jwt()` e `auth_compat.uid()`**. São a única leitura de claims do app, e `uid()` é o `sub` de
   `jwt()`. Com `pg_session_jwt.jwk` configurada, `jwt()` devolve a sessão verificada pela extensão, via
   `auth_compat.verified_session()`. Sem JWK, devolve as claims de `request.jwt.claims` só quando
@@ -81,8 +80,13 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   extensão carrega a biblioteca ao preparar a expressão, mesmo num ramo de `CASE` que não roda, e o inlining
   copia o corpo de uma função SQL simples para dentro do plano de quem chama. Por isso só `verified_session()`
   chama `auth.session()`. O `SET search_path TO pg_catalog` impede o inlining e o Postgres só prepara o plano
-  quando o ramo com JWK roda. O `001` preserva `auth.jwt()` e `auth.uid()` da extensão. Se a extensão não as
-  fornecer, o `001` as cria delegando para `auth_compat`. Sem a extensão, `jwt()` lê `request.jwt.claims` e
+  quando o ramo com JWK roda.
+  No PostgreSQL 17, o resumo de notificações chegou a chamar `request_claims()`, `jwt()` e `uid()` mais de cem
+  vezes numa única consulta. O Postgres replanejava os corpos SQL a cada chamada. Com PL/pgSQL, a conexão
+  reutiliza os planos e cada chamada lê as configurações da requisição atual. As três funções fixam o
+  `search_path` em `pg_catalog, pg_temp` para que os tipos do sistema tenham precedência sobre os temporários.
+  O `001` preserva `auth.jwt()` e `auth.uid()` da extensão. Se a extensão não as fornecer, o `001` as cria
+  delegando para `auth_compat`. Sem a extensão, `jwt()` lê `request.jwt.claims` e
   `uid()` aceita também `request.jwt.claim.sub`, como o modo local de PostgREST.
 - **`auth_compat.claims_trusted()`**. Com a extensão, aceita a sessão com `pg_session_jwt.jwk` configurada.
   Sem JWK, exige as três condições do gateway ao mesmo tempo. O login da conexão (`session_user`) precisa ser
