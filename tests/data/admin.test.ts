@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createAdminDataClient,
   createDataClient,
   DemoStore,
   type ClubGameUndoPreview,
+  type DataPort,
 } from '../../packages/data/src/index';
 
 type QueryResult = { data: unknown; error: Error | null };
@@ -127,16 +127,16 @@ class FakeAdminBackend {
   ];
   rpcOverride?: (name: string, args: Record<string, unknown> | undefined) => Promise<QueryResult>;
 
-  readonly client: SupabaseClient;
+  readonly port: DataPort;
 
   constructor() {
-    this.client = {
-      auth: {
-        getUser: async () => ({ data: { user: { id: this.userId } }, error: null }),
+    this.port = {
+      auth: { verifiedUserId: async () => this.userId },
+      database: {
+        from: (table: string) => new FakeQuery(this, table),
+        rpc: (name: string, args?: Record<string, unknown>) => this.rpc(name, args),
       },
-      from: (table: string) => new FakeQuery(this, table),
-      rpc: (name: string, args?: Record<string, unknown>) => this.rpc(name, args),
-    } as unknown as SupabaseClient;
+    } as unknown as DataPort;
   }
 
   set admin(value: boolean) {
@@ -213,7 +213,7 @@ function change(overrides: Partial<ChangeRow> & { month?: string; game?: string 
 }
 
 function adminClient(backend: FakeAdminBackend, options: { now?: () => Date } = {}) {
-  return createAdminDataClient({ supabase: backend.client, clubId: CLUB, ...options });
+  return createAdminDataClient({ port: backend.port, clubId: CLUB, ...options });
 }
 
 test('catálogo administrativo busca jogos persistidos, ordena, limita e trata curingas literalmente', async () => {
@@ -247,9 +247,21 @@ test('catálogo administrativo preserva o guard de administrador do clube antes 
 
 test('administração ao vivo exige um clube ativo e nunca usa papéis globais', async () => {
   const backend = new FakeAdminBackend();
-  const client = createAdminDataClient({ supabase: backend.client });
+  const client = createAdminDataClient({ port: backend.port });
   await assert.rejects(client.readAdminUsers({ userId: 'admin-a', isDemo: false }), /Escolha um clube/);
   await assert.rejects(client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'hades', mode: 'next' }), /Escolha um clube/);
+  assert.deepEqual(backend.calls, []);
+});
+
+test('administração ao vivo confirma o usuário do port antes de ler cargo ou ciclo', async () => {
+  const backend = new FakeAdminBackend();
+  backend.userId = 'member-b';
+  const client = adminClient(backend);
+  await assert.rejects(client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'hades', mode: 'next' }), /Sua sessão mudou/);
+  backend.userId = 'admin-a';
+  backend.admin = false;
+  await assert.rejects(client.previewClubGameChange({ userId: 'admin-a', isDemo: false, gameId: 'hades', mode: 'next' }), /Somente administradores/);
+  assert.deepEqual(backend.clubFilters, [CLUB]);
   assert.deepEqual(backend.calls, []);
 });
 

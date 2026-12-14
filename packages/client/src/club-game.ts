@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createAdminDataClient, type AdminDataClient, type ClubGameChangeMode, type ClubGameChangePreview, type ClubGameUndoPreview, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { createAdminDataClient, type AdminDataClient, type ClubGameChangeMode, type ClubGameChangePreview, type ClubGameUndoPreview } from '@clube-do-jogo/data';
 import { keys } from './keys';
-import { useClientSession, type ClientSession } from './session';
+import { portOf, useClientSession, type ClientSession } from './session';
 
 export interface ClubGamePush {
   clubId: string;
@@ -13,7 +13,6 @@ export interface ClubGamePush {
 }
 
 export interface ClubGameDeps {
-  clientFor: (clubId: string) => DataSupabaseClient | null;
   push: (input: ClubGamePush) => void;
 }
 
@@ -53,7 +52,7 @@ export function useClubGameAdmin(clubId: string, deps: ClubGameDeps) {
   const session = useClientSession();
   const queryClient = useQueryClient();
   return useMemo(() => {
-    const client = createAdminDataClient({ supabase: session.isDemo ? null : deps.clientFor(clubId), clubId, demo: session.dataClient.demo, demoScope: String(session.sessionEpoch) });
+    const client = createAdminDataClient({ port: session.isDemo ? null : portOf(session, clubId), clubId, demo: session.dataClient.demo, demoScope: String(session.sessionEpoch) });
     return clubGameAdmin({ client, session, queryClient, clubId, push: deps.push });
   }, [clubId, deps, queryClient, session]);
 }

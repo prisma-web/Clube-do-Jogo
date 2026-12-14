@@ -1,4 +1,3 @@
-import type { DataSupabaseClient } from './supabase';
 import { demoProfiles } from '@clube-do-jogo/domain/demo';
 import { monthKey, shiftMonth } from '@clube-do-jogo/domain';
 import type { AdminUser, AppRole, ClubCycle, Game } from '@clube-do-jogo/domain';
@@ -7,6 +6,7 @@ import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import type { ClubRole } from './clubs';
 import { DemoStore } from './demo';
 import { DataError, describeServerError, withDataErrors } from './errors';
+import type { DataPort, DatabasePort } from './port';
 
 export interface AdminScope {
   userId: string;
@@ -116,8 +116,10 @@ export interface RedoClubGameChangeInput extends AdminScope {
   eventId: string;
 }
 
+export type AdminPort = Pick<DataPort, 'auth' | 'database'>;
+
 export interface AdminDataClientOptions {
-  supabase?: DataSupabaseClient | null;
+  port?: AdminPort | null;
   clubId?: string | null;
   demo?: DemoStore;
   demoScope?: string;
@@ -357,7 +359,7 @@ function once<T>(owner: object, key: string, task: () => Promise<T>): Promise<T>
 }
 
 export class AdminDataClient {
-  private readonly supabase: DataSupabaseClient | null;
+  private readonly port: AdminPort | null;
   private readonly clubId: string | null;
   private readonly demo: DemoStore;
   private readonly demoScope: string;
@@ -365,7 +367,7 @@ export class AdminDataClient {
   private readonly randomId: () => string;
 
   constructor(options: AdminDataClientOptions = {}) {
-    this.supabase = options.supabase || null;
+    this.port = options.port || null;
     this.clubId = options.clubId || null;
     this.demo = options.demo || new DemoStore();
     this.demoScope = options.demoScope || 'default';
@@ -373,9 +375,9 @@ export class AdminDataClient {
     this.randomId = options.randomId || (() => `demo-cycle-${this.now().getTime()}-${++demoEventSequence}`);
   }
 
-  private client(operation: string): DataSupabaseClient {
-    if (!this.supabase) throw new DataError(operation, 'Configure o Supabase para usar a administração.');
-    return this.supabase;
+  private connection(operation: string): AdminPort {
+    if (!this.port) throw new DataError(operation, 'Configure o Supabase para usar a administração.');
+    return this.port;
   }
 
   private club(operation: string): string {
@@ -383,18 +385,16 @@ export class AdminDataClient {
     return this.clubId;
   }
 
-  private async authenticatedClient(operation: string, userId: string): Promise<DataSupabaseClient> {
-    const client = this.client(operation);
+  private async authenticatedClient(operation: string, userId: string): Promise<DatabasePort> {
+    const port = this.connection(operation);
     this.club(operation);
-    const response = await client.auth.getUser();
-    responseError(response);
-    if (!response.data.user || response.data.user.id !== userId) {
+    if (await port.auth.verifiedUserId() !== userId) {
       throw new DataError(operation, 'Sua sessão mudou. Entre novamente antes de continuar.');
     }
-    return client;
+    return port.database;
   }
 
-  private async clubRole(client: DataSupabaseClient, userId: string): Promise<ClubRole | null> {
+  private async clubRole(client: DatabasePort, userId: string): Promise<ClubRole | null> {
     const response = await client.from('club_memberships')
       .select('role')
       .eq('club_id', this.club('ler cargo no clube'))
@@ -406,7 +406,7 @@ export class AdminDataClient {
     return role === 'owner' || role === 'admin' || role === 'member' ? role : null;
   }
 
-  private async requireAdmin(client: DataSupabaseClient, operation: string, userId: string): Promise<ClubRole> {
+  private async requireAdmin(client: DatabasePort, operation: string, userId: string): Promise<ClubRole> {
     let role: ClubRole | null;
     try {
       role = await this.clubRole(client, userId);
@@ -441,13 +441,13 @@ export class AdminDataClient {
     }
   }
 
-  private async readRole(client: DataSupabaseClient, targetUserId: string): Promise<AppRole> {
+  private async readRole(client: DatabasePort, targetUserId: string): Promise<AppRole> {
     const role = await this.clubRole(client, targetUserId);
     if (role === 'owner') throw new DataError('alterar cargo', 'O cargo do dono do clube não pode ser alterado aqui.');
     return parseRole(role);
   }
 
-  private async readActiveCycle(client: DataSupabaseClient): Promise<ActiveCycleRow | null> {
+  private async readActiveCycle(client: DatabasePort): Promise<ActiveCycleRow | null> {
     const response = await client.from('club_cycles')
       .select('id, month, game_id, started_at')
       .eq('club_id', this.club('ler ciclo ativo'))
@@ -464,7 +464,7 @@ export class AdminDataClient {
     };
   }
 
-  private async readEvents(client: DataSupabaseClient): Promise<CycleEventRow[]> {
+  private async readEvents(client: DatabasePort): Promise<CycleEventRow[]> {
     const response = await client.from('club_cycle_changes')
       .select('id, before_cycle, after_cycle, created_at, reverted_at')
       .eq('club_id', this.club('ler decisões de ciclo'))
@@ -474,7 +474,7 @@ export class AdminDataClient {
     return parseCycleChanges(Array.isArray(response.data) ? response.data : []);
   }
 
-  private async liveUndoPreview(client: DataSupabaseClient, eventId: string): Promise<ClubGameUndoPreview | null> {
+  private async liveUndoPreview(client: DatabasePort, eventId: string): Promise<ClubGameUndoPreview | null> {
     const response = await client.rpc('scoped_cycle_undo_preview', { change_event_id: eventId });
     if (response.error) throw rpcError('pré-visualizar reversão', 'Não foi possível carregar a prévia de reversão.', response.error);
     return parseUndoPreview(response.data);
@@ -527,7 +527,7 @@ export class AdminDataClient {
     if (input.isDemo) {
       throw new DataError(operation, 'A moderação de membros não está disponível no modo demonstração.');
     }
-    const owner = this.client(operation);
+    const owner = this.connection(operation);
     return once(owner, `moderate:${input.userId}:${input.targetUserId}:${input.action}`, () => withDataErrors(operation, 'Não foi possível atualizar o membro.', async () => {
       const client = await this.authenticatedClient(operation, input.userId);
       await this.requireAdmin(client, operation, input.userId);
@@ -584,7 +584,7 @@ export class AdminDataClient {
       this.demo.setRole(current.id, input.role);
       return { targetUserId: current.id, role: current.role, outcome: 'applied' };
     }
-    const owner = this.client('alterar cargo');
+    const owner = this.connection('alterar cargo');
     return once(owner, `role:${input.userId}:${input.targetUserId}:${input.role}`, () => withDataErrors('alterar cargo', 'Não foi possível alterar o cargo.', async () => {
       const client = await this.authenticatedClient('alterar cargo', input.userId);
       const actor = await this.requireAdmin(client, 'alterar cargo', input.userId);
@@ -722,7 +722,7 @@ export class AdminDataClient {
   }
 
   async setClubGame(input: SetClubGameInput): Promise<ClubGameChangeResult> {
-    const owner = input.isDemo ? this.demo : this.client('definir jogo do clube');
+    const owner = input.isDemo ? this.demo : this.connection('definir jogo do clube');
     const key = `set-game:${this.demoScope}:${input.userId}:${JSON.stringify(input.preview)}`;
     return once(owner, key, () => input.isDemo
       ? Promise.resolve(this.setClubGameDemo(input))
@@ -869,7 +869,7 @@ export class AdminDataClient {
   }
 
   async undoClubGameChange(input: UndoClubGameChangeInput): Promise<ClubGameUndoResult> {
-    const owner = input.isDemo ? this.demo : this.client('desfazer decisão de ciclo');
+    const owner = input.isDemo ? this.demo : this.connection('desfazer decisão de ciclo');
     return once(owner, `undo:${this.demoScope}:${input.userId}:${input.preview.event_id}`, () => input.isDemo
       ? Promise.resolve(this.undoDemo(input))
       : withDataErrors('desfazer decisão de ciclo', 'Não foi possível desfazer a decisão de ciclo.', () => this.undoLive(input)));
@@ -943,7 +943,7 @@ export class AdminDataClient {
   }
 
   async redoClubGameChange(input: RedoClubGameChangeInput): Promise<ClubGameChangeResult> {
-    const owner = input.isDemo ? this.demo : this.client('refazer decisão de ciclo');
+    const owner = input.isDemo ? this.demo : this.connection('refazer decisão de ciclo');
     return once(owner, `redo:${this.demoScope}:${input.userId}:${input.eventId}`, () => input.isDemo
       ? Promise.resolve(this.redoDemo(input))
       : withDataErrors('refazer decisão de ciclo', 'Não foi possível refazer a decisão de ciclo.', () => this.redoLive(input)));

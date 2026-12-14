@@ -13,7 +13,7 @@ import {
   type AddToVoteTarget,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
-import { getMobileApiTransport, getMobileClubSupabaseClient } from '@/platform';
+import { getMobileApiTransport } from '@/platform';
 import { voteLedgerStore } from '@/state/vote-ledger';
 import { Icon, Press, Text, haptic, type IconName } from '@/ui/base';
 import { Button } from '@/ui/button';
@@ -24,7 +24,6 @@ import { box, toast } from '@/ui/overlayStore';
 import { Sheet } from '@/ui/sheet';
 
 const deps: AddToVoteDeps = {
-  clientFor: (clubId) => getMobileClubSupabaseClient(clubId),
   ledger: voteLedgerStore,
   request: (path, init) => getMobileApiTransport().request(path, init),
 };
