@@ -5,7 +5,7 @@ import { useFavorite, useFavoriteActions } from '@clube-do-jogo/client';
 import { addToVoteLabels, canWant, gameMenuLabels, GAME_STATUS_LABELS, gameActions, latestRegistro, registroDateLabel, segmentLayout, todayISO, type GameAction, type GameLog, type GameRegistros, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
-import { Icon, Press, Text } from '@/ui/base';
+import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button } from '@/ui/button';
 import { LikeButton } from '@/ui/like';
 import { Card, ListRow } from '@/ui/list';
@@ -15,7 +15,7 @@ import { useAddToList } from './add-to-list';
 import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
-import { SavePoint, useSavePointMs } from './save-point';
+import { SavePoint, SavePointLabel, useSavePointMs } from './save-point';
 import { useGameActions } from './use-game-actions';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -31,32 +31,43 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
   const actions = saving ?? gameActions(registros.status, latestRegistro(registros.registros));
   return (
     <View accessibilityRole="toolbar" accessibilityLabel={`Registrar ${game.title}`} className="flex-row flex-wrap gap-2 pb-2">
-      {bounded(actions, FEW_MAX).map((action) => (
-        <Button
-          key={action.id}
-          title={saving && action.id === 'start' ? undefined : action.label}
-          label={action.label}
-          variant={action.primary ? 'filled' : 'gray'}
-          grow={action.primary ? 1.6 : 1}
-          className="min-w-0 px-2"
-          textClassName="text-subhead font-semibold"
-          onPress={() => {
-            const now = Date.now();
-            if (now - lastTap.current < SECOND_TAP_MS) return;
-            lastTap.current = now;
-            void run(game, action);
-            if (action.id !== 'start') return onRun?.(action);
-            setSaving(actions);
-            clearTimeout(settle.current);
-            settle.current = setTimeout(() => {
-              setSaving(null);
-              onRun?.(action);
-            }, saveMs);
-          }}
-        >
-          {saving && action.id === 'start' ? <SavePoint primary={action.primary} /> : null}
-        </Button>
-      ))}
+      {bounded(actions, FEW_MAX).map((action) => {
+        const grow = action.primary ? 1.6 : 1;
+        const button = (
+          <Button
+            key={action.id}
+            title={action.label}
+            variant={action.primary ? 'filled' : 'gray'}
+            grow={grow}
+            className="min-w-0 px-2"
+            textClassName="text-subhead font-semibold"
+            wrapTitle={action.id === 'start' ? (title) => <SavePointLabel playing={!!saving}>{title}</SavePointLabel> : undefined}
+            onPress={() => {
+              const now = Date.now();
+              if (now - lastTap.current < SECOND_TAP_MS) return;
+              lastTap.current = now;
+              if (action.id !== 'start') {
+                void run(game, action);
+                return onRun?.(action);
+              }
+              haptic.tick();
+              setSaving(actions);
+              requestAnimationFrame(() => requestAnimationFrame(() => void run(game, action)));
+              clearTimeout(settle.current);
+              settle.current = setTimeout(() => {
+                setSaving(null);
+                onRun?.(action);
+              }, saveMs);
+            }}
+          />
+        );
+        if (action.id !== 'start') return button;
+        return (
+          <SavePoint key={action.id} playing={!!saving} primary={action.primary} grow={grow}>
+            {button}
+          </SavePoint>
+        );
+      })}
     </View>
   );
 }
