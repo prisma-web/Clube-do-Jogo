@@ -79,8 +79,19 @@ export function searchRank(query: string, names: readonly string[]): number | nu
 const ACCENTED = "áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż";
 const PLAIN = "aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz";
 
+const accentsSql = (column: string) => `translate(lower(${column}), '${ACCENTED}', '${PLAIN}')`;
+const wordsSql = (folded: string) => `btrim(regexp_replace(${folded}, '[^a-z0-9]+', ' ', 'g'))`;
+
 export function normalizedSql(column: string) {
-  return `btrim(regexp_replace(translate(lower(${column}), '${ACCENTED}', '${PLAIN}'), '[^a-z0-9]+', ' ', 'g'))`;
+  return wordsSql(accentsSql(column));
+}
+
+export function foldedSql(column: string) {
+  return `(CASE WHEN octet_length(${column})=length(${column}) THEN lower(${column}) ELSE ${accentsSql(column)} END)`;
+}
+
+export function quickNormalizedSql(column: string) {
+  return wordsSql(foldedSql(column));
 }
 
 export function acronymSql(normalized: string) {
