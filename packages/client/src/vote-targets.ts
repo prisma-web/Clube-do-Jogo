@@ -6,7 +6,7 @@ import {
   removeGameFromClubVote,
   sendVoteSideEffects,
   voteEffectsGeneration,
-  type DataSupabaseClient,
+  type DatabasePort,
 } from '@clube-do-jogo/data';
 import {
   addToVoteLabels,
@@ -22,7 +22,7 @@ import {
   type VoteLedgerStore,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { useClientSession, type ClientSession } from './session';
+import { portOf, useClientSession, type ClientSession } from './session';
 
 export interface VoteGame {
   id: string;
@@ -37,7 +37,6 @@ export interface VoteClub {
 export type ApiRequest = (path: string, init?: RequestInit) => Promise<Response>;
 
 export interface AddToVoteDeps {
-  clientFor: (clubId: string) => DataSupabaseClient | null;
   ledger: VoteLedgerStore;
   request: ApiRequest;
 }
@@ -50,11 +49,11 @@ export interface AddToVoteActions {
 
 const pendingAdds = new Map<string, Promise<AddToVoteOutcome>>();
 
-export function addToVoteActions(userId: string, deps: AddToVoteDeps): AddToVoteActions {
+export function addToVoteActions(userId: string, databaseFor: (clubId: string) => DatabasePort | null, deps: AddToVoteDeps): AddToVoteActions {
   const client = (clubId: string) => {
-    const supabase = deps.clientFor(clubId);
-    if (!supabase) throw new Error('Entre na sua conta para continuar.');
-    return supabase;
+    const database = databaseFor(clubId);
+    if (!database) throw new Error('Entre na sua conta para continuar.');
+    return database;
   };
   return {
     readTarget: (clubId, gameId) => readAddToVoteTarget(client(clubId), { clubId, userId, gameId }),
@@ -64,10 +63,10 @@ export function addToVoteActions(userId: string, deps: AddToVoteDeps): AddToVote
       if (running) return running;
       const run = (async (): Promise<AddToVoteOutcome> => {
         try {
-          const supabase = client(clubId);
+          const database = client(clubId);
           const generation = voteEffectsGeneration();
           const result = await trackVote(deps.ledger, voteBallot(clubId, userId, voteMonth), gameId, 'would_play', () =>
-            addGameToClubVote(supabase, { clubId, userId, gameId, voteMonth }),
+            addGameToClubVote(database, { clubId, userId, gameId, voteMonth }),
           );
           sendVoteSideEffects({ request: deps.request }, userId, result.effects, generation);
           return result.outcome;
@@ -150,7 +149,7 @@ export function useAddToVoteActions(deps: AddToVoteDeps): AddToVoteActions | nul
   const queryClient = useQueryClient();
   return useMemo(() => {
     if (!userId || isDemo) return null;
-    const actions = addToVoteActions(userId, deps);
+    const actions = addToVoteActions(userId, (clubId) => portOf(session, clubId)?.database ?? null, deps);
     const refresh = (clubId: string) => {
       for (const part of ['ranking', 'vote-participation']) void queryClient.invalidateQueries({ queryKey: [...keys.clubData(session, clubId), part] });
       void queryClient.invalidateQueries({ queryKey: keys.pendingVotes(session) });

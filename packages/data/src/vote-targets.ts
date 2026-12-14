@@ -13,7 +13,7 @@ import type { ApiTransport } from './api';
 import { voteRow } from './vote-row';
 import { readClubVoteLimit } from './vote-limit';
 import { describeServerError } from './errors';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface AddToVoteScope {
   clubId: string;
@@ -101,9 +101,9 @@ export function sendQuickVotingPresence(transport: ApiTransport, body: { clubId:
   post({ route: 'pushVotingThreshold', body }, transport);
 }
 
-export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: AddToVoteScope): Promise<AddToVoteTarget> {
+export async function readAddToVoteTarget(database: DatabasePort, scope: AddToVoteScope): Promise<AddToVoteTarget> {
   const [cycle, privacy, voteLimit] = await Promise.all([
-    supabase
+    database
       .from('club_cycles')
       .select('month')
       .eq('club_id', scope.clubId)
@@ -111,8 +111,8 @@ export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: A
       .order('month', { ascending: false })
       .limit(1)
       .maybeSingle(),
-    supabase.rpc('club_vote_privacy', { target_club: scope.clubId }),
-    readClubVoteLimit(supabase, scope.clubId),
+    database.rpc('club_vote_privacy', { target_club: scope.clubId }),
+    readClubVoteLimit(database, scope.clubId),
   ]);
   if (cycle.error) throw cycle.error;
   if (privacy.error) throw privacy.error;
@@ -126,7 +126,7 @@ export async function readAddToVoteTarget(supabase: DataSupabaseClient, scope: A
   };
   const empty = addToVoteTarget({ ...base, myVotes: [] });
   if (!empty.voteMonth) return empty;
-  const votes = await supabase
+  const votes = await database
     .from('votes')
     .select('game_id, choice')
     .eq('club_id', scope.clubId)
@@ -144,10 +144,10 @@ export function addToVoteRefusal(error: unknown): AddToVoteOutcome {
 }
 
 export async function addGameToClubVote(
-  supabase: DataSupabaseClient,
+  database: DatabasePort,
   scope: AddToVoteScope & { voteMonth: string },
 ): Promise<{ outcome: AddToVoteOutcome; error: unknown; effects: VoteSideEffect[] }> {
-  const { error } = await supabase
+  const { error } = await database
     .from('votes')
     .insert(voteRow({ clubId: scope.clubId, userId: scope.userId, gameId: scope.gameId, voteMonth: scope.voteMonth, choice: 'would_play' }));
   if (error) return { outcome: addToVoteRefusal(error), error, effects: [] };
@@ -156,10 +156,10 @@ export async function addGameToClubVote(
 }
 
 export async function removeGameFromClubVote(
-  supabase: DataSupabaseClient,
+  database: DatabasePort,
   scope: AddToVoteScope & { voteMonth: string },
 ): Promise<{ error: unknown }> {
-  const { error } = await supabase
+  const { error } = await database
     .from('votes')
     .delete()
     .eq('club_id', scope.clubId)

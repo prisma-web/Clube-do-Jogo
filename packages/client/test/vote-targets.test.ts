@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearPendingVoteEffects, VOTE_EFFECT_SETTLE_MS, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { clearPendingVoteEffects, VOTE_EFFECT_SETTLE_MS, type DatabasePort } from '@clube-do-jogo/data';
 import { createVoteLedgerStore, trackVote, voteBallot, type AddToVoteOutcome, type AddToVoteTarget } from '@clube-do-jogo/domain';
 import { addToChosenClubs, addToVoteActions, runAddToVote, type AddToVoteActions, type AddToVoteFlow } from '../src/vote-targets';
 
@@ -26,7 +26,7 @@ function votesClient(respond: () => Promise<{ error: unknown }>) {
         },
       };
     },
-  } as unknown as DataSupabaseClient;
+  } as unknown as DatabasePort;
   return { client, inserts };
 }
 
@@ -65,8 +65,7 @@ test('a second add of the same game while the first is in flight writes once', a
     return { error: null };
   });
   const requests: { path: string; method?: string; body: unknown }[] = [];
-  const actions = addToVoteActions('u1', {
-    clientFor: () => client,
+  const actions = addToVoteActions('u1', () => client, {
     ledger: createVoteLedgerStore(),
     request: async (path, init) => {
       requests.push({ path, method: init?.method, body: JSON.parse(String(init?.body)) });
@@ -93,8 +92,7 @@ test('an add still saving when the member signs out and another signs in sends n
     return { error: null };
   });
   const requests: string[] = [];
-  const actions = addToVoteActions('u1', {
-    clientFor: () => client,
+  const actions = addToVoteActions('u1', () => client, {
     ledger: createVoteLedgerStore(),
     request: async (path) => {
       requests.push(path);
@@ -116,8 +114,7 @@ test('a refused insert maps to its outcome and rolls the ledger back', async () 
   const ledger = createVoteLedgerStore();
   const { client } = votesClient(async () => ({ error: { code: '23505', message: 'duplicate' } }));
   const requests: string[] = [];
-  const actions = addToVoteActions('u1', {
-    clientFor: () => client,
+  const actions = addToVoteActions('u1', () => client, {
     ledger,
     request: async (path) => {
       requests.push(path);
@@ -130,7 +127,7 @@ test('a refused insert maps to its outcome and rolls the ledger back', async () 
 });
 
 test('a missing client reports failed without throwing', async () => {
-  const actions = addToVoteActions('u1', { clientFor: () => null, ledger: createVoteLedgerStore(), request: async () => new Response('{}') });
+  const actions = addToVoteActions('u1', () => null, { ledger: createVoteLedgerStore(), request: async () => new Response('{}') });
   assert.equal(await actions.add('c1', 'g1', '2026-12'), 'failed');
 });
 

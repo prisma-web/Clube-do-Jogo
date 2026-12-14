@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { DataSupabaseClient } from './supabase';
+import type { DataPort } from './port';
 import { createAdminDataClient } from './index';
 
 const clubId = '00000000-0000-4000-8000-0000000000c1';
@@ -14,19 +14,21 @@ test('moderação remove o banimento pelo RPC, sem reativar a associação', asy
     eq() { return membershipQuery; },
     maybeSingle: async () => ({ data: { role: 'owner' }, error: null }),
   };
-  const supabase = {
-    auth: { getUser: async () => ({ data: { user: { id: adminId } }, error: null }) },
-    from: (table: string) => {
-      assert.equal(table, 'club_memberships');
-      return membershipQuery;
+  const port = {
+    auth: { verifiedUserId: async () => adminId },
+    database: {
+      from: (table: string) => {
+        assert.equal(table, 'club_memberships');
+        return membershipQuery;
+      },
+      rpc: async (name: string, args?: Record<string, unknown>) => {
+        calls.push({ name, args });
+        return { data: null, error: null };
+      },
     },
-    rpc: async (name: string, args?: Record<string, unknown>) => {
-      calls.push({ name, args });
-      return { data: null, error: null };
-    },
-  } as unknown as DataSupabaseClient;
+  } as unknown as DataPort;
 
-  const result = await createAdminDataClient({ supabase, clubId }).moderateMember({
+  const result = await createAdminDataClient({ port, clubId }).moderateMember({
     userId: adminId,
     isDemo: false,
     targetUserId: memberId,
