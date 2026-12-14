@@ -177,7 +177,7 @@ function difference(left, right, ignore = () => false) {
 
 async function readiness(target) {
   const { rows: [state] } = await target.query(
-    `SELECT to_regclass('auth.users') IS NULL AS detached,
+    `SELECT to_regclass('auth.users') IS NULL AND to_regclass('auth_compat.users') IS NULL AS detached,
             to_regprocedure('public.ensure_profile(uuid,text,text)') IS NOT NULL
               AND to_regclass('private.deleted_accounts') IS NOT NULL AS lifecycle,
             to_regnamespace('supabase_migrations') IS NULL AND to_regclass('storage.objects') IS NULL AS not_supabase`);

@@ -7,57 +7,80 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
 
 ## Ordem de aplicação
 
-Cada arquivo é idempotente e pode ser reaplicado. Rode cada um numa conexão nova de `psql`, porque o
-`001` muda o `search_path` do banco.
-
 1. Ligue a Data API no projeto (instala `pg_session_jwt`) e registre a JWKS do `apps/cf-api`. A Data API
    hospedada do Neon valida o JWT ES256 externo contra essa JWKS no proxy, antes do Postgres, e entrega as claims
    verificadas ao `pg_session_jwt` por dentro: o proxy abre a conexão com a sua própria `pg_session_jwt.jwk`
    (GUC de contexto `backend`, que a sessão não altera) e chama `auth.jwt_session_init` com um token que ele
    mesmo assina. Por isso a chave EC do `cf-api` não aparece em `pg_session_jwt.jwk`.
-2. `001_neon_auth_compat.sql`: papéis `anon`, `authenticated`, `service_role` (e concessão, papel a papel, a
-   `authenticator`, `pgrst_authenticator`, `anonymous` e ao dono quando existem; um papel que quem aplica não
-   pode conceder, como o `authenticated` que a Data API criou sem `ADMIN OPTION` para o `neondb_owner`, vira
-   `WARNING` em vez de erro), schema `extensions`
-   com `uuid-ossp` e `pgcrypto`, privilégios padrão iguais aos do Supabase, publicação
-   `supabase_realtime`, `auth.jwt()`, `auth.uid()` e `auth.role()`. Num banco ainda sem
-   `public.profiles`, cria `auth.users`, `auth.sessions` e `auth.mfa_factors` vazias só para as
-   migrações históricas aplicarem.
-3. O schema do app: `source scripts/sql-steps.sh && apply_sql_steps . psql -X -q -v ON_ERROR_STOP=1 "$URL"`.
-   Os seeds de ciclo são necessários para as migrações antigas aplicarem; o `--truncate-target` da
-   cópia apaga essas linhas.
-4. `002_detach_auth_users_fks.sql`: reancora em `public.profiles(id)` toda FK que apontava para
-   `auth.users` (mesmas ações `ON DELETE`/`ON UPDATE`), reescreve `apply_log`, `log_from_status` e
-   `trending_signals` para ler `public.profiles`, cria `profiles.deleted_at` e `private.deleted_accounts`,
-   troca `session_assured()` e `list_own_sessions()`,
-   falha se sobrar função, view ou policy lendo `auth.users`, `auth.sessions` ou `auth.mfa_factors`
-   e por fim remove essas três tabelas.
-5. `003_neon_profile_lifecycle.sql`: `ensure_profile`, `delete_user_account_data`, `private.deleted_account_ids()`,
-   `private.assured_uid()`, a policy restritiva `hide_deleted_accounts`, os gatilhos `neon_guard_deleted_profile` e
-   `neon_live_actor`, a troca de `auth.uid()` por `private.assured_uid()` em toda função de `public` e `private` que
-   não é de gatilho (veja "Sessão não garantida") e o filtro de contas excluídas nas funções `SECURITY DEFINER` que
-   listam pessoas (lista em "Contas excluídas na leitura"). A troca e o filtro são ajustes textuais na definição
-   atual de cada função, e o gatilho de ator é criado em toda tabela de `public` com RLS ou com FK para `profiles`:
-   reaplique o `003` depois de qualquer migração que crie ou recrie uma função que lê `auth.uid()` ou uma dessas
-   funções, ou crie uma tabela. Se a definição mudar a ponto de o trecho esperado não aparecer uma vez só, se sobrar
-   `auth.uid()` fora de gatilho, de `session_assured()` e de `ensure_profile`, ou se uma tabela com FK `CASCADE`
-   para `profiles` estiver sem RLS, o `003` falha em vez de seguir sem o filtro.
+2. Em Linux com GNU Findutils, rode `infra/neon-app/install.sh "$TARGET_DATABASE_URL"` como `neondb_owner`.
+   O histórico em `scripts/sql-steps.sh` usa `find -printf`. Num banco vazio, o instalador aplica `001`,
+   o schema do app (`SQL_STEPS` de `scripts/sql-steps.sh`, com os seeds de ciclo que as migrações antigas precisam e
+   que o `--truncate-target` da cópia apaga), `002`, `003` e `004`, cada um numa conexão nova de `psql` com
+   `ON_ERROR_STOP`, porque o `001` muda o `search_path` do banco. O schema do app passa por uma reescrita só no
+   caminho até o `psql` (os arquivos de `supabase/migrations/` não mudam): `auth.users`, `auth.sessions`,
+   `auth.mfa_factors`, `auth.role()`, `auth.uid()` e `auth.jwt()` viram `auth_compat.<nome>`, e `FOR ROLE postgres` e
+   `TO postgres` viram `CURRENT_USER`, porque o Neon não tem o papel `postgres`.
+
+Para preparar uma migração futura, rode `perl -p infra/neon-app/rewrite.pl < "$MIGRATION_SQL"` na raiz do
+repositório. O comando imprime o mesmo SQL que o instalador enviaria ao Neon. Revise a saída antes de aplicá-la.
+
+O `install.sh` exige a extensão e um banco vazio. Os arquivos `001` a `004` são idempotentes e podem ser reaplicados
+sozinhos, cada um numa conexão nova de `psql -v ON_ERROR_STOP=1`:
+
+- `001_neon_auth_compat.sql`: papéis `anon`, `authenticated`, `service_role` (e concessão, papel a papel, a
+  `authenticator`, `pgrst_authenticator`, `anonymous` e ao dono quando existem; um papel que quem aplica não
+  pode conceder, como o `authenticated` que a Data API criou sem `ADMIN OPTION` para o `neondb_owner`, vira
+  `WARNING` em vez de erro), schema `extensions` com `uuid-ossp` e `pgcrypto`, publicação `supabase_realtime` e o
+  schema `auth_compat` com `auth_compat.jwt()`, `auth_compat.uid()` e `auth_compat.role()`. Só configura os privilégios
+  padrão iniciais antes de existir `public.profiles`, preservando as restrições das migrações nas reaplicações.
+  Nessa mesma etapa cria `auth_compat.users`, `auth_compat.sessions` e
+  `auth_compat.mfa_factors` vazias só para as migrações históricas aplicarem. Não cria nem concede nada em `auth`
+  quando o `pg_session_jwt` está instalado.
+- `002_detach_auth_users_fks.sql`: reancora em `public.profiles(id)` toda FK que apontava para
+  `auth_compat.users` (mesmas ações `ON DELETE`/`ON UPDATE`), reescreve `apply_log`, `log_from_status` e
+  `trending_signals` para ler `public.profiles`, cria `profiles.deleted_at` e `private.deleted_accounts`,
+  troca `session_assured()` e `list_own_sessions()`,
+  falha se sobrar função, view ou policy lendo `users`, `sessions` ou `mfa_factors` de `auth` ou `auth_compat`
+  e por fim remove essas três tabelas de `auth_compat`.
+- `003_neon_profile_lifecycle.sql`: `ensure_profile`, `delete_user_account_data`, `private.deleted_account_ids()`,
+  `private.assured_uid()`, a policy restritiva `hide_deleted_accounts`, os gatilhos `neon_guard_deleted_profile` e
+  `neon_live_actor`, a troca de `auth_compat.uid()` por `private.assured_uid()` em toda função de `public` e `private`
+  que não é de gatilho (veja "Sessão não garantida") e o filtro de contas excluídas nas funções `SECURITY DEFINER` que
+  listam pessoas (lista em "Contas excluídas na leitura"). A troca e o filtro são ajustes textuais na definição
+  atual de cada função, e o gatilho de ator é criado em toda tabela de `public` com RLS ou com FK para `profiles`:
+  reaplique o `003` depois de qualquer migração que crie ou recrie uma função que lê `auth_compat.uid()` ou uma
+  dessas funções, ou crie uma tabela. Se a definição mudar a ponto de o trecho esperado não aparecer uma vez só, se
+  sobrar `auth_compat.uid()` fora de gatilho, de `session_assured()` e de `ensure_profile`, se uma tabela com FK
+  `CASCADE` para `profiles` estiver sem RLS, ou se o corpo de alguma função fora de `auth` e `auth_compat` citar o
+  schema `auth`, o `003` falha em vez de seguir.
+- `004_live_schema.sql` alinha o destino ao Supabase verificado em 13/12/2026. Preserva a coluna opcional
+  `games.rawg_id` e seu índice único. Em `completed_games`, o histórico recria dois pares de políticas de
+  inserção e exclusão para o próprio usuário. A origem tem só o par com “jogo zerado”, que fica no Neon.
+  O ajuste roda somente no destino preparado.
 
 Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 
 ## Decisões
 
+- **Schema `auth` gerenciado**: no Neon hospedado, `auth` e as funções do `pg_session_jwt` pertencem a `cloud_admin`.
+  O `neondb_owner` tem `USAGE` em `auth` mas não `CREATE` nem `GRANT OPTION`, e `anon`, `anonymous`, `authenticated`,
+  `service_role` e `authenticator` não têm `USAGE` nenhum ali, só `EXECUTE` em `auth.uid()` e `auth.jwt()`. Um corpo
+  de função que o Postgres analisa ao executar (SQL comum, `plpgsql`, inlining) resolve `auth.` com os privilégios de
+  quem chama e falha com `permission denied for schema auth`. Por isso nada do app cita `auth`: as tabelas de
+  compatibilidade e `role()` moram em `auth_compat`, e `auth_compat.uid()` e `auth_compat.jwt()` são `SECURITY
+  INVOKER` com corpo `RETURN`, analisado uma vez na criação pelo dono, que guarda a função da extensão pelo OID.
+  Quem chama só precisa de `USAGE` em `auth_compat` e `EXECUTE`. Policies e views também guardam OIDs.
 - **`auth.jwt()` e `auth.uid()`**: se o `pg_session_jwt` já traz essas funções (versões recentes),
   ficam as dele, e o `001` não as substitui. Se não traz, o `001` cria versões que leem `auth.session()` e devolvem
   `{}`/`NULL` sem `pg_session_jwt.jwk`. As da extensão não fazem isso: sem `pg_session_jwt.jwk` configurada, o
   `auth.session()` da extensão cai no GUC `request.jwt.claims`, que qualquer sessão pode alterar, e `auth.uid()` e
-  `auth.jwt()` devolvem as claims forjadas. Nesse caso `auth.role()` (do `001`) devolve `anon` e
+  `auth.jwt()` devolvem as claims forjadas. Nesse caso `auth_compat.role()` devolve `anon` e
   `session_assured()` devolve `false`, e nada confia em `auth.uid()` sozinho: as policies têm a restritiva
   `session_assurance`, toda função de `public` e `private` lê quem chama por `private.assured_uid()` (veja "Sessão
   não garantida") e `neon_live_actor` recusa a escrita. Só sem a extensão (teste local, PostgREST puro) o `001` lê
   `request.jwt.claims` de propósito. A escolha acontece na aplicação do arquivo: reaplique o `001` depois de ligar a
   Data API.
-- **`auth.role()`**: `service_role` quando o papel da requisição é `service_role`, ou quando quem
+- **`auth_compat.role()`**: `service_role` quando o papel da requisição é `service_role`, ou quando quem
   chama não é `anon`/`authenticated` e o JWT diz `service_role`. Um `authenticated` com claim
   `service_role` continua `authenticated`. Fora disso, `authenticated` quando há `auth.uid()`, senão
   `anon`.
@@ -68,7 +91,7 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   antes da exclusão perde o acesso no mesmo instante: a policy restritiva `session_assurance` de cada tabela
   e as RPCs param de aceitá-lo.
 - **Sessão não garantida**: `private.assured_uid()` devolve `auth.uid()` só quando `session_assured()` é verdadeiro,
-  senão `NULL`. O `003` troca `auth.uid()` por ela (`(SELECT private.assured_uid())` no corpo, para o planejador
+  senão `NULL`. O `003` troca `auth_compat.uid()` por ela (`(SELECT private.assured_uid())` no corpo, para o planejador
   avaliar uma vez por consulta, e `private.assured_uid()` em valores padrão de parâmetro, como o de `is_admin`) em
   toda função de `public` e `private`, `SECURITY DEFINER` ou não, menos funções de gatilho, `session_assured()`,
   `ensure_profile` e as quatro funções que distinguem visitante (`auth.uid() IS NULL`) de sessão inválida ou excluída
@@ -78,7 +101,7 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   `readable_library_user_ids()` devolvem `{}`, `public_profile`, `can_view_profile` e `can_read_library` respondem
   como para um visitante, `preview_club_invite` não devolve `membership`, `consume_request_limit` devolve `false` sem
   gastar a cota da pessoa nomeada, `is_admin()` devolve `false` e `cast_vote`, `create_club` e as outras RPCs de
-  escrita recusam com `Authentication required`. As funções de gatilho continuam lendo `auth.uid()`, porque lá `NULL`
+  escrita recusam com `Authentication required`. As funções de gatilho continuam lendo `auth_compat.uid()`, porque lá `NULL`
   quer dizer escrita do sistema; a escrita de uma sessão não garantida não chega a elas, porque `neon_live_actor` a
   recusa.
 - **`list_own_sessions()`**: devolve só a sessão atual, montada do JWT (`sid`, `iat`), até o app
@@ -205,11 +228,14 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
 
 ## Testes
 
-`npm run test:parity` sobe um Postgres 17 descartável, prepara uma origem no formato do Supabase e
-dois bancos Neon (`pg_session_jwt` simulado em `tests/parity/pg_session_jwt/`, com o contrato de
-`auth.session()`, `auth.user_id()`, `auth.uid()` e `auth.jwt()` em modo JWK), aplica `001..003` (e
-de novo, para provar a idempotência) e roda `tests/parity/*.test.ts` com tokens emitidos pelo próprio
-`apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim;
+`npm run test:parity` sobe dois Postgres 17 descartáveis. O primeiro tem a origem no formato do Supabase. O
+segundo imita o Neon hospedado: o superusuário é `cloud_admin` e não existe papel `postgres`, `auth` e o
+`pg_session_jwt` simulado (`tests/parity/pg_session_jwt/`, com o contrato de `auth.session()`, `auth.user_id()`,
+`auth.uid()` e `auth.jwt()` em modo JWK, corpos analisados na criação como as funções nativas da extensão) pertencem a
+`cloud_admin`, só `neondb_owner` tem `USAGE` em `auth`, e `anonymous`, `authenticated` e `authenticator` existem antes
+do `001`, sem `ADMIN OPTION` para o dono. Ali o `install.sh` prepara dois bancos como `neondb_owner` (sem
+superusuário), reaplica `001..004` para provar a idempotência, e a suíte roda `tests/parity/*.test.ts` com tokens
+emitidos pelo próprio `apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim;
 `neon-lifecycle.test.ts` confirma cada passo em conexões separadas (sessão anterior à exclusão, corrida entre
 exclusão do dono e resgate ou aceite de convite, contas excluídas fora de busca, explorar, clubes, seguidores e
 convites, `ensure_profile`, `UPDATE profiles`, diário, `club_settings`, `club_comments` e GOTY com a exclusão aberta,

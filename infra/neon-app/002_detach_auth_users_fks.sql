@@ -1,6 +1,6 @@
 DO $$
 DECLARE
-  users regclass := to_regclass('auth.users');
+  users regclass := to_regclass('auth_compat.users');
   fk record;
 BEGIN
   IF users IS NULL THEN
@@ -14,7 +14,7 @@ BEGIN
     FROM pg_constraint c
     JOIN pg_class t ON t.oid = c.conrelid
     JOIN pg_namespace n ON n.oid = t.relnamespace
-    WHERE c.contype = 'f' AND c.confrelid = users AND n.nspname <> 'auth'
+    WHERE c.contype = 'f' AND c.confrelid = users AND n.nspname <> 'auth_compat'
     ORDER BY n.nspname, t.relname, c.conname
   LOOP
     EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', fk.owner, fk.conname);
@@ -36,9 +36,9 @@ BEGIN
     SELECT p.oid FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
       AND p.proname IN ('apply_log', 'log_from_status', 'trending_signals')
-      AND p.prosrc ~ '\mauth\.users\M'
+      AND p.prosrc ~ '\mauth_compat\.users\M'
   LOOP
-    EXECUTE regexp_replace(pg_get_functiondef(f.oid), '\mauth\.users\M', 'public.profiles', 'g');
+    EXECUTE regexp_replace(pg_get_functiondef(f.oid), '\mauth_compat\.users\M', 'public.profiles', 'g');
   END LOOP;
 END $$;
 
@@ -57,12 +57,12 @@ CREATE OR REPLACE FUNCTION public.session_assured()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
- SELECT auth.uid() IS NOT NULL
-  AND coalesce(nullif(auth.jwt()->>'sid', ''), nullif(auth.jwt()->>'session_id', '')) IS NOT NULL
+ SELECT auth_compat.uid() IS NOT NULL
+  AND coalesce(nullif(auth_compat.jwt()->>'sid', ''), nullif(auth_compat.jwt()->>'session_id', '')) IS NOT NULL
   AND (NOT EXISTS (SELECT 1 FROM pg_extension e WHERE e.extname = 'pg_session_jwt')
        OR coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '')
-  AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = auth.uid())
-  AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.deleted_at IS NOT NULL);
+  AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = auth_compat.uid())
+  AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth_compat.uid() AND p.deleted_at IS NOT NULL);
 $function$;
 
 CREATE OR REPLACE FUNCTION public.list_own_sessions()
@@ -72,7 +72,7 @@ CREATE OR REPLACE FUNCTION public.list_own_sessions()
  SET search_path TO 'public'
 AS $function$
 DECLARE
- claims jsonb := auth.jwt();
+ claims jsonb := auth_compat.jwt();
  current_session text := coalesce(nullif(claims->>'sid', ''), nullif(claims->>'session_id', ''));
 BEGIN
  IF NOT session_assured() THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
@@ -90,26 +90,26 @@ DECLARE
 BEGIN
   SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text) INTO leftovers
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-  WHERE n.nspname NOT IN ('auth', 'pg_catalog', 'information_schema')
-    AND p.prosrc ~ '\mauth\.(users|sessions|mfa_factors|identities|refresh_tokens|mfa_challenges|mfa_amr_claims)\M';
+  WHERE n.nspname NOT IN ('auth', 'auth_compat', 'pg_catalog', 'information_schema')
+    AND p.prosrc ~ '\m(auth|auth_compat)\.(users|sessions|mfa_factors|identities|refresh_tokens|mfa_challenges|mfa_amr_claims)\M';
   IF leftovers IS NOT NULL THEN
     RAISE EXCEPTION 'Functions still read Supabase auth tables: %', leftovers;
   END IF;
   SELECT string_agg(format('%I.%I', schemaname, viewname), ', ') INTO leftovers
   FROM pg_views
-  WHERE schemaname NOT IN ('auth', 'pg_catalog', 'information_schema')
-    AND definition ~ '\mauth\.(users|sessions|mfa_factors|identities)\M';
+  WHERE schemaname NOT IN ('auth', 'auth_compat', 'pg_catalog', 'information_schema')
+    AND definition ~ '\m(auth|auth_compat)\.(users|sessions|mfa_factors|identities)\M';
   IF leftovers IS NOT NULL THEN
     RAISE EXCEPTION 'Views still read Supabase auth tables: %', leftovers;
   END IF;
   SELECT string_agg(format('%I.%I.%I', schemaname, tablename, policyname), ', ') INTO leftovers
   FROM pg_policies
-  WHERE coalesce(qual, '') || coalesce(with_check, '') ~ '\mauth\.(users|sessions|mfa_factors|identities)\M';
+  WHERE coalesce(qual, '') || coalesce(with_check, '') ~ '\m(auth|auth_compat)\.(users|sessions|mfa_factors|identities)\M';
   IF leftovers IS NOT NULL THEN
     RAISE EXCEPTION 'Policies still read Supabase auth tables: %', leftovers;
   END IF;
 END $$;
 
-DROP TABLE IF EXISTS auth.mfa_factors;
-DROP TABLE IF EXISTS auth.sessions;
-DROP TABLE IF EXISTS auth.users;
+DROP TABLE IF EXISTS auth_compat.mfa_factors;
+DROP TABLE IF EXISTS auth_compat.sessions;
+DROP TABLE IF EXISTS auth_compat.users;

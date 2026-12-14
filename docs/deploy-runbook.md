@@ -795,10 +795,12 @@ Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo
 
 - [ ] No Neon, crie o projeto `clube-app` em `aws-sa-east-1` (Postgres 17) e um branch de ensaio. Ligue a Data API
       com a JWKS do `apps/cf-api` (`https://clubedojogo-api.prismasoft.net/.well-known/jwks.json`).
-- [ ] No branch de ensaio, aplique `infra/neon-app/001_neon_auth_compat.sql`, depois o schema do app com
-      `source scripts/sql-steps.sh && apply_sql_steps . psql -X -q -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL"` (os
-      seeds de ciclo que ele insere saem no `--truncate-target`), depois `002_detach_auth_users_fks.sql` e
-      `003_neon_profile_lifecycle.sql`, cada arquivo numa conexão nova de `psql -v ON_ERROR_STOP=1`.
+- [ ] Num branch de ensaio vazio, rode `infra/neon-app/install.sh "$TARGET_DATABASE_URL"` com a URL do
+      `neondb_owner`. Ele aplica `001`, o histórico adaptado para `auth_compat` e `CURRENT_USER`, depois
+      `002`, `003` e `004`. O último preserva `games.rawg_id` e o índice único da origem e remove as duas
+      políticas duplicadas de `completed_games` no Neon. O instalador recusa um banco já populado e para no primeiro erro.
+      Os `WARNING` de `authenticated` não concedido a `authenticator` e a `neondb_owner` são esperados.
+      Um branch em que uma tentativa anterior parou no meio volta ao estado vazio antes (recrie o branch).
 - [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, papel `postgres` ou outro
       com `BYPASSRLS`; o script recusa um papel sujeito a RLS) e `TARGET_DATABASE_URL` (branch de ensaio). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
 - [ ] Rode `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql

@@ -56,6 +56,7 @@ async function populateSource() {
   await source.query('INSERT INTO auth.users(id, email, is_anonymous) VALUES ($1, $2, true)', [ANONYMOUS.id, ANONYMOUS.email]);
   for (const who of [NO_EMAIL, BLANK_EMAIL]) await source.query('INSERT INTO auth.users(id, email) VALUES ($1, $2)', [who.id, who.email]);
   for (const [n, game] of GAMES.entries()) await source.query('INSERT INTO games(id, title, duration_hours) VALUES ($1, $2, 12.5)', [game, `Jogo migrado ${n}`]);
+  await source.query('UPDATE games SET rawg_id = 12345 WHERE id = $1', [GAMES[0]]);
   await source.query('CREATE SEQUENCE private.parity_counter');
   await source.query("SELECT nextval('private.parity_counter') FROM generate_series(1, 41)");
 
@@ -116,6 +117,20 @@ after(async () => {
   await Promise.all([source.end(), target.end()]);
 });
 
+test('reapplying Neon setup preserves the source default privileges for future public objects', async () => {
+  const defaults = `SELECT a.defaclobjtype AS kind, r.rolname, p.privilege_type, p.is_grantable
+    FROM pg_default_acl a
+    CROSS JOIN LATERAL aclexplode(a.defaclacl) p
+    JOIN pg_roles r ON r.oid = p.grantee
+    WHERE a.defaclrole = (SELECT relowner FROM pg_class WHERE oid = 'public.profiles'::regclass)
+      AND a.defaclnamespace = 'public'::regnamespace
+      AND r.rolname IN ('anon', 'authenticated', 'service_role')
+    ORDER BY 1, 2, 3, 4`;
+  const expected = (await source.query(defaults)).rows;
+  assert.ok(expected.length > 0);
+  assert.deepEqual((await target.query(defaults)).rows, expected);
+});
+
 test('dry run plans the copy, reads the source in one snapshot and never prints an email', async () => {
   const run = migrate([]);
   assert.equal(run.status, 0, run.stderr);
@@ -163,6 +178,8 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   for (const email of SECRET_EMAILS) assert.ok(!run.stdout.includes(email), 'stdout carries no email');
   const result = JSON.parse(readFileSync(report, 'utf8'));
   assert.equal(result.committed, true);
+  assert.equal((await target.query('SELECT rawg_id FROM games WHERE id = $1', [GAMES[0]])).rows[0].rawg_id, 12345);
+  await assert.rejects(target.query('UPDATE games SET rawg_id = 12345 WHERE id = $1', [GAMES[1]]), { code: '23505' });
   assert.ok(result.elapsedMs < 60_000, `${result.elapsedMs} ms`);
   assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id, BLANK_EMAIL.id] });
   assert.equal(result.sequences, 1);
@@ -183,7 +200,7 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   assert.deepEqual((await target.query('SELECT user_id::text AS id FROM private.deleted_accounts')).rows.map((r) => r.id), [DELETED.id]);
   assert.deepEqual((await target.query('SELECT last_value::int AS v, is_called FROM private.parity_counter')).rows[0], { v: 42, is_called: false });
   assert.equal((await target.query("SELECT nextval('private.parity_counter')::int AS v")).rows[0].v, 42);
-  assert.equal((await target.query("SELECT to_regclass('auth.users') AS t")).rows[0].t, null);
+  assert.equal((await target.query("SELECT to_regclass('auth_compat.users') AS t")).rows[0].t, null);
 
   const d1 = new DatabaseSync(':memory:');
   d1.exec('PRAGMA foreign_keys = ON');

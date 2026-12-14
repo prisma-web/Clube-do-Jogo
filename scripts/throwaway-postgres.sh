@@ -3,7 +3,7 @@
 THROWAWAY_PG_PACKAGE="@embedded-postgres/linux-x64@17.6.0-beta.15"
 
 throwaway_pg_start() {
-  local work="$1" port="$2" bin
+  local work="$1" port="$2" superuser="${3:-postgres}" bin
   mkdir -p "$work/pg" "$work/sock"
   (cd "$work/pg" && npm pack "$THROWAWAY_PG_PACKAGE" --silent >/dev/null && tar xzf ./*.tgz)
   node -e '
@@ -15,10 +15,10 @@ throwaway_pg_start() {
     }' "$work/pg/package"
   bin="$work/pg/package/native/bin"
   chmod +x "$bin/"*
-  "$bin/initdb" -D "$work/pgdata" -U postgres --auth=trust --encoding=UTF8 --locale=C >/dev/null
+  "$bin/initdb" -D "$work/pgdata" -U "$superuser" --auth=trust --encoding=UTF8 --locale=C >/dev/null
   "$bin/pg_ctl" -D "$work/pgdata" -w -l "$work/postgres.log" \
     -o "-c listen_addresses='' -c unix_socket_directories='$work/sock' -p $port" start >/dev/null
-  THROWAWAY_PG_URL="postgresql://postgres@localhost:$port/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$work/sock")"
+  THROWAWAY_PG_URL="postgresql://$superuser@localhost:$port/postgres?host=$(node -p 'encodeURIComponent(process.argv[1])' "$work/sock")"
   node -e '
     const [url, sock] = process.argv.slice(1); const u = new URL(url);
     if (u.hostname !== "localhost" || u.searchParams.get("host") !== sock) process.exit(1);

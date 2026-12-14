@@ -613,7 +613,7 @@ test('a session that is not assured reads and writes as nobody, with or without 
     await forged.query('BEGIN');
     await forged.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: F.L.id, sid: 'forjada', role: 'authenticated', email: F.L.email })]);
     await forged.query('SET LOCAL ROLE authenticated');
-    assert.deepEqual(await f.call('ARRAY[auth.uid()::text, session_assured()::text]'), [F.L.id, 'false'], 'pg_session_jwt still answers auth.uid() from the forged claims');
+    assert.deepEqual(await f.call('ARRAY[auth_compat.uid()::text, session_assured()::text]'), [F.L.id, 'false'], 'pg_session_jwt still answers auth.uid() from the forged claims');
     for (const choice of [null, 'would_play']) {
       assert.match((await f.failure('cast_vote($1, $2, $3, $4)', [club, month, game, choice])) || '', /Authentication required/);
     }
@@ -677,7 +677,7 @@ test('a write racing the deletion never deadlocks: it fails at once and the dele
     });
 
   assert.deepEqual(await race(E.T, 'SELECT id FROM game_lists WHERE owner_id = $1 FOR UPDATE', async (w) =>
-    (await w.attempt("UPDATE game_lists SET title = 'Renomeada' WHERE owner_id = auth.uid()")).error), { write: '42501', deletion: 'deleted' });
+    (await w.attempt("UPDATE game_lists SET title = 'Renomeada' WHERE owner_id = auth_compat.uid()")).error), { write: '42501', deletion: 'deleted' });
   assert.deepEqual(await race(E.Q, 'SELECT id FROM game_logs WHERE user_id = $1 FOR UPDATE', async (w) =>
     (await w.attempt('SELECT save_registro($1, $2, $3)', [game, JSON.stringify({ id: randomUUID(), status_after: 'finished', finished_on: '2026-12-02', finished_precision: 'day', visibility: 'public' }), null])).error),
   { write: '42501', deletion: 'deleted' });
@@ -706,7 +706,7 @@ test('while a deletion is open, the account cannot touch tables that do not poin
       VALUES ($1, '2026-12', $2, 'active', now() - interval '10 days', now() + interval '20 days')`, [club, game]);
     await c.asUser(P.W);
     await c.resetLimits();
-    return (await client.query("INSERT INTO club_comments(club_id, user_id, game_id, club_month, body) VALUES ($1, auth.uid(), $2, '2026-12', 'Comentário do outro') RETURNING id", [club, game])).rows[0].id as string;
+    return (await client.query("INSERT INTO club_comments(club_id, user_id, game_id, club_month, body) VALUES ($1, auth_compat.uid(), $2, '2026-12', 'Comentário do outro') RETURNING id", [club, game])).rows[0].id as string;
   });
   const goty = async () => committed(async (_c, client) => rowsOf(client, 'SELECT status, updated_at FROM goty_events WHERE edition_year = 2026'));
   const before = await goty();

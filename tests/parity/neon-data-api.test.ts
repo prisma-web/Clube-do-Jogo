@@ -37,8 +37,8 @@ after(async () => {
 
 test('the Supabase auth tables are gone and every user foreign key points at public.profiles', async () => {
   await asOwner();
-  const [state] = await rows(`SELECT to_regclass('auth.users') AS users, to_regclass('auth.sessions') AS sessions,
-    to_regclass('auth.mfa_factors') AS factors,
+  const [state] = await rows(`SELECT to_regclass('auth_compat.users') AS users, to_regclass('auth_compat.sessions') AS sessions,
+    to_regclass('auth_compat.mfa_factors') AS factors,
     (SELECT count(*)::int FROM pg_constraint WHERE contype = 'f' AND confrelid = 'public.profiles'::regclass) AS anchored`);
   assert.deepEqual([state.users, state.sessions, state.factors], [null, null, null]);
   assert.ok(state.anchored >= 63, `${state.anchored} foreign keys reference profiles`);
@@ -48,37 +48,73 @@ test('the Supabase auth tables are gone and every user foreign key points at pub
     'auth.uid() and auth.jwt() stay the extension functions');
 });
 
+test('install.sh prepares the hosted shape as neondb_owner and leaves the managed auth schema to the extension', async () => {
+  await asOwner();
+  const [hosted] = await rows(`SELECT pg_get_userbyid(n.nspowner) AS auth_owner,
+    has_schema_privilege('neondb_owner', 'auth', 'CREATE') AS creates_in_auth,
+    (SELECT bool_or(has_schema_privilege(r, 'auth', 'USAGE')) FROM unnest(ARRAY['anon', 'anonymous', 'authenticated', 'service_role']) r) AS api_sees_auth,
+    (SELECT rolsuper FROM pg_roles WHERE rolname = 'neondb_owner') AS owner_super,
+    to_regrole('postgres') IS NULL AS no_postgres,
+    pg_get_userbyid((SELECT datdba FROM pg_database WHERE datname = current_database())) AS db_owner,
+    pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'public.profiles'::regclass)) AS profiles_owner
+    FROM pg_namespace n WHERE n.nspname = 'auth'`);
+  assert.deepEqual(hosted, { auth_owner: 'cloud_admin', creates_in_auth: false, api_sees_auth: false, owner_super: false, no_postgres: true,
+    db_owner: 'neondb_owner', profiles_owner: 'neondb_owner' });
+  const [installed] = await rows(`SELECT
+    (SELECT count(*)::int FROM pg_class WHERE relnamespace = 'auth'::regnamespace) AS auth_relations,
+    (SELECT count(*)::int FROM pg_proc p WHERE p.pronamespace = 'auth'::regnamespace
+       AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')) AS auth_own_functions,
+    to_regprocedure('auth_compat.role()') IS NOT NULL AS compat_role,
+    EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid = 'catalog_publisher'::regrole
+       AND m.member = 'neondb_owner'::regrole AND m.set_option AND NOT m.inherit_option) AS publisher,
+    EXISTS (SELECT 1 FROM pg_default_acl a WHERE a.defaclrole = 'neondb_owner'::regrole
+       AND a.defaclnamespace = 'public'::regnamespace AND a.defaclobjtype = 'f') AS function_defaults`);
+  assert.deepEqual(installed, { auth_relations: 0, auth_own_functions: 0, compat_role: true, publisher: true, function_defaults: true });
+});
+
+test('003 refuses a function body that names schema auth, which the API roles cannot see', async () => {
+  await asOwner();
+  const file = readFileSync('infra/neon-app/003_neon_profile_lifecycle.sql', 'utf8');
+  await db.query('SAVEPOINT guard');
+  const error = await db.query(`CREATE FUNCTION public.parity_reads_auth() RETURNS jsonb LANGUAGE sql STABLE AS 'SELECT auth.jwt()';\n${file}`)
+    .then(() => null, (failure: Error) => failure);
+  await db.query('ROLLBACK TO SAVEPOINT guard');
+  assert.match(error?.message ?? '', /call auth_compat instead in parity_reads_auth\(\)/);
+  await asAnon();
+  assert.equal(await call('auth_compat.uid()'), null);
+});
+
 test('auth helpers read the verified pg_session_jwt session, never a forged request.jwt.claims', async () => {
   await asUser(U.A);
-  const [me] = await rows(`SELECT auth.uid() AS uid, auth.role() AS role, auth.jwt()->>'email' AS email,
-    auth.jwt()->>'sid' AS sid, session_assured() AS assured, list_own_sessions() AS sessions`);
+  const [me] = await rows(`SELECT auth_compat.uid() AS uid, auth_compat.role() AS role, auth_compat.jwt()->>'email' AS email,
+    auth_compat.jwt()->>'sid' AS sid, session_assured() AS assured, list_own_sessions() AS sessions`);
   assert.deepEqual([me.uid, me.role, me.email, me.sid, me.assured], [U.A.id, 'authenticated', U.A.email, U.A.sessionId, true]);
   assert.equal(me.sessions.length, 1);
   assert.deepEqual([me.sessions[0].id, me.sessions[0].current, typeof me.sessions[0].created_at], [U.A.sessionId, true, 'string']);
 
   await asAnon();
   await db.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.A.id, role: 'service_role', sid: 'x' })]);
-  const [forged] = await rows('SELECT auth.uid() AS uid, auth.role() AS role');
+  const [forged] = await rows('SELECT auth_compat.uid() AS uid, auth_compat.role() AS role');
   assert.deepEqual([forged.uid, forged.role], [null, 'anon']);
   assert.match((await failure('list_own_sessions()')) || '', /permission denied/);
   await db.query('RESET ROLE');
   await db.query('SET LOCAL ROLE authenticated');
-  assert.deepEqual(await call('ARRAY[auth.uid()::text, auth.role(), session_assured()::text]'), [null, 'anon', 'false']);
+  assert.deepEqual(await call('ARRAY[auth_compat.uid()::text, auth_compat.role(), session_assured()::text]'), [null, 'anon', 'false']);
   assert.match((await failure('list_own_sessions()')) || '', /Authentication required/);
 
   await asService();
-  assert.equal(await call('auth.role()'), 'service_role');
+  assert.equal(await call('auth_compat.role()'), 'service_role');
 
   await asOwner();
   await db.query("SELECT set_config('pg_session_jwt.session', $1, true)", [JSON.stringify({ sub: 'not-a-uuid', role: 'authenticated', sid: 's' })]);
   await db.query('SET LOCAL ROLE authenticated');
-  const [bad] = await rows('SELECT auth.uid() AS uid, auth.role() AS role, session_assured() AS assured');
+  const [bad] = await rows('SELECT auth_compat.uid() AS uid, auth_compat.role() AS role, session_assured() AS assured');
   assert.deepEqual([bad.uid, bad.role, bad.assured], [null, 'anon', false]);
 
   await asOwner();
   await db.query("SELECT set_config('pg_session_jwt.session', $1, true)", [JSON.stringify({ sub: U.A.id, role: 'service_role' })]);
   await db.query('SET LOCAL ROLE authenticated');
-  const [spoof] = await rows('SELECT auth.role() AS role, session_assured() AS assured');
+  const [spoof] = await rows('SELECT auth_compat.role() AS role, session_assured() AS assured');
   assert.deepEqual([spoof.role, spoof.assured], ['authenticated', false], 'a service_role claim does not lift an authenticated caller, and a token without sid is not a session');
 });
 
@@ -89,17 +125,18 @@ test('the fallback build of 001 reads request.jwt.claims when pg_session_jwt is 
     await plain.query('BEGIN');
     const probe = async (claims: unknown) => {
       await plain.query("SELECT set_config('request.jwt.claims', $1, true)", [claims === null ? '' : JSON.stringify(claims)]);
-      return (await plain.query('SELECT auth.uid() AS uid, auth.role() AS role, auth.jwt() AS jwt')).rows[0];
+      return (await plain.query('SELECT auth_compat.uid() AS uid, auth_compat.role() AS role, auth_compat.jwt() AS jwt')).rows[0];
     };
     await plain.query('SET LOCAL ROLE authenticated');
     assert.deepEqual(await probe({ sub: U.B.id, sid: 's' }), { uid: U.B.id, role: 'authenticated', jwt: { sub: U.B.id, sid: 's' } });
     assert.deepEqual(await probe({ sub: '' }), { uid: null, role: 'anon', jwt: { sub: '' } });
     assert.deepEqual(await probe(null), { uid: null, role: 'anon', jwt: {} });
     await plain.query("SELECT set_config('request.jwt.claims', 'not json', true)");
-    assert.deepEqual((await plain.query('SELECT auth.uid() AS uid, auth.jwt() AS jwt')).rows[0], { uid: null, jwt: {} });
+    assert.deepEqual((await plain.query('SELECT auth_compat.uid() AS uid, auth_compat.jwt() AS jwt')).rows[0], { uid: null, jwt: {} });
     await plain.query('RESET ROLE');
     await plain.query('SET LOCAL ROLE service_role');
     assert.equal((await probe(null)).role, 'service_role');
+    await plain.query('RESET ROLE');
     const [owned] = (await plain.query(`SELECT count(*)::int AS n FROM pg_depend d
       WHERE d.deptype = 'e' AND d.objid IN (to_regprocedure('auth.uid()'), to_regprocedure('auth.jwt()'))`)).rows;
     assert.equal(owned.n, 0);
@@ -133,8 +170,8 @@ test('001 runs as a non-superuser database owner when the API roles were created
       await owner.query(file);
       await owner.query(file);
       assert.ok(warnings.some((w) => w.includes('authenticated') && w.includes('authenticator')), warnings.join('\n'));
-      const [state] = (await owner.query(`SELECT to_regprocedure('auth.uid()') IS NOT NULL AS uid, to_regprocedure('auth.role()') IS NOT NULL AS role,
-        has_schema_privilege('authenticated', 'auth', 'USAGE') AS usage`)).rows;
+      const [state] = (await owner.query(`SELECT to_regprocedure('auth.uid()') IS NOT NULL AS uid, to_regprocedure('auth_compat.role()') IS NOT NULL AS role,
+        has_schema_privilege('authenticated', 'auth_compat', 'USAGE') AS usage`)).rows;
       assert.deepEqual(state, { uid: true, role: true, usage: true });
     } finally {
       await owner.end();
@@ -152,7 +189,7 @@ test('with pg_session_jwt installed but no JWK, a forged request.jwt.claims neve
     await bare.query('BEGIN');
     await bare.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: U.A.id, sid: 's', role: 'authenticated' })]);
     await bare.query('SET LOCAL ROLE authenticated');
-    const [state] = (await bare.query('SELECT auth.role() AS role, session_assured() AS assured, (SELECT count(*)::int FROM profiles) AS seen')).rows;
+    const [state] = (await bare.query('SELECT auth_compat.role() AS role, session_assured() AS assured, (SELECT count(*)::int FROM profiles) AS seen')).rows;
     assert.deepEqual(state, { role: 'anon', assured: false, seen: 0 });
   } finally {
     await bare.query('ROLLBACK');
@@ -292,16 +329,16 @@ test('diary: save_registro and game_statuses drive apply_log and log_from_status
   const saved = await call<{ status: string; logs: Array<{ id: string }> }>('save_registro($1, $2, $3)',
     [GAMES[3], JSON.stringify({ id: randomUUID(), status_after: 'playing', started_on: '2026-12-01', started_precision: 'day', visibility: 'public' }), null]);
   assert.equal(saved.status, 'playing');
-  assert.equal((await rows('SELECT status FROM game_statuses WHERE user_id = auth.uid() AND game_id = $1', [GAMES[3]]))[0].status, 'playing');
+  assert.equal((await rows('SELECT status FROM game_statuses WHERE user_id = auth_compat.uid() AND game_id = $1', [GAMES[3]]))[0].status, 'playing');
   const removed = await call<{ status: string | null }>('delete_registro($1, $2)', [GAMES[3], saved.logs[0].id]);
   assert.equal(removed.status, null);
-  assert.equal((await rows('SELECT 1 FROM game_logs WHERE user_id = auth.uid() AND game_id = $1', [GAMES[3]])).length, 0);
+  assert.equal((await rows('SELECT 1 FROM game_logs WHERE user_id = auth_compat.uid() AND game_id = $1', [GAMES[3]])).length, 0);
 
-  await db.query("INSERT INTO game_statuses(user_id, game_id, status) VALUES (auth.uid(), $1, 'playing')", [GAMES[2]]);
-  const implied = await rows('SELECT status_after, implied FROM game_logs WHERE user_id = auth.uid() AND game_id = $1', [GAMES[2]]);
+  await db.query("INSERT INTO game_statuses(user_id, game_id, status) VALUES (auth_compat.uid(), $1, 'playing')", [GAMES[2]]);
+  const implied = await rows('SELECT status_after, implied FROM game_logs WHERE user_id = auth_compat.uid() AND game_id = $1', [GAMES[2]]);
   assert.deepEqual(implied.map((l) => [l.status_after, l.implied]), [['playing', true]], 'log_from_status writes the implied log');
-  await db.query('DELETE FROM game_statuses WHERE user_id = auth.uid() AND game_id = $1', [GAMES[2]]);
-  assert.equal((await rows('SELECT 1 FROM game_logs WHERE user_id = auth.uid() AND game_id = $1', [GAMES[2]])).length, 0, 'clearing the shelf removes the implied log');
+  await db.query('DELETE FROM game_statuses WHERE user_id = auth_compat.uid() AND game_id = $1', [GAMES[2]]);
+  assert.equal((await rows('SELECT 1 FROM game_logs WHERE user_id = auth_compat.uid() AND game_id = $1', [GAMES[2]])).length, 0, 'clearing the shelf removes the implied log');
 });
 
 test('explore_home and the trending pipeline read profiles instead of auth.users', async () => {
@@ -331,17 +368,17 @@ test('explore_home and the trending pipeline read profiles instead of auth.users
 
 test('locked profiles and blocks', async () => {
   await asUser(U.D);
-  await db.query('INSERT INTO account_preferences(user_id, profile_locked) VALUES (auth.uid(), true) ON CONFLICT (user_id) DO UPDATE SET profile_locked = true');
+  await db.query('INSERT INTO account_preferences(user_id, profile_locked) VALUES (auth_compat.uid(), true) ON CONFLICT (user_id) DO UPDATE SET profile_locked = true');
   await asOwner();
   assert.equal(await call('private.is_profile_locked($1)', [U.D.id]), true);
   await asService();
   const locked = await call<Array<{ game_id: string; people: number }>>('trending_signals(30, 7, 2, 7)');
   assert.deepEqual(locked.map((x) => [x.game_id, x.people]), [[GAMES[1], 2]], 'a locked profile leaves the trending signal');
   await asUser(U.D);
-  await db.query('UPDATE account_preferences SET profile_locked = false WHERE user_id = auth.uid()');
+  await db.query('UPDATE account_preferences SET profile_locked = false WHERE user_id = auth_compat.uid()');
   await asUser(U.E);
-  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES (auth.uid(), $1)', [U.B.id]);
-  assert.deepEqual((await rows('SELECT blocked_user_id FROM user_blocks WHERE user_id = auth.uid()')).map((r) => r.blocked_user_id), [U.B.id]);
+  await db.query('INSERT INTO user_blocks(user_id, blocked_user_id) VALUES (auth_compat.uid(), $1)', [U.B.id]);
+  assert.deepEqual((await rows('SELECT blocked_user_id FROM user_blocks WHERE user_id = auth_compat.uid()')).map((r) => r.blocked_user_id), [U.B.id]);
   await asUser(U.B);
   assert.equal((await rows('SELECT 1 FROM user_blocks WHERE user_id = $1', [U.E.id])).length, 0, 'the blocked person cannot read the block');
 });

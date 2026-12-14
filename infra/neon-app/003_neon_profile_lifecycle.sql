@@ -14,7 +14,7 @@ CREATE OR REPLACE FUNCTION private.assured_uid()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
- SELECT CASE WHEN session_assured() THEN auth.uid() END;
+ SELECT CASE WHEN session_assured() THEN auth_compat.uid() END;
 $function$;
 
 REVOKE ALL ON FUNCTION private.assured_uid() FROM PUBLIC;
@@ -50,7 +50,7 @@ DECLARE
 BEGIN
  IF p_user_id IS NULL THEN RAISE EXCEPTION 'User id required' USING ERRCODE = '22004'; END IF;
  IF caller IN ('anon', 'anonymous') THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501'; END IF;
- IF caller = 'authenticated' AND (auth.uid() IS DISTINCT FROM p_user_id OR NOT session_assured()) THEN
+ IF caller = 'authenticated' AND (auth_compat.uid() IS DISTINCT FROM p_user_id OR NOT session_assured()) THEN
   RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
  END IF;
  PERFORM pg_advisory_xact_lock_shared(hashtextextended('neon_account_lifecycle:' || p_user_id::text, 0));
@@ -69,7 +69,7 @@ BEGIN
  VALUES (
   p_user_id,
   left(coalesce(nullif(btrim(p_display_name), ''), 'Membro'), 100),
-  CASE WHEN auth.uid() = p_user_id THEN nullif(lower(btrim(auth.jwt()->>'email')), '') END,
+  CASE WHEN auth_compat.uid() = p_user_id THEN nullif(lower(btrim(auth_compat.jwt()->>'email')), '') END,
   avatar)
  ON CONFLICT (id) DO NOTHING;
  RETURN jsonb_build_object('id', p_user_id, 'created', FOUND);
@@ -217,7 +217,7 @@ DECLARE
  actor uuid;
 BEGIN
  IF private.api_caller() IN ('anon', 'anonymous', 'authenticated') THEN
-  actor := auth.uid();
+  actor := auth_compat.uid();
   IF actor IS NOT NULL THEN
    IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('neon_account_lifecycle:' || actor::text, 0)) THEN
     RAISE EXCEPTION 'Account deletion in progress' USING ERRCODE = '42501';
@@ -289,13 +289,13 @@ DECLARE
   head text;
   stray text;
 BEGIN
-  FOR fn IN EXECUTE 'SELECT p.oid::regprocedure' || scope || $q$ AND pg_get_functiondef(p.oid) LIKE '%auth.uid()%' ORDER BY 1$q$ USING kept LOOP
+  FOR fn IN EXECUTE 'SELECT p.oid::regprocedure' || scope || $q$ AND pg_get_functiondef(p.oid) LIKE '%auth_compat.uid()%' ORDER BY 1$q$ USING kept LOOP
     definition := pg_get_functiondef(fn);
     head := split_part(definition, E'\n', 1);
-    EXECUTE replace(head, 'auth.uid()', 'private.assured_uid()')
-      || replace(substr(definition, length(head) + 1), 'auth.uid()', '(SELECT private.assured_uid())');
+    EXECUTE replace(head, 'auth_compat.uid()', 'private.assured_uid()')
+      || replace(substr(definition, length(head) + 1), 'auth_compat.uid()', '(SELECT private.assured_uid())');
   END LOOP;
-  EXECUTE 'SELECT string_agg(p.oid::regprocedure::text, '', '')' || scope || $q$ AND pg_get_functiondef(p.oid) ~* 'auth"?\s*\.\s*"?uid"?\s*\('$q$ INTO stray USING kept;
+  EXECUTE 'SELECT string_agg(p.oid::regprocedure::text, '', '')' || scope || $q$ AND pg_get_functiondef(p.oid) ~* 'auth(_compat)?"?\s*\.\s*"?uid"?\s*\('$q$ INTO stray USING kept;
   IF stray IS NOT NULL THEN
     RAISE EXCEPTION 'Cannot route the caller through private.assured_uid() in %', stray;
   END IF;
@@ -317,8 +317,8 @@ BEGIN
        $new$AND (to_jsonb(u)->>'deleted_at') IS NULL AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = u.id)$new$),
       ('private.hidden_profile_ids()', 'SELECT private.blocked_pair_ids() || coalesce((',
        'SELECT private.blocked_pair_ids() || private.deleted_account_ids() || coalesce(('),
-      ('public.my_followee_ids()', 'WHERE f.follower_id = auth.uid() AND session_assured()',
-       'WHERE f.follower_id = auth.uid() AND session_assured() AND NOT (f.followee_id = ANY ((SELECT private.deleted_account_ids())::uuid[]))'),
+      ('public.my_followee_ids()', 'WHERE f.follower_id = auth_compat.uid() AND session_assured()',
+       'WHERE f.follower_id = auth_compat.uid() AND session_assured() AND NOT (f.followee_id = ANY ((SELECT private.deleted_account_ids())::uuid[]))'),
       ('private.friend_ids()', 'NOT (f.id = ANY (private.blocked_pair_ids()))',
        'NOT (f.id = ANY (private.blocked_pair_ids() || private.deleted_account_ids()))'),
       ('public.social_profile_ids()', 'NOT (x.id = ANY (private.blocked_pair_ids()))',
@@ -339,8 +339,8 @@ BEGIN
        'WHERE f.follower_id = target_user AND NOT (f.followee_id = ANY ((SELECT private.deleted_account_ids())::uuid[])))'),
       ('public.profile_follows(uuid,text,integer)', $old$WHERE (direction = 'followers' AND f.followee_id = target_user) OR (direction = 'following' AND f.follower_id = target_user)$old$,
        $new$WHERE ((direction = 'followers' AND f.followee_id = target_user) OR (direction = 'following' AND f.follower_id = target_user)) AND NOT (ARRAY[f.follower_id, f.followee_id] && (SELECT private.deleted_account_ids()))$new$),
-      ('public.my_follow_requests()', 'WHERE r.target_id = auth.uid() AND session_assured()',
-       'WHERE r.target_id = auth.uid() AND session_assured() AND NOT (r.requester_id = ANY ((SELECT private.deleted_account_ids())::uuid[]))'),
+      ('public.my_follow_requests()', 'WHERE r.target_id = auth_compat.uid() AND session_assured()',
+       'WHERE r.target_id = auth_compat.uid() AND session_assured() AND NOT (r.requester_id = ANY ((SELECT private.deleted_account_ids())::uuid[]))'),
       ('public.club_vote_participation(uuid)', $old$FROM club_memberships m WHERE m.club_id = target_club AND m.status = 'active'$old$,
        $new$FROM club_memberships m WHERE m.club_id = target_club AND m.status = 'active' AND NOT (m.user_id = ANY ((SELECT private.deleted_account_ids())::uuid[]))$new$),
       ('public.preview_club_invite(text)', $old$FROM club_memberships m WHERE m.club_id = club.id AND m.status = 'active')$old$,
@@ -370,12 +370,26 @@ BEGIN
     ) v(fn, old, new)
   LOOP
     body := pg_get_functiondef(patch.fn::regprocedure);
-    old := replace(patch.old, 'auth.uid()', '(SELECT private.assured_uid())');
-    new := replace(patch.new, 'auth.uid()', '(SELECT private.assured_uid())');
+    old := replace(patch.old, 'auth_compat.uid()', '(SELECT private.assured_uid())');
+    new := replace(patch.new, 'auth_compat.uid()', '(SELECT private.assured_uid())');
     CONTINUE WHEN position(new IN body) > 0;
     IF cardinality(string_to_array(body, old)) <> 2 THEN
       RAISE EXCEPTION 'Cannot patch %: expected one "%"', patch.fn, old;
     END IF;
     EXECUTE replace(body, old, new);
   END LOOP;
+END $$;
+
+DO $$
+DECLARE
+  stray text;
+BEGIN
+  SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.oid::regprocedure::text) INTO stray
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname NOT IN ('auth', 'auth_compat', 'pg_catalog', 'information_schema')
+    AND p.prosrc ~* '\mauth"?\s*\.'
+    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e');
+  IF stray IS NOT NULL THEN
+    RAISE EXCEPTION 'API roles have no USAGE on schema auth: call auth_compat instead in %', stray;
+  END IF;
 END $$;
