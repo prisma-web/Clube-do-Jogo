@@ -8,10 +8,12 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
 ## Ordem de aplicação
 
 1. Ligue a Data API no projeto (instala `pg_session_jwt`) e registre a JWKS do `apps/cf-api`. A Data API
-   hospedada do Neon valida o JWT ES256 externo contra essa JWKS no proxy, antes do Postgres, e entrega as claims
-   verificadas ao `pg_session_jwt` por dentro: o proxy abre a conexão com a sua própria `pg_session_jwt.jwk`
-   (GUC de contexto `backend`, que a sessão não altera) e chama `auth.jwt_session_init` com um token que ele
-   mesmo assina. Por isso a chave EC do `cf-api` não aparece em `pg_session_jwt.jwk`.
+   hospedada do Neon valida o JWT ES256 externo contra essa JWKS no gateway, antes do Postgres, e repassa as claims
+   verificadas no modo PostgREST. No ensaio com `pg_session_jwt` 0.5 e um token do `cf-api`, a
+   conexão chegou com `session_user` igual a `authenticator` (login gerenciado do gateway), `SET ROLE authenticated`
+   (GUC `role` e `current_user` iguais a `authenticated`), as claims em `request.jwt.claims` e
+   `pg_session_jwt.jwk` vazia. `auth.jwt()` e `auth.uid()` da extensão leem essas claims. Por isso a confiança
+   nelas passa por `auth_compat.claims_trusted()` (veja "Decisões").
 2. Em Linux com GNU Findutils, rode `infra/neon-app/install.sh "$TARGET_DATABASE_URL"` como `neondb_owner`.
    O histórico em `scripts/sql-steps.sh` usa `find -printf`. Num banco vazio, o instalador aplica `001`,
    o schema do app (`SQL_STEPS` de `scripts/sql-steps.sh`, com os seeds de ciclo que as migrações antigas precisam e
@@ -70,24 +72,27 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   compatibilidade e `role()` moram em `auth_compat`, e `auth_compat.uid()` e `auth_compat.jwt()` são `SECURITY
   INVOKER` com corpo `RETURN`, analisado uma vez na criação pelo dono, que guarda a função da extensão pelo OID.
   Quem chama só precisa de `USAGE` em `auth_compat` e `EXECUTE`. Policies e views também guardam OIDs.
-- **`auth.jwt()` e `auth.uid()`**: se o `pg_session_jwt` já traz essas funções (versões recentes),
-  ficam as dele, e o `001` não as substitui. Se não traz, o `001` cria versões que leem `auth.session()` e devolvem
-  `{}`/`NULL` sem `pg_session_jwt.jwk`. As da extensão não fazem isso: sem `pg_session_jwt.jwk` configurada, o
-  `auth.session()` da extensão cai no GUC `request.jwt.claims`, que qualquer sessão pode alterar, e `auth.uid()` e
-  `auth.jwt()` devolvem as claims forjadas. Nesse caso `auth_compat.role()` devolve `anon` e
-  `session_assured()` devolve `false`, e nada confia em `auth.uid()` sozinho: as policies têm a restritiva
-  `session_assurance`, toda função de `public` e `private` lê quem chama por `private.assured_uid()` (veja "Sessão
-  não garantida") e `neon_live_actor` recusa a escrita. Só sem a extensão (teste local, PostgREST puro) o `001` lê
-  `request.jwt.claims` de propósito. A escolha acontece na aplicação do arquivo: reaplique o `001` depois de ligar a
-  Data API.
+- **`auth.jwt()` e `auth.uid()`**. O `001` preserva as funções da extensão. Sem JWK, elas podem ler
+  `request.jwt.claims`, que qualquer sessão pode alterar. Por isso, um UUID retornado por `auth.uid()`
+  sozinho não comprova a identidade. As policies usam a restrição `session_assurance`, as RPCs usam
+  `private.assured_uid()` e o gatilho `neon_live_actor` verifica as escritas. Se a extensão não fornecer as
+  duas funções, as versões criadas pelo `001` devolvem `{}` e `NULL` quando as claims não são confiáveis.
+- **`auth_compat.claims_trusted()`**. Com a extensão, aceita a sessão com `pg_session_jwt.jwk` configurada.
+  Sem JWK, exige as três condições do gateway ao mesmo tempo. O login da conexão (`session_user`) precisa ser
+  `authenticator`, o papel selecionado (`current_setting('role')`) precisa ser `authenticated` e a claim
+  `role` em `request.jwt.claims` também precisa ser `authenticated`. As duas primeiras verificações continuam
+  válidas dentro de funções `SECURITY DEFINER`, onde `current_user` muda. Um login direto como `neondb_owner`
+  que seleciona o mesmo papel e define as mesmas claims continua sem sessão. Reserve o login `authenticator`
+  para o gateway, que verifica a assinatura e a validade do token.
+  Sem a extensão, o modo local de PostgREST aceita as claims diretamente. Reaplique o `001` antes do `002`
+  depois de ligar a Data API.
 - **`auth_compat.role()`**: `service_role` quando o papel da requisição é `service_role`, ou quando quem
   chama não é `anon`/`authenticated` e o JWT diz `service_role`. Um `authenticated` com claim
-  `service_role` continua `authenticated`. Fora disso, `authenticated` quando há `auth.uid()`, senão
-  `anon`.
+  `service_role` mantém o papel `authenticated` com JWK e recebe `anon` no gateway sem JWK. Fora
+  disso, `authenticated` quando há `auth.uid()` e `auth_compat.claims_trusted()`, senão `anon`.
 - **`session_assured()`**: com login só Google não há TOTP próprio nem `auth.sessions`. Exige um
-  `sub` UUID válido e um `sid` (ou `session_id`) no JWT verificado, a JWK configurada quando o
-  `pg_session_jwt` está instalado, e que a conta não esteja em `private.deleted_accounts` nem tenha
-  `profiles.deleted_at`. A revogação mora no D1 `ops` e o access token dura 15 minutos, mas um token emitido
+  `sub` UUID válido e um `sid` (ou `session_id`) no JWT verificado, `auth_compat.claims_trusted()`, e que a conta
+  não esteja em `private.deleted_accounts` nem tenha `profiles.deleted_at`. A revogação mora no D1 `ops` e o access token dura 15 minutos, mas um token emitido
   antes da exclusão perde o acesso no mesmo instante: a policy restritiva `session_assurance` de cada tabela
   e as RPCs param de aceitá-lo.
 - **Sessão não garantida**: `private.assured_uid()` devolve `auth.uid()` só quando `session_assured()` é verdadeiro,
@@ -240,9 +245,11 @@ segundo imita o Neon hospedado: o superusuário é `cloud_admin` e não existe p
 `pg_session_jwt` simulado (`tests/parity/pg_session_jwt/`, com o contrato de `auth.session()`, `auth.user_id()`,
 `auth.uid()` e `auth.jwt()` em modo JWK, corpos analisados na criação como as funções nativas da extensão) pertencem a
 `cloud_admin`, só `neondb_owner` tem `USAGE` em `auth`, e `anonymous`, `authenticated` e `authenticator` existem antes
-do `001`, sem `ADMIN OPTION` para o dono. Ali o `install.sh` prepara dois bancos como `neondb_owner` (sem
-superusuário), reaplica `001..004` para provar a idempotência, e a suíte roda `tests/parity/*.test.ts` com tokens
-emitidos pelo próprio `apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim;
+do `001`, sem `ADMIN OPTION` para o dono, com `authenticator` membro de `authenticated` como no gateway.
+O `install.sh` prepara dois bancos como `neondb_owner` (sem superusuário), reaplica `001..004` para provar a idempotência, e a suíte roda `tests/parity/*.test.ts` com tokens
+emitidos pelo próprio `apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim e
+abre também a sessão do gateway sem JWK (login `authenticator`, `SET LOCAL ROLE authenticated`, claims verificadas em
+`request.jwt.claims`), com os casos negativos de papel, claim e conta excluída;
 `neon-lifecycle.test.ts` confirma cada passo em conexões separadas (sessão anterior à exclusão, corrida entre
 exclusão do dono e resgate ou aceite de convite, contas excluídas fora de busca, explorar, clubes, seguidores e
 convites, `ensure_profile`, `UPDATE profiles`, diário, `club_settings`, `club_comments` e GOTY com a exclusão aberta,
