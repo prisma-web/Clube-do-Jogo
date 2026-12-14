@@ -802,7 +802,8 @@ Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo
       Os `WARNING` de `authenticated` não concedido a `authenticator` e a `neondb_owner` são esperados.
       Um branch em que uma tentativa anterior parou no meio volta ao estado vazio antes (recrie o branch).
 - [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, papel `postgres` ou outro
-      com `BYPASSRLS`; o script recusa um papel sujeito a RLS) e `TARGET_DATABASE_URL` (branch de ensaio). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
+      com `BYPASSRLS`; o script recusa um papel sujeito a RLS) e `TARGET_DATABASE_URL` (branch de ensaio, URL do
+      `neondb_owner`, a mesma do `install.sh`). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
 - [ ] Rode `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql
       --email-map email-map.json --report report.json`. Confira `committed: true` e `elapsedMs` abaixo de 60 000.
 - [ ] Carregue o seed no D1 de ensaio com `npx wrangler d1 execute OPS_DB --file ops-identities.sql` (em

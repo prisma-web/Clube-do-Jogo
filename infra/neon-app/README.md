@@ -198,9 +198,16 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
 
 - Antes de abrir o destino, exige que o papel da origem seja superusuário ou tenha `BYPASSRLS` (o `postgres`
   do Supabase tem) e lê a origem numa transação `REPEATABLE READ READ ONLY` com `row_security = off`: um
-  papel sujeito a RLS falharia em vez de copiar só as linhas que enxerga. Escreve o destino numa transação só, com
-  `session_replication_role = replica` (gatilhos e FKs desligados durante a carga; tabelas derivadas
-  como `private.club_vote_tallies` vêm prontas da origem).
+  papel sujeito a RLS falharia em vez de copiar só as linhas que enxerga. Escreve o destino numa transação só,
+  como `neondb_owner`, o dono das tabelas, sem superusuário e sem `session_replication_role` (que o Neon recusa a
+  ele). Só nas tabelas que escreve (as copiadas e `private.deleted_accounts`), desliga os gatilhos habilitados no modo
+  padrão (`O`) e torna `DEFERRABLE INITIALLY DEFERRED` as FKs que partem delas. Assim os gatilhos da aplicação não
+  repetem efeitos na carga (tabelas derivadas como `private.club_vote_tallies` vêm prontas da origem) e os ciclos de
+  FK carregam em qualquer ordem. Gatilhos internos, `ALWAYS`, `REPLICA` e desligados ficam como estão; os `ALWAYS`
+  disparam na carga. Os comandos saem do catálogo com cada nome citado por `format('%I')`. Depois das conferências,
+  `SET CONSTRAINTS ALL IMMEDIATE` checa todas as FKs adiadas, cada gatilho e FK volta ao estado original, e o script
+  compara o catálogo com o de antes: qualquer diferença desfaz a transação. Uma falha antes do `COMMIT` desfaz
+  também essas mudanças. O relatório traz quantos gatilhos e FKs foram suspensos em `suspended`.
 - Copia todas as tabelas de `public` e `private`, menos `request_limits`,
   `anonymous_request_limits` e `private.explore_cache`. `--skip-push` deixa para trás também a fila
   e as inscrições de push do Postgres; `--skip schema.tabela` deixa qualquer outra.
@@ -242,3 +249,5 @@ convites, `ensure_profile`, `UPDATE profiles`, diário, `club_settings`, `club_c
 escrita que segura `FOR UPDATE` sem `40P01`, dono de clube arquivado ou só com conta excluída, criador de jogo próprio,
 `sub` forjado sem JWK e token anterior à exclusão) e roda depois dele. Um teste aplica o `001` como um dono sem
 superusuário, com os papéis da API criados sem `ADMIN OPTION` para ele.
+`supabase-to-neon.test.ts` executa a cópia como `neondb_owner`. O teste usa `cloud_admin` para preparar
+cenários que exigem superusuário, consultar o destino, conferir os resultados e remover objetos de teste.
