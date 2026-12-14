@@ -500,6 +500,47 @@ test('the copy silences enabled triggers and defers foreign keys of the tables i
   }
 });
 
+type RoundTrips = Record<'source' | 'target', { roundTrips: number; largestBatch: number }>;
+
+function measured(args: string[]): RoundTrips {
+  const out = join(URLS.work, `round-trips-${randomUUID()}.json`);
+  const run = migrate(args, { NODE_OPTIONS: `--import=${new URL('./pg-round-trips.mjs', import.meta.url).pathname}`, PG_ROUND_TRIPS_OUT: out });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(readFileSync(out, 'utf8'));
+}
+
+test('the copy spends one source and one target round trip per batch of rows, none per empty table, and never sends more than a batch', async () => {
+  const BATCH = 1000;
+  const empty = Array.from({ length: 12 }, (_, n) => `private."parity ""empty"" ${n}"`);
+  const filled: Record<string, number> = { 'private."parity exact"': BATCH, 'private."parity double"': 2 * BATCH, 'private."parity ""over"""': 2 * BATCH + 1 };
+  const ddl = (tables: string[]) => tables.map((table) => `CREATE TABLE ${table} (id integer PRIMARY KEY, label text NOT NULL)`).join(';\n');
+  const drop = `DROP TABLE IF EXISTS ${[...empty, ...Object.keys(filled)].join(', ')}`;
+  const trips = (run: RoundTrips) => ({ source: run.source.roundTrips, target: run.target.roundTrips });
+  const added = (run: RoundTrips, base: RoundTrips) => ({ source: run.source.roundTrips - base.source.roundTrips, target: run.target.roundTrips - base.target.roundTrips });
+  try {
+    const base = measured(['--execute', '--truncate-target']);
+    await Promise.all([source.query(ddl(empty)), owner.query(ddl(empty))]);
+    assert.deepEqual(trips(measured(['--execute', '--truncate-target'])), trips(base), 'empty tables cost no round trip');
+
+    await Promise.all([source.query(ddl(Object.keys(filled))), owner.query(ddl(Object.keys(filled)))]);
+    for (const [table, rows] of Object.entries(filled)) {
+      await source.query(`INSERT INTO ${table} SELECT g, 'linha ' || g FROM generate_series(1, $1::int) g`, [rows]);
+    }
+    const full = measured(['--execute', '--truncate-target']);
+    const batches = Object.values(filled).reduce((sum, rows) => sum + Math.ceil(rows / BATCH), 0);
+    assert.deepEqual(added(full, base), { source: batches, target: batches });
+    assert.equal(full.target.largestBatch, BATCH);
+    for (const table of Object.keys(filled)) {
+      const checksum = `SELECT count(*)::int AS n, md5(string_agg(md5(t::text), '' ORDER BY id)) AS sum FROM ${table} t`;
+      const [a, b] = await Promise.all([source.query(checksum), target.query(checksum)]);
+      assert.deepEqual(b.rows[0], a.rows[0], table);
+      assert.equal(a.rows[0].n, filled[table]);
+    }
+  } finally {
+    await Promise.all([source.query(drop), owner.query(drop)]);
+  }
+});
+
 test('a second execute into the now populated target is refused', async () => {
   const run = migrate(['--execute']);
   assert.equal(run.status, 2);
