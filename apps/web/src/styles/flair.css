@@ -1,26 +1,79 @@
-.save-point {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
+.save-point-playing {
+  position: relative;
+  z-index: 1;
+  animation: save-point-pop 400ms var(--ease-out-soft) both;
 }
-.save-point-track {
-  display: block;
-  width: 3.5rem;
-  height: 0.25rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 28%, transparent);
-}
-.save-point-track > span {
-  display: block;
-  height: 100%;
+.save-point,
+.save-point-clip {
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
-  background: currentColor;
-  animation: save-point-fill var(--ease-out-soft) both;
+  pointer-events: none;
 }
-@keyframes save-point-fill {
-  from { transform: translateX(-100%); }
+.save-point-clip {
+  overflow: hidden;
+  color: var(--accent);
+}
+.save-point-playing.ui-button-filled .save-point-clip {
+  color: var(--button-ink, var(--accent-fg));
+}
+.save-point-flash,
+.save-point-shine,
+.save-point-ring,
+.save-point-spark {
+  position: absolute;
+  opacity: 0;
+}
+.save-point-flash {
+  inset: 0;
+  background: currentColor;
+  animation: save-point-flash 210ms ease-out var(--save-point-impact) forwards;
+}
+.save-point-shine {
+  inset: 0;
+  background: linear-gradient(110deg, transparent 36%, currentColor 36% 56%, transparent 56%);
+  animation: save-point-shine 390ms var(--ease-out-soft) 150ms forwards;
+}
+.save-point-ring {
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  animation: save-point-ring 410ms var(--ease-out-soft) var(--save-point-impact) forwards;
+}
+.save-point-spark {
+  translate: -50% -50%;
+  background: var(--accent);
+  animation: save-point-spark 510ms var(--ease-out-soft) var(--save-point-impact) forwards;
+}
+.save-point-spark:nth-of-type(even) {
+  background: var(--accent-text);
+}
+@keyframes save-point-pop {
+  18% { transform: scale(1.05, 0.86); }
+  28% { transform: scale(1.03, 0.94); }
+  52% { transform: scale(1.1, 1.14); }
+  78% { transform: scale(0.98, 0.97); }
+}
+@keyframes save-point-flash {
+  from { opacity: 0.7; }
+  to { opacity: 0; }
+}
+@keyframes save-point-shine {
+  from { opacity: 0.55; transform: translateX(-100%); }
+  to { opacity: 0.55; transform: translateX(100%); }
+}
+@keyframes save-point-ring {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.22, 1.7); }
+}
+@keyframes save-point-spark {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.4); }
+  30% { opacity: 1; transform: translate(calc(var(--spark-x) * 0.6), calc(var(--spark-y) * 0.6)) scale(1.3); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--spark-x), var(--spark-y)) scale(0.6); }
+}
+@keyframes save-point-pulse {
+  50% { opacity: 0.35; }
 }
 
 .app-toaster .ui-toast[data-entrance="undo"] {
@@ -37,10 +90,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .save-point-track > span { animation: none; }
+  .save-point-playing { animation: none; }
+  .save-point-shine, .save-point-ring, .save-point-spark { display: none; }
+  .save-point-flash { animation: save-point-pulse 360ms ease-in-out both; }
   .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }
 }
-:root[data-reduce-motion="true"] .save-point-track > span { animation: none; }
+:root[data-reduce-motion="true"] .save-point-playing { animation: none; }
+:root[data-reduce-motion="true"] :is(.save-point-shine, .save-point-ring, .save-point-spark) { display: none; }
+:root[data-reduce-motion="true"] .save-point-flash { animation: save-point-pulse 360ms ease-in-out both; }
 :root[data-reduce-motion="true"] .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }
 
 .roll {

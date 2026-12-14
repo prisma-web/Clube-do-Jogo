@@ -1,26 +1,103 @@
-import { useEffect } from 'react';
-import { View } from 'react-native';
-import { useSharedValue, withTiming } from 'react-native-reanimated';
-import { SAVE_POINT_MS, SAVE_POINT_REDUCED_MS } from '@clube-do-jogo/domain';
-import { easeOutSoft } from '@/theme/motion';
-import { Icon } from '@/ui/base';
-import { useColor } from '@/theme';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, interpolate, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { SAVE_POINT_IMPACT_MS, SAVE_POINT_MS, SAVE_POINT_REDUCED_MS, SAVE_POINT_SPARKS } from '@clube-do-jogo/domain';
+import { useColor, useRadius } from '@/theme';
+import { haptic } from '@/ui/base';
 import { useCalm } from '@/ui/feedback';
-import { TrackFill } from '@/ui/track-fill';
 
 export const useSavePointMs = () => (useCalm() ? SAVE_POINT_REDUCED_MS : SAVE_POINT_MS);
 
-export function SavePoint({ primary }: { primary: boolean }) {
-  const calm = useCalm();
-  const ink = useColor(primary ? 'accent-fg' : 'label');
-  const filled = useSharedValue(calm ? 1 : 0);
-  useEffect(() => {
-    if (!calm) filled.set(withTiming(1, { duration: SAVE_POINT_MS * 0.8, easing: easeOutSoft }));
-  }, [calm, filled]);
+function phase(ms: number, from: number, to: number) {
+  'worklet';
+  const p = Math.min(1, Math.max(0, (ms - from) / (to - from)));
+  return 1 - (1 - p) * (1 - p) * (1 - p);
+}
+
+function Spark({ spark, color, time }: { spark: (typeof SAVE_POINT_SPARKS)[number]; color: string; time: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const ms = time.get();
+    const out = phase(ms, SAVE_POINT_IMPACT_MS, 600);
+    return {
+      opacity: ms < SAVE_POINT_IMPACT_MS ? 0 : 1 - phase(ms, 380, 620),
+      transform: [{ translateX: spark.x * out }, { translateY: spark.y * out }, { scale: interpolate(out, [0, 0.3, 1], [0.4, 1.3, 0.6]) }],
+    };
+  });
+  return <Animated.View style={[{ position: 'absolute', left: `${spark.left}%`, top: `${spark.top}%`, marginLeft: -spark.size / 2, marginTop: -spark.size / 2, width: spark.size, height: spark.size, backgroundColor: color }, style]} />;
+}
+
+function Impact({ primary, time, calm }: { primary: boolean; time: SharedValue<number>; calm: boolean }) {
+  const radius = useRadius('button');
+  const accent = useColor('accent');
+  const accentText = useColor('accent-text');
+  const ink = useColor(primary ? 'accent-fg' : 'accent');
+  const flash = useAnimatedStyle(() => {
+    const ms = time.get();
+    if (calm) return { opacity: 0.35 * Math.sin(Math.PI * Math.min(1, ms / SAVE_POINT_REDUCED_MS)) };
+    return { opacity: ms < SAVE_POINT_IMPACT_MS ? 0 : 0.7 * (1 - phase(ms, SAVE_POINT_IMPACT_MS, 320)) };
+  });
+  const shine = useAnimatedStyle(() => {
+    const ms = time.get();
+    const p = phase(ms, 150, 540);
+    return { opacity: p > 0 && p < 1 ? 0.55 : 0, transform: [{ translateX: `${p * 140 - 40}%` }] };
+  });
+  const ring = useAnimatedStyle(() => {
+    const ms = time.get();
+    const p = phase(ms, SAVE_POINT_IMPACT_MS, 520);
+    return { opacity: ms < SAVE_POINT_IMPACT_MS ? 0 : 1 - p, transform: [{ scaleX: 1 + 0.22 * p }, { scaleY: 1 + 0.7 * p }] };
+  });
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="items-center gap-1">
-      <Icon name="save" size={18} color={ink} />
-      <TrackFill ratio={filled} className="h-1 w-14 rounded-full bg-fill-2" fillClassName={`rounded-full ${primary ? 'bg-accent-fg' : 'bg-accent'}`} />
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ink }, flash]} />
+        {calm ? null : (
+          <Animated.View style={[StyleSheet.absoluteFill, shine]}>
+            <View style={{ position: 'absolute', top: 0, bottom: 0, left: '10%', width: '22%', backgroundColor: ink, transform: [{ skewX: '-20deg' }] }} />
+          </Animated.View>
+        )}
+      </View>
+      {calm ? null : (
+        <>
+          <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 2, borderColor: accent }, ring]} />
+          {SAVE_POINT_SPARKS.map((spark, index) => (
+            <Spark key={index} spark={spark} color={index % 2 ? accentText : accent} time={time} />
+          ))}
+        </>
+      )}
     </View>
+  );
+}
+
+export function SavePoint({ playing, primary, grow, children }: { playing: boolean; primary: boolean; grow: number; children: ReactNode }) {
+  const calm = useCalm();
+  const time = useSharedValue(0);
+  useEffect(() => {
+    if (!playing) return undefined;
+    const length = calm ? SAVE_POINT_REDUCED_MS : SAVE_POINT_MS;
+    time.set(0);
+    time.set(withTiming(length, { duration: length, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+    const impact = calm ? undefined : setTimeout(haptic.lift, SAVE_POINT_IMPACT_MS);
+    return () => {
+      clearTimeout(impact);
+      cancelAnimation(time);
+      time.set(0);
+    };
+  }, [playing, calm, time]);
+  const pop = useAnimatedStyle(() => {
+    if (calm) return { transform: [{ scaleX: 1 }, { scaleY: 1 }] };
+    const ms = time.get();
+    const frames = [0, 70, SAVE_POINT_IMPACT_MS, 210, 310, 400];
+    return {
+      transform: [
+        { scaleX: interpolate(ms, frames, [1, 1.05, 1.03, 1.1, 0.98, 1], 'clamp') },
+        { scaleY: interpolate(ms, frames, [1, 0.86, 0.94, 1.14, 0.97, 1], 'clamp') },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[{ flexGrow: grow, flexShrink: 1, flexBasis: 'auto', minWidth: 0, zIndex: playing ? 1 : 0 }, pop]}>
+      {children}
+      {playing ? <Impact primary={primary} time={time} calm={calm} /> : null}
+    </Animated.View>
   );
 }

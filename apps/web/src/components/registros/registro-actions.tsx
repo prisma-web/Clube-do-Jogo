@@ -34,13 +34,16 @@ export function RegistroActions({
         <Button
           key={action.id}
           variant={action.primary ? "filled" : "gray"}
-          className={cn("min-w-0 flex-auto px-2 text-subhead font-semibold", action.primary && "grow-[1.6]")}
+          className={cn("min-w-0 flex-auto px-2 text-subhead font-semibold", action.primary && "grow-[1.6]", saving && action.id === "start" && "save-point-playing")}
           onClick={(event) => {
             if (event.timeStamp - lastTap.current < SECOND_TAP_MS) return;
             lastTap.current = event.timeStamp;
-            void run(game, action);
-            if (action.id !== "start") return onRun?.(action);
+            if (action.id !== "start") {
+              void run(game, action);
+              return onRun?.(action);
+            }
             setSaving(actions);
+            requestAnimationFrame(() => window.setTimeout(() => void run(game, action)));
             window.clearTimeout(settle.current);
             settle.current = window.setTimeout(
               () => {
@@ -50,9 +53,9 @@ export function RegistroActions({
               prefersReducedMotion() ? SAVE_POINT_REDUCED_MS : SAVE_POINT_MS,
             );
           }}
-          aria-label={saving && action.id === "start" ? action.label : undefined}
         >
-          {saving && action.id === "start" ? <SavePoint /> : action.label}
+          {action.label}
+          {saving && action.id === "start" ? <SavePoint /> : null}
         </Button>
       ))}
     </div>
