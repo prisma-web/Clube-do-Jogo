@@ -59,8 +59,7 @@ CREATE OR REPLACE FUNCTION public.session_assured()
 AS $function$
  SELECT auth_compat.uid() IS NOT NULL
   AND coalesce(nullif(auth_compat.jwt()->>'sid', ''), nullif(auth_compat.jwt()->>'session_id', '')) IS NOT NULL
-  AND (NOT EXISTS (SELECT 1 FROM pg_extension e WHERE e.extname = 'pg_session_jwt')
-       OR coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '')
+  AND auth_compat.claims_trusted()
   AND NOT EXISTS (SELECT 1 FROM private.deleted_accounts d WHERE d.user_id = auth_compat.uid())
   AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth_compat.uid() AND p.deleted_at IS NOT NULL);
 $function$;

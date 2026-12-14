@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
+import { decodeJwt } from 'jose';
 import pg from 'pg';
+import { verifyAccessToken } from '../../apps/cf-api/src/auth/tokens';
 import { issuer, session, URLS, type Person } from './neon-session';
 
 const id = (n: number) => `00000000-0000-4000-a0a0-${String(n).padStart(12, '0')}`;
@@ -194,6 +196,68 @@ test('with pg_session_jwt installed but no JWK, a forged request.jwt.claims neve
   } finally {
     await bare.query('ROLLBACK');
     await bare.end();
+  }
+});
+
+test('without a JWK, the Data API gateway session (authenticator, SET ROLE authenticated, verified claims) is the only one trusted', async () => {
+  const url = new URL(URLS.app);
+  url.username = 'authenticator';
+  const gateway = new pg.Client({ connectionString: url.toString() });
+  const me = person(91, 'gil@gmail.com');
+  const jwt = await s.token(me);
+  assert.ok(await verifyAccessToken(keys.env, jwt, Date.now()), 'cf-api rejected its own token');
+  const verified = decodeJwt(jwt);
+  const query = async (sql: string, params: unknown[] = []) => (await gateway.query(sql, params)).rows[0];
+  const request = async (role: 'authenticated' | 'anon', claims: object | null) => {
+    await gateway.query('RESET ROLE');
+    await gateway.query("SELECT set_config('request.jwt.claims', $1, true)", [claims === null ? '' : JSON.stringify(claims)]);
+    await gateway.query(`SET LOCAL ROLE ${role}`);
+    return query(`SELECT session_user::text AS login, current_setting('role') AS guc, auth_compat.role() AS role, auth_compat.uid()::text AS uid`);
+  };
+  const assured = async () => (await query('SELECT session_assured() AS a')).a;
+  const ownProfile = async () => (await query('SELECT count(*)::int AS n FROM profiles WHERE id = $1', [me.id])).n;
+  await gateway.connect();
+  try {
+    await gateway.query('BEGIN');
+    assert.equal((await query("SELECT coalesce(current_setting('pg_session_jwt.jwk', true), '') AS jwk")).jwk, '');
+    await gateway.query('SET LOCAL ROLE service_role');
+    assert.deepEqual((await query('SELECT ensure_profile($1, $2) AS value', [me.id, 'Gil'])).value, { id: me.id, created: true });
+
+    const live = await request('authenticated', verified);
+    assert.deepEqual(live, { login: 'authenticator', guc: 'authenticated', role: 'authenticated', uid: me.id });
+    assert.equal(await assured(), true);
+    assert.equal(await ownProfile(), 1, 'the gateway session reads its own profile');
+    const { sessions } = await query('SELECT list_own_sessions() AS sessions');
+    assert.deepEqual(sessions.map((x: { id: string }) => x.id), [me.sessionId], 'SECURITY DEFINER still sees the authenticated role GUC');
+    assert.equal((await gateway.query("UPDATE profiles SET name = 'Gil Neon' WHERE id = $1", [me.id])).rowCount, 1);
+
+    await request('authenticated', verified);
+    await gateway.query('RESET ROLE');
+    await gateway.query('SAVEPOINT bare');
+    await assert.rejects(query('SELECT session_assured()'), /permission denied/, 'the gateway login without SET ROLE is no session');
+    await gateway.query('ROLLBACK TO SAVEPOINT bare');
+
+    for (const [role, claims, why] of [
+      ['anon', verified, 'the anon role GUC'],
+      ['authenticated', { ...verified, role: 'service_role' }, 'a service_role claim'],
+      ['authenticated', { ...verified, role: 'anon' }, 'an anon role claim'],
+      ['authenticated', { ...verified, role: undefined }, 'no role claim'],
+      ['authenticated', null, 'no claims'],
+    ] as const) {
+      assert.equal((await request(role, claims)).role, 'anon', why);
+      if (role === 'authenticated') assert.deepEqual([await assured(), await ownProfile()], [false, 0], why);
+    }
+    const sidless = await request('authenticated', { ...verified, sid: undefined, session_id: undefined });
+    assert.deepEqual([sidless.role, await assured(), await ownProfile()], ['authenticated', false, 0], 'a token without sid is not a session');
+
+    await gateway.query('RESET ROLE');
+    await gateway.query('SET LOCAL ROLE service_role');
+    await query('SELECT delete_user_account_data($1)', [me.id]);
+    const deleted = await request('authenticated', verified);
+    assert.deepEqual([deleted.role, await assured(), await ownProfile()], ['authenticated', false, 0], 'a deleted account is no session');
+  } finally {
+    await gateway.query('ROLLBACK');
+    await gateway.end();
   }
 });
 
