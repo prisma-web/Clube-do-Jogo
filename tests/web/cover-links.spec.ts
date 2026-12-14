@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openGameLabel } from '@clube-do-jogo/domain';
+import { hydrated } from './hydration';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -101,7 +102,9 @@ test('a cover on the scrolled shelf opens the game and Back keeps the scroll; th
 
 test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back reopens it with the same search and choice', async ({ page }) => {
   await page.goto('/biblioteca/jogos');
-  await page.getByRole('button', { name: 'Adicionar jogo' }).first().click();
+  const add = page.getByRole('button', { name: 'Adicionar jogo' }).first();
+  await hydrated(add);
+  await add.click();
   const sheet = page.getByRole('dialog', { name: /^Adicionar a / });
   await expect(sheet).toBeVisible();
   const search = sheet.getByRole('searchbox', { name: 'Buscar jogo' });

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { hydrated } from "./hydration";
 
 const OPEN_MS = 400;
 const INSIDE_SHEET = { x: 190, y: 815 };
@@ -27,13 +28,12 @@ for (const touch of [true, false]) {
     test("a press outside an open menu only closes it", async ({ page }) => {
       await page.goto("/jogos");
       const trigger = page.locator('main [aria-haspopup="menu"]').first();
-      await expect(trigger).toBeVisible({ timeout: 30_000 });
+      await hydrated(trigger);
+      await expect(trigger).toBeVisible();
       const link = page.locator('main a[href^="/jogos/"]').last();
+      await press(page, await centre(trigger));
       const menu = page.locator('.ui-pop[role="menu"]');
-      await expect(async () => {
-        if (!(await menu.isVisible())) await press(page, await centre(trigger));
-        await expect(menu).toBeVisible({ timeout: 5_000 });
-      }).toPass({ timeout: 30_000 });
+      await expect(menu).toBeVisible();
       await page.waitForTimeout(OPEN_MS);
       await watchClicks(page);
       const before = { url: page.url(), y: await page.evaluate(() => window.scrollY) };

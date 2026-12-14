@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { hydrated } from './hydration';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
@@ -104,11 +105,9 @@ test('a game played long ago keeps only the year', async ({ page }) => {
 test('the 0 to 10 preference applies to giving and showing a rating', async ({ page }) => {
   await page.goto('/conta/preferencias');
   const tenPoints = page.getByRole('radio', { name: 'De 0 a 10' });
-  await expect(tenPoints).toBeVisible({ timeout: 30_000 });
-  await expect(async () => {
-    await tenPoints.tap();
-    await expect(tenPoints).toBeChecked({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await hydrated(tenPoints);
+  await tenPoints.tap();
+  await expect(tenPoints).toBeChecked();
   await openGame(page);
   await act(page, 'Já joguei');
   const sheet = page.getByRole('dialog', { name: 'Já joguei' });
