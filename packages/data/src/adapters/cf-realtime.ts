@@ -11,6 +11,7 @@ import {
 } from '@clube-do-jogo/domain/realtime';
 import type { RealtimePort } from '../port';
 import { CHANNEL_RELEASE_MS, CHANNEL_REOPEN_MS, type ChangeBinding, type ChangeListener, type TableChange } from '../realtime';
+import type { CfAuthPort } from './cf-auth';
 
 export const CF_REALTIME_PING_MS = 25_000;
 export const CF_REALTIME_PONG_TIMEOUT_MS = 10_000;
@@ -46,6 +47,23 @@ export interface CfRealtimeOptions {
 }
 
 export interface CfRealtimePort extends RealtimePort {
+  close(): void;
+}
+
+export interface CfRealtimeHubOptions extends Omit<CfRealtimeOptions, 'getAccessToken' | 'userId' | 'clubId'> {
+  auth: CfAuthPort;
+}
+
+export interface CfRealtimeHub {
+  readonly auth: CfAuthPort;
+  scope(clubId: string | null): CfRealtimePort;
+  close(): void;
+}
+
+type Release = (now?: boolean) => void;
+
+interface Connections {
+  watch(route: Route, bindings: readonly ChangeBinding[], listener: ChangeListener): Release;
   close(): void;
 }
 
@@ -125,6 +143,104 @@ function tableChange(event: RealtimeChangeEvent): TableChange {
 }
 
 export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort {
+  const connections = createConnections(options);
+  return {
+    watch(bindings, listener) {
+      const route = realtimeRoute(bindings, options);
+      if (!route) {
+        listener.onStatus?.('CHANNEL_ERROR');
+        return () => undefined;
+      }
+      return connections.watch(route, bindings, listener);
+    },
+    close: connections.close,
+  };
+}
+
+type HubScope = { clubId: string | null; closed: boolean };
+type HubWatch = { scope: HubScope; bindings: readonly ChangeBinding[]; listener: ChangeListener; stop: Release | null };
+
+export function createCfRealtimeHub(options: CfRealtimeHubOptions): CfRealtimeHub {
+  const { auth, ...connectionOptions } = options;
+  const watches = new Set<HubWatch>();
+  let connections: Connections | null = null;
+  let userId: string | null = null;
+  let known = false;
+  let closed = false;
+
+  const attach = (watch: HubWatch) => {
+    if (!connections) return;
+    const route = realtimeRoute(watch.bindings, { userId, clubId: watch.scope.clubId });
+    if (!route) {
+      watch.listener.onStatus?.('CHANNEL_ERROR');
+      return;
+    }
+    const current = connections;
+    const stop = current.watch(route, watch.bindings, watch.listener);
+    if (connections === current && watches.has(watch)) watch.stop = stop;
+    else stop(true);
+  };
+
+  const release = (watch: HubWatch, now: boolean) => {
+    if (!watches.delete(watch)) return;
+    watch.stop?.(now);
+    watch.stop = null;
+  };
+
+  const dropConnections = () => {
+    for (const watch of watches) watch.stop = null;
+    connections?.close();
+    connections = null;
+  };
+
+  const rescope = (next: string | null) => {
+    if (closed || (known && next === userId)) return;
+    known = true;
+    dropConnections();
+    userId = next;
+    if (next) connections = createConnections({ ...connectionOptions, getAccessToken: () => auth.getAccessToken() });
+    for (const watch of [...watches]) {
+      if (!watches.has(watch)) continue;
+      if (next) attach(watch);
+      else watch.listener.onStatus?.('CLOSED');
+    }
+  };
+
+  let unsubscribe: (() => void) | null = null;
+
+  return {
+    auth,
+    scope(clubId) {
+      if (!closed) unsubscribe ??= auth.onChange((_event, session) => rescope(session?.userId ?? null));
+      const scope: HubScope = { clubId, closed: false };
+      return {
+        watch(bindings, listener) {
+          if (closed || scope.closed) {
+            listener.onStatus?.('CHANNEL_ERROR');
+            return () => undefined;
+          }
+          const watch: HubWatch = { scope, bindings, listener, stop: null };
+          watches.add(watch);
+          attach(watch);
+          return () => release(watch, false);
+        },
+        close() {
+          scope.closed = true;
+          for (const watch of [...watches]) if (watch.scope === scope) release(watch, true);
+        },
+      };
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      unsubscribe?.();
+      dropConnections();
+      watches.clear();
+    },
+  };
+}
+
+function createConnections(options: Omit<CfRealtimeOptions, 'userId' | 'clubId'>): Connections {
   const request = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const Socket = options.WebSocket ?? (globalThis as { WebSocket?: RealtimeSocketFactory }).WebSocket;
   const pingMs = options.pingIntervalMs ?? CF_REALTIME_PING_MS;
@@ -138,9 +254,16 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
 
   const live = (connection: Connection) => !disposed && connections.get(connection.route.key) === connection;
 
+  const notify = (connection: Connection, send: (entry: Entry) => void) => {
+    for (const entry of [...connection.entries]) {
+      if (!live(connection)) return;
+      if (connection.entries.has(entry)) send(entry);
+    }
+  };
+
   const report = (connection: Connection, status: string) => {
     connection.status = status;
-    for (const { listener } of [...connection.entries]) listener.onStatus?.(status);
+    notify(connection, ({ listener }) => listener.onStatus?.(status));
   };
 
   const stopLive = (connection: Connection) => {
@@ -215,9 +338,9 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
       }
     }
     const change = tableChange(frame.event);
-    for (const { bindings, listener } of [...connection.entries]) {
+    notify(connection, ({ bindings, listener }) => {
       if (bindings.some(binding => matchesChangeBinding(binding, frame.event))) listener.onChange(change);
-    }
+    });
   };
 
   const ping = (connection: Connection, socket: RealtimeSocket) => {
@@ -409,9 +532,8 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
     !connection.halted && !connection.socket && !connection.reopen && connection.dialing !== connection.generation;
 
   return {
-    watch(bindings, listener) {
-      const route = disposed ? null : realtimeRoute(bindings, options);
-      if (!route) {
+    watch(route, bindings, listener) {
+      if (disposed) {
         listener.onStatus?.('CHANNEL_ERROR');
         return () => undefined;
       }
@@ -439,9 +561,9 @@ export function createCfRealtimePort(options: CfRealtimeOptions): CfRealtimePort
           }
         }
       }
-      return () => {
+      return (now = false) => {
         if (!connection.entries.delete(entry) || connection.entries.size > 0) return;
-        if (!connection.socket || connection.status !== 'SUBSCRIBED') {
+        if (now || !connection.socket || connection.status !== 'SUBSCRIBED') {
           teardown(connection);
           return;
         }

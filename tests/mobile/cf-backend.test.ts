@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mock, test } from 'node:test';
 import { authLinkProblem, cfGoogleStartUrl } from '@clube-do-jogo/domain';
 import { CfAuthError } from '@clube-do-jogo/data';
+import { assertSharedTopics } from '../fixtures/cf-realtime';
 
 const memory = new Map<string, string>();
 const appStateListeners: Array<(state: string) => void> = [];
@@ -114,6 +115,14 @@ test('with both variables every data port is a club-scoped CfDataPort sharing on
   assert.notEqual(account, club);
   assert.equal(account?.auth, backend.auth);
   assert.equal(club?.auth, backend.auth);
+});
+
+test('account and club ports share one realtime connection per topic', async () => {
+  const { cfBackend } = await platform;
+  const storage = { getItem: async () => 'refresh-0', setItem: async () => undefined, removeItem: async () => undefined };
+  await assertSharedTopics(USER, () => tokens(1, 'refresh-1'), fetch =>
+    cfBackend.createMobileCfBackend({ apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' }, { storage, fetch }),
+  );
 });
 
 test('the refresh token lives under its own key in the native store', async () => {
