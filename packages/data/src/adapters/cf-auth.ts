@@ -200,8 +200,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   async function runRefresh(started: number, announce: boolean): Promise<AuthSession | null> {
     const stale = () => started !== epoch || closed;
+    const supersedingSession = () => {
+      if (!current && !closed && !signedOut) throw new CfAuthError(409, 'superseded');
+      return current;
+    };
     const refreshToken = mobile ? await readRefreshToken() : null;
-    if (stale()) return current;
+    if (stale()) return supersedingSession();
     if (mobile && !refreshToken) {
       await drop(announce);
       return null;
@@ -212,17 +216,17 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
       ...(mobile ? {} : { credentials: 'include' as const }),
     });
-    if (stale()) return current;
+    if (stale()) return supersedingSession();
     if (response.status === 401) {
       await drop(announce);
       return null;
     }
     if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
     const body = tokenBody(await response.json(), now());
-    if (stale()) return current;
+    if (stale()) return supersedingSession();
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken);
-      if (stale()) return current;
+      if (stale()) return supersedingSession();
     }
     const previous = current;
     commit(body.session, announce ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);

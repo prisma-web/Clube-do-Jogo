@@ -606,6 +606,48 @@ describe('createCfAuthPort in the app', () => {
     assert.deepEqual(events.at(-1), ['SIGNED_IN', session]);
   });
 
+  for (const action of ['completion', 'signOut', 'close'] as const) {
+    it(`handles a stale refresh during a pending login followed by ${action}`, async () => {
+      const store = new MemoryStore('stored');
+      const requested = deferred<void>();
+      const response = deferred<Response>();
+      const writing = deferred<void>();
+      const finish = deferred<void>();
+      const { port } = setup({ platform: 'mobile', refreshTokenStore: store }, {
+        '/v1/auth/refresh': () => {
+          requested.resolve();
+          return response.promise;
+        },
+      });
+      store.set = async token => {
+        writing.resolve();
+        await finish.promise;
+        store.token = token;
+      };
+      const refresh = port.session();
+      await requested.promise;
+      const login = port.exchangeCode('exchange-code', 'v'.repeat(43));
+      await writing.promise;
+      const logout = action === 'signOut' ? port.signOut() : null;
+      if (action === 'close') port.close();
+      response.resolve(Response.json({ error: 'invalid_refresh_token' }, { status: 401 }));
+      const result = await refresh.catch((error: unknown) => error);
+      finish.resolve();
+      if (action === 'completion') {
+        assert.equal((await login).accessToken, 'access-100');
+        assert.equal(store.token, 'first-refresh');
+        assert.ok(result instanceof CfAuthError);
+        assert.equal(result.status, 409);
+        assert.equal(result.code, 'superseded');
+      } else {
+        await assert.rejects(login, { status: 409, code: 'superseded' });
+        await logout;
+        assert.equal(result, null);
+        if (action === 'signOut') assert.equal(store.token, null);
+      }
+    });
+  }
+
   it('never stores the refresh token of an exchange that close() or signOut() overtook', async () => {
     for (const overtake of ['close', 'signOut'] as const) {
       const store = new MemoryStore();

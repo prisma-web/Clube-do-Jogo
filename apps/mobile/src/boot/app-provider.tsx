@@ -82,6 +82,19 @@ const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
 
 const AppContext = React.createContext<AppContextValue | null>(null);
 
+function onReconnectOrForeground(attempt: () => void) {
+  const foreground = AppState.addEventListener('change', (status: AppStateStatus) => {
+    if (status === 'active') attempt();
+  });
+  const stopOnline = onlineManager.subscribe(online => {
+    if (online) attempt();
+  });
+  return () => {
+    foreground.remove();
+    stopOnline();
+  };
+}
+
 function authSnapshot(state: SessionState): AuthSessionSnapshot {
   return { ready: state.ready, userId: state.userId, isDemo: state.isDemo, mfaUserId: state.mfaChallenge?.userId ?? null };
 }
@@ -250,8 +263,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     let hydrateRequest = 0;
     let started = false;
     let restored: { userId: string; generation: number; seeded: ClubSessionLoad } | null = null;
+    let restoreFailed = false;
     cancelRestoreRef.current = () => {
       restored = null;
+      restoreFailed = false;
       holdQueries(false);
     };
     const storedAuthUser = () => authSource.storedUser();
@@ -288,16 +303,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
           },
         );
       };
-      const foreground = AppState.addEventListener('change', (status: AppStateStatus) => {
-        if (status === 'active') attempt();
-      });
-      const stopOnline = onlineManager.subscribe(online => {
-        if (online) attempt();
-      });
-      stopSeededRetry = () => {
-        foreground.remove();
-        stopOnline();
-      };
+      stopSeededRetry = onReconnectOrForeground(attempt);
     };
     const beginSession = () => {
       started = true;
@@ -356,7 +362,9 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         if (confirmed.generation === generationRef.current) await loadSession(confirmed.userId, confirmed.generation, confirmed.seeded);
         return;
       }
-      if (!shouldHydrateAuthSession(session?.userId || null, authSnapshot(stateRef.current), mfaPending)) return;
+      const settled = { ...authSnapshot(stateRef.current), ready: stateRef.current.ready && !restoreFailed };
+      if (!shouldHydrateAuthSession(session?.userId || null, settled, mfaPending)) return;
+      restoreFailed = false;
       const generation = beginSession();
       if (!session || mfaPending) forgetStoredQueries();
       if (!session) {
@@ -408,17 +416,29 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       initialSessionGate.observeAuthEvent();
       scheduleHydrate(session);
     });
+    const failRestore = (error: unknown) => {
+      restoreFailed = authSource.kind === 'cloudflare';
+      if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
+    };
+    const stopRetryRestore = onReconnectOrForeground(() => {
+      if (!restoreFailed) return;
+      void authSource.read()
+        .then(({ session, error }) => {
+          if (mounted && restoreFailed && !error) scheduleHydrate(session);
+        })
+        .catch(() => undefined);
+    });
     void authSource.read().then(({ session, error }) => {
       if (!initialSessionGate.shouldApplyInitialRead()) return;
       if (error && stateRef.current.ready && stateRef.current.userId) return;
       if (error) {
-        if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
+        failRestore(error);
         return;
       }
       scheduleHydrate(session);
     }).catch(error => {
       if (!initialSessionGate.shouldApplyInitialRead()) return;
-      if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
+      failRestore(error);
     });
     return () => {
       mounted = false;
@@ -426,6 +446,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (pendingHydration !== null) clearTimeout(pendingHydration);
       generationRef.current += 1;
       stopListening();
+      stopRetryRestore();
       recheckRef.current = () => undefined;
       cancelRestoreRef.current = () => undefined;
       holdQueries(false);
