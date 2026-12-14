@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { afterEach, mock, test } from 'node:test';
+import * as React from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createRequire } from 'node:module';
+import type { WebCfPorts } from '../../apps/web/src/lib/cf-ports';
+
+process.env.NEXT_PUBLIC_CF_API_URL = 'https://api.clube.test/';
+process.env.NEXT_PUBLIC_NEON_DATA_API_URL = 'https://neon.test/rest/v1';
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const CLUBS_KEY = 'clube-do-jogo:clubs';
+const QUERIES_KEY = `clube-do-jogo:queries:${USER}`;
+const CLUB_STATE_KEY = 'clube-do-jogo:club-state:club-1';
+
+type Reply = () => Promise<Response>;
+const offline: Reply = () => Promise.reject(new TypeError('Failed to fetch'));
+const unavailable: Reply = async () => Response.json({ error: 'unavailable' }, { status: 503 });
+const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token' }, { status: 401 });
+const signedIn: Reply = async () =>
+  Response.json({ access_token: 'access-1', token_type: 'bearer', expires_in: 900, user: { id: USER, email: 'ana@example.com' } });
+
+class Storage {
+  readonly items = new Map<string, string>();
+  get length() {
+    return this.items.size;
+  }
+  key(index: number) {
+    return [...this.items.keys()][index] ?? null;
+  }
+  getItem(key: string) {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value));
+  }
+  removeItem(key: string) {
+    this.items.delete(key);
+  }
+}
+
+class IdleSocket {
+  onopen = null;
+  onmessage = null;
+  onclose = null;
+  onerror = null;
+  send() {}
+  close() {}
+}
+
+const doc = Object.assign(new EventTarget(), {
+  nodeType: 9,
+  activeElement: null,
+  visibilityState: 'visible',
+  documentElement: { dataset: {} as Record<string, string>, style: {} },
+  querySelector: () => null,
+});
+const win = Object.assign(new EventTarget(), {
+  document: doc,
+  HTMLIFrameElement: class {},
+  event: undefined,
+  location: { pathname: '/inicio', search: '', hash: '', href: 'https://clube.test/inicio' },
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+});
+const session = new Storage();
+const local = new Storage();
+Object.assign(win, { sessionStorage: session, localStorage: local });
+Object.assign(globalThis, {
+  IS_REACT_ACT_ENVIRONMENT: true,
+  React,
+  window: win,
+  document: doc,
+  sessionStorage: session,
+  localStorage: local,
+  WebSocket: IdleSocket,
+  getComputedStyle: () => ({ getPropertyValue: () => '' }),
+});
+
+const OFFLINE_MESSAGE = 'Não foi possível conectar. Tente novamente.';
+const RESTORE_MESSAGE = 'Não foi possível restaurar sua sessão.';
+const toasts: string[] = [];
+const sessionToasts = () => toasts.filter((message) => message === OFFLINE_MESSAGE || message === RESTORE_MESSAGE);
+const harness: { ports: WebCfPorts | null } = { ports: null };
+const net = { refresh: offline, refreshes: 0 };
+
+const { createWebCfPorts } = await import('../../apps/web/src/lib/cf-ports');
+mock.module('../../apps/web/src/lib/cf-ports.ts', {
+  exports: { createWebCfPorts, webCf: () => harness.ports },
+});
+const inert: object = new Proxy(() => inert, { get: (_target, key) => (key === 'then' ? undefined : inert), apply: () => inert });
+const supabase = new Proxy({ auth: new Proxy({ getSession: () => new Promise(() => {}) }, { get: (target, key) => Reflect.get(target, key) ?? inert }) }, { get: (target, key) => Reflect.get(target, key) ?? inert });
+mock.module('@supabase/ssr', { exports: { createBrowserClient: () => supabase } });
+mock.module('next/navigation', {
+  exports: {
+    usePathname: () => '/inicio',
+    useRouter: () => ({ push() {}, replace() {}, back() {}, prefetch() {} }),
+    useSearchParams: () => new URLSearchParams(),
+  },
+});
+mock.module('../../apps/web/src/components/ui/toast.tsx', {
+  exports: {
+    useToast: () => toastApi,
+    ToastProvider: ({ children }: { children: React.ReactNode }) => children,
+  },
+});
+const toastApi = {
+  show: (options: { message: string; tone?: string }) => {
+    if (options.tone === 'error') toasts.push(options.message);
+    return 0;
+  },
+  dismiss() {},
+};
+
+const [{ ClubProvider, useClub }, { AppProvider, useAppPick }] = await Promise.all([
+  import('../../apps/web/src/components/club-provider'),
+  import('../../apps/web/src/components/app-provider'),
+]);
+
+const shared = createRequire(import.meta.url);
+const { QueryClient, QueryClientProvider } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
+const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function seedCaches() {
+  session.items.clear();
+  session.setItem(CLUBS_KEY, JSON.stringify({ accountId: USER, clubs: [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }] }));
+  session.setItem(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: `${PERSISTED_CACHE.version}:local`, clientState: { queries: [], mutations: [] } }));
+  session.setItem(CLUB_STATE_KEY, JSON.stringify({ accountId: USER, cycles: [] }));
+}
+
+const cachedKeys = () => [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+const ALL_CACHES = [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY];
+const signedOutCaches = () => [CLUBS_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+
+const open = new Set<() => Promise<void>>();
+afterEach(async () => {
+  for (const close of [...open]) await close();
+});
+
+async function openWeb(boot: Reply) {
+  seedCaches();
+  toasts.length = 0;
+  net.refresh = boot;
+  net.refreshes = 0;
+  const ports = createWebCfPorts(
+    { apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' },
+    {
+      fetch: (async (input: RequestInfo | URL) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/v1/auth/refresh') {
+          net.refreshes += 1;
+          return net.refresh();
+        }
+        return Response.json([]);
+      }) as typeof fetch,
+    },
+  );
+  harness.ports = ports;
+  let club: ReturnType<typeof useClub> | null = null;
+  let app: { user: { id: string } | null; sessionKnown: boolean } | null = null;
+  const Probe = () => {
+    club = useClub();
+    app = useAppPick('user', 'sessionKnown');
+    return null;
+  };
+  const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
+  const queryClient = new QueryClient();
+  await act(async () =>
+    root.render(
+      React.createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        React.createElement(ClubProvider, null, React.createElement(AppProvider, null, React.createElement(Probe))),
+      ),
+    ),
+  );
+  const close = async () => {
+    if (!open.delete(close)) return;
+    await act(async () => root.unmount());
+    ports.auth.close();
+    queryClient.clear();
+  };
+  open.add(close);
+  const settle = async () => {
+    for (let attempt = 0; attempt < 10; attempt += 1) await act(tick);
+  };
+  await settle();
+  return {
+    settle,
+    club: () => {
+      assert.ok(club);
+      return club;
+    },
+    app: () => {
+      assert.ok(app);
+      return app;
+    },
+    async fire(target: EventTarget, type: string, next: Reply) {
+      net.refresh = next;
+      await act(async () => void target.dispatchEvent(new Event(type)));
+      await settle();
+    },
+    close,
+  };
+}
+
+for (const [label, failure, message] of [
+  ['offline', offline, OFFLINE_MESSAGE],
+  ['on a 503 reply', unavailable, RESTORE_MESSAGE],
+] as const) {
+  test(`the Cloudflare web opened ${label} keeps every cache, says so once and asks the API once per wake`, async () => {
+    const web = await openWeb(failure);
+    assert.deepEqual(cachedKeys(), ALL_CACHES);
+    assert.equal(net.refreshes, 1);
+    assert.deepEqual(sessionToasts(), [message]);
+    assert.equal(web.app().sessionKnown, true);
+    assert.equal(web.app().user, null);
+    assert.equal(web.club().loading, false);
+    assert.equal(web.club().accountId, null);
+    assert.deepEqual(web.club().clubs, []);
+
+    await web.fire(win, 'focus', failure);
+    assert.equal(net.refreshes, 2);
+    assert.deepEqual(sessionToasts(), [message]);
+    assert.deepEqual(cachedKeys(), ALL_CACHES);
+
+    await web.fire(win, 'online', signedIn);
+    assert.equal(net.refreshes, 3);
+    assert.equal(web.app().user?.id, USER);
+    assert.equal(web.club().accountId, USER);
+    assert.deepEqual(cachedKeys(), ALL_CACHES);
+
+    await web.fire(win, 'online', signedIn);
+    await web.fire(doc, 'visibilitychange', signedIn);
+    assert.equal(net.refreshes, 3);
+    await web.close();
+  });
+}
+
+test('the Cloudflare web that boots offline signs out once the API rejects the session on reconnect', async () => {
+  const web = await openWeb(offline);
+  await web.fire(doc, 'visibilitychange', revoked);
+  assert.equal(net.refreshes, 2);
+  assert.deepEqual(signedOutCaches(), []);
+  assert.equal(web.app().sessionKnown, true);
+  assert.equal(web.app().user, null);
+  assert.equal(web.club().accountId, null);
+  await web.close();
+});
+
+test('the Cloudflare web clears club caches when the API rejects the session at boot', async () => {
+  const web = await openWeb(revoked);
+  assert.equal(net.refreshes, 1);
+  assert.deepEqual(signedOutCaches(), []);
+  assert.deepEqual(sessionToasts(), []);
+  assert.equal(web.app().sessionKnown, true);
+  assert.equal(web.app().user, null);
+  await web.fire(win, 'online', signedIn);
+  assert.equal(net.refreshes, 1);
+  await web.close();
+});
+
+test('the Cloudflare web with a live session signs in with one refresh and no error', async () => {
+  const web = await openWeb(signedIn);
+  assert.equal(net.refreshes, 1);
+  assert.equal(web.app().user?.id, USER);
+  assert.equal(web.club().accountId, USER);
+  assert.deepEqual(sessionToasts(), []);
+  assert.ok(session.items.has(CLUBS_KEY));
+  await web.close();
+});
+
+test('the Cloudflare web closed while offline stops asking the API', async () => {
+  const web = await openWeb(offline);
+  await web.close();
+  await act(async () => void win.dispatchEvent(new Event('online')));
+  await act(tick);
+  assert.equal(net.refreshes, 1);
+  assert.deepEqual(cachedKeys(), ALL_CACHES);
+});

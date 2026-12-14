@@ -5,6 +5,7 @@ import { DEMO_CLUB, readActiveMembershipRows, sortClubsByName, type ActiveMember
 import { createClient, createDataPort } from "@/lib/supabase/client";
 import { cfBackend } from "@/lib/cf-backend";
 import { webCf } from "@/lib/cf-ports";
+import { watchCfSession } from "@/lib/cf-session";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
@@ -71,12 +72,14 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   );
   const [fetched, setFetched] = useState<ClubsSnapshot | null>(null);
   const [failure, setFailure] = useState<{ accountId: string } | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [revision, setRevision] = useState(0);
-  const accountId = session ? session.accountId : (cached?.accountId ?? null);
+  const accountId = session ? session.accountId : cfBackend ? null : (cached?.accountId ?? null);
 
   useEffect(() => {
     if (demo) return;
     const apply = (nextId: string | null) => {
+      setUnavailable(false);
       setSession((current) =>
         current && current.accountId === nextId ? current : { accountId: nextId },
       );
@@ -87,7 +90,11 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
       }
     };
     const cf = webCf();
-    if (cf) return cf.auth.onChange((event, next) => apply(event === "SIGNED_OUT" ? null : next?.userId || null));
+    if (cf)
+      return watchCfSession(cf.auth, (change) => {
+        if (change.status === "unavailable") setUnavailable(true);
+        else apply(change.event === "SIGNED_OUT" ? null : change.session?.userId || null);
+      });
     const {
       data: { subscription },
     } = createClient().auth.onAuthStateChange((event, next) => apply(event === "SIGNED_OUT" ? null : next?.user.id || null));
@@ -136,7 +143,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const known =
     fetched?.accountId === accountId ? fetched : cached?.accountId === accountId ? cached : null;
   const clubs = demo ? DEMO_CLUBS : accountId && known ? known.clubs : NO_CLUBS;
-  const failed = Boolean(accountId && failure?.accountId === accountId);
+  const failed = unavailable || Boolean(accountId && failure?.accountId === accountId);
   const error =
     failed && !known ? "Não foi possível carregar seus clubes. Tente novamente." : null;
   const loading = !demo && !known && !failed && (session ? Boolean(session.accountId) : true);
