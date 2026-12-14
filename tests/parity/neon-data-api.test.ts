@@ -261,6 +261,45 @@ test('without a JWK, the Data API gateway session (authenticator, SET ROLE authe
   }
 });
 
+test('without a JWK, no auth path loads pg_session_jwt, whose first load inside SECURITY DEFINER SET search_path empties request.jwt.claims', async () => {
+  const admin = new pg.Client({ connectionString: URLS.app });
+  const me = person(92, 'ivo@gmail.com');
+  const claims = JSON.stringify(decodeJwt(await s.token(me)));
+  const query = async (sql: string, params: unknown[] = []) => (await admin.query(sql, params)).rows[0];
+  const login = async (user: 'authenticator' | 'cloud_admin') => {
+    await admin.query('RESET ROLE');
+    await admin.query(`SET LOCAL SESSION AUTHORIZATION ${user}`);
+    await admin.query("SELECT set_config('request.jwt.claims', $1, true)", [claims]);
+    await admin.query('SET LOCAL ROLE authenticated');
+    return query(`SELECT session_assured() AS assured, (SELECT count(*)::int FROM profiles WHERE id = $1) AS profile,
+      auth_compat.role() AS role, auth_compat.uid()::text AS uid, auth_compat.jwt()->>'sid' AS sid,
+      current_setting('request.jwt.claims') = $2 AS kept`, [me.id, claims]);
+  };
+  await admin.connect();
+  try {
+    await admin.query('BEGIN');
+    await admin.query('SET LOCAL ROLE service_role');
+    await query('SELECT ensure_profile($1, $2)', [me.id, 'Ivo']);
+    await admin.query('RESET ROLE');
+    await admin.query(`UPDATE pg_proc SET prolang = (SELECT oid FROM pg_language WHERE lanname = 'c'), probin = 'pg_session_jwt_unloadable',
+      prosrc = 'session' WHERE oid = 'auth.session()'::regprocedure`);
+
+    assert.deepEqual(await login('authenticator'), { assured: true, profile: 1, role: 'authenticated', uid: me.id, sid: me.sessionId, kept: true });
+    assert.deepEqual((await query('SELECT list_own_sessions() AS s')).s.map((x: { id: string }) => x.id), [me.sessionId]);
+    assert.deepEqual(await login('cloud_admin'), { assured: false, profile: 0, role: 'anon', uid: null, sid: null, kept: true },
+      'a direct login with the same claims stays anonymous');
+
+    await admin.query('RESET ROLE');
+    await admin.query('RESET SESSION AUTHORIZATION');
+    await admin.query("SELECT set_config('pg_session_jwt.jwk', $1, true)", [keys.publicJwk]);
+    await admin.query('SET LOCAL ROLE authenticated');
+    await assert.rejects(query('SELECT auth_compat.uid()'), /pg_session_jwt_unloadable/, 'with a JWK the session still comes from the extension');
+  } finally {
+    await admin.query('ROLLBACK');
+    await admin.end();
+  }
+});
+
 test('ensure_profile creates the profile once, for the service role or the signed-in person only', async () => {
   await asService();
   for (const key of ['A', 'B', 'C', 'D', 'F'] as const) {

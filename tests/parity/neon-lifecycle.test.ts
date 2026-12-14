@@ -613,7 +613,8 @@ test('a session that is not assured reads and writes as nobody, with or without 
     await forged.query('BEGIN');
     await forged.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: F.L.id, sid: 'forjada', role: 'authenticated', email: F.L.email })]);
     await forged.query('SET LOCAL ROLE authenticated');
-    assert.deepEqual(await f.call('ARRAY[auth_compat.uid()::text, session_assured()::text]'), [F.L.id, 'false'], 'pg_session_jwt still answers auth.uid() from the forged claims');
+    assert.deepEqual(await f.call('ARRAY[auth_compat.uid()::text, auth_compat.role(), session_assured()::text]'), [null, 'anon', 'false'],
+      'a direct login never reads its own request.jwt.claims as a session');
     for (const choice of [null, 'would_play']) {
       assert.match((await f.failure('cast_vote($1, $2, $3, $4)', [club, month, game, choice])) || '', /Authentication required/);
     }
