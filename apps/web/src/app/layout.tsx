@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fredoka, Geist, Geist_Mono, Gelasio, Nunito } from "next/font/google";
+import { Geist, Geist_Mono, Gelasio, Nunito } from "next/font/google";
 import localFont from "next/font/local";
 import { AppFrame } from "@/components/app-frame";
 import { PwaRegistration } from "@/components/pwa-registration";
@@ -7,6 +7,7 @@ import { KeyboardState } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
 import { profileThemeScript } from "@/lib/profile-theme";
 import { legacyThemeAliases, themes } from "@/lib/themes";
+import "../fonts/fredoka.css";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,14 +25,6 @@ const geistMono = Geist_Mono({
 const nunito = Nunito({
   variable: "--font-nunito",
   subsets: ["latin"],
-  display: "fallback",
-  preload: false,
-});
-
-const fredoka = Fredoka({
-  variable: "--font-fredoka",
-  subsets: ["latin"],
-  weight: ["500", "600"],
   display: "fallback",
   preload: false,
 });
@@ -96,7 +89,7 @@ export default function RootLayout({
       lang="pt-BR"
       data-theme="original"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} ${fredoka.variable} ${gelasio.variable} ${domitian.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} ${gelasio.variable} ${domitian.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-bg font-sans text-label">
         {!localMvp && (

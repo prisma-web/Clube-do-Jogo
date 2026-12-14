@@ -1,3 +1,5 @@
+export const CATALOG_EDGE_MAX_QUERY_LENGTH = 120;
+
 export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
