@@ -177,7 +177,7 @@ function difference(left, right, ignore = () => false) {
 
 async function readiness(target) {
   const { rows: [state] } = await target.query(
-    `SELECT to_regclass('auth.users') IS NULL AS detached,
+    `SELECT to_regclass('auth.users') IS NULL AND to_regclass('auth_compat.users') IS NULL AS detached,
             to_regprocedure('public.ensure_profile(uuid,text,text)') IS NOT NULL
               AND to_regclass('private.deleted_accounts') IS NOT NULL AS lifecycle,
             to_regnamespace('supabase_migrations') IS NULL AND to_regclass('storage.objects') IS NULL AS not_supabase`);
@@ -343,6 +343,43 @@ async function externalReferences(target, list) {
      WHERE pn.nspname || '.' || pt.relname = ANY ($1) AND NOT (cn.nspname || '.' || ct.relname = ANY ($1))
      ORDER BY 1, 2`, [list]);
   return [...rows.map((row) => `${row.child} -> ${row.parent}`), ...heirs.map((row) => `${row.child} inherits ${row.parent}`)];
+}
+
+async function integrityGuards(db, list) {
+  const { rows } = await db.query(
+    `WITH tbl AS (
+       SELECT c.oid, n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname || '.' || c.relname = ANY ($1)),
+     fk AS (
+       SELECT co.oid, t.nspname, t.relname, co.conname, co.condeferrable, co.condeferred
+       FROM pg_constraint co JOIN tbl t ON t.oid = co.conrelid WHERE co.contype = 'f' AND co.conparentid = 0)
+     SELECT 'foreignKeys' AS kind, format('constraint %I.%I.%I', nspname, relname, conname) AS key,
+            concat_ws(' ', condeferrable, condeferred) AS state,
+            CASE WHEN NOT condeferred THEN format('ALTER TABLE %I.%I ALTER CONSTRAINT %I DEFERRABLE INITIALLY DEFERRED', nspname, relname, conname) END AS suspend,
+            CASE WHEN NOT condeferred THEN format('ALTER TABLE %I.%I ALTER CONSTRAINT %I %s', nspname, relname, conname,
+              CASE WHEN condeferrable THEN 'DEFERRABLE INITIALLY IMMEDIATE' ELSE 'NOT DEFERRABLE' END) END AS restore
+     FROM fk
+     UNION ALL
+     SELECT 'triggers', format('trigger %I.%I.%I', n.nspname, c.relname, tg.tgname),
+            concat_ws(' ', tg.tgenabled, tg.tgdeferrable, tg.tginitdeferred),
+            CASE WHEN tg.tgenabled = 'O' AND NOT tg.tgisinternal AND tg.tgrelid IN (SELECT oid FROM tbl)
+              THEN format('ALTER TABLE %I.%I DISABLE TRIGGER %I', n.nspname, c.relname, tg.tgname) END,
+            CASE WHEN tg.tgenabled = 'O' AND NOT tg.tgisinternal AND tg.tgrelid IN (SELECT oid FROM tbl)
+              THEN format('ALTER TABLE %I.%I ENABLE TRIGGER %I', n.nspname, c.relname, tg.tgname) END
+     FROM pg_trigger tg JOIN pg_class c ON c.oid = tg.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE tg.tgparentid = 0 AND (tg.tgrelid IN (SELECT oid FROM tbl) OR tg.tgconstraint IN (SELECT oid FROM fk))
+     ORDER BY 2`, [list]);
+  return rows;
+}
+
+const script = (guards, step) => guards.map((guard) => guard[step]).filter(Boolean).join(';\n');
+
+function guardDrift(before, after) {
+  const now = new Map(after.map((guard) => [guard.key, guard.state]));
+  const drift = before.filter((guard) => now.get(guard.key) !== guard.state)
+    .map((guard) => `${guard.key}: ${guard.state} before the copy, ${now.get(guard.key) ?? 'missing'} after`);
+  const known = new Set(before.map((guard) => guard.key));
+  return [...drift, ...after.filter((guard) => !known.has(guard.key)).map((guard) => `${guard.key}: appeared during the copy`)];
 }
 
 async function softDeletedUsers(source) {
@@ -513,13 +550,16 @@ async function run(opts) {
     if (report.nonEmptyTarget.length && !opts.truncate) {
       throw new Refusal(`Target tables already hold rows (pass --truncate-target on a Neon rehearsal): ${report.nonEmptyTarget.join(', ')}`);
     }
-    await target.query('SET LOCAL session_replication_role = replica');
+    const guards = await integrityGuards(target, truncateList);
+    const suspend = script(guards, 'suspend');
+    if (suspend) await target.query(suspend);
+    report.suspended = { triggers: 0, foreignKeys: 0 };
+    for (const guard of guards) if (guard.suspend) report.suspended[guard.kind] += 1;
     if (opts.truncate) await target.query(`TRUNCATE ${truncateList.map((table) => `ONLY ${qualified(table)}`).join(', ')}`);
     report.copied = {};
     for (const entry of plan.copies) report.copied[entry.table] = await copyTable(source, target, entry);
     await markSoftDeleted(target, softDeleted);
     const restarted = await restartSequences(source, target, sourceSequences);
-    await target.query('SET LOCAL session_replication_role = origin');
     const mismatches = [];
     report.checksums = {};
     for (const entry of plan.copies) {
@@ -535,6 +575,13 @@ async function run(opts) {
       report.mismatches = mismatches;
       report.orphans = broken;
       throw new Mismatch(`Verification failed, target rolled back:\n  ${[...mismatches, ...broken].join('\n  ')}`);
+    }
+    await target.query(['SET CONSTRAINTS ALL IMMEDIATE', script(guards, 'restore')].filter(Boolean).join(';\n'));
+    const unrestored = guardDrift(guards, await integrityGuards(target, truncateList));
+    if (unrestored.length) {
+      await target.query('ROLLBACK');
+      report.mismatches = unrestored;
+      throw new Mismatch(`Triggers or foreign keys did not return to their original state, target rolled back:\n  ${unrestored.join('\n  ')}`);
     }
     await target.query('COMMIT');
     report.committed = true;

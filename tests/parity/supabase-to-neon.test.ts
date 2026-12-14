@@ -23,12 +23,20 @@ const GAMES = [id(201), id(202), id(203)];
 const SCRIPT = 'scripts/migration/supabase-to-neon.mjs';
 const SECRET_EMAILS = ['ana.legacy@example.com', 'bia@gmail.com', 'caio@outlook.com', 'duda@gmail.com', 'caio.google@gmail.com'];
 
+const asRole = (url: string, user: string) => {
+  const parsed = new URL(url);
+  parsed.username = user;
+  return parsed.toString();
+};
+
+const OWNER_URL = asRole(URLS.copy, 'neondb_owner');
 const source = new pg.Client({ connectionString: URLS.source });
 const target = new pg.Client({ connectionString: URLS.copy });
+const owner = new pg.Client({ connectionString: OWNER_URL });
 
 function migrate(args: string[], env: Record<string, string> = {}) {
   const result = spawnSync(process.execPath, [SCRIPT, ...args], {
-    env: { PATH: process.env.PATH ?? '', SOURCE_DATABASE_URL: URLS.source, TARGET_DATABASE_URL: URLS.copy, ...env },
+    env: { PATH: process.env.PATH ?? '', SOURCE_DATABASE_URL: URLS.source, TARGET_DATABASE_URL: OWNER_URL, ...env },
     encoding: 'utf8',
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -56,6 +64,7 @@ async function populateSource() {
   await source.query('INSERT INTO auth.users(id, email, is_anonymous) VALUES ($1, $2, true)', [ANONYMOUS.id, ANONYMOUS.email]);
   for (const who of [NO_EMAIL, BLANK_EMAIL]) await source.query('INSERT INTO auth.users(id, email) VALUES ($1, $2)', [who.id, who.email]);
   for (const [n, game] of GAMES.entries()) await source.query('INSERT INTO games(id, title, duration_hours) VALUES ($1, $2, 12.5)', [game, `Jogo migrado ${n}`]);
+  await source.query('UPDATE games SET rawg_id = 12345 WHERE id = $1', [GAMES[0]]);
   await source.query('CREATE SEQUENCE private.parity_counter');
   await source.query("SELECT nextval('private.parity_counter') FROM generate_series(1, 41)");
 
@@ -98,22 +107,38 @@ let club = '';
 const softDeleted = async (db: pg.Client) =>
   (await db.query('SELECT id::text AS id FROM public.profiles WHERE deleted_at IS NOT NULL ORDER BY id::text')).rows.map((r) => r.id as string);
 
-const asRole = (url: string, user: string) => {
-  const parsed = new URL(url);
-  parsed.username = user;
-  return parsed.toString();
-};
+const integrity = async () => (await target.query(
+  `SELECT t.tgrelid::regclass::text || ' trigger ' || t.tgname AS name, concat_ws(' ', t.tgenabled, t.tgdeferrable, t.tginitdeferred) AS state
+   FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('public', 'private')
+   UNION ALL
+   SELECT co.conrelid::regclass::text || ' constraint ' || co.conname, concat_ws(' ', co.condeferrable, co.condeferred)
+   FROM pg_constraint co JOIN pg_namespace n ON n.oid = co.connamespace WHERE co.contype = 'f' AND n.nspname IN ('public', 'private')
+   ORDER BY 1`)).rows;
 
 const GUARDED = ['public.profiles', 'public.games', 'public.votes', 'public.favorite_games', 'public.club_memberships'];
 
 before(async () => {
-  await Promise.all([source.connect(), target.connect()]);
-  await target.query('CREATE SEQUENCE IF NOT EXISTS private.parity_counter');
+  await Promise.all([source.connect(), target.connect(), owner.connect()]);
+  await owner.query('CREATE SEQUENCE IF NOT EXISTS private.parity_counter');
   ({ club } = await populateSource());
 });
 
 after(async () => {
-  await Promise.all([source.end(), target.end()]);
+  await Promise.all([source.end(), target.end(), owner.end()]);
+});
+
+test('reapplying Neon setup preserves the source default privileges for future public objects', async () => {
+  const defaults = `SELECT a.defaclobjtype AS kind, r.rolname, p.privilege_type, p.is_grantable
+    FROM pg_default_acl a
+    CROSS JOIN LATERAL aclexplode(a.defaclacl) p
+    JOIN pg_roles r ON r.oid = p.grantee
+    WHERE a.defaclrole = (SELECT relowner FROM pg_class WHERE oid = 'public.profiles'::regclass)
+      AND a.defaclnamespace = 'public'::regnamespace
+      AND r.rolname IN ('anon', 'authenticated', 'service_role')
+    ORDER BY 1, 2, 3, 4`;
+  const expected = (await source.query(defaults)).rows;
+  assert.ok(expected.length > 0);
+  assert.deepEqual((await target.query(defaults)).rows, expected);
 });
 
 test('dry run plans the copy, reads the source in one snapshot and never prints an email', async () => {
@@ -158,11 +183,15 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   const report = join(URLS.work, 'report.json');
   const map = join(URLS.work, 'email-map.json');
   writeFileSync(map, JSON.stringify({ [PEOPLE[2].id]: 'Caio.Google@gmail.com' }));
+  const catalog = await integrity();
   const run = migrate(['--execute', '--truncate-target', '--identities-out', sql, '--email-map', map, '--report', report]);
   assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(await integrity(), catalog, 'every trigger and foreign key is back to its original state');
   for (const email of SECRET_EMAILS) assert.ok(!run.stdout.includes(email), 'stdout carries no email');
   const result = JSON.parse(readFileSync(report, 'utf8'));
   assert.equal(result.committed, true);
+  assert.equal((await target.query('SELECT rawg_id FROM games WHERE id = $1', [GAMES[0]])).rows[0].rawg_id, 12345);
+  await assert.rejects(target.query('UPDATE games SET rawg_id = 12345 WHERE id = $1', [GAMES[1]]), { code: '23505' });
   assert.ok(result.elapsedMs < 60_000, `${result.elapsedMs} ms`);
   assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id, BLANK_EMAIL.id] });
   assert.equal(result.sequences, 1);
@@ -183,7 +212,7 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   assert.deepEqual((await target.query('SELECT user_id::text AS id FROM private.deleted_accounts')).rows.map((r) => r.id), [DELETED.id]);
   assert.deepEqual((await target.query('SELECT last_value::int AS v, is_called FROM private.parity_counter')).rows[0], { v: 42, is_called: false });
   assert.equal((await target.query("SELECT nextval('private.parity_counter')::int AS v")).rows[0].v, 42);
-  assert.equal((await target.query("SELECT to_regclass('auth.users') AS t")).rows[0].t, null);
+  assert.equal((await target.query("SELECT to_regclass('auth_compat.users') AS t")).rows[0].t, null);
 
   const d1 = new DatabaseSync(':memory:');
   d1.exec('PRAGMA foreign_keys = ON');
@@ -233,6 +262,7 @@ test('a copy that does not match the source fails verification and rolls the tar
     BEGIN NEW.title := NEW.title || ' (corrompido)'; RETURN NEW; END $$`);
   await target.query('CREATE TRIGGER parity_corrupt BEFORE INSERT ON public.games FOR EACH ROW EXECUTE FUNCTION public.parity_corrupt()');
   await target.query('ALTER TABLE public.games ENABLE ALWAYS TRIGGER parity_corrupt');
+  const catalog = await integrity();
   try {
     const drift = migrate(['--execute', '--truncate-target']);
     assert.equal(drift.status, 2);
@@ -242,6 +272,7 @@ test('a copy that does not match the source fails verification and rolls the tar
     assert.match(run.stderr, /Verification failed, target rolled back:\n {2}public\.games: /);
     assert.deepEqual(await counts(target, tables), before);
     assert.equal((await target.query("SELECT count(*)::int AS n FROM games WHERE title LIKE '%(corrompido)'")).rows[0].n, 0);
+    assert.deepEqual(await integrity(), catalog);
   } finally {
     await target.query('DROP TRIGGER parity_corrupt ON public.games');
     await target.query('DROP FUNCTION public.parity_corrupt()');
@@ -386,7 +417,7 @@ test('sequences restart inside the copy transaction: a rollback keeps them and a
     CREATE TABLE private.parity_identity (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, label text NOT NULL)`;
   const drop = 'DROP TABLE IF EXISTS private.parity_serial, private.parity_identity';
   const ids = async (table: string) => (await target.query(`SELECT id, label FROM ${table} ORDER BY id`)).rows.map((r) => [r.id, r.label]);
-  await Promise.all([source.query(ddl), target.query(ddl)]);
+  await Promise.all([source.query(ddl), owner.query(ddl)]);
   try {
     for (const table of ['private.parity_serial', 'private.parity_identity']) {
       await source.query(`INSERT INTO ${table} (label) VALUES ('a')`);
@@ -420,6 +451,51 @@ test('sequences restart inside the copy transaction: a rollback keeps them and a
     }
   } finally {
     await target.query('DROP FUNCTION IF EXISTS private.parity_mangle() CASCADE');
+    await Promise.all([source.query(drop), target.query(drop)]);
+  }
+});
+
+test('the copy silences enabled triggers and defers foreign keys of the tables it writes, quoting every name, and restores both on commit and on rollback', async () => {
+  const a = 'private."parity ""cycle"" a"';
+  const b = 'private."parity cycle b"';
+  const ddl = `CREATE FUNCTION private.parity_tag() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.label := NEW.label || '!'; RETURN NEW; END $$;
+    CREATE TABLE ${a} (id integer PRIMARY KEY, b_id integer NOT NULL, label text NOT NULL);
+    CREATE TABLE ${b} (id integer PRIMARY KEY, a_id integer NOT NULL, label text NOT NULL,
+      CONSTRAINT "b ""to"" a" FOREIGN KEY (a_id) REFERENCES ${a} (id) DEFERRABLE INITIALLY IMMEDIATE);
+    ALTER TABLE ${a} ADD CONSTRAINT "a ""to"" b" FOREIGN KEY (b_id) REFERENCES ${b} (id);
+    CREATE TRIGGER "tag ""origin""" BEFORE INSERT ON ${a} FOR EACH ROW EXECUTE FUNCTION private.parity_tag();
+    CREATE TRIGGER "tag disabled" BEFORE INSERT ON ${b} FOR EACH ROW EXECUTE FUNCTION private.parity_tag();
+    ALTER TABLE ${b} DISABLE TRIGGER "tag disabled";
+    CREATE TRIGGER "tag replica" BEFORE INSERT ON ${b} FOR EACH ROW EXECUTE FUNCTION private.parity_tag();
+    ALTER TABLE ${b} ENABLE REPLICA TRIGGER "tag replica"`;
+  const drop = `DROP TABLE IF EXISTS ${a}, ${b}; DROP FUNCTION IF EXISTS private.parity_tag()`;
+  const rows = async (db: pg.Client) => (await db.query(
+    `SELECT 'a' AS t, id, label FROM ${a} UNION ALL SELECT 'b', id, label FROM ${b} ORDER BY 1, 2`)).rows;
+  const loaded = [{ t: 'a', id: 1, label: 'a!' }, { t: 'b', id: 1, label: 'b' }];
+  await Promise.all([source.query(ddl), owner.query(ddl)]);
+  try {
+    await source.query(`BEGIN; SET CONSTRAINTS ALL DEFERRED;
+      INSERT INTO ${b} VALUES (1, 1, 'b'); INSERT INTO ${a} VALUES (1, 1, 'a'); COMMIT`);
+    assert.deepEqual(await rows(source), loaded);
+    const catalog = await integrity();
+    const report = join(URLS.work, 'guards-report.json');
+    const run = migrate(['--execute', '--truncate-target', '--report', report]);
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(await rows(target), loaded, 'the enabled trigger stayed silent and the cycle loaded');
+    assert.deepEqual(await integrity(), catalog);
+    const { suspended } = JSON.parse(readFileSync(report, 'utf8'));
+    assert.ok(suspended.triggers > 0 && suspended.foreignKeys > 0, JSON.stringify(suspended));
+    await assert.rejects(owner.query(`INSERT INTO ${a} VALUES (2, 99, 'x')`), { code: '23503' });
+    assert.equal((await owner.query(`INSERT INTO ${a} VALUES (2, 1, 'x') RETURNING label`)).rows[0].label, 'x!');
+    await owner.query(`DELETE FROM ${a} WHERE id = 2`);
+
+    await source.query(`ALTER TABLE ${b} DROP CONSTRAINT "b ""to"" a"; INSERT INTO ${b} VALUES (2, 99, 'orphan')`);
+    const orphan = migrate(['--execute', '--truncate-target']);
+    assert.equal(orphan.status, 1, orphan.stderr);
+    assert.match(orphan.stderr, /Verification failed, target rolled back:[\s\S]*private\."parity cycle b"\.b "to" a: 1 rows/);
+    assert.deepEqual(await rows(target), loaded);
+    assert.deepEqual(await integrity(), catalog);
+  } finally {
     await Promise.all([source.query(drop), target.query(drop)]);
   }
 });

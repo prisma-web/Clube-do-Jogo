@@ -45,14 +45,11 @@ BEGIN
   RETURN raw::jsonb;
 END $$;
 
-CREATE FUNCTION auth.user_id() RETURNS text LANGUAGE sql STABLE AS $$
-  SELECT CASE WHEN jsonb_typeof(auth.session()->'sub') = 'string' THEN auth.session()->>'sub' END
-$$;
+CREATE FUNCTION auth.user_id() RETURNS text LANGUAGE sql STABLE
+  RETURN CASE WHEN jsonb_typeof(auth.session()->'sub') = 'string' THEN auth.session()->>'sub' END;
 
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
-  SELECT CASE WHEN auth.user_id() ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN auth.user_id()::uuid END
-$$;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
+  RETURN CASE WHEN auth.user_id() ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN auth.user_id()::uuid END;
 
-CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
-  SELECT auth.session()
-$$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
+  RETURN auth.session();

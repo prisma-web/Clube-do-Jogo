@@ -48,29 +48,34 @@ END $$;
 SELECT set_config('search_path', '"$user", public, extensions', false);
 
 CREATE SCHEMA IF NOT EXISTS auth;
+CREATE SCHEMA IF NOT EXISTS auth_compat;
 
 DO $$
 BEGIN
   IF to_regclass('public.profiles') IS NULL THEN
-    CREATE TABLE IF NOT EXISTS auth.users (
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+
+    CREATE TABLE IF NOT EXISTS auth_compat.users (
       id uuid PRIMARY KEY,
       email text,
       raw_user_meta_data jsonb,
       raw_app_meta_data jsonb,
       created_at timestamptz DEFAULT now()
     );
-    CREATE TABLE IF NOT EXISTS auth.sessions (
+    CREATE TABLE IF NOT EXISTS auth_compat.sessions (
       id uuid PRIMARY KEY,
-      user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+      user_id uuid NOT NULL REFERENCES auth_compat.users(id) ON DELETE CASCADE,
       created_at timestamptz DEFAULT now(),
       updated_at timestamptz DEFAULT now(),
       not_after timestamptz,
       aal text,
       user_agent text
     );
-    CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+    CREATE TABLE IF NOT EXISTS auth_compat.mfa_factors (
       id uuid PRIMARY KEY,
-      user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+      user_id uuid NOT NULL REFERENCES auth_compat.users(id) ON DELETE CASCADE,
       factor_type text,
       status text,
       created_at timestamptz DEFAULT now()
@@ -119,24 +124,20 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
                  AND d.objid = to_regprocedure('auth.jwt()') AND d.deptype = 'e') THEN
-    EXECUTE format('CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS %L', claims_body);
+    EXECUTE format('CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE BEGIN ATOMIC %s; END', claims_body);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
                  AND d.objid = to_regprocedure('auth.uid()') AND d.deptype = 'e') THEN
-    EXECUTE format('CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS %L', uid_body);
+    EXECUTE format('CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE BEGIN ATOMIC %s; END', uid_body);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
-                 AND d.objid = to_regprocedure('auth.role()') AND d.deptype = 'e') THEN
-    EXECUTE format('CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS %L', role_body);
-  END IF;
+  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.role() RETURNS text LANGUAGE sql STABLE BEGIN ATOMIC %s; END', role_body);
 END $$;
 
-GRANT USAGE ON SCHEMA public, auth, extensions TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION auth.jwt(), auth.uid(), auth.role() TO anon, authenticated, service_role;
+CREATE OR REPLACE FUNCTION auth_compat.jwt() RETURNS jsonb LANGUAGE sql STABLE RETURN auth.jwt();
+CREATE OR REPLACE FUNCTION auth_compat.uid() RETURNS uuid LANGUAGE sql STABLE RETURN auth.uid();
 
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+GRANT USAGE ON SCHEMA public, auth_compat, extensions TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth_compat.jwt(), auth_compat.uid(), auth_compat.role() TO anon, authenticated, service_role;
 
 DO $$
 BEGIN
