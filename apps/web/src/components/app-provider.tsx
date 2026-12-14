@@ -39,6 +39,7 @@ import type { User } from "@supabase/supabase-js";
 import { createClient, createDataPort } from "@/lib/supabase/client";
 import { cfBackend } from "@/lib/cf-backend";
 import { webCf } from "@/lib/cf-ports";
+import { watchCfSession } from "@/lib/cf-session";
 import { apiFetch } from "@/lib/api-client";
 import type {
   AppRole,
@@ -61,7 +62,7 @@ import { releaseBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import { demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { authMessage, demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
@@ -481,12 +482,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     const cf = webCf();
     if (cf)
-      return cf.auth.onChange((event, session) =>
-        apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null),
-      );
+      return watchCfSession(cf.auth, (change) => {
+        if (change.status === "known") {
+          const { event, session } = change;
+          apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
+          return;
+        }
+        setSessionKnown(true);
+        toast.show({ message: authMessage(change.error, "Não foi possível restaurar sua sessão."), tone: "error", duration: 5000 });
+      });
     const { data: listener } = createClient().auth.onAuthStateChange((event, session) => apply(event, session?.user ?? null));
     return () => listener.subscription.unsubscribe();
-  }, [isDemo, queryClient]);
+  }, [isDemo, queryClient, toast]);
 
   useEffect(() => {
     if (isDemo || !userId) return;
