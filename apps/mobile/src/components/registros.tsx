@@ -15,7 +15,7 @@ import { useAddToList } from './add-to-list';
 import { notesHref } from './game-menu';
 import { useAddToVote } from './add-to-vote';
 import type { RegistroGame } from './registro-store';
-import { SavePoint, useSavePointMs } from './save-point';
+import { SavePoint, SavePointLabel, useSavePointMs } from './save-point';
 import { useGameActions } from './use-game-actions';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -41,6 +41,7 @@ export function RegistroActions({ game, registros, onRun }: { game: RegistroGame
             grow={grow}
             className="min-w-0 px-2"
             textClassName="text-subhead font-semibold"
+            wrapTitle={action.id === 'start' ? (title) => <SavePointLabel playing={!!saving}>{title}</SavePointLabel> : undefined}
             onPress={() => {
               const now = Date.now();
               if (now - lastTap.current < SECOND_TAP_MS) return;

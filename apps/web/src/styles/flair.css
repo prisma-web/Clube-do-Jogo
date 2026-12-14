@@ -1,7 +1,12 @@
 .save-point-playing {
   position: relative;
   z-index: 1;
+}
+.save-point-playing > .save-point-label {
   animation: save-point-pop 400ms var(--ease-out-soft) both;
+}
+.save-point-label {
+  display: inline-block;
 }
 .save-point,
 .save-point-clip {
@@ -49,10 +54,10 @@
   background: var(--accent-text);
 }
 @keyframes save-point-pop {
-  18% { transform: scale(1.05, 0.86); }
-  28% { transform: scale(1.03, 0.94); }
-  52% { transform: scale(1.1, 1.14); }
-  78% { transform: scale(0.98, 0.97); }
+  18% { transform: scale(1.08, 0.72); }
+  28% { transform: scale(1.04, 0.9); }
+  52% { transform: scale(1.18, 1.26); }
+  78% { transform: scale(0.96, 0.94); }
 }
 @keyframes save-point-flash {
   from { opacity: 0.7; }
@@ -90,12 +95,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .save-point-playing { animation: none; }
+  .save-point-label { animation: none !important; }
   .save-point-shine, .save-point-ring, .save-point-spark { display: none; }
   .save-point-flash { animation: save-point-pulse 360ms ease-in-out both; }
   .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }
 }
-:root[data-reduce-motion="true"] .save-point-playing { animation: none; }
+:root[data-reduce-motion="true"] .save-point-label { animation: none !important; }
 :root[data-reduce-motion="true"] :is(.save-point-shine, .save-point-ring, .save-point-spark) { display: none; }
 :root[data-reduce-motion="true"] .save-point-flash { animation: save-point-pulse 360ms ease-in-out both; }
 :root[data-reduce-motion="true"] .app-toaster .ui-toast[data-entrance] { animation: ui-fade-in 200ms ease-out; }

@@ -54,7 +54,7 @@ export function RegistroActions({
             );
           }}
         >
-          {action.label}
+          {action.id === "start" ? <span className="save-point-label">{action.label}</span> : action.label}
           {saving && action.id === "start" ? <SavePoint /> : null}
         </Button>
       ))}

@@ -68,36 +68,50 @@ function Impact({ primary, time, calm }: { primary: boolean; time: SharedValue<n
   );
 }
 
-export function SavePoint({ playing, primary, grow, children }: { playing: boolean; primary: boolean; grow: number; children: ReactNode }) {
-  const calm = useCalm();
+function useSavePointClock(playing: boolean, calm: boolean) {
   const time = useSharedValue(0);
   useEffect(() => {
     if (!playing) return undefined;
     const length = calm ? SAVE_POINT_REDUCED_MS : SAVE_POINT_MS;
     time.set(0);
     time.set(withTiming(length, { duration: length, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-    const impact = calm ? undefined : setTimeout(haptic.lift, SAVE_POINT_IMPACT_MS);
     return () => {
-      clearTimeout(impact);
       cancelAnimation(time);
       time.set(0);
     };
   }, [playing, calm, time]);
+  return time;
+}
+
+export function SavePointLabel({ playing, children }: { playing: boolean; children: ReactNode }) {
+  const calm = useCalm();
+  const time = useSavePointClock(playing, calm);
   const pop = useAnimatedStyle(() => {
     if (calm) return { transform: [{ scaleX: 1 }, { scaleY: 1 }] };
     const ms = time.get();
     const frames = [0, 70, SAVE_POINT_IMPACT_MS, 210, 310, 400];
     return {
       transform: [
-        { scaleX: interpolate(ms, frames, [1, 1.05, 1.03, 1.1, 0.98, 1], 'clamp') },
-        { scaleY: interpolate(ms, frames, [1, 0.86, 0.94, 1.14, 0.97, 1], 'clamp') },
+        { scaleX: interpolate(ms, frames, [1, 1.08, 1.04, 1.18, 0.96, 1], 'clamp') },
+        { scaleY: interpolate(ms, frames, [1, 0.72, 0.9, 1.26, 0.94, 1], 'clamp') },
       ],
     };
   });
+  return <Animated.View style={[{ flexShrink: 1 }, pop]}>{children}</Animated.View>;
+}
+
+export function SavePoint({ playing, primary, grow, children }: { playing: boolean; primary: boolean; grow: number; children: ReactNode }) {
+  const calm = useCalm();
+  const time = useSavePointClock(playing, calm);
+  useEffect(() => {
+    if (!playing || calm) return undefined;
+    const impact = setTimeout(haptic.lift, SAVE_POINT_IMPACT_MS);
+    return () => clearTimeout(impact);
+  }, [playing, calm]);
   return (
-    <Animated.View style={[{ flexGrow: grow, flexShrink: 1, flexBasis: 'auto', minWidth: 0, zIndex: playing ? 1 : 0 }, pop]}>
+    <View style={{ flexGrow: grow, flexShrink: 1, flexBasis: 'auto', minWidth: 0, zIndex: playing ? 1 : 0 }}>
       {children}
       {playing ? <Impact primary={primary} time={time} calm={calm} /> : null}
-    </Animated.View>
+    </View>
   );
 }
