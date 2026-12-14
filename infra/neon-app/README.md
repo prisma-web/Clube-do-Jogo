@@ -12,8 +12,10 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
    verificadas no modo PostgREST. No ensaio com `pg_session_jwt` 0.5 e um token do `cf-api`, a
    conexão chegou com `session_user` igual a `authenticator` (login gerenciado do gateway), `SET ROLE authenticated`
    (GUC `role` e `current_user` iguais a `authenticated`), as claims em `request.jwt.claims` e
-   `pg_session_jwt.jwk` vazia. `auth.jwt()` e `auth.uid()` da extensão leem essas claims. Por isso a confiança
-   nelas passa por `auth_compat.claims_trusted()` (veja "Decisões").
+   `pg_session_jwt.jwk` vazia. Nesse caminho a primeira carga da biblioteca da extensão dentro de uma função
+   `SECURITY DEFINER SET search_path` (como `session_assured()`) esvazia `request.jwt.claims`. Por isso
+   `auth_compat` lê essas claims direto do GUC, sem carregar a extensão, e a confiança nelas passa por
+   `auth_compat.claims_trusted()` (veja "Decisões").
 2. Em Linux com GNU Findutils, rode `infra/neon-app/install.sh "$TARGET_DATABASE_URL"` como `neondb_owner`.
    O histórico em `scripts/sql-steps.sh` usa `find -printf`. Num banco vazio, o instalador aplica `001`,
    o schema do app (`SQL_STEPS` de `scripts/sql-steps.sh`, com os seeds de ciclo que as migrações antigas precisam e
@@ -69,14 +71,19 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   `service_role` e `authenticator` não têm `USAGE` nenhum ali, só `EXECUTE` em `auth.uid()` e `auth.jwt()`. Um corpo
   de função que o Postgres analisa ao executar (SQL comum, `plpgsql`, inlining) resolve `auth.` com os privilégios de
   quem chama e falha com `permission denied for schema auth`. Por isso nada do app cita `auth`: as tabelas de
-  compatibilidade e `role()` moram em `auth_compat`, e `auth_compat.uid()` e `auth_compat.jwt()` são `SECURITY
-  INVOKER` com corpo `RETURN`, analisado uma vez na criação pelo dono, que guarda a função da extensão pelo OID.
+  compatibilidade e `role()` moram em `auth_compat`, e as funções de `auth_compat` são `SECURITY INVOKER` com corpo
+  `BEGIN ATOMIC`, analisado uma vez na criação pelo dono, que guarda a função da extensão pelo OID.
   Quem chama só precisa de `USAGE` em `auth_compat` e `EXECUTE`. Policies e views também guardam OIDs.
-- **`auth.jwt()` e `auth.uid()`**. O `001` preserva as funções da extensão. Sem JWK, elas podem ler
-  `request.jwt.claims`, que qualquer sessão pode alterar. Por isso, um UUID retornado por `auth.uid()`
-  sozinho não comprova a identidade. As policies usam a restrição `session_assurance`, as RPCs usam
-  `private.assured_uid()` e o gatilho `neon_live_actor` verifica as escritas. Se a extensão não fornecer as
-  duas funções, as versões criadas pelo `001` devolvem `{}` e `NULL` quando as claims não são confiáveis.
+- **`auth_compat.jwt()` e `auth_compat.uid()`**. São a única leitura de claims do app, e `uid()` é o `sub` de
+  `jwt()`. Com `pg_session_jwt.jwk` configurada, `jwt()` devolve a sessão verificada pela extensão, via
+  `auth_compat.verified_session()`. Sem JWK, devolve as claims de `request.jwt.claims` só quando
+  `auth_compat.claims_trusted()` aceita a sessão do gateway, senão `{}`. Qualquer plano que cite uma função C da
+  extensão carrega a biblioteca ao preparar a expressão, mesmo num ramo de `CASE` que não roda, e o inlining
+  copia o corpo de uma função SQL simples para dentro do plano de quem chama. Por isso só `verified_session()`
+  chama `auth.session()`. O `SET search_path TO pg_catalog` impede o inlining e o Postgres só prepara o plano
+  quando o ramo com JWK roda. O `001` preserva `auth.jwt()` e `auth.uid()` da extensão. Se a extensão não as
+  fornecer, o `001` as cria delegando para `auth_compat`. Sem a extensão, `jwt()` lê `request.jwt.claims` e
+  `uid()` aceita também `request.jwt.claim.sub`, como o modo local de PostgREST.
 - **`auth_compat.claims_trusted()`**. Com a extensão, aceita a sessão com `pg_session_jwt.jwk` configurada.
   Sem JWK, exige as três condições do gateway ao mesmo tempo. O login da conexão (`session_user`) precisa ser
   `authenticator`, o papel selecionado (`current_setting('role')`) precisa ser `authenticated` e a claim
@@ -89,7 +96,8 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
 - **`auth_compat.role()`**: `service_role` quando o papel da requisição é `service_role`, ou quando quem
   chama não é `anon`/`authenticated` e o JWT diz `service_role`. Um `authenticated` com claim
   `service_role` mantém o papel `authenticated` com JWK e recebe `anon` no gateway sem JWK. Fora
-  disso, `authenticated` quando há `auth.uid()` e `auth_compat.claims_trusted()`, senão `anon`.
+  disso, `authenticated` quando há `auth_compat.uid()`, senão `anon`. Como `jwt()` só devolve claims confiáveis,
+  um login direto sem JWK recebe `anon`, `uid()` `NULL` e `jwt()` `{}`, mesmo com claims de `service_role`.
 - **`session_assured()`**: com login só Google não há TOTP próprio nem `auth.sessions`. Exige um
   `sub` UUID válido e um `sid` (ou `session_id`) no JWT verificado, `auth_compat.claims_trusted()`, e que a conta
   não esteja em `private.deleted_accounts` nem tenha `profiles.deleted_at`. A revogação mora no D1 `ops` e o access token dura 15 minutos, mas um token emitido
@@ -249,7 +257,10 @@ do `001`, sem `ADMIN OPTION` para o dono, com `authenticator` membro de `authent
 O `install.sh` prepara dois bancos como `neondb_owner` (sem superusuário), reaplica `001..004` para provar a idempotência, e a suíte roda `tests/parity/*.test.ts` com tokens
 emitidos pelo próprio `apps/cf-api/src/auth/tokens.ts`. `neon-data-api.test.ts` roda numa transação desfeita no fim e
 abre também a sessão do gateway sem JWK (login `authenticator`, `SET LOCAL ROLE authenticated`, claims verificadas em
-`request.jwt.claims`), com os casos negativos de papel, claim e conta excluída;
+`request.jwt.claims`), com os casos negativos de papel, claim e conta excluída. Outro teste, numa transação desfeita,
+troca no catálogo `auth.session()` por uma função C de biblioteca inexistente. Sem JWK, a sessão do gateway e um
+login direto precisam responder sem carregá-la, e as claims seguem intactas. Com JWK, `auth_compat.uid()` precisa
+chegar à extensão;
 `neon-lifecycle.test.ts` confirma cada passo em conexões separadas (sessão anterior à exclusão, corrida entre
 exclusão do dono e resgate ou aceite de convite, contas excluídas fora de busca, explorar, clubes, seguidores e
 convites, `ensure_profile`, `UPDATE profiles`, diário, `club_settings`, `club_comments` e GOTY com a exclusão aberta,

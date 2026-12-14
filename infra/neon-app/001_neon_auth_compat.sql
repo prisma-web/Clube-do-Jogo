@@ -83,11 +83,18 @@ BEGIN
   END IF;
 END $$;
 
+CREATE OR REPLACE FUNCTION auth_compat.request_claims() RETURNS jsonb LANGUAGE sql STABLE
+BEGIN ATOMIC
+  SELECT CASE WHEN jsonb_typeof(c.claims) = 'object' THEN c.claims END
+  FROM (SELECT CASE WHEN pg_input_is_valid(g.raw, 'jsonb') THEN g.raw::jsonb END AS claims
+        FROM (SELECT nullif(current_setting('request.jwt.claims', true), '') AS raw) g) c;
+END;
+
 DO $$
 DECLARE
   extension boolean := EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_session_jwt');
   trusted_body text := 'SELECT true';
-  claims_body text;
+  jwt_body text;
   uid_body text;
 BEGIN
   IF extension THEN
@@ -95,41 +102,45 @@ BEGIN
       SELECT coalesce(current_setting('pg_session_jwt.jwk', true), '') <> ''
         OR (session_user = 'authenticator'
             AND coalesce(current_setting('role', true), '') = 'authenticated'
-            AND coalesce(c.claims->>'role', '') = 'authenticated')
-      FROM (SELECT CASE WHEN pg_input_is_valid(g.raw, 'jsonb') THEN g.raw::jsonb END AS claims
-            FROM (SELECT nullif(current_setting('request.jwt.claims', true), '') AS raw) g) c
+            AND coalesce(auth_compat.request_claims()->>'role', '') = 'authenticated')
+    $body$;
+    EXECUTE $sql$
+      CREATE OR REPLACE FUNCTION auth_compat.verified_session() RETURNS jsonb LANGUAGE sql STABLE
+      SET search_path TO pg_catalog
+      BEGIN ATOMIC
+        SELECT auth.session();
+      END
+    $sql$;
+    GRANT EXECUTE ON FUNCTION auth_compat.verified_session() TO anon, authenticated, service_role;
+    jwt_body := $body$
+      SELECT coalesce(CASE WHEN jsonb_typeof(c.claims) = 'object' THEN c.claims END, '{}'::jsonb)
+      FROM (SELECT CASE WHEN coalesce(current_setting('pg_session_jwt.jwk', true), '') <> '' THEN auth_compat.verified_session()
+                        WHEN auth_compat.claims_trusted() THEN auth_compat.request_claims() END AS claims) c
+    $body$;
+    uid_body := $body$
+      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
+      FROM (SELECT auth_compat.jwt()->>'sub' AS sub) s
+    $body$;
+  ELSE
+    jwt_body := $body$
+      SELECT coalesce(auth_compat.request_claims(), '{}'::jsonb)
+    $body$;
+    uid_body := $body$
+      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
+      FROM (SELECT coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth_compat.jwt()->>'sub') AS sub) s
     $body$;
   END IF;
   EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.claims_trusted() RETURNS boolean LANGUAGE sql STABLE BEGIN ATOMIC %s; END', trusted_body);
-
-  IF extension THEN
-    claims_body := $body$
-      SELECT CASE WHEN auth_compat.claims_trusted() AND jsonb_typeof(s.claims) = 'object' THEN s.claims ELSE '{}'::jsonb END
-      FROM (SELECT auth.session() AS claims) s
-    $body$;
-    uid_body := $body$
-      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
-      FROM (SELECT auth.jwt()->>'sub' AS sub) s
-    $body$;
-  ELSE
-    claims_body := $body$
-      SELECT coalesce(CASE WHEN jsonb_typeof(s.claims) = 'object' THEN s.claims END, '{}'::jsonb)
-      FROM (SELECT CASE WHEN pg_input_is_valid(g.raw, 'jsonb') THEN g.raw::jsonb END AS claims
-            FROM (SELECT nullif(current_setting('request.jwt.claims', true), '') AS raw) g) s
-    $body$;
-    uid_body := $body$
-      SELECT CASE WHEN s.sub ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.sub::uuid END
-      FROM (SELECT coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), auth.jwt()->>'sub') AS sub) s
-    $body$;
-  END IF;
+  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.jwt() RETURNS jsonb LANGUAGE sql STABLE BEGIN ATOMIC %s; END', jwt_body);
+  EXECUTE format('CREATE OR REPLACE FUNCTION auth_compat.uid() RETURNS uuid LANGUAGE sql STABLE BEGIN ATOMIC %s; END', uid_body);
 
   IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
                  AND d.objid = to_regprocedure('auth.jwt()') AND d.deptype = 'e') THEN
-    EXECUTE format('CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE BEGIN ATOMIC %s; END', claims_body);
+    CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE RETURN auth_compat.jwt();
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
                  AND d.objid = to_regprocedure('auth.uid()') AND d.deptype = 'e') THEN
-    EXECUTE format('CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE BEGIN ATOMIC %s; END', uid_body);
+    CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE RETURN auth_compat.uid();
   END IF;
 END $$;
 
@@ -137,18 +148,16 @@ CREATE OR REPLACE FUNCTION auth_compat.role() RETURNS text LANGUAGE sql STABLE
 BEGIN ATOMIC
   SELECT CASE
     WHEN r.caller = 'service_role' THEN 'service_role'
-    WHEN r.caller NOT IN ('anon', 'anonymous', 'authenticated') AND auth.jwt()->>'role' = 'service_role' THEN 'service_role'
-    WHEN auth.uid() IS NOT NULL AND auth_compat.claims_trusted() THEN 'authenticated'
+    WHEN r.caller NOT IN ('anon', 'anonymous', 'authenticated') AND auth_compat.jwt()->>'role' = 'service_role' THEN 'service_role'
+    WHEN auth_compat.uid() IS NOT NULL THEN 'authenticated'
     ELSE 'anon'
   END
   FROM (SELECT coalesce(nullif(current_setting('role', true), 'none'), session_user::text) AS caller) r;
 END;
 
-CREATE OR REPLACE FUNCTION auth_compat.jwt() RETURNS jsonb LANGUAGE sql STABLE RETURN auth.jwt();
-CREATE OR REPLACE FUNCTION auth_compat.uid() RETURNS uuid LANGUAGE sql STABLE RETURN auth.uid();
-
 GRANT USAGE ON SCHEMA public, auth_compat, extensions TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION auth_compat.jwt(), auth_compat.uid(), auth_compat.role(), auth_compat.claims_trusted() TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth_compat.jwt(), auth_compat.uid(), auth_compat.role(), auth_compat.claims_trusted(), auth_compat.request_claims()
+  TO anon, authenticated, service_role;
 
 DO $$
 BEGIN
