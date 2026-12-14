@@ -1,3 +1,4 @@
+import { CATALOG_EDGE_MAX_QUERY_LENGTH } from "@clube-do-jogo/domain/search";
 import { Hono, type Context } from "hono";
 import type { AppEnv } from "../env";
 import { clientIp, edgeLimit } from "../middleware/rate-limit";
@@ -13,7 +14,6 @@ const LIST_TTL_SECONDS = 300;
 const GAME_TTL_SECONDS = 900;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
-const MAX_QUERY_LENGTH = 120;
 const CATALOG_SOURCES = new Set(["popular", "rated", "recent", "anticipated"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFUSED_CACHE_CONTROL = /(?:^|,)\s*(?:private|no-store|no-cache)\s*(?:[=,]|$)/i;
@@ -50,7 +50,7 @@ function discoverTarget(params: URLSearchParams): Target {
   const source = params.get("source") ?? "popular";
   if (!CATALOG_SOURCES.has(source)) throw new BadRequest("unsupported_source");
   const q = params.get("q")?.trim() ?? "";
-  if (q.length > MAX_QUERY_LENGTH) throw new BadRequest("invalid_query");
+  if (q.length > CATALOG_EDGE_MAX_QUERY_LENGTH) throw new BadRequest("invalid_query");
   const offset = Math.max(0, Number(params.get("offset")) || 0);
   const limit = Math.max(1, Math.min(40, Number(params.get("limit")) || 24));
   if (!Number.isInteger(offset) || !Number.isInteger(limit)) throw new BadRequest("invalid_page");
@@ -71,7 +71,7 @@ function discoverTarget(params: URLSearchParams): Target {
 
 function searchTarget(params: URLSearchParams): Target {
   const q = (params.get("q") ?? "").trim().replace(/\s+/g, " ");
-  if (q.length < 2 || q.length > MAX_QUERY_LENGTH) throw new BadRequest("invalid_query");
+  if (q.length < 2 || q.length > CATALOG_EDGE_MAX_QUERY_LENGTH) throw new BadRequest("invalid_query");
   return listTarget("/v1/catalog/search", "/api/search", sorted([["q", q]]));
 }
 
@@ -100,7 +100,10 @@ function bypass(status: number, body: BodyInit, retryAfter?: string | null): Res
     "cache-control": "private, no-store",
     "x-catalog-cache": "BYPASS",
   };
-  if (status === 429 && retryAfter) headers["retry-after"] = retryAfter;
+  if (status === 429) {
+    headers["access-control-expose-headers"] = "x-catalog-cache";
+    if (retryAfter) headers["retry-after"] = retryAfter;
+  }
   return new Response(body, { status, headers });
 }
 
