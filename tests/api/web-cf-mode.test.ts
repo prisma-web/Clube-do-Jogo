@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { NextRequest } from 'next/server';
 import { deleteCfAccount } from '@clube-do-jogo/data';
+import { assertSharedTopics } from '../fixtures/cf-realtime';
 
 process.env.NEXT_PUBLIC_CF_API_URL = 'https://api.clube.test/';
 process.env.NEXT_PUBLIC_NEON_DATA_API_URL = 'https://neon.test/rest/v1';
@@ -101,4 +102,10 @@ test('Cloudflare mode never sends a member to /verificar', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('location'), null);
   assert.deepEqual(assurance, []);
+});
+
+test('account and club ports share one realtime connection per topic', async () => {
+  await assertSharedTopics(USER, () => tokens(4), fetch =>
+    createWebCfPorts({ apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' }, { fetch }),
+  );
 });

@@ -1,4 +1,4 @@
-import { createCfAuthPort, createCfDataPort, type CfAuthPort, type CfDataPort, type RefreshTokenStore } from '@clube-do-jogo/data';
+import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort, type RefreshTokenStore } from '@clube-do-jogo/data';
 import type { CloudflareBackend } from '@clube-do-jogo/domain';
 import type { NativeStorage } from './storage';
 
@@ -20,6 +20,7 @@ export interface MobileCfBackend {
 
 export function createMobileCfBackend(backend: CloudflareBackend, options: { storage: NativeStorage; fetch?: typeof fetch }): MobileCfBackend {
   const auth = createCfAuthPort({ baseUrl: backend.apiUrl, platform: 'mobile', refreshTokenStore: refreshTokenStore(options.storage), fetch: options.fetch });
+  const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch });
   const ports = new Map<string, CfDataPort>();
   return {
     backend,
@@ -28,7 +29,7 @@ export function createMobileCfBackend(backend: CloudflareBackend, options: { sto
       const key = clubId ?? '';
       const known = ports.get(key);
       if (known) return known;
-      const created = createCfDataPort({ apiBaseUrl: backend.apiUrl, postgrestUrl: backend.dataApiUrl, platform: 'mobile', auth, clubId, fetch: options.fetch });
+      const created = createCfDataPort({ apiBaseUrl: backend.apiUrl, postgrestUrl: backend.dataApiUrl, platform: 'mobile', realtime, clubId, fetch: options.fetch });
       ports.set(key, created);
       return created;
     },
