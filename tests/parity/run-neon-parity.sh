@@ -78,6 +78,7 @@ CREATE ROLE neondb_owner LOGIN CREATEDB CREATEROLE REPLICATION BYPASSRLS;
 CREATE ROLE authenticator LOGIN NOINHERIT;
 CREATE ROLE anonymous NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+GRANT authenticated TO authenticator;
 SQL
 
 echo "> neon_app and neon_copy: infra/neon-app/install.sh as neondb_owner"
