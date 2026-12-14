@@ -1,0 +1,308 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import * as React from 'react';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
+
+const USER = '22222222-2222-4222-8222-222222222222';
+const QUERIES_KEY = `clube-do-jogo:queries:${USER}`;
+const SNAPSHOT_KEY = `clube-do-jogo:session:${USER}`;
+
+type Reply = () => Promise<Response>;
+
+const foreground = new Set<(state: string) => void>();
+const network = new Set<(status: { isConnected: boolean }) => void>();
+const cache = new Map<string, string>();
+const saved = new Map<string, string>();
+const storage = {
+  getItem: async (key: string) => saved.get(key) ?? null,
+  setItem: async (key: string, value: string) => void saved.set(key, value),
+  removeItem: async (key: string) => void saved.delete(key),
+};
+const harness: { backend: MobileCfBackend | null } = { backend: null };
+const currentAuth = new Proxy({}, {
+  get: (_target, key) => {
+    const value = Reflect.get(harness.backend?.auth ?? {}, key);
+    return typeof value === 'function' ? value.bind(harness.backend?.auth) : value;
+  },
+});
+
+mock.module('react-native', {
+  namedExports: {
+    AppState: {
+      currentState: 'active',
+      addEventListener: (_type: string, listener: (state: string) => void) => {
+        foreground.add(listener);
+        return { remove: () => void foreground.delete(listener) };
+      },
+    },
+  },
+});
+mock.module('expo-network', {
+  namedExports: {
+    getNetworkStateAsync: async () => ({ isConnected: true }),
+    addNetworkStateListener: (listener: (status: { isConnected: boolean }) => void) => {
+      network.add(listener);
+      return { remove: () => void network.delete(listener) };
+    },
+  },
+});
+mock.module('../../apps/mobile/src/boot/query-storage.ts', {
+  namedExports: {
+    queryCacheStorage: {
+      keys: () => [...cache.keys()],
+      getItem: (key: string) => cache.get(key) ?? null,
+      setItem: (key: string, value: string) => void cache.set(key, value),
+      removeItem: (key: string) => void cache.delete(key),
+    },
+    queryCacheBuster: 'test',
+    queryCacheIdle: () => () => undefined,
+  },
+});
+mock.module('../../apps/mobile/src/platform/index.ts', {
+  namedExports: {
+    getMobileCf: () => (harness.backend ? { auth: currentAuth } : null),
+    getMobileApiTransport: () => null,
+    getMobileDataPort: (clubId: string | null) => harness.backend?.port(clubId) ?? null,
+    getRankingFormula: () => 'default',
+    nativeStorage: storage,
+    getMobileSupabaseClient: () => null,
+    getMobileClubSupabaseClient: () => null,
+    getSupabaseConfig: () => null,
+    signOutCurrentDevice: async () => undefined,
+    bindSupabaseAppState: () => () => undefined,
+  },
+});
+const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
+
+const cfBackend = import('../../apps/mobile/src/platform/cf-backend');
+const appProvider = import('../../apps/mobile/src/boot/app-provider');
+
+function tokens(accessToken: string, refreshToken: string) {
+  return Response.json({ access_token: accessToken, token_type: 'bearer', expires_in: 900, user: { id: USER, email: 'bia@example.com' }, refresh_token: refreshToken });
+}
+
+const offline: Reply = () => Promise.reject(new TypeError('Network request failed'));
+const unavailable: Reply = async () => Response.json({ error: 'unavailable' }, { status: 503 });
+const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token' }, { status: 401 });
+const online: Reply = async () => tokens('access-online', 'rotated-refresh');
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+async function openApp(boot: Reply, stored = true) {
+  const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
+  cache.clear();
+  saved.clear();
+  foreground.clear();
+  cache.set(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: 'test', clientState: { queries: [], mutations: [] } }));
+  cache.set(SNAPSHOT_KEY, JSON.stringify({ version: 1, userId: USER, savedAt: Date.now(), session: {} }));
+  if (stored) saved.set(CF_REFRESH_TOKEN_KEY, 'stored-refresh');
+  let refresh = boot;
+  const backend = createMobileCfBackend(
+    { apiUrl: 'https://api.example.com', dataApiUrl: 'https://data.example.com/rest/v1' },
+    {
+      storage,
+      fetch: async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/v1/auth/refresh') return refresh();
+        if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
+        if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
+        return Response.json([]);
+      },
+    },
+  );
+  harness.backend = backend;
+  let context: ReturnType<typeof useAppInternal> | null = null;
+  const Probe = () => {
+    context = useAppInternal();
+    return null;
+  };
+  const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
+  await act(async () => root.render(React.createElement(AppProvider, null, React.createElement(Probe))));
+  const current = () => {
+    assert.ok(context);
+    return context;
+  };
+  const until = async (label: string, done: () => boolean) => {
+    for (let attempt = 0; attempt < 100 && !done(); attempt += 1) await act(tick);
+    assert.ok(done(), `timed out waiting for ${label}`);
+  };
+  await until('startup', () => current().ready);
+  return {
+    current,
+    until,
+    auth: backend.auth,
+    view: () => ({ userId: current().userId, isDemo: current().isDemo, error: current().error, cached: [...cache.keys()].sort(), token: saved.get(CF_REFRESH_TOKEN_KEY) ?? null }),
+    reconnect(next: Reply) {
+      refresh = next;
+      for (const listener of network) listener({ isConnected: false });
+      for (const listener of network) listener({ isConnected: true });
+    },
+    returnToForeground(next: Reply) {
+      refresh = next;
+      for (const listener of [...foreground]) listener('active');
+    },
+    async resume(next: Reply) {
+      await act(async () => {
+        this.returnToForeground(next);
+        await backend.auth.getAccessToken().catch(() => null);
+        await tick();
+      });
+    },
+    async close() {
+      await act(async () => root.unmount());
+      backend.auth.close();
+    },
+  };
+}
+
+const kept = (error: string | null) => ({ userId: null, isDemo: false, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
+const signedOut = { userId: null, isDemo: false, error: null, cached: [], token: null };
+
+for (const [label, failure] of [
+  ['offline', offline],
+  ['on a 503 reply', unavailable],
+] as const) {
+  test(`the Cloudflare app opened ${label} keeps the cached session through repeated failures and signs out once the API rejects it`, async () => {
+    const app = await openApp(failure);
+    const restoreError = failure === offline ? 'Não foi possível conectar. Tente novamente.' : 'Não foi possível restaurar sua sessão.';
+    assert.deepEqual(app.view(), kept(restoreError));
+    await app.resume(failure);
+    assert.deepEqual(app.view(), kept(restoreError));
+    await app.resume(revoked);
+    await app.until('the sign-out', () => app.current().error === null);
+    assert.deepEqual(app.view(), signedOut);
+    assert.equal(app.current().ready, true);
+    await app.close();
+  });
+}
+
+test('the Cloudflare app opened offline signs in once the API answers', async () => {
+  const app = await openApp(offline);
+  await app.resume(online);
+  await app.until('the sign-in', () => app.current().userId === USER);
+  await act(tick);
+  assert.equal(app.current().error, null);
+  assert.equal(app.current().sessionEpoch, 1);
+  assert.equal(app.view().token, 'rotated-refresh');
+  await app.close();
+});
+
+test('a revoked session answered after the Cloudflare app entered the demo leaves the demo open', async () => {
+  const app = await openApp(offline);
+  const answer = Promise.withResolvers<Response>();
+  await act(async () => app.returnToForeground(() => answer.promise));
+  await act(async () => app.current().enterDemo());
+  assert.equal(app.current().isDemo, true);
+  await act(async () => {
+    answer.resolve(await revoked());
+    await app.auth.getAccessToken();
+    await tick();
+  });
+  await act(tick);
+  assert.equal(app.current().isDemo, true);
+  assert.equal(app.view().token, null);
+  await app.close();
+});
+
+test('a sign-in that lands while the Cloudflare app rechecks a failed restore keeps the new session', async () => {
+  const app = await openApp(offline);
+  const answer = Promise.withResolvers<Response>();
+  await act(async () => app.returnToForeground(() => answer.promise));
+  await act(async () => void (await app.auth.exchangeCode('code', 'v'.repeat(43))));
+  await act(async () => {
+    answer.resolve(await revoked());
+    await tick();
+  });
+  await app.until('the sign-in', () => app.current().userId === USER);
+  await act(tick);
+  assert.equal(app.current().userId, USER);
+  assert.equal(app.view().token, 'signed-in-refresh');
+  await app.close();
+});
+
+test('the Cloudflare app recovers when connectivity returns without leaving the app', async () => {
+  const app = await openApp(offline);
+  try {
+    await act(async () => app.reconnect(online));
+    await app.until('network recovery', () => app.current().userId === USER);
+    assert.equal(app.current().error, null);
+    assert.equal(app.current().sessionEpoch, 1);
+    assert.equal(app.view().token, 'rotated-refresh');
+    await act(async () => app.auth.signOut());
+    await app.until('logout', () => app.current().userId === null);
+    assert.deepEqual(app.view(), signedOut);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the Cloudflare app clears cached data on startup with a missing or revoked token', async () => {
+  for (const stored of [true, false]) {
+    const app = await openApp(stored ? revoked : offline, stored);
+    assert.deepEqual(app.view(), signedOut);
+    await app.close();
+  }
+});
+
+test('the Cloudflare app restores a valid session on startup', async () => {
+  const app = await openApp(online);
+  assert.equal(app.current().userId, USER);
+  assert.equal(app.view().token, 'rotated-refresh');
+  await app.close();
+});
+
+test('an obsolete refresh cannot clear the cache while a new login is saving its token', async () => {
+  const app = await openApp(offline);
+  const respond = Promise.withResolvers<Response>();
+  const writing = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const save = storage.setItem;
+  storage.setItem = async (key, value) => {
+    writing.resolve();
+    await finish.promise;
+    await save(key, value);
+  };
+  try {
+    await act(async () => app.returnToForeground(() => respond.promise));
+    const pending = assert.rejects(app.auth.session(), { code: 'superseded' });
+    const login = app.auth.exchangeCode('code', 'v'.repeat(43));
+    await writing.promise;
+    await act(async () => {
+      respond.resolve(await online());
+      await pending;
+      await tick();
+    });
+    const beforeCommit = app.view();
+    await act(async () => {
+      finish.resolve();
+      await login;
+    });
+    await app.until('concurrent login', () => app.current().userId === USER);
+    assert.deepEqual(beforeCommit, kept('Não foi possível conectar. Tente novamente.'));
+    assert.equal(app.view().token, 'signed-in-refresh');
+  } finally {
+    finish.resolve();
+    storage.setItem = save;
+    await app.close();
+  }
+});
+
+test('a sign-in during startup survives the failure of the original refresh', async () => {
+  const requested = Promise.withResolvers<void>();
+  const refresh = Promise.withResolvers<Response>();
+  const opening = openApp(() => {
+    requested.resolve();
+    return refresh.promise;
+  });
+  await requested.promise;
+  assert.ok(harness.backend);
+  await harness.backend.auth.exchangeCode('code', 'v'.repeat(43));
+  refresh.reject(new TypeError('Network request failed'));
+  const app = await opening;
+  assert.equal(app.current().userId, USER);
+  assert.equal(app.view().token, 'signed-in-refresh');
+  assert.equal(app.current().error, null);
+  await app.close();
+});

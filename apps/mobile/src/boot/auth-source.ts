@@ -30,7 +30,11 @@ function cloudflareSession(session: AuthSession | null): SourceSession | null {
 export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'session' | 'getAccessToken' | 'signOut'>, appState: AppStateLike): AuthSource {
   return {
     kind: 'cloudflare',
-    onChange: listener => auth.onChange((_event, session) => listener(cloudflareSession(session))),
+    onChange: listener =>
+      auth.onChange((event, session) => {
+        if (event === 'INITIAL_SESSION' && !session) return;
+        listener(cloudflareSession(session));
+      }),
     async read() {
       try {
         return { session: cloudflareSession(await auth.session()), error: null };
