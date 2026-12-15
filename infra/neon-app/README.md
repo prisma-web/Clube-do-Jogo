@@ -246,9 +246,25 @@ SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... npm run db:supabase-to-neon -- -
 - `--identities-out` gera o seed do D1 `ops` (`INSERT OR IGNORE INTO auth_identities`, `.sql`, ou
   `.json`) com `legacy_link_allowed = 1` e o e-mail normalizado como em `apps/cf-api`
   (`trim().toLowerCase()`). Ficam de fora contas apagadas, anônimas e sem e-mail, inclusive e-mail só com espaços na
-  origem ou no `--email-map` (estas listadas por id no relatório). `--email-map` aceita um JSON `{ "<user_id ou e-mail atual>": "<e-mail Google>" }`.
-  E-mails só aparecem na saída com `--show-emails`. O arquivo só é gravado depois de todas as recusas (no
-  `--execute`, depois do `COMMIT`) e fica com modo `600`, mesmo que já existisse com outro modo.
+  origem. As sem e-mail aparecem por id em `identities.withoutEmail`, que precisa ficar vazio antes do corte: informe o
+  e-mail Google de cada uma no `--email-map` pelo `user_id`.
+  `--email-map` aceita um JSON `{ "<user_id ou e-mail atual>": "<e-mail Google>" }`.
+  Cada chave precisa corresponder a exatamente uma conta exportada. O script recusa (código 2), antes de gravar no
+  destino ou no arquivo de identidades, uma chave sem conta, uma chave de conta apagada, anônima ou sem perfil, duas
+  chaves para a mesma conta, uma chave repetida no texto do arquivo, um valor que não seja um e-mail (em branco
+  inclusive, para não tirar do seed quem tinha e-mail), um arquivo que não seja um objeto JSON de textos e um caminho
+  vazio. A recusa lista as chaves no formato de `user_id` e só conta as outras. Com
+  `--email-map`, o `--dry-run` confere as chaves mesmo sem `--identities-out`.
+- `identities.needsGoogleEmail`, no resumo e no relatório, lista os `user_id` que não se ligam com o e-mail exportado. Um
+  e-mail entra na lista quando não é `gmail.com` nem `googlemail.com` (a mesma lista de `GOOGLE_MAIL_DOMAINS` em
+  `apps/cf-api/src/auth/store.ts`, conferida por teste) ou quando tem um trecho `+...` antes do `@`. O Google devolve o
+  endereço da conta sem esse trecho (inferido, não testado com uma conta real), e o Worker compara o texto exato. Um
+  e-mail de outro domínio só se liga se o Google mandar o `hd` do Workspace igual ao domínio. Sem isso, o login com o
+  e-mail exportado falha com `identity_conflict`, e o login com um endereço que não está no seed cria uma conta vazia.
+  Informe no `--email-map` o endereço exato que a conta Google mostra, com os mesmos pontos: o script não detecta um
+  ponto a mais ou a menos.
+- E-mails só aparecem na saída com `--show-emails`. O arquivo de `--identities-out` só é gravado depois de todas as
+  recusas (no `--execute`, depois do `COMMIT`) e fica com modo `600`, mesmo que já existisse com outro modo.
 
 ## Testes
 

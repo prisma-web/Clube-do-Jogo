@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { resolveIdentity } from '../../apps/cf-api/src/auth/store';
+import { createD1 } from '../../apps/cf-api/test/harness';
 import { issuer, session, URLS } from './neon-session';
 
 const id = (n: number) => `00000000-0000-4000-b0b0-${String(n).padStart(12, '0')}`;
@@ -177,6 +179,142 @@ test('the guards refuse Supabase-shaped targets, a target equal to the source an
   assert.equal(sourceProfiles, PEOPLE.length + 4);
 });
 
+async function refusedMap(content: string) {
+  const map = join(URLS.work, `refused-map-${randomUUID()}.json`);
+  const out = join(URLS.work, `refused-identities-${randomUUID()}.sql`);
+  writeFileSync(map, content);
+  const before = await counts(target, GUARDED);
+  assert.equal(before['public.profiles'], 0, 'an accepted map would fill the target');
+  const run = migrate(['--execute', '--truncate-target', '--identities-out', out, '--email-map', map]);
+  assert.equal(run.status, 2, `${content} is refused: ${run.stdout}${run.stderr}`);
+  assert.equal(existsSync(out), false);
+  assert.deepEqual(await counts(target, GUARDED), before);
+  assert.doesNotMatch(run.stdout + run.stderr, /@/, 'a refusal prints no email');
+  return run.stderr;
+}
+
+test('--email-map refuses an email key that matches no exported account, without printing it', async () => {
+  const stderr = await refusedMap(JSON.stringify({ [PEOPLE[2].id]: 'caio.google@gmail.com', 'anna.legacy@example.com': 'ana@gmail.com' }));
+  assert.match(stderr, /Unmatched --email-map keys: 1\b/);
+  assert.ok(!stderr.includes(PEOPLE[2].id), 'a matched key is not blamed');
+});
+
+test('--email-map refuses a user id key that matches no exported account and names it', async () => {
+  const stderr = await refusedMap(JSON.stringify({ [id(99)]: 'caio.google@gmail.com', 'typo@example.com': 'ana@gmail.com' }));
+  assert.match(stderr, /Unmatched --email-map keys: 2\b/);
+  assert.ok(stderr.includes(id(99)));
+});
+
+test('--email-map refuses keys of accounts the export leaves out', async () => {
+  for (const key of [DELETED.email, DELETED.id, ANONYMOUS.id]) {
+    assert.match(await refusedMap(JSON.stringify({ [key]: 'someone@gmail.com' })), /Unmatched --email-map keys: 1\b/);
+  }
+});
+
+test('--email-map refuses two keys for one account instead of ignoring one of them', async () => {
+  const [, , caio] = PEOPLE;
+  const stderr = await refusedMap(JSON.stringify({ [caio.id]: 'caio.google@gmail.com', [caio.email]: 'caio.other@gmail.com' }));
+  assert.ok(stderr.includes(caio.id));
+  await refusedMap(JSON.stringify({ [caio.email]: 'caio.google@gmail.com', [caio.email.toUpperCase()]: 'caio.other@gmail.com' }));
+});
+
+test('--email-map refuses a file that is not a JSON object of strings, without echoing it', async () => {
+  for (const content of ['null', '["bia@gmail.com"]', '"bia@gmail.com"', '{"bia@gmail.com": null}', '{"bia@gmail.com": bia@gmail.com}']) {
+    assert.match(await refusedMap(content), /--email-map must be a JSON object/);
+  }
+});
+
+function dryRunMap(content: string) {
+  const map = join(URLS.work, `dry-run-map-${randomUUID()}.json`);
+  writeFileSync(map, content);
+  const run = migrate(['--email-map', map]);
+  assert.doesNotMatch(run.stdout + run.stderr, /@/, 'the output prints no email');
+  return run;
+}
+
+test('--email-map refuses a key written twice instead of keeping the last value', () => {
+  const [, , caio, duda] = PEOPLE;
+  for (const content of [
+    `{"${caio.id}": "caio.google@gmail.com", "${caio.id}": "caio.other@gmail.com"}`,
+    `{"${caio.email}": "caio.google@gmail.com", "\\u0063${caio.email.slice(1)}": "caio.other@gmail.com"}`,
+    `{"${caio.id}": null, "${caio.id}": "caio.google@gmail.com"}`,
+  ]) {
+    const run = dryRunMap(content);
+    assert.equal(run.status, 2, `${content} is refused: ${run.stdout}`);
+    assert.match(run.stderr, /--email-map repeats a key/);
+  }
+  const accepted = dryRunMap(`{"${caio.id}": "caio.google@gmail.com", "${duda.email}": "\\"duda\\"@gmail.com"}`);
+  assert.equal(accepted.status, 0, accepted.stderr);
+});
+
+test('--email-map refuses a value that is not an email, blank included, and names only user id keys', () => {
+  const [ana, bia, caio] = PEOPLE;
+  const values = ['', '   ', 'caio.google', 'caio@gmail', 'caio@@gmail.com', 'caio@x@gmail.com', '@gmail.com', 'caio@', 'caio google@gmail.com', 'caio@gmail .com', 'caio@gmail..com', 'caio@gmail.com.'];
+  const accepted = values.filter((value) => dryRunMap(JSON.stringify({ [caio.id]: value })).status !== 2);
+  assert.deepEqual(accepted, [], 'values the script accepted');
+  const run = dryRunMap(JSON.stringify({ [caio.id]: 'caio.google', [ana.email]: '', [bia.id]: ' Bia.Google@gmail.com ' }));
+  assert.match(run.stderr, /Invalid Google email in --email-map entries: 2\b/);
+  assert.ok(run.stderr.includes(caio.id));
+  assert.ok(!run.stderr.includes(bia.id), 'a valid entry is not blamed');
+});
+
+test('--email-map refuses an empty path', () => {
+  const run = migrate(['--email-map', '']);
+  assert.equal(run.status, 2, run.stdout);
+  assert.match(run.stderr, /--email-map needs a file path/);
+});
+
+test('a refusal counts a key that is neither a user id nor an email without printing it', () => {
+  const run = dryRunMap(JSON.stringify({ [id(99)]: 'caio.google@gmail.com', 'ana.legacyexample.com': 'ana@gmail.com' }));
+  assert.equal(run.status, 2, run.stdout);
+  assert.match(run.stderr, /Unmatched --email-map keys: 2\b/);
+  assert.ok(run.stderr.includes(id(99)));
+  assert.ok(!run.stderr.includes('ana.legacyexample.com'));
+});
+
+test('a dry run checks --email-map even when it exports nothing', () => {
+  const map = join(URLS.work, 'dry-run-map.json');
+  writeFileSync(map, JSON.stringify({ [id(99)]: 'caio.google@gmail.com' }));
+  const run = migrate(['--email-map', map]);
+  assert.equal(run.status, 2, run.stdout);
+  assert.ok(run.stderr.includes(id(99)));
+});
+
+test('needsGoogleEmail lists exactly the exported members the Worker refuses to link without a Workspace claim', async () => {
+  const [ana, bia, , duda] = PEOPLE;
+  const map = join(URLS.work, 'linkable-map.json');
+  const out = join(URLS.work, 'linkable-identities.sql');
+  const report = join(URLS.work, 'linkable-report.json');
+  writeFileSync(map, JSON.stringify({
+    ' CAIO@outlook.com': 'Caio.Google@GoogleMail.com',
+    [duda.id]: 'duda@notgmail.com',
+    [NO_EMAIL.id]: 'found.later@gmail.com',
+  }));
+  await source.query('UPDATE auth.users SET email = $2 WHERE id = $1', [bia.id, 'Bia+Clube@gmail.com']);
+  try {
+    const run = migrate(['--identities-out', out, '--email-map', map, '--report', report]);
+    assert.equal(run.status, 0, run.stderr);
+  } finally {
+    await source.query('UPDATE auth.users SET email = $2 WHERE id = $1', [bia.id, bia.email]);
+  }
+  const { exported, needsGoogleEmail, withoutEmail } = JSON.parse(readFileSync(report, 'utf8')).identities;
+  assert.equal(exported, PEOPLE.length + 1);
+  assert.deepEqual(withoutEmail, [BLANK_EMAIL.id]);
+  assert.deepEqual(needsGoogleEmail, [ana.id, bia.id, duda.id]);
+
+  const { d1, sqlite } = createD1();
+  sqlite.exec(readFileSync(out, 'utf8'));
+  const seeded = sqlite.prepare('SELECT user_id, email_norm FROM auth_identities ORDER BY created_at').all() as Array<{ user_id: string; email_norm: string }>;
+  const refused: string[] = [];
+  for (const { user_id, email_norm } of seeded) {
+    const googleEmail = email_norm.replace(/\+[^@]*/, '');
+    const linked = await resolveIdentity(d1, { sub: `google-${user_id}`, email: googleEmail, hostedDomain: null, name: null, picture: null }, Date.now());
+    if (linked?.userId !== user_id) refused.push(user_id);
+  }
+  assert.equal(seeded.length, exported);
+  assert.deepEqual(refused, needsGoogleEmail);
+});
+
 test('execute copies every table 1:1 with checksums, keeps sequences and exports D1 identities', async () => {
   const sql = join(URLS.work, 'identities.sql');
   const json = join(URLS.work, 'identities.json');
@@ -193,7 +331,7 @@ test('execute copies every table 1:1 with checksums, keeps sequences and exports
   assert.equal((await target.query('SELECT rawg_id FROM games WHERE id = $1', [GAMES[0]])).rows[0].rawg_id, 12345);
   await assert.rejects(target.query('UPDATE games SET rawg_id = 12345 WHERE id = $1', [GAMES[1]]), { code: '23505' });
   assert.ok(result.elapsedMs < 60_000, `${result.elapsedMs} ms`);
-  assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id, BLANK_EMAIL.id] });
+  assert.deepEqual(result.identities, { exported: 4, overridden: 1, withoutEmail: [NO_EMAIL.id, BLANK_EMAIL.id], needsGoogleEmail: [PEOPLE[0].id] });
   assert.equal(result.sequences, 1);
 
   const tables = Object.keys(result.sourceRows);

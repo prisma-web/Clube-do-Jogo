@@ -752,8 +752,9 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
 - [ ] Com `POSTGREST_URL` e `POSTGREST_SERVICE_ROLE_KEY` juntos, todo login Google chama `ensure_profile` e recusa
       entrar se ela falhar, e `POST /v1/auth/delete-account` passa a funcionar. Antes de cadastrar o segundo dos
       dois, confira na Neon que `infra/neon-app/003_neon_profile_lifecycle.sql` foi aplicado
-      (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')` não nulo). Depois, entre com uma conta
-      Google de teste e confira que o login conclui.
+      (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')` não nulo). O login com uma conta Google de
+      teste fica para depois da carga do seed e da segunda contagem em **Login só com Google**, abaixo: antes do seed,
+      ele cria uma linha no D1 e a contagem da janela para.
 - [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
@@ -793,8 +794,37 @@ login pelo Supabase. O app nativo não tem esse modo e não muda.
 - [ ] Para desligar o cache de visitantes, remova a variável e faça novo deploy da web.
 
 **Login só com Google (cliente do `N4a`, ligado no corte do `N4b`):** o site e o app já sabem entrar pelo
-`cf-api`, mas só fazem isso com as duas variáveis de cada lado preenchidas. Antes de ligar:
+`cf-api`, mas só fazem isso com as duas variáveis de cada lado preenchidas. Siga os itens na ordem: os de identidade
+vêm antes das variáveis que ligam o login.
 
+- [ ] Pouco antes da janela, rode o `--dry-run` com `--email-map` da seção 10 contra a produção e resolva qualquer recusa.
+- [ ] No relatório, `identities.withoutEmail` precisa ser `[]`. Esses membros não entram no seed, e o passo **Ligar um
+      membro depois do corte** não os alcança. Inclua o e-mail Google de cada um no `email-map.json` pelo `user_id` e
+      rode o `--dry-run` de novo. Não faça o corte com essa lista preenchida.
+- [ ] Revise `identities.needsGoogleEmail`: cada membro dessa lista não consegue entrar na conta dele com o e-mail
+      exportado (a seção 10 traz a exceção do Google Workspace). Inclua no mapa o Gmail de quem informar e anote os
+      `user_id` que ficarem pendentes. A lista não pega um Gmail exportado com pontos diferentes dos da conta Google
+      (cadastro `caio.lima@gmail.com`, conta `caiolima@gmail.com`): esse membro também cai numa conta vazia.
+- [ ] Avise antes da janela cada membro que ficou pendente para não entrar com o Google até informar o Gmail e você
+      gravá-lo. Um login antes disso cria uma conta vazia, que **Ligar um membro depois do corte** não conserta. No
+      aviso a todos, peça para entrarem com o mesmo endereço do cadastro.
+- [ ] Na janela, com a escrita no Supabase parada, gere o seed final com o `--execute` da seção 10 e confira as duas
+      listas de novo. O seed usa `INSERT OR IGNORE`: depois de carregado, um seed novo não corrige o e-mail de quem já
+      está no D1.
+- [ ] Antes de carregar, conte as linhas do D1 de produção, em `apps/cf-api`: `npx wrangler d1 execute OPS_DB --remote
+      --json --command "SELECT COUNT(*) AS total, COUNT(CASE WHEN google_sub IS NULL AND legacy_link_allowed = 1 THEN 1
+      END) AS pending FROM auth_identities"`. `total` precisa ser 0. Rode a mesma contagem na véspera: se `total` não
+      for 0 só por logins de teste feitos antes do seed, e com o login ainda desligado no site e no app, apague essas
+      linhas com `npx wrangler d1 execute OPS_DB --remote --json --command "DELETE FROM auth_identities RETURNING
+      user_id"` (as sessões e os códigos de troca caem junto) e conte de novo. Na janela, `total` diferente de 0 é motivo
+      para parar: um seed já foi carregado ou houve um login, e o seed novo ignora em silêncio quem tem o mesmo
+      `user_id` ou e-mail. O reparo é manual e não está neste roteiro.
+- [ ] Carregue o seed no D1 de produção, em `apps/cf-api`: `npx wrangler d1 execute OPS_DB --remote --file
+      ../../ops-identities.sql`. O `npm run` grava o arquivo na raiz do repositório. Sem `--remote`, o comando carrega só
+      o D1 local do wrangler.
+- [ ] Repita a contagem. `total` e `pending` precisam ser iguais a `identities.exported` do relatório. Se um deles for
+      diferente, não ligue o login: alguém ficou fora do seed.
+- [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
 - [ ] No Worker, `WEB_ORIGIN` é a origem exata do site (`https://clubedojogo.prismasoft.net`) e `MOBILE_SCHEMES`
       lista os esquemas de cada variante do app (`clubedojogo`, `clubedojogo-next`): o `cf-api` só aceita
       `<esquema>://auth/callback` como retorno do app.
@@ -808,6 +838,27 @@ login pelo Supabase. O app nativo não tem esse modo e não muda.
 - [ ] Confira nos dois: a tela de entrada mostra só "Continuar com Google"; o login volta para a página pedida;
       "Encerrar outras sessões" derruba o outro aparelho; uma conta dona de clube recebe o pedido de passar a
       posse ao tentar excluir a conta.
+
+**Ligar um membro depois do corte:** siga os passos para cada `user_id` pendente de `needsGoogleEmail` que informar o
+Gmail, em `apps/cf-api`. Use o endereço em minúsculas, sem o trecho `+...` e com os mesmos pontos que a conta Google
+mostra, porque a comparação é exata.
+
+- [ ] Antes de gravar, confirme que o pedido é da própria pessoa, pelo e-mail já cadastrado ou por outro canal conhecido.
+      Quem controlar esse Gmail entra na conta dela.
+- [ ] Confira se alguma linha já tem esse e-mail: `npx wrangler d1 execute OPS_DB --remote --json --command "SELECT
+      user_id, google_sub IS NOT NULL AS linked FROM auth_identities WHERE email_norm = '<gmail normalizado>'"`. Com
+      `"results": []`, siga para o próximo item. Se vier uma linha, compare o `user_id` dela com o do membro:
+      - Mesmo `user_id` e `linked` 0: o Gmail já foi gravado. Pule o próximo item.
+      - Mesmo `user_id` e `linked` 1: a conta já está ligada a esse Gmail. Não há nada a gravar.
+      - Outro `user_id` e `linked` 0: o Gmail está no seed como de outro membro. Pare e confira com a pessoa se o
+        endereço está certo ou se ela tem duas contas.
+      - Outro `user_id` e `linked` 1: alguém já entrou com esse Gmail, em uma conta nova ou na de outro membro. Pare: o
+        reparo é manual e não está neste roteiro.
+- [ ] Grave o Gmail: `npx wrangler d1 execute OPS_DB --remote --json --command "UPDATE auth_identities SET email_norm =
+      '<gmail normalizado>' WHERE user_id = '<id>' AND google_sub IS NULL AND legacy_link_allowed = 1 RETURNING user_id"`.
+      Confirme que `results` traz exatamente uma linha, com o `user_id` esperado. Com `"results": []` nada mudou: o
+      `user_id` está errado, não foi exportado ou já está ligado a uma conta Google.
+- [ ] Peça para a pessoa entrar com "Continuar com Google" e confirme que ela vê os clubes e o diário de antes.
 
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 
@@ -839,7 +890,25 @@ Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo
 - [ ] Rode `npm run db:supabase-to-neon -- --dry-run` com `SOURCE_DATABASE_URL` (Supabase, papel `postgres` ou outro
       com `BYPASSRLS`; o script recusa um papel sujeito a RLS) e `TARGET_DATABASE_URL` (branch de ensaio, URL do
       `neondb_owner`, a mesma do `install.sh`). Resolva qualquer `Schema mismatch` ou `Schema drift` antes de seguir.
-- [ ] Rode `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql
+- [ ] Crie `email-map.json` na raiz do repositório com `{}` (o script recusa um caminho que não existe) e rode
+      `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql
       --email-map email-map.json --report report.json`. Confira `committed: true` e `elapsedMs` abaixo de 60 000.
-- [ ] Carregue o seed no D1 de ensaio com `npx wrangler d1 execute OPS_DB --file ops-identities.sql` (em
-      `apps/cf-api`) e apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
+- [ ] Confira no relatório `identities.needsGoogleEmail` e `identities.withoutEmail`. Os membros de `needsGoogleEmail` não
+      conseguem entrar na conta deles com o e-mail exportado: ele não é do Gmail ou tem um trecho `+...`, que o Google não
+      devolve no login. A exceção é o e-mail, sem `+...`, de um Google Workspace do próprio domínio. Os de `withoutEmail`
+      nem entram no seed.
+- [ ] Inclua o e-mail Google de cada um no `email-map.json` pelo `user_id`. Use o endereço exato que a conta Google
+      mostra, com os mesmos pontos: `ana.lima@gmail.com` e `analima@gmail.com` são a mesma caixa, mas o Worker compara o
+      texto, e o script não detecta a diferença. Gere o seed de novo com `npm run db:supabase-to-neon -- --dry-run --identities-out
+      ops-identities.sql --email-map email-map.json --report report.json`. `withoutEmail` precisa ficar `[]`. Anote os
+      `user_id` que ficarem em `needsGoogleEmail`.
+- [ ] Ensaie a carga no D1 local do wrangler, vazio, em `apps/cf-api`: `npx wrangler d1 migrations apply OPS_DB --local` e
+      `npx wrangler d1 execute OPS_DB --local --file ../../ops-identities.sql`. Rode a contagem da seção 8 (**Login só com
+      Google**) com `--local` no lugar de `--remote`: `total` e `pending` precisam ser iguais a `identities.exported`. A
+      carga em produção, com `--remote`, está na seção 8.
+- [ ] Pouco antes da janela do corte, rode `npm run db:supabase-to-neon -- --dry-run --email-map email-map.json --report
+      report.json` com a produção como origem. Um mapa que estava certo passa a ser recusado com `Unmatched --email-map
+      keys` quando um membro exclui a conta ou troca de e-mail. Remova a chave de quem excluiu a conta, corrija a de quem
+      trocou de e-mail e rode de novo.
+- [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina no fim do ensaio. Se o corte vier em
+      seguida, apague só depois da carga em produção.

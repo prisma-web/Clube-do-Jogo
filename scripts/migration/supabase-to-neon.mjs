@@ -19,6 +19,10 @@ const NEON_ONLY_POLICY = ':hide_deleted_accounts:';
 const NEON_ONLY_TRIGGERS = [':neon_live_actor', ':neon_guard_deleted_profile'];
 const TARGET_MANAGED_TABLES = ['private.deleted_accounts'];
 const SUPABASE_HOST = /(^|\.)(supabase\.(co|com|net|in)|pooler\.supabase\.com)$/i;
+const GOOGLE_MAIL_DOMAINS = ['gmail.com', 'googlemail.com'];
+const USER_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const PLAUSIBLE_EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+const JSON_STRING = /"(?:[^"\\]|\\.)*"/g;
 const BATCH_ROWS = 1000;
 
 class Refusal extends Error {}
@@ -34,8 +38,39 @@ const usage = `Usage: SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... node scrip
   --allow-schema-drift    proceed when functions, policies, triggers or grants differ
   --identities-out <file> write the D1 ops auth_identities seed (.sql or .json)
   --email-map <file>      JSON object: user id or current email -> Google email
+                          (every key must match exactly one exported account,
+                          and every value must be an email)
   --show-emails           print the identity list with emails to stdout
   --report <file>         write the JSON report to a file`;
+
+const normalizeEmail = (email) => email.trim().toLowerCase();
+
+function blamedKeys(keys) {
+  const userIds = keys.filter((key) => USER_ID.test(key));
+  return `${userIds.length ? `\n  user ids: ${userIds.join(', ')}` : ''}${
+    userIds.length < keys.length ? `\n  other keys (not printed): ${keys.length - userIds.length}` : ''}`;
+}
+
+function readEmailMap(path) {
+  if (!path) throw new Refusal('--email-map needs a file path.');
+  const text = readFileSync(path, 'utf8');
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+  const entries = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? Object.entries(parsed) : null;
+  if (!entries?.every(([, email]) => typeof email === 'string')) {
+    throw new Refusal('--email-map must be a JSON object of strings: user id or current email -> Google email.');
+  }
+  if ((text.match(JSON_STRING) ?? []).length !== entries.length * 2) throw new Refusal('--email-map repeats a key.');
+  const invalid = entries.filter(([, email]) => !PLAUSIBLE_EMAIL.test(email.trim())).map(([key]) => key);
+  if (invalid.length) throw new Refusal(`Invalid Google email in --email-map entries: ${invalid.length}.${blamedKeys(invalid)}`);
+  const emailMap = new Map(entries.map(([key, email]) => [key.includes('@') ? normalizeEmail(key) : key, email]));
+  if (emailMap.size !== entries.length) throw new Refusal('--email-map repeats a current email with different case or spaces.');
+  return emailMap;
+}
 
 function options() {
   const { values } = parseArgs({
@@ -69,7 +104,7 @@ function options() {
     skip: new Set([...EPHEMERAL_TABLES, ...(values['skip-push'] ? PUSH_TABLES : []), ...(values.skip ?? [])]),
     allowDrift: Boolean(values['allow-schema-drift']),
     identitiesOut: values['identities-out'],
-    emailMap: values['email-map'],
+    emailMap: values['email-map'] === undefined ? new Map() : readEmailMap(values['email-map']),
     showEmails: Boolean(values['show-emails']),
     report: values.report,
   };
@@ -443,8 +478,30 @@ async function orphans(db, list) {
   return rows.flatMap((fk, i) => (Number(hits[i].n) > 0 ? [`${fk.child}.${fk.conname}: ${hits[i].n} rows`] : []));
 }
 
-const normalizeEmail = (email) => email.trim().toLowerCase();
 const sqlText = (value) => (value === null || value === undefined ? 'NULL' : `'${String(value).replaceAll("'", "''")}'`);
+
+function linksAsExported(email) {
+  const [local, domain] = email.split('@');
+  return GOOGLE_MAIL_DOMAINS.includes(domain) && !local.includes('+');
+}
+
+function googleEmailsByUser(accounts, emailMap) {
+  const entries = [...emailMap].map(([key, email]) => ({
+    key,
+    email,
+    matches: accounts.filter((account) => key === account.user_id || (key.includes('@') && key === normalizeEmail(account.email ?? ''))),
+  }));
+  const unmatched = entries.filter(({ matches }) => matches.length !== 1).map(({ key }) => key);
+  if (unmatched.length) {
+    throw new Refusal(`Unmatched --email-map keys: ${unmatched.length}. Every key must match exactly one exported account.${blamedKeys(unmatched)}`);
+  }
+  const byUser = new Map();
+  for (const { email, matches: [{ user_id: userId }] } of entries) {
+    if (byUser.has(userId)) throw new Refusal(`Two --email-map keys name the same account: ${userId}`);
+    byUser.set(userId, email);
+  }
+  return byUser;
+}
 
 async function identities(source, opts) {
   const exists = (await source.query("SELECT to_regclass('auth.users') IS NOT NULL AS ok")).rows[0].ok;
@@ -455,24 +512,24 @@ async function identities(source, opts) {
      FROM auth.users u JOIN public.profiles p ON p.id = u.id
      WHERE (to_jsonb(u)->>'deleted_at') IS NULL AND coalesce((to_jsonb(u)->>'is_anonymous')::boolean, false) = false
      ORDER BY u.created_at, u.id`);
-  const overrides = opts.emailMap ? JSON.parse(readFileSync(opts.emailMap, 'utf8')) : {};
-  const mapped = new Map(Object.entries(overrides).map(([key, value]) => [key.includes('@') ? normalizeEmail(key) : key, value]));
+  const googleEmails = googleEmailsByUser(rows, opts.emailMap);
   const list = [];
   const withoutEmail = [];
   for (const row of rows) {
-    const raw = mapped.get(row.user_id) ?? (row.email ? mapped.get(normalizeEmail(row.email)) : undefined) ?? row.email;
-    const chosen = typeof raw === 'string' ? raw.trim() : '';
+    const current = normalizeEmail(row.email ?? '');
+    const chosen = normalizeEmail(googleEmails.get(row.user_id) ?? current);
     if (!chosen) {
       withoutEmail.push(row.user_id);
       continue;
     }
-    list.push({ ...row, email_norm: normalizeEmail(chosen), overridden: normalizeEmail(chosen) !== normalizeEmail(row.email ?? '') });
+    list.push({ ...row, email_norm: chosen, overridden: chosen !== current });
   }
   const seen = new Map();
   for (const identity of list) seen.set(identity.email_norm, [...(seen.get(identity.email_norm) ?? []), identity.user_id]);
   const duplicates = [...seen.values()].filter((ids) => ids.length > 1);
   if (duplicates.length) throw new Refusal(`Two accounts share one Google email: ${duplicates.map((ids) => ids.join(' & ')).join('; ')}`);
-  return { list, withoutEmail };
+  const needsGoogleEmail = list.filter((identity) => !linksAsExported(identity.email_norm)).map((identity) => identity.user_id);
+  return { list, withoutEmail, needsGoogleEmail };
 }
 
 function identitiesFile(list, path) {
@@ -531,9 +588,14 @@ async function run(opts) {
     report.softDeleted = softDeleted.length;
     const sourceSequences = (await sequences(source)).filter((seq) => !seq.owner_table || copyList.includes(seq.owner_table));
     const targetSequences = new Set((await sequences(target)).map((seq) => seq.name));
-    const exported = opts.identitiesOut || opts.showEmails ? await identities(source, opts) : null;
+    const exported = opts.identitiesOut || opts.showEmails || opts.emailMap.size ? await identities(source, opts) : null;
     if (exported) {
-      report.identities = { exported: exported.list.length, overridden: exported.list.filter((i) => i.overridden).length, withoutEmail: exported.withoutEmail };
+      report.identities = {
+        exported: exported.list.length,
+        overridden: exported.list.filter((i) => i.overridden).length,
+        withoutEmail: exported.withoutEmail,
+        needsGoogleEmail: exported.needsGoogleEmail,
+      };
     }
     const missingSequences = sourceSequences.filter((seq) => !targetSequences.has(seq.name)).map((seq) => `${seq.name}: missing in target`);
     if (plan.problems.length || missingSequences.length) throw new Refusal(`Schema mismatch:\n  ${[...plan.problems, ...missingSequences].join('\n  ')}`);
