@@ -14,7 +14,7 @@ const LIST_TTL_SECONDS = 300;
 const GAME_TTL_SECONDS = 900;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
-const CATALOG_SOURCES = new Set(["popular", "rated", "recent", "anticipated"]);
+const CATALOG_SOURCES = new Set(["popular", "rated", "recent", "anticipated", "announced"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFUSED_CACHE_CONTROL = /(?:^|,)\s*(?:private|no-store|no-cache)\s*(?:[=,]|$)/i;
 const SHARED_CACHE_CONTROL = /(?:^|,)\s*(?:public\s*(?:,|$)|s-maxage\s*=)/i;

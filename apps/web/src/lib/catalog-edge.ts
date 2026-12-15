@@ -5,7 +5,7 @@ import { clientLocalDevelopment } from "./local-preview";
 
 const DISCOVER_ROUTE = "/api/discover";
 const EDGE_DISCOVER_ROUTE = "/v1/catalog/discover";
-const PUBLIC_SOURCES = new Set(["popular", "recent", "anticipated", "rated"]);
+const PUBLIC_SOURCES = new Set(["popular", "recent", "anticipated", "rated", "announced"]);
 const PUBLIC_PARAMETERS = new Set(["q", "limit", "offset", "year", "platform", "genre", "source"]);
 const FORWARDED_INIT = new Set(["method", "signal"]);
 

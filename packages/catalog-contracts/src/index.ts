@@ -22,6 +22,9 @@ export interface CatalogGame {
   description: string;
   release_year: number | null;
   release_date?: string | null;
+  awaiting_release?: boolean;
+  announced_at?: string | null;
+  announced_source?: "wikidata-p6949" | "wikidata-created" | null;
   duration_hours: number | null;
   average_rating: number | null;
   genres: string[];
@@ -169,6 +172,7 @@ export interface CatalogClient {
       genre?: string;
       platform?: string;
       year?: number;
+      announcedWithinDays?: number;
     },
   ): Promise<CatalogGame[]>;
   get(id: string): Promise<CatalogGame | null>;

@@ -9,6 +9,14 @@ export async function visitorCatalogGames(found: CatalogGame[]): Promise<Game[]>
   return visitorGames(found, await productionLinks(found.map(({ id }) => id)));
 }
 
+export async function visitorCatalogEntries(found: CatalogGame[]): Promise<{ source: CatalogGame; game: Game }[]> {
+  const links = await productionLinks(found.map(({ id }) => id));
+  return found.flatMap((source) => {
+    const [game] = visitorGames([source], links);
+    return game ? [{ source, game }] : [];
+  });
+}
+
 async function catalogRecord(gameId: string) {
   const links = await productionLinks([gameId]);
   const link = links.find(({ game_id }) => game_id === gameId);

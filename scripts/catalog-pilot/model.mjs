@@ -157,6 +157,7 @@ export function releaseRows(entity, label) {
       return {
         date: v.time,
         precision: v.precision,
+        rank: c.rank,
         display: formatDate(v.time, v.precision),
         event,
         platform: names("P400").join(" · ") || "Não indicada",
@@ -167,6 +168,23 @@ export function releaseRows(entity, label) {
       };
     })
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+export function announcementRows(entity) {
+  return (entity?.claims?.P6949 || [])
+    .filter((c) => c.rank !== "deprecated" && c.mainsnak?.datavalue?.value?.time)
+    .map((c) => ({
+      date: c.mainsnak.datavalue.value.time,
+      precision: c.mainsnak.datavalue.value.precision,
+      rank: c.rank,
+    }));
+}
+export function unknownReleaseDate(entity) {
+  return (entity?.claims?.P577 || []).some(
+    (c) => c.rank !== "deprecated" && c.mainsnak?.snaktype === "somevalue",
+  );
+}
+export function sitelinkCount(entity) {
+  return Object.keys(entity?.sitelinks || {}).length;
 }
 export function qualifierIds(entity) {
   return (entity.claims?.P577 || [])

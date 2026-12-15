@@ -1,5 +1,6 @@
 import { platformId } from './catalog-taxonomy';
 import { cycleGameName, cyclePeriod } from './cycle-name';
+import { SHORT_MONTHS } from './dates';
 import { platformLabel } from './game-facts';
 import type { Game } from './types';
 
@@ -66,8 +67,6 @@ export interface GameClubRelationView {
   detail: string;
   href: string;
 }
-
-const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
 export function shortMonthLabel(month: string): string {
   const [year, index] = month.split('-').map(Number);

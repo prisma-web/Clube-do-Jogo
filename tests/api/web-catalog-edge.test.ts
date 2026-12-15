@@ -151,7 +151,7 @@ describe('the DataClient of a web visitor', () => {
     assert.equal(init.body, undefined);
   });
 
-  for (const source of ['popular', 'recent', 'anticipated', 'rated'] as const) {
+  for (const source of ['popular', 'recent', 'anticipated', 'rated', 'announced'] as const) {
     test(`${source} goes to the Worker`, async () => {
       serve();
       await read(client(VISITOR), source);

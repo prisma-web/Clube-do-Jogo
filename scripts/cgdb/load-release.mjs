@@ -90,11 +90,11 @@ try {
   const written = { index: 0, published: 0, externalIds: 0 };
   for (const batch of chunks(release.rows, 500)) {
     const index = await client.query(
-      `INSERT INTO ${table("catalog_index")} AS c (id, title, aliases, priority)
-       SELECT id, title, aliases, priority FROM jsonb_to_recordset($1::jsonb) AS x(id uuid, title text, aliases text[], priority numeric)
-       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, aliases = EXCLUDED.aliases, priority = EXCLUDED.priority
-       WHERE (c.title, c.aliases, c.priority) IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.aliases, EXCLUDED.priority)`,
-      [json(batch.map(({ id, title, aliases, priority }) => ({ id, title, aliases, priority })))],
+      `INSERT INTO ${table("catalog_index")} AS c (id, title, aliases, priority, popularity)
+       SELECT id, title, aliases, priority, popularity FROM jsonb_to_recordset($1::jsonb) AS x(id uuid, title text, aliases text[], priority numeric, popularity numeric)
+       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, aliases = EXCLUDED.aliases, priority = EXCLUDED.priority, popularity = EXCLUDED.popularity
+       WHERE (c.title, c.aliases, c.priority, c.popularity) IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.aliases, EXCLUDED.priority, EXCLUDED.popularity)`,
+      [json(batch.map(({ id, title, aliases, priority, popularity }) => ({ id, title, aliases, priority, popularity })))],
     );
     written.index += index.rowCount;
     const published = await client.query(

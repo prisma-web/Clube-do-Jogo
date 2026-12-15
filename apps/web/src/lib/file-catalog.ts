@@ -19,8 +19,15 @@ import {
   type ReleaseRecord,
 } from "@clube-do-jogo/domain/release-date";
 import { coverAspectParam } from "@clube-do-jogo/domain/catalog-cover";
+import {
+  ANNOUNCEMENT_WINDOW_DAYS,
+  isAnnouncementSource,
+  isRecentAnnouncement,
+  newestAnnouncementFirst,
+} from "@clube-do-jogo/domain/announcement";
+import { morePopularFirst } from "@clube-do-jogo/domain/catalog-popularity";
 import { searchRank } from "@clube-do-jogo/domain/search";
-import { dayKey } from "@clube-do-jogo/domain/dates";
+import { dayKey, shiftDay } from "@clube-do-jogo/domain/dates";
 
 type RecordValue = Record<string, unknown>;
 export interface FileCatalogSnapshot {
@@ -226,6 +233,16 @@ const legacyRecord = (record: FileCatalogSnapshot["games"][number]) =>
   typeof record.title === "string" &&
   Boolean(record.title.trim());
 
+function recordAnnouncement(record: FileCatalogSnapshot["games"][number]) {
+  const announcement = plainRecord(record.announcement) ? record.announcement : null;
+  return announcement &&
+    typeof announcement.at === "string" &&
+    /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(announcement.at) &&
+    isAnnouncementSource(announcement.source)
+    ? { announced_at: announcement.at, announced_source: announcement.source }
+    : null;
+}
+
 export function projectRecord(
   record: FileCatalogSnapshot["games"][number],
   { legacy = false }: { legacy?: boolean } = {},
@@ -243,16 +260,22 @@ export function projectRecord(
     !record.image_url)
   )
     return null;
+  const release_year = numberOrNull(record.release_year);
+  const release_date = releaseDate(
+    Array.isArray(record.releases) ? (record.releases as ReleaseRecord[]) : [],
+    release_year,
+  );
   return {
     id: record.id,
     title: String(record.title),
     aliases: strings(record.aliases),
     description,
-    release_year: numberOrNull(record.release_year),
-    release_date: releaseDate(
-      Array.isArray(record.releases) ? (record.releases as ReleaseRecord[]) : [],
-      numberOrNull(record.release_year),
-    ),
+    release_year,
+    release_date,
+    ...(!release_year && !release_date && record.releasePending === true
+      ? { awaiting_release: true }
+      : {}),
+    ...recordAnnouncement(record),
     duration_hours: numberOrNull(record.duration_hours),
     average_rating: numberOrNull(record.average_rating),
     genres: strings(record.genres),
@@ -407,7 +430,13 @@ export function createFileCatalog(
             isUpcoming(game, today)) &&
           (search.sort !== "recent" ||
             Boolean(term || search.year) ||
-            isReleased(game, today)),
+            isReleased(game, today)) &&
+          (search.sort !== "announced" ||
+            isRecentAnnouncement(
+              game,
+              today,
+              shiftDay(today, -(search.announcedWithinDays ?? ANNOUNCEMENT_WINDOW_DAYS.list)),
+            )),
       );
       rows.sort((a, b) => {
         const relevance = (ranks.get(a.game.id) ?? 0) - (ranks.get(b.game.id) ?? 0);
@@ -423,6 +452,17 @@ export function createFileCatalog(
             search.sort === "recent"
               ? newestReleaseFirst(a.game, b.game)
               : soonestReleaseFirst(a.game, b.game);
+          if (difference) return difference;
+        }
+        if (!term && (search.sort === "anticipated" || search.sort === "announced")) {
+          const difference =
+            (search.sort === "announced"
+              ? newestAnnouncementFirst(a.game, b.game)
+              : 0) ||
+            morePopularFirst(
+              { popularity: numberOrNull(a.record.popularity), priority: numberOrNull(a.record.priority) },
+              { popularity: numberOrNull(b.record.popularity), priority: numberOrNull(b.record.priority) },
+            );
           if (difference) return difference;
         }
         return (

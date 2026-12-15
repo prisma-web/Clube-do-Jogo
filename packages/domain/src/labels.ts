@@ -146,11 +146,24 @@ export const librarySortModeLabels: Readonly<Record<LibrarySortMode, string>> = 
   rating_asc: 'Menor nota',
 };
 
-export type CatalogDiscoverSource = Exclude<DiscoverSource, 'popular' | 'friends' | 'ranking'>;
+export type CatalogDiscoverSource = Exclude<DiscoverSource, 'popular' | 'friends' | 'ranking' | 'announced'>;
 
 export function exploreSource(saved: string): CatalogDiscoverSource {
   return saved in discoverSourceLabels ? (saved as CatalogDiscoverSource) : 'recent';
 }
+
+export type GamesOrder = CatalogDiscoverSource | 'announced';
+
+export function exploreOrder(saved: string): GamesOrder {
+  return saved === 'announced' ? 'announced' : exploreSource(saved);
+}
+
+export const gamesOrderLabels: Readonly<Record<GamesOrder, string>> = {
+  recent: 'Lançamentos',
+  rated: 'Melhores notas',
+  anticipated: 'Futuros',
+  announced: 'Anúncios',
+};
 
 export const discoverSourceLabels: Readonly<Record<CatalogDiscoverSource, string>> = {
   recent: 'Lançamentos',

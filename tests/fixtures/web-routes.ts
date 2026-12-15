@@ -158,6 +158,8 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/clubs/[id]/picture', method: 'POST', as: 'member', params: { id: CLUB }, body: picture, status: 200, calls: uses('member', 'GET club_memberships', 'POST rpc/set_club_picture_url') },
   { route: 'api/discover', as: 'visitor', query: 'source=popular&anonymous=1', status: 200, calls: projection, onCloudflare: [] },
   { route: 'api/discover', as: 'member', query: 'source=popular', status: 200, calls: projection },
+  { route: 'api/discover', as: 'visitor', query: 'source=announced&anonymous=1', status: 200, calls: projection, onCloudflare: [] },
+  { route: 'api/discover', as: 'member', query: 'source=announced', status: 200, calls: projection },
   {
     route: 'api/discover', as: 'member', query: `source=friends&club_id=${CLUB}`, status: 200,
     calls: uses('member', 'GET club_memberships', 'GET backlogs', 'GET favorite_games', 'GET profiles'),

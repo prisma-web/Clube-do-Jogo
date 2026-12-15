@@ -41,7 +41,7 @@ test('years run from two years ahead down to 1980', () => {
 });
 
 test('game and list orders', () => {
-  assert.deepEqual(SEARCH_GAME_ORDERS.map(order => order.value), ['recent', 'rated', 'anticipated']);
+  assert.deepEqual(SEARCH_GAME_ORDERS.map(order => order.value), ['recent', 'rated', 'anticipated', 'announced']);
   assert.deepEqual(SEARCH_LIST_ORDERS.map(order => [order.value, order.label]), [['recent', 'Mais recentes'], ['size', 'Mais jogos']]);
   assert.deepEqual([...SEARCH_KINDS], ['jogos', 'tudo', 'listas', 'pessoas']);
 });

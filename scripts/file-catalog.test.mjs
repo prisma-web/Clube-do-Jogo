@@ -355,3 +355,32 @@ test("Lançamentos runs from the newest release back, Futuros from the soonest o
   assert.deepEqual(await listed("recent"), ["2026-11-19", "2026-02-27", "2025-09-25"]);
   assert.deepEqual(await listed("anticipated"), ["2026-12-10", "2027-01-15", "2027"]);
 });
+
+test("Futuros puts year-only games by popularity and announced undated games last; Anúncios runs newest first", async () => {
+  const year = (n, value, extra) => game(n, {
+    release_year: value,
+    releases: [{ date: `+${value}-00-00T00:00:00Z`, precision: 9, event: "Lançamento" }],
+    ...extra,
+  });
+  const { directory } = await fixture([
+    year(1, 2027, { popularity: 3, priority: 9999 }),
+    year(2, 2027, { popularity: 40 }),
+    game(3, { release_year: null, releasePending: true, popularity: 90, announcement: { at: "2026-12-10", source: "wikidata-p6949" } }),
+    game(4, { release_year: null, popularity: 90 }),
+    year(5, 2027, { popularity: 40, priority: 50, announcement: { at: "2026-11-02", source: "wikidata-created" } }),
+    year(6, 2027, { announcement: { at: "2026-08-01", source: "wikidata-p6949" } }),
+    year(7, 2027, { announcement: { at: "2026-12", source: "wikidata-p6949" } }),
+    year(8, 2027, { announcement: { at: "2026", source: "wikidata-p6949" } }),
+    year(9, 2027, { announcement: { at: "2026-12-20", source: "wikidata-p6949" } }),
+  ]);
+  const client = createFileCatalog(directory, { now: () => new Date("2026-12-15T12:00:00Z") });
+  const titles = async (options) => (await client.search("", options)).map((row) => row.title);
+  assert.deepEqual(await titles({ sort: "anticipated" }),
+    ["Game 5", "Game 2", "Game 1", "Game 6", "Game 7", "Game 8", "Game 9", "Game 3"]);
+  assert.deepEqual(await titles({ sort: "announced" }), ["Game 3", "Game 7", "Game 5", "Game 6"]);
+  assert.deepEqual(await titles({ sort: "announced", announcedWithinDays: 90 }), ["Game 3", "Game 7", "Game 5"]);
+  const [revealed] = await client.search("", { sort: "announced" });
+  assert.deepEqual([revealed.announced_at, revealed.announced_source, revealed.awaiting_release], ["2026-12-10", "wikidata-p6949", true]);
+  const [dated] = await client.search("", { sort: "anticipated" });
+  assert.equal("awaiting_release" in dated, false, "a dated game carries no awaiting flag");
+});

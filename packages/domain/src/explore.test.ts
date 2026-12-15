@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  announcedEntry,
+  announcementMeta,
   everyoneSections,
   friendSections,
   friendsEmptyState,
   HOME_PEOPLE,
   HOME_REVIEWS,
   HOME_SECTION_MINIMUM,
+  isWorthShowing,
   peopleCount,
   personDetail,
   playingEntries,
@@ -27,6 +30,7 @@ const home = (count: number): ExploreHome => ({
   posts: [],
   recent: games(count),
   upcoming: games(HOME_SECTION_MINIMUM.upcoming),
+  announced: [],
   trending: trendingFromCatalog(games(count)),
   reviews: [],
   lists: [],
@@ -99,29 +103,36 @@ test('the home feed lists its sections in order, skipping empty ones and capping
     trending: [{ game: card('hot'), people: 1 }, { game: card('cold'), people: null }, { game: card('busy'), people: 3 }],
     reviews: ['r1', 'r2', 'r3', 'r4', 'r5'].map(log),
     lists: [list('l1')],
-    upcoming: [],
+    upcoming: games(4),
+    announced: Array.from({ length: 4 }, (_, index) => ({ game: game(`n${index}`), announcement: { announced_at: '2026-12-10', source: 'wikidata-p6949' as const } })),
     people: Array.from({ length: 7 }, (_, index) => communityPerson(`p${index}`)),
   };
   const sections = everyoneSections(fullHome, true);
-  assert.deepEqual(sections.map(section => section.key), ['posts', 'recent', 'trending', 'reviews', 'lists', 'people']);
+  assert.deepEqual(sections.map(section => section.key), ['posts', 'recent', 'announced', 'upcoming', 'trending', 'reviews', 'lists', 'people']);
   const recent = sections[1];
   assert.ok(recent.kind === 'games');
   assert.deepEqual([recent.title, recent.href], ['Lançamentos', '/jogos']);
   assert.deepEqual(recent.games.map(entry => entry.meta), ['25 de dez.', null]);
-  const trending = sections[2];
+  const announced = sections[2];
+  assert.ok(announced.kind === 'games');
+  assert.deepEqual([announced.title, announced.href], ['Anúncios', '/jogos?ordem=announced']);
+  const upcoming = sections[3];
+  assert.ok(upcoming.kind === 'games');
+  assert.equal(upcoming.title, 'Vêm aí');
+  const trending = sections[4];
   assert.ok(trending.kind === 'games');
   assert.equal(trending.href, null);
   assert.deepEqual(trending.games.map(entry => entry.meta), ['1 pessoa', null, '3 pessoas']);
-  const reviews = sections[3];
+  const reviews = sections[5];
   assert.ok(reviews.kind === 'logs');
   assert.equal(reviews.items.length, HOME_REVIEWS);
-  const people = sections[5];
+  const people = sections[7];
   assert.ok(people.kind === 'people');
   assert.equal(people.people.length, HOME_PEOPLE);
   assert.equal(people.href, '/jogos?em=pessoas');
-  assert.deepEqual(everyoneSections(fullHome, false).map(section => section.key), ['posts', 'recent', 'trending', 'reviews', 'lists'],
+  assert.deepEqual(everyoneSections(fullHome, false).map(section => section.key), ['posts', 'recent', 'announced', 'upcoming', 'trending', 'reviews', 'lists'],
     'people to follow only for a signed-in member');
-  assert.deepEqual(everyoneSections({ ...fullHome, posts: [], recent: [], trending: [], reviews: [], lists: [], people: [] }, true), []);
+  assert.deepEqual(everyoneSections({ ...fullHome, posts: [], recent: [], upcoming: [], announced: [], trending: [], reviews: [], lists: [], people: [] }, true), []);
 });
 
 test('friends playing the same game share one cover with their first names', () => {
@@ -141,4 +152,46 @@ test('the friends feed shows playing, activity and new lists, or an empty state 
   assert.equal(friendsEmptyState(false).title, 'Siga pessoas para ver o que elas jogam');
   assert.equal(friendsEmptyState(false).href, '/jogos?em=pessoas');
   assert.equal(peopleCount(0), '0 pessoas');
+});
+
+test('an announcement shelf entry carries only how long ago it was announced', () => {
+  const now = '2026-12-15';
+  const entry = (announced_at: string) => announcedEntry({ game: game('a'), announcement: { announced_at, source: 'wikidata-p6949' } }, now);
+  assert.equal(entry('2026-12-10').key, 'a');
+  assert.equal(entry('2026-12-10').meta, 'há 5 dias');
+  assert.equal(entry('2026-11').meta, 'em nov.');
+});
+
+test('a thin announced shelf stays off the home', () => {
+  assert.equal(HOME_SECTION_MINIMUM.announced, 4);
+  assert.ok(!isWorthShowing('announced', [1, 2, 3]));
+  assert.ok(isWorthShowing('announced', [1, 2, 3, 4]));
+});
+
+test('an announcement says one short fact: how long ago it was announced', () => {
+  const ago = (announced_at: string) => announcementMeta(announced_at, '2026-12-15');
+  assert.equal(ago('2026-12-15'), 'hoje');
+  assert.equal(ago('2026-12-14'), 'ontem');
+  assert.equal(ago('2026-12-13'), 'há 2 dias');
+  assert.equal(ago('2026-12-09'), 'há 6 dias');
+  assert.equal(ago('2026-12-08'), 'há 1 semana', '7 days is a week');
+  assert.equal(ago('2026-12-01'), 'há 2 semanas');
+  assert.equal(ago('2026-11-17'), 'há 4 semanas', '28 days');
+  assert.equal(ago('2026-11-16'), 'há 4 semanas', '29 days');
+  assert.equal(ago('2026-11-15'), 'há 1 mês', '30 days turns into months');
+  assert.equal(ago('2026-09-16'), 'há 3 meses');
+  assert.equal(ago('2025-12-16'), 'há 12 meses', '364 days');
+  assert.equal(ago('2025-12-15'), 'há 1 ano');
+  assert.equal(ago('2023-12-15'), 'há 3 anos');
+});
+
+test('a month-precision announcement says the month, and bad dates say nothing', () => {
+  assert.equal(announcementMeta('2026-11', '2026-12-15'), 'em nov.');
+  assert.equal(announcementMeta('2026-05', '2026-12-15'), 'em mai.');
+  assert.equal(announcementMeta('2026-12-16', '2026-12-15'), null, 'a future day is bad data');
+  assert.equal(announcementMeta('2026', '2026-12-15'), null);
+  assert.equal(announcementMeta('2026-13', '2026-12-15'), null);
+  assert.equal(announcementMeta('not a date', '2026-12-15'), null);
+  assert.equal(announcementMeta('', '2026-12-15'), null);
+  assert.equal(announcementMeta('2026-12-10', new Date('2026-12-15T15:00:00Z')), 'há 5 dias');
 });

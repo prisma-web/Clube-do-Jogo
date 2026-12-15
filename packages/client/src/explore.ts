@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import type { DataClient } from '@clube-do-jogo/data';
-import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
+import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type AnnouncedGame, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
 
@@ -28,6 +28,14 @@ export async function readCatalogPage(dataClient: DataClient, session: Pick<Clie
     limit,
   });
   return { items: page.items.map(({ game }) => game), hasMore: page.hasMore };
+}
+
+export async function readAnnouncedPage(dataClient: DataClient, session: Pick<ClientSession, 'userId' | 'isDemo'>, offset = 0, limit = CATALOG_PAGE_SIZE): Promise<ExplorePage<AnnouncedGame>> {
+  const page = await dataClient.readDiscoveryPage({ userId: session.userId ?? '', isDemo: session.isDemo, source: 'announced', filters: {}, offset, limit });
+  return {
+    items: page.items.flatMap(({ game, announcement }) => (announcement ? [{ game, announcement }] : [])),
+    hasMore: page.hasMore,
+  };
 }
 
 const pagedCache = new WeakMap<InfiniteData<ExplorePage<{ id: string }>>, unknown[]>();
@@ -70,6 +78,14 @@ function usePaged<T extends { id: string }>(queryKey: readonly unknown[], enable
 export function useCatalogGames(filters: CatalogFilters) {
   const session = useClientSession();
   return usePaged<Game>([...keys.catalog(session), filters], session.ready, (offset) => readCatalogPage(session.dataClient, session, filters, offset));
+}
+
+export function useAnnouncedGames() {
+  const session = useClientSession();
+  return usePaged<AnnouncedGame & { id: string }>([...keys.catalog(session), 'announced'], session.ready, async (offset) => {
+    const page = await readAnnouncedPage(session.dataClient, session, offset);
+    return { items: page.items.map((item) => ({ ...item, id: item.game.id })), hasMore: page.hasMore };
+  });
 }
 
 export function useHasRatedGames() {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { identityRoute } from "@/lib/api-route";
 import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
-import { readCatalogPage } from "@/lib/catalog-page";
+import { readAnnouncedPage, readCatalogPage } from "@/lib/catalog-page";
 import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
 import type { DiscoverItem, DiscoverSource, Game } from "@/lib/types";
 import {
@@ -15,6 +15,7 @@ const catalogSources = new Set<DiscoverSource>([
   "rated",
   "recent",
   "anticipated",
+  "announced",
 ]);
 const genreNames = new Map([
   [12, "role-playing"],
@@ -84,6 +85,17 @@ export const GET = identityRoute(async function GET(request: Request) {
     const visitor = sharedCatalogVisitor(request);
     const supabase = visitor ? createVisitorClient() : await createClient();
     const requestClaims = visitor ? Promise.resolve(null) : getRequestClaims(supabase);
+
+    if (source === "announced") {
+      const page = await readAnnouncedPage({ offset, limit }, requestClaims.then(Boolean));
+      return NextResponse.json(
+        {
+          items: page.items.map(({ game, announcement }) => ({ game, announcement }) satisfies DiscoverItem),
+          hasMore: page.hasMore,
+        },
+        { headers: { "Cache-Control": catalogCacheControl(visitor) } },
+      );
+    }
 
     if (catalogSources.has(source)) {
       const page = await readCatalogPage(

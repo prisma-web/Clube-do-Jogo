@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 
-const game = (id: string) => ({ id, title: id, image_url: null, release_year: 2020, created_by: 'someone' });
+const game = (id: string) => ({
+  id, title: id, image_url: null, release_year: 2020, created_by: 'someone',
+  ...(id.startsWith('announced') ? { announced_at: '2026-12-10', announced_source: 'wikidata-p6949' } : {}),
+});
 const games = (prefix: string, count: number) => Array.from({ length: count }, (_, n) => game(`${prefix}${n}`));
 
 let claims: { sub: string } | null = null;
@@ -35,7 +38,12 @@ mock.module('../../apps/web/src/lib/catalog', {
     },
   },
 });
-mock.module('../../apps/web/src/lib/catalog-projection', { exports: { projectCatalogGames: async (found: unknown) => found } });
+mock.module('../../apps/web/src/lib/catalog-projection', {
+  exports: {
+    projectCatalogGames: async (found: unknown) => found,
+    projectCatalogEntries: async (found: Array<ReturnType<typeof game>>) => found.map((source) => ({ source, game: source })),
+  },
+});
 
 const home = import('../../apps/web/src/app/api/explore/route');
 const all = import('../../apps/web/src/app/api/search/all/route');
@@ -61,10 +69,12 @@ beforeEach(() => {
 test('/api/explore keeps community trends when there are enough and drops thin sections', async () => {
   rpc.explore_home = { data: community(4), error: null };
   const body = await (await (await home).GET(explore())).json();
-  assert.deepEqual(searches.map(({ sort }) => sort).sort(), ['anticipated', 'recent']);
+  assert.deepEqual(searches.map(({ sort }) => sort).sort(), ['announced', 'anticipated', 'recent']);
   assert.equal(body.trending[0].people, 2);
-  assert.deepEqual([body.lists.length, body.people.length, body.recent.length, body.upcoming.length], [0, 2, 12, 12]);
+  assert.deepEqual([body.lists.length, body.people.length, body.recent.length, body.upcoming.length, body.announced.length], [0, 2, 12, 12, 12]);
   assert.ok(!JSON.stringify(body.recent).includes('created_by'), 'a visitor gets the public columns only');
+  assert.ok(!JSON.stringify(body.announced).includes('created_by'), 'announced games carry the public columns only');
+  assert.deepEqual(body.announced[0].announcement, { announced_at: '2026-12-10', source: 'wikidata-p6949' });
 });
 
 test('/api/explore shows the saved trending list as it is and never fills it with arbitrary catalog games', async () => {

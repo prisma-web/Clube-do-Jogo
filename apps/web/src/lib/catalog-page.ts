@@ -1,8 +1,8 @@
 import type { CatalogClient } from "@clube/catalog-contracts";
-import type { ExplorePage } from "@clube-do-jogo/domain";
+import { gameAnnouncement, type AnnouncedGame, type ExplorePage } from "@clube-do-jogo/domain";
 import { catalog } from "./catalog";
-import { visitorCatalogGames } from "./catalog-game";
-import { projectCatalogGames } from "./catalog-projection";
+import { visitorCatalogEntries, visitorCatalogGames } from "./catalog-game";
+import { projectCatalogEntries, projectCatalogGames } from "./catalog-projection";
 import { cfBackend } from "./cf-backend";
 import { publicCatalogGame } from "./public-catalog";
 import type { Game } from "./types";
@@ -23,5 +23,20 @@ export async function readCatalogPage(
   return {
     items: member ? games : games.map(publicCatalogGame),
     hasMore: options.limit !== undefined && found.length === options.limit,
+  };
+}
+
+export async function readAnnouncedPage(
+  options: { offset?: number; limit: number; announcedWithinDays?: number },
+  signedIn: boolean | Promise<boolean>,
+): Promise<ExplorePage<AnnouncedGame>> {
+  const [found, member] = await Promise.all([catalog.search("", { ...options, sort: "announced" }), signedIn]);
+  const entries = cfBackend && !member ? await visitorCatalogEntries(found) : await projectCatalogEntries(found);
+  return {
+    items: entries.flatMap(({ source, game }) => {
+      const announcement = gameAnnouncement(source);
+      return announcement ? [{ game: member ? game : publicCatalogGame(game), announcement }] : [];
+    }),
+    hasMore: found.length === options.limit,
   };
 }

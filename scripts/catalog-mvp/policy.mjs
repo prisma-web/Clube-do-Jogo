@@ -1,6 +1,8 @@
 import { isIP } from "node:net";
-import { releaseDates } from "../../packages/domain/src/release-date.ts";
-import { values, releaseRows } from "../catalog-pilot/model.mjs";
+import { announcementDate, partialDate, periodEnd, releaseDate, releaseDates } from "../../packages/domain/src/release-date.ts";
+import { shiftDay } from "../../packages/domain/src/dates.ts";
+import { catalogPopularity } from "../../packages/domain/src/catalog-popularity.ts";
+import { values, releaseRows, announcementRows, unknownReleaseDate, sitelinkCount } from "../catalog-pilot/model.mjs";
 
 export const normalize = (s) =>
   String(s || "")
@@ -94,11 +96,88 @@ export const RELEASE_YEAR_BASIS = {
     "Wikidata: data de publicação (P577) mais antiga, sem qualificador de pré-lançamento",
 };
 export function markDerivedYear(provenance, derived, previous, at = new Date().toISOString()) {
+  const original = provenance.releaseYearDerived ? provenance.releaseYearDerived.previous : previous;
   if (derived.basis === "earliest-publication")
-    provenance.releaseYearDerived = { year: derived.year, previous: previous ?? null, basis: derived.basis, at };
+    provenance.releaseYearDerived = { year: derived.year, previous: original ?? null, basis: derived.basis, at };
   else delete provenance.releaseYearDerived;
   return provenance;
 }
+
+export const RELEASE_MOVE_MAX_YEARS = 5;
+const RELEASE_MOVES_KEPT = 10;
+
+export function nextReleaseYear(previous, derived, { pending = false, today = new Date().toISOString().slice(0, 10) } = {}) {
+  const current = Number(today.slice(0, 4));
+  if (!derived) {
+    if (pending && Number.isInteger(previous))
+      return { year: previous, moved: false, rejected: { year: null, reason: "Wikidata deixou de informar a data de lançamento" } };
+    return { year: previous ?? null, moved: false };
+  }
+  if (derived.year === previous) return { year: previous, basis: derived.basis, moved: false };
+  if (!previous || derived.basis === "full-release") return { year: derived.year, basis: derived.basis, moved: true };
+  if (previous < current - 1 && derived.year < current - 1) return { year: previous, moved: false };
+  if (Math.abs(derived.year - previous) > RELEASE_MOVE_MAX_YEARS)
+    return { year: previous, moved: false, rejected: { year: derived.year, reason: `mudança de mais de ${RELEASE_MOVE_MAX_YEARS} anos` } };
+  return { year: derived.year, basis: derived.basis, moved: true };
+}
+
+export const ANNOUNCED_UNDATED_MAX_YEARS = 3;
+const EARLY_ACCESS = /acesso antecipado|early access/i;
+
+export function firstPlayableDate(releases) {
+  const usable = (releases || []).filter((release) => release.rank !== "deprecated");
+  return [
+    ...releaseDates(usable).dates,
+    ...usable.filter((release) => EARLY_ACCESS.test(release.event || "")).flatMap(partialDate),
+  ].sort()[0] ?? null;
+}
+
+export function releasePending(entity, releases, today = new Date().toISOString().slice(0, 10)) {
+  if (releaseDates(releases).dates.length) return false;
+  const playable = firstPlayableDate(releases);
+  if (playable && periodEnd(playable) <= periodEnd(today)) return false;
+  const announced = announcementDate(announcementRows(entity));
+  if (!announced) return unknownReleaseDate(entity);
+  return announced <= today && announced >= shiftDay(today, -365 * ANNOUNCED_UNDATED_MAX_YEARS);
+}
+
+export function createdFallbackApplies(created, releases) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(created || "")) return false;
+  const first = firstPlayableDate(releases);
+  return !first || created.slice(0, 10) < first;
+}
+
+export function announcementFor(entity, releases, created = null) {
+  const at = announcementDate(announcementRows(entity));
+  if (at) return { at, source: "wikidata-p6949" };
+  if (created && createdFallbackApplies(created, releases)) return { at: created.slice(0, 10), source: "wikidata-created" };
+  return null;
+}
+
+export function recordReleaseMove(provenance, from, to, basis, at) {
+  provenance.releaseMoves = [...(provenance.releaseMoves || []), { from, to, basis, at }].slice(-RELEASE_MOVES_KEPT);
+  return provenance;
+}
+
+export const projectionFingerprint = (game) =>
+  JSON.stringify([
+    game.title,
+    game.aliases,
+    game.description,
+    game.platforms,
+    game.genres,
+    game.release_year,
+    releaseDate(game.releases || [], game.release_year ?? null),
+    game.releasePending === true,
+    game.announcement?.at ?? null,
+    game.announcement?.source ?? null,
+    game.image_url,
+    game.trailer_url,
+    game.screenshot_urls,
+    game.provenance?.cover?.url,
+  ]);
+
+const releaseOf = (releases, year) => ({ year: year ?? null, date: releaseDate(releases || [], year ?? null) });
 export const legacyBacked = (game) =>
   Boolean(game.provenance?.legacy) &&
   (!game.qid || game.provenance?.cover?.source === "igdb-legacy" || game.provenance?.synopsis?.source === "igdb-legacy");
@@ -203,28 +282,41 @@ export function metadataPatch(
   entity,
   label,
   at = new Date().toISOString(),
+  { created = null } = {},
 ) {
   const releases = releaseRows(entity, label);
   const derived = releaseYear(releases);
-  const year =
-    derived && (derived.basis === "full-release" || !game.release_year)
-      ? derived.year
+  const pending = releasePending(entity, releases, at.slice(0, 10));
+  const decision = nextReleaseYear(game.release_year ?? null, derived, { pending, today: at.slice(0, 10) });
+  const announcement = announcementFor(entity, releases, created);
+  const basis = decision.moved
+    ? decision.basis
+    : derived?.basis === "full-release" && derived.year === decision.year
+      ? "full-release"
       : null;
   const patch = {
     releases,
+    releasePending: pending,
+    popularity: catalogPopularity({ sitelinks: sitelinkCount(entity) }),
+    announcement: announcement ? { ...announcement, checkedAt: at } : null,
     provenance: {
       ...game.provenance,
       metadataCheckedAt: at,
-      releaseYear: year
-        ? RELEASE_YEAR_BASIS[derived.basis]
+      releaseYear: basis
+        ? RELEASE_YEAR_BASIS[basis]
         : game.provenance.releaseYear ||
           "Ano da ficha básica de 08/09; não deduzido de datas sem contexto",
     },
   };
-  if (year) {
-    patch.release_year = year;
-    if (year !== game.release_year) markDerivedYear(patch.provenance, derived, game.release_year, at);
+  if (decision.rejected) patch.provenance.releaseMoveRejected = { ...decision.rejected, at };
+  if (decision.moved) {
+    patch.release_year = decision.year;
+    markDerivedYear(patch.provenance, derived, game.release_year, at);
   }
+  const before = releaseOf(game.releases, game.release_year);
+  const after = releaseOf(releases, decision.year);
+  if (game.provenance?.metadataCheckedAt && (before.year !== after.year || before.date !== after.date))
+    recordReleaseMove(patch.provenance, before, after, decision.basis || "same-year", at);
   for (const [field, property] of [
     ["platforms", "P400"],
     ["genres", "P136"],

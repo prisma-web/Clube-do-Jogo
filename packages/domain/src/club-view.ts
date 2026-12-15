@@ -1,9 +1,8 @@
-import { formatMonth, formatShortDate } from './dates';
+import { formatMonth, formatShortDate, SHORT_MONTHS } from './dates';
 import type { GameStatus } from './diary';
 import type { ClubCycle, ProgressStatus } from './types';
 
 const DAY = 86_400_000;
-const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

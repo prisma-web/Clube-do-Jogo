@@ -35,7 +35,9 @@ import {
   clubBadgeTitle,
   dateChoiceLabels,
   discoverSourceLabels,
+  exploreOrder,
   exploreSource,
+  gamesOrderLabels,
   followActionLabel,
   followLabels,
   followRequestLabels,
@@ -130,6 +132,8 @@ test('pins the visible names of domain concepts', () => {
   });
   assert.deepEqual(discoverSourceLabels, { recent: 'Lançamentos', rated: 'Melhores notas', anticipated: 'Futuros' });
   assert.deepEqual(['popular', 'rated', ''].map(exploreSource), ['recent', 'rated', 'recent']);
+  assert.deepEqual(gamesOrderLabels, { recent: 'Lançamentos', rated: 'Melhores notas', anticipated: 'Futuros', announced: 'Anúncios' });
+  assert.deepEqual(['announced', 'anticipated', 'popular', ''].map(exploreOrder), ['announced', 'anticipated', 'recent', 'recent']);
   assert.deepEqual(ratingCriterionLabels, { graphics: 'Gráficos', gameplay: 'Gameplay', story: 'História', music: 'Música', fun: 'Diversão' });
   assert.deepEqual(appRoleLabels, { admin: 'Admin', member: 'Usuário comum' });
   assert.deepEqual(gotyAudienceLabels, { clubs: 'Meus clubes', following: 'Quem eu sigo' });

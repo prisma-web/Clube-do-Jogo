@@ -1,4 +1,5 @@
 import { coverAspect, withCoverAspect } from "@clube-do-jogo/domain/catalog-cover";
+import { POPULARITY_MAX } from "@clube-do-jogo/domain/catalog-popularity";
 import { projectRecord } from "../../apps/web/src/lib/file-catalog.ts";
 
 export const CGDB_SCHEMA = "cgdb";
@@ -109,11 +110,13 @@ export function buildRelease({ games, manifest, mediaBase }) {
     }
 
     const priority = Number(record.priority);
+    const popularity = Number(record.popularity);
     rows.push({
       id,
       title: game.title,
       aliases: game.aliases,
       priority: Number.isFinite(priority) ? priority : 0,
+      popularity: Number.isFinite(popularity) ? Math.min(POPULARITY_MAX, Math.max(0, popularity)) : 0,
       listed: !legacy,
       revision: game.revision,
       payload: { ...game, id, image_url, screenshot_urls },
@@ -131,6 +134,8 @@ export function buildRelease({ games, manifest, mediaBase }) {
       listed: rows.filter((row) => row.listed).length,
       legacy: rows.filter((row) => !row.listed).length,
       withCover: rows.filter((row) => row.payload.image_url).length,
+      announced: rows.filter((row) => row.payload.announced_at).length,
+      awaitingRelease: rows.filter((row) => row.payload.awaiting_release).length,
       screenshots: rows.reduce((total, row) => total + row.payload.screenshot_urls.length, 0),
       externalIds: rows.reduce((total, row) => total + row.externalIds.length, 0),
     },

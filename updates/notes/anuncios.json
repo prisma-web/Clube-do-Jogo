@@ -1,0 +1,7 @@
+{
+  "eyebrow": "INÍCIO",
+  "title": "Veja os jogos recém-anunciados",
+  "body": "O Início ganhou a seção Anúncios, logo depois de Lançamentos, com os jogos anunciados mais recentemente. Toque no título para ver a lista completa, também disponível em Buscar, na ordem Anúncios.",
+  "highlights": ["Cada jogo mostra há quanto tempo foi anunciado.", "Vêm aí agora aparece logo depois de Anúncios."],
+  "image": { "file": "anuncios.webp", "alt": "Início com a seção Anúncios, mostrando capas de jogos e há quantos dias cada um foi anunciado.", "width": 860, "height": 500, "position": "top" }
+}

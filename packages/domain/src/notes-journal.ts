@@ -1,4 +1,4 @@
-import { formatLocalClock } from './dates';
+import { formatLocalClock, SHORT_MONTHS } from './dates';
 import { dayKey, formatDayHeading } from './when';
 import { notesTimeline, type NoteSeparator } from './registros';
 import type { GameLog } from './diary';
@@ -46,8 +46,6 @@ export interface TimelineSegment<T> {
   entries: Array<TimelineDay<T> | NoteSeparator>;
 }
 
-const monthNames = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
 export function cyclePeriodOf(club: { id: string; name: string }, cycle: CyclePeriodRow): NoteCyclePeriod {
   return {
     clubId: club.id,
@@ -60,7 +58,7 @@ export function cyclePeriodOf(club: { id: string; name: string }, cycle: CyclePe
 
 export function shortCycleMonth(month: string): string {
   const [year, monthNumber] = month.split('-').map(Number);
-  const name = monthNames[(monthNumber || 0) - 1];
+  const name = SHORT_MONTHS[(monthNumber || 0) - 1];
   return name && year ? `${name} ${year}` : month;
 }
 

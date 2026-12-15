@@ -242,6 +242,7 @@ export class DemoStore {
       reviews: [],
       lists: [],
       upcoming: [],
+      announced: [],
       people: [],
     });
   }

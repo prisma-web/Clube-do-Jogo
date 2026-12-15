@@ -1,0 +1,794 @@
+{
+ "source": "Wikidata entities cached by the local catalog on 2026-12-15, trimmed to P577 and P6949",
+ "labels": {
+  "Q17042291": "early access",
+  "Q116856827": "full release"
+ },
+ "created": {
+  "Q20743350": "2015-07-31T21:13:53Z",
+  "Q141481458": "2026-09-16T19:47:37Z"
+ },
+ "entities": {
+  "Q163628": {
+   "id": "Q163628",
+   "labels": {
+    "en": {
+     "value": "Counter-Strike"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "deprecated",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2000-11-09T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2013-01-25T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1999-06-19T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "preferred",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2000-11-14T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q1060323": {
+   "id": "Q1060323",
+   "labels": {
+    "en": {
+     "value": "The Legend of Zelda: Link's Awakening"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-06-06T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-08-00T00:00:00Z",
+         "precision": 10
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-11-18T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "preferred",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-12-00T00:00:00Z",
+         "precision": 10
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1998-12-12T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1998-12-15T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1999-01-01T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-12-31T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1993-08-31T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q66035140": {
+   "id": "Q66035140",
+   "labels": {
+    "en": {
+     "value": "A Short Hike"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2019-04-05T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "preferred",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2019-07-30T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2020-08-18T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2021-11-16T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q114858023": {
+   "id": "Q114858023",
+   "labels": {
+    "en": {
+     "value": "Age of Mythology: Retold"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      }
+     },
+     {
+      "rank": "preferred",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-09-04T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-08-28T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q3564653": {
+   "id": "Q3564653",
+   "labels": {
+    "en": {
+     "value": "WCW Wrestling"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1990-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      }
+     },
+     {
+      "rank": "preferred",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1990-02-01T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+1989-12-09T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q63049691": {
+   "id": "Q63049691",
+   "labels": {
+    "en": {
+     "value": "Iron Man VR"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "somevalue"
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2019-03-25T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q7532694": {
+   "id": "Q7532694",
+   "labels": {
+    "en": {
+     "value": "Six Days in Fallujah"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "deprecated",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2022-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      }
+     },
+     {
+      "rank": "deprecated",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2021-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2023-06-22T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "rank": "deprecated",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2025-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q116856827"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2021-02-11T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q65040537": {
+   "id": "Q65040537",
+   "labels": {
+    "en": {
+     "value": "Witchfire"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2023-09-20T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2017-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q125419457": {
+   "id": "Q125419457",
+   "labels": {
+    "en": {
+     "value": "Slay the Spire 2"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "deprecated",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2025-00-00T00:00:00Z",
+         "precision": 9
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2026-03-05T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-04-10T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q123698822": {
+   "id": "Q123698822",
+   "labels": {
+    "en": {
+     "value": "Windblown"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-10-24T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2023-12-07T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q129583132": {
+   "id": "Q129583132",
+   "labels": {
+    "en": {
+     "value": "Heroes of Might and Magic: Olden Era"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2026-04-30T00:00:00Z",
+         "precision": 11
+        }
+       }
+      },
+      "qualifiers": {
+       "P3831": [
+        {
+         "datavalue": {
+          "value": {
+           "id": "Q17042291"
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2024-08-22T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q125405366": {
+   "id": "Q125405366",
+   "labels": {
+    "en": {
+     "value": "Persona 6"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "somevalue"
+      }
+     }
+    ],
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2026-06-07T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q142463737": {
+   "id": "Q142463737",
+   "labels": {
+    "en": {
+     "value": "Besiege Together"
+    }
+   },
+   "claims": {
+    "P6949": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2026-12-10T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Q20743350": {
+   "id": "Q20743350",
+   "labels": {
+    "en": {
+     "value": "Titanic: Honor and Glory"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "somevalue"
+      }
+     }
+    ]
+   }
+  },
+  "Q141481458": {
+   "id": "Q141481458",
+   "labels": {
+    "en": {
+     "value": "Cuboy Adventure"
+    }
+   },
+   "claims": {
+    "P577": [
+     {
+      "rank": "normal",
+      "mainsnak": {
+       "snaktype": "value",
+       "datavalue": {
+        "value": {
+         "time": "+2026-10-15T00:00:00Z",
+         "precision": 11
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

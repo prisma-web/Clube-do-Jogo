@@ -75,8 +75,29 @@ test('legacy records are released unlisted and records under review are skipped'
   assert.equal(release.rows[0].listed, false);
   assert.deepEqual(release.rows[0].externalIds, []);
   assert.deepEqual(release.stats, {
-    records: 2, release: 1, listed: 0, legacy: 1, withCover: 1, screenshots: 0, externalIds: 0,
+    records: 2, release: 1, listed: 0, legacy: 1, withCover: 1, screenshots: 0, externalIds: 0, announced: 0, awaitingRelease: 0,
   });
+});
+
+test('the announcement, an open release and the popularity travel to the index and the payload', () => {
+  const release = buildRelease({
+    games: [
+      record({ release_year: null, releases: [], releasePending: true, popularity: 240,
+        announcement: { at: '2026-12-10', source: 'wikidata-p6949', checkedAt: '2026-12-15T10:00:00Z' } }),
+      record({ id: MIKU, qid: 'Q2', title: 'Datado', release_year: 2027, releasePending: true, popularity: -3,
+        image_url: `/api/local-catalog/${MIKU}/cover`, screenshot_urls: [] }),
+    ],
+    manifest,
+    mediaBase: BASE,
+  });
+  assert.deepEqual(release.problems, []);
+  const [announced, dated] = release.rows;
+  assert.deepEqual([announced.payload.announced_at, announced.payload.announced_source, announced.payload.awaiting_release], ['2026-12-10', 'wikidata-p6949', true]);
+  assert.equal(announced.popularity, 100, 'popularity stays within the 0–100 the index uses');
+  assert.equal(dated.popularity, 0);
+  assert.ok(!('awaiting_release' in dated.payload), 'a game with a release year is never awaiting a date');
+  assert.ok(!('announced_at' in dated.payload));
+  assert.deepEqual([release.stats.announced, release.stats.awaitingRelease], [1, 1]);
 });
 
 test('an edition pack cover keeps the main published cover', () => {
