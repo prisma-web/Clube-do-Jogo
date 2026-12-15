@@ -42,6 +42,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL || secrets.EXPO_PUBLIC_API_BASE_URL }}
       EXPO_PUBLIC_SITE_URL: ${{ vars.EXPO_PUBLIC_SITE_URL || secrets.EXPO_PUBLIC_SITE_URL }}
+      EXPO_PUBLIC_CF_API_URL: ${{ vars.EXPO_PUBLIC_CF_API_URL || secrets.EXPO_PUBLIC_CF_API_URL }}
+      EXPO_PUBLIC_NEON_DATA_API_URL: ${{ vars.EXPO_PUBLIC_NEON_DATA_API_URL || secrets.EXPO_PUBLIC_NEON_DATA_API_URL }}
       EXPO_PUBLIC_MEDIA_UPLOADS: ${{ vars.EXPO_PUBLIC_MEDIA_UPLOADS }}
       EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.EXPO_PUBLIC_TURNSTILE_SITE_KEY }}
     steps:
@@ -65,6 +67,14 @@ jobs:
           done
           if (( ${#missing[@]} )); then
             echo "::error::Faltam secrets ou variables do repositório: ${missing[*]}. Veja docs/mobile-release.md."
+            exit 1
+          fi
+          origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?'
+          cf_api_url="$origin"'(/[A-Za-z0-9._~/-]*)?$'
+          neon_data_api_url="$origin"'(/[A-Za-z0-9._~/-]*)?/rest/v1/*$'
+          if [[ -n "$EXPO_PUBLIC_CF_API_URL$EXPO_PUBLIC_NEON_DATA_API_URL" ]] &&
+            ! [[ "$EXPO_PUBLIC_CF_API_URL" =~ $cf_api_url && "$EXPO_PUBLIC_NEON_DATA_API_URL" =~ $neon_data_api_url ]]; then
+            echo "::error::EXPO_PUBLIC_CF_API_URL e EXPO_PUBLIC_NEON_DATA_API_URL precisam estar as duas vazias ou as duas com URLs https válidas, a segunda terminando em /rest/v1. Veja docs/deploy-runbook.md, passo 8."
             exit 1
           fi
           echo "APP_VERSION=${TAG#v}" >> "$GITHUB_ENV"
