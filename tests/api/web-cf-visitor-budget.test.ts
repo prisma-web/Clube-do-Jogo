@@ -27,6 +27,8 @@ const list = (n: number, title = `Lista ${n}`, user = person(n), description: st
   list: { id: id(3, n), title, description, ranked: false, visibility: 'public', item_count: 1, covers: [] },
 });
 const without = (row: Record<string, unknown>, ...columns: string[]) => Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column)));
+const memberOnly = (game: Record<string, unknown>) => without(game, 'release_date', 'created_by', 'merged_into', 'created_at');
+const announced = (n: number) => ({ announced_at: `2026-12-0${n + 1}`, announced_source: n % 2 ? 'wikidata-created' : 'wikidata-p6949' });
 const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, n) => make(n));
 
 let community: { people: ReturnType<typeof person>[]; lists: ReturnType<typeof list>[] };
@@ -42,7 +44,7 @@ web.state.rpcs = {
   search_people: (body) => pageOf(community.people, body),
   project_catalog_games: ({ payloads }) =>
     (payloads as Array<Record<string, unknown>>).map(({ id: catalogId, ...record }) => {
-      const payload = without(record, 'details', 'aliases', 'revision');
+      const payload = without(record, 'details', 'aliases', 'revision', 'announced_at', 'announced_source');
       const link = web.state.links.find((entry) => entry.catalog_id === catalogId);
       const gameId = link?.game_id ?? catalogId;
       if (web.state.links.some((entry) => entry.game_id === gameId && entry.catalog_id !== catalogId)) return { catalog_id: catalogId, game: null };
@@ -80,7 +82,7 @@ const crawl = (round: number): RouteCase[] =>
     const key = round * 100 + n;
     const params = { id: id(1, key) };
     return [
-      { route: 'api/discover', as: 'visitor', status: 200, query: `anonymous=1&source=${['popular', 'rated', 'recent', 'anticipated'][n % 4]}&offset=${key}&q=termo${key}` },
+      { route: 'api/discover', as: 'visitor', status: 200, query: `anonymous=1&source=${['popular', 'rated', 'recent', 'anticipated', 'announced'][n % 5]}&offset=${key}&q=termo${key}` },
       { route: 'api/discover', as: 'visitor', status: 401, query: `anonymous=1&source=${n % 2 ? 'friends' : 'ranking'}&club_id=${params.id}` },
       { route: 'api/search', as: 'visitor', status: 200, query: `anonymous=1&q=termo${key}` },
       { route: 'api/search/all', as: 'visitor', status: 200, query: `q=lista+${key}` },
@@ -93,6 +95,7 @@ const crawl = (round: number): RouteCase[] =>
   }).flat();
 
 test('a crawler on hundreds of distinct addresses reads the club database once an hour', async () => {
+  web.state.catalog = many(5, (n) => catalogGame(n, announced(n)));
   community = { people: many(900, (n) => person(n)), lists: many(900, (n) => list(n)) };
   for (let hour = 0; hour < 3; hour += 1) {
     const addresses = crawl(hour);
@@ -137,8 +140,7 @@ test('a visitor gets the ids and fields a member gets, linked games included', a
   const visitor = await read<Page>('api/discover', { query: 'source=rated&anonymous=1' });
   assert.deepEqual(web.state.data, []);
   assert.deepEqual(visitor.items.map(({ game }) => game.id), [id(1, 0), id(9, 1), id(1, 3), id(1, 4), id(1, 8)]);
-  const shared = (game: Record<string, unknown>) => without(game, 'release_date', 'created_by', 'merged_into', 'created_at');
-  assert.deepEqual(visitor.items.map(({ game }) => game), member.items.map(({ game }) => shared(game)));
+  assert.deepEqual(visitor.items.map(({ game }) => game), member.items.map(({ game }) => memberOnly(game)));
 
   const search = await read<Array<Record<string, unknown>>>('api/search', { query: 'q=jogo&anonymous=1' });
   const all = await read<Everything>('api/search/all', { query: 'q=jogo' });
@@ -146,6 +148,34 @@ test('a visitor gets the ids and fields a member gets, linked games included', a
   for (const games of [search, all.games.items, home.recent]) assert.deepEqual(games, visitor.items.map(({ game }) => game));
   for (const { game } of visitor.items) assert.deepEqual(await read('api/catalog/games/[id]', { params: { id: String(game.id) } }), game);
   for (const gone of [linked.catalog_id, id(1, 9)]) assert.equal((await visit('api/catalog/games/[id]', { params: { id: gone } })).status, 404, gone);
+});
+
+test('a visitor gets announced games with their announcement, linked games included, without the club database', async () => {
+  const linked = { catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: 113112, platform_ids: [6, 130] };
+  Object.assign(web.state, { links: [linked], catalog: many(5, (n) => catalogGame(n, n === 2 ? {} : announced(n))) });
+  type Announced = { game: Record<string, unknown>; announcement: unknown };
+  type Page = { items: Announced[] };
+  const member = (await (await signedIn('api/discover', { query: 'source=announced' })).json()) as Page;
+  assert.deepEqual(web.state.data, ['service POST rpc/project_catalog_games']);
+  const visitor = await read<Page>('api/discover', { query: 'source=announced&anonymous=1' });
+  assert.deepEqual(web.state.data, []);
+  assert.deepEqual(
+    visitor.items.map(({ game, announcement }) => [game.id, announcement]),
+    [
+      [id(1, 0), { announced_at: '2026-12-01', source: 'wikidata-p6949' }],
+      [id(9, 1), { announced_at: '2026-12-02', source: 'wikidata-created' }],
+      [id(1, 3), { announced_at: '2026-12-04', source: 'wikidata-created' }],
+      [id(1, 4), { announced_at: '2026-12-05', source: 'wikidata-p6949' }],
+    ],
+  );
+  assert.deepEqual(visitor.items, member.items.map(({ game, announcement }) => ({ game: memberOnly(game), announcement })));
+
+  const home = await read<{ announced: Announced[] }>('api/explore', { query: 'anonymous=1' });
+  assert.ok(!web.state.data.includes('service POST rpc/project_catalog_games'));
+  assert.deepEqual(home.announced, visitor.items);
+  const memberHome = (await (await signedIn('api/explore')).json()) as { announced: Announced[] };
+  assert.ok(web.state.data.includes('service POST rpc/project_catalog_games'));
+  assert.deepEqual(memberHome.announced, member.items);
 });
 
 test('a game page opened signed out keeps its id when the reader signs in, and only then the game is written', async () => {
