@@ -2,11 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   answerInRound,
-  parseQuickVotingClosedAt,
-  QUICK_VOTING_REST_MS,
-  quickVotingOpensOnArrival,
   quickVoteFailedMessage,
-  quickVotingResting,
   quickVotingRound,
   quickVoteLean,
   releaseChoice,
@@ -100,31 +96,6 @@ test('the ledger store keeps one ledger per ballot and notifies only on change',
   assert.equal(store.get('club-2:2027-01'), emptyVoteLedger);
   assert.equal(store.get('club-1:2027-01').size, 1);
   stop();
-});
-
-test('the deck rests for six hours after it is closed', () => {
-  const closedAt = Date.UTC(2026, 11, 5, 12);
-  assert.equal(QUICK_VOTING_REST_MS, 6 * 60 * 60 * 1000);
-  assert.equal(quickVotingResting(null, closedAt), false);
-  assert.equal(quickVotingResting(closedAt, closedAt + QUICK_VOTING_REST_MS - 1), true);
-  assert.equal(quickVotingResting(closedAt, closedAt + QUICK_VOTING_REST_MS), false);
-  assert.equal(quickVotingResting(closedAt + QUICK_VOTING_REST_MS + 1, closedAt), false);
-});
-
-test('the deck opens on arrival only when there is something to vote and it is not resting', () => {
-  const now = Date.UTC(2026, 11, 5, 12);
-  assert.equal(quickVotingOpensOnArrival(3, null, now), true);
-  assert.equal(quickVotingOpensOnArrival(0, null, now), false);
-  assert.equal(quickVotingOpensOnArrival(3, now - 60_000, now), false);
-  assert.equal(quickVotingOpensOnArrival(3, now - QUICK_VOTING_REST_MS, now), true);
-});
-
-test('a stored closing time is read back or ignored when unusable', () => {
-  assert.equal(parseQuickVotingClosedAt('1765000000000'), 1765000000000);
-  assert.equal(parseQuickVotingClosedAt(null), null);
-  assert.equal(parseQuickVotingClosedAt(''), null);
-  assert.equal(parseQuickVotingClosedAt('ontem'), null);
-  assert.equal(parseQuickVotingClosedAt('-5'), null);
 });
 
 test('only the stamp of the direction that wins shows while dragging', () => {

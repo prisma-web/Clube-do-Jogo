@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { keepQuickVotingClosed } from './quick-voting';
 
 test('shows the public landing page', async ({ page }) => {
   await page.goto('/');
@@ -9,7 +8,6 @@ test('shows the public landing page', async ({ page }) => {
 });
 
 test('opens the demo club page and its voting', async ({ page }) => {
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo/jogo-do-mes');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
@@ -27,7 +25,6 @@ test('legacy top-level club routes open the current club', async ({ page }) => {
 });
 
 test('the old club subpages open their tab', async ({ page }) => {
-  await keepQuickVotingClosed(page);
   for (const [path, tab] of [['ranking', 'Votação'], ['membros', 'Membros'], ['estante', 'Estante'], ['ciclos', 'Estante']]) {
     await page.goto(`/c/clube-do-jogo/${path}`);
     await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');

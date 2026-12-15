@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { keepQuickVotingClosed } from './quick-voting';
 
 test('conversation preview shows the replied message quote inside a reply bubble', async ({ page }) => {
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo');
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
 

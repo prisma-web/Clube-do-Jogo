@@ -1,5 +1,4 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { keepQuickVotingClosed } from './quick-voting';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -44,7 +43,6 @@ async function navigate(page: Page, href: string) {
 }
 
 async function openClub(page: Page) {
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo');
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState('networkidle');

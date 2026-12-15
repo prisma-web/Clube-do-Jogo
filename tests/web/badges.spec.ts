@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { keepQuickVotingClosed } from './quick-voting';
 
 test('cartões de selo não têm barra lateral e cada tipo tem sua medalha nos temas e a medalha abre popover no ranking', async ({ page }) => {
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=estante');
 
   const shelf = page.getByTestId('club-badges');

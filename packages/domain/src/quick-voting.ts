@@ -54,25 +54,6 @@ export function quickVoteLean(choice: VoteChoice, dx: number, dy: number): numbe
   return 0;
 }
 
-export const QUICK_VOTING_REST_MS = 6 * 60 * 60 * 1000;
-
-export function quickVotingClosedKey(userId: string, clubId: string): string {
-  return `clube-do-jogo:quick-voting-closed:${userId}:${clubId}`;
-}
-
-export function parseQuickVotingClosedAt(raw: string | null | undefined): number | null {
-  const value = raw ? Number(raw) : Number.NaN;
-  return Number.isFinite(value) && value > 0 ? value : null;
-}
-
-export function quickVotingResting(closedAt: number | null, now: number): boolean {
-  return closedAt !== null && Math.abs(now - closedAt) < QUICK_VOTING_REST_MS;
-}
-
-export function quickVotingOpensOnArrival(pending: number, closedAt: number | null, now: number): boolean {
-  return pending > 0 && !quickVotingResting(closedAt, now);
-}
-
 export function quickVoteFailedMessage(title: string, reason: string): string {
   return `O voto em “${title}” não foi salvo e a carta voltou para o topo. ${reason}`;
 }

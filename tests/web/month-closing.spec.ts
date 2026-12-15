@@ -1,6 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { formatMonth, monthClosingLabels, monthKey, shiftMonth } from '@clube-do-jogo/domain';
-import { keepQuickVotingClosed } from './quick-voting';
 
 function textContrast(target: Locator) {
   return target.evaluate(element => {
@@ -22,7 +21,6 @@ function textContrast(target: Locator) {
 
 test('estante, gráfico sem distorção, volta para a discussão e contraste do botão em todos os temas', async ({ page }) => {
   const closedMonth = shiftMonth(monthKey(), -1);
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo');
 
   await page.getByRole('tab', { name: 'Estante', exact: true }).click();

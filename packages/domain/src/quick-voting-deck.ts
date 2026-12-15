@@ -1,6 +1,5 @@
 import { quickDeckEntranceCards } from './quick-voting-card';
 import type { QuickVotingRound } from './quick-voting';
-import { parseQuickVotingClosedAt, quickVotingClosedKey } from './quick-voting';
 import type { VoteChoice, VoteReason } from './types';
 
 export const QUICK_DECK_STACK = [
@@ -300,14 +299,6 @@ export function restoreQuickVotingRound(store: QuickVotingStore, key: string): Q
 
 export function saveQuickVotingRound(store: QuickVotingStore, round: QuickVotingRound): void {
   safeWrite(store, quickDeckRoundStorageKey(round.key), JSON.stringify(Array.from(round.reviewed).slice(-QUICK_DECK_ROUND_KEEP)));
-}
-
-export function readQuickVotingClosedAt(store: QuickVotingStore, userId: string, clubId: string): number | null {
-  return parseQuickVotingClosedAt(safeRead(store, quickVotingClosedKey(userId, clubId)));
-}
-
-export function recordQuickVotingClosed(store: QuickVotingStore, userId: string, clubId: string, at: number): void {
-  safeWrite(store, quickVotingClosedKey(userId, clubId), String(at));
 }
 
 export function claimQuickDeckOpened(store: QuickVotingStore, clubId: string, voteMonth: string): boolean {

@@ -50,7 +50,6 @@ import {
   ballotProgress,
   quickVotingRound,
   roundForKey,
-  recordQuickVotingClosed,
   releaseChoice,
   undoInRound,
   voteChoiceLabels,
@@ -72,7 +71,7 @@ import { haptic, Icon, Press, Text } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../../club/use-club-cycle';
-import { localQuickVotingStore, quickDeckOpen, sessionQuickVotingStore } from '../quick-voting';
+import { quickDeckOpen, sessionQuickVotingStore } from '../quick-voting';
 import { alpha, mix, useTones, VOTE_CHOICE_OPTIONS, type Tone } from '../tone';
 import { VoteReasonSheet } from '../VoteReasonSheet';
 import { cardAccessibilityLabel } from './card-paint';
@@ -624,7 +623,6 @@ export function QuickVotingDeck() {
     quickDeckOpen.set(false);
     if (closed.current) return;
     closed.current = true;
-    if (userId && clubId) recordQuickVotingClosed(localQuickVotingStore, userId, clubId, Date.now());
     void queryClient.invalidateQueries({ queryKey: keys.ranking(session, month, false) });
   };
   const closeRef = useRef(close);
