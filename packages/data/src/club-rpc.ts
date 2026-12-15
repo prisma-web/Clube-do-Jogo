@@ -1,5 +1,6 @@
 import { clubErrorMessage, errorLabels, isNetworkError, OFFLINE_MESSAGE, stableError, UserFacingError, type BackendErrorLike } from '@clube-do-jogo/domain';
-import { untypedClient, type DataSupabaseClient } from './supabase';
+import { untypedClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export class ClubRpcError extends UserFacingError {
   readonly key: string | null;
@@ -30,7 +31,7 @@ export function clubRpcError(error: unknown, fallback: string): ClubRpcError {
 }
 
 export async function callRpc<T>(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   name: string,
   args: Record<string, unknown> | undefined,
   fallback: string,

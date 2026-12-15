@@ -5,7 +5,7 @@ import { CloudOff, Ellipsis, UserPlus } from "lucide-react";
 import Link from "@/components/app-link";
 import { useClub } from "@/components/club-provider";
 import { useAppPick } from "@/components/app-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useClubMembers, writeQuery } from "@clube-do-jogo/client";
 import { PersonAvatar, PersonLink, profilePath, usePersonWarmup } from "@/components/person-link";
@@ -112,7 +112,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   const banned = people.filter((person) => person.status === "banned");
 
   async function act(member: Member, action: Action, announce = true) {
-    const error = await manageClubMember(createClient(), clubId!, member.user_id, action).then(
+    const error = await manageClubMember(createDataPort().database, clubId!, member.user_id, action).then(
       () => null,
       (reason: unknown) => reason,
     );

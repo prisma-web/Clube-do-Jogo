@@ -11,7 +11,7 @@ import {
 } from "@clube-do-jogo/data";
 import { ACCOUNT_MESSAGES, accountDeletionRefusal, GOOGLE_ACCOUNT_DELETION, unblockedMessage } from "@clube-do-jogo/domain";
 import { webCf } from "@/lib/cf-ports";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { useAppPick } from "./app-provider";
 import { exportLocalNotes } from "@/lib/local-notes";
 import { apiFetch } from "@/lib/api-client";
@@ -63,7 +63,7 @@ export function BlockedPeople() {
   useEffect(() => {
     if (!user || isDemo) return;
     let alive = true;
-    fetchBlockedPeople(createClient(), user.id).then(
+    fetchBlockedPeople(createDataPort().database, user.id).then(
       (people) => {
         if (alive) setBlocked(people);
       },
@@ -78,7 +78,7 @@ export function BlockedPeople() {
     const previous = blocked;
     setBlocked((current) => current.filter((item) => item.id !== person.id));
     try {
-      await saveBlock(createClient(), user!.id, person.id, false);
+      await saveBlock(createDataPort().database, user!.id, person.id, false);
     } catch {
       setBlocked(previous);
       toast.show({ message: ACCOUNT_MESSAGES.unblockFailed, tone: "error" });
@@ -88,7 +88,7 @@ export function BlockedPeople() {
       message: unblockedMessage(person.name),
       undo: () => {
         setBlocked(previous);
-        saveBlock(createClient(), user!.id, person.id, true).catch(() =>
+        saveBlock(createDataPort().database, user!.id, person.id, true).catch(() =>
           setBlocked((current) => current.filter((item) => item.id !== person.id)),
         );
       },
@@ -185,7 +185,7 @@ export function AccountDataControls() {
             return;
           }
           try {
-            const result = await requestAccountDeletion(createClient(), user!.id);
+            const result = await requestAccountDeletion(createDataPort().database, user!.id);
             say(result === "already-requested" ? ACCOUNT_MESSAGES.deletionAlready : ACCOUNT_MESSAGES.deletionDone);
           } catch {
             say(ACCOUNT_MESSAGES.deletionFailed, "error");

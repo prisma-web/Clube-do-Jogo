@@ -1,6 +1,7 @@
 import { enabledOAuthProviders, type OAuthProvider } from '@clube-do-jogo/domain';
 import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, type AccountExportResponse } from './api-contracts';
+import type { DatabasePort } from './port';
 import type { DataSupabaseClient } from './supabase';
 
 export interface AccountSession {
@@ -17,7 +18,7 @@ function accountSession(value: unknown): AccountSession[] {
   return [{ id: row.id, created_at: row.created_at, user_agent: typeof row.user_agent === 'string' ? row.user_agent : null, current: row.current === true }];
 }
 
-export async function listOwnSessions(supabase: DataSupabaseClient): Promise<AccountSession[]> {
+export async function listOwnSessions(supabase: DatabasePort): Promise<AccountSession[]> {
   const { data, error } = await supabase.rpc('list_own_sessions');
   if (error) throw error;
   return (Array.isArray(data) ? data : []).flatMap(accountSession);
@@ -33,7 +34,7 @@ export interface BlockedPerson {
   name: string | null;
 }
 
-export async function fetchBlockedPeople(supabase: DataSupabaseClient, userId: string): Promise<BlockedPerson[]> {
+export async function fetchBlockedPeople(supabase: DatabasePort, userId: string): Promise<BlockedPerson[]> {
   const { data, error } = await supabase.from('user_blocks').select('blocked_user_id').eq('user_id', userId);
   if (error) throw error;
   const ids = (data ?? []).map((row) => row.blocked_user_id);
@@ -45,7 +46,7 @@ export async function fetchBlockedPeople(supabase: DataSupabaseClient, userId: s
 
 export type AccountDeletionRequest = 'requested' | 'already-requested';
 
-export async function requestAccountDeletion(supabase: DataSupabaseClient, userId: string): Promise<AccountDeletionRequest> {
+export async function requestAccountDeletion(supabase: DatabasePort, userId: string): Promise<AccountDeletionRequest> {
   const { error } = await supabase.from('account_deletion_requests').insert({ user_id: userId });
   if (error?.code === '23505') return 'already-requested';
   if (error) throw error;

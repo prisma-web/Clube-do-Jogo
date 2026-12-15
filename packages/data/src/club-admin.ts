@@ -14,33 +14,34 @@ import {
 import { readApiJson, type ApiTransport } from './api';
 import { apiRoutes, type BillingCheckoutRequest, type BillingCheckoutResponse, type BillingProductsResponse } from './api-contracts';
 import { callRpc, ClubRpcError } from './club-rpc';
-import { rpcArgsWithNulls, type DataSupabaseClient } from './supabase';
+import { rpcArgsWithNulls } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface CreatedClub {
   id: string;
   slug: string;
 }
 
-export function createClub(supabase: DataSupabaseClient, name: string, slug: string): Promise<CreatedClub> {
+export function createClub(supabase: DatabasePort, name: string, slug: string): Promise<CreatedClub> {
   return callRpc<CreatedClub>(supabase, 'create_club', { club_name: name, club_slug: slug }, 'Não foi possível criar o clube. Tente novamente.');
 }
 
-export function archiveClub(supabase: DataSupabaseClient, clubId: string): Promise<null> {
+export function archiveClub(supabase: DatabasePort, clubId: string): Promise<null> {
   return callRpc<null>(supabase, 'archive_club', { target_club: clubId }, 'Não foi possível arquivar o clube. Tente novamente.');
 }
 
-export async function readClubSettings(supabase: DataSupabaseClient, clubId: string): Promise<ClubSettingsForm> {
+export async function readClubSettings(supabase: DatabasePort, clubId: string): Promise<ClubSettingsForm> {
   const { data, error } = await supabase.from('club_settings').select('*').eq('club_id', clubId).single();
   if (error) throw new ClubRpcError('Não foi possível carregar as configurações do clube.');
   return clubSettingsFromRow(data as ClubSettingsRow);
 }
 
-export async function saveClubSettings(supabase: DataSupabaseClient, clubId: string, form: ClubSettingsForm, saved: ClubSettingsForm | null): Promise<void> {
+export async function saveClubSettings(supabase: DatabasePort, clubId: string, form: ClubSettingsForm, saved: ClubSettingsForm | null): Promise<void> {
   const { error } = await supabase.from('club_settings').update(clubSettingsUpdate(form, saved)).eq('club_id', clubId);
   if (error) throw new ClubRpcError('Não foi possível salvar as configurações.');
 }
 
-export async function readMemberInvitesSetting(supabase: DataSupabaseClient, clubId: string): Promise<{ member_invites: boolean } | null> {
+export async function readMemberInvitesSetting(supabase: DatabasePort, clubId: string): Promise<{ member_invites: boolean } | null> {
   const { data, error } = await supabase.from('club_settings').select('member_invites').eq('club_id', clubId).maybeSingle();
   if (error) throw error;
   return data as { member_invites: boolean } | null;
@@ -57,7 +58,7 @@ export interface ClubAppearance {
   picture: ClubPhoto | null;
 }
 
-export async function readClubAppearance(supabase: DataSupabaseClient, clubIds: readonly string[]): Promise<Record<string, ClubAppearance>> {
+export async function readClubAppearance(supabase: DatabasePort, clubIds: readonly string[]): Promise<Record<string, ClubAppearance>> {
   if (!clubIds.length) return {};
   const settings = await supabase.from('club_settings').select('club_id, art, picture_updated_at').in('club_id', [...clubIds]);
   if (settings.error) throw settings.error;
@@ -74,7 +75,7 @@ export async function readClubAppearance(supabase: DataSupabaseClient, clubIds: 
   return Object.fromEntries(rows.map(row => [row.club_id, { art: row.art ?? null, pictureVersion: row.picture_updated_at, picture: photos.get(row.club_id) ?? null }]));
 }
 
-export async function setClubArt(supabase: DataSupabaseClient, clubId: string, art: number | null): Promise<void> {
+export async function setClubArt(supabase: DatabasePort, clubId: string, art: number | null): Promise<void> {
   const { error } = await supabase.from('club_settings').update({ art }).eq('club_id', clubId);
   if (error) throw new ClubRpcError('Não foi possível trocar a arte do clube.');
 }
@@ -87,20 +88,20 @@ export function clubPictureError(error: { message?: string; hint?: string } | nu
   return 'Não foi possível salvar a imagem do clube.';
 }
 
-export async function setClubPicture(supabase: DataSupabaseClient, clubId: string, picture: string | null): Promise<string | null> {
+export async function setClubPicture(supabase: DatabasePort, clubId: string, picture: string | null): Promise<string | null> {
   const { data, error } = await supabase.rpc('set_club_picture', rpcArgsWithNulls<'set_club_picture'>({ target_club: clubId, picture }));
   if (error) throw new ClubRpcError(clubPictureError(error));
   return data;
 }
 
-export async function setClubPictureCrop(supabase: DataSupabaseClient, clubId: string, crop: AvatarCrop): Promise<string | null> {
+export async function setClubPictureCrop(supabase: DatabasePort, clubId: string, crop: AvatarCrop): Promise<string | null> {
   const { x, y, zoom } = crop;
   const { data, error } = await supabase.rpc('set_club_picture_crop', { target_club: clubId, picture_crop: { x, y, zoom } });
   if (error) throw new ClubRpcError(clubPictureError(error));
   return data;
 }
 
-export async function readClubPlan(supabase: DataSupabaseClient, clubId: string): Promise<ClubPlan> {
+export async function readClubPlan(supabase: DatabasePort, clubId: string): Promise<ClubPlan> {
   const [cap, members, boost] = await Promise.all([
     supabase.rpc('club_capabilities', { target_club: clubId }),
     supabase.from('club_memberships').select('user_id', { count: 'exact', head: true }).eq('club_id', clubId).eq('status', 'active'),
@@ -114,7 +115,7 @@ export const CLUB_PURCHASES_LIMIT = 50;
 export const CLUB_REPORTS_LIMIT = 100;
 export const CLUB_AUDIT_EVENTS_LIMIT = 50;
 
-export async function readClubPurchases(supabase: DataSupabaseClient, clubId: string, buyerId: string): Promise<ClubPurchase[]> {
+export async function readClubPurchases(supabase: DatabasePort, clubId: string, buyerId: string): Promise<ClubPurchase[]> {
   const { data, error } = await supabase
     .from('checkout_orders')
     .select('id,product,theme_id,months,amount_cents,status,created_at')
@@ -126,7 +127,7 @@ export async function readClubPurchases(supabase: DataSupabaseClient, clubId: st
   return (data || []) as ClubPurchase[];
 }
 
-export async function readClubModeration(supabase: DataSupabaseClient, clubId: string, manager: boolean): Promise<ClubModerationData> {
+export async function readClubModeration(supabase: DatabasePort, clubId: string, manager: boolean): Promise<ClubModerationData> {
   const [reports, events, memberships] = await Promise.all([
     supabase.from('club_reports').select('id,reason,resolved_at,created_at').eq('club_id', clubId).order('created_at', { ascending: false }).limit(CLUB_REPORTS_LIMIT),
     manager
@@ -143,19 +144,19 @@ export async function readClubModeration(supabase: DataSupabaseClient, clubId: s
   };
 }
 
-export async function fileClubReport(supabase: DataSupabaseClient, input: { clubId: string; reporterId: string; targetUserId: string | null; reason: string }): Promise<void> {
+export async function fileClubReport(supabase: DatabasePort, input: { clubId: string; reporterId: string; targetUserId: string | null; reason: string }): Promise<void> {
   const { error } = await supabase
     .from('club_reports')
     .insert({ club_id: input.clubId, reporter_id: input.reporterId, target_user_id: input.targetUserId || null, reason: input.reason });
   if (error) throw new ClubRpcError('Não foi possível enviar a denúncia.');
 }
 
-export async function blockUser(supabase: DataSupabaseClient, userId: string, blockedUserId: string): Promise<void> {
+export async function blockUser(supabase: DatabasePort, userId: string, blockedUserId: string): Promise<void> {
   const { error } = await supabase.from('user_blocks').upsert({ user_id: userId, blocked_user_id: blockedUserId });
   if (error) throw new ClubRpcError('Não foi possível bloquear.');
 }
 
-export async function setClubReportResolved(supabase: DataSupabaseClient, reportId: string, resolvedAt: string | null): Promise<void> {
+export async function setClubReportResolved(supabase: DatabasePort, reportId: string, resolvedAt: string | null): Promise<void> {
   const { error } = await supabase.from('club_reports').update({ resolved_at: resolvedAt }).eq('id', reportId);
   if (error) throw new ClubRpcError('Não foi possível atualizar a denúncia.');
 }

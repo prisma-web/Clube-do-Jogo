@@ -4,7 +4,7 @@ import { createLatestSave, createList, deleteList, deleteListItem, fetchListDeta
 import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
-import { account, scopeOf, useClientSession, type ClientSession } from './session';
+import { account, reader, scopeOf, useClientSession, type ClientSession } from './session';
 
 type Quiet = { quiet?: boolean };
 
@@ -30,9 +30,7 @@ export function useListDetail(listId: string) {
     enabled: session.ready && !!listId,
     queryFn: () => {
       if (session.isDemo) return Promise.resolve(queryClient.getQueryData<ListDetail | null>(queryKey) ?? null);
-      const client = session.supabase();
-      if (!client) throw new Error('Entre na sua conta para continuar.');
-      return fetchListDetail(client, listId);
+      return fetchListDetail(reader(session, 'Entre na sua conta para continuar.'), listId);
     },
   });
 }

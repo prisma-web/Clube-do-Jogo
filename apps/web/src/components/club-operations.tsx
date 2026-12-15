@@ -4,7 +4,7 @@ import { useAppRouter } from "@/hooks/use-app-router";
 import { archiveClub } from "@clube-do-jogo/data";
 import { canArchiveClub } from "@clube-do-jogo/domain/club-admin";
 import { useClub } from "./club-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { Confirm } from "./ui/confirm";
 import { ListRow, ListSection } from "./ui/list";
 import { useAppPick } from "./app-provider";
@@ -32,7 +32,7 @@ export function ArchiveClub() {
         destructive
         onConfirm={async () => {
           try {
-            await archiveClub(createClient(), club.id);
+            await archiveClub(createDataPort().database, club.id);
           } catch (error) {
             showError(error);
             return;

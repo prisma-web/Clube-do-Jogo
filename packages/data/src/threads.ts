@@ -11,10 +11,10 @@ import {
   type ThreadNotificationLevel,
   type ThreadState,
 } from '@clube-do-jogo/domain';
-import type { RealtimePort } from './port';
-import { untypedClient, type DataSupabaseClient } from './supabase';
+import type { DatabasePort, RealtimePort } from './port';
+import { untypedClient } from './supabase';
 
-async function rpc<T>(supabase: DataSupabaseClient, name: string, args: Record<string, unknown>): Promise<T> {
+async function rpc<T>(supabase: DatabasePort, name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await untypedClient(supabase).rpc(name, args);
   if (error) throw error;
   return data as T;
@@ -24,12 +24,12 @@ function spoilerArgs(spoiler: MessageSpoiler | null) {
   return { message_spoiler: Boolean(spoiler), message_spoiler_hint: spoilerHint(spoiler) };
 }
 
-export function readThreadPage(supabase: DataSupabaseClient, kind: ThreadKind, threadId: string, before: string | null = null, pageSize = THREAD_PAGE_SIZE) {
+export function readThreadPage(supabase: DatabasePort, kind: ThreadKind, threadId: string, before: string | null = null, pageSize = THREAD_PAGE_SIZE) {
   return rpc<ThreadMessagesPage>(supabase, 'thread_messages', { thread_kind: kind, thread_id: threadId, before, page_size: pageSize });
 }
 
 export function postThreadMessage(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   kind: ThreadKind,
   threadId: string,
   body: string,
@@ -48,7 +48,7 @@ export function postThreadMessage(
 }
 
 export function editThreadMessage(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   kind: ThreadKind,
   messageId: string,
   body: string,
@@ -64,15 +64,15 @@ export function editThreadMessage(
   });
 }
 
-export function deleteThreadMessage(supabase: DataSupabaseClient, kind: ThreadKind, messageId: string) {
+export function deleteThreadMessage(supabase: DatabasePort, kind: ThreadKind, messageId: string) {
   return rpc<null>(supabase, 'delete_thread_message', { thread_kind: kind, message_id: messageId });
 }
 
-export function setThreadReaction(supabase: DataSupabaseClient, kind: ThreadKind, messageId: string, reaction: string, enabled: boolean) {
+export function setThreadReaction(supabase: DatabasePort, kind: ThreadKind, messageId: string, reaction: string, enabled: boolean) {
   return rpc<boolean>(supabase, 'set_thread_reaction', { thread_kind: kind, message_id: messageId, reaction, enabled });
 }
 
-export function setThreadLevel(supabase: DataSupabaseClient, kind: ThreadKind, threadId: string, level: ThreadNotificationLevel | null) {
+export function setThreadLevel(supabase: DatabasePort, kind: ThreadKind, threadId: string, level: ThreadNotificationLevel | null) {
   return rpc<ThreadNotificationLevel>(supabase, 'set_thread_notification_level', { thread_kind: kind, thread_id: threadId, level });
 }
 

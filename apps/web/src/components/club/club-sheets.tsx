@@ -16,7 +16,7 @@ import { useOnOpen } from "@/hooks/use-on-open";
 import { errorText } from "@/lib/club-rpc";
 import { previewInvite, redeemInvite, type ClubInvitePreview } from "@/lib/invites";
 import { clubHomeHref } from "@/lib/sections";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { lastPointerWasTouch } from "@/lib/keyboard";
 import { InvitePreview, inviteBlockText } from "./invite-preview";
 
@@ -69,7 +69,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     setError("");
     try {
       if (isDemo) throw new Error("demo");
-      const data = await previewInvite(createClient(), input.value);
+      const data = await previewInvite(createDataPort().database, input.value);
       if (!data) setError("Convite não encontrado. Confira o código com quem convidou.");
       else setPreview({ value: input.value, data });
     } catch (reason) {
@@ -93,7 +93,7 @@ export function JoinClubSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     setBusy(true);
     setError("");
     try {
-      const joined = await redeemInvite(createClient(), preview.value);
+      const joined = await redeemInvite(createDataPort().database, preview.value);
       toast.show({ message: inviteJoinedMessage(joined) });
       onOpenChange(false);
       newClub.open(joined.slug);
@@ -184,7 +184,7 @@ export function CreateClubSheet({ open, onOpenChange }: { open: boolean; onOpenC
     setError("");
     try {
       if (isDemo) throw new Error("Entre com uma conta para criar clubes.");
-      const created = await createClub(createClient(), clubName, clubSlug(clubName, crypto.randomUUID()));
+      const created = await createClub(createDataPort().database, clubName, clubSlug(clubName, crypto.randomUUID()));
       setName("");
       toast.show({ message: clubCreatedMessage(clubName) });
       onOpenChange(false);

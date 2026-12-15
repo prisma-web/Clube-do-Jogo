@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useClub } from "@/components/club-provider";
 import { useAppPick } from "@/components/app-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { keys, patchQuery, useClientSession, useClubModeration } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ export default function Moderation() {
     if (!user || !clubId) return;
     setBusy(true);
     try {
-      await fileClubReport(createClient(), { clubId, reporterId: user.id, targetUserId: target || null, reason });
+      await fileClubReport(createDataPort().database, { clubId, reporterId: user.id, targetUserId: target || null, reason });
     } catch (error) {
       setBusy(false);
       showError(error);
@@ -64,7 +64,7 @@ export default function Moderation() {
   async function block() {
     setBusy(true);
     try {
-      await blockUser(createClient(), user!.id, target);
+      await blockUser(createDataPort().database, user!.id, target);
       toast.show({ message: "Membro bloqueado para você" });
     } catch (error) {
       showError(error);
@@ -81,7 +81,7 @@ export default function Moderation() {
       );
     apply(resolved_at);
     try {
-      await setClubReportResolved(createClient(), report.id, resolved_at);
+      await setClubReportResolved(createDataPort().database, report.id, resolved_at);
     } catch (error) {
       apply(report.resolved_at);
       showError(error);

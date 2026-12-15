@@ -14,8 +14,7 @@ function session(clubId: string | null): ClientSession {
     isDemo: false,
     sessionEpoch: 1,
     dataClient: createDataClient({ clubId }),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },
   };

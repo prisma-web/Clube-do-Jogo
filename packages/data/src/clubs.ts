@@ -1,5 +1,5 @@
 import { normalizeAvatarCrop, type AvatarCrop, type ClubCardSummary, type ClubMeetingSummary } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 import { DataError, withDataErrors } from './errors';
 
 export type ClubRole = 'owner' | 'admin' | 'member';
@@ -52,7 +52,7 @@ export const LEGACY_CLUB_ID = '00000000-0000-4000-8000-000000000001';
 
 export const DEMO_CLUB: ClubMembership = { id: LEGACY_CLUB_ID, name: 'Clube do Jogo', slug: 'clube-do-jogo', role: 'owner', joinedAt: '' };
 
-export async function readActiveMemberIds(client: DataSupabaseClient, clubId: string): Promise<string[]> {
+export async function readActiveMemberIds(client: DatabasePort, clubId: string): Promise<string[]> {
   const { data, error } = await client.from('club_memberships')
     .select('user_id')
     .eq('club_id', clubId)
@@ -79,7 +79,7 @@ export function sortClubsByName<T extends { id: string; name: string }>(clubs: r
   return [...clubs].sort((left, right) => left.name.localeCompare(right.name, 'pt-BR') || left.id.localeCompare(right.id));
 }
 
-export async function readClubMemberships(supabase: DataSupabaseClient | null, userId: string): Promise<ClubMembership[]> {
+export async function readClubMemberships(supabase: DatabasePort | null, userId: string): Promise<ClubMembership[]> {
   if (!supabase) throw new DataError('ler clubes', 'Configure o Supabase para acessar seus clubes.');
   return withDataErrors('ler clubes', 'Não foi possível carregar seus clubes.', async () => {
     const { data, error } = await supabase
@@ -93,7 +93,7 @@ export async function readClubMemberships(supabase: DataSupabaseClient | null, u
   });
 }
 
-export async function readClubPicture(supabase: DataSupabaseClient, clubId: string): Promise<ClubPicture | null> {
+export async function readClubPicture(supabase: DatabasePort, clubId: string): Promise<ClubPicture | null> {
   const { data, error } = await supabase.from('club_pictures').select('image_url, image_data_url, crop').eq('club_id', clubId).maybeSingle();
   if (error) throw error;
   const url = data?.image_url || data?.image_data_url;
@@ -115,7 +115,7 @@ export function findClubBySlug(memberships: readonly ClubMembership[], slug: str
 
 export type { ClubCardSummary };
 
-export function readMyClubCards(supabase: DataSupabaseClient): Promise<ClubCardSummary[]> {
+export function readMyClubCards(supabase: DatabasePort): Promise<ClubCardSummary[]> {
   return withDataErrors('ler cartões dos clubes', 'Não foi possível carregar seus clubes.', async () => {
     const { data, error } = await supabase.rpc('my_club_cards');
     if (error) throw error;
@@ -123,7 +123,7 @@ export function readMyClubCards(supabase: DataSupabaseClient): Promise<ClubCardS
   });
 }
 
-export function readClubMeetings(supabase: DataSupabaseClient, clubId: string): Promise<ClubMeetingSummary[]> {
+export function readClubMeetings(supabase: DatabasePort, clubId: string): Promise<ClubMeetingSummary[]> {
   return withDataErrors('ler encontros', 'Não foi possível carregar os encontros.', async () => {
     const { data, error } = await supabase.rpc('club_meetings_overview', { target_club: clubId, include_history: true });
     if (error) throw error;

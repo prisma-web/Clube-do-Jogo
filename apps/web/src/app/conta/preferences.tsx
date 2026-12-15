@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import { useAppPick } from "@/components/app-provider";
 import { Notice } from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 
 export function useAccountPreferences() {
   const { user, isDemo } = useAppPick("user", "isDemo");
@@ -24,7 +24,7 @@ export function useAccountPreferences() {
   useEffect(() => {
     if (!user || isDemo) return;
     let alive = true;
-    fetchAccountPreferences(createClient(), user.id).then(
+    fetchAccountPreferences(createDataPort().database, user.id).then(
       (data) => {
         if (!alive) return;
         setSaved(data);
@@ -44,7 +44,7 @@ export function useAccountPreferences() {
     const previous = saved;
     setSaved({ ...saved, ...change });
     try {
-      await saveAccountPreferences(createClient(), user.id, change);
+      await saveAccountPreferences(createDataPort().database, user.id, change);
     } catch {
       setSaved(previous);
       toast.show({ message: ACCOUNT_MESSAGES.preferencesSaveFailed, tone: "error" });

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Game } from '@clube-do-jogo/domain';
 import type { Database, Tables } from './database.types';
+import type { DatabasePort } from './port';
 
 export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './database.types';
 
@@ -39,6 +40,6 @@ export function gameRowsAsDomain(rows: Tables<'games'>[]): Game[] {
   return rows as Game[];
 }
 
-export function untypedClient(client: DataSupabaseClient): SupabaseClient {
+export function untypedClient(client: DatabasePort): Pick<SupabaseClient, keyof DatabasePort> {
   return client as unknown as SupabaseClient;
 }

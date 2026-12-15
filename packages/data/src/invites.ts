@@ -1,6 +1,6 @@
 import { INVITE_NOT_FOUND_TEXT, type ClubInviteListItem, type ClubInvitePreview, type CreatedClubInvite, type RedeemedClubInvite } from '@clube-do-jogo/domain';
 import { ClubRpcError, callRpc } from './club-rpc';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface InviteOptions {
   expiresIn: number | null;
@@ -8,7 +8,7 @@ export interface InviteOptions {
   withCode: boolean;
 }
 
-export function listInvites(supabase: DataSupabaseClient, clubId: string): Promise<ClubInviteListItem[]> {
+export function listInvites(supabase: DatabasePort, clubId: string): Promise<ClubInviteListItem[]> {
   return callRpc<ClubInviteListItem[] | null>(
     supabase,
     'list_club_invites',
@@ -17,7 +17,7 @@ export function listInvites(supabase: DataSupabaseClient, clubId: string): Promi
   ).then(items => items || []);
 }
 
-export function createInvite(supabase: DataSupabaseClient, clubId: string, options: InviteOptions): Promise<CreatedClubInvite> {
+export function createInvite(supabase: DatabasePort, clubId: string, options: InviteOptions): Promise<CreatedClubInvite> {
   return callRpc<CreatedClubInvite>(
     supabase,
     'create_club_invite',
@@ -26,15 +26,15 @@ export function createInvite(supabase: DataSupabaseClient, clubId: string, optio
   );
 }
 
-export function revokeInvite(supabase: DataSupabaseClient, inviteId: string): Promise<null> {
+export function revokeInvite(supabase: DatabasePort, inviteId: string): Promise<null> {
   return callRpc<null>(supabase, 'revoke_club_invite', { target_invite: inviteId }, 'Não foi possível revogar o convite. Tente novamente.');
 }
 
-export function previewInvite(supabase: DataSupabaseClient, tokenOrCode: string): Promise<ClubInvitePreview | null> {
+export function previewInvite(supabase: DatabasePort, tokenOrCode: string): Promise<ClubInvitePreview | null> {
   return callRpc<ClubInvitePreview | null>(supabase, 'preview_club_invite', { token_or_code: tokenOrCode }, 'Não foi possível abrir o convite. Tente novamente.');
 }
 
-export async function redeemInvite(supabase: DataSupabaseClient, tokenOrCode: string): Promise<RedeemedClubInvite> {
+export async function redeemInvite(supabase: DatabasePort, tokenOrCode: string): Promise<RedeemedClubInvite> {
   const joined = await callRpc<RedeemedClubInvite | null>(
     supabase,
     'redeem_club_invite',

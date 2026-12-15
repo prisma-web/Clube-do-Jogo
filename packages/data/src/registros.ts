@@ -1,6 +1,7 @@
 import { DEFAULT_RATING_SCALE, normalizeAvatarCrop, sortRegistros, UNDATED_DAY, type AvatarCrop, type GameLog, type GameRegistros, type GameStatus, type RatingScale, type RegistroChange } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
-import type { DataSupabaseClient, Json } from './supabase';
+import type { Json } from './supabase';
+import type { DatabasePort } from './port';
 
 declare const undoToken: unique symbol;
 export type RegistroUndo = { readonly [undoToken]: true };
@@ -28,7 +29,7 @@ function result(data: Json): RegistroResult {
   return { status, registros: sortRegistros(logs), undo };
 }
 
-export function fetchRegistros(supabase: DataSupabaseClient, { userId, gameId }: RegistroTarget): Promise<GameRegistros> {
+export function fetchRegistros(supabase: DatabasePort, { userId, gameId }: RegistroTarget): Promise<GameRegistros> {
   return withDataErrors('ler registros', 'Não foi possível carregar seus registros.', async () => {
     const [status, logs] = await Promise.all([
       supabase.from('game_statuses').select('status').eq('user_id', userId).eq('game_id', gameId).maybeSingle(),
@@ -42,7 +43,7 @@ export function fetchRegistros(supabase: DataSupabaseClient, { userId, gameId }:
 
 export const FOLLOWED_REGISTROS_LIMIT = 50;
 
-export function fetchFollowedRegistros(supabase: DataSupabaseClient, gameId: string): Promise<FollowedRegistro[]> {
+export function fetchFollowedRegistros(supabase: DatabasePort, gameId: string): Promise<FollowedRegistro[]> {
   return withDataErrors('ler registros de quem você segue', 'Não foi possível carregar os registros de quem você segue.', async () => {
     const followees = await supabase.rpc('my_followee_ids');
     if (followees.error) throw followees.error;
@@ -65,7 +66,7 @@ export function fetchFollowedRegistros(supabase: DataSupabaseClient, gameId: str
   });
 }
 
-async function writeOldStyle(supabase: DataSupabaseClient, { userId, gameId }: RegistroTarget, change: RegistroChange): Promise<void> {
+async function writeOldStyle(supabase: DatabasePort, { userId, gameId }: RegistroTarget, change: RegistroChange): Promise<void> {
   const { id, status_after, started_on, played_on, rating, rating_details, review, spoiler, platform, visibility } = change;
   if (!visibility && status_after) {
     const { error } = await supabase.from('game_statuses').upsert({ user_id: userId, game_id: gameId, status: status_after }, { onConflict: 'user_id,game_id' });
@@ -81,7 +82,7 @@ async function writeOldStyle(supabase: DataSupabaseClient, { userId, gameId }: R
 }
 
 export function saveRegistro(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   target: RegistroTarget,
   change: RegistroChange,
   expectedStatus: GameStatus | null = null,
@@ -101,7 +102,7 @@ export function saveRegistro(
   });
 }
 
-export function removeRegistro(supabase: DataSupabaseClient, target: RegistroTarget, registroId: string): Promise<RegistroResult> {
+export function removeRegistro(supabase: DatabasePort, target: RegistroTarget, registroId: string): Promise<RegistroResult> {
   return withDataErrors('apagar registro', 'Não foi possível apagar o registro.', async () => {
     const { data, error } = await supabase.rpc('delete_registro', { target_game: target.gameId, target_registro: registroId });
     if (isMissing(error)) {
@@ -114,7 +115,7 @@ export function removeRegistro(supabase: DataSupabaseClient, target: RegistroTar
   });
 }
 
-export function undoRegistro(supabase: DataSupabaseClient, undo: RegistroUndo): Promise<RegistroResult> {
+export function undoRegistro(supabase: DatabasePort, undo: RegistroUndo): Promise<RegistroResult> {
   return withDataErrors('desfazer', 'Não foi possível desfazer.', async () => {
     const { data, error } = await supabase.rpc('undo_registro', { undo: undo as unknown as Json });
     if (error) throw error;
@@ -122,7 +123,7 @@ export function undoRegistro(supabase: DataSupabaseClient, undo: RegistroUndo): 
   });
 }
 
-export function saveWant(supabase: DataSupabaseClient, { userId, gameId }: RegistroTarget, want: boolean): Promise<void> {
+export function saveWant(supabase: DatabasePort, { userId, gameId }: RegistroTarget, want: boolean): Promise<void> {
   return withDataErrors('salvar Quero jogar', 'Não foi possível salvar.', async () => {
     const { error } = want
       ? await supabase.from('game_statuses').upsert({ user_id: userId, game_id: gameId, status: 'want' }, { onConflict: 'user_id,game_id', ignoreDuplicates: true })
@@ -131,13 +132,13 @@ export function saveWant(supabase: DataSupabaseClient, { userId, gameId }: Regis
   });
 }
 
-export async function fetchRatingScale(supabase: DataSupabaseClient, userId: string): Promise<RatingScale> {
+export async function fetchRatingScale(supabase: DatabasePort, userId: string): Promise<RatingScale> {
   const { data, error } = await supabase.from('account_preferences').select('*').eq('user_id', userId).maybeSingle();
   if (error) throw error;
   return data?.rating_scale === 10 ? 10 : DEFAULT_RATING_SCALE;
 }
 
-export async function saveRatingScale(supabase: DataSupabaseClient, userId: string, scale: RatingScale): Promise<void> {
+export async function saveRatingScale(supabase: DatabasePort, userId: string, scale: RatingScale): Promise<void> {
   const { error } = await supabase.from('account_preferences').upsert({ user_id: userId, rating_scale: scale });
   if (error) throw error;
 }

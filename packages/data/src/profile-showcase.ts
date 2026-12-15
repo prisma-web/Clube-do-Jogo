@@ -1,5 +1,6 @@
 import { FAVORITE_SLOTS, favoriteGenres, resolveTheme, type CoverEntries, type ProfileGenre, type ThemeId } from '@clube-do-jogo/domain';
-import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from './supabase';
+import { rpcArgsWithNulls, type Json } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface ShowcaseGame {
   id: string;
@@ -31,7 +32,7 @@ export const DEFAULT_SHOWCASE: ProfileShowcase = { ...NO_COVER, genres: [], them
 const UNKNOWN_FIELD = 'PGRST204';
 const UNIQUE_VIOLATION = '23505';
 
-export async function fetchProfileShowcase(supabase: DataSupabaseClient, userId: string): Promise<ProfileShowcase> {
+export async function fetchProfileShowcase(supabase: DatabasePort, userId: string): Promise<ProfileShowcase> {
   const profile = await supabase.rpc('public_profile', { target_user: userId });
   if (profile.error) throw profile.error;
   const showcase = showcaseOf(profile.data);
@@ -72,7 +73,7 @@ function showcaseOf(data: unknown): ProfileShowcase {
   };
 }
 
-export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: string, showcase: ProfileCover): Promise<void> {
+export async function saveProfileShowcase(supabase: DatabasePort, userId: string, showcase: ProfileCover): Promise<void> {
   const cover = {
     backdrop_game_ids: showcase.gameIds?.slice(0, FAVORITE_SLOTS) ?? null,
     backdrop_tone: showcase.tone,
@@ -85,7 +86,7 @@ export async function saveProfileShowcase(supabase: DataSupabaseClient, userId: 
   if (error) throw error;
 }
 
-export async function saveFavoriteGenres(supabase: DataSupabaseClient, userId: string, genres: readonly ProfileGenre[]): Promise<void> {
+export async function saveFavoriteGenres(supabase: DatabasePort, userId: string, genres: readonly ProfileGenre[]): Promise<void> {
   const { error } = await supabase.from('profiles').update({ favorite_genres: genres.length ? [...genres] : null }).eq('id', userId);
   if (error) throw error;
 }
@@ -97,7 +98,7 @@ export interface FavoriteArrangement {
   hidden: string[];
 }
 
-export async function saveFavoriteArrangement(supabase: DataSupabaseClient, userId: string, { added, removed = [], shown, hidden }: FavoriteArrangement): Promise<void> {
+export async function saveFavoriteArrangement(supabase: DatabasePort, userId: string, { added, removed = [], shown, hidden }: FavoriteArrangement): Promise<void> {
   if (removed.length) {
     const { error } = await supabase.from('favorite_games').delete().eq('user_id', userId).in('game_id', removed);
     if (error) throw error;
@@ -118,7 +119,7 @@ export interface FavoritePlace {
   created_at: string;
 }
 
-export async function addFavorite(supabase: DataSupabaseClient, userId: string, gameId: string, restored?: FavoritePlace | null): Promise<void> {
+export async function addFavorite(supabase: DatabasePort, userId: string, gameId: string, restored?: FavoritePlace | null): Promise<void> {
   const { error } = await supabase.from('favorite_games').upsert(
     {
       user_id: userId,
@@ -133,13 +134,13 @@ export async function addFavorite(supabase: DataSupabaseClient, userId: string, 
   if (error) throw error;
 }
 
-export async function removeFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<FavoritePlace | null> {
+export async function removeFavorite(supabase: DatabasePort, userId: string, gameId: string): Promise<FavoritePlace | null> {
   const { data, error } = await supabase.from('favorite_games').delete().eq('user_id', userId).eq('game_id', gameId).select('*').maybeSingle();
   if (error) throw error;
   return data;
 }
 
-export async function saveProfileTheme(supabase: DataSupabaseClient, theme: ThemeId | null): Promise<void> {
+export async function saveProfileTheme(supabase: DatabasePort, theme: ThemeId | null): Promise<void> {
   const { error } = await supabase.rpc('set_profile_theme', rpcArgsWithNulls<'set_profile_theme'>({ new_theme: theme }));
   if (error) throw error;
 }

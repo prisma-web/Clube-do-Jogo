@@ -1,4 +1,4 @@
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort, DataPort } from './port';
 import { noteImageKeyOwnedBy, sameNoteImage, type LocalNote } from '@clube-do-jogo/domain';
 import type { DataScope } from './client';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
@@ -169,17 +169,14 @@ function cloneNote(note: LocalNote): LocalNote {
   return { ...note };
 }
 
-async function authenticatedClient(supabase: DataSupabaseClient, userId: string, operation: string) {
-  const auth = supabase.auth;
-  if (!auth) throw new DataError(operation, 'Configure o Supabase para acessar suas anotações.');
-  const { data, error } = await auth.getSession();
-  if (error) throw error;
-  if (!data.session || data.session.user.id !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
-  return supabase;
+async function authenticatedDatabase(port: DataPort, userId: string, operation: string): Promise<DatabasePort> {
+  const session = await port.auth.session();
+  if (session?.userId !== userId) throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
+  return port.database;
 }
 
-async function readRemote(supabase: DataSupabaseClient, clubId: string | null, input: NotesQuery) {
-  const client = await authenticatedClient(supabase, input.userId, 'ler anotações');
+async function readRemote(port: DataPort, clubId: string | null, input: NotesQuery) {
+  const client = await authenticatedDatabase(port, input.userId, 'ler anotações');
   validateSnapshotMonth(input.snapshotMonth, 'ler anotações');
   if (input.snapshotMonth) {
     if (!clubId) throw new DataError('ler anotações', CLUB_REQUIRED_MESSAGE);
@@ -196,8 +193,8 @@ async function readRemote(supabase: DataSupabaseClient, clubId: string | null, i
   return (data || []).map(row => noteFromRow(row, input.userId, input.gameId, 'ler anotações')).filter((note): note is LocalNote => Boolean(note));
 }
 
-async function readRemoteById(supabase: DataSupabaseClient, input: DataScope & { gameId: string; noteId: string }) {
-  const client = await authenticatedClient(supabase, input.userId, 'ler anotação');
+async function readRemoteById(port: DataPort, input: DataScope & { gameId: string; noteId: string }) {
+  const client = await authenticatedDatabase(port, input.userId, 'ler anotação');
   const { data, error } = await client.from('game_notes').select('*')
     .eq('id', input.noteId).eq('user_id', input.userId).eq('game_id', input.gameId).maybeSingle();
   if (error) throw error;
@@ -253,15 +250,16 @@ class DemoNotesStore {
   }
 }
 
-export function createNotesClient(options: { supabase?: DataSupabaseClient | null; demo?: boolean; clubId?: string | null } = {}): NotesClient {
+export function createNotesClient(options: { port?: DataPort | null; demo?: boolean; clubId?: string | null } = {}): NotesClient {
   const demo = options.demo === true;
+  const { port } = options;
   const demoStore = demo ? new DemoNotesStore() : null;
   const read = (input: NotesQuery) => {
     validateScope(input, 'ler anotações');
     validateSnapshotMonth(input.snapshotMonth, 'ler anotações');
     if (demo) return Promise.resolve(demoStore!.read(input));
-    if (!options.supabase) return Promise.reject(new DataError('ler anotações', 'Configure o Supabase para acessar suas anotações.'));
-    return withDataErrors('ler anotações', 'Não foi possível carregar suas anotações.', () => readRemote(options.supabase as DataSupabaseClient, options.clubId || null, input));
+    if (!port) return Promise.reject(new DataError('ler anotações', 'Configure o Supabase para acessar suas anotações.'));
+    return withDataErrors('ler anotações', 'Não foi possível carregar suas anotações.', () => readRemote(port, options.clubId || null, input));
   };
   const create = async (input: NewNoteInput) => {
     validateScope({ ...input, gameId: input.note?.gameId || '' }, 'criar anotação');
@@ -270,9 +268,9 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
     const imageRejection = noteImageRejection(input.note.imageDataUrl);
     if (imageRejection) throw new DataError('criar anotação', SERVER_RULE_MESSAGES[imageRejection], undefined, imageRejection);
     if (demo) return demoStore!.create(input);
-    if (!options.supabase) throw new DataError('criar anotação', 'Configure o Supabase para acessar suas anotações.');
+    if (!port) throw new DataError('criar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('criar anotação', 'Não foi possível criar a anotação.', async () => {
-      const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'criar anotação');
+      const client = await authenticatedDatabase(port, input.userId, 'criar anotação');
       const { data, error } = await client.from('game_notes').insert({
         id: input.note.id,
         user_id: input.note.userId,
@@ -283,7 +281,7 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
         updated_at: input.note.updatedAt,
       }).select('*').single();
       if (error) {
-        const existing = await readRemoteById(client, {
+        const existing = await readRemoteById(port, {
           userId: input.userId, isDemo: input.isDemo, gameId: input.note.gameId, noteId: input.note.id,
         }).catch(() => null);
         if (existing && matchesSavedNote(existing, input.note)) return existing;
@@ -301,9 +299,9 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
     validateNote(input.note, input.userId, input.note?.gameId || '', 'atualizar anotação');
     if (typeof input.expectedUpdatedAt !== 'string' || !input.expectedUpdatedAt.trim()) throw new DataError('atualizar anotação', 'A versão da anotação não foi informada.');
     if (demo) return demoStore!.update(input);
-    if (!options.supabase) throw new DataError('atualizar anotação', 'Configure o Supabase para acessar suas anotações.');
+    if (!port) throw new DataError('atualizar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('atualizar anotação', 'Não foi possível atualizar a anotação.', async () => {
-      const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'atualizar anotação');
+      const client = await authenticatedDatabase(port, input.userId, 'atualizar anotação');
       const { data, error } = await writeNoteImageColumns(noteImageColumns(input.note, 'update'), columns => client.from('game_notes').update({
         body: input.note.body,
         ...columns,
@@ -313,7 +311,7 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
       if (error) throw error;
       const note = noteFromRow(data, input.userId, input.note.gameId, 'atualizar anotação');
       if (note) return note;
-      const remote = await readRemoteById(options.supabase as DataSupabaseClient, {
+      const remote = await readRemoteById(port, {
         userId: input.userId,
         isDemo: input.isDemo,
         gameId: input.note.gameId,
@@ -330,15 +328,15 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
       demoStore!.remove(input);
       return;
     }
-    if (!options.supabase) throw new DataError('apagar anotação', 'Configure o Supabase para acessar suas anotações.');
+    if (!port) throw new DataError('apagar anotação', 'Configure o Supabase para acessar suas anotações.');
     return withDataErrors('apagar anotação', 'Não foi possível apagar a anotação.', async () => {
-      const client = await authenticatedClient(options.supabase as DataSupabaseClient, input.userId, 'apagar anotação');
+      const client = await authenticatedDatabase(port, input.userId, 'apagar anotação');
       let query = client.from('game_notes').delete().eq('id', input.noteId).eq('user_id', input.userId).eq('game_id', input.gameId);
       if (input.expectedUpdatedAt) query = query.eq('updated_at', input.expectedUpdatedAt);
       const { data, error } = await query.select('id').maybeSingle();
       if (error) throw error;
       if (data || !input.expectedUpdatedAt) return;
-      const remote = await readRemoteById(options.supabase as DataSupabaseClient, input);
+      const remote = await readRemoteById(port, input);
       throw new NotesConflictError(remote ? 'changed' : 'deleted', remote);
     });
   };
@@ -356,24 +354,8 @@ export function createNotesClient(options: { supabase?: DataSupabaseClient | nul
 
 export const createNotesDataClient = createNotesClient;
 
-export function readNotes(supabase: DataSupabaseClient, input: NotesQuery) {
-  return createNotesClient({ supabase }).read(input);
-}
-
-export function createNote(supabase: DataSupabaseClient, input: NewNoteInput) {
-  return createNotesClient({ supabase }).create(input);
-}
-
-export function updateNote(supabase: DataSupabaseClient, input: NoteUpdateInput) {
-  return createNotesClient({ supabase }).update(input);
-}
-
-export function deleteNote(supabase: DataSupabaseClient, input: NoteDeleteInput) {
-  return createNotesClient({ supabase }).remove(input);
-}
-
 export async function deleteNoteVersion(
-  database: Pick<DataSupabaseClient, 'from'>,
+  database: Pick<DatabasePort, 'from'>,
   input: { noteId: string; userId: string; gameId: string; expectedUpdatedAt: string },
 ): Promise<boolean> {
   const { data, error } = await database.from('game_notes').delete()

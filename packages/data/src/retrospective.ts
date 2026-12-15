@@ -21,7 +21,8 @@ import type { DemoStore } from './demo';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';
 import { DataError, withDataErrors } from './errors';
-import { gameRowsAsDomain, type DataSupabaseClient, type Json } from './supabase';
+import { gameRowsAsDomain, type Json } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface RetrospectiveYearsQuery {
   isDemo: boolean;
@@ -86,11 +87,11 @@ function progressRow(row: { user_id: string; game_id: string; status: string; ra
 }
 
 export class RetrospectiveDataClient {
-  private readonly supabase: DataSupabaseClient | null;
+  private readonly supabase: DatabasePort | null;
   private readonly demo: DemoStore | null;
   private readonly clubId: string | null;
 
-  constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, clubId?: string | null) {
+  constructor(supabase?: DatabasePort | null, demo?: DemoStore | null, clubId?: string | null) {
     this.supabase = supabase ?? null;
     this.demo = demo ?? null;
     this.clubId = clubId ?? null;
@@ -101,7 +102,7 @@ export class RetrospectiveDataClient {
     return this.clubId;
   }
 
-  private client(operation: string): DataSupabaseClient {
+  private client(operation: string): DatabasePort {
     if (!this.supabase) {
       throw new DataError(operation, 'Configure o Supabase para carregar a retrospectiva.');
     }

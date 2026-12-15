@@ -26,7 +26,7 @@ import {
   shareInvite,
   type ClubInviteListItem,
 } from "@/lib/invites";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { formatRelative } from "@/lib/when";
 import { keys, useClientSession, useInvites, useMemberInvitesSetting, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,7 +55,7 @@ export default function InvitesPage() {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const base = `/c/${club!.slug}`;
   const [createOpen, setCreateOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<ClubInviteListItem | null>(null);

@@ -28,8 +28,7 @@ function session(sessionEpoch: number, userId: string | null = 'user-1', isDemo 
     isDemo,
     sessionEpoch,
     dataClient: createDataClient({ clubId: 'club-1' }),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },
   };

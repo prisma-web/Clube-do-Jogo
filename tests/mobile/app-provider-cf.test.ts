@@ -68,7 +68,6 @@ mock.module('../../apps/mobile/src/platform/index.ts', {
     getRankingFormula: () => 'default',
     nativeStorage: storage,
     getMobileSupabaseClient: () => null,
-    getMobileClubSupabaseClient: () => null,
     getSupabaseConfig: () => null,
     signOutCurrentDevice: async () => undefined,
     bindSupabaseAppState: () => () => undefined,

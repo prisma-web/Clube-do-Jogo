@@ -78,7 +78,13 @@ rule that only tool directives may be comments.
   `database`, and `createSupabaseDataPort` is today's adapter (the web gets one from
   `createDataPort(clubId)`, the app from `getMobileDataPort(clubId)`). Screens, hooks and
   `packages/client` never call `.from(`, `.rpc(` or `.channel(` themselves; `npm run lint`
-  enforces it (`eslint/data-boundary.mjs`).
+  enforces it (`eslint/data-boundary.mjs`). In Cloudflare mode Supabase is frozen, so
+  `eslint/supabase-client.mjs` also lists the only files under `apps/web/src`, `apps/mobile/src` and
+  `packages/client/src` that may import a value from `@supabase/*`, the browser's or the app's Supabase
+  client, `createBearerClient` or the functions in `packages/data` that wrap a Supabase client; outside
+  those files it also refuses `import *` and `import()` of those modules, a computed `import()` path included. Server code gets its database from
+  `lib/supabase/server.ts` or `lib/supabase/admin.ts`, which return Neon in Cloudflare mode, so any
+  file may import those two.
 - `apps/catalog-*`, `apps/operations-worker`, `packages/catalog-*`, `packages/product-core`: the
   game catalog (CGDB) and its workers.
 

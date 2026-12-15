@@ -6,7 +6,7 @@ import { useBusyHint } from "@/hooks/use-busy-hint";
 import { searchCustomGames } from "@clube-do-jogo/data";
 import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
 import { apiFetch } from "@/lib/api-client";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import type { Game } from "@/lib/types";
 import { readJsonResponse, userErrorMessage } from "@/lib/user-errors";
 
@@ -24,7 +24,7 @@ async function findGames(term: string, isDemo: boolean, clubId?: string): Promis
     return demoGames.filter((game) => matchesSearch(game, term));
   }
   const [custom, catalog] = await Promise.all([
-    searchCustomGames(createClient(), term, clubId ? [clubId] : null).catch(() => []),
+    searchCustomGames(createDataPort().database, term, clubId ? [clubId] : null).catch(() => []),
     readJsonResponse<Game[]>(apiFetch(`/api/search?q=${encodeURIComponent(term)}`), FAILED),
   ]);
   return withCustomGames(custom, Array.isArray(catalog) ? catalog : []);

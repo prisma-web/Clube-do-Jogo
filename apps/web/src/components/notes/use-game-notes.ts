@@ -20,7 +20,7 @@ import {
   type NotesSyncResult,
   type NoteWriteResult,
 } from "@/lib/notes-sync";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { offloadNoteImage } from "@clube-do-jogo/data";
 import { noteImageApi, noteUploadsEnabled } from "@/lib/note-images";
 import type { LocalNote } from "@/lib/types";
@@ -47,7 +47,7 @@ export function useGameNotes(gameId: string) {
   const { user, isDemo } = useApp();
   const userId = user!.id;
   const memoryKey = `${userId}:${gameId}`;
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createDataPort().database, []);
   const remote = useMemo(() => createSupabaseNotesRemote(supabase), [supabase]);
   const toast = useToast();
   const optimistic = useQuietOptimistic();

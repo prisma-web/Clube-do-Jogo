@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { keys, portOf, useClientSession, useVotePrivacy as useSharedVotePrivacy, writeQuery } from "@clube-do-jogo/client";
+import { keys, useClientSession, useVotePrivacy as useSharedVotePrivacy, writeQuery } from "@clube-do-jogo/client";
 import { OPEN_VOTE_PRIVACY, privacyForMonth, type VotePrivacy } from "@clube-do-jogo/domain";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
@@ -23,7 +23,7 @@ export function useVotePrivacy(voteMonth: string, enabled = true) {
       writeQuery<VotePrivacy>(queryClient, keys.votePrivacy(session), next),
     [queryClient, session],
   );
-  const realtime = useMemo(() => portOf(session, clubId)?.realtime ?? null, [clubId, session]);
+  const realtime = useMemo(() => session.dataPort(clubId)?.realtime ?? null, [clubId, session]);
 
   useEffect(() => {
     if (!active || isDemo || !clubId || !realtime) return;

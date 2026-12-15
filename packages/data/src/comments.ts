@@ -573,10 +573,6 @@ export function createCommentsClient(options: CommentsClientOptions = {}): Comme
 
 export const createCommentsDataClient = createCommentsClient;
 
-export function readComments(supabase: DataSupabaseClient, clubId: string, input: CommentsQuery, port?: DataPort | null) {
-  return createCommentsClient({ supabase, port, clubId }).read(input);
-}
-
 export function createComment(supabase: DataSupabaseClient, clubId: string, input: CommentInput) {
   return createCommentsClient({ supabase, clubId }).create(input);
 }

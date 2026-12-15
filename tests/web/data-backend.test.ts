@@ -1,0 +1,202 @@
+import { expect, test as base, type Page } from '@playwright/test';
+import { CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT, type Backend } from './fixtures/data-backends';
+import { hydrated } from './hydration';
+
+type Net = Awaited<ReturnType<typeof fakeBackends>>;
+
+const test = base.extend<{ net: Net }>({
+  net: [
+    async ({ page, context, baseURL }, use, info) => {
+      const net = await fakeBackends(page, context, info.project.name as Backend, baseURL!);
+      await use(net);
+      expect(net.strays(), 'requests to the other backend').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+const CLUB_PAGE = '/c/clube-da-ana';
+
+async function press(page: Page, name: string | RegExp) {
+  const button = page.getByRole('button', { name }).first();
+  await hydrated(button);
+  await button.click();
+}
+
+async function expectWrite(net: Net, rpc: string, worker: { path: string; action: string }) {
+  if (test.info().project.name === 'supabase') return expect.poll(() => net.sent('POST', `rpc/${rpc}`).length).toBe(1);
+  return expect
+    .poll(() => net.sent('POST', `/v1/realtime/writes/${worker.path}`).map((call) => (call.body as { action: string }).action))
+    .toEqual([worker.action]);
+}
+
+test('personal notes are read, written and deleted in the active backend', async ({ page, net }) => {
+  await page.goto(`/jogos/${GAME}/anotacoes`);
+  const field = page.getByRole('textbox', { name: 'Nova anotação' });
+  await hydrated(field);
+  await expect.poll(() => net.sent('GET', 'game_notes').length).toBeGreaterThan(0);
+  await expect.poll(() => net.sent('GET', 'club_cycles').length).toBeGreaterThan(0);
+  await field.fill('O Caronte me deu desconto');
+  await press(page, 'Adicionar');
+  await expect.poll(() => net.sent('POST', 'game_notes').map((call) => (call.body as { body?: string }).body)).toEqual(['O Caronte me deu desconto']);
+  await press(page, 'Opções da anotação');
+  await page.getByRole('menuitem', { name: /Excluir|Apagar/ }).click();
+  await expect.poll(() => net.sent('DELETE', 'game_notes').length, { timeout: 30_000 }).toBe(1);
+});
+
+test('an invite link is previewed and redeemed in the active backend', async ({ page, net }) => {
+  await page.goto('/convite/abcdefghijklmnopqrstuvwxyz0123456789abcdefg');
+  await press(page, 'Entrar no clube');
+  await expect.poll(() => net.sent('POST', 'rpc/redeem_club_invite').length).toBe(1);
+  expect(net.sent('POST', 'rpc/preview_club_invite').length).toBeGreaterThan(0);
+  await expect(page).toHaveURL(new RegExp(`${CLUB_PAGE}`));
+});
+
+test('a club is created and joined by code in the active backend', async ({ page, net }) => {
+  await page.goto('/clubes');
+  await press(page, /^Entrar com código/);
+  const join = page.getByRole('dialog', { name: 'Entrar com código' });
+  await join.getByRole('textbox', { name: 'Código do convite' }).fill('K7QXM2PA');
+  await join.getByRole('button', { name: 'Continuar' }).click();
+  await expect(join.getByRole('button', { name: 'Entrar no clube' })).toBeVisible();
+  expect(net.sent('POST', 'rpc/preview_club_invite').length).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(join).toBeHidden();
+
+  await press(page, /^Criar clube/);
+  const create = page.getByRole('dialog', { name: 'Criar clube' });
+  await create.getByRole('textbox', { name: 'Nome do clube' }).fill('Clube da Ana');
+  await create.getByRole('button', { name: 'Criar clube' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/create_club').map((call) => (call.body as { club_name: string }).club_name)).toEqual(['Clube da Ana']);
+});
+
+test('club invites, settings, reports and meetings write to the active backend', async ({ page, net }, info) => {
+  await page.goto(`${CLUB_PAGE}/convites`);
+  await press(page, 'Criar convite');
+  await page.getByRole('dialog', { name: 'Novo convite' }).getByRole('button', { name: 'Criar convite' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/create_club_invite').map((call) => (call.body as { target_club: string }).target_club)).toEqual([CLUB]);
+
+  await page.goto(`${CLUB_PAGE}/configuracoes`);
+  const invites = page.getByRole('switch', { name: 'Membros podem convidar' });
+  await expect(invites).toBeEnabled();
+  await invites.click();
+  await press(page, 'Salvar');
+  await expect(page.getByText('Configurações salvas')).toBeVisible();
+
+  await page.goto(`${CLUB_PAGE}/moderacao`);
+  const report = page.getByRole('textbox', { name: 'O que aconteceu?' });
+  await hydrated(report);
+  await report.fill('Mensagens ofensivas na conversa do clube');
+  await press(page, 'Enviar denúncia');
+  await expect.poll(() => net.sent('POST', 'club_reports').length).toBe(1);
+
+  await page.goto(`${CLUB_PAGE}/encontros`);
+  await press(page, 'Novo encontro');
+  await page.getByRole('dialog', { name: 'Novo encontro' }).getByRole('button', { name: 'Criar encontro' }).click();
+  await expect(page).toHaveURL(new RegExp(`/encontros/${MEETING_ID}$`));
+  expect(net.sent('POST', 'rpc/club_meetings_overview').length).toBeGreaterThan(0);
+
+  if (info.project.name === 'cloudflare') {
+    expect(net.sent('POST', '/v1/realtime/writes/club-settings')).toHaveLength(1);
+    expect(net.sent('POST', '/v1/realtime/writes/club-meetings').map((call) => (call.body as { action: string }).action)).toEqual(['create']);
+  } else {
+    expect(net.sent('PATCH', 'club_settings')).toHaveLength(1);
+    expect(net.sent('POST', 'rpc/create_club_meeting')).toHaveLength(1);
+  }
+});
+
+test('account preferences, rewards and blocked people use the active backend', async ({ page, net }) => {
+  await page.goto('/conta/privacidade');
+  await press(page, 'Desbloquear');
+  await expect.poll(() => net.sent('DELETE', 'user_blocks').length).toBe(1);
+  expect(net.sent('GET', 'user_blocks').length).toBeGreaterThan(0);
+  expect(net.sent('GET', 'user_reward_grants').length).toBeGreaterThan(0);
+  expect(net.sent('GET', 'account_preferences').length).toBeGreaterThan(0);
+
+  await page.goto('/conta/preferencias');
+  const scale = page.getByRole('radiogroup', { name: 'Notas' }).getByRole('radio', { checked: false }).first();
+  await hydrated(scale);
+  await scale.click();
+  await expect.poll(() => net.sent('POST', 'account_preferences').length + net.sent('PATCH', 'account_preferences').length).toBe(1);
+});
+
+test('view filters are stored under the signed-in member of the active backend', async ({ page }) => {
+  await page.goto('/conta/preferencias');
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('clube-do-jogo:view:last-scope'))).toBe(MEMBER);
+});
+
+test('the club page and its voting tab read the active backend', async ({ page, net }) => {
+  await page.goto(CLUB_PAGE);
+  await expect.poll(() => net.sent('POST', 'rpc/club_meetings_overview').length).toBeGreaterThan(0);
+  await page.goto(`${CLUB_PAGE}?aba=votacao`);
+  await expect.poll(() => net.sent('GET', 'games').some((call) => call.query.includes(`custom_club_id=eq.${CLUB}`))).toBe(true);
+});
+
+test('searching for a game reads the club\'s own games from the active backend and adds a new one there', async ({ page, net }) => {
+  await page.route('**/api/search?*', (route) => route.fulfill({ json: [] }));
+  await page.goto(`${CLUB_PAGE}?aba=votacao&modal=vote-game`);
+  const search = page.getByRole('dialog', { name: 'Adicionar jogo à votação' }).getByLabel('Nome do jogo');
+  await hydrated(search);
+  await search.fill('Hades');
+  await expect
+    .poll(() => net.sent('GET', 'games').some((call) => call.query.includes('title=ilike.') && call.query.includes(CLUB)))
+    .toBe(true);
+
+  await press(page, 'Adicionar jogo personalizado ao Clube da Ana');
+  await page.getByRole('dialog', { name: 'Adicionar jogo personalizado' }).getByRole('button', { name: 'Adicionar ao clube' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/create_custom_game').map((call) => (call.body as { game_title: string }).game_title)).toEqual(['Hades']);
+});
+
+test('the club picture, its art and archiving use the active backend', async ({ page, net }, info) => {
+  await page.goto(`${CLUB_PAGE}/configuracoes`);
+  await press(page, 'Ajustar foto');
+  expect(net.sent('GET', 'club_pictures').length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Usar foto' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/set_club_picture_crop').length).toBe(1);
+
+  await press(page, 'Trocar imagem');
+  const picture = page.getByRole('dialog', { name: 'Imagem do clube' });
+  await picture.getByRole('radio', { checked: false }).first().click();
+  if (info.project.name === 'cloudflare') await expect.poll(() => net.sent('POST', '/v1/realtime/writes/club-settings').length).toBe(1);
+  else await expect.poll(() => net.sent('PATCH', 'club_settings').length).toBe(1);
+  await picture.getByRole('button', { name: 'Remover foto' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/set_club_picture').length).toBe(1);
+  await expect(picture).toBeHidden();
+
+  await press(page, 'Arquivar clube');
+  await page.getByRole('alertdialog', { name: 'Arquivar Clube da Ana?' }).getByRole('button', { name: 'Arquivar' }).click();
+  await expect.poll(() => net.sent('POST', 'rpc/archive_club').map((call) => (call.body as { target_club: string }).target_club)).toEqual([CLUB]);
+});
+
+test('a member is promoted in the active backend', async ({ page, net }) => {
+  await page.goto(`${CLUB_PAGE}?aba=membros`);
+  await press(page, 'Ações para Bruno');
+  await page.getByRole('menuitem', { name: 'Tornar administrador' }).click();
+  await expectWrite(net, 'manage_club_member', { path: 'club-memberships', action: 'manage' });
+});
+
+test('a meeting is created from the club page in the active backend', async ({ page, net }) => {
+  await page.goto(CLUB_PAGE);
+  await press(page, 'Novo encontro');
+  await page.getByRole('dialog', { name: 'Novo encontro' }).getByRole('button', { name: 'Criar encontro' }).click();
+  await expectWrite(net, 'create_club_meeting', { path: 'club-meetings', action: 'create' });
+});
+
+test('a meeting proposal is approved in the active backend', async ({ page, net }) => {
+  await page.goto(`${CLUB_PAGE}/encontros/${MEETING_ID}`);
+  await press(page, 'Aprovar');
+  await expectWrite(net, 'approve_club_meeting', { path: 'club-meetings', action: 'approve' });
+});
+
+test('a reward is marked as seen in the active backend', async ({ page, net }) => {
+  net.tables.user_reward_grants = [REWARD_GRANT];
+  await page.goto(CLUB_PAGE);
+  await press(page, 'Agora não');
+  await expectWrite(net, 'acknowledge_reward_grant', { path: 'reward-grants', action: 'acknowledge' });
+});
+
+test('leaving the account signs out of the active backend', async ({ page, net }, info) => {
+  await page.goto('/conta');
+  await press(page, 'Sair da conta');
+  await expect.poll(() => net.sent('POST', info.project.name === 'cloudflare' ? '/v1/auth/logout' : '/auth/v1/logout').length).toBe(1);
+});

@@ -35,11 +35,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSession, type ClientSession } from "@clube-do-jogo/client";
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
-import type { User } from "@supabase/supabase-js";
-import { createClient, createDataPort } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { cfBackend } from "@/lib/cf-backend";
-import { webCf } from "@/lib/cf-ports";
-import { watchCfSession } from "@/lib/cf-session";
+import { signOutOfWeb, watchWebSession } from "@/lib/web-session";
 import { apiFetch } from "@/lib/api-client";
 import { catalogVisitorEdge, webApiTransport } from "@/lib/catalog-edge";
 import type {
@@ -70,7 +68,7 @@ import { useToast } from "./ui/toast";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
 interface AccountContextValue {
-  user: User | { id: string; email?: string } | null;
+  user: { id: string; email?: string } | null;
   profile: Profile | null;
   isDemo: boolean;
   theme: ThemeId;
@@ -338,7 +336,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const { clubId, clubs, loading: clubsLoading } = useClub();
   const pathname = usePathname();
   const isDemo = isDemoEnvironment;
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
   const queryClient = useQueryClient();
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const knownIdentity = useRef<string | null | undefined>(isDemo ? "demo-user" : undefined);
@@ -440,7 +437,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const fetchRewards = useCallback(
     async (id: string) => {
       if (isDemo) return;
-      setRewardGrants(await fetchRewardGrants(createClient(), id));
+      setRewardGrants(await fetchRewardGrants(createDataPort().database, id));
     },
     [isDemo],
   );
@@ -481,19 +478,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setRewardGrants([]);
       }
     };
-    const cf = webCf();
-    if (cf)
-      return watchCfSession(cf.auth, (change) => {
-        if (change.status === "known") {
-          const { event, session } = change;
-          apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
-          return;
-        }
-        setSessionKnown(true);
-        toast.show({ message: authMessage(change.error, "Não foi possível restaurar sua sessão."), tone: "error", duration: 5000 });
-      });
-    const { data: listener } = createClient().auth.onAuthStateChange((event, session) => apply(event, session?.user ?? null));
-    return () => listener.subscription.unsubscribe();
+    return watchWebSession((change) => {
+      if (change.status === "known") {
+        const { event, session } = change;
+        apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
+        return;
+      }
+      setSessionKnown(true);
+      toast.show({ message: authMessage(change.error, "Não foi possível restaurar sua sessão."), tone: "error", duration: 5000 });
+    });
   }, [isDemo, queryClient, toast]);
 
   useEffect(() => {
@@ -555,14 +548,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const catalogEdge = catalogVisitorEdge({ sessionKnown, userId, clubId, isDemo });
   const dataClient = useMemo(
     () => createDataClient({
-      supabase,
       port: createDataPort(clubId),
       api: webApiTransport(catalogEdge),
       rankingFormula: ACTIVE_RANKING_FORMULA,
       clubId,
       localCatalog: clientLocalDevelopment() && process.env.NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK === "true",
     }),
-    [catalogEdge, clubId, supabase],
+    [catalogEdge, clubId],
   );
   const clientSession = useMemo<ClientSession>(
     () => ({
@@ -571,8 +563,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isDemo,
       sessionEpoch,
       dataClient,
-      supabase: () => (isDemo ? null : createClient()),
-      clubSupabase: (id) => (isDemo ? null : createClient(id)),
       dataPort: (id) => (isDemo ? null : createDataPort(id)),
       newId: () => crypto.randomUUID(),
       notify: { show: (next) => void toast.show(next), dismiss: () => toast.dismiss() },
@@ -635,7 +625,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       try {
-        await acknowledgeRewardGrant(createClient(), grantId);
+        await acknowledgeRewardGrant(createDataPort().database, grantId);
       } catch (error) {
         showError(error);
         return;
@@ -667,9 +657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!isDemo)
       await runOperation("Saindo da conta…", async () => {
         await releaseBrowserPush();
-        const cf = webCf();
-        if (cf) return cf.auth.signOut();
-        return createClient().auth.signOut();
+        return signOutOfWeb();
       });
   }, [dataClient, isDemo, notify, queryClient, runOperation, userId]);
 

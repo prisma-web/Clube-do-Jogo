@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import {
+  createSupabaseDataPort,
   createNotesClient,
   NotesConflictError,
   noteImageBytes,
@@ -83,7 +84,7 @@ function row(overrides: Row = {}): Row {
 
 test('a keyed note reads back with its key and a legacy note with its data URL', async () => {
   const { supabase } = fakeNotes([row({ image_key: KEY }), row({ id: 'n2', image_data_url: PNG }), row({ id: 'n3', body: 'texto' })]);
-  const notes = await createNotesClient({ supabase }).read({ userId: USER, isDemo: false, gameId: 'g1' });
+  const notes = await createNotesClient({ port: createSupabaseDataPort(supabase) }).read({ userId: USER, isDemo: false, gameId: 'g1' });
   assert.deepEqual(notes.map(({ id, imageKey, imageDataUrl }) => ({ id, imageKey, imageDataUrl })), [
     { id: 'n1', imageKey: KEY, imageDataUrl: undefined },
     { id: 'n2', imageKey: undefined, imageDataUrl: PNG },
@@ -93,7 +94,7 @@ test('a keyed note reads back with its key and a legacy note with its data URL',
 
 test('creating a keyed note writes the key and no data URL; legacy inserts stay as before', async () => {
   const { supabase, writes } = fakeNotes([]);
-  const client = createNotesClient({ supabase });
+  const client = createNotesClient({ port: createSupabaseDataPort(supabase) });
   const saved = await client.create({ userId: USER, isDemo: false, note: note({ imageKey: KEY }) });
   assert.equal(saved.imageKey, KEY);
   assert.equal(writes[0].payload.image_key, KEY);
@@ -108,7 +109,7 @@ test('re-sending a legacy create after the row moved to the key of the same byte
   const movedKey = `notes/${USER}/${createHash('sha256').update(bytes).digest('hex')}.png`;
   const duplicate = { code: '23505', message: 'duplicate key value violates unique constraint "game_notes_pkey"' };
   const { supabase } = fakeNotes([row({ image_key: movedKey })], (payload) => ('id' in payload ? duplicate : null));
-  const client = createNotesClient({ supabase });
+  const client = createNotesClient({ port: createSupabaseDataPort(supabase) });
   const saved = await client.create({ userId: USER, isDemo: false, note: note({ imageDataUrl: PNG }) });
   assert.equal(saved.imageKey, movedKey);
   const gif = 'data:image/gif;base64,R0lGODlhAgACAIAAAExpccgKHiH5BAUAAAAALAAAAAACAAIAAAICjFMAOw==';
@@ -121,7 +122,7 @@ test('re-sending a legacy create after the row moved to the key of the same byte
 test('removing the image of a keyed note clears the key', async () => {
   const rows = [row({ body: 'texto', image_key: KEY })];
   const { supabase, writes } = fakeNotes(rows);
-  const updated = await createNotesClient({ supabase }).update({
+  const updated = await createNotesClient({ port: createSupabaseDataPort(supabase) }).update({
     userId: USER, isDemo: false, note: note({ body: 'texto', updatedAt: '2026-12-01T11:00:00.000Z' }), expectedUpdatedAt: '2026-12-01T10:00:00.000Z',
   });
   assert.deepEqual(writes[0].payload, { body: 'texto', image_data_url: null, image_key: null, updated_at: '2026-12-01T11:00:00.000Z' });
@@ -133,7 +134,7 @@ test('before the column exists, a text edit retries without it instead of failin
   const missing = { code: 'PGRST204', message: "Could not find the 'image_key' column of 'game_notes' in the schema cache" };
   const rows = [row({ body: 'texto' })];
   const { supabase, writes } = fakeNotes(rows, (payload) => ('image_key' in payload ? missing : null));
-  const updated = await createNotesClient({ supabase }).update({
+  const updated = await createNotesClient({ port: createSupabaseDataPort(supabase) }).update({
     userId: USER, isDemo: false, note: note({ body: 'novo', updatedAt: '2026-12-01T11:00:00.000Z' }), expectedUpdatedAt: '2026-12-01T10:00:00.000Z',
   });
   assert.equal(updated.body, 'novo');
@@ -142,7 +143,7 @@ test('before the column exists, a text edit retries without it instead of failin
 
 test('a key outside the author folder, or a key beside a data URL, is refused before any write', async () => {
   const { supabase, writes } = fakeNotes([]);
-  const client = createNotesClient({ supabase });
+  const client = createNotesClient({ port: createSupabaseDataPort(supabase) });
   await assert.rejects(client.create({ userId: USER, isDemo: false, note: note({ imageKey: KEY.replace(USER, OTHER) }) }), /imagem da anotação é inválida/);
   await assert.rejects(client.create({ userId: USER, isDemo: false, note: note({ imageKey: KEY, imageDataUrl: PNG }) }), /imagem da anotação é inválida/);
   assert.equal(writes.length, 0);

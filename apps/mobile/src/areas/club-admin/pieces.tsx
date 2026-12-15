@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { account, useClubAppearance, type ClientSession } from '@clube-do-jogo/client';
-import { type ClubAppearance, type ClubMembership, type ClubPhoto, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { type ClubAppearance, type ClubMembership, type ClubPhoto, type DatabasePort } from '@clube-do-jogo/data';
 import {
   appSellsPremium,
   avatarCropPlacement,
@@ -236,7 +236,7 @@ export function ClubCover({ clubId, art, picture, className = '' }: { clubId: st
   );
 }
 
-export function writer(session: ClientSession): DataSupabaseClient {
+export function writer(session: ClientSession): DatabasePort {
   if (session.isDemo) throw new UserFacingError('Entre com uma conta para continuar.');
   return account(session);
 }

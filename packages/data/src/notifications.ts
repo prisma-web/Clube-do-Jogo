@@ -1,7 +1,7 @@
 import { notificationCenterLabels, type UserNotification } from '@clube-do-jogo/domain';
 import { withDataErrors } from './errors';
 import { withNotificationDetails, type NotificationEntry } from './notification-details';
-import { createSupabaseDataPort, type DataPort, type RealtimePort } from './port';
+import { createSupabaseDataPort, type DatabasePort, type DataPort, type RealtimePort } from './port';
 import type { DataSupabaseClient } from './supabase';
 
 export const NOTIFICATIONS_PAGE = 60;
@@ -11,7 +11,7 @@ export interface UnreadSummary {
   clubs: Record<string, number>;
 }
 
-export function fetchNotifications(supabase: DataSupabaseClient, limit = NOTIFICATIONS_PAGE): Promise<NotificationEntry[]> {
+export function fetchNotifications(supabase: DatabasePort, limit = NOTIFICATIONS_PAGE): Promise<NotificationEntry[]> {
   return withDataErrors('ler notificações', notificationCenterLabels.loadFailed, async () => {
     const { data, error } = await supabase
       .from('user_notifications')
@@ -30,7 +30,7 @@ export function parseUnreadSummary(value: unknown): UnreadSummary {
   return { total: Number(summary.total) || 0, clubs };
 }
 
-export function fetchUnreadSummary(supabase: DataSupabaseClient): Promise<UnreadSummary> {
+export function fetchUnreadSummary(supabase: DatabasePort): Promise<UnreadSummary> {
   return withDataErrors('ler notificações não lidas', notificationCenterLabels.loadFailed, async () => {
     const { data, error } = await supabase.rpc('unread_notification_summary');
     if (error) throw error;
@@ -38,7 +38,7 @@ export function fetchUnreadSummary(supabase: DataSupabaseClient): Promise<Unread
   });
 }
 
-export function markNotificationsRead(supabase: DataSupabaseClient, ids?: string[]): Promise<number> {
+export function markNotificationsRead(supabase: DatabasePort, ids?: string[]): Promise<number> {
   return withDataErrors('marcar notificações como lidas', ids ? notificationCenterLabels.markOneFailed : notificationCenterLabels.markAllFailed, async () => {
     const { data, error } = await supabase.rpc('mark_notifications_read', ids ? { ids } : {});
     if (error) throw error;
@@ -46,7 +46,7 @@ export function markNotificationsRead(supabase: DataSupabaseClient, ids?: string
   });
 }
 
-export function markNotificationsUnread(supabase: DataSupabaseClient, ids: readonly string[]): Promise<void> {
+export function markNotificationsUnread(supabase: DatabasePort, ids: readonly string[]): Promise<void> {
   return withDataErrors('desfazer leitura de notificações', notificationCenterLabels.undoFailed, async () => {
     const { error } = await supabase.from('user_notifications').update({ read_at: null }).in('id', [...ids]);
     if (error) throw error;

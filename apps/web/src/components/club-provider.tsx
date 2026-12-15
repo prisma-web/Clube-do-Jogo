@@ -2,10 +2,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DEMO_CLUB, readActiveMembershipRows, sortClubsByName, type ActiveMembershipRow } from "@clube-do-jogo/data";
-import { createClient, createDataPort } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { cfBackend } from "@/lib/cf-backend";
-import { webCf } from "@/lib/cf-ports";
-import { watchCfSession } from "@/lib/cf-session";
+import { watchWebSession } from "@/lib/web-session";
 import { ClubContext, type Club } from "./club-context";
 export { useClub, type Club } from "./club-context";
 
@@ -89,16 +88,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
         setFailure(null);
       }
     };
-    const cf = webCf();
-    if (cf)
-      return watchCfSession(cf.auth, (change) => {
-        if (change.status === "unavailable") setUnavailable(true);
-        else apply(change.event === "SIGNED_OUT" ? null : change.session?.userId || null);
-      });
-    const {
-      data: { subscription },
-    } = createClient().auth.onAuthStateChange((event, next) => apply(event === "SIGNED_OUT" ? null : next?.user.id || null));
-    return () => subscription.unsubscribe();
+    return watchWebSession((change) => {
+      if (change.status === "unavailable") setUnavailable(true);
+      else apply(change.event === "SIGNED_OUT" ? null : change.session?.userId || null);
+    });
   }, [demo]);
 
   const sessionAccountId = session?.accountId ?? null;

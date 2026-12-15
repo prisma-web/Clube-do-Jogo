@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { errorText } from "@/lib/club-rpc";
 import { redeemInvite } from "@/lib/invites";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 
 function safeDecode(value: string) {
   try {
@@ -62,7 +62,7 @@ export default function InvitePage() {
     setBusy(true);
     setError("");
     try {
-      const joined = await redeemInvite(createClient(), input.value);
+      const joined = await redeemInvite(createDataPort().database, input.value);
       toast.show({ message: inviteJoinedMessage(joined) });
       newClub.open(joined.slug);
     } catch (reason) {

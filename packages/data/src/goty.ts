@@ -1,6 +1,6 @@
 import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, type GotyResolveCoversResponse, type GotySearchGamesResponse } from './api-contracts';
-import { createSupabaseDataPort, type DataPort } from './port';
+import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
 import {
   gotyCopy,
@@ -182,14 +182,12 @@ function responseError(response: { error: unknown }): void {
 }
 
 export class GotyDataClient {
-  private readonly supabase: DataSupabaseClient | null;
   private readonly port: DataPort | null;
   private readonly demo: DemoStore | null;
   private readonly api: ApiTransport | null;
 
   constructor(supabase?: DataSupabaseClient | null, demo?: DemoStore | null, api?: ApiTransport | null, port?: DataPort | null) {
-    this.supabase = supabase ?? null;
-    this.port = port ?? (this.supabase ? createSupabaseDataPort(this.supabase) : null);
+    this.port = port ?? (supabase ? createSupabaseDataPort(supabase) : null);
     this.demo = demo ?? null;
     this.api = api ?? null;
   }
@@ -222,12 +220,11 @@ export class GotyDataClient {
     );
   }
 
-  private client(operation: string): DataSupabaseClient {
-    const db = (this.port?.database as DataSupabaseClient | undefined) ?? this.supabase;
-    if (!db) {
+  private client(operation: string): DatabasePort {
+    if (!this.port) {
       throw new DataError(operation, 'Configure o Supabase para sincronizar o GOTY 2026.');
     }
-    return db;
+    return this.port.database;
   }
 
   async readFullState(scope: GotyScope): Promise<GotyFullState> {

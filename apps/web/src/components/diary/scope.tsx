@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useAppPick } from "@/components/app-provider";
 import { ClubContext, useClub } from "@/components/club-context";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 
 export function PersonalScope({ children }: { children: React.ReactNode }) {
   const context = useClub();
@@ -25,7 +25,7 @@ export function personal<P extends object>(Component: React.ComponentType<P>) {
 
 export function useDiary() {
   const { user, isDemo } = useAppPick("user", "isDemo");
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createDataPort().database, []);
   const userId = user?.id ?? null;
   return useMemo(() => ({ supabase, userId, isDemo }), [isDemo, supabase, userId]);
 }

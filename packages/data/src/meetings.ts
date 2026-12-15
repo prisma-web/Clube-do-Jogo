@@ -9,17 +9,17 @@ import type {
   RsvpStatus,
 } from '@clube-do-jogo/domain';
 import { callRpc } from './club-rpc';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export type LabelledMeeting = ClubMeeting & { label: string };
 
 const blank = (value: string) => value.trim() || null;
 
-export function fetchMeeting(supabase: DataSupabaseClient, meetingId: string): Promise<ClubMeetingDetail | null> {
+export function fetchMeeting(supabase: DatabasePort, meetingId: string): Promise<ClubMeetingDetail | null> {
   return callRpc<ClubMeetingDetail | null>(supabase, 'club_meeting_detail', { target_meeting: meetingId }, 'Não foi possível carregar o encontro.');
 }
 
-export function createMeeting(supabase: DataSupabaseClient, clubId: string, values: MeetingFormValues): Promise<LabelledMeeting> {
+export function createMeeting(supabase: DatabasePort, clubId: string, values: MeetingFormValues): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(
     supabase,
     'create_club_meeting',
@@ -37,13 +37,13 @@ export function createMeeting(supabase: DataSupabaseClient, clubId: string, valu
   );
 }
 
-export function approveMeeting(supabase: DataSupabaseClient, meetingId: string): Promise<LabelledMeeting> {
+export function approveMeeting(supabase: DatabasePort, meetingId: string): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(supabase, 'approve_club_meeting', { target_meeting: meetingId }, 'Não foi possível aprovar a proposta. Tente novamente.');
 }
 
 export type MeetingOptionInput = { kind: 'time'; startsAt: string } | { kind: 'place'; name: string; url: string };
 
-export function addMeetingOption(supabase: DataSupabaseClient, meetingId: string, option: MeetingOptionInput): Promise<MeetingOption> {
+export function addMeetingOption(supabase: DatabasePort, meetingId: string, option: MeetingOptionInput): Promise<MeetingOption> {
   return callRpc<MeetingOption>(
     supabase,
     'add_meeting_option',
@@ -54,11 +54,11 @@ export function addMeetingOption(supabase: DataSupabaseClient, meetingId: string
   );
 }
 
-export function removeMeetingOption(supabase: DataSupabaseClient, optionId: string): Promise<null> {
+export function removeMeetingOption(supabase: DatabasePort, optionId: string): Promise<null> {
   return callRpc<null>(supabase, 'remove_meeting_option', { target_option: optionId }, 'Não foi possível remover a sugestão. Tente novamente.');
 }
 
-export function setOptionVote(supabase: DataSupabaseClient, optionId: string, available: boolean): Promise<boolean> {
+export function setOptionVote(supabase: DatabasePort, optionId: string, available: boolean): Promise<boolean> {
   return callRpc<boolean>(
     supabase,
     'set_meeting_option_vote',
@@ -67,7 +67,7 @@ export function setOptionVote(supabase: DataSupabaseClient, optionId: string, av
   );
 }
 
-export function decideMeeting(supabase: DataSupabaseClient, meetingId: string, decision: MeetingDecision): Promise<LabelledMeeting> {
+export function decideMeeting(supabase: DatabasePort, meetingId: string, decision: MeetingDecision): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(
     supabase,
     'decide_club_meeting',
@@ -83,11 +83,11 @@ export function decideMeeting(supabase: DataSupabaseClient, meetingId: string, d
   );
 }
 
-export function updateMeeting(supabase: DataSupabaseClient, meetingId: string, changes: MeetingChanges): Promise<LabelledMeeting> {
+export function updateMeeting(supabase: DatabasePort, meetingId: string, changes: MeetingChanges): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(supabase, 'update_club_meeting', { target_meeting: meetingId, changes }, 'Não foi possível salvar o encontro. Tente novamente.');
 }
 
-export function cancelMeeting(supabase: DataSupabaseClient, meetingId: string, reason: string): Promise<LabelledMeeting> {
+export function cancelMeeting(supabase: DatabasePort, meetingId: string, reason: string): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(
     supabase,
     'cancel_club_meeting',
@@ -96,11 +96,11 @@ export function cancelMeeting(supabase: DataSupabaseClient, meetingId: string, r
   );
 }
 
-export function completeMeeting(supabase: DataSupabaseClient, meetingId: string): Promise<LabelledMeeting> {
+export function completeMeeting(supabase: DatabasePort, meetingId: string): Promise<LabelledMeeting> {
   return callRpc<LabelledMeeting>(supabase, 'complete_club_meeting', { target_meeting: meetingId }, 'Não foi possível concluir o encontro. Tente novamente.');
 }
 
-export function setRsvp(supabase: DataSupabaseClient, meetingId: string, status: RsvpStatus | null, reason: string | null = null): Promise<MeetingRsvp | null> {
+export function setRsvp(supabase: DatabasePort, meetingId: string, status: RsvpStatus | null, reason: string | null = null): Promise<MeetingRsvp | null> {
   return callRpc<MeetingRsvp | null>(
     supabase,
     'set_meeting_rsvp',
