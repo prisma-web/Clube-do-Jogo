@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { catalogRankSql, foldedSql, normalizeSearch, normalizedSql, quickNormalizedSql } from '@clube-do-jogo/domain/search';
+import { catalogRankSql, foldedSql, normalizeSearch, normalizedSql, quickNormalizedSql, searchQueriesSql } from '@clube-do-jogo/domain/search';
 import { catalogSearchSql, type CatalogSearchOptions } from '../../apps/web/src/lib/catalog-search-sql';
 import { connect } from './phase2-helpers';
 
@@ -38,14 +38,16 @@ function previousSearch(query: string, options: CatalogSearchOptions) {
   const normalized = query.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const sort = options.sort === 'rated' ? "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC" : 'i.priority DESC';
   const relevance = query.trim() ? 'CASE WHEN r.external THEN 0 ELSE COALESCE(r.rank,3) END,' : '';
+  const values: unknown[] = [`%${query.replace(/[\\%_]/g, '\\$&')}%`, Math.min(40, Math.max(1, options.limit || 24)), Math.max(0, options.offset || 0),
+    query.trim(), normalized];
+  const rank = catalogRankSql('i.title', 'i.aliases', searchQueriesSql(normalized, (value, cast) => `$${values.push(value)}::${cast}`));
   return {
     text: `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
-      CROSS JOIN LATERAL (SELECT CASE WHEN $5::text='' THEN 0 ELSE ${catalogRankSql('i.title', 'i.aliases', '$5::text', '$6')} END AS rank,
+      CROSS JOIN LATERAL (SELECT CASE WHEN $5::text='' THEN 0 ELSE ${rank} END AS rank,
         EXISTS(SELECT 1 FROM external_game_ids e WHERE e.game_id=i.id AND (e.external_id=$4 OR e.provider||':'||e.external_id=$4)) AS external) r
       WHERE p.listed AND (r.rank IS NOT NULL OR r.external OR i.title ILIKE $1 OR EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a ILIKE $1))
       ORDER BY ${relevance}${sort},p.id LIMIT $2 OFFSET $3`,
-    values: [`%${query.replace(/[\\%_]/g, '\\$&')}%`, Math.min(40, Math.max(1, options.limit || 24)), Math.max(0, options.offset || 0),
-      query.trim(), normalized, normalized ? normalized.split(' ') : []],
+    values,
   };
 }
 
@@ -101,7 +103,7 @@ test('searches and sorted pages read the catalog through indexes', async () => {
   type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
   const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
   const cases: Array<[string, CatalogSearchOptions, string]> = [
-    ['zelda', {}, 'catalog_index_title_words'], ['hades 2', {}, 'catalog_index_alias_words'], ['eldn ring', { sort: 'rated' }, 'catalog_index_title_words'],
+    ['zelda', {}, 'catalog_index_title_words'], ['hades 2', {}, 'catalog_index_alias_words'], ['witcher 4', {}, 'catalog_index_title_words'], ['eldn ring', { sort: 'rated' }, 'catalog_index_title_words'],
     ['gta', {}, 'catalog_index_title_initials'], ['', {}, 'catalog_index_priority'], ['', { sort: 'rated' }, 'published_games_rating'],
     ['', { sort: 'recent' }, 'published_games_release'], ['', { sort: 'anticipated' }, 'published_games_release_end'], ['', { year: 2020 }, 'published_games_year'],
   ];
@@ -138,7 +140,7 @@ test('the default planner keeps index scans on a full-size catalog without forci
       FROM generate_series(1, 8000) g`);
     await db.query('ANALYZE catalog_index');
     await db.query('ANALYZE published_games');
-    for (const query of ['zelda', 'gta', 'hades 2', 'zeroname']) {
+    for (const query of ['zelda', 'gta', 'hades 2', 'zeroname', 'hades ii', 'final fantasy 13', 'final fantasy xiii']) {
       const { text, values } = catalogSearchSql(query, {});
       const { rows } = await db.query(`EXPLAIN (FORMAT JSON) ${text}`, values);
       const plan = nodes(rows[0]['QUERY PLAN'][0].Plan);
@@ -225,4 +227,42 @@ test('the ASCII shortcut folds and normalizes every name exactly like the indexe
       count(*)::int AS total
     FROM unnest($1::text[] || ARRAY[NULL::text]) s`, [samples]);
   assert.deepEqual(rows[0], { words: 0, folds: 0, total: samples.length + 1 });
+});
+
+test('a written number and its roman numeral find the same sequels, as whole words only', async () => {
+  const sequels: Array<[string, string[]]> = [
+    ['The Witcher IV', []], ['Humankind II', []], ['Kingdom Hearts IV', []], ['Final Fantasy XIII', []], ['Mega Man X', []], ['Mega Man 10', []],
+    ['Grand Theft Auto: Vice City', []], ['X-Men', []], ['I Am Setsuna', []], ['Ivory Tower', []], ['Hawaii Party', []], ['Saga Eleven', ['Saga 11']],
+  ];
+  await db.query('SAVEPOINT numerals');
+  try {
+    for (const [n, [title, aliases]] of sequels.entries()) {
+      await db.query('INSERT INTO catalog_index(id, title, aliases, priority) VALUES ($1, $2, $3, $4)', [id(300 + n), title, aliases, 20 + n]);
+      await db.query('INSERT INTO published_games(id, payload, listed) VALUES ($1, $2, true)', [id(300 + n), { id: id(300 + n), title }]);
+    }
+    const found = async (query: string) => ids(catalogSearchSql(query, {}));
+    assert.deepEqual(await found('witcher 4'), ['The Witcher IV']);
+    assert.deepEqual(await found('the witcher 4'), ['The Witcher IV']);
+    assert.deepEqual(await found('humankind 2'), ['Humankind II']);
+    assert.deepEqual(await found('kingdom hearts 4'), ['Kingdom Hearts IV']);
+    assert.deepEqual(await found('final fantasy 7'), ['Final Fantasy VII']);
+    assert.deepEqual(await found('final fantasy 13'), ['Final Fantasy XIII']);
+    assert.deepEqual(await found('grand theft auto 5'), ['Grand Theft Auto V']);
+    assert.ok((await found('13')).includes('Final Fantasy XIII'));
+    assert.ok((await found('saga xi')).includes('Saga Eleven'), 'a roman numeral finds an alias written with the number');
+    assert.deepEqual((await found('mega man 10')).sort(), ['Mega Man 10', 'Mega Man X']);
+    assert.deepEqual(await found('mega man x'), ['Mega Man X'], 'a lone x is a letter, not ten');
+    assert.ok(!(await found('x men')).includes('Mega Man 10'));
+    assert.ok(!(await found('setsuna 1')).includes('I Am Setsuna'), '1 is never written as i');
+    assert.ok(!(await found('4')).includes('Ivory Tower'), 'iv inside a word does not count');
+    assert.ok(!(await found('2')).includes('Hawaii Party'), 'ii inside a word does not count');
+    for (const query of ['witcher 4', 'witcher iv', 'humankind 2', 'humankind ii', 'final fantasy 13', 'final fantasy xiii', 'xiii', '13', '4', 'iv', '2',
+      'ff 13', 'mega man 10', 'mega man x', 'grand theft auto 5', 'gta 5', 'saga xi', 'saga 11', 'zelda 2', 'hades ii', 'final fantasy 10', 'x men'])
+      for (const options of optionSets) {
+        const expected = await ids(previousSearch(query, options));
+        assert.deepEqual(await ids(catalogSearchSql(query, options)), expected, `${JSON.stringify(query)} ${JSON.stringify(options)}`);
+      }
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT numerals');
+  }
 });

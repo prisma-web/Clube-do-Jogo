@@ -2,7 +2,7 @@ import type { CatalogClient } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { dayKey } from "@clube-do-jogo/domain/dates";
 import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
-import { acronymSql, foldedSql, normalizeSearch, normalizedRankSql, normalizedSql, quickNormalizedSql } from "@clube-do-jogo/domain/search";
+import { acronymSql, foldedSql, normalizeSearch, normalizedRankSql, normalizedSql, quickNormalizedSql, searchQueries, searchQueriesSql } from "@clube-do-jogo/domain/search";
 
 export type CatalogSearchOptions = NonNullable<Parameters<CatalogClient["search"]>[1]>;
 
@@ -23,12 +23,12 @@ function orderFor(sort: CatalogSearchOptions["sort"]) {
 
 type Param = (value: unknown, cast: string) => string;
 
-function candidates(query: string, normalized: string, like: string, param: Param) {
+function candidates(query: string, normalized: string, like: string, param: Param): string[] | null {
   const text = (value: string) => param(value, "text");
   const tokens = normalized.split(" ");
   const word = longest(tokens.filter((token) => /^[a-z0-9]+$/.test(token)));
   const run = longest(query.match(/[A-Za-z0-9]+/g) ?? []).toLowerCase();
-  if (word.length < 3 || run.length < 3) return tokens.every((token) => token.length < 4) ? shortCandidates(tokens, like, param) : "";
+  if (word.length < 3 || run.length < 3) return tokens.every((token) => token.length < 4) ? shortCandidates(tokens, like, param) : null;
   const end = word.slice(-2);
   return [
     word.length < 4
@@ -40,7 +40,7 @@ function candidates(query: string, normalized: string, like: string, param: Para
     `${ALIASES} LIKE ${text(`%${run}%`)}`,
     `i.id=ANY(ARRAY(SELECT x.id FROM catalog_index x WHERE cardinality(x.aliases)>${ALIAS_SLOTS} OR array_lower(x.aliases,1)<>1 OR array_ndims(x.aliases)<>1))`,
     "i.id=ANY(ARRAY(SELECT game_id FROM ext))",
-  ].filter(Boolean).join(" OR ");
+  ].filter(Boolean);
 }
 
 function shortCandidates(tokens: string[], like: string, param: Param) {
@@ -53,7 +53,22 @@ function shortCandidates(tokens: string[], like: string, param: Param) {
     `${foldedSql("i.title")} LIKE ALL(${parts})`,
     `i.title ILIKE ${like}`,
     `EXISTS(SELECT 1 FROM unnest(i.aliases) a WHERE a IS NULL OR ${foldedSql("a")} LIKE ALL(${parts}) OR a ILIKE ${like})`,
-  ].filter(Boolean).join(" OR ");
+  ].filter(Boolean);
+}
+
+function shortlist(query: string, normalized: string, like: string, param: Param) {
+  const variants = searchQueries(normalized).map((variant, i) => [i ? variant.text : query, variant.text] as const);
+  if (variants.some(([raw, text]) => candidates(raw, text, like, () => "") === null)) return "";
+  const bound = new Map<string, string>();
+  const key = (value: unknown, cast: string) => `${cast}:${JSON.stringify(value)}`;
+  const record: Param = (value, cast) => {
+    const placeholder = param(value, cast);
+    if (!bound.has(key(value, cast))) bound.set(key(value, cast), placeholder);
+    return placeholder;
+  };
+  const reuse: Param = (value, cast) => bound.get(key(value, cast)) ?? record(value, cast);
+  const parts = variants.flatMap(([raw, text], i) => candidates(raw, text, like, i ? reuse : record) ?? []);
+  return [...new Set(parts)].join(" OR ");
 }
 
 export function catalogSearchSql(query: string, options: CatalogSearchOptions = {}, today = new Date()) {
@@ -89,16 +104,14 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
   }
   const raw = param(trimmed, "text");
   const like = param(`%${query.replace(/[\\%_]/g, "\\$&")}%`, "text");
-  const shortlist = normalized ? candidates(query, normalized, like, param) : "";
-  const rank = normalized
-    ? normalizedRankSql("n.nt", "n.na", "al", param(normalized, "text"), param(normalized.split(" "), "text[]"))
-    : "0";
+  const shortlisted = normalized ? shortlist(query, normalized, like, param) : "";
+  const rank = normalized ? normalizedRankSql("n.nt", "n.na", "al", searchQueriesSql(normalized, param)) : "0";
   const text = `WITH ext AS MATERIALIZED (SELECT e.game_id FROM external_game_ids e
       WHERE (e.external_id=${raw} OR e.external_id=substr(${raw},strpos(${raw},':')+1))
         AND (e.external_id=${raw} OR e.provider||':'||e.external_id=${raw})),
     n AS MATERIALIZED (SELECT i.id, i.title, i.aliases, i.priority${normalized ? `, ${quickNormalizedSql("i.title")} AS nt,
-      ARRAY(SELECT ${quickNormalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlist ? `
-      WHERE ${shortlist}` : ""}),
+      ARRAY(SELECT ${quickNormalizedSql("al")} FROM unnest(i.aliases) al) AS na` : ""} FROM catalog_index i${shortlisted ? `
+      WHERE ${shortlisted}` : ""}),
     r AS MATERIALIZED (SELECT s.id, s.priority, s.rank, s.external FROM (
       SELECT n.id, n.priority, ${rank} AS rank, n.id IN (SELECT game_id FROM ext) AS external,
         n.title ILIKE ${like} OR EXISTS(SELECT 1 FROM unnest(n.aliases) a WHERE a ILIKE ${like}) AS raw FROM n${normalized ? " OFFSET 0" : ""}
