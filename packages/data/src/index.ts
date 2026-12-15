@@ -3,6 +3,7 @@ export * from './adapters/cf-account';
 export * from './adapters/cf-auth';
 export * from './adapters/cf-data-port';
 export * from './adapters/cf-realtime';
+export * from './adapters/cf-request';
 export * from './adapters/neon-postgrest';
 export * from './api';
 export * from './api-contracts';

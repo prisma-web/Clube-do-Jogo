@@ -1,7 +1,9 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import webpush from "web-push";
 import { uuidPattern } from "@clube/catalog-contracts";
+import { cfBackend } from "./cf-backend";
 import { enqueueNativePushNotification } from "./push-native";
+import { workerPushConfigured } from "./push-worker-queue";
 
 type StoredPushSubscription = {
   id: string;
@@ -57,6 +59,7 @@ function notificationErrorStatus(error: unknown) {
 }
 
 export function isPushConfigured() {
+  if (cfBackend) return workerPushConfigured();
   return Boolean(
     process.env.VAPID_PUBLIC_KEY &&
       process.env.VAPID_PRIVATE_KEY &&
@@ -65,6 +68,7 @@ export function isPushConfigured() {
 }
 
 export function isNativePushConfigured() {
+  if (cfBackend) return workerPushConfigured();
   return Boolean(process.env.EXPO_PROJECT_ID);
 }
 
@@ -225,7 +229,7 @@ export async function dispatchClubPushNotification(
   );
   const scopedKey = clubEventKey(clubId, eventKey);
   const [web, native] = await Promise.allSettled([
-    sendWeb
+    sendWeb && !cfBackend
       ? sendPushNotification(admin, message, recipients)
       : Promise.resolve({ sent: 0, configured: isPushConfigured() }),
     enqueueNativePushNotification(admin, scopedKey, message, recipients),

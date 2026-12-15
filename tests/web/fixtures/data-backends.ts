@@ -2,6 +2,7 @@ import type { BrowserContext, Page, Route } from '@playwright/test';
 
 export const CLOUDFLARE = { api: 'http://127.0.0.1:4801', neon: 'http://127.0.0.1:4802' };
 export const SUPABASE = { url: 'http://127.0.0.1:4803' };
+export const VAPID_PUBLIC_KEY = Buffer.from([4, ...Array.from({ length: 64 }, (_, n) => n + 1)]).toString('base64url');
 
 export const MEMBER = '11111111-1111-4111-8111-111111111111';
 const STALE_MEMBER = '99999999-9999-4999-8999-999999999999';
@@ -129,7 +130,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   await page.route(`${CLOUDFLARE.neon}/**`, database('neon'));
   await page.route(`${SUPABASE.url}/**`, database('supabase'));
   await page.route(`${CLOUDFLARE.api}/**`, (route) => {
-    const { path, method } = record(route, 'api');
+    const { path, method, body } = record(route, 'api');
     if (method === 'OPTIONS') return reply(route, 200, null);
     if (path === '/v1/auth/refresh') return signIn.signedOut ? reply(route, 401, { error: 'invalid_grant' }) : reply(route, 200, SESSION);
     if (path === '/v1/auth/methods') return reply(route, 200, { methods: signIn.methods });
@@ -138,8 +139,11 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
       if (signIn.verify.status === 200) signIn.signedOut = false;
       return reply(route, signIn.verify.status, signIn.verify.json);
     }
+    if (path === '/v1/push/subscribe/status') return reply(route, 200, { subscribed: true, count: 1, owned: true });
+    if (path === '/v1/push/subscribe') return reply(route, 200, { ok: true });
     if (path === '/v1/auth/me') return reply(route, 200, { user_id: MEMBER });
-    return reply(route, 200, path === '/v1/realtime/writes/club-meetings' ? MEETING : null);
+    const write = `${path.split('/').at(-1)}:${(body as { action?: string } | null)?.action}`;
+    return reply(route, 200, path === '/v1/realtime/writes/club-meetings' ? MEETING : write === 'club-memberships:redeem' ? RPCS.redeem_club_invite : null);
   });
   await page.route(`${baseURL}/api/**`, (route) => route.fulfill({ status: 503, json: { error: 'fora do ar' } }));
   await page.routeWebSocket(/.*/, (socket) => {

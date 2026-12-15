@@ -1,22 +1,18 @@
 import { isGotyEdition } from "@clube-do-jogo/domain/realtime";
 import { Hono } from "hono";
 import { serviceDatabase } from "../auth/ensure-profile";
-import type { AppEnv } from "../env";
+import { runPushTick } from "../cron/push-worker";
+import type { AppEnv, Env } from "../env";
 import { afterResponse, capBody, readBody, type Body } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
 import { bearer, requireUser } from "../middleware/require-user";
+import { queueMemberPushes } from "../push/member-pushes";
 import type { Fetcher } from "../push/message";
+import { armReminderWakes, armWake, clearWakes } from "../push/neon-wakes";
 import { deliver, type Delivery } from "../realtime/deliver";
+import { createdNotifications, lowerUuid, MAX_NOTIFICATIONS, routed, since } from "../realtime/notifications";
 import { eq, Postgrest, rowsOf, type PostgrestResult, type PostgrestRow } from "../realtime/postgrest";
-import {
-  changeEvent,
-  isRealtimeTarget,
-  realtimeEventTarget,
-  realtimeTableScope,
-  REALTIME_UUID,
-  type RealtimeEventType,
-  type RealtimeTable,
-} from "../realtime/protocol";
+import { REALTIME_UUID, type RealtimeEventType } from "../realtime/protocol";
 
 export type RealtimeWriteDeps = { fetch: Fetcher; now: () => number };
 
@@ -24,16 +20,14 @@ type Check = (value: unknown) => boolean;
 type Field = { check: Check; required: boolean };
 type Schema = Record<string, Field>;
 type Args = Record<string, unknown>;
-type Context = { db: Postgrest; service: Postgrest; userId: string; startedAt: number };
+type Context = { db: Postgrest; service: Postgrest; ops: D1Database; userId: string; startedAt: number };
 type Outcome = { result: PostgrestResult; followUp?: () => Promise<Delivery[]> };
-type Action = { fields: Schema; run: (ctx: Context, args: Args) => Promise<Outcome> };
+type Action = { fields: Schema; queuesPush?: boolean; run: (ctx: Context, args: Args) => Promise<Outcome> };
 
 const WRITE_BODY_BYTES = 16 * 1024;
 const MAX_MENTIONS = 50;
 const MAX_NOTIFICATION_IDS = 200;
 const MAX_JSON_ARG_BYTES = 8 * 1024;
-const MAX_NOTIFICATIONS = 100;
-const NOTIFICATION_LOOKBACK_MS = 5_000;
 const SLUG = /^[a-z0-9:._-]+$/i;
 const MEMBER_ACTIONS = ["admin", "member", "transfer", "removed", "banned", "unban", "leave"] as const;
 const LEAVING_STATUS: Readonly<Record<string, string>> = { leave: "left", removed: "removed", banned: "banned" };
@@ -103,15 +97,6 @@ function pick(args: Args, keys: readonly string[]): Args {
   return Object.fromEntries(keys.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]));
 }
 
-function routed(table: RealtimeTable, eventType: RealtimeEventType, row: PostgrestRow | undefined): Delivery[] {
-  if (!row) return [];
-  const scope = realtimeTableScope(table);
-  if (!scope) return [];
-  const event = changeEvent(table, eventType, row);
-  const target = realtimeEventTarget(scope, event);
-  return target && isRealtimeTarget(scope, target) ? [{ scope, target, event }] : [];
-}
-
 function idOf(body: unknown): string | null {
   const id = rowsOf(body)[0]?.id;
   return typeof id === "string" && REALTIME_UUID.test(id) ? id : null;
@@ -138,22 +123,6 @@ function refused(status: number, error: string): Outcome {
   return { result: { ok: false, status, body: { error } } };
 }
 
-function lowerUuid(value: unknown): string | null {
-  return uuid(value) ? String(value).toLowerCase() : null;
-}
-
-async function createdNotifications(ctx: Context, filters: Record<string, string>, exclude?: ReadonlySet<string>): Promise<Delivery[]> {
-  const rows = await ctx.service
-    .rows("user_notifications", filters, { select: "id,user_id", order: "created_at.desc,id.desc", limit: String(MAX_NOTIFICATIONS) })
-    .catch(() => []);
-  return rows.flatMap((row) => {
-    const id = lowerUuid(row.id);
-    const userId = lowerUuid(row.user_id);
-    if (!id || !userId || exclude?.has(id)) return [];
-    return routed("user_notifications", "INSERT", { id, user_id: userId });
-  });
-}
-
 async function existingNotificationIds(ctx: Context, filters: Record<string, string>): Promise<Set<string> | null> {
   const rows = await lookup(ctx.service, "user_notifications", filters, "id", {
     order: "created_at.desc,id.desc",
@@ -170,18 +139,14 @@ async function existingNotificationIds(ctx: Context, filters: Record<string, str
 
 type MeetingNotificationMode = "create" | "approve" | "decide" | "update" | "cancel";
 
-function sinceWrite(ctx: Context): string {
-  return `gte.${new Date(ctx.startedAt - NOTIFICATION_LOOKBACK_MS).toISOString()}`;
-}
-
 function messageNotifications(ctx: Context, messageId: string): Promise<Delivery[]> {
-  return createdNotifications(ctx, { dedupe_key: eq(`message:${messageId}`) });
+  return createdNotifications(ctx.service, { dedupe_key: eq(`message:${messageId}`) });
 }
 
 function cycleNotifications(ctx: Context, cycleId: unknown): Promise<Delivery[]> {
   const cycle = lowerUuid(cycleId);
   if (!cycle) return Promise.resolve([]);
-  return createdNotifications(ctx, { dedupe_key: eq(`cycle-started:${cycle}`), created_at: sinceWrite(ctx) });
+  return createdNotifications(ctx.service, { dedupe_key: eq(`cycle-started:${cycle}`), created_at: since(ctx.startedAt) });
 }
 
 function meetingUpdateNotifies(changes: unknown): boolean {
@@ -193,7 +158,7 @@ function meetingChangedFilters(ctx: Context, meetingId: string, clubId?: string)
     kind: eq("meeting_changed"),
     "payload->>meeting_id": eq(meetingId),
     ...(clubId ? { club_id: eq(clubId) } : {}),
-    created_at: sinceWrite(ctx),
+    created_at: since(ctx.startedAt),
   };
 }
 
@@ -207,21 +172,21 @@ function meetingNotifications(
   const id = lowerUuid(meetingId);
   const club = lowerUuid(clubId);
   if (!id || !club) return Promise.resolve([]);
-  const created_at = sinceWrite(ctx);
+  const created_at = since(ctx.startedAt);
   if (mode === "create") {
-    return createdNotifications(ctx, { dedupe_key: `in.(meeting-proposed:${id},meeting-scheduled:${id},meeting-created:${id})`, created_at });
+    return createdNotifications(ctx.service, { dedupe_key: `in.(meeting-proposed:${id},meeting-scheduled:${id},meeting-created:${id})`, created_at });
   }
-  if (mode === "approve") return createdNotifications(ctx, { dedupe_key: eq(`meeting-created:${id}`), created_at });
-  if (mode === "decide") return createdNotifications(ctx, { dedupe_key: eq(`meeting-scheduled:${id}`), created_at });
-  if (mode === "cancel") return createdNotifications(ctx, { dedupe_key: eq(`meeting-cancelled:${id}`), created_at });
+  if (mode === "approve") return createdNotifications(ctx.service, { dedupe_key: eq(`meeting-created:${id}`), created_at });
+  if (mode === "decide") return createdNotifications(ctx.service, { dedupe_key: eq(`meeting-scheduled:${id}`), created_at });
+  if (mode === "cancel") return createdNotifications(ctx.service, { dedupe_key: eq(`meeting-cancelled:${id}`), created_at });
   if (seenBefore === null) return Promise.resolve([]);
-  return createdNotifications(ctx, meetingChangedFilters(ctx, id, club), seenBefore);
+  return createdNotifications(ctx.service, meetingChangedFilters(ctx, id, club), seenBefore);
 }
 
 function inviteNotifications(ctx: Context, clubId: unknown): Promise<Delivery[]> {
   const club = lowerUuid(clubId);
   if (!club) return Promise.resolve([]);
-  return createdNotifications(ctx, { kind: eq("invite_accepted"), actor_id: eq(ctx.userId), club_id: eq(club), created_at: sinceWrite(ctx) });
+  return createdNotifications(ctx.service, { kind: eq("invite_accepted"), actor_id: eq(ctx.userId), club_id: eq(club), created_at: since(ctx.startedAt) });
 }
 
 function rpcAction(
@@ -229,10 +194,11 @@ function rpcAction(
   fields: Schema,
   sent: readonly string[],
   followUp: (ctx: Context, args: Args, body: unknown, before: PostgrestRow | undefined) => Promise<Delivery[]>,
-  options: { fixed?: Args; before?: (ctx: Context, args: Args) => Promise<PostgrestRow | undefined> } = {},
+  options: { fixed?: Args; before?: (ctx: Context, args: Args) => Promise<PostgrestRow | undefined>; queuesPush?: boolean } = {},
 ): Action {
   return {
     fields,
+    queuesPush: options.queuesPush,
     run: async (ctx, args) => {
       const before = options.before ? await options.before(ctx, args) : undefined;
       const result = await ctx.db.rpc(rpc, { ...options.fixed, ...pick(args, sent) });
@@ -261,7 +227,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
         const row = await reread(id, ctx);
         return [...routed(messages, "INSERT", row), ...(id ? await messageNotifications(ctx, id) : [])];
       },
-      { fixed },
+      { fixed, queuesPush: true },
     ),
     edit: rpcAction(
       "edit_thread_message",
@@ -315,6 +281,7 @@ async function latestCycle(ctx: Context, clubId: string, notifies: boolean): Pro
 function cycleHistory(rpc: string, fields: Schema, sent: readonly string[], notifies: boolean): Action {
   return {
     fields,
+    queuesPush: true,
     run: async (ctx, args) => {
       const rows = await lookup(ctx.db, "club_cycle_changes", { id: eq(String(args.change_event_id)) }, "club_id");
       if (!rows) return refused(502, "upstream_unavailable");
@@ -333,6 +300,7 @@ const clubCycles: Record<string, Action> = {
     { target_club: required(uuid), selected_game_id: required(text(128, 1)), mode: required(text(32, 1)) },
     ["target_club", "selected_game_id", "mode"],
     async (ctx, args) => latestCycle(ctx, String(args.target_club).toLowerCase(), true),
+    { queuesPush: true },
   ),
   undo: cycleHistory(
     "scoped_cycle_undo",
@@ -352,6 +320,19 @@ const clubSettings: Record<string, Action> = {
       return { result, followUp: async () => routed("club_settings", "UPDATE", rowsOf(result.body)[0]) };
     },
   },
+  reveal: rpcAction(
+    "set_club_votes_revealed",
+    { target_club: required(uuid), revealed: required(bool) },
+    ["target_club", "revealed"],
+    async (ctx, args) => {
+      const club = eq(String(args.target_club).toLowerCase());
+      return [
+        ...routed("club_settings", "UPDATE", await first(ctx.db, "club_settings", { club_id: club })),
+        ...(args.revealed ? await createdNotifications(ctx.service, { kind: eq("votes_revealed"), club_id: club, created_at: since(ctx.startedAt) }) : []),
+      ];
+    },
+    { queuesPush: true },
+  ),
 };
 
 function meetingAction(
@@ -363,6 +344,7 @@ function meetingAction(
   const sent = options.sent ?? Object.keys(fields);
   return {
     fields,
+    queuesPush: options.notifyMode !== undefined,
     run: async (ctx, args) => {
       const targetId = eventType === "INSERT" ? null : lowerUuid(args.target_meeting);
       const notifiesUpdate = options.notifyMode === "update" && meetingUpdateNotifies(args.changes);
@@ -371,6 +353,8 @@ function meetingAction(
       const followUp = async () => {
         const id = eventType === "INSERT" ? idOf(result.body) : String(args.target_meeting);
         const row = id ? await first(ctx.db, "club_meetings", { id: eq(id) }) : undefined;
+        if (row) await armReminderWakes(ctx.ops, [row], ctx.startedAt);
+        else if (options.notifyMode) throw new Error(`${rpc}: the meeting could not be read back`);
         const notify = options.notifyMode && (options.notifyMode !== "update" || notifiesUpdate);
         return [
           ...routed("club_meetings", eventType, row),
@@ -412,6 +396,7 @@ const clubMeetings: Record<string, Action> = {
       meeting_starts_at: instant,
       place_name: meetingText,
       place_url: meetingText,
+      meeting_game: optional(oneOf("current", "next", "none")),
     },
     { eventType: "INSERT", notifyMode: "create" },
   ),
@@ -449,6 +434,11 @@ function membershipChange(clubId: string, userId: string, action: string): Postg
   return { club_id: clubId, user_id: userId, status: LEAVING_STATUS[action] ?? "removed" };
 }
 
+async function joined(ctx: Context, clubId: string | null, changed: boolean): Promise<Delivery[]> {
+  if (!changed || !clubId) return [];
+  return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await inviteNotifications(ctx, clubId))];
+}
+
 const clubMemberships: Record<string, Action> = {
   manage: rpcAction(
     "manage_club_member",
@@ -466,18 +456,25 @@ const clubMemberships: Record<string, Action> = {
   ),
   join: {
     fields: { invite_hash: required(text(256, 1)) },
+    queuesPush: true,
     run: async (ctx, args) => {
       const raw = await ctx.db.rpc("accept_club_invite_outcome", { invite_hash: args.invite_hash });
       const body = raw.ok ? rowsOf(raw.body)[0] : undefined;
       const clubId = lowerUuid(body?.club_id);
       const result = raw.ok && clubId ? { ...raw, body: clubId } : raw;
-      const followUp = async () => {
-        if (body?.changed !== true || !clubId) return [];
-        return [...routed("club_memberships", "INSERT", { club_id: clubId, user_id: ctx.userId }), ...(await inviteNotifications(ctx, clubId))];
-      };
-      return { result, followUp };
+      return { result, followUp: () => joined(ctx, clubId, body?.changed === true) };
     },
   },
+  redeem: rpcAction(
+    "redeem_club_invite",
+    { token_or_code: required(text(256, 1)) },
+    ["token_or_code"],
+    async (ctx, _args, body) => {
+      const invite = rowsOf(body)[0];
+      return joined(ctx, lowerUuid(invite?.club_id), invite?.joined === true);
+    },
+    { queuesPush: true },
+  ),
 };
 
 const notifications: Record<string, Action> = {
@@ -551,6 +548,18 @@ function upstreamResponse(result: PostgrestResult): Response {
   return Response.json(result.body ?? null, { status: result.status });
 }
 
+type Settlement = { followUp?: Outcome["followUp"]; queuesPush?: boolean; wake: string | null };
+
+async function settleWrite(env: Env, ctx: Context, { fetch, now }: RealtimeWriteDeps, { followUp, queuesPush, wake }: Settlement): Promise<void> {
+  const [broadcast, pushes] = await Promise.allSettled([
+    followUp?.().then((deliveries) => deliver(env, deliveries)),
+    queuesPush ? queueMemberPushes(ctx.ops, ctx.service, ctx.startedAt) : null,
+  ]);
+  for (const step of [broadcast, pushes]) if (step.status === "rejected") console.error("settling a write failed", step.reason);
+  if (wake && broadcast.status === "fulfilled" && pushes.status === "fulfilled" && !pushes.value?.waiting) await clearWakes(ctx.ops, [wake]);
+  if (pushes.status === "fulfilled" && pushes.value?.queued) await runPushTick(env, { fetch }, now);
+}
+
 export function realtimeWriteRoutes({ fetch, now }: RealtimeWriteDeps) {
   const writes = new Hono<AppEnv>();
   const member = [requireUser(now), edgeLimit("READ_LIMITER", (c) => c.get("user").userId), capBody(WRITE_BODY_BYTES)] as const;
@@ -565,13 +574,18 @@ export function realtimeWriteRoutes({ fetch, now }: RealtimeWriteDeps) {
       const db = Postgrest.for(fetch, c.env, bearer(c.req.header("authorization")) ?? "");
       const service = await serviceDatabase(c.env, fetch, now());
       if (!db || !service) return c.json({ error: "not_configured" }, 503);
-      const outcome = await action.run({ db, service, userId, startedAt: now() }, args).catch((error: unknown) => {
-        console.error("realtime write failed", error);
-        return null;
-      });
+      const ctx: Context = { db, service, ops: c.env.OPS_DB, userId, startedAt: now() };
+      const [outcome, wake] = await Promise.all([
+        action.run(ctx, args).catch((error: unknown) => {
+          console.error("realtime write failed", error);
+          return null;
+        }),
+        action.queuesPush ? armWake(ctx.ops, "write", ctx.startedAt) : null,
+      ]);
       if (!outcome) return c.json({ error: "upstream_unavailable" }, 502);
       const { result, followUp } = outcome;
-      if (result.ok && followUp) afterResponse(c, async () => deliver(c.env, await followUp()));
+      if (result.ok) afterResponse(c, () => settleWrite(c.env, ctx, { fetch, now }, { followUp, queuesPush: action.queuesPush, wake }));
+      else if (wake && result.status < 500) afterResponse(c, () => clearWakes(ctx.ops, [wake]));
       return upstreamResponse(result);
     });
   }

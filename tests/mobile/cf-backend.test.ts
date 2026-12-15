@@ -344,3 +344,36 @@ test('the Supabase auth source keeps the MFA check and the Supabase calls', asyn
   });
   assert.deepEqual(await failing.read(), { session: null, error: { message: 'boom' } });
 });
+
+test('in Cloudflare mode a phone registers for push in the Worker', async (t) => {
+  const { cf, supabase } = await platform;
+  const { getMobilePushApi } = await import('../../apps/mobile/src/platform/api-transport');
+  const calls: Array<{ url: string; method?: string; authorization: string | null; body: unknown }> = [];
+  const reach = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = reach;
+    setEnv({});
+    cf.resetMobileCfForTests();
+    supabase.resetMobileSupabaseClientForTests();
+  });
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/v1/auth/refresh')) return tokens(1, 'refresh-2');
+    calls.push({ url, method: init?.method, authorization: new Headers(init?.headers).get('authorization'), body: JSON.parse(String(init?.body)) });
+    return Response.json(init?.method === 'DELETE' ? { unlinked: true } : { rotated: true, transferred: false });
+  }) as typeof fetch;
+
+  setEnv({ EXPO_PUBLIC_CF_API_URL: 'https://api.test', EXPO_PUBLIC_NEON_DATA_API_URL: 'https://neon.test/rest/v1' });
+  cf.resetMobileCfForTests();
+  memory.set('clube-do-jogo:cf-refresh-token', 'refresh-1');
+  const installation = { installationId: 'installation-1', expoPushToken: 'ExponentPushToken[abcdefghijkl]' };
+  const push = getMobilePushApi();
+  assert.deepEqual(await push.register({ ...installation, projectId: 'project', platform: 'ios' }), { rotated: true, transferred: false });
+  assert.deepEqual(await push.unlink(installation), { unlinked: true });
+  const url = 'https://api.test/v1/push/native-installations';
+  assert.deepEqual(calls, [
+    { url, method: 'POST', authorization: 'Bearer access-1', body: { ...installation, projectId: 'project', platform: 'ios' } },
+    { url, method: 'DELETE', authorization: 'Bearer access-1', body: installation },
+  ]);
+  cf.getMobileCf()?.auth.close();
+});

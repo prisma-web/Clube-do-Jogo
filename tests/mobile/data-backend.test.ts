@@ -48,13 +48,15 @@ const modules = (async () => ({
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const LEGACY_TOKEN = `${base64url({ alg: 'HS256', typ: 'JWT' })}.${base64url({ sub: USER, exp: 4_000_000_000 })}.signature`;
 
+const REDEEMED = { club_id: 'club', slug: 'clube', name: 'Clube', joined: true, already_member: false };
 const ROWS: Record<string, unknown> = {
   game_notes: [{ id: 'note-1', user_id: USER, game_id: GAME, body: 'Anotação', image_data_url: null, created_at: CREATED_AT, updated_at: CREATED_AT }],
   cycle_note_snapshots: [{ note_id: 'note-0', user_id: USER, game_id: GAME, body: 'Do ciclo', image_data_url: null, created_at: CREATED_AT, updated_at: CREATED_AT }],
   club_cycles: [{ month: '2026-11', status: 'closed', started_at: CREATED_AT, ends_at: null, closed_at: CREATED_AT }],
   game_lists: [],
   'rpc/preview_club_invite': { club: { name: 'Clube', slug: 'clube' }, member_count: 1, members: [], inviter: null, expires_at: null, membership: null, requires_email: false },
-  'rpc/redeem_club_invite': { club_id: 'club', slug: 'clube', name: 'Clube', joined: true, already_member: false },
+  'rpc/redeem_club_invite': REDEEMED,
+  '/v1/realtime/writes/club-memberships': REDEEMED,
   'rpc/create_club': { id: 'club', slug: 'clube' },
   'rpc/create_club_invite': { id: 'invite-1', token: 'token-1', path: '/convite/token-1' },
 };
@@ -71,9 +73,9 @@ function network() {
   return calls;
 }
 
-for (const [mode, env, host, token] of [
-  ['Cloudflare', { ...LEGACY, ...CF }, 'neon.test', 'cloudflare-access'],
-  ['Supabase', LEGACY, 'project.supabase.co', LEGACY_TOKEN],
+for (const [mode, env, hosts, token, redeem] of [
+  ['Cloudflare', { ...LEGACY, ...CF }, ['api.clube.test', 'neon.test'], 'cloudflare-access', '/v1/realtime/writes/club-memberships'],
+  ['Supabase', LEGACY, ['project.supabase.co'], LEGACY_TOKEN, 'rpc/redeem_club_invite'],
 ] as const) {
   test(`${mode} mode: the app reads and writes notes, invites, lists and clubs in its own backend only`, async (t) => {
     const { platform, notes } = await modules;
@@ -134,7 +136,7 @@ for (const [mode, env, host, token] of [
     await redeemInvite(account(session), 'token-1');
 
     const data = calls.filter((call) => !call.path.startsWith('/v1/auth/'));
-    assert.deepEqual([...new Set(data.map((call) => `${call.host} ${call.token}`))], [`${host} ${token}`]);
+    assert.deepEqual([...new Set(data.map((call) => `${call.host} ${call.token}`))].sort(), hosts.map((host) => `${host} ${token}`));
     assert.deepEqual([...new Set(data.map((call) => `${call.method} ${call.path}`))].sort(), [
       'DELETE game_notes',
       'GET club_cycles',
@@ -144,8 +146,8 @@ for (const [mode, env, host, token] of [
       'POST rpc/create_club',
       'POST rpc/create_club_invite',
       'POST rpc/preview_club_invite',
-      'POST rpc/redeem_club_invite',
+      `POST ${redeem}`,
       'POST rpc/revoke_club_invite',
-    ]);
+    ].sort());
   });
 }
