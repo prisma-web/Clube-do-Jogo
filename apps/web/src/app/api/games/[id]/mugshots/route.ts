@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
+import { visitorCatalogGame } from "@/lib/catalog-game";
+import { visitorOnCloudflare } from "@/lib/request-user";
 import { createClient } from "@/lib/supabase/server";
 import {
   findIGDBGameIdByTitle,
@@ -6,18 +9,23 @@ import {
   isIGDBConfigured,
 } from "@/lib/igdb-characters";
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
+async function clubGame(id: string) {
   const supabase = await createClient();
-  const { data: game, error } = await supabase
+  const { data, error } = await supabase
     .from("games")
     .select("igdb_id, title, custom_club_id")
     .eq("id", id)
     .maybeSingle();
-  if (error || !game)
+  return error ? null : data;
+}
+
+export const GET = identityRoute(async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  const game = (await visitorOnCloudflare()) ? await visitorCatalogGame(id).catch(() => null) : await clubGame(id);
+  if (!game)
     return NextResponse.json({ error: "Jogo não encontrado." }, { status: 404 });
   if (game.custom_club_id) return NextResponse.json({ mugshots: [] });
   if (!isIGDBConfigured()) return NextResponse.json({ mugshots: [] });
@@ -33,4 +41,4 @@ export async function GET(
     console.error("Erro ao buscar mugshots do jogo:", value);
     return NextResponse.json({ mugshots: [] });
   }
-}
+});

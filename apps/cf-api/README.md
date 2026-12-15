@@ -301,9 +301,10 @@ its /64).
 | `GET /v1/catalog/games/:id` | `/api/catalog/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
 
 `anonymous=1` asks the site for its visitor copy, the one it marks `public` (the site's proxy adds it as well for any
-caller without a session). `/api/catalog/games/:id` reads the `games` row with the visitor client and the public
-catalog columns only, never a session, so it answers the same to everyone; a club game or an unknown id answers
-`404`. `/api/games/:id` is the local preview route and answers `404` in production.
+caller without a session). `/api/catalog/games/:id` answers the public catalog columns only; a club game or an unknown
+id answers `404`. In Cloudflare mode the site answers all three from `clube-cgdb` without reading the club's database
+([`docs/public-profiles.md`](../../docs/public-profiles.md#sem-conta-no-modo-cloudflare)). `/api/games/:id` is the
+local preview route and answers `404` in production.
 
 The cache key is the route plus its allowlisted parameters, normalized and sorted: `source` (`popular`, `rated`,
 `recent` or `anticipated`; the member-only `friends` and `ranking` answer `400`), `q` (trimmed, 120 characters at

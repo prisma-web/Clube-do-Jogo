@@ -4,6 +4,7 @@ import { caseName, CF_API, distinct, NEON, openWebRoutes, ROUTE_CASES } from '..
 
 const log = mock.method(console, 'error', () => undefined);
 const web = await openWebRoutes('cloudflare');
+await web.call({ route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200 });
 const { serverSecret } = await import('../../apps/web/src/lib/server-secret');
 const { catalogDatabaseUrl } = await import('../../apps/web/src/lib/catalog');
 
@@ -19,7 +20,7 @@ for (const entry of ROUTE_CASES)
     assert.deepEqual(distinct(web.state.data), distinct(entry.onCloudflare ?? entry.calls ?? []));
     assert.deepEqual(web.state.supabase, []);
     assert.deepEqual(distinct(web.state.clients).filter((origin) => origin !== new URL(NEON).origin), []);
-    assert.equal(response.status, entry.status);
+    assert.equal(response.status, entry.cloudflareStatus ?? entry.status);
   });
 
 test('an old Supabase e-mail link ends at the sign-in problem page', async () => {
@@ -70,8 +71,7 @@ test('while the Worker keys are out of reach every route that needs to know the 
   mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 60 * 60_000 });
   await web.renewSession();
   web.state.keysDown = true;
-  const open = new Set(['api/catalog/games/[id]', 'api/games/[id]/mugshots']);
-  const member = ROUTE_CASES.filter(({ as, route }) => as === 'member' && !open.has(route));
+  const member = ROUTE_CASES.filter(({ as }) => as === 'member');
   assert.ok(member.length > 25);
   for (const entry of member) {
     const response = await web.call(entry);

@@ -1,6 +1,7 @@
 import pg from "pg";
 import { uuidPattern } from "../../../packages/catalog-contracts/src/index.ts";
-const [catalogId, legacyId, apply] = process.argv.slice(2);
+const [catalogId, legacyId] = process.argv.slice(2, 4).map((id) => id?.toLowerCase()),
+  apply = process.argv[4];
 if (!uuidPattern.test(catalogId || "") || !uuidPattern.test(legacyId || ""))
   throw Error(
     "Usage: map-catalog.ts CATALOG_UUID EXISTING_GAME_UUID [--apply]",
@@ -34,8 +35,12 @@ try {
     "SELECT * FROM catalog_game_links WHERE catalog_id=$1 OR game_id=$2 FOR UPDATE",
     [catalogId, legacyId],
   );
+  const { rows: visitorLinks } = await catalog.query(
+    "SELECT catalog_id,game_id FROM production_game_links WHERE reverted_at IS NULL AND (catalog_id=$1 OR game_id=$2)",
+    [catalogId, legacyId],
+  );
   if (
-    links.some(
+    [...links, ...visitorLinks].some(
       (link) => link.catalog_id !== catalogId || link.game_id !== legacyId,
     )
   )
@@ -56,11 +61,48 @@ try {
     }),
   );
   if (apply === "--apply") {
+    const {
+      rows: [previous],
+    } = await app.query("SELECT to_jsonb(g) AS game FROM games g WHERE id=$1", [
+      legacyId,
+    ]);
     await app.query(
       "INSERT INTO catalog_game_links(catalog_id,game_id,revision) VALUES($1,$2,0) ON CONFLICT(catalog_id) DO NOTHING",
       [catalogId, legacyId],
     );
+    const {
+      rows: [club],
+    } = await app.query(
+      "SELECT game_id FROM catalog_game_links WHERE catalog_id=$1",
+      [catalogId],
+    );
+    if (club?.game_id !== legacyId)
+      throw Error("Another mapping took this catalog identity; no records were merged");
     await app.query("COMMIT");
+    let visitors: { catalog_id: string } | undefined;
+    try {
+      await catalog.query(
+        `INSERT INTO production_game_links(catalog_id,game_id,previous_game) VALUES($1,$2,$3)
+         ON CONFLICT(game_id) WHERE reverted_at IS NULL DO NOTHING`,
+        [catalogId, legacyId, previous.game],
+      );
+      ({
+        rows: [visitors],
+      } = await catalog.query<{ catalog_id: string }>(
+        "SELECT catalog_id FROM production_game_links WHERE game_id=$1 AND reverted_at IS NULL",
+        [legacyId],
+      ));
+    } catch (error) {
+      throw Error(
+        `Members now see the link, but visitors' link was not saved (${(error as Error).message}): run again`,
+      );
+    }
+    if (!visitors)
+      throw Error("Members now see the link, but visitors' link was not saved: run again");
+    if (visitors.catalog_id !== catalogId)
+      throw Error(
+        "Members now see the link, but visitors' link points elsewhere: revert it in production_game_links and run again",
+      );
     console.log(
       JSON.stringify({
         event: "mapping_applied",

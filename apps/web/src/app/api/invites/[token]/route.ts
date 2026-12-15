@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requestUserId } from "@/lib/request-user";
+import { requestUserId, visitorOnCloudflare } from "@/lib/request-user";
 import { inviteAcceptFailure } from "@/lib/invite-accept";
 function hash(token: string) {
   return /^[A-Za-z0-9_-]{43}$/.test(token)
     ? createHash("sha256").update(token).digest("hex")
     : null;
 }
-export async function GET(
+export const GET = identityRoute(async function GET(
   _request: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
@@ -17,6 +17,8 @@ export async function GET(
   const digest = hash(token);
   if (!digest)
     return Response.json({ error: "Convite inválido." }, { status: 404 });
+  if (await visitorOnCloudflare())
+    return Response.json({ error: "Entre na sua conta." }, { status: 401 });
   const admin = createAdminClient();
   if (!admin)
     return Response.json({ error: "Convites indisponíveis." }, { status: 503 });
@@ -58,7 +60,7 @@ export async function GET(
     },
     { headers: { "Cache-Control": "no-store" } },
   );
-}
+});
 export const POST = identityRoute(async function POST(
   _request: Request,
   { params }: { params: Promise<{ token: string }> },
