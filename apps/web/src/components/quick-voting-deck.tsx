@@ -44,12 +44,9 @@ import {
   quickDeckStaleAfterHidden,
   quickDeckWouldPlayBlocked,
   quickVotingLimitMessage,
-  quickVotingOpensOnArrival,
   quickDeckPosition,
   ballotProgress,
   quickVotingRound,
-  readQuickVotingClosedAt,
-  recordQuickVotingClosed,
   restoreQuickVotingRound,
   roundForKey,
   saveQuickVotingRound,
@@ -72,7 +69,6 @@ import { useRanking, useVoteActions, useVoteLedger } from "@clube-do-jogo/client
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { useBackDismiss } from "@/hooks/use-back-dismiss";
 import {
-  localQuickVotingStore,
   onQuickVotingPrepare,
   onQuickVotingRequest,
   QUICK_VOTING_PARAM,
@@ -186,7 +182,7 @@ export function QuickVotingDeck() {
   const [returning, setReturning] = useState<string | null>(null);
   const [engaged, setEngaged] = useState(false);
   const [learnedLimit, setLearnedLimit] = useState<{ key: string; limit: number } | null>(null);
-  const [arrival, setArrival] = useState<{ key: string; open: boolean | null } | null>(null);
+  const [arrival, setArrival] = useState<{ key: string; open: boolean } | null>(null);
   const pendingRefresh = useRef(false);
   const enabled = Boolean(user) && Boolean(clubId) && !isHistorical;
   const { privacy, loading: privacyLoading } = useVotePrivacy(voteMonth, enabled);
@@ -246,7 +242,7 @@ export function QuickVotingDeck() {
         setEngaged(true);
       }
       roundLoaded.current = dismissedKey;
-      setArrival({ key: dismissedKey, open: resumed ? true : null });
+      setArrival({ key: dismissedKey, open: Boolean(resumed) });
     });
   }, [dismissedKey, enabled, prepareAndOpen]);
 
@@ -285,27 +281,8 @@ export function QuickVotingDeck() {
     if (enabled) measureCovers(upcoming.map(cardCover));
   }, [enabled, upcoming]);
 
-  const userId = user?.id ?? null;
-  const closedAt = useCallback(
-    () => (userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null),
-    [clubId, userId],
-  );
-  const pendingOnArrival = arrived?.open === null && rankingQuery.data && !privacyLoading ? cards.length : null;
-  useEffect(() => {
-    if (pendingOnArrival === null) return;
-    queueMicrotask(() =>
-      setArrival((current) =>
-        current?.key === dismissedKey && current.open === null
-          ? {
-              key: dismissedKey,
-              open: quickVotingOpensOnArrival(pendingOnArrival, closedAt(), Date.now()),
-            }
-          : current,
-      ),
-    );
-  }, [closedAt, dismissedKey, pendingOnArrival]);
   const preparingDeck = preparing === dismissedKey || !chromeReady;
-  const candidate = arrived?.open !== true || privacyLoading || locked || preparingDeck ? undefined : live[0];
+  const candidate = !arrived?.open || privacyLoading || locked || preparingDeck ? undefined : live[0];
   const [deckUp, setDeckUp] = useState(false);
   const [artWaitOver, setArtWaitOver] = useState(false);
   const artReady = !candidate || quickDeckArtReady(live, (item) => coverRatio(cardCover(item)) !== undefined);
@@ -319,7 +296,7 @@ export function QuickVotingDeck() {
     setArrival({ key: dismissedKey, open: false });
   if (!candidate && artWaitOver) setArtWaitOver(false);
   const waitingForArt = Boolean(candidate) && !artReady && !deckUp;
-  const loadingDeck = arrived?.open === true && !deckUp && !locked && (preparingDeck || waitingForArt || privacyLoading || !rankingQuery.data);
+  const loadingDeck = Boolean(arrived?.open) && !deckUp && !locked && (preparingDeck || waitingForArt || privacyLoading || !rankingQuery.data);
   useEffect(() => {
     setQuickVotingPreparing(loadingDeck);
   }, [loadingDeck]);
@@ -414,7 +391,6 @@ export function QuickVotingDeck() {
   }, [leanX, leanY, topValues]);
 
   function close() {
-    if (userId && clubId) recordQuickVotingClosed(localQuickVotingStore, userId, clubId, Date.now());
     setArrival({ key: dismissedKey, open: false });
     setFinished(false);
     setFlights([]);

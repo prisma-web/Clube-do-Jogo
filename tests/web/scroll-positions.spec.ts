@@ -26,6 +26,7 @@ async function open(page: Page, path: string, ready: string, filler = 2400) {
 
 async function openVoting(page: Page) {
   await open(page, `${CLUB}?aba=votacao`, 'main a[href^="/jogos/"]', 0);
+  await page.getByRole('button', { name: 'Votar rápido' }).click();
   const deck = page.getByRole('dialog', { name: 'Votação rápida' });
   await expect(deck).toBeVisible();
   await page.keyboard.press('Escape');

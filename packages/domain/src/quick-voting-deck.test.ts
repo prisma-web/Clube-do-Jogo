@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerInRound, QUICK_VOTING_REST_MS, quickVotingOpensOnArrival, quickVotingRound } from './quick-voting';
+import { answerInRound, quickVotingRound } from './quick-voting';
 import {
   claimQuickDeckOpened,
   initialQuickDeckState,
@@ -26,8 +26,6 @@ import {
   QUICK_DECK_THROW,
   quickDeckWouldPlayBlocked,
   quickDeckWouldPlayLimit,
-  readQuickVotingClosedAt,
-  recordQuickVotingClosed,
   restoreQuickVotingRound,
   saveQuickVotingRound,
   type QuickDeckEvent,
@@ -308,21 +306,6 @@ test('a damaged or unavailable store restores an empty round and never throws', 
   assert.deepEqual(parseQuickDeckRoundIds('{}'), []);
   assert.equal(restoreQuickVotingRound(brokenStore, key).reviewed.size, 0);
   assert.doesNotThrow(() => saveQuickVotingRound(brokenStore, quickVotingRound(key)));
-});
-
-test('the rest period: closing records the time and the deck stays shut on arrival for six hours', () => {
-  const { store, data } = memoryStore();
-  const closedAt = Date.UTC(2026, 11, 10, 12);
-  recordQuickVotingClosed(store, 'user-1', 'club-1', closedAt);
-  assert.equal(data.get('clube-do-jogo:quick-voting-closed:user-1:club-1'), String(closedAt));
-  const read = readQuickVotingClosedAt(store, 'user-1', 'club-1');
-  assert.equal(read, closedAt);
-  assert.equal(quickVotingOpensOnArrival(4, read, closedAt + QUICK_VOTING_REST_MS - 1), false);
-  assert.equal(quickVotingOpensOnArrival(4, read, closedAt + QUICK_VOTING_REST_MS), true);
-  assert.equal(quickVotingOpensOnArrival(0, null, closedAt), false);
-  assert.equal(readQuickVotingClosedAt(store, 'user-1', 'club-2'), null);
-  assert.equal(readQuickVotingClosedAt(brokenStore, 'user-1', 'club-1'), null);
-  assert.doesNotThrow(() => recordQuickVotingClosed(brokenStore, 'user-1', 'club-1', closedAt));
 });
 
 test('the "opened" push is claimed once per club and vote month; a broken store still sends it', () => {

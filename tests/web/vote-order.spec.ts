@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { keepQuickVotingClosed } from './quick-voting';
 
 test('na votação, os botões de cada jogo seguem a ordem do placar', async ({ page }) => {
-  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=votacao');
   const card = page.locator('li', { hasText: 'Cocoon' }).first();
   const choices = card.getByRole('button', { name: /^(Não|Neutro|Jogaria)(:|$)/ });
@@ -15,7 +13,6 @@ test.describe('no celular', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
 
   test('jogos empatados ficam no mesmo grupo e os botões de voto são baixos, iguais e fáceis de tocar', async ({ page }) => {
-    await keepQuickVotingClosed(page);
     await page.goto('/c/clube-do-jogo?aba=votacao');
     const medals = page.locator('[data-placement]');
     await expect(medals.first()).toBeVisible();

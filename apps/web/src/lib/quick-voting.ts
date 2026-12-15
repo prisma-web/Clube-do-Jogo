@@ -56,8 +56,3 @@ export const sessionQuickVotingStore: QuickVotingStore = {
   read: (key) => window.sessionStorage.getItem(key),
   write: (key, value) => window.sessionStorage.setItem(key, value),
 };
-
-export const localQuickVotingStore: QuickVotingStore = {
-  read: (key) => window.localStorage.getItem(key),
-  write: (key, value) => window.localStorage.setItem(key, value),
-};

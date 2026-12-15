@@ -9,11 +9,9 @@ import {
   pendingVotesMessage,
   quickDeckCards,
   quickDeckEntranceArt,
-  quickVotingOpensOnArrival,
   rankingGroups,
   rankingPointsUnit,
   rankingViewsFor,
-  readQuickVotingClosedAt,
   shownRankingView,
   takeRankingGroups,
   unvotedGroups,
@@ -55,7 +53,7 @@ import { PersonAvatarStack } from '@/ui/people';
 import { useCardStudio } from './deck/card-store';
 import { DeckWarmup } from './deck/DeckCanvas';
 import { deckCardWidth } from './deck/geometry';
-import { localQuickVotingStore, quickDeckOpen } from './quick-voting';
+import { quickDeckOpen } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
 import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
@@ -268,7 +266,6 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     if (active && !deckOpen && justFinishedVoting(previous, current)) toast({ message: votingProgressLabels.allVotedTitle });
   }, [active, deckOpen, loaded, progress.pending, progress.total, progress.voted, progressKey]);
 
-  const arrived = useRef<string | null>(null);
   const focused = useRef(false);
   const activeRef = useRef(active);
   useLayoutEffect(() => {
@@ -298,26 +295,18 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
       setDeckTapped(false);
     };
     arrive.current = () => {
-      if (!active) {
-        arrived.current = null;
-        deckWant.set(false);
-      }
+      if (!active) deckWant.set(false);
       if (!deckReady || !focused.current) return;
       if (quickRequested) {
-        arrived.current = progressKey;
         onQuickHandled();
         if (pendingCards > 0) deckWant.set(true);
         return;
       }
-      if (arrived.current === progressKey) return;
-      arrived.current = progressKey;
-      const closedAt = userId && clubId ? readQuickVotingClosedAt(localQuickVotingStore, userId, clubId) : null;
-      if (quickVotingOpensOnArrival(pendingCards, closedAt, Date.now())) deckWant.set(true);
     };
   });
   useEffect(() => {
     arrive.current();
-  }, [active, clubId, deckReady, onQuickHandled, pendingCards, progressKey, quickRequested, userId]);
+  }, [active, deckReady, onQuickHandled, pendingCards, quickRequested]);
   const launchDeck = useCallback(() => {
     if (deckOpened.current) return;
     deckOpened.current = true;
