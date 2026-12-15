@@ -350,17 +350,19 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 
    | Secret | Value |
    | --- | --- |
-   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | The Vercel values, copied as they are. Browser subscriptions are bound to that public key. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | A new pair kept in the password manager: the Vercel private key is `Sensitive` and cannot be read back. At the cut the site's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` changes to this public key, and each browser renews its subscription the first time it opens the site signed in; until then pushes to it fail. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
    | `RESEND_API_KEY`, `EMAIL_FROM` | A Resend key that may only send, and the sender, such as `Clube do Jogo <login@prismasoft.net>`, on a domain verified there. They turn on the email code |
-   | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it |
+   | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it. There is no EAS project today, on Vercel or in `app.config.ts`, so leave it unset |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
    | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, signed-out visitors get `503` on the catalog |
    | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
-   `npx wrangler d1 migrations apply OPS_DB --remote`, and only then
-   `npm run deploy --workspace @clube-do-jogo/cf-api`. The code needs its tables even while a feature is off: without
+   `npx wrangler d1 migrations apply OPS_DB --remote`, and only then `npx wrangler deploy --config wrangler.prod.jsonc`.
+   `wrangler.jsonc` is public and holds neither the domain nor the D1 id, so the deploy uses a generated, git-ignored
+   `wrangler.prod.jsonc` (runbook section 8 has the command); `d1` and `secret` commands find the Worker and the D1 by
+   name. The code needs its tables even while a feature is off: without
    `0004_neon_wakes.sql` every five-minute tick fails, so no push goes out; without
    `0003_email_codes.sql` the hourly cleanup fails whole, so expired sessions and states pile up too, and the email code
    routes answer `500` once their secrets are set.

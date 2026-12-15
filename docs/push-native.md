@@ -116,8 +116,10 @@ In Cloudflare mode:
 
 What changes against the Vercel worker above:
 
-- Web Push is signed and encrypted on WebCrypto in the Worker, with the same VAPID keys, so existing browser
-  subscriptions stay valid once copied to D1.
+- Web Push is signed and encrypted on WebCrypto in the Worker, with a new VAPID pair: the Vercel private key cannot be
+  read back. Copied browser subscriptions are refused by the push service until each browser renews on its first
+  signed-in start (`madeWithAnotherKey`), so the site's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` changes to the new public key at
+  the cut.
 - A tick leases at most 10 deliveries for 2 minutes and sends every Expo row of the tick in one request, which keeps
   it under the 50 subrequests of the Workers Free plan.
 - Push receipts are not polled. `DeviceNotRegistered` is acted on when Expo returns it in the ticket.
