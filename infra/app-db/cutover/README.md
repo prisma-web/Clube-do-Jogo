@@ -95,8 +95,8 @@ Só lê. Mostra três resultados:
 ## `moved.sql`
 
 Troca a mensagem para "O clube mudou de casa. Atualize o app". Recusa se alguma parte do congelamento faltar. Rode depois
-de publicar o site novo e **antes de desligar o `MAINTENANCE_MODE`**: enquanto ele não roda, o `unfreeze.sql` reabre o
-Supabase sem pedir confirmação, e o Neon já pode estar recebendo escritas.
+do go/no-go e **antes de abrir o site novo**: enquanto ele não roda, o `unfreeze.sql` reabre o Supabase sem pedir
+confirmação, e o Neon já pode estar recebendo escritas. A ordem do dia está em `docs/deploy-runbook.md`, seção 11.
 
 ## `unfreeze.sql`
 
