@@ -1,16 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function closeQuickVoting(page: Page) {
-  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
-  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
-    await page.keyboard.press('Escape');
-    await expect(deck).toBeHidden();
-  }
-}
+import { expect, test } from '@playwright/test';
+import { keepQuickVotingClosed } from './quick-voting';
 
 test('cartões de selo não têm barra lateral e cada tipo tem sua medalha nos temas e a medalha abre popover no ranking', async ({ page }) => {
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=estante');
-  await closeQuickVoting(page);
 
   const shelf = page.getByTestId('club-badges');
   await expect(shelf).toBeVisible();
@@ -39,7 +32,6 @@ test('cartões de selo não têm barra lateral e cada tipo tem sua medalha nos t
   }
 
   await page.goto('/c/clube-do-jogo?aba=votacao');
-  await closeQuickVoting(page);
 
   await page.getByRole('button', { name: /Ver quem votou/ }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Escolhas do clube' });

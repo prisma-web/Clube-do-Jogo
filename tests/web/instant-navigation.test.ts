@@ -1,16 +1,9 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { keepQuickVotingClosed } from './quick-voting';
 
 test.use({ viewport: { width: 390, height: 844 } });
 
 type NextWindow = { next: { router: { prefetch(href: string): void; push(href: string): void } } };
-
-async function closeQuickVoting(page: Page) {
-  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
-  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
-    await page.keyboard.press('Escape');
-    await expect(deck).toBeHidden();
-  }
-}
 
 const isRsc = (request: Request, pathname: string) =>
   new URL(request.url()).pathname === pathname && request.headers()['rsc'] === '1';
@@ -51,9 +44,10 @@ async function navigate(page: Page, href: string) {
 }
 
 async function openClub(page: Page) {
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo');
-  await closeQuickVoting(page);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState('networkidle');
 }
 
 const visibleSkeletons = (page: Page) =>
@@ -81,7 +75,6 @@ for (const destination of destinations) {
 
     await navigate(page, '/c/clube-do-jogo');
     await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
-    await closeQuickVoting(page);
 
     const again = await holdNavigation(page, destination.href);
     await navigate(page, destination.href);
@@ -181,7 +174,6 @@ for (const delay of [60, 550, 1_300]) {
   test(`a tapped game card opens at once and settles cleanly after ${delay} ms`, async ({ page }) => {
     await openClub(page);
     await page.goto('/jogos?em=jogos');
-    await closeQuickVoting(page);
     const card = page.locator('main li a[href^="/jogos/"]:has(span)').first();
     await expect(card).toBeVisible();
     const href = (await card.getAttribute('href'))!;
@@ -201,7 +193,6 @@ for (const delay of [60, 550, 1_300]) {
   test(`a tapped person opens at once and settles cleanly after ${delay} ms`, async ({ page }) => {
     await openClub(page);
     await page.goto('/c/clube-do-jogo?aba=membros');
-    await closeQuickVoting(page);
     const person = page.locator('main a[href^="/perfil/"]').filter({ hasText: /\S/ }).first();
     await expect(person).toBeVisible();
     const href = (await person.getAttribute('href'))!;
