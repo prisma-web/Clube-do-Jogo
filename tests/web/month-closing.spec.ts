@@ -1,13 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { formatMonth, monthClosingLabels, monthKey, shiftMonth } from '@clube-do-jogo/domain';
-
-async function closeQuickVoting(page: Page) {
-  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
-  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
-    await page.keyboard.press('Escape');
-    await expect(deck).toBeHidden();
-  }
-}
+import { keepQuickVotingClosed } from './quick-voting';
 
 function textContrast(target: Locator) {
   return target.evaluate(element => {
@@ -29,8 +22,8 @@ function textContrast(target: Locator) {
 
 test('estante, gráfico sem distorção, volta para a discussão e contraste do botão em todos os temas', async ({ page }) => {
   const closedMonth = shiftMonth(monthKey(), -1);
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo');
-  await closeQuickVoting(page);
 
   await page.getByRole('tab', { name: 'Estante', exact: true }).click();
   await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=estante$/);

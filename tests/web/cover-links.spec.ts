@@ -1,16 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openGameLabel } from '@clube-do-jogo/domain';
 import { hydrated } from './hydration';
+import { keepQuickVotingClosed } from './quick-voting';
 
 test.use({ viewport: { width: 390, height: 844 } });
-
-async function closeQuickVoting(page: Page) {
-  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
-  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
-    await page.keyboard.press('Escape');
-    await expect(deck).toBeHidden();
-  }
-}
 
 async function coverTitle(cover: Locator) {
   const label = (await cover.getAttribute('aria-label')) ?? '';
@@ -24,8 +17,8 @@ const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 test('a cover inside the add-to-vote sheet opens the game and Back reopens the sheet as it was', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 560 });
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=votacao');
-  await closeQuickVoting(page);
   await page.getByRole('button', { name: 'Adicionar jogo à votação' }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Adicionar jogo à votação' });
   await expect(sheet).toBeVisible();
@@ -66,8 +59,8 @@ test('a cover on the scrolled shelf opens the game and Back keeps the scroll; th
       document.head.appendChild(style);
     });
   });
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=estante');
-  await closeQuickVoting(page);
   const shelf = page.getByRole('list').filter({ has: page.getByRole('button', { name: /^Ações rápidas de / }) });
   const item = shelf.getByRole('listitem').last();
   const cover = item.getByRole('link', { name: /^Ver o jogo / });
@@ -141,8 +134,8 @@ test('a picker keeps choosing on tap, opens the game from "Ver jogo" and Back re
 });
 
 test('the voting search and "Não votei" survive a trip to a game and Back', async ({ page }) => {
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo?aba=votacao');
-  await closeQuickVoting(page);
   const search = page.getByRole('searchbox', { name: 'Buscar na votação' });
   await search.fill('Tunic');
   await expect(page).toHaveURL(/[?&]busca=Tunic/);

@@ -1,12 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function closeQuickVoting(page: Page) {
-  const deck = page.getByRole('dialog', { name: 'Votação rápida' });
-  if (await deck.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true, () => false)) {
-    await page.keyboard.press('Escape');
-    await expect(deck).toBeHidden();
-  }
-}
+import { expect, test } from '@playwright/test';
+import { keepQuickVotingClosed } from './quick-voting';
 
 test('shows the public landing page', async ({ page }) => {
   await page.goto('/');
@@ -16,14 +9,13 @@ test('shows the public landing page', async ({ page }) => {
 });
 
 test('opens the demo club page and its voting', async ({ page }) => {
+  await keepQuickVotingClosed(page);
   await page.goto('/c/clube-do-jogo/jogo-do-mes');
   await expect(page).toHaveURL(/\/c\/clube-do-jogo$/);
   await expect(page.getByRole('heading', { name: 'Hades' })).toBeVisible();
-  await closeQuickVoting(page);
 
   await page.getByRole('tab', { name: 'Votação', exact: true }).click();
   await expect(page).toHaveURL(/\/c\/clube-do-jogo\?aba=votacao$/);
-  await closeQuickVoting(page);
   await expect(page.getByRole('button', { name: 'Adicionar jogo à votação' })).toBeVisible();
 });
 
@@ -35,9 +27,9 @@ test('legacy top-level club routes open the current club', async ({ page }) => {
 });
 
 test('the old club subpages open their tab', async ({ page }) => {
+  await keepQuickVotingClosed(page);
   for (const [path, tab] of [['ranking', 'Votação'], ['membros', 'Membros'], ['estante', 'Estante'], ['ciclos', 'Estante']]) {
     await page.goto(`/c/clube-do-jogo/${path}`);
-    await closeQuickVoting(page);
     await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute('aria-selected', 'true');
   }
 });
