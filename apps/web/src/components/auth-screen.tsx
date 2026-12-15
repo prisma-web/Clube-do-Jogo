@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEmailCodeSignIn } from "@clube-do-jogo/client";
 import { fetchEnabledOAuthProviders } from "@clube-do-jogo/data";
 import {
   AUTH_MESSAGES,
@@ -8,6 +9,7 @@ import {
   authMessage,
   cfGoogleStartUrl,
   confirmationSentMessage,
+  EMAIL_CODE_SIGN_IN,
   GOOGLE_SIGN_IN,
   isUnconfirmedEmailError,
   OAUTH_PROVIDERS,
@@ -18,9 +20,10 @@ import {
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
-import { cfBackend } from "@/lib/cf-backend";
+import { webCf, type WebCfPorts } from "@/lib/cf-ports";
 import { loginReturnPath } from "@/lib/redirects";
 import { Captcha } from "./captcha";
+import { EmailCodeSteps } from "./email-code-steps";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { AuthFrame, BrandMark } from "./ui/auth-frame";
 import { Button } from "./ui/button";
@@ -52,7 +55,8 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
       </main>
     );
   }
-  return cfBackend ? <GoogleAuthScreen apiUrl={cfBackend.apiUrl} /> : <PasswordAuthScreen />;
+  const cf = webCf();
+  return cf ? <GoogleAuthScreen cf={cf} /> : <PasswordAuthScreen />;
 }
 
 function LegalFooter() {
@@ -75,13 +79,15 @@ const noSubscription = () => () => {};
 const readSearch = () => window.location.search;
 const readServerSearch = () => "";
 
-function GoogleAuthScreen({ apiUrl }: { apiUrl: string }) {
+function GoogleAuthScreen({ cf }: { cf: WebCfPorts }) {
   const hydrated = useHydrated();
   const search = useSyncExternalStore(noSubscription, readSearch, readServerSearch);
   const [leaving, setLeaving] = useState(false);
+  const emailCode = useEmailCodeSignIn(cf.auth, () => window.location.assign(loginReturnPath(window.location)));
   const params = new URLSearchParams(search);
   const reason = params.get("error") || params.get("reason");
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+  if (emailCode.step !== "closed") return <EmailCodeSteps flow={emailCode} />;
   return (
     <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
       {problem && (
@@ -96,11 +102,16 @@ function GoogleAuthScreen({ apiUrl }: { apiUrl: string }) {
         disabled={!hydrated}
         onClick={() => {
           setLeaving(true);
-          window.location.assign(cfGoogleStartUrl({ apiUrl, platform: "web", next: loginReturnPath(window.location) }));
+          window.location.assign(cfGoogleStartUrl({ apiUrl: cf.backend.apiUrl, platform: "web", next: loginReturnPath(window.location) }));
         }}
       >
         {GOOGLE_SIGN_IN.button}
       </Button>
+      {emailCode.available && (
+        <Button variant="gray" block size="lg" className="mt-3" disabled={!hydrated || leaving} onClick={emailCode.open}>
+          {EMAIL_CODE_SIGN_IN.open}
+        </Button>
+      )}
     </AuthFrame>
   );
 }

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { useEmailCodeSignIn } from '@clube-do-jogo/client';
 import {
   AUTH_MESSAGES,
   authMessage,
   authLinkProblem,
   confirmationSentMessage,
+  EMAIL_CODE_SIGN_IN,
   GOOGLE_SIGN_IN,
   isUnconfirmedEmailError,
   OAUTH_PROVIDERS,
@@ -22,6 +24,7 @@ import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/form';
 import { AuthFrame } from './AuthFrame';
 import { Captcha, captchaRequired } from './Captcha';
+import { EmailCodeSteps } from './EmailCodeSteps';
 import { emailRedirectUrl, rememberNext, returnPath } from './links';
 import { startGoogleSignIn, startOAuth, useOAuthProviders } from './oauth';
 
@@ -54,13 +57,19 @@ export function EntrarScreen() {
 }
 
 function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
-  const { enterDemo, error: sessionError } = useApp();
+  const { userId, isDemo, enterDemo, error: sessionError } = useApp();
   const params = useLocalSearchParams<{ next?: string; error?: string; reason?: string }>();
   const next = returnPath(params.next);
   const [busy, setBusy] = useState<'google' | 'demo' | null>(null);
   const [error, setError] = useState('');
+  const [entered, setEntered] = useState(false);
+  const emailCode = useEmailCodeSignIn(cf.auth, () => setEntered(true));
   const reason = params.error || params.reason;
   const problem = reason ? authLinkProblem({ reason, google: true }) : null;
+
+  useEffect(() => {
+    if (entered && userId && !isDemo) go(next, { replace: true });
+  }, [entered, userId, isDemo, next]);
 
   async function google() {
     setBusy('google');
@@ -88,6 +97,13 @@ function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
     }
   }
 
+  function openEmailCode() {
+    setEntered(false);
+    emailCode.open();
+  }
+
+  if (emailCode.step !== 'closed' && !(entered && sessionError)) return <EmailCodeSteps flow={emailCode} />;
+
   const shownError = error || sessionError || '';
   return (
     <AuthFrame title="Clube do Jogo" subtitle={GOOGLE_SIGN_IN.subtitle} footer={<LegalFooter />}>
@@ -104,6 +120,9 @@ function GoogleEntrar({ cf }: { cf: MobileCfBackend }) {
         </View>
       ) : null}
       <Button title={GOOGLE_SIGN_IN.button} size="lg" block loading={busy === 'google'} disabled={!!busy} onPress={() => void google()} />
+      {emailCode.available ? (
+        <Button title={EMAIL_CODE_SIGN_IN.open} variant="gray" size="lg" block className="mt-3" disabled={!!busy} onPress={openEmailCode} />
+      ) : null}
       <View className="mt-6">
         <Button title="Explorar no modo demonstração" variant="plain" block loading={busy === 'demo'} disabled={!!busy} onPress={() => void demo()} />
       </View>

@@ -1,5 +1,6 @@
 import { createRemoteJWKSet } from "jose";
 import { createApp } from "./app";
+import { resendSender } from "./auth/email";
 import { GOOGLE_JWKS_URL } from "./auth/google";
 import { cronJobs } from "./cron/schedule";
 import type { Env } from "./env";
@@ -14,6 +15,7 @@ const outbound = (input: string, init: RequestInit) => fetch(input, init);
 const app = createApp({
   google: { keys: createRemoteJWKSet(new URL(GOOGLE_JWKS_URL)), fetch: (input, init) => fetch(input, init) },
   fetch: outbound,
+  email: (env) => resendSender(env, outbound),
   now: Date.now,
 });
 

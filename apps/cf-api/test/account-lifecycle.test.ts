@@ -125,6 +125,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
       sessions: (await rows("SELECT 1 FROM auth_sessions WHERE user_id = ?1", userId)).length,
       used: (await rows("SELECT 1 FROM auth_used_refresh_tokens u JOIN auth_sessions s ON s.id = u.session_id WHERE s.user_id = ?1", userId)).length,
       codes: (await rows("SELECT 1 FROM auth_exchange_codes WHERE user_id = ?1", userId)).length,
+      emailCodes: (await rows("SELECT 1 FROM auth_email_codes WHERE user_id = ?1", userId)).length,
     };
   }
 
@@ -132,6 +133,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
     await ops.batch([
       ops.prepare("INSERT INTO auth_used_refresh_tokens (token_hash, session_id, used_at) VALUES (?1, ?2, ?3)").bind(randomUUID(), sessionId, new Date().toISOString()),
       ops.prepare("INSERT INTO auth_exchange_codes (code_hash, user_id, client_code_challenge, expires_at) VALUES (?1, ?2, 'c', ?3)").bind(randomUUID(), userId, new Date(Date.now() + 60_000).toISOString()),
+      ops.prepare("INSERT INTO auth_email_codes (email_norm, user_id, code_hash, expires_at) VALUES (?1, ?2, 'h', ?3)").bind(`${userId}@example.com`, userId, new Date(Date.now() + 60_000).toISOString()),
     ]);
   }
 
@@ -141,6 +143,8 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
     const b = await rt.session(user);
     const bystander = await rt.session(other);
     await seedAuthExtras(user, a.sessionId);
+    await seedAuthExtras(other, bystander.sessionId);
+    assert.deepEqual(await authState(user), { identities: 1, sessions: 2, used: 1, codes: 1, emailCodes: 1 });
     await seedPush(user);
     await seedPush(other);
     const sockets = [await rt.connect(user, { scope: "user" }, {}, a.headers), await rt.connect(user, { scope: "club", clubId: club }, {}, b.headers)];
@@ -155,7 +159,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
     const [call] = deletions();
     assert.deepEqual(call.body, { p_user_id: user });
     await assertServiceToken(call.authorization, await rt.mf.dispatchFetch("https://api.test/.well-known/jwks.json"));
-    assert.deepEqual(await authState(user), { identities: 0, sessions: 0, used: 0, codes: 0 });
+    assert.deepEqual(await authState(user), { identities: 0, sessions: 0, used: 0, codes: 0, emailCodes: 0 });
     assert.deepEqual(await pushState(user), {
       subscriptions: [true],
       installations: [true],
@@ -164,7 +168,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
     });
     for (const socket of sockets) assert.deepEqual(await socket.waitClosed(), { code: 4001, reason: "logged_out" });
 
-    assert.deepEqual(await authState(other), { identities: 1, sessions: 1, used: 0, codes: 0 });
+    assert.deepEqual(await authState(other), { identities: 1, sessions: 1, used: 1, codes: 1, emailCodes: 1 });
     assert.deepEqual(await pushState(other), {
       subscriptions: [false],
       installations: [false],
@@ -223,6 +227,29 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
     assert.equal(crossSite.status, 403);
     assert.equal((await rt.post("/v1/auth/delete-account", {})).status, 401);
     assert.equal(deletions().length, sent);
+  });
+});
+
+describe("POST /v1/auth/delete-account before migration 0003", () => {
+  let rt: RealtimeServer;
+  before(async () => {
+    rt = await startRealtime();
+    rt.handlers.push((call) => (call.path === "rpc/delete_user_account_data" ? { body: { outcome: "deleted" } } : undefined));
+    await (await rt.mf.getD1Database("OPS_DB")).prepare("DROP TABLE auth_email_codes").run();
+  });
+  after(async () => {
+    await rt.dispose();
+  });
+
+  it("still finishes the deletion Postgres already did", async () => {
+    const user = randomUUID();
+    const session = await rt.session(user);
+    const response = await rt.post("/v1/auth/delete-account", {}, session.headers);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { user_id: user, outcome: "deleted" });
+    const ops = await rt.mf.getD1Database("OPS_DB");
+    assert.equal(await ops.prepare("SELECT user_id FROM auth_identities WHERE user_id = ?1").bind(user).first(), null);
+    assert.equal((await rt.post("/v1/auth/refresh", { refresh_token: session.refreshToken })).status, 401);
   });
 });
 

@@ -14,6 +14,10 @@ const CREATED_AT = '2026-12-01T12:00:00.000Z';
 export type Backend = 'cloudflare' | 'supabase';
 export type Call = { origin: 'api' | 'neon' | 'supabase'; method: string; path: string; query: string; body: unknown };
 
+type ApiReply = { status: number; json: unknown; headers?: Record<string, string> };
+
+const SESSION = { access_token: 'cloudflare-access', token_type: 'bearer', expires_in: 900, user: { id: MEMBER, email: 'ana@example.com' } };
+
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 function legacySession(userId: string) {
@@ -85,12 +89,18 @@ const CORS = {
 export async function fakeBackends(page: Page, context: BrowserContext, backend: Backend, baseURL: string) {
   const calls: Call[] = [];
   const tables = { ...TABLES };
+  const signIn: { signedOut: boolean; methods: string[]; start: ApiReply; verify: ApiReply } = {
+    signedOut: false,
+    methods: ['google', 'email_code'],
+    start: { status: 202, json: { ok: true } },
+    verify: { status: 200, json: SESSION },
+  };
   const legacy = legacySession(backend === 'cloudflare' ? STALE_MEMBER : MEMBER);
-  const reply = (route: Route, status: number, json: unknown) => {
+  const reply = (route: Route, status: number, json: unknown, headers: Record<string, string> = {}) => {
     const origin = route.request().headers().origin ?? '*';
     return route.fulfill({
       status,
-      headers: { ...CORS, 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': route.request().headers()['access-control-request-headers'] ?? '*' },
+      headers: { ...CORS, 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': route.request().headers()['access-control-request-headers'] ?? '*', 'access-control-expose-headers': 'retry-after', ...headers },
       json: json ?? null,
     });
   };
@@ -119,8 +129,15 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   await page.route(`${CLOUDFLARE.neon}/**`, database('neon'));
   await page.route(`${SUPABASE.url}/**`, database('supabase'));
   await page.route(`${CLOUDFLARE.api}/**`, (route) => {
-    const { path } = record(route, 'api');
-    if (path === '/v1/auth/refresh') return reply(route, 200, { access_token: 'cloudflare-access', token_type: 'bearer', expires_in: 900, user: { id: MEMBER, email: 'ana@example.com' } });
+    const { path, method } = record(route, 'api');
+    if (method === 'OPTIONS') return reply(route, 200, null);
+    if (path === '/v1/auth/refresh') return signIn.signedOut ? reply(route, 401, { error: 'invalid_grant' }) : reply(route, 200, SESSION);
+    if (path === '/v1/auth/methods') return reply(route, 200, { methods: signIn.methods });
+    if (path === '/v1/auth/email/start') return reply(route, signIn.start.status, signIn.start.json, signIn.start.headers);
+    if (path === '/v1/auth/email/verify') {
+      if (signIn.verify.status === 200) signIn.signedOut = false;
+      return reply(route, signIn.verify.status, signIn.verify.json);
+    }
     if (path === '/v1/auth/me') return reply(route, 200, { user_id: MEMBER });
     return reply(route, 200, path === '/v1/realtime/writes/club-meetings' ? MEETING : null);
   });
@@ -135,6 +152,7 @@ export async function fakeBackends(page: Page, context: BrowserContext, backend:
   const stray = (call: Call) => (call.origin === 'supabase') === (backend === 'cloudflare') || stale(call);
   return {
     tables,
+    signIn,
     sent: (method: string, path: string) => calls.filter((call) => !stray(call) && call.method === method && call.path === path),
     strays: () => [...new Set(calls.filter(stray).map((call) => `${call.origin} ${call.method} ${call.path}${stale(call) ? ' as the stale member' : ''}`))].sort(),
   };

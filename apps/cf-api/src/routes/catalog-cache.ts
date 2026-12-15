@@ -100,10 +100,7 @@ function bypass(status: number, body: BodyInit, retryAfter?: string | null): Res
     "cache-control": "private, no-store",
     "x-catalog-cache": "BYPASS",
   };
-  if (status === 429) {
-    headers["access-control-expose-headers"] = "x-catalog-cache";
-    if (retryAfter) headers["retry-after"] = retryAfter;
-  }
+  if (status === 429 && retryAfter) headers["retry-after"] = retryAfter;
   return new Response(body, { status, headers });
 }
 

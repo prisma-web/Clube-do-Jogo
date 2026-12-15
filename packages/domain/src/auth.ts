@@ -116,7 +116,7 @@ export const GOOGLE_SIGN_IN = {
   subtitle: 'Entre com sua conta Google para votar, marcar encontros e guardar seu diário.',
   button: 'Continuar com Google',
   unavailable: 'Não foi possível abrir o login do Google. Tente novamente.',
-  managed: 'Você entra com o Google. Senha e verificação em duas etapas ficam na sua conta Google.',
+  managed: 'O Clube do Jogo não guarda senha. A segurança do login fica na conta Google ou no e-mail que você usa para entrar.',
 } as const;
 
 const GOOGLE_PROBLEMS: Readonly<Record<string, Omit<AuthLinkProblem, 'actions'>>> = {

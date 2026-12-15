@@ -13,6 +13,9 @@ jobs on D1 `ops`. Nothing calls it yet: the web and the app still sign in and se
 | `GET /v1/auth/google/start` | `platform=web&next=/path`, or `platform=mobile&redirect_uri=<scheme>://auth/callback&code_challenge=<S256>&next=/path` |
 | `GET /v1/auth/google/callback` | Web: sets the `__Host-refresh_token` cookie and returns to `WEB_ORIGIN + next`. App: returns to `<scheme>://auth/callback?code=…&next=…` |
 | `POST /v1/auth/exchange` | App only. `{ code, code_verifier }` once, within a minute, opens the session and returns `{ access_token, refresh_token, expires_in, user }` |
+| `GET /v1/auth/methods` | `{ "methods": ["google", "email_code"] }`; `email_code` is there only while the [email code](#email-code-sign-in) is configured, and the clients hide the option without it |
+| `POST /v1/auth/email/start` | `{ email }` → always `202 { "ok": true }`; emails an eight-digit code when the address has an account |
+| `POST /v1/auth/email/verify` | `{ email, code, platform: "web" \| "mobile" }`. Web: sets the `__Host-refresh_token` cookie and returns `{ access_token, expires_in, user }`. App: the same body as `/exchange` |
 | `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; an old token reused after 10 s revokes the session |
 | `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, or one rotated in the last 10 s |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
@@ -31,9 +34,38 @@ A Google sign-in links to an existing account without a `google_sub` only when t
 `legacy_link_allowed = 1` and Google vouches for the email: a verified Gmail address, or a Workspace account whose
 `hd` claim is the email's domain. Linking clears the flag. Set it only on the accounts migrated from Supabase.
 
+### Email code sign-in
+
+A second way in for accounts that already exist in `auth_identities`, matched by `email_norm`. It never creates an
+account and leaves `google_sub` and `legacy_link_allowed` alone, so a migrated member whose address is Gmail or
+Workspace can still link Google later, under the rule above. Any other address, such as a Hotmail one, cannot: a Google
+account with that email fails as `identity_conflict`, and the code stays the member's only way in. All three routes
+share `ANON_LIMITER` per client address. Without both `RESEND_API_KEY` and `EMAIL_FROM` the two `POST` routes answer
+`503 not_configured`.
+
+- The code is eight digits from `crypto.getRandomValues`, without modulo bias. D1 keeps only `HMAC-SHA256(email, code)`,
+  under an HKDF key derived from `JWT_SIGNING_KEY` with info `clube-do-jogo:email-code:v1`: a plain hash of eight
+  digits falls to a hundred million guesses. Rotating the signing key only voids the codes of the last 10 minutes.
+- A code lasts 10 minutes and works once. A new one replaces it, and five wrong tries burn it. The check and the count
+  run in one D1 batch, so a burst of requests cannot buy extra tries or a second session.
+- `RATE_LIMIT_DO` allows one code per minute and five per hour per email, and 20 per hour per client address. Over the
+  limit the answer is `429` with `retry-after`, whether or not the address has an account. Each object deletes its
+  storage by alarm once its window is empty, so a typed address leaves no object behind after an hour.
+- Every per-address limit in this Worker, `ANON_LIMITER` included, counts an IPv4 address on its own and an IPv6 one by
+  its /64, the block a single connection gets.
+- A stranger who knows a member's email can use up that member's five hourly codes, and void the last one with five
+  wrong tries. Until the hour passes, a member without Google cannot open a new session. Open sessions and Google
+  sign-in are not affected. This is the accepted cost of not locking accounts.
+- `start` writes a row for an unknown address too, with no `user_id`, and emails nobody. Every address therefore costs
+  the same D1 work in `start` and in `verify`. The email goes out after the response, so a failed delivery shows only in
+  the Worker's log. The hourly cron purges expired rows.
+- `verify` answers `401 invalid_code` for a wrong, expired, burnt or unknown code, `403 forbidden_origin` when
+  `platform` is `web` and `Origin` is not `WEB_ORIGIN`, and, after a good code, `403 account_deleted` or
+  `502 profile_unavailable` from `ensure_profile`. Those last two spend the code.
+
 ### Profile and account deletion
 
-With `POSTGREST_URL` set, every Google callback calls `ensure_profile(p_user_id, p_display_name, p_avatar_url)` with
+With `POSTGREST_URL` set, every Google callback and every accepted email code calls `ensure_profile(p_user_id, p_display_name, p_avatar_url)` with
 the service role before it opens a session, so a new member never signs in without a `profiles` row. The callback
 fails closed and opens no session: an account Postgres marks deleted (`42501 Account deleted`) fails as
 `account_deleted`, and any other failure (`5xx`, network, another refusal) as `profile_unavailable`. On
@@ -49,9 +81,10 @@ realtime writes use the same token. No secret holds it.
 `POST /v1/auth/delete-account` needs `POSTGREST_URL` (`503` otherwise). It checks the session in D1 and, when a refresh
 cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner who must hand the club over answers
 `400`) is relayed as is and D1 stays untouched. Once Postgres answers `deleted`, `anonymized` or `absent`, one D1
-batch removes the member's identity, sessions, used refresh tokens and exchange codes, disables their web
-subscriptions and app installations, and cancels their pending pushes and reminders. The response clears the
-refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the member closes with `4001 logged_out`.
+batch removes the member's identity, sessions, used refresh tokens and exchange codes (the email code goes with the
+identity, by `ON DELETE CASCADE`), disables their web subscriptions and app installations, and cancels their pending
+pushes and reminders. The response clears the refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the
+member closes with `4001 logged_out`.
 Calling it again after a D1 failure is safe: the function answers `anonymized` or `absent` the second time.
 
 ## Push
@@ -177,7 +210,8 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 Public catalog reads go through the Workers Cache API (`caches.default`) in front of the site, so a repeated search
 or Explorar page never wakes the Neon `clube-cgdb` compute. Every route answers `503` until `CATALOG_ORIGIN` is set,
 and also when it is not a bare public `https` origin (no IP, port, credentials, path or `.localhost`, `.local`,
-`.internal` host). Every request, cache hits included, counts against `ANON_LIMITER` per `CF-Connecting-IP`.
+`.internal` host). Every request, cache hits included, counts against `ANON_LIMITER` per client address (an IPv6 one by
+its /64).
 
 | Route | Origin | Edge TTL |
 | --- | --- | --- |
@@ -236,13 +270,17 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    | Secret | Value |
    | --- | --- |
    | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | The Vercel values, copied as they are. Browser subscriptions are bound to that public key. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | A Resend key that may only send, and the sender, such as `Clube do Jogo <login@prismasoft.net>`, on a domain verified there. They turn on the email code |
    | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`) |
    | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
-   `npx wrangler d1 migrations apply OPS_DB --remote` and `npm run deploy --workspace @clube-do-jogo/cf-api`.
+   `npx wrangler d1 migrations apply OPS_DB --remote`, and only then
+   `npm run deploy --workspace @clube-do-jogo/cf-api`. The code needs its tables even while a feature is off: without
+   `0003_email_codes.sql` the hourly cleanup fails whole, so expired sessions and states pile up too, and the email code
+   routes answer `500` once their secrets are set.
 4. Point the Neon Data API at `https://clubedojogo-api.prismasoft.net/.well-known/jwks.json` with audience
    `authenticated`.
 

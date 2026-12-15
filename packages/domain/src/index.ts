@@ -95,6 +95,7 @@ export * from './vote-targets';
 export * from './console-icons';
 export * from './user-platforms';
 export * from './auth';
+export * from './email-code';
 export * from './account';
 export * from './legal';
 export * from './hold-wheel';
