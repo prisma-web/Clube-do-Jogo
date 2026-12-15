@@ -615,7 +615,9 @@ quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (por
       `CATALOG_DATABASE_URL='<url de C2>' npm run catalog:check-cgdb -- --game <id do CGDB de um jogo
       votado>`. Ele confere o login (`catalog_web` agindo como `catalog_app`), o `search_path`, o
       `pg_trgm`, que o app não escreve fichas nem lê `public`, o Explorar (24 fichas com capa https), a
-      busca com erro de digitação e a ficha pedida. Sai com erro se algo falhar.
+      busca com erro de digitação e a ficha pedida. Sai com erro se algo falhar. A leitura de
+      `production_game_links` só passa no `clube-cgdb` (passo 4 de `infra/catalog-db/neon/README.md`): no `cgdb` do
+      Supabase esse item falha, e o resto vale.
 - [ ] **C7.** No site: `/api/discover?source=popular` e `/api/search?q=hades` respondem 200; a ficha de
       um jogo de um mês antigo mostra capa do R2 e os votos de sempre; o GOTY abre com os indicados.
 
@@ -1018,6 +1020,11 @@ recusa estas opções.
       Com zero perfis, o teste do token de serviço responde `200` com `[]`. `CATALOG_DATABASE_URL` já vale no modo Supabase,
       e o deploy seguinte muda o catálogo de todos. Ela aponta para o `clube-cgdb` desde 14/12/2026: se precisar regravá-la,
       confira antes os passos 1 e 2 de `infra/catalog-db/neon/README.md` e, depois do deploy, uma busca e o Explorar.
+- [ ] **Catálogo sem conta.** No modo novo, quem não tem conta lê as ligações dos jogos antigos em
+      `cgdb.production_game_links`, no `clube-cgdb`. Siga o passo 4 de `infra/catalog-db/neon/README.md`: o `GRANT` como dono,
+      `npm run catalog:check-cgdb` passando, e as duas contagens das ligações (Supabase e `clube-cgdb`) iguais. Se
+      diferirem, rode `apps/operations-worker/src/map-catalog.ts` para cada par que falta antes do corte: sem a ligação,
+      a ficha sem conta mostra o jogo com o id do catálogo, e quem entra depois vê outro id.
 - [ ] **Ensaio de login.** Com o app do Google **Em produção** na tela de consentimento, abra
       `https://clubedojogo-api.prismasoft.net/v1/auth/google/start?platform=web&next=/` e entre com uma conta que não esteja
       na lista de testadores. O site abre **sem login**, e é o esperado: ele ainda usa o Supabase. Confira uma linha em

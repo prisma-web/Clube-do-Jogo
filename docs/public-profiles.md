@@ -56,6 +56,45 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   colunas de catálogo (`CATALOG_GAME_COLUMNS`), as mesmas que `anon` lê; amigos, votação do clube, o pedido
   de jogo ao catálogo e `/api/games/<id>/media` continuam pedindo conta.
 
+### Sem conta no modo Cloudflare
+
+O banco do clube dorme depois de 5 minutos parado e tem 100 CU-horas por mês no Neon. Por isso a resposta sem conta
+do catálogo não consulta esse banco. Um token inválido conta como sem conta. Quem entrou continua lendo como antes.
+
+| Rota | De onde sai a resposta sem conta |
+|---|---|
+| `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
+| `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
+| `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
+
+- **Ids.** Um jogo tem o id da ficha, menos os jogos antigos ligados a uma ficha, que mantêm o id do clube. Essas
+  ligações estão em `cgdb.production_game_links` (`lib/visitor-catalog.ts`), com as mesmas regras de
+  `project_catalog_games`. A leitura sem conta não cria linha em `games`. A linha nasce quando alguém com conta vê o
+  jogo, com o mesmo id.
+- **Cópia da comunidade** (`lib/visitor-community.ts`). Na primeira leitura sem conta de cada hora cheia o site lê
+  `explore_home`, até 200 listas e até 200 pessoas como `anon`, em no máximo 11 consultas seguidas, e guarda no cache de
+  dados do Next e na memória de cada instância. Com rastreador o mês inteiro isso acorda o banco 24 vezes por dia, cerca de 15,5
+  CU-horas por mês. `REFRESH_SECONDS` troca gasto por atraso: 2 horas gastam metade.
+- **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos. No Início o limite
+  é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
+  `clube-cgdb` some na leitura seguinte. As cópias guardadas somem em até 12 minutos na CDN da Vercel e em até 15 no
+  Worker (`/v1/catalog/*`, 45 na ficha nas duas). O Worker lê da CDN, então os dois prazos podem se somar. As páginas de
+  perfil e de lista leem o banco na hora.
+- **Banco dormindo, suspenso ou fora do ar.** O catálogo, a busca de jogos e as fichas respondem. O Início fica sem as
+  seções da comunidade e a busca sem listas e pessoas, até a próxima hora cheia. Cada hora tenta duas vezes.
+- **Diferença na busca.** Sem conta, um perfil trancado não aparece na busca por nome. Com conta ele aparece. A busca
+  sem conta procura só nas 200 primeiras listas e nas 200 primeiras pessoas que `search_lists` e `search_people`
+  devolvem sem texto. Quem está além delas só aparece para quem entrou.
+- **No navegador e no app**, a página do jogo sem conta lê `/api/catalog/games/<id>` e só vai ao banco do clube quando
+  o jogo não tem ficha. Perfis, listas, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
+  API por quem abre essas páginas.
+
+`robots.txt` pede aos buscadores que não abram `/perfil`, `/listas`, `/convite` e `/novidades`. Essas páginas leem o
+banco do clube no navegador, e um rastreador que roda JavaScript o acordaria a cada visita. Quem tem o link abre
+normalmente. O catálogo continua aberto: `/jogos` e a API em que essas páginas se apoiam não ficam bloqueados, para o
+buscador conseguir montar a ficha. Uma ficha de jogo sem registro no catálogo (jogo antigo do clube) ainda lê o banco
+do clube quando o rastreador a abre. `tests/api/robots.test.ts` confere a regra.
+
 ## No app
 
 - Sem conta, perfis, subpáginas do perfil, listas, Início, Buscar e páginas de jogo abrem em `PublicChrome`;

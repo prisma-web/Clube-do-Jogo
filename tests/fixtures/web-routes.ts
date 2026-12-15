@@ -15,6 +15,7 @@ export interface RouteCase {
   method?: Method;
   as: Caller;
   query?: string;
+  headers?: Record<string, string>;
   params?: Record<string, string>;
   body?: unknown;
   local?: boolean;
@@ -22,6 +23,20 @@ export interface RouteCase {
   status: number;
   calls?: string[];
   onCloudflare?: string[];
+  cloudflareStatus?: number;
+}
+
+export interface CatalogRow {
+  id: string;
+  title: string;
+  payload: Record<string, unknown>;
+}
+
+export interface LinkRow {
+  catalog_id: string;
+  game_id: string;
+  igdb_id: number | null;
+  platform_ids: number[] | null;
 }
 
 export const CF_API = 'https://api.clube.test';
@@ -30,10 +45,10 @@ export const SUPABASE = 'https://project.supabase.co';
 export const MEMBER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const CLUB = '33333333-3333-4333-8333-333333333333';
-const GAME = '44444444-4444-4444-8444-444444444444';
+export const GAME = '44444444-4444-4444-8444-444444444444';
 const ROW = '55555555-5555-4555-8555-555555555555';
 const MONTH = '2026-12';
-const INVITE = 'a'.repeat(43);
+export const INVITE = 'a'.repeat(43);
 const SERVICE_TOKEN = 'service-token';
 const ANON_KEY = 'anon-key';
 const CRON = 'cron-secret';
@@ -44,6 +59,7 @@ const ROUTES_ROOT = 'apps/web/src/app';
 
 const game = { id: GAME, title: 'Hades', image_url: 'https://img.clube.test/hades.webp', release_year: 2020, igdb_id: 1, genres: [], platforms: [], custom_club_id: null };
 const club = { id: CLUB, name: 'Clube', slug: 'clube' };
+const CATALOG: CatalogRow[] = [{ id: GAME, title: 'Hades', payload: { ...game, details: {} } }];
 const subscription = { id: ROW, user_id: OTHER, endpoint: 'https://fcm.googleapis.com/send/1', p256dh: 'p', auth: 'a' };
 
 const TABLES: Record<string, unknown[]> = {
@@ -131,7 +147,7 @@ export const ROUTE_CASES: RouteCase[] = [
     route: 'api/billing/webhook', method: 'POST', as: 'stripe', body: PARTIAL_REFUND, status: 200, rows: { checkout_orders: [{ amount_cents: 900 }] },
     calls: uses('service', 'GET checkout_orders', 'POST billing_manual_reviews'),
   },
-  { route: 'api/catalog/games/[id]', as: 'visitor', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games') },
+  { route: 'api/catalog/games/[id]', as: 'visitor', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games'), onCloudflare: [] },
   { route: 'api/catalog/games/[id]', as: 'member', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games') },
   { route: 'api/catalog/requests', as: 'visitor', query: 'q=hades', status: 200 },
   { route: 'api/catalog/requests', method: 'POST', as: 'member', body: { id: GAME }, status: 200 },
@@ -140,14 +156,14 @@ export const ROUTE_CASES: RouteCase[] = [
     calls: uses('member', 'GET club_memberships', 'GET club_settings').concat(uses('service', 'POST club_invites')),
   },
   { route: 'api/clubs/[id]/picture', method: 'POST', as: 'member', params: { id: CLUB }, body: picture, status: 200, calls: uses('member', 'GET club_memberships', 'POST rpc/set_club_picture_url') },
-  { route: 'api/discover', as: 'visitor', query: 'source=popular&anonymous=1', status: 200, calls: projection },
+  { route: 'api/discover', as: 'visitor', query: 'source=popular&anonymous=1', status: 200, calls: projection, onCloudflare: [] },
   { route: 'api/discover', as: 'member', query: 'source=popular', status: 200, calls: projection },
   {
     route: 'api/discover', as: 'member', query: `source=friends&club_id=${CLUB}`, status: 200,
     calls: uses('member', 'GET club_memberships', 'GET backlogs', 'GET favorite_games', 'GET profiles'),
   },
   { route: 'api/discover', as: 'member', query: `source=ranking&club_id=${CLUB}&month=${MONTH}`, status: 200, calls: uses('member', 'GET club_memberships', 'GET votes') },
-  { route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/explore_home')] },
+  { route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/explore_home')], onCloudflare: [] },
   { route: 'api/explore', as: 'member', status: 200, calls: [...projection, ...uses('member', 'POST rpc/explore_home')] },
   { route: 'api/explore/trending', method: 'POST', as: 'cron', status: 200, calls: uses('service', 'POST rpc/trending_signals', 'POST rpc/save_trending_games') },
   {
@@ -160,7 +176,7 @@ export const ROUTE_CASES: RouteCase[] = [
   },
   { route: 'api/games/[id]/media', method: 'POST', as: 'member', params: { id: GAME }, status: 200, calls: uses('member', 'GET catalog_game_links') },
   { route: 'api/games/[id]/mugshots', as: 'member', params: { id: GAME }, status: 200, calls: uses('member', 'GET games') },
-  { route: 'api/games/[id]/mugshots', as: 'visitor', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games') },
+  { route: 'api/games/[id]/mugshots', as: 'visitor', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games'), onCloudflare: [] },
   {
     route: 'api/goty/resolve-covers', method: 'POST', as: 'member', body: {}, status: 200,
     calls: [...uses('member', 'GET goty_nominees'), ...projection, ...uses('service', 'PATCH goty_nominees')],
@@ -170,6 +186,11 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/health', as: 'visitor', query: 'ready=1', status: 200 },
   {
     route: 'api/invites/[token]', as: 'visitor', params: { token: INVITE }, status: 200,
+    calls: uses('service', 'GET club_invites', 'GET profiles', 'HEAD club_memberships'),
+    cloudflareStatus: 401, onCloudflare: [],
+  },
+  {
+    route: 'api/invites/[token]', as: 'member', params: { token: INVITE }, status: 200,
     calls: uses('service', 'GET club_invites', 'GET profiles', 'HEAD club_memberships'),
   },
   {
@@ -236,10 +257,10 @@ export const ROUTE_CASES: RouteCase[] = [
     ],
     onCloudflare: [],
   })),
-  { route: 'api/search', as: 'visitor', query: 'q=hades&anonymous=1', status: 200, calls: projection },
+  { route: 'api/search', as: 'visitor', query: 'q=hades&anonymous=1', status: 200, calls: projection, onCloudflare: [] },
   { route: 'api/search', as: 'member', query: 'q=hades', status: 200, calls: projection },
   { route: 'api/search/all', as: 'member', query: 'q=hades', status: 200, calls: [...projection, ...uses('member', 'POST rpc/search_lists', 'POST rpc/search_people')] },
-  { route: 'api/search/all', as: 'visitor', query: 'q=hades', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/search_lists', 'POST rpc/search_people')] },
+  { route: 'api/search/all', as: 'visitor', query: 'q=hades', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/search_lists', 'POST rpc/search_people')], onCloudflare: [] },
 ];
 
 type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
@@ -302,6 +323,12 @@ export async function openWebRoutes(backend: Backend) {
     enqueued: [] as unknown[],
     enqueueStatuses: [] as number[],
     rows: {} as Record<string, unknown[]>,
+    rpcs: {} as Record<string, (body: Record<string, unknown>) => unknown>,
+    databaseDown: false,
+    catalog: CATALOG,
+    links: [] as LinkRow[],
+    catalogQueries: 0,
+    dataCache: new Map<string, string>(),
   };
 
   const who = (authorization: string | null) => {
@@ -318,8 +345,10 @@ export async function openWebRoutes(backend: Backend) {
       return Response.json(VAULT[name]);
     }
     state.data.push(`${who(request.headers.get('authorization'))} ${request.method} ${target}`);
+    if (state.databaseDown) return Response.json({ message: 'compute time quota exceeded' }, { status: 503 });
     if (target.startsWith('rpc/')) {
       const name = target.slice('rpc/'.length);
+      if (state.rpcs[name]) return Response.json(state.rpcs[name]((body ?? {}) as Record<string, unknown>));
       return name in RPCS ? Response.json(RPCS[name]) : Response.json({ code: 'PGRST202', message: `no ${name}` }, { status: 404 });
     }
     if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': '0-1/2' } });
@@ -365,6 +394,17 @@ export async function openWebRoutes(backend: Backend) {
   let current = new Headers();
   mock.module('server-only', { exports: {} });
   mock.module('next/headers', { exports: { headers: async () => current, cookies: async () => ({ getAll: () => [], set() {} }) } });
+  mock.module('next/cache', {
+    exports: {
+      unstable_cache: (read: () => Promise<unknown>, key: string[]) => async () => {
+        const stored = state.dataCache.get(key.join());
+        if (stored !== undefined) return JSON.parse(stored);
+        const value = await read();
+        state.dataCache.set(key.join(), JSON.stringify(value));
+        return value;
+      },
+    },
+  });
   const supabaseJs = await import('@supabase/supabase-js');
   const supabaseSsr = await import('@supabase/ssr');
   const recorded = <Args extends [string, ...unknown[]], Client>(create: (...args: Args) => Client) => (...args: Args) => {
@@ -378,8 +418,15 @@ export async function openWebRoutes(backend: Backend) {
     constructor(config: { connectionString: string }) {
       state.catalogUrls.push(config.connectionString);
     }
-    async query() {
-      return { rows: [{ id: GAME, title: 'Hades', state: 'published', published: true, payload: { ...game, details: {} } }], rowCount: 1 };
+    async query(text: string, values: unknown[] = []) {
+      state.catalogQueries += 1;
+      const answer = <T>(rows: T[]) => ({ rows, rowCount: rows.length });
+      if (text.includes('production_game_links')) {
+        const ids = values[0] as string[];
+        return answer(state.links.filter((link) => ids.includes(link.catalog_id) || ids.includes(link.game_id)));
+      }
+      const rows = state.catalog.map((row) => ({ ...row, state: 'published', published: true }));
+      return answer(/FROM published_games WHERE id=\$1/.test(text) ? rows.filter((row) => row.id === values[0]) : rows);
     }
   }
   class Client {
@@ -416,7 +463,7 @@ export async function openWebRoutes(backend: Backend) {
     const body = entry.body === undefined || isPicture ? undefined : JSON.stringify(entry.body);
     const request = new Request(`http://localhost/${entry.route}${entry.query ? `?${entry.query}` : ''}`, {
       method,
-      headers: { host: 'localhost', ...credentials(entry, body) },
+      headers: { host: 'localhost', ...credentials(entry, body), ...entry.headers },
       body: isPicture ? picture : body,
     });
     Object.assign(state, { data: [], supabase: [], outside: [], clients: [], enqueued: [], rows: entry.rows ?? {} });

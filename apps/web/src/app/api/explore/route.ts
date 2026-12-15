@@ -7,9 +7,11 @@ import {
 } from "@clube-do-jogo/domain";
 import { contractJson, identityRoute } from "@/lib/api-route";
 import { readCatalogPage } from "@/lib/catalog-page";
+import { cfBackend } from "@/lib/cf-backend";
 import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
 import { WorkerKeysUnavailableError } from "@/lib/request-identity";
 import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
+import { readVisitorHome } from "@/lib/visitor-community";
 
 const json = contractJson<"exploreHome">();
 const GAMES = 12;
@@ -29,8 +31,9 @@ export const GET = identityRoute(async function GET(request: Request) {
   const signedIn = visitor ? false : getRequestClaims(db).then(Boolean);
   const games = (sort: DiscoverSource): Promise<Game[] | null> =>
     readCatalogPage("", { sort, limit: GAMES }, signedIn).then((page) => page.items, failed(sort));
+  const fromCopy = cfBackend !== null && !(await signedIn);
   const [community, recent, upcoming] = await Promise.all([
-    readCommunityHome(db).catch(failed("comunidade")),
+    (fromCopy ? readVisitorHome() : readCommunityHome(db)).catch(failed("comunidade")),
     games("recent"),
     games("anticipated"),
   ]);

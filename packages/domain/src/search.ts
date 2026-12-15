@@ -79,6 +79,19 @@ export function searchRank(query: string, names: readonly string[]): number | nu
 const ACCENTED = "áàâãäåāăąçćčďéèêëēėęěíìîïīįłñńňóòôõöøōőřśšşťúùûüūůűųýÿžźż";
 const PLAIN = "aaaaaaaaacccdeeeeeeeeiiiiiilnnnoooooooorssstuuuuuuuuyyzzz";
 
+const PLAIN_LETTER = new Map([...ACCENTED].map((letter, index) => [letter, PLAIN[index]]));
+
+export function searchKey(value: string) {
+  return [...value.toLowerCase()].map((letter) => PLAIN_LETTER.get(letter) ?? letter).join("").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function matchesSearch(text: string, search: string) {
+  if (!search.trim()) return true;
+  const words = searchKey(search);
+  const searched = ` ${searchKey(text)}`;
+  return words !== "" && words.split(" ").every((word) => searched.includes(` ${word}`));
+}
+
 const accentsSql = (column: string) => `translate(lower(${column}), '${ACCENTED}', '${PLAIN}')`;
 const wordsSql = (folded: string) => `btrim(regexp_replace(${folded}, '[^a-z0-9]+', ' ', 'g'))`;
 
