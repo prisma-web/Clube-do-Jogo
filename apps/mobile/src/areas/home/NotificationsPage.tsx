@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo } from 'react';
 import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { keys, useAnswerFollowRequest, useClientSession, useFollowRequests, useNotificationActions, useNotifications, useNotificationsLive } from '@clube-do-jogo/client';
+import { isNewNotification, keys, useAnswerFollowRequest, useClientSession, useFollowRequests, useNotificationActions, useNotifications, useNotificationsLive, useReadOnOpen } from '@clube-do-jogo/client';
 import type { FollowRequest, NotificationEntry } from '@clube-do-jogo/data';
 import { followRequestLabels, gameHref, groupNotificationsByDay, notificationCard, notificationCenterLabels, notificationDestination, notificationTime, unreadNotificationsLabel, type NotificationKind } from '@clube-do-jogo/domain';
 import { formatWeekdayTime } from '@clube-do-jogo/domain/when';
@@ -77,10 +78,10 @@ function Fact({ icon, children }: { icon: IconName; children: string }) {
   );
 }
 
-const NotificationRow = memo(function NotificationRow({ notification, today, club, onOpen: openWith }: { notification: NotificationEntry; today: boolean; club: boolean; onOpen: (notification: NotificationEntry) => void }) {
+const NotificationRow = memo(function NotificationRow({ notification, today, club, isNew, onOpen: openWith }: { notification: NotificationEntry; today: boolean; club: boolean; isNew: boolean; onOpen: (notification: NotificationEntry) => void }) {
   const onOpen = () => openWith(notification);
   const card = notificationCard(notification);
-  const unread = !notification.read_at;
+  const unread = isNew;
   const clubName = club && notification.payload.club_name;
   const open = () => {
     onOpen();
@@ -202,9 +203,10 @@ export function NotificationsPage() {
   const query = useNotifications();
   const requests = useFollowRequests().data;
   const answer = useAnswerFollowRequest();
-  const { markOpened, markAll } = useNotificationActions();
+  const { markOpened } = useNotificationActions();
   const notifications = query.data;
-  const unread = (notifications ?? []).filter((item) => !item.read_at).length;
+  const seen = useReadOnOpen(notifications, useIsFocused());
+  const unread = (notifications ?? []).filter((item) => isNewNotification(seen, item)).length;
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.notifications(session) });
   const items = useMemo(() => notificationItems(requests ?? [], notifications ?? []), [requests, notifications]);
   const look = useCardRowLook();
@@ -220,11 +222,11 @@ export function NotificationsPage() {
         );
       return (
         <CardRow look={{ color, radius, edge }} first={item.first} last={item.last} separator="full">
-          {item.type === 'request' ? <RequestRow person={item.person} answer={answer} /> : <NotificationRow notification={item.notification} today={item.today} club={club} onOpen={markOpened} />}
+          {item.type === 'request' ? <RequestRow person={item.person} answer={answer} /> : <NotificationRow notification={item.notification} today={item.today} club={club} isNew={isNewNotification(seen, item.notification)} onOpen={markOpened} />}
         </CardRow>
       );
     },
-    [color, radius, edge, answer, club, markOpened],
+    [color, radius, edge, answer, club, seen, markOpened],
   );
   return (
     <ScreenList
@@ -235,11 +237,10 @@ export function NotificationsPage() {
       keyExtractor={notificationKey}
       getItemType={notificationType}
       header={
-        <View className="-mt-3 min-h-11 flex-row items-center justify-between gap-x-3 px-1">
+        <View className="-mt-3 min-h-11 flex-row items-center gap-x-3 px-1">
           <Text accessibilityLiveRegion="polite" className="tabular text-subhead text-label-2">
             {notifications === undefined ? ' ' : unreadNotificationsLabel(unread)}
           </Text>
-          {unread ? <Button variant="plain" size="sm" title={notificationCenterLabels.markAll} onPress={() => void markAll()} /> : null}
         </View>
       }
       ListEmptyComponent={

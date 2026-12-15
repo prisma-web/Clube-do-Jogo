@@ -80,16 +80,18 @@ export function NotificationRow({
   href,
   today,
   club,
+  isNew,
   onOpen,
 }: {
   notification: NotificationEntry;
   href: string;
   today: boolean;
   club: boolean;
+  isNew: boolean;
   onOpen: () => void;
 }) {
   const card = notificationCard(notification);
-  const unread = !notification.read_at;
+  const unread = isNew;
   const clubName = club && notification.payload.club_name;
   const cover = gameCover(notification, card.startsAt);
   const linkedCover = cover?.gameId ? cover : null;

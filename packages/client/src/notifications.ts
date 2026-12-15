@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import {
   answerFollowRequest,
@@ -6,7 +6,6 @@ import {
   fetchNotifications,
   fetchUnreadSummary,
   markNotificationsRead,
-  markNotificationsUnread,
   removeFollower,
   watchNotifications,
   type DataPort,
@@ -15,7 +14,7 @@ import {
   type RealtimePort,
   type UnreadSummary,
 } from '@clube-do-jogo/data';
-import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
+import { diaryErrorMessage, followerRemovedLabel, followRequestLabels } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
 import { account, useClientSession, type ClientSession } from './session';
@@ -235,36 +234,60 @@ export function useNotificationActions() {
     void markNotificationsRead(account(session), [notification.id]).then(refresh, refresh);
   };
 
-  const markAll = async () => {
+  const markAllRead = async () => {
     const targets = (queryClient.getQueryData<NotificationEntry[]>(listKey) ?? []).filter((item) => !item.read_at);
     if (!targets.length || session.isDemo) return;
     const ids = new Set(targets.map((item) => item.id));
     const summary = queryClient.getQueryData<UnreadSummary>(summaryKey);
     setRead(ids, new Date().toISOString());
     writeQuery<UnreadSummary>(queryClient, summaryKey, EMPTY_SUMMARY);
-    const restore = () => {
-      setRead(ids, null);
-      writeQuery<UnreadSummary>(queryClient, summaryKey, summary ?? adjustSummary(undefined, targets.map((item) => ({ clubId: item.club_id, delta: 1 }))));
-    };
     try {
       await markNotificationsRead(account(session));
-      session.notify.show({
-        message: notificationCenterLabels.markedAll,
-        undo: () => {
-          restore();
-          void markNotificationsUnread(account(session), [...ids])
-            .catch(() => session.notify.show({ message: notificationCenterLabels.undoFailed, tone: 'error' }))
-            .finally(refresh);
-        },
-      });
-    } catch (error) {
-      restore();
+    } catch {
+      setRead(ids, null);
+      writeQuery<UnreadSummary>(queryClient, summaryKey, summary ?? adjustSummary(undefined, targets.map((item) => ({ clubId: item.club_id, delta: 1 }))));
       refresh();
-      session.notify.show({ message: diaryErrorMessage(error, notificationCenterLabels.markAllFailed), tone: 'error' });
     }
   };
 
-  return { markOpened, markAll };
+  return { markOpened, markAllRead };
+}
+
+export function addUnreadIds(seen: ReadonlySet<string>, items: readonly NotificationEntry[]): ReadonlySet<string> {
+  let next: Set<string> | undefined;
+  for (const item of items) if (!item.read_at && !seen.has(item.id)) (next ??= new Set(seen)).add(item.id);
+  return next ?? seen;
+}
+
+export function isNewNotification(seen: ReadonlySet<string>, item: NotificationEntry): boolean {
+  return !item.read_at || seen.has(item.id);
+}
+
+export function unattemptedUnread(items: readonly NotificationEntry[], attempted: ReadonlySet<string>): NotificationEntry[] {
+  return items.filter((item) => !item.read_at && !attempted.has(item.id));
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+export function useReadOnOpen(items: readonly NotificationEntry[] | undefined, active = true): ReadonlySet<string> {
+  const session = useClientSession();
+  const { markAllRead } = useNotificationActions();
+  const [seen, setSeen] = useState<ReadonlySet<string>>(NONE);
+  const attempted = useRef<ReadonlySet<string>>(NONE);
+  const visible = active && !session.isDemo;
+  const current = visible && items ? addUnreadIds(seen, items) : active ? seen : NONE;
+  if (current !== seen) setSeen(current);
+  useEffect(() => {
+    if (!visible || !items) {
+      if (!active) attempted.current = NONE;
+      return;
+    }
+    const pending = unattemptedUnread(items, attempted.current);
+    if (!pending.length) return;
+    attempted.current = new Set([...attempted.current, ...pending.map((item) => item.id)]);
+    void markAllRead();
+  }, [visible, active, items, markAllRead]);
+  return current;
 }
 
 export function useFollowRequests<T = FollowRequest[]>(select?: (requests: FollowRequest[]) => T) {

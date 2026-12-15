@@ -761,10 +761,7 @@ export const accountLabels = {
 
 export const notificationCenterLabels = {
   title: 'Notificações',
-  markAll: 'Marcar todas como lidas',
   allRead: 'Tudo lido',
-  markedAll: 'Tudo marcado como lido',
-  undoFailed: 'Não foi possível desfazer.',
   markAllFailed: 'Não foi possível marcar como lidas.',
   markOneFailed: 'Não foi possível marcar como lida. Tente novamente.',
   loadFailed: 'Não foi possível carregar as notificações.',

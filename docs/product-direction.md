@@ -108,8 +108,8 @@ O encontro tem duas fases: **planejamento** (sugestões) e **marcado** (decisão
   - novo ciclo iniciado;
   - convite aceito (para quem convidou);
   - os avisos já existentes (líder do ranking, "três jogos novos").
-- Cada notificação in-app tem destino (deep link), fica marcada como lida ao abrir e há "Marcar todas
-  como lidas". O push respeita as preferências e o silenciamento.
+- Cada notificação in-app tem destino (deep link), fica marcada como lida ao abrir, e abrir a central
+  marca todas como lidas (as novas seguem destacadas até sair da tela). O push respeita as preferências e o silenciamento.
 
 ## 6. Diário pessoal (Letterboxd de jogos)
 

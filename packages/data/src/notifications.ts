@@ -46,13 +46,6 @@ export function markNotificationsRead(supabase: DatabasePort, ids?: string[]): P
   });
 }
 
-export function markNotificationsUnread(supabase: DatabasePort, ids: readonly string[]): Promise<void> {
-  return withDataErrors('desfazer leitura de notificações', notificationCenterLabels.undoFailed, async () => {
-    const { error } = await supabase.from('user_notifications').update({ read_at: null }).in('id', [...ids]);
-    if (error) throw error;
-  });
-}
-
 function realtimeOf(source: DataSupabaseClient | DataPort | RealtimePort): RealtimePort {
   if ('watch' in source && typeof source.watch === 'function') return source;
   if ('realtime' in source && source.realtime && 'watch' in source.realtime && typeof source.realtime.watch === 'function') return source.realtime;
