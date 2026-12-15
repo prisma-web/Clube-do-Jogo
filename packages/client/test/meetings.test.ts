@@ -16,8 +16,7 @@ function session(toasts: Toast[] = []): ClientSession {
     isDemo: false,
     sessionEpoch: 1,
     dataClient: createDataClient({ clubId: 'club-a' }),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'new-id',
     notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined },
   };

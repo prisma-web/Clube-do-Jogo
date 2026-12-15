@@ -14,14 +14,14 @@ import { useClassProgress, type ClassProgressRow } from "@/components/progress-l
 import { RetrospectiveBanner } from "@/components/retrospective/retrospective-banner";
 import { ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
   const { user, activeCycle, isAdmin, isDemo } = useAppPick("user", "activeCycle", "isAdmin", "isDemo");
   const nav = useNav();
   const toast = useToast();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const base = `/c/${club!.slug}`;
   const game = activeCycle?.game || null;
   const month = activeCycle?.month || null;

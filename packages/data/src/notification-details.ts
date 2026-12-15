@@ -1,5 +1,5 @@
 import { notificationMeetingId, withCurrentMeetingLabels, type AvatarCrop, type UserNotification } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface NotificationEntry extends UserNotification {
   actor?: { avatar_url: string | null; avatar_crop: AvatarCrop | null };
@@ -8,7 +8,7 @@ export interface NotificationEntry extends UserNotification {
 
 const distinct = (values: Array<string | null | undefined>) => [...new Set(values.filter((id): id is string => Boolean(id)))];
 
-export async function withNotificationDetails(supabase: DataSupabaseClient, notifications: readonly UserNotification[]): Promise<NotificationEntry[]> {
+export async function withNotificationDetails(supabase: DatabasePort, notifications: readonly UserNotification[]): Promise<NotificationEntry[]> {
   const people = distinct(notifications.map(item => item.actor_id));
   const games = distinct(notifications.map(item => item.payload.game_id));
   const meetings = distinct(notifications.map(notificationMeetingId));

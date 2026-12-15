@@ -4,15 +4,11 @@ import { createRewardsClient } from '@clube-do-jogo/data';
 import { markRewardGrantSeen, type RewardGrant } from '@clube-do-jogo/domain';
 import { getSelectableThemes, isThemeId, REWARD_THEME_IDS, type ThemeId } from '@clube-do-jogo/domain/themes';
 import { keys } from './keys';
-import { portOf, useClientSession, type ClientSession } from './session';
+import { useClientSession, type ClientSession } from './session';
 
 const demoRewards = createRewardsClient({ demo: true });
 
-const rewardsClient = (session: ClientSession) => {
-  if (session.isDemo) return demoRewards;
-  const port = portOf(session);
-  return createRewardsClient(port ? { port } : { supabase: session.supabase?.() ?? null });
-};
+const rewardsClient = (session: ClientSession) => (session.isDemo ? demoRewards : createRewardsClient({ port: session.dataPort(null) }));
 
 export function useRewardGrants() {
   const session = useClientSession();
@@ -27,17 +23,17 @@ export function useRewardGrants() {
 export function useRewardGrantsRealtime() {
   const session = useClientSession();
   const cache = useQueryClient();
-  const { userId, isDemo, ready, sessionEpoch, supabase, clubSupabase, dataPort } = session;
+  const { userId, isDemo, ready, sessionEpoch, dataPort } = session;
   useEffect(() => {
     if (!ready || !userId || isDemo) return;
-    const port = portOf({ dataPort, supabase, clubSupabase });
+    const port = dataPort(null);
     if (!port) return;
     return createRewardsClient({ port }).subscribe({
       userId,
       isDemo,
       onEvent: () => void cache.invalidateQueries({ queryKey: keys.rewards({ userId, isDemo, sessionEpoch }) }),
     });
-  }, [cache, clubSupabase, dataPort, isDemo, ready, sessionEpoch, supabase, userId]);
+  }, [cache, dataPort, isDemo, ready, sessionEpoch, userId]);
 }
 
 const acknowledgements = new Map<string, Promise<void>>();

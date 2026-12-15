@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient, type InfiniteData } from '@tanstack/react-query';
-import { createDataClient, type DataSupabaseClient, type CycleState, type DiaryEntry, type DiaryGame, type DiaryPage, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
+import { createSupabaseDataPort, createDataClient, type DataSupabaseClient, type CycleState, type DiaryEntry, type DiaryGame, type DiaryPage, type GameMarksSnapshot, type ShelfEntry } from '@clube-do-jogo/data';
 import { achievementLabels, actionForm, registroMessages, type GameLog, type GameRegistros } from '@clube-do-jogo/domain';
 import { demoDiary, demoShelves } from '../src/demo-diary';
 import { keys } from '../src/keys';
@@ -43,8 +43,7 @@ function session(overrides: Partial<ClientSession> = {}): ClientSession {
     isDemo: false,
     sessionEpoch: 1,
     dataClient: createDataClient({ clubId: 'club-1' }),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'new-id',
     notify: { show: () => undefined, dismiss: () => undefined },
     ...overrides,
@@ -126,7 +125,7 @@ test('a demo save fills the demo shelves and diary and patches the cached ones',
 
 test('a saved registro refreshes club progress, badges, the friends feed and own stats but not the patched shelves', async () => {
   const { client: supabase, writes } = statusesClient();
-  const live = session({ supabase: () => supabase });
+  const live = session({ dataPort: () => createSupabaseDataPort(supabase) });
   const client = new QueryClient();
   const actions = registroActions(live, client);
   const other = session({ dataClient: createDataClient({ clubId: 'club-2' }) });
@@ -151,7 +150,7 @@ test('a saved registro refreshes club progress, badges, the friends feed and own
 
 test('a registro saved by id alone refetches the shelves it could not patch', async () => {
   const { client: supabase } = statusesClient();
-  const live = session({ supabase: () => supabase });
+  const live = session({ dataPort: () => createSupabaseDataPort(supabase) });
   const client = new QueryClient();
   client.setQueryData<ShelfEntry[]>(keys.shelves(live), []);
   client.setQueryData<GameRegistros>(keys.registros(live, 'unknown-game'), { status: null, registros: [] });
@@ -162,7 +161,7 @@ test('a registro saved by id alone refetches the shelves it could not patch', as
 
 test('a save while the shelves are still loading for the first time does not let that older answer stay', async () => {
   const { client: supabase } = statusesClient();
-  const live = session({ supabase: () => supabase });
+  const live = session({ dataPort: () => createSupabaseDataPort(supabase) });
   const client = new QueryClient();
   const answers: ((entries: ShelfEntry[]) => void)[] = [];
   const loading = client.fetchQuery({ queryKey: keys.shelves(live), queryFn: () => new Promise<ShelfEntry[]>((done) => void answers.push(done)) });
@@ -177,7 +176,7 @@ test('a save while the shelves are still loading for the first time does not let
 
 test('a registro saved by id finds the game in the cached game page', async () => {
   const { client: supabase } = statusesClient();
-  const live = session({ supabase: () => supabase });
+  const live = session({ dataPort: () => createSupabaseDataPort(supabase) });
   const client = new QueryClient();
   client.setQueryData<ShelfEntry[]>(keys.shelves(live), []);
   client.setQueryData(keys.game(live, celeste.id), { ...celeste, duration_hours: null, description: null });
@@ -190,7 +189,7 @@ test('a registro saved by id finds the game in the cached game page', async () =
 
 test('a failed save puts the shelves and the registros back', async () => {
   const { client: supabase } = statusesClient({ code: '42501', message: 'denied' });
-  const live = session({ supabase: () => supabase });
+  const live = session({ dataPort: () => createSupabaseDataPort(supabase) });
   const client = new QueryClient();
   const toasts: Toast[] = [];
   const actions = registroActions({ ...live, notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined } }, client);

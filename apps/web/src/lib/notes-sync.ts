@@ -1,4 +1,4 @@
-import { noteImageColumns, writeNoteImageColumns, type DataSupabaseClient } from "@clube-do-jogo/data";
+import { noteImageColumns, writeNoteImageColumns, type DatabasePort } from "@clube-do-jogo/data";
 import {
   alignNoteImage,
   buildNotesSyncResult,
@@ -1037,7 +1037,7 @@ async function confirmedLocalNotes(
 }
 
 export function createSupabaseNotesRemote(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   localStore: NotesLocalStore = indexedDbNotesStore,
 ): NotesRemoteStore {
   return {

@@ -36,7 +36,7 @@ export function getMobileSupabaseClient(): DataSupabaseClient | null {
   return mobileClient;
 }
 
-export function getMobileClubSupabaseClient(clubId: string | null): DataSupabaseClient | null {
+function getMobileClubSupabaseClient(clubId: string | null): DataSupabaseClient | null {
   const account = getMobileSupabaseClient();
   const config = getSupabaseConfig();
   if (!account || !config || !clubId) return account;

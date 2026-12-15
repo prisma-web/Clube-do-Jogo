@@ -13,7 +13,7 @@ import { toast } from '@/ui/overlayStore';
 import { Card } from '@/ui/list';
 import { Screen } from '@/ui/screen';
 import { InvitePreview } from './invite-bits';
-import { useOpenNewClub } from './pieces';
+import { useOpenNewClub, writer } from './pieces';
 
 function safeDecode(value: string) {
   try {
@@ -56,12 +56,10 @@ export function InvitePage({ token }: { token: string }) {
   async function join() {
     if (!preview || !input) return;
     if (preview.membership === 'active') return newClub.open(preview.club.slug);
-    const client = session.supabase();
-    if (!client) return;
     setBusy(true);
     setError('');
     try {
-      const joined = await redeemInvite(client, input.value);
+      const joined = await redeemInvite(writer(session), input.value);
       haptic.done();
       toast({ message: inviteJoinedMessage(joined) });
       newClub.open(joined.slug);

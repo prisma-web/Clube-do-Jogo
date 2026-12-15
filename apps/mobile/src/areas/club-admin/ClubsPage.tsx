@@ -42,7 +42,7 @@ import type { PersonRef } from '@/ui/people';
 import { Screen } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
 import { InvitePreview } from './invite-bits';
-import { ClubCover, useOpenNewClub } from './pieces';
+import { ClubCover, useOpenNewClub, writer } from './pieces';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 function Scrim() {
@@ -208,9 +208,7 @@ function JoinClubSheet({ open, onClose }: { open: boolean; onClose: () => void }
     setBusy(true);
     setError('');
     try {
-      const client = session.supabase();
-      if (isDemo || !client) throw new Error('demo');
-      const data = await previewInvite(client, input.value);
+      const data = await previewInvite(writer(session), input.value);
       if (!data) setError('Convite não encontrado. Confira o código com quem convidou.');
       else setPreview({ value: input.value, data });
     } catch (reason) {
@@ -227,12 +225,10 @@ function JoinClubSheet({ open, onClose }: { open: boolean; onClose: () => void }
       newClub.open(preview.data.club.slug);
       return;
     }
-    const client = session.supabase();
-    if (!client) return;
     setBusy(true);
     setError('');
     try {
-      const joined = await redeemInvite(client, preview.value);
+      const joined = await redeemInvite(writer(session), preview.value);
       haptic.done();
       toast({ message: inviteJoinedMessage(joined) });
       onClose();
@@ -311,9 +307,8 @@ function CreateClubSheet({ open, onClose }: { open: boolean; onClose: () => void
     setBusy(true);
     setError('');
     try {
-      const client = session.supabase();
-      if (isDemo || !client) throw new Error('Entre com uma conta para criar clubes.');
-      const created = await createClub(client, clubName, clubSlug(clubName, Crypto.randomUUID()));
+      if (isDemo) throw new Error('Entre com uma conta para criar clubes.');
+      const created = await createClub(writer(session), clubName, clubSlug(clubName, Crypto.randomUUID()));
       setName('');
       haptic.done();
       toast({ message: clubCreatedMessage(clubName) });

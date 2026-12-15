@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { QueryClient } from '@tanstack/react-query';
-import { clearPendingVoteEffects, createDataClient, scopedFetch, VOTE_EFFECT_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { createSupabaseDataPort, clearPendingVoteEffects, createDataClient, scopedFetch, VOTE_EFFECT_SETTLE_MS, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { applyMyVote, unvotedRankingItem, voteBallot, type RankingItem, type VoteParticipant } from '@clube-do-jogo/domain';
 import { demoGames } from '@clube-do-jogo/domain/demo';
 import { keys } from '../src/keys';
@@ -57,8 +57,7 @@ function setup({ reply: fixed = { status: 201 }, replies, club = clubId as strin
     isDemo,
     sessionEpoch: 1,
     dataClient: createDataClient({ supabase, api, clubId: club }),
-    supabase: () => supabase,
-    clubSupabase: () => null,
+    dataPort: () => createSupabaseDataPort(supabase),
     newId: () => 'id',
     notify: { show: (toast) => void shown.push(toast), dismiss: () => undefined },
   };

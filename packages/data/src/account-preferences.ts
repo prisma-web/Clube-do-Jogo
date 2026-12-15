@@ -1,5 +1,6 @@
 import { isDiaryVisibility, type DiaryVisibility } from '@clube-do-jogo/domain';
-import type { DataSupabaseClient, TablesUpdate } from './supabase';
+import type { TablesUpdate } from './supabase';
+import type { DatabasePort } from './port';
 
 export type LibraryVisibility = 'private' | 'club_members';
 
@@ -21,7 +22,7 @@ export const DEFAULT_ACCOUNT_PREFERENCES: AccountPreferences = {
   can_lock_profile: true,
 };
 
-export async function fetchAccountPreferences(supabase: DataSupabaseClient, userId: string): Promise<AccountPreferences> {
+export async function fetchAccountPreferences(supabase: DatabasePort, userId: string): Promise<AccountPreferences> {
   const { data, error } = await supabase.from('account_preferences').select('*').eq('user_id', userId).maybeSingle();
   if (error) throw error;
   if (!data) return DEFAULT_ACCOUNT_PREFERENCES;
@@ -34,7 +35,7 @@ export async function fetchAccountPreferences(supabase: DataSupabaseClient, user
   };
 }
 
-export async function saveAccountPreferences(supabase: DataSupabaseClient, userId: string, change: AccountPreferencesChange): Promise<void> {
+export async function saveAccountPreferences(supabase: DatabasePort, userId: string, change: AccountPreferencesChange): Promise<void> {
   const update: TablesUpdate<'account_preferences'> = change;
   const { error } = await supabase.from('account_preferences').upsert({ user_id: userId, ...update });
   if (error) throw error;

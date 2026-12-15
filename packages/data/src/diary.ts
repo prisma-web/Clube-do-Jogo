@@ -15,7 +15,8 @@ import {
   type ProfileStats,
 } from '@clube-do-jogo/domain';
 import { fetchAccountPreferences } from './account-preferences';
-import type { DataSupabaseClient, TablesInsert } from './supabase';
+import type { TablesInsert } from './supabase';
+import type { DatabasePort } from './port';
 
 export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
 const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
@@ -118,7 +119,7 @@ function fail(error: unknown): never {
 type GameRow = { game: DiaryGame | null };
 
 export async function fetchDiaryPage(
-  supabase: DataSupabaseClient,
+  supabase: DatabasePort,
   userId: string,
   { offset = 0, limit = DIARY_PAGE_SIZE }: { offset?: number; limit?: number } = {},
   audience?: ProfileAudience | null,
@@ -140,7 +141,7 @@ export function shelfRatings(registros: Parameters<typeof currentRating>[0]): Pi
   return { rating: currentRating(registros), latestRating: latestRegistro(registros)?.rating ?? null };
 }
 
-export async function fetchShelves(supabase: DataSupabaseClient, userId: string): Promise<ShelfEntry[]> {
+export async function fetchShelves(supabase: DatabasePort, userId: string): Promise<ShelfEntry[]> {
   const [statuses, ratings] = await Promise.all([
     supabase
       .from("game_statuses")
@@ -166,7 +167,7 @@ export async function fetchShelves(supabase: DataSupabaseClient, userId: string)
     .map(({ game, status, updated_at }) => ({ game: game!, status, updated_at, ...shelfRatings(registros.get(game!.id) ?? []) }));
 }
 
-export async function fetchFavorites(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
+export async function fetchFavorites(supabase: DatabasePort, userId: string, audience?: ProfileAudience | null): Promise<FavoriteEntry[]> {
   const columns = `*, game:games(${LIBRARY_GAME_COLUMNS})`;
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_favorites", { as_follower: audience.follower }).select(columns)
@@ -179,7 +180,7 @@ export async function fetchFavorites(supabase: DataSupabaseClient, userId: strin
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
 
-export async function fetchLists(supabase: DataSupabaseClient, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
+export async function fetchLists(supabase: DatabasePort, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
   const columns = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`;
   const { data, error } = await (audience
     ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(columns)
@@ -192,7 +193,7 @@ export async function fetchLists(supabase: DataSupabaseClient, ownerId: string, 
   });
 }
 
-export async function fetchListDetail(supabase: DataSupabaseClient, listId: string): Promise<ListDetail | null> {
+export async function fetchListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from("game_lists")
     .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`)
@@ -213,7 +214,7 @@ export async function fetchListDetail(supabase: DataSupabaseClient, listId: stri
   };
 }
 
-export async function fetchProfileStats(supabase: DataSupabaseClient, userId: string, audience?: ProfileAudience | null): Promise<ProfileStats> {
+export async function fetchProfileStats(supabase: DatabasePort, userId: string, audience?: ProfileAudience | null): Promise<ProfileStats> {
   const { data, error } = audience
     ? await supabase.rpc("profile_preview_stats", { as_follower: audience.follower })
     : await supabase.rpc("profile_stats", { target_user: userId });
@@ -221,7 +222,7 @@ export async function fetchProfileStats(supabase: DataSupabaseClient, userId: st
   return data as ProfileStats;
 }
 
-export async function fetchFollowPeople(supabase: DataSupabaseClient, userId: string, direction: FollowDirection): Promise<FollowPeople | null> {
+export async function fetchFollowPeople(supabase: DatabasePort, userId: string, direction: FollowDirection): Promise<FollowPeople | null> {
   const { data, error } = await supabase.rpc("profile_follows", { target_user: userId, direction, max_results: 500 });
   if (error) fail(error);
   if (!data) return null;
@@ -231,19 +232,19 @@ export async function fetchFollowPeople(supabase: DataSupabaseClient, userId: st
 
 export type NoteTime = Pick<LocalNote, "id" | "createdAt">;
 
-export async function fetchGameNoteTimes(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<NoteTime[]> {
+export async function fetchGameNoteTimes(supabase: DatabasePort, userId: string, gameId: string): Promise<NoteTime[]> {
   const { data, error } = await supabase.from("game_notes").select("id,created_at").eq("user_id", userId).eq("game_id", gameId);
   if (error) fail(error);
   return data.map((note) => ({ id: note.id, createdAt: note.created_at }));
 }
 
-export async function fetchIsFavorite(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<boolean> {
+export async function fetchIsFavorite(supabase: DatabasePort, userId: string, gameId: string): Promise<boolean> {
   const { data, error } = await supabase.from("favorite_games").select("game_id").eq("user_id", userId).eq("game_id", gameId).maybeSingle();
   if (error) fail(error);
   return Boolean(data);
 }
 
-export async function fetchGameClubRelations(supabase: DataSupabaseClient, gameId: string): Promise<GameClubRelation[]> {
+export async function fetchGameClubRelations(supabase: DatabasePort, gameId: string): Promise<GameClubRelation[]> {
   const { data, error } = await supabase.rpc("game_club_relations", { target_game: gameId });
   if (error) fail(error);
   return (data || []) as unknown as GameClubRelation[];
@@ -251,7 +252,7 @@ export async function fetchGameClubRelations(supabase: DataSupabaseClient, gameI
 
 export async function fetchCyclePeriods(
   clubs: readonly { id: string; name: string }[],
-  clientFor: (clubId: string) => DataSupabaseClient | null,
+  clientFor: (clubId: string) => DatabasePort | null,
   gameId: string,
 ): Promise<NoteCyclePeriod[]> {
   const answers = await Promise.allSettled(
@@ -269,7 +270,7 @@ export async function fetchCyclePeriods(
   return answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []));
 }
 
-export async function fetchListMemberships(supabase: DataSupabaseClient, userId: string, gameId: string): Promise<ListMembership[]> {
+export async function fetchListMemberships(supabase: DatabasePort, userId: string, gameId: string): Promise<ListMembership[]> {
   const { data, error } = await supabase
     .from("game_list_items")
     .select("list_id,position,note,list:game_lists!inner(owner_id)")
@@ -279,7 +280,7 @@ export async function fetchListMemberships(supabase: DataSupabaseClient, userId:
   return ((data || []) as unknown as ListMembership[]).map(({ list_id, position, note }) => ({ list_id, position, note }));
 }
 
-export async function fetchDiaryVisibility(supabase: DataSupabaseClient, userId: string): Promise<DiaryVisibility> {
+export async function fetchDiaryVisibility(supabase: DatabasePort, userId: string): Promise<DiaryVisibility> {
   return (await fetchAccountPreferences(supabase, userId)).diary_visibility;
 }
 
@@ -301,14 +302,14 @@ export interface PublicProfile {
   follow_requested?: boolean;
 }
 
-export async function fetchPublicProfile(supabase: DataSupabaseClient, userId: string): Promise<PublicProfile | null> {
+export async function fetchPublicProfile(supabase: DatabasePort, userId: string): Promise<PublicProfile | null> {
   const { data, error } = await supabase.rpc("public_profile", { target_user: userId });
   if (error?.code === "22P02") return null;
   if (error) fail(error);
   return (data as PublicProfile | null) ?? null;
 }
 
-export async function fetchPersonCard(supabase: DataSupabaseClient, userId: string): Promise<PersonCard | null> {
+export async function fetchPersonCard(supabase: DatabasePort, userId: string): Promise<PersonCard | null> {
   const profile = await fetchPublicProfile(supabase, userId);
   return profile
     ? { id: profile.id, name: profile.name || "Membro", avatar_url: profile.avatar_url, avatar_crop: profile.avatar_crop ?? null }
@@ -320,17 +321,17 @@ async function done(request: PromiseLike<{ error: unknown }>) {
   if (error) fail(error);
 }
 
-export async function createList(supabase: DataSupabaseClient, input: ListInput): Promise<GameList> {
+export async function createList(supabase: DatabasePort, input: ListInput): Promise<GameList> {
   const { data, error } = await supabase.from("game_lists").insert(input).select("*").single();
   if (error) fail(error);
   return data as GameList;
 }
 
-export function updateList(supabase: DataSupabaseClient, listId: string, input: ListInput) {
+export function updateList(supabase: DatabasePort, listId: string, input: ListInput) {
   return done(supabase.from("game_lists").update(input).eq("id", listId));
 }
 
-export function deleteList(supabase: DataSupabaseClient, listId: string) {
+export function deleteList(supabase: DatabasePort, listId: string) {
   return done(supabase.from("game_lists").delete().eq("id", listId));
 }
 
@@ -340,7 +341,7 @@ export function isListPositionTaken(error: unknown): boolean {
   return code === "23505" && /game_list_items_position_key/.test(`${message ?? ""} ${details ?? ""}`);
 }
 
-export async function insertListItem(supabase: DataSupabaseClient, listId: string, gameId: string, extra: { position?: number; note?: string | null } = {}): Promise<boolean> {
+export async function insertListItem(supabase: DatabasePort, listId: string, gameId: string, extra: { position?: number; note?: string | null } = {}): Promise<boolean> {
   const { error } = await supabase.from("game_list_items").insert({ list_id: listId, game_id: gameId, ...extra } as TablesInsert<"game_list_items">);
   if (error && extra.position && isListPositionTaken(error)) {
     await insertListItem(supabase, listId, gameId, extra.note ? { note: extra.note } : {});
@@ -350,15 +351,15 @@ export async function insertListItem(supabase: DataSupabaseClient, listId: strin
   return true;
 }
 
-export function deleteListItem(supabase: DataSupabaseClient, listId: string, gameId: string) {
+export function deleteListItem(supabase: DatabasePort, listId: string, gameId: string) {
   return done(supabase.from("game_list_items").delete().eq("list_id", listId).eq("game_id", gameId));
 }
 
-export function saveListItemNote(supabase: DataSupabaseClient, listId: string, gameId: string, note: string | null) {
+export function saveListItemNote(supabase: DatabasePort, listId: string, gameId: string, note: string | null) {
   return done(supabase.from("game_list_items").update({ note }).eq("list_id", listId).eq("game_id", gameId));
 }
 
-export function reorderList(supabase: DataSupabaseClient, listId: string, gameIds: string[]) {
+export function reorderList(supabase: DatabasePort, listId: string, gameIds: string[]) {
   return done(supabase.rpc("reorder_game_list", { target_list: listId, game_ids: gameIds }));
 }
 
@@ -369,7 +370,7 @@ export interface GameMarksSnapshot {
 
 export const GAME_MARKS_LIMIT = 5000;
 
-export async function fetchGameMarks(supabase: DataSupabaseClient, userId: string): Promise<GameMarksSnapshot> {
+export async function fetchGameMarks(supabase: DatabasePort, userId: string): Promise<GameMarksSnapshot> {
   const [statuses, favorites] = await Promise.all([
     supabase.from("game_statuses").select("game_id,status").eq("user_id", userId).limit(GAME_MARKS_LIMIT),
     supabase.from("favorite_games").select("game_id").eq("user_id", userId).limit(GAME_MARKS_LIMIT),

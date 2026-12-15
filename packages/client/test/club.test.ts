@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { createDataClient, demoClubMembers, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
+import { createSupabaseDataPort, createDataClient, demoClubMembers, scopedFetch, type Database, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { trackVote, voteBallot, type RankingItem } from '@clube-do-jogo/domain';
 import { clubMembersQuery, rankingQuery } from '../src/club';
 import { keys } from '../src/keys';
@@ -21,8 +21,7 @@ function session(overrides: Partial<ClientSession> = {}): ClientSession {
     isDemo: true,
     sessionEpoch: 1,
     dataClient: createDataClient({ clubId }),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },
     ...overrides,
@@ -39,7 +38,7 @@ function liveSession(club: string | null) {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: club ? scopedFetch(club, network) : network },
   });
-  return { requests, session: session({ isDemo: false, userId, dataClient: createDataClient({ supabase, clubId: club }), supabase: () => supabase }) };
+  return { requests, session: session({ isDemo: false, userId, dataClient: createDataClient({ supabase, clubId: club }), dataPort: () => createSupabaseDataPort(supabase) }) };
 }
 
 test('rankingQuery reads the club ranking under the club-scoped ranking key', async () => {

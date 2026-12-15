@@ -1,5 +1,5 @@
 import { DataError } from './errors';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface NotedGame {
   game: {
@@ -16,7 +16,7 @@ export interface NotedGame {
 
 const PAGE_SIZE = 1000;
 
-export async function readNotedGames(supabase: DataSupabaseClient, userId: string): Promise<NotedGame[]> {
+export async function readNotedGames(supabase: DatabasePort, userId: string): Promise<NotedGame[]> {
   const games = new Map<string, NotedGame>();
   for (let start = 0; ; start += PAGE_SIZE) {
     const { data, error } = await supabase

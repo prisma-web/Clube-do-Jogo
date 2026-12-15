@@ -15,7 +15,7 @@ import { readClubSettings, saveClubSettings } from "@clube-do-jogo/data";
 import { Flag, ShoppingBag } from "lucide-react";
 import { useClub } from "@/components/club-provider";
 import { useAppPick } from "@/components/app-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { ArchiveClub } from "@/components/club-operations";
 import { ClubPictureSettings } from "@/components/club/club-picture-settings";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export default function ClubSettings() {
   useEffect(() => {
     if (!clubId || isDemo) return;
     let active = true;
-    void readClubSettings(createClient(), clubId).then(
+    void readClubSettings(createDataPort().database, clubId).then(
       (stored) => {
         if (!active || dirty.current) return;
         setForm(stored);
@@ -75,7 +75,7 @@ export default function ClubSettings() {
     setBusy(true);
     try {
       if (isDemo) throw new Error("Disponível após configurar autenticação local.");
-      await saveClubSettings(createClient(), club!.id, form, saved);
+      await saveClubSettings(createDataPort().database, club!.id, form, saved);
       dirty.current = false;
       setSaved(form);
       toast.show({ message: "Configurações salvas" });

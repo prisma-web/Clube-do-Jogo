@@ -6,6 +6,7 @@ import { boundedListsPlugin } from "./eslint/bounded-lists.mjs";
 import { dataBoundaryPlugin } from "./eslint/data-boundary.mjs";
 import { navTargetsPlugin } from "./eslint/nav-targets.mjs";
 import { noUnnecessaryCommentsPlugin } from "./eslint/no-unnecessary-comments.mjs";
+import { SUPABASE_CLIENT_ALLOWED, supabaseClientPlugin } from "./eslint/supabase-client.mjs";
 
 const SOURCE_EXT = "{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 const ALL_SOURCE_FILES = `**/*.${SOURCE_EXT}`;
@@ -147,6 +148,12 @@ const boundaryConfigs = [
         remedy: "Use useApp().dataClient or a packages/data function over createDataPort(clubId).database; server-only queries go in apps/web/src/app/api.",
       }],
     },
+  },
+  {
+    files: [`apps/web/src/**/*.${SOURCE_EXT}`, `apps/mobile/src/**/*.${SOURCE_EXT}`, `packages/client/src/**/*.${SOURCE_EXT}`],
+    ignores: Object.values(SUPABASE_CLIENT_ALLOWED).flat(),
+    plugins: { supabase: supabaseClientPlugin },
+    rules: { "supabase/no-supabase-client": "error" },
   },
 ];
 

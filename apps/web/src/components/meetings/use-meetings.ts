@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { keys, useClientSession, useMeeting as useSharedMeeting, useMeetings as useSharedMeetings } from "@clube-do-jogo/client";
 import { useApp } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
-import { createClient, createDataPort } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 
 function useMeetingChanges(onChange: () => void, only?: string) {
   const { clubId } = useClub();
@@ -50,7 +50,7 @@ export function useMeetings() {
 
 export function useMeeting(meetingId: string) {
   const { clubId } = useClub();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const query = useSharedMeeting(meetingId);
   const { refresh } = query;
   useMeetingChanges(() => void refresh(), meetingId);

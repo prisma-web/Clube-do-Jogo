@@ -22,7 +22,7 @@ import {
   type VoteLedgerStore,
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
-import { portOf, useClientSession, type ClientSession } from './session';
+import { useClientSession, type ClientSession } from './session';
 
 export interface VoteGame {
   id: string;
@@ -149,7 +149,7 @@ export function useAddToVoteActions(deps: AddToVoteDeps): AddToVoteActions | nul
   const queryClient = useQueryClient();
   return useMemo(() => {
     if (!userId || isDemo) return null;
-    const actions = addToVoteActions(userId, (clubId) => portOf(session, clubId)?.database ?? null, deps);
+    const actions = addToVoteActions(userId, (clubId) => session.dataPort(clubId)?.database ?? null, deps);
     const refresh = (clubId: string) => {
       for (const part of ['ranking', 'vote-participation']) void queryClient.invalidateQueries({ queryKey: [...keys.clubData(session, clubId), part] });
       void queryClient.invalidateQueries({ queryKey: keys.pendingVotes(session) });

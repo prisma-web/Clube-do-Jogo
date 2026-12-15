@@ -1,7 +1,7 @@
 import { demoProfiles, type AvatarCrop } from '@clube-do-jogo/domain';
 import type { ClubRole } from './clubs';
 import { isAbsentFunction } from './errors';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface ClubMember {
   user_id: string;
@@ -44,14 +44,14 @@ function memberFromRow(row: MemberRow): ClubMember {
   };
 }
 
-export async function readClubMembers(supabase: DataSupabaseClient, clubId: string, manager: boolean): Promise<ClubMember[]> {
+export async function readClubMembers(supabase: DatabasePort, clubId: string, manager: boolean): Promise<ClubMember[]> {
   const { data, error } = await supabase.rpc('club_member_list', { target_club: clubId, include_banned: manager });
   if (isAbsentFunction(error)) return readClubMembersInTwoSteps(supabase, clubId, manager);
   if (error) throw error;
   return sortClubMembers(((data ?? []) as MemberRow[]).map(memberFromRow));
 }
 
-async function readClubMembersInTwoSteps(supabase: DataSupabaseClient, clubId: string, manager: boolean): Promise<ClubMember[]> {
+async function readClubMembersInTwoSteps(supabase: DatabasePort, clubId: string, manager: boolean): Promise<ClubMember[]> {
   const { data, error } = await supabase
     .from('club_memberships')
     .select('user_id,role,status')
@@ -70,7 +70,7 @@ async function readClubMembersInTwoSteps(supabase: DataSupabaseClient, clubId: s
   }));
 }
 
-export async function manageClubMember(supabase: DataSupabaseClient, clubId: string, userId: string, action: ClubMemberAction): Promise<void> {
+export async function manageClubMember(supabase: DatabasePort, clubId: string, userId: string, action: ClubMemberAction): Promise<void> {
   const { error } = await supabase.rpc('manage_club_member', { target_club: clubId, target_user: userId, action });
   if (error) throw error;
 }

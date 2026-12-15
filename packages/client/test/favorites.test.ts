@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QueryClient } from '@tanstack/react-query';
-import { createDataClient, type DataSupabaseClient, type DiaryGame, type FavoriteEntry, type GameMarksSnapshot } from '@clube-do-jogo/data';
+import { createSupabaseDataPort, createDataClient, type DataSupabaseClient, type DiaryGame, type FavoriteEntry, type GameMarksSnapshot } from '@clube-do-jogo/data';
 import { demoFavoriteEntries } from '../src/demo-diary';
 import { favoriteActions } from '../src/favorites';
 import { keys } from '../src/keys';
@@ -19,8 +19,7 @@ function setup(overrides: Partial<ClientSession> = {}) {
     isDemo: true,
     sessionEpoch: 1,
     dataClient: createDataClient(),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'new-id',
     notify: { show: (toast) => void toasts.push(toast), dismiss: () => undefined },
     ...overrides,
@@ -52,7 +51,7 @@ test('a favorite does not create a list that was never loaded', async () => {
 
 test('a failed favorite puts the list and the mark back', async () => {
   const refused = { from: () => ({ upsert: () => Promise.resolve({ error: { code: '42501', message: 'denied' } }) }) } as unknown as DataSupabaseClient;
-  const { queryClient, session, toasts, actions, list } = setup({ userId: 'user-1', isDemo: false, supabase: () => refused });
+  const { queryClient, session, toasts, actions, list } = setup({ userId: 'user-1', isDemo: false, dataPort: () => createSupabaseDataPort(refused) });
   queryClient.setQueryData<FavoriteEntry[]>(keys.favorites(session), [favorite(gris, 1)]);
   assert.equal(await actions.setFavorite(hades, true), false);
   assert.deepEqual(list()?.map((entry) => entry.game.id), ['gris']);

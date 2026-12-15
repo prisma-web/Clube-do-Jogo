@@ -14,7 +14,7 @@ import {
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';
 import { DataError, isAbsentFunction, withDataErrors } from './errors';
-import type { DataSupabaseClient } from './supabase';
+import type { DatabasePort } from './port';
 
 export interface ClubBadgesQuery {
   isDemo: boolean;
@@ -54,7 +54,7 @@ interface ClubBadgeInputRow {
   reactions: ClubBadgeReactionRow[];
 }
 
-async function serverInput(client: DataSupabaseClient, clubId: string): Promise<ClubBadgeInput | null> {
+async function serverInput(client: DatabasePort, clubId: string): Promise<ClubBadgeInput | null> {
   const { data, error } = await client.rpc('club_badge_input', { target_club: clubId });
   if (isAbsentFunction(error)) return null;
   if (error) throw error;
@@ -66,7 +66,7 @@ async function serverInput(client: DataSupabaseClient, clubId: string): Promise<
   };
 }
 
-async function liveInput(client: DataSupabaseClient, clubId: string): Promise<ClubBadgeInput> {
+async function liveInput(client: DatabasePort, clubId: string): Promise<ClubBadgeInput> {
   const [cyclesRes, memberIds] = await Promise.all([
     client.from('club_cycles').select('month, game_id, status, started_at, closed_at').eq('club_id', clubId).order('month', { ascending: true }),
     readActiveMemberIds(client, clubId),
@@ -136,7 +136,7 @@ async function liveInput(client: DataSupabaseClient, clubId: string): Promise<Cl
   };
 }
 
-export async function readClubBadges(supabase: DataSupabaseClient | null, { isDemo, clubId }: ClubBadgesQuery): Promise<ClubBadgesByMember> {
+export async function readClubBadges(supabase: DatabasePort | null, { isDemo, clubId }: ClubBadgesQuery): Promise<ClubBadgesByMember> {
   if (isDemo) return computeClubBadges(createDemoClubBadgeInput());
   return withDataErrors('ler selos', 'Não foi possível carregar os selos do clube.', async () => {
     if (!supabase) throw new DataError('ler selos', 'Configure o Supabase para carregar os selos.');

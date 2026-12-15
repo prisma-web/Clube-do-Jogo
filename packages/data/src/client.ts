@@ -59,7 +59,7 @@ import type {
 import { readApiJson, type ApiTransport } from './api';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { isClubManager, readActiveMemberIds, readClubPicture, readMyClubCards, type ClubCardSummary, type ClubPicture, type ClubRole } from './clubs';
-import { readComments } from './comments';
+import { createCommentsClient } from './comments';
 import { CatalogRequestsClient } from './catalog-requests';
 import { ExploreDataClient } from './explore';
 import { GotyDataClient } from './goty';
@@ -73,7 +73,7 @@ import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, ty
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
 import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
-import { createSupabaseDataPort, type DataPort } from './port';
+import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
 import {
   PLATFORM_ABBREVIATION_MAX_LENGTH,
@@ -196,7 +196,7 @@ function missingRpc(error: unknown): boolean {
   return code === 'PGRST202' || code === '42883';
 }
 
-async function castVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown; outcome: VoteOutcome | null }> {
+async function castVoteRow(client: DatabasePort, clubId: string, write: VoteWrite): Promise<{ error: unknown; outcome: VoteOutcome | null }> {
   const negative = write.choice === 'would_not_play';
   const { data, error } = await client.rpc('cast_vote', rpcArgsWithNulls<'cast_vote'>({
     target_club: clubId,
@@ -210,7 +210,7 @@ async function castVoteRow(client: DataSupabaseClient, clubId: string, write: Vo
   return { error: error ?? null, outcome: error ? null : parseVoteOutcome(data) };
 }
 
-async function writeVoteRow(client: DataSupabaseClient, clubId: string, write: VoteWrite): Promise<{ error: unknown }> {
+async function writeVoteRow(client: DatabasePort, clubId: string, write: VoteWrite): Promise<{ error: unknown }> {
   if (!write.choice) {
     const { error } = await client.from('votes').delete()
       .eq('club_id', clubId)
@@ -635,7 +635,7 @@ function withoutReason(participant: VoteParticipant): Profile {
 }
 
 async function rankingFromRpc(
-  client: DataSupabaseClient,
+  client: DatabasePort,
   clubId: string,
   month: string,
   formula: RankingFormula,
@@ -771,26 +771,20 @@ export class DataClient {
   readonly rankingFormula: RankingFormula;
   readonly clubId: string | null;
   readonly port: DataPort | null;
-  private readonly supabase: DataSupabaseClient | null;
   private readonly api: ApiTransport | null;
   readonly localCatalog: boolean;
 
   constructor(options: DataClientOptions = {}) {
-    this.supabase = options.supabase || null;
-    this.port = options.port || (this.supabase ? createSupabaseDataPort(this.supabase) : null);
+    this.port = options.port || (options.supabase ? createSupabaseDataPort(options.supabase) : null);
     this.api = options.api || null;
     this.demo = options.demo || new DemoStore();
     this.rankingFormula = options.rankingFormula || 'preference';
     this.clubId = options.clubId || null;
     this.localCatalog = options.localCatalog === true;
-    this.explore = new ExploreDataClient(this.database(), this.api);
+    this.explore = new ExploreDataClient(this.port?.database ?? null, this.api);
     this.catalogRequests = new CatalogRequestsClient(this.api);
-    this.goty = new GotyDataClient(this.database(), this.demo, this.api, this.port);
-    this.retrospective = new RetrospectiveDataClient(this.database(), this.demo, this.clubId);
-  }
-
-  private database(): DataSupabaseClient | null {
-    return (this.port?.database as DataSupabaseClient | undefined) ?? this.supabase;
+    this.goty = new GotyDataClient(null, this.demo, this.api, this.port);
+    this.retrospective = new RetrospectiveDataClient(this.port?.database ?? null, this.demo, this.clubId);
   }
 
   private requireClub(operation: string): string {
@@ -798,12 +792,13 @@ export class DataClient {
     return this.clubId;
   }
 
-  private client(operation: string) {
-    const db = this.database();
-    if (!db) {
-      throw new DataError(operation, 'Configure o Supabase para acessar sua conta.');
-    }
-    return db;
+  private connection(operation: string): DataPort {
+    if (!this.port) throw new DataError(operation, 'Configure o Supabase para acessar sua conta.');
+    return this.port;
+  }
+
+  private client(operation: string): DatabasePort {
+    return this.connection(operation).database;
   }
 
   private transport(operation: string) {
@@ -814,12 +809,11 @@ export class DataClient {
   }
 
   private async authenticatedClient(operation: string, userId: string) {
-    const client = this.client(operation);
-    const verified = await (this.port ?? createSupabaseDataPort(client)).auth.verifiedUserId();
-    if (verified !== userId) {
+    const { auth, database } = this.connection(operation);
+    if ((await auth.verifiedUserId()) !== userId) {
       throw new DataError(operation, 'Sua sessão não está autorizada para essa operação.');
     }
-    return client;
+    return database;
   }
 
   async readCycles(isDemo: boolean): Promise<CycleState> {
@@ -949,7 +943,7 @@ export class DataClient {
   }
 
   readClubBadges(input: Omit<ClubBadgesQuery, 'clubId'>): Promise<ClubBadgesByMember> {
-    return readClubBadges(this.database(), { ...input, clubId: this.clubId });
+    return readClubBadges(this.port?.database ?? null, { ...input, clubId: this.clubId });
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
@@ -964,7 +958,7 @@ export class DataClient {
         this.readProgress({ ...progressQuery, historical: true }),
         input.isDemo
           ? demoCommentsFor(cycle.game_id, cycle.month)
-          : readComments(this.client('ler fechamento do mês'), this.requireClub('ler fechamento do mês'), { userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }, this.port),
+          : createCommentsClient({ port: this.port, clubId: this.clubId }).read({ userId: input.userId, isDemo: false, gameId: cycle.game_id, clubMonth: cycle.month }),
       ]);
       const progress = snapshot.length ? snapshot : await this.readProgress(progressQuery);
       return buildMonthClosing({
@@ -982,14 +976,13 @@ export class DataClient {
       return { profile: this.demo.readProfile(userId), isAdmin, clubRole: isAdmin ? 'admin' : 'member' };
     }
     return withDataErrors('ler perfil', 'Não foi possível carregar o perfil da conta.', async () => {
-      const client = this.client('ler perfil');
-      const auth = this.port?.auth ?? (client.auth ? createSupabaseDataPort(client).auth : null);
+      const { auth, database: client } = this.connection('ler perfil');
       const [{ data: profile, error: profileError }, membership, session] = await Promise.all([
         client.from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
         this.clubId
           ? client.from('club_memberships').select('role').eq('club_id', this.clubId).eq('user_id', userId).eq('status', 'active').maybeSingle()
           : Promise.resolve({ data: null, error: null }),
-        auth ? auth.session().catch(() => null) : Promise.resolve(null),
+        auth.session().catch(() => null),
       ]);
       if (profileError) throw profileError;
       if (membership.error) throw membership.error;

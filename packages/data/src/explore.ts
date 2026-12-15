@@ -16,7 +16,8 @@ import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-tax
 import { readApiJson, type ApiTransport } from './api';
 import { apiRoutes } from './api-contracts';
 import { DataError, withDataErrors } from './errors';
-import type { DataSupabaseClient, Json } from './supabase';
+import type { Json } from './supabase';
+import type { DatabasePort } from './port';
 
 export type ListSort = ListSortOrder;
 export type PeopleSort = 'active' | 'name' | 'suggested';
@@ -46,7 +47,7 @@ const answer = <T>({ data, error }: { data: Json | null; error: unknown }): T =>
 
 const page = <T>({ items, has_more }: { items: T[]; has_more: boolean }): ExplorePage<T> => ({ items, hasMore: has_more });
 
-export async function searchLists(supabase: DataSupabaseClient, query: ListSearch = {}): Promise<ExplorePage<CommunityList>> {
+export async function searchLists(supabase: DatabasePort, query: ListSearch = {}): Promise<ExplorePage<CommunityList>> {
   return page(answer(await supabase.rpc('search_lists', {
     search: query.search,
     genre_patterns: query.genre === undefined ? undefined : genreFilters[query.genre]?.map(name => `%${name}%`) ?? [],
@@ -59,7 +60,7 @@ export async function searchLists(supabase: DataSupabaseClient, query: ListSearc
   })));
 }
 
-export async function searchPeople(supabase: DataSupabaseClient, query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
+export async function searchPeople(supabase: DatabasePort, query: PeopleSearch = {}): Promise<ExplorePage<CommunityPerson>> {
   return page(answer(await supabase.rpc('search_people', {
     search: query.search,
     sort: query.sort,
@@ -68,11 +69,11 @@ export async function searchPeople(supabase: DataSupabaseClient, query: PeopleSe
   })));
 }
 
-export async function readCommunityHome(supabase: DataSupabaseClient): Promise<CommunityHome> {
+export async function readCommunityHome(supabase: DatabasePort): Promise<CommunityHome> {
   return answer(await supabase.rpc('explore_home'));
 }
 
-export async function readTrendingSignals(supabase: DataSupabaseClient): Promise<TrendingSignal[]> {
+export async function readTrendingSignals(supabase: DatabasePort): Promise<TrendingSignal[]> {
   const rows = answer<Array<{ game_id: string; score: number | string; people: number }>>(await supabase.rpc('trending_signals', {
     window_days: TRENDING.windowDays,
     half_life_days: TRENDING.halfLifeDays,
@@ -82,20 +83,20 @@ export async function readTrendingSignals(supabase: DataSupabaseClient): Promise
   return rows.map(({ game_id, score, people }) => ({ game_id, score: Number(score), people }));
 }
 
-export async function saveTrendingGames(supabase: DataSupabaseClient, entries: readonly TrendingEntry[]): Promise<number> {
+export async function saveTrendingGames(supabase: DatabasePort, entries: readonly TrendingEntry[]): Promise<number> {
   return answer<number>(await supabase.rpc('save_trending_games', { entries: entries as unknown as Json }));
 }
 
 export class ExploreDataClient {
-  private readonly supabase: DataSupabaseClient | null;
+  private readonly supabase: DatabasePort | null;
   private readonly api: ApiTransport | null;
 
-  constructor(supabase: DataSupabaseClient | null, api: ApiTransport | null) {
+  constructor(supabase: DatabasePort | null, api: ApiTransport | null) {
     this.supabase = supabase;
     this.api = api;
   }
 
-  private read<T>(operation: string, message: string, task: (supabase: DataSupabaseClient) => Promise<T>): Promise<T> {
+  private read<T>(operation: string, message: string, task: (supabase: DatabasePort) => Promise<T>): Promise<T> {
     return withDataErrors(operation, message, async () => {
       if (!this.supabase) throw new DataError(operation, 'Configure o Supabase para explorar a comunidade.');
       return task(this.supabase);

@@ -13,7 +13,7 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { automaticClubArt, CLUB_ART_COUNT, isClubArt } from "@/lib/club-art";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 import { CLUB_ARTS, ClubArtwork, ClubCover, primeClubPicture, useClubPicture, type ClubPhoto } from "./club-art";
@@ -65,7 +65,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   async function storePicture(next: string | null) {
     if (isDemo) throw new Error(clubPictureLabels.demo);
-    const version = await setClubPicture(createClient(), club.id, next);
+    const version = await setClubPicture(createDataPort().database, club.id, next);
     keepPicture(next ? { url: next, crop: null } : null, version);
     return next;
   }
@@ -84,7 +84,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
 
   async function storeCrop(url: string, crop: AvatarCrop) {
     if (isDemo) throw new Error(clubPictureLabels.demo);
-    keepPicture({ url, crop }, await setClubPictureCrop(createClient(), club.id, crop));
+    keepPicture({ url, crop }, await setClubPictureCrop(createDataPort().database, club.id, crop));
   }
 
   function frame(next: Framing) {
@@ -142,7 +142,7 @@ export function ClubPictureSettings({ club }: { club: Club }) {
     const previous = chosenArt;
     setArt(next);
     try {
-      await setClubArt(createClient(), club.id, next);
+      await setClubArt(createDataPort().database, club.id, next);
     } catch (error) {
       setArt(previous);
       showError(error);

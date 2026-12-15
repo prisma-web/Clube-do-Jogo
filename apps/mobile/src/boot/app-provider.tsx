@@ -13,14 +13,12 @@ import {
   type ClubRole,
   type CycleState,
   type DataClient,
-  type DataSupabaseClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
 import { createQueryCacheKeeper, createQueryClient, keys, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   getMobileApiTransport,
-  getMobileClubSupabaseClient,
   getMobileDataPort,
   getMobileSupabaseClient,
   getRankingFormula,
@@ -103,10 +101,6 @@ function mfaChallengeOf(session: SourceSession): MfaChallenge {
   return { userId: session.userId, email: session.email };
 }
 
-function accountDatabase(): DataSupabaseClient | null {
-  return (getMobileDataPort(null)?.database as DataSupabaseClient | undefined) ?? null;
-}
-
 function initialState(): SessionState {
   const month = monthKey();
   return {
@@ -141,7 +135,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const cached = dataClients.current.get(key);
     if (cached) return cached;
     const created = createDataClient({
-      supabase: getMobileAuthSource()?.kind === 'cloudflare' ? null : getMobileClubSupabaseClient(clubId),
       port: getMobileDataPort(clubId),
       api: getMobileApiTransport(),
       rankingFormula: getRankingFormula(),
@@ -178,7 +171,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
-    const clubsRead = readClubMemberships(accountDatabase(), userId);
+    const clubsRead = readClubMemberships(getMobileDataPort(null)?.database ?? null, userId);
     void clubsRead.catch(() => undefined);
     const storedClubId = requestedClubId ?? (await nativeStorage.getItem(activeClubStorageKey(userId)).catch(() => null));
     const guessed = storedClubId ? readScope(storedClubId) : null;

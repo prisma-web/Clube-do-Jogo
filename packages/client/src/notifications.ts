@@ -18,7 +18,7 @@ import {
 import { diaryErrorMessage, followerRemovedLabel, followRequestLabels, notificationCenterLabels } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
-import { account, portOf, useClientSession, type ClientSession } from './session';
+import { account, useClientSession, type ClientSession } from './session';
 
 const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
 export const UNREAD_POLL_MS = 5 * 60_000;
@@ -176,15 +176,15 @@ export function useNotificationsLive() {
   const session = useClientSession();
   const queryClient = useQueryClient();
   const enabled = signedIn(session);
-  const { userId, sessionEpoch, supabase: client, clubSupabase, dataPort } = session;
+  const { userId, sessionEpoch, dataPort } = session;
   useEffect(() => {
     if (!enabled || !userId) return;
-    const port = portOf({ dataPort, supabase: client, clubSupabase });
+    const port = dataPort(null);
     if (!port) return;
     const scope = { userId, isDemo: false, sessionEpoch };
     const id = notificationsLiveId({ sessionEpoch, userId });
     return retainNotificationsLive(id, port, userId, createNotificationsReconciler(queryClient, scope, () => live.has(id)));
-  }, [enabled, userId, sessionEpoch, client, clubSupabase, dataPort, queryClient]);
+  }, [enabled, userId, sessionEpoch, dataPort, queryClient]);
 }
 
 function adjustSummary(summary: UnreadSummary | undefined, changes: ReadonlyArray<{ clubId: string | null; delta: number }>): UnreadSummary {

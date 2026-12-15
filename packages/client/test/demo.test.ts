@@ -20,8 +20,7 @@ test('leaving the demo forgets its library, favorites and votes, so the next dem
     isDemo: true,
     sessionEpoch: 1,
     dataClient: createDataClient(),
-    supabase: () => null,
-    clubSupabase: () => null,
+    dataPort: () => null,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },
   };

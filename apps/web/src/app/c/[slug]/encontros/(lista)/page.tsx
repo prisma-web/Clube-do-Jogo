@@ -24,7 +24,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { splitMeetings, type ClubMeetingSummary } from "@/lib/meetings";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { meetingCreatedMessage, meetingPlanningCue, meetingSuggestionCount } from "@clube-do-jogo/domain/meetings";
 
 function MeetingsSkeleton() {
@@ -158,7 +158,7 @@ export default function MeetingsPage() {
       <MeetingCreateSheet
         open={createOpen}
         onOpenChange={setCreateOpen}
-        supabase={createClient(clubId)}
+        supabase={createDataPort(clubId).database}
         clubId={clubId!}
         manager={isAdmin}
         cycle={activeCycle}

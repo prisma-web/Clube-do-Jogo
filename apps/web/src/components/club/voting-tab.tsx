@@ -4,7 +4,7 @@ import { useClub } from "@/components/club-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { useGameSearch } from "@/hooks/use-game-search";
 import { ACTIVE_RANKING_FORMULA, voteChoices } from "@/lib/ranking";
 import type { Game, RankingItem, VoteChoice, VoteParticipant, VoteReason } from "@/lib/types";
@@ -225,7 +225,7 @@ function RankingRow({
 
 export function VotingTab() {
   const { clubId, club } = useClub();
-  const supabase = useMemo(() => createClient(clubId), [clubId]);
+  const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const {
     user,
     profile,

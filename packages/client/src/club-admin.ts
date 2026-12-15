@@ -37,7 +37,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { staleTimeOf, writeQuery } from './query-cache';
-import { account, useClientSession, type ClientSession } from './session';
+import { account, reader, useClientSession, type ClientSession } from './session';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && !!session.userId && !session.isDemo;
 const memberOrDemo = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (session.isDemo || !!session.userId);
@@ -86,11 +86,7 @@ export function useInvitePreview(value: string | null, enabled: boolean) {
   return useQuery<ClubInvitePreview | null, Error>({
     queryKey: keys.invitePreview(session, value ?? ''),
     enabled: session.ready && !!value && enabled,
-    queryFn: () => {
-      const client = session.supabase();
-      if (!client) throw new Error('Entre com uma conta para usar um convite.');
-      return previewInvite(client, value!);
-    },
+    queryFn: () => previewInvite(reader(session, 'Entre com uma conta para usar um convite.'), value!),
     staleTime: 0,
     retry: false,
   });

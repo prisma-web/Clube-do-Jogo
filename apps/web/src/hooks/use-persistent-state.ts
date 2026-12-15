@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { createClient } from '../lib/supabase/client';
+import { watchWebSession } from '../lib/web-session';
 
 const PREFIX = 'clube-do-jogo:view:';
 const CHANGE_EVENT = 'clube-do-jogo:stored-view-change';
@@ -85,7 +85,6 @@ function currentScope(): string | null {
 function startScopeTracking() {
   if (scopeTrackingStarted || typeof window === 'undefined') return;
   scopeTrackingStarted = true;
-  const supabase = createClient();
   const applyScope = (userId: string | null | undefined) => {
     const next = scopeFromUserId(userId);
     try {
@@ -95,11 +94,7 @@ function startScopeTracking() {
     scope = next;
     window.dispatchEvent(new Event(SCOPE_EVENT));
   };
-  void supabase.auth.getSession().then(
-    ({ data }) => applyScope(data.session?.user?.id),
-    () => applyScope(currentScope() === ANONYMOUS_SCOPE ? null : currentScope()),
-  );
-  supabase.auth.onAuthStateChange((_event, session) => applyScope(session?.user?.id));
+  watchWebSession((change) => applyScope(change.status === 'known' ? change.session?.userId : currentScope()));
 }
 
 function subscribe(listener: () => void) {

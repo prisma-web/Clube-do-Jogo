@@ -3,7 +3,7 @@
 import { useEffect, useId, useSyncExternalStore } from "react";
 import { avatarImageStyle, CLUB_ART_VIEWBOX, clubArtMarkup } from "@clube-do-jogo/domain";
 import { readClubPicture, type ClubPicture } from "@clube-do-jogo/data";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import { clubArt, type ClubArtSource } from "@/lib/club-art";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ function loadPicture(clubId: string, version: string) {
   const key = pictureKey(clubId, version);
   if (pictures.has(key)) return;
   pictures.set(key, { status: "loading", photo: null });
-  void readClubPicture(createClient(), clubId).then(
+  void readClubPicture(createDataPort().database, clubId).then(
     (photo) => {
       pictures.set(key, { status: photo ? "ready" : "missing", photo });
       emit();

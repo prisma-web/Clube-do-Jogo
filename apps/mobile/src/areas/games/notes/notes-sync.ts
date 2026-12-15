@@ -19,7 +19,7 @@ import {
   type NotesClient,
 } from '@clube-do-jogo/data';
 import { useAppInternal } from '@/boot/app-provider';
-import { getMobileClubSupabaseClient, nativeStorage } from '@/platform';
+import { getMobileDataPort, nativeStorage } from '@/platform';
 import { getMobileApiTransport } from '@/platform/api-transport';
 import {
   clearConflict,
@@ -99,7 +99,7 @@ function getNotesClient(isDemo: boolean, clubId: string | null): NotesClient {
   const key = clubId || '';
   let client = liveNotesClients.get(key);
   if (!client) {
-    client = createNotesClient({ supabase: getMobileClubSupabaseClient(clubId), clubId });
+    client = createNotesClient({ port: getMobileDataPort(clubId), clubId });
     liveNotesClients.set(key, client);
   }
   return client;

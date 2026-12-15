@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import type { DatabasePort } from "@clube-do-jogo/data";
 import { Check } from "lucide-react";
 import type { ClubCycle } from "@clube-do-jogo/domain";
 import { meetingGameLabels } from "@clube-do-jogo/domain/labels";
@@ -137,7 +137,7 @@ export function MeetingCreateSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: DataSupabaseClient;
+  supabase: DatabasePort;
   clubId: string;
   manager: boolean;
   cycle: MeetingCycle;
@@ -253,7 +253,7 @@ export function MeetingEditSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: DataSupabaseClient;
+  supabase: DatabasePort;
   meeting: ClubMeeting & { label: string };
   cycle: MeetingCycle;
   reschedule: boolean;
@@ -361,7 +361,7 @@ export function SuggestOptionSheet({
 }: {
   kind: "time" | "place" | null;
   onOpenChange: (open: boolean) => void;
-  supabase: DataSupabaseClient;
+  supabase: DatabasePort;
   meeting: ClubMeeting;
   onAdded: () => void;
 }) {
@@ -463,7 +463,7 @@ export function DecideSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: DataSupabaseClient;
+  supabase: DatabasePort;
   detail: ClubMeetingDetail;
   onDecided: (meeting: ClubMeeting & { label: string }) => void;
 }) {
@@ -595,7 +595,7 @@ export function CancelMeetingSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  supabase: DataSupabaseClient;
+  supabase: DatabasePort;
   meeting: ClubMeeting & { label: string };
   withdraw: boolean;
   onCancelled: (meeting: ClubMeeting & { label: string }) => void;

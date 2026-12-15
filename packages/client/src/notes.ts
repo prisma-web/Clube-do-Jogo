@@ -37,7 +37,7 @@ export function useCyclePeriods(gameId: string, clubs: readonly { id: string; na
     queryKey: keys.cyclePeriods(session, gameId, clubs.map((club) => club.id)),
     enabled: session.ready && !session.isDemo && clubs.length > 0 && !!gameId,
     staleTime: 5 * 60_000,
-    queryFn: () => fetchCyclePeriods(clubs, (clubId) => session.clubSupabase(clubId), gameId),
+    queryFn: () => fetchCyclePeriods(clubs, (clubId) => session.dataPort(clubId)?.database ?? null, gameId),
   });
   return query.data ?? NO_PERIODS;
 }
@@ -51,6 +51,6 @@ export function useCycleNoteSnapshots(gameId: string, month: string) {
     queryFn: () =>
       session.isDemo || !session.userId || !clubId
         ? Promise.resolve([])
-        : createNotesClient({ supabase: session.clubSupabase(clubId), clubId }).read({ userId: session.userId, isDemo: false, gameId, snapshotMonth: month }),
+        : createNotesClient({ port: session.dataPort(clubId), clubId }).read({ userId: session.userId, isDemo: false, gameId, snapshotMonth: month }),
   });
 }

@@ -1,5 +1,6 @@
 import { customGameErrorMessage, customGameLabels, UserFacingError, type CustomGameInput, type Game } from '@clube-do-jogo/domain';
-import { rpcArgsWithNulls, type DataSupabaseClient } from './supabase';
+import { rpcArgsWithNulls } from './supabase';
+import type { DatabasePort } from './port';
 
 function rpcArgs(input: CustomGameInput) {
   return {
@@ -10,7 +11,7 @@ function rpcArgs(input: CustomGameInput) {
   };
 }
 
-export async function createCustomGame(supabase: DataSupabaseClient, clubId: string, input: CustomGameInput): Promise<Game> {
+export async function createCustomGame(supabase: DatabasePort, clubId: string, input: CustomGameInput): Promise<Game> {
   const { data, error } = await supabase.rpc(
     'create_custom_game',
     rpcArgsWithNulls<'create_custom_game'>({
@@ -23,7 +24,7 @@ export async function createCustomGame(supabase: DataSupabaseClient, clubId: str
   return data as Game;
 }
 
-export async function updateCustomGame(supabase: DataSupabaseClient, gameId: string, input: CustomGameInput): Promise<Game> {
+export async function updateCustomGame(supabase: DatabasePort, gameId: string, input: CustomGameInput): Promise<Game> {
   const { data, error } = await supabase.rpc(
     'update_custom_game',
     rpcArgsWithNulls<'update_custom_game'>({
@@ -36,12 +37,12 @@ export async function updateCustomGame(supabase: DataSupabaseClient, gameId: str
   return data as Game;
 }
 
-export async function deleteCustomGame(supabase: DataSupabaseClient, gameId: string): Promise<void> {
+export async function deleteCustomGame(supabase: DatabasePort, gameId: string): Promise<void> {
   const { error } = await supabase.rpc('delete_custom_game', { target_game: gameId });
   if (error) throw new UserFacingError(customGameErrorMessage(error, customGameLabels.deleteFailed));
 }
 
-export async function readCustomGameIds(supabase: DataSupabaseClient, clubId: string): Promise<string[]> {
+export async function readCustomGameIds(supabase: DatabasePort, clubId: string): Promise<string[]> {
   const { data, error } = await supabase.from('games').select('id').eq('custom_club_id', clubId);
   if (error) throw error;
   return (data || []).map((row) => row.id);
@@ -49,7 +50,7 @@ export async function readCustomGameIds(supabase: DataSupabaseClient, clubId: st
 
 const likePattern = (query: string) => `%${query.trim().replace(/[\\%_]/g, '\\$&')}%`;
 
-export async function searchCustomGames(supabase: DataSupabaseClient, query: string, clubIds?: readonly string[] | null): Promise<Game[]> {
+export async function searchCustomGames(supabase: DatabasePort, query: string, clubIds?: readonly string[] | null): Promise<Game[]> {
   if (query.trim().length < 2) return [];
   let request = supabase.from('games').select('*').not('custom_club_id', 'is', null).is('merged_into', null).ilike('title', likePattern(query)).order('title').limit(10);
   if (clubIds) {

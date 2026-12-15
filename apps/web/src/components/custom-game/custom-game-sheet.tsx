@@ -26,7 +26,7 @@ import {
   customGameYearInput,
 } from "@clube-do-jogo/domain";
 import { lastPointerWasTouch } from "@/lib/keyboard";
-import { createClient } from "@/lib/supabase/client";
+import { createDataPort } from "@/lib/supabase/client";
 import type { AvatarCrop, Game } from "@/lib/types";
 
 const ACCEPTED: readonly string[] = CUSTOM_GAME_COVER_TYPES;
@@ -120,8 +120,8 @@ export function CustomGameSheet({
       if (isDemo) throw new Error(customGameLabels.demo);
       const fields = checked.input;
       const saved = game
-        ? await updateCustomGame(createClient(), game.id, { ...fields, cover })
-        : await createCustomGame(createClient(), club.id, { ...fields, cover: cover || null });
+        ? await updateCustomGame(createDataPort().database, game.id, { ...fields, cover })
+        : await createCustomGame(createDataPort().database, club.id, { ...fields, cover: cover || null });
       toast.show({ message: game ? customGameLabels.updated : customGameLabels.added(saved.title) });
       onOpenChange(false);
       onSaved(saved);

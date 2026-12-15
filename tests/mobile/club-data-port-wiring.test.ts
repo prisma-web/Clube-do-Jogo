@@ -79,10 +79,6 @@ function cloud(platform: Platform) {
   };
 }
 
-const legacy = (): never => {
-  throw new Error('the legacy Supabase client was used');
-};
-
 function session(userId: string, sessionEpoch: number, port: (clubId: string | null) => CfDataPort): ClientSession {
   return {
     ready: true,
@@ -90,8 +86,6 @@ function session(userId: string, sessionEpoch: number, port: (clubId: string | n
     isDemo: false,
     sessionEpoch,
     dataClient: createDataClient(),
-    supabase: legacy,
-    clubSupabase: legacy,
     dataPort: port,
     newId: () => 'id',
     notify: { show: () => undefined, dismiss: () => undefined },

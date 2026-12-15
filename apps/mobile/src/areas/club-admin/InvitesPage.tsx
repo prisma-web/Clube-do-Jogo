@@ -31,7 +31,7 @@ import { Avatar } from '@/ui/media';
 import { confirm, toast } from '@/ui/overlayStore';
 import { ScreenList } from '@/ui/screen';
 import { Sheet } from '@/ui/sheet';
-import { siteOrigin } from './pieces';
+import { siteOrigin, writer } from './pieces';
 
 interface InviteSecret {
   url: string;
@@ -116,9 +116,8 @@ function CreateInviteSheet({ open, onClose, club, onCreated }: { open: boolean; 
     setBusy(true);
     setError('');
     try {
-      const client = session.supabase();
-      if (!client || session.isDemo) throw new UserFacingError('Entre com uma conta para criar convites.');
-      const invite = await createInvite(client, club.id, { expiresIn, maxUses, withCode });
+      if (session.isDemo) throw new UserFacingError('Entre com uma conta para criar convites.');
+      const invite = await createInvite(writer(session), club.id, { expiresIn, maxUses, withCode });
       const secret = { url: inviteUrl(siteOrigin(), invite), code: invite.code_display };
       createdInvites.set(invite.id, secret);
       haptic.done();
@@ -231,9 +230,7 @@ export function InvitesPage({ club }: { club: ClubMembership }) {
     const before = queryClient.getQueryData<ClubInviteListItem[]>(listKey) || [];
     queryClient.setQueryData<ClubInviteListItem[]>(listKey, (current) => (current || []).filter((item) => item.id !== invite.id));
     try {
-      const client = session.supabase();
-      if (!client) throw new Error('Entre com uma conta para continuar.');
-      await revokeInvite(client, invite.id);
+      await revokeInvite(writer(session), invite.id);
       createdInvites.delete(invite.id);
       toast({ message: 'Convite revogado' });
     } catch (error) {
