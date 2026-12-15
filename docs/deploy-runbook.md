@@ -742,19 +742,23 @@ o Worker entregar sem erro por uma semana.
 (migração `v2` do `wrangler.jsonc`, SQLite, plano Free). Nada usa estas rotas até o corte do `N4b`: o site e o app
 seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como está.
 
-- [ ] `npx wrangler secret put POSTGREST_URL` com a URL da Neon Data API, só depois que o `N4a` aplicar
-      `001_neon_auth_compat.sql` (ali `session_assured()` valida o token ES256 do Worker, pelo JWKS do `cf-api`). O
-      Supabase de produção confere `session_id` em `auth.sessions` e recusa esses tokens, então não aponte para
-      ele. Se a API pedir, `POSTGREST_APIKEY`. Sem a URL, os tickets de clube e as escritas respondem `503`.
-- [ ] Opcional: `npx wrangler secret put POSTGREST_SERVICE_ROLE_KEY` com a chave de serviço da mesma API. Com ela,
-      as escritas leem as notificações que o banco criou e avisam cada destinatário. Sem ela, nenhum evento de
-      notificação sai pelo tempo real.
-- [ ] Com `POSTGREST_URL` e `POSTGREST_SERVICE_ROLE_KEY` juntos, todo login Google chama `ensure_profile` e recusa
-      entrar se ela falhar, e `POST /v1/auth/delete-account` passa a funcionar. Antes de cadastrar o segundo dos
-      dois, confira na Neon que `infra/neon-app/003_neon_profile_lifecycle.sql` foi aplicado
-      (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')` não nulo). O login com uma conta Google de
-      teste fica para depois da carga do seed e da segunda contagem em **Login só com Google**, abaixo: antes do seed,
-      ele cria uma linha no D1 e a contagem da janela para.
+- [ ] Antes de `POSTGREST_URL`, confira na Neon que o `N4a` aplicou `001_neon_auth_compat.sql` (ali
+      `session_assured()` valida o token ES256 do Worker, pelo JWKS do `cf-api`) e
+      `infra/neon-app/003_neon_profile_lifecycle.sql` (`SELECT to_regprocedure('public.ensure_profile(uuid,text,text)')`
+      não nulo), e que a Data API usa o JWKS do `cf-api` com audience `authenticated`. Só com a URL, todo login Google
+      chama `ensure_profile` e recusa entrar se ela falhar, `POST /v1/auth/delete-account` passa a funcionar e as
+      escritas avisam cada destinatário das notificações que o banco criou. Sem o `003`, todo login Google cai em
+      `profile_unavailable`.
+- [ ] `npx wrangler secret put POSTGREST_URL` com a URL da Neon Data API. O Supabase de produção confere `session_id`
+      em `auth.sessions` e recusa os tokens do Worker, então não aponte para ele. Se a API pedir, `POSTGREST_APIKEY`.
+      Sem a URL, os tickets de clube e as escritas respondem `503`. O Worker assina sozinho o próprio token de serviço
+      com `JWT_SIGNING_KEY`; não há segredo de serviço para cadastrar nele.
+- [ ] Se o Worker tiver `POSTGREST_SERVICE_ROLE_KEY` de uma versão anterior, apague: `npx wrangler secret delete
+      POSTGREST_SERVICE_ROLE_KEY`. Ele não é mais lido e é um token que ignora RLS.
+- [ ] Confira que há uma cópia da `JWT_SIGNING_KEY` no gerenciador de senhas: a Cloudflare não mostra o segredo
+      depois, e o token de serviço da Vercel é assinado com ela (`apps/cf-api/README.md`).
+- [ ] O login com uma conta Google de teste fica para depois da carga do seed e da segunda contagem em **Login só com
+      Google**, abaixo: antes do seed, ele cria uma linha no D1 e a contagem da janela para.
 - [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e

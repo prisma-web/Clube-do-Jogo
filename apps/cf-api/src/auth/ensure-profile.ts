@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import type { Fetcher } from "../push/message";
 import { Postgrest, rowsOf, type PostgrestResult } from "../realtime/postgrest";
+import { currentServiceToken } from "./tokens";
 
 export type EnsureProfileInput = { userId: string; name: string | null; avatarUrl: string | null };
 
@@ -12,8 +13,8 @@ export type EnsureProfileOutcome =
 
 const ACCOUNT_DELETED = /account deleted/i;
 
-export function serviceDatabase(env: Env, fetch: Fetcher): Postgrest | null {
-  return env.POSTGREST_SERVICE_ROLE_KEY ? Postgrest.for(fetch, env, env.POSTGREST_SERVICE_ROLE_KEY) : null;
+export async function serviceDatabase(env: Env, fetch: Fetcher, now: number): Promise<Postgrest | null> {
+  return env.POSTGREST_URL ? Postgrest.for(fetch, env, await currentServiceToken(env, Math.floor(now / 1000))) : null;
 }
 
 function isDeletedAccount(result: PostgrestResult): boolean {
@@ -21,8 +22,8 @@ function isDeletedAccount(result: PostgrestResult): boolean {
   return (result.status === 401 || result.status === 403) && body?.code === "42501" && ACCOUNT_DELETED.test(String(body.message ?? ""));
 }
 
-export async function ensureProfile(env: Env, fetch: Fetcher, input: EnsureProfileInput): Promise<EnsureProfileOutcome> {
-  const db = serviceDatabase(env, fetch);
+export async function ensureProfile(env: Env, fetch: Fetcher, input: EnsureProfileInput, now: number): Promise<EnsureProfileOutcome> {
+  const db = await serviceDatabase(env, fetch, now);
   if (!db) return { kind: "skipped" };
   const result = await db
     .rpc("ensure_profile", { p_user_id: input.userId, p_display_name: input.name, p_avatar_url: input.avatarUrl })

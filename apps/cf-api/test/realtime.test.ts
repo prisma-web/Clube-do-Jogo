@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import type { Env } from "../src/env";
 import { base64url } from "../src/crypto";
 import { AUTH_EXP_CAP_MS, mintTicket, TICKET_HKDF_INFO, TICKET_TTL_SECONDS, verifyTicket } from "../src/realtime/ticket";
-import { createHarness, WEB_ORIGIN } from "./harness";
+import { assertServiceToken, createHarness, WEB_ORIGIN } from "./harness";
 import {
   BROADCAST_SECRET,
   startRealtime,
@@ -879,18 +879,15 @@ describe("realtime revocation and session expiry on Miniflare", () => {
 });
 
 describe("realtime writes: authoritative targets, database notifications and no-ops", () => {
-  const SERVICE_KEY = "service-role-key";
   let rt: RealtimeServer;
-  let svc: RealtimeServer;
   before(async () => {
-    [rt, svc] = await Promise.all([startRealtime(), startRealtime({ bindings: { POSTGREST_SERVICE_ROLE_KEY: SERVICE_KEY } })]);
+    rt = await startRealtime();
   });
   after(async () => {
-    await Promise.all([rt.dispose(), svc.dispose()]);
+    await rt.dispose();
   });
   beforeEach(() => {
     serve(rt, {});
-    serve(svc, {});
   });
 
   const write = async (server: RealtimeServer, userId: string, path: string, body: unknown) =>
@@ -995,24 +992,12 @@ describe("realtime writes: authoritative targets, database notifications and no-
     };
   }
 
-  it("never guesses notifications from mentions without the service key", async () => {
-    const t = await threadScene(rt);
-    serve(rt, t.routes);
-    const before = rt.calls.length;
-    const create = { action: "create", args: { thread_id: t.meeting, message_body: "oi", mentions: [t.mentioned, t.blocked] } };
-    assert.equal((await write(rt, t.actor, "club-messages", create)).status, 200);
-    assert.equal((await write(rt, t.actor, "club-messages", { action: "edit", args: { message_id: t.message, message_body: "oi!", mentions: [t.mentioned] } })).status, 204);
-    assert.deepEqual(await quiet(t.sockets.actor, t.sockets.mentioned, t.sockets.blocked), [0, 0, 0]);
-    assert.equal(called(rt, before, "GET user_notifications").length, 0);
-    for (const socket of Object.values(t.sockets)) socket.close();
-  });
-
   it("delivers exactly the notifications the database created for a new message, and none for an edit", async () => {
-    const t = await threadScene(svc);
+    const t = await threadScene(rt);
     const replyTo = randomUUID();
-    const replied = await svc.connect(replyTo, { scope: "user" });
+    const replied = await rt.connect(replyTo, { scope: "user" });
     const lookups: PostgrestCall[] = [];
-    serve(svc, {
+    serve(rt, {
       ...t.routes,
       "GET user_notifications": (call) => {
         lookups.push(call);
@@ -1021,17 +1006,17 @@ describe("realtime writes: authoritative targets, database notifications and no-
           : { body: [] };
       },
     });
-    assert.equal((await write(svc, t.actor, "club-messages", { action: "edit", args: { message_id: t.message, message_body: "oi!", mentions: [t.mentioned] } })).status, 204);
+    assert.equal((await write(rt, t.actor, "club-messages", { action: "edit", args: { message_id: t.message, message_body: "oi!", mentions: [t.mentioned] } })).status, 204);
     assert.deepEqual(await quiet(t.sockets.mentioned, replied), [0, 0]);
     assert.equal(lookups.length, 0);
 
     const create = { action: "create", args: { thread_id: t.meeting, message_body: "oi", mentions: [t.mentioned, t.blocked] } };
-    assert.equal((await write(svc, t.actor, "club-messages", create)).status, 200);
+    assert.equal((await write(rt, t.actor, "club-messages", create)).status, 200);
     assert.deepEqual((await t.sockets.mentioned.nextChange()).new, { id: "a0000000-0000-4000-8000-000000000001", user_id: t.mentioned });
     assert.deepEqual((await replied.nextChange()).new, { id: "a0000000-0000-4000-8000-000000000002", user_id: replyTo });
     assert.deepEqual(await quiet(t.sockets.blocked, t.sockets.actor), [0, 0]);
     assert.equal(lookups.length, 1);
-    assert.equal(lookups[0].authorization, `Bearer ${SERVICE_KEY}`);
+    await assertServiceToken(lookups[0].authorization, await rt.mf.dispatchFetch("https://api.test/.well-known/jwks.json"));
     assert.equal(lookups[0].apikey, "anon-key");
     assert.equal(lookups[0].query.get("select"), "id,user_id");
     for (const socket of [...Object.values(t.sockets), replied]) socket.close();
@@ -1039,10 +1024,10 @@ describe("realtime writes: authoritative targets, database notifications and no-
 
   it("delivers only the notifications belonging to each meeting, cycle or invite write", async () => {
     const [club, actor, member, meeting, cycle] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-    const inbox = await svc.connect(member, { scope: "user" });
+    const inbox = await rt.connect(member, { scope: "user" });
     const lookups: PostgrestCall[] = [];
     let updated = false;
-    serve(svc, {
+    serve(rt, {
       "POST rpc/create_club_meeting": { body: { id: meeting } },
       "POST rpc/update_club_meeting": () => {
         updated = true;
@@ -1061,42 +1046,43 @@ describe("realtime writes: authoritative targets, database notifications and no-
       },
     });
     const started = Date.now();
-    assert.equal((await write(svc, actor, "club-meetings", { action: "create", args: { target_club: club, meeting_mode: "in_person" } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "create", args: { target_club: club, meeting_mode: "in_person" } })).status, 200);
     assert.deepEqual((await inbox.nextChange(1)).new, { id: "b0000000-0000-4000-8000-000000000001", user_id: member });
     assert.equal(lookups[0].query.get("dedupe_key"), `in.(meeting-proposed:${meeting},meeting-scheduled:${meeting},meeting-created:${meeting})`);
     const since = Date.parse(String(lookups[0].query.get("created_at")).replace(/^gte\./, ""));
     assert.ok(since <= started && since >= started - 10_000, String(lookups[0].query.get("created_at")));
     assert.equal(lookups[0].query.get("limit"), "100");
 
-    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-20T20:00:00Z" } } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-20T20:00:00Z" } } })).status, 200);
     assert.deepEqual((await inbox.nextChange(2)).new, { id: "b0000000-0000-4000-8000-000000000003", user_id: member });
     assert.equal(lookups[2].query.get("kind"), "eq.meeting_changed");
     assert.equal(lookups[2].query.get("payload->>meeting_id"), `eq.${meeting}`);
     assert.equal(lookups[2].query.get("club_id"), `eq.${club}`);
 
-    assert.equal((await write(svc, actor, "club-meetings", { action: "cancel", args: { target_meeting: meeting } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "cancel", args: { target_meeting: meeting } })).status, 200);
     assert.deepEqual((await inbox.nextChange(3)).new, { id: "b0000000-0000-4000-8000-000000000004", user_id: member });
     assert.equal(lookups[3].query.get("dedupe_key"), `eq.meeting-cancelled:${meeting}`);
 
-    assert.equal((await write(svc, actor, "club-cycles", { action: "set-game", args: { target_club: club, selected_game_id: "g1", mode: "next" } })).status, 200);
+    assert.equal((await write(rt, actor, "club-cycles", { action: "set-game", args: { target_club: club, selected_game_id: "g1", mode: "next" } })).status, 200);
     assert.deepEqual((await inbox.nextChange(4)).new, { id: "b0000000-0000-4000-8000-000000000005", user_id: member });
     assert.equal(lookups[4].query.get("dedupe_key"), `eq.cycle-started:${cycle}`);
 
-    assert.equal((await write(svc, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
+    assert.equal((await write(rt, actor, "club-memberships", { action: "join", args: { invite_hash: "hash" } })).status, 200);
     assert.deepEqual((await inbox.nextChange(5)).new, { id: "b0000000-0000-4000-8000-000000000006", user_id: member });
     assert.equal(lookups[5].query.get("kind"), "eq.invite_accepted");
     assert.equal(lookups[5].query.get("actor_id"), `eq.${actor}`);
     assert.equal(lookups[5].query.get("club_id"), `eq.${club}`);
+    assert.equal(new Set(lookups.map((call) => call.authorization)).size, 1);
     inbox.close();
   });
 
   it("does not re-emit prior meeting_changed notifications on a title-only edit within the lookback window", async () => {
     const [club, actor, member, meeting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-    const inbox = await svc.connect(member, { scope: "user" });
+    const inbox = await rt.connect(member, { scope: "user" });
     const earlierId = "c0000000-0000-4000-8000-000000000001";
     const freshId = "c0000000-0000-4000-8000-000000000002";
     const rows = [{ id: earlierId, user_id: member }];
-    serve(svc, {
+    serve(rt, {
       "POST rpc/update_club_meeting": (call) => {
         const changes = (call.body as { changes?: Record<string, unknown> }).changes ?? {};
         if ("starts_at" in changes) rows.push({ id: freshId, user_id: member });
@@ -1105,10 +1091,10 @@ describe("realtime writes: authoritative targets, database notifications and no-
       "GET club_meetings": { body: [{ id: meeting, club_id: club, title: "Encontro" }] },
       "GET user_notifications": () => ({ body: [...rows] }),
     });
-    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } })).status, 200);
     assert.deepEqual(await quiet(inbox), [0]);
 
-    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-21T20:00:00Z" } } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-21T20:00:00Z" } } })).status, 200);
     assert.deepEqual((await inbox.nextChange(1)).new, { id: freshId, user_id: member });
     assert.deepEqual(await quiet(inbox), [1]);
     inbox.close();
@@ -1136,6 +1122,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
     const preReads: PostgrestCall[] = [];
     rt.handlers.splice(0, rt.handlers.length, (call) => {
       const key = `${call.method} ${call.path}`;
+      if (key === "GET user_notifications" && joined) return { body: [] };
       if (call.method === "GET") {
         preReads.push(call);
         return { status: 503, body: { message: "unexpected pre-read" } };
@@ -1190,7 +1177,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
 
   it("does not duplicate a meeting_changed notification when title and schedule edits overlap", async () => {
     const [club, actor, member, meeting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-    const inbox = await svc.connect(member, { scope: "user" });
+    const inbox = await rt.connect(member, { scope: "user" });
     const freshId = "d0000000-0000-4000-8000-000000000001";
     const rows: Array<{ id: string; user_id: string }> = [];
     let holdTitle = () => undefined;
@@ -1202,7 +1189,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
       releaseTitle = () => resolve();
     });
     let notifLookups = 0;
-    svc.handlers.splice(0, svc.handlers.length, async (call) => {
+    rt.handlers.splice(0, rt.handlers.length, async (call) => {
       const key = `${call.method} ${call.path}`;
       if (key === "GET club_meetings") return { body: [{ id: meeting, club_id: club, title: "Encontro" }] };
       if (key === "GET user_notifications") {
@@ -1222,9 +1209,9 @@ describe("realtime writes: authoritative targets, database notifications and no-
       return undefined;
     });
 
-    const titleWrite = write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } });
+    const titleWrite = write(rt, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { title: "Só título" } } });
     await titleEntered;
-    assert.equal((await write(svc, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-22T20:00:00Z" } } })).status, 200);
+    assert.equal((await write(rt, actor, "club-meetings", { action: "update", args: { target_meeting: meeting, changes: { starts_at: "2026-12-22T20:00:00Z" } } })).status, 200);
     assert.deepEqual((await inbox.nextChange(1)).new, { id: freshId, user_id: member });
     releaseTitle();
     assert.equal((await titleWrite).status, 200);

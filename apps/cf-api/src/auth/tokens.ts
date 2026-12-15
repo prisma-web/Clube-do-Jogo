@@ -1,8 +1,10 @@
-import { createLocalJWKSet, importJWK, jwtVerify, SignJWT, type JWK } from "jose";
+import { createLocalJWKSet, importJWK, jwtVerify, SignJWT, type JWK, type JWTPayload } from "jose";
 import type { Env } from "../env";
 import type { SessionUser } from "./store";
 
 export const ACCESS_TOKEN_TTL_SECONDS = 900;
+const SERVICE_TOKEN_TTL_SECONDS = 300;
+const SERVICE_TOKEN_RENEWAL_SECONDS = 60;
 
 type PublicJwk = { kty: "EC"; crv: "P-256"; x: string; y: string; kid: string; alg: "ES256"; use: "sig" };
 
@@ -38,16 +40,39 @@ export function signingKeys(env: Env): Promise<SigningKeys> {
   return cache.keys;
 }
 
-export async function issueAccessToken(env: Env, claims: SessionUser, nowSeconds: number): Promise<string> {
+async function sign(env: Env, claims: JWTPayload, issuedAt: number, expiresAt: number): Promise<string> {
   const { kid, privateKey } = await signingKeys(env);
-  return new SignJWT({ role: "authenticated", email: claims.email, sid: claims.sessionId, session_id: claims.sessionId })
+  return new SignJWT(claims)
     .setProtectedHeader({ alg: "ES256", typ: "JWT", kid })
-    .setSubject(claims.userId)
     .setIssuer(env.JWT_ISSUER)
     .setAudience(env.JWT_AUDIENCE)
-    .setIssuedAt(nowSeconds)
-    .setExpirationTime(nowSeconds + ACCESS_TOKEN_TTL_SECONDS)
+    .setIssuedAt(issuedAt)
+    .setExpirationTime(expiresAt)
     .sign(privateKey);
+}
+
+export function issueAccessToken(env: Env, claims: SessionUser, nowSeconds: number): Promise<string> {
+  return sign(
+    env,
+    { role: "authenticated", sub: claims.userId, email: claims.email, sid: claims.sessionId, session_id: claims.sessionId },
+    nowSeconds,
+    nowSeconds + ACCESS_TOKEN_TTL_SECONDS,
+  );
+}
+
+export function issueServiceToken(env: Env, nowSeconds: number, expiresAtSeconds: number): Promise<string> {
+  return sign(env, { role: "service_role" }, nowSeconds, expiresAtSeconds);
+}
+
+let serviceToken: { keys: SigningKeys; token: string; renewAt: number } | undefined;
+
+export async function currentServiceToken(env: Env, nowSeconds: number): Promise<string> {
+  const keys = await signingKeys(env);
+  if (serviceToken?.keys === keys && nowSeconds < serviceToken.renewAt) return serviceToken.token;
+  const expiresAt = nowSeconds + SERVICE_TOKEN_TTL_SECONDS;
+  const token = await issueServiceToken(env, nowSeconds, expiresAt);
+  serviceToken = { keys, token, renewAt: expiresAt - SERVICE_TOKEN_RENEWAL_SECONDS };
+  return token;
 }
 
 export async function verifyAccessToken(env: Env, token: string, now: number): Promise<SessionUser | null> {

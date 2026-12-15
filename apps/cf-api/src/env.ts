@@ -33,7 +33,6 @@ export interface Env {
   REALTIME_BROADCAST_SECRET?: string;
   POSTGREST_URL?: string;
   POSTGREST_APIKEY?: string;
-  POSTGREST_SERVICE_ROLE_KEY?: string;
   CATALOG_ORIGIN?: string;
 }
 

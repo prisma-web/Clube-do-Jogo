@@ -28,15 +28,20 @@ A Google sign-in links to an existing account without a `google_sub` only when t
 
 ### Profile and account deletion
 
-With `POSTGREST_URL` and `POSTGREST_SERVICE_ROLE_KEY` set, every Google callback calls `ensure_profile(p_user_id,
-p_display_name, p_avatar_url)` with the service role before it opens a session, so a new member never signs in
-without a `profiles` row. The callback fails closed and opens no session: an account Postgres marks deleted
-(`42501 Account deleted`) fails as `account_deleted`, and any other failure (`5xx`, network, another refusal) as
-`profile_unavailable`. On `platform=mobile` the redirect to the app appends `?error=account_deleted` or
-`?error=profile_unavailable`; on `platform=web` it goes to `${WEB_ORIGIN}/auth/auth-code-error` without an `error`
-parameter. Without either variable the callback skips the call.
+With `POSTGREST_URL` set, every Google callback calls `ensure_profile(p_user_id, p_display_name, p_avatar_url)` with
+the service role before it opens a session, so a new member never signs in without a `profiles` row. The callback
+fails closed and opens no session: an account Postgres marks deleted (`42501 Account deleted`) fails as
+`account_deleted`, and any other failure (`5xx`, network, another refusal) as `profile_unavailable`. On
+`platform=mobile` the redirect to the app appends `?error=account_deleted` or `?error=profile_unavailable`; on
+`platform=web` it goes to `${WEB_ORIGIN}/auth/auth-code-error` with the same parameter. Without `POSTGREST_URL` the
+callback skips the call.
 
-`POST /v1/auth/delete-account` needs both variables (`503` otherwise). It checks the session in D1 and, when a refresh
+The Worker signs its own service role token with `JWT_SIGNING_KEY`: `role: "service_role"`, no `sub`, and the `kid`,
+`iss` and `aud` of the access tokens, so the Data API verifies it through the same JWKS. The token lives 5 minutes, and
+each isolate reuses it until one minute before it expires. Account deletion and the notification lookups of the
+realtime writes use the same token. No secret holds it.
+
+`POST /v1/auth/delete-account` needs `POSTGREST_URL` (`503` otherwise). It checks the session in D1 and, when a refresh
 cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner who must hand the club over answers
 `400`) is relayed as is and D1 stays untouched. Once Postgres answers `deleted`, `anonymized` or `absent`, one D1
 batch removes the member's identity, sessions, used refresh tokens and exchange codes, disables their web
@@ -138,13 +143,14 @@ client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` o
 `thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
 It runs in the write routes, in the internal route and again in the object before any frame goes out.
 
-`user_notifications` come only from the rows the database created. With `POSTGREST_SERVICE_ROLE_KEY` set, each write
-reads only the notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`,
-and meeting create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
+`user_notifications` come only from the rows the database created. With the service role, each write reads only the
+notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`, and meeting
+create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
 `kind = invite_accepted` + `actor_id` + `club_id` for invite joins; 100 at most), and each row goes to its member's
-`UserDO`. Edits never notify on threads, and without the key no notification event is sent.
+`UserDO`. Edits never notify on threads.
 
-`POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql`, where
+`POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql` and
+`003_neon_profile_lifecycle.sql` (without `ensure_profile`, every Google sign-in fails with `profile_unavailable`), where
 `session_assured()` accepts this Worker's ES256 tokens (published at `/.well-known/jwks.json`, with the session in
 both `sid` and `session_id`). The production Supabase database checks `session_id` against `auth.sessions`, so it
 cannot take these tokens, and the site and the app keep Supabase Realtime until the `N4b` cutover.
@@ -218,7 +224,9 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 1. In Google Cloud, add `https://clubedojogo-api.prismasoft.net/v1/auth/google/callback` to the OAuth client's
    redirect URIs. The host sits one level below `prismasoft.net` so the free Cloudflare certificate covers it.
 2. Set the secrets with `npx wrangler secret put <NAME>`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-   `JWT_SIGNING_KEY` (the output of `npm run signing-key`), and for push:
+   `JWT_SIGNING_KEY` (the output of `npm run signing-key`; keep a copy in the password manager, because Cloudflare
+   never shows a secret again and the [web server's service token](#service-token-for-the-web-server) is signed with
+   it), and for push:
 
    | Secret | Value |
    | --- | --- |
@@ -233,6 +241,39 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 4. Point the Neon Data API at `https://clubedojogo-api.prismasoft.net/.well-known/jwks.json` with audience
    `authenticated`.
 
-To rotate the signing key, put the old key's public half (its JWK without `d`) in `JWT_PREVIOUS_PUBLIC_KEY`, set a
-new `JWT_SIGNING_KEY`, and remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes
-plus the JWKS cache hour).
+To rotate the signing key, put the old key's public half (its JWK without `d`) in `JWT_PREVIOUS_PUBLIC_KEY` and set a
+new `JWT_SIGNING_KEY`. The Worker signs its own tokens with the new key at once. Then mint a new
+[service token for the web server](#service-token-for-the-web-server) with the new key and replace the one in Vercel.
+Remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes plus the JWKS cache hour) and
+the web server no longer uses the old service token, because removing it invalidates that token whatever its expiry.
+
+### Service token for the web server
+
+The web server does not hold `JWT_SIGNING_KEY`, so it needs a static token: the Vercel variable
+`POSTGREST_SERVICE_ROLE_KEY`, which no code reads yet. It has the claims of the Worker's own service role token and a
+long expiry. It bypasses RLS, so treat it like the database password. The Worker never reads it.
+
+Mint it from the repository root with Node 22.18 or later and the signing key in a file outside the repository:
+
+```sh
+umask 077
+dir=$(mktemp -d)
+# save JWT_SIGNING_KEY from the password manager as $dir/signing-key.json
+node apps/cf-api/scripts/mint-service-token.mjs --key "$dir/signing-key.json" --expires 2027-06-15 --out "$dir/service-token"
+printf 'authorization: Bearer %s' "$(cat "$dir/service-token")" | curl -sS -H @- "<POSTGREST_URL>/profiles?select=id&limit=1"
+# the Data API must answer one row; save $dir/service-token in Vercel as POSTGREST_SERVICE_ROLE_KEY (Production, Sensitive)
+rm -r "$dir"
+```
+
+`--key -` reads the key from stdin. `--expires` is required, in UTC (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`), at most 400 days away. `--out`
+must not exist yet and is created with mode `600`. `iss` and `aud` come from `wrangler.jsonc`, or from the file in
+`--config` when the Worker is deployed with another one. The script prints the issuer and the expiry, never the key or
+the token.
+
+Renew the token before it expires: mint another with the same key and a later `--expires`, replace the variable in
+Vercel and redeploy the site. Both tokens work until the old one expires. Nothing warns before the expiry, so put the
+date in the calendar when you mint.
+
+A leaked token cannot be revoked alone. Rotate the signing key without setting `JWT_PREVIOUS_PUBLIC_KEY`, mint a new
+token with the new key and replace it in Vercel. Members' access tokens are replaced on their next refresh, and the
+Data API may keep accepting the leaked token until its cached JWKS expires.
