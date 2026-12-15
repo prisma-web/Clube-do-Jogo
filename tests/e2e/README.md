@@ -39,6 +39,7 @@ npm run test:e2e -- --grep "quick deck"  # one journey by name
 | `profiles.spec.ts` | follow from a public profile (followers see more, private never); "Ver como os outros veem"; signed-out profile, list, Buscar and game page; sign in from a game page and sign out |
 | `goty-neutral.spec.ts` | "Neutro" from the quick deck is stored and not asked again; GOTY 2026 for any account (an old club link opens `/goty-2026`, a guess saved with and without a club, someone's guesses opened by id) |
 | `custom-games.spec.ts` | custom club game from the voting search, badge, members only (outsider and visitor get "Jogo não encontrado") |
+| `notifications.spec.ts` | opening the notifications marks them read; they stay "new" for the visit, the bell badge clears, and a second visit shows them read |
 | `navigation.spec.ts` | Back closes sheet, menu and hold menu; `?modal=` dialog closes on Back and reopens; "Port" ranks Portal first |
 | `email-auth.spec.ts` | sign-up keeps `next`; password recovery and reauthentication code through Mailpit |
 | `catalog-requests.spec.ts` | a pending catalog request polls until published, without resubmitting |

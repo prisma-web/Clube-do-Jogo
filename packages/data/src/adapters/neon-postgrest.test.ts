@@ -4,7 +4,7 @@ import { saveClubSettings } from '../club-admin';
 import { setScopedClubGame, undoCycleChange } from '../club-cycles';
 import { manageClubMember } from '../club-members';
 import { cancelMeeting, createMeeting, decideMeeting, setOptionVote, setRsvp } from '../meetings';
-import { markNotificationsRead, markNotificationsUnread } from '../notifications';
+import { markNotificationsRead } from '../notifications';
 import { acknowledgeRewardGrant } from '../rewards';
 import type { DataSupabaseClient } from '../supabase';
 import { deleteThreadMessage, postThreadMessage, setThreadReaction } from '../threads';
@@ -276,7 +276,7 @@ describe('realtime writes through cf-api', () => {
     await setRsvp(db, MEETING, null);
     await manageClubMember(db, CLUB, USER, 'leave' as never);
     assert.equal(await markNotificationsRead(db, [N1]), 2);
-    await markNotificationsUnread(db, [N1, N2]);
+    await db.from('user_notifications').update({ read_at: null }).in('id', [N1, N2]);
     await acknowledgeRewardGrant(db, N1);
     await saveClubSettings(db, CLUB, { votes: 3, custom: null, days: 30, timezone: 'America/Sao_Paulo', invites: true, secret: true } as never, null);
     assert.deepEqual(sent.map(call => `${call.url.origin}${call.url.pathname}`), [

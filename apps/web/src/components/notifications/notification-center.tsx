@@ -1,14 +1,13 @@
 "use client";
 
 import { Bell } from "lucide-react";
-import { useNotificationActions, useNotifications, useNotificationsLive } from "@clube-do-jogo/client";
+import { isNewNotification, useNotificationActions, useNotifications, useNotificationsLive, useReadOnOpen } from "@clube-do-jogo/client";
 import { useClub } from "@/components/club-provider";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, PageHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { usePageVisible } from "@/lib/use-page-visible";
 import { FollowRequests } from "./follow-requests";
 import { NotificationRow } from "./notification-row";
 import {
@@ -54,20 +53,18 @@ function NotificationCenter() {
   const { clubs } = useClub();
   const query = useNotifications();
   useNotificationsLive();
-  const { markOpened, markAll } = useNotificationActions();
+  const { markOpened } = useNotificationActions();
+  const seen = useReadOnOpen(query.data, usePageVisible());
 
-  const unread = (query.data || []).filter((notification) => !notification.read_at);
+  const unread = (query.data || []).filter((notification) => isNewNotification(seen, notification));
   const requests = (query.data || []).filter((notification) => notification.kind === "follow_request").length;
 
   return (
     <div className="space-y-4">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-1">
+      <div className="flex min-h-11 flex-wrap items-center gap-x-3 px-1">
         <p className="tabular whitespace-nowrap text-subhead text-label-2" aria-live="polite">
           {query.data === undefined ? " " : unreadNotificationsLabel(unread.length)}
         </p>
-        <Button variant="plain" size="sm" className={cn("px-2", !unread.length && "invisible")} onClick={() => void markAll()}>
-          {notificationCenterLabels.markAll}
-        </Button>
       </div>
       <div className="min-h-[50svh] space-y-6">
         <FollowRequests />
@@ -102,6 +99,7 @@ function NotificationCenter() {
                           href={notificationDestination(notification)}
                           today={group.today}
                           club={clubs.length > 1}
+                          isNew={isNewNotification(seen, notification)}
                           onOpen={() => markOpened(notification)}
                         />
                       ))}
