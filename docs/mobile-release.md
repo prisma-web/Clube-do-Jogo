@@ -98,6 +98,8 @@ O workflow também lê as variables do repositório `EXPO_APPLICATION_ID`, `EXPO
 
 Duas variables são opcionais e entram no bundle quando existem: `EXPO_PUBLIC_MEDIA_UPLOADS=1` liga o envio de avatar e foto de clube para o R2, como `NEXT_PUBLIC_MEDIA_UPLOADS` no site (sem ela, a foto do clube fica no banco como data URL e o avatar não é enviado); `EXPO_PUBLIC_TURNSTILE_SITE_KEY` mostra o captcha no login e no cadastro e precisa existir quando o captcha estiver ligado no Supabase (veja `docs/deploy-runbook.md`, passo 7).
 
+Para o corte do login (`N4b`), `EXPO_PUBLIC_CF_API_URL` e `EXPO_PUBLIC_NEON_DATA_API_URL` (variables ou secrets) ligam o app em Google, Cloudflare e Neon. As duas entram juntas. Vazias, o app segue no Supabase. Uma só, ou uma que não seja `https://` (a do Neon terminando em `/rest/v1`), faz o workflow falhar no primeiro passo, porque o app voltaria para o Supabase sem aviso. Como variables, os valores aparecem no log do Actions. Para escondê-los, use secrets e não crie uma variable com o mesmo nome, que tem prioridade.
+
 ### Cortar uma versão
 
 A versão é o `X.Y.Z` da tag, com minor e patch abaixo de 100. O `versionCode` do Android vale `X*10000 + Y*100 + Z`. Escreva a mensagem da tag em português, porque ela vira o texto de novidades mostrado no modal.
