@@ -1,6 +1,9 @@
 import { GAME_STATUS_LABELS, type FriendActivityItem, type PersonCard } from './diary';
 import { formatShortDay } from './diary-view';
 import type { FollowPersonState } from './follow';
+import { gamesOrderLabels } from './labels';
+import type { GameAnnouncement } from './announcement';
+import { daysBetween, dayKey, SHORT_MONTHS } from './dates';
 import type { Game } from './types';
 
 export type CommunityLog = Extract<FriendActivityItem, { kind: 'log' }>;
@@ -63,9 +66,15 @@ export interface CommunityHome {
   people: CommunityPerson[];
 }
 
+export interface AnnouncedGame {
+  game: Game;
+  announcement: GameAnnouncement;
+}
+
 export interface ExploreHome extends CommunityHome {
   recent: Game[];
   upcoming: Game[];
+  announced: AnnouncedGame[];
 }
 
 export interface ExploreFriends {
@@ -96,6 +105,7 @@ export const HOME_SECTION_MINIMUM: Record<keyof ExploreHome, number> = {
   posts: 1,
   recent: 4,
   upcoming: 4,
+  announced: 4,
   trending: 4,
   reviews: 2,
   lists: 2,
@@ -133,7 +143,7 @@ export interface HomeShelfEntry {
 
 export type HomeSection =
   | { kind: 'posts'; key: 'posts'; posts: StaffPostCard[] }
-  | { kind: 'games'; key: 'recent' | 'trending' | 'upcoming' | 'playing'; title: string; href: string | null; games: HomeShelfEntry[] }
+  | { kind: 'games'; key: 'recent' | 'trending' | 'upcoming' | 'announced' | 'playing'; title: string; href: string | null; games: HomeShelfEntry[] }
   | { kind: 'logs'; key: 'reviews' | 'activity'; title: string; items: CommunityLog[] }
   | { kind: 'lists'; key: 'lists'; title: string; href: string; lists: CommunityList[] }
   | { kind: 'people'; key: 'people'; title: string; href: string; people: CommunityPerson[] };
@@ -149,6 +159,7 @@ export const homeSectionTitles = {
   reviews: 'Resenhas',
   lists: 'Listas',
   upcoming: 'Vêm aí',
+  announced: gamesOrderLabels.announced,
   people: 'Pessoas para seguir',
   activity: 'Notas e resenhas',
   newLists: 'Listas novas',
@@ -158,6 +169,7 @@ export const homeSectionLinks = {
   recent: '/jogos',
   lists: '/jogos?em=listas',
   upcoming: '/jogos?ordem=anticipated',
+  announced: '/jogos?ordem=announced',
   people: '/jogos?em=pessoas',
 } as const;
 
@@ -168,6 +180,30 @@ function homeGame(game: HomeGame): HomeGame {
 function datedEntry(game: Game): HomeShelfEntry {
   const date = game.release_date;
   return { key: game.id, game: homeGame(game), meta: date?.length === 10 ? formatShortDay(date) : null };
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const plural = (count: number, one: string, many: string) => `há ${count} ${count === 1 ? one : many}`;
+
+export function announcementMeta(announcedAt: string, now: Date | string = new Date()): string | null {
+  const month = MONTH_PATTERN.exec(announcedAt);
+  if (month) return `em ${SHORT_MONTHS[Number(announcedAt.slice(5, 7)) - 1]}.`;
+  if (!DAY_PATTERN.test(announcedAt)) return null;
+  const today = typeof now === 'string' ? now : dayKey(now);
+  const days = daysBetween(announcedAt, today);
+  if (!Number.isFinite(days) || days < 0) return null;
+  if (days === 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 7) return `há ${days} dias`;
+  if (days < 30) return plural(Math.floor(days / 7), 'semana', 'semanas');
+  if (days < 365) return plural(Math.floor(days / 30), 'mês', 'meses');
+  return plural(Math.floor(days / 365), 'ano', 'anos');
+}
+
+export function announcedEntry({ game, announcement }: AnnouncedGame, now: Date | string = new Date()): HomeShelfEntry {
+  return { key: game.id, game: homeGame(game), meta: announcementMeta(announcement.announced_at, now) };
 }
 
 export function peopleCount(people: number): string {
@@ -189,6 +225,16 @@ export function everyoneSections(home: ExploreHome, signedIn: boolean): HomeSect
   if (home.posts.length) sections.push({ kind: 'posts', key: 'posts', posts: home.posts });
   if (home.recent.length)
     sections.push({ kind: 'games', key: 'recent', title: homeSectionTitles.recent, href: homeSectionLinks.recent, games: home.recent.map(datedEntry) });
+  if (home.announced.length)
+    sections.push({
+      kind: 'games',
+      key: 'announced',
+      title: homeSectionTitles.announced,
+      href: homeSectionLinks.announced,
+      games: home.announced.map((item) => announcedEntry(item)),
+    });
+  if (home.upcoming.length)
+    sections.push({ kind: 'games', key: 'upcoming', title: homeSectionTitles.upcoming, href: homeSectionLinks.upcoming, games: home.upcoming.map(datedEntry) });
   if (home.trending.length)
     sections.push({
       kind: 'games',
@@ -199,8 +245,6 @@ export function everyoneSections(home: ExploreHome, signedIn: boolean): HomeSect
     });
   if (home.reviews.length) sections.push({ kind: 'logs', key: 'reviews', title: homeSectionTitles.reviews, items: home.reviews.slice(0, HOME_REVIEWS) });
   if (home.lists.length) sections.push({ kind: 'lists', key: 'lists', title: homeSectionTitles.lists, href: homeSectionLinks.lists, lists: home.lists });
-  if (home.upcoming.length)
-    sections.push({ kind: 'games', key: 'upcoming', title: homeSectionTitles.upcoming, href: homeSectionLinks.upcoming, games: home.upcoming.map(datedEntry) });
   if (signedIn && home.people.length)
     sections.push({ kind: 'people', key: 'people', title: homeSectionTitles.people, href: homeSectionLinks.people, people: home.people.slice(0, HOME_PEOPLE) });
   return sections;

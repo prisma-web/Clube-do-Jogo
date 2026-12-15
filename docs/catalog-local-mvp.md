@@ -367,6 +367,65 @@ sem rede e sem alterar conteúdo; útil após melhorar essa política.
 
 </details>
 
+## Anúncios e datas que andam
+
+Cada ficha com item no Wikidata guarda três sinais, que a carga leva ao CGDB dentro do payload (`announced_at`,
+`announced_source`, `awaiting_release`) e em `catalog_index.popularity`:
+
+- **Anúncio** (`announcement {at, source}`): a data de P6949 ("data de anúncio") de melhor posto, a mais antiga
+  (`wikidata-p6949`). Sem P6949, a data de criação do item no Wikidata (`wikidata-created`, primeira revisão em
+  `cache/created/<QID>.json`), mas só se o item nasceu antes do início do primeiro período em que o jogo pode ter
+  saído (lançamento ou acesso antecipado): criado antes de 15/10/2026 conta para um lançamento em 15/10/2026; criado em
+  novembro não conta para um lançamento "nov/2026" nem para "2026". Um P6949 conta mesmo que o jogo já tenha saído
+  (anúncio e lançamento no mesmo evento é notícia). A regra é calculada uma vez, no refresh/backfill
+  (`announcementFor` em `scripts/catalog-mvp/policy.mjs`); as consultas só aplicam a janela de dias.
+  Anúncio com precisão de ano não entra em Anúncios.
+- **Aguardando lançamento** (`releasePending`): sem data de lançamento, sem acesso antecipado já aberto e, se houver
+  P6949, anunciado há no máximo 3 anos (`ANNOUNCED_UNDATED_MAX_YEARS`); sem P6949, basta P577 "valor desconhecido".
+  Anúncio mais antigo sem nenhuma data costuma ser jogo que saiu sem P577 no Wikidata (Iron Man VR) ou projeto parado;
+  nenhum dos dois deve aparecer em Futuros, ao custo de deixar de fora os raros jogos ainda vivos (Beyond Good & Evil 2).
+  Esses jogos entram em Futuros, depois de todos os datados.
+- **Datas**: todas as datas de P577 não depreciadas contam; o posto "preferido" costuma marcar região ou edição, não o
+  primeiro lançamento, e não substitui as demais. Adiamento só move a data quando a antiga é depreciada.
+- **Popularidade**: número de sitelinks do item, limitado a 100 (`packages/domain/src/catalog-popularity.ts`).
+  Desempata jogos do mesmo ano em Futuros e anúncios do mesmo dia.
+
+O ano de lançamento segue o Wikidata enquanto o lançamento está em movimento (ano gravado ou novo ≥ ano corrente − 1);
+salto de mais de 5 anos é recusado e anotado em `provenance.releaseMoveRejected`. Nenhum ano é apagado
+automaticamente: quando o Wikidata deixa de dar uma data a um jogo que tinha ano, o ano fica e o caso vai para
+`provenance.releaseMoveRejected` para revisão. Cada mudança de ano ou data entra em `provenance.releaseMoves` (últimas 10). A regra é
+`nextReleaseYear` em `scripts/catalog-mvp/policy.mjs`, usada pelo refresh e pelo enrich.
+
+### Descobrir anúncios
+
+`npm run catalog:announcements -- <comando> --dir <.local/catalog-mvp>`; sem `--execute`, só simula.
+
+| Comando | O que faz |
+| --- | --- |
+| `discover [--days 30]` | Busca no Wikidata jogos com P6949 na janela e itens de jogo criados na janela (P577 presente, nada antes da janela). Admite os inéditos com plataforma, notáveis (P6949, sitelink, obra derivada/série ou estúdio com ≥ 3 sitelinks) e ainda não lançados quando entraram no Wikidata. Grava linhas `lane: "announcement"` no `priority-index.json` (com cópia em `backups/<data>-anuncios/`), pedidos em `requests/` e o relatório em `announcements/discover-*.json`. |
+| `created [--limit N]` | Busca a data de criação dos itens sem P6949 com lançamento recente ou sem lançamento. Só grava o cache. |
+| `backfill` | Recalcula anúncio, aguardando e popularidade de todas as fichas a partir do cache, sem rede; incrementa a revisão quando a projeção muda. |
+| `report [--today AAAA-MM-DD]` | Cobertura, anúncios nas janelas, mudanças de data e os 15 primeiros de Futuros e Anúncios. |
+
+Cadência: toda semana e logo depois de cada grande apresentação (Game Awards, Summer Game Fest, Nintendo Direct,
+State of Play, Xbox Showcase, Gamescom). Com o batch parado:
+
+```sh
+D=.local/catalog-mvp
+npm run catalog:announcements -- discover --days 30 --dir $D            # confira admittedTitles e skipped
+npm run catalog:announcements -- discover --days 30 --dir $D --execute
+CATALOG_SKIP_GALLERY=1 CATALOG_LOCAL_DIR=$D node --max-old-space-size=512 scripts/catalog-mvp/build.mjs collect --limit 20   # até requests/ esvaziar
+npm run catalog:announcements -- created --dir $D --execute
+npm run catalog:announcements -- backfill --dir $D --execute
+CATALOG_LOCAL_DIR=$D node --max-old-space-size=512 scripts/catalog-mvp/build.mjs refresh --upcoming --limit 400
+node scripts/catalog-mvp/synopsis-i18n.mjs generate --dir $D --language pt-BR --ids-file <ids novos.json> --limit 50 --budget-usd 1 --execute
+npm run catalog:announcements -- report --dir $D
+```
+
+`refresh --upcoming` cobre os jogos com lançamento não assentado e os anunciados no último ano. Depois, publique
+como em `docs/deploy-runbook.md` (§5, "Anúncios e Futuros"). Sem arte vertical, a capa horizontal ou o logotipo
+servem: a ficha fica pronta com qualquer imagem, e a interface mostra a proporção da URL (`ar`) com `contain`.
+
 ## Histórico: piloto leve anterior de 100 jogos
 
 Os blocos abaixo registram o modo anterior 43125, que continua disponível, mas **não é o teste

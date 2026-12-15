@@ -26,6 +26,8 @@
     "./search": "./src/search.ts",
     "./catalog-taxonomy": "./src/catalog-taxonomy.ts",
     "./release-date": "./src/release-date.ts",
+    "./announcement": "./src/announcement.ts",
+    "./catalog-popularity": "./src/catalog-popularity.ts",
     "./stable-errors": "./src/stable-errors.ts",
     "./labels": "./src/labels.ts",
     "./theme-tokens": "./src/theme-tokens.ts",

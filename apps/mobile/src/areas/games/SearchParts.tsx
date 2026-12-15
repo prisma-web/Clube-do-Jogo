@@ -27,7 +27,7 @@ export function RatingMeta({ game, scale }: { game: Game; scale: RatingScale }) 
   );
 }
 
-export function GameListRow({ game, scale }: { game: Game; scale: RatingScale }) {
+export function GameListRow({ game, scale, meta }: { game: Game; scale: RatingScale; meta?: string | null }) {
   return (
     <Press feedback="row" label={openGameLabel(game.title)} onPress={() => go(gameHref(game.id))} className="min-h-[4.5rem] flex-row items-center gap-3 py-2">
       <Poster src={game.image_url} title={game.title} width={44} ratio={2 / 3} thumb />
@@ -36,16 +36,25 @@ export function GameListRow({ game, scale }: { game: Game; scale: RatingScale })
           {game.title}
         </Text>
         <View className="mt-0.5 flex-row items-center gap-2">
-          {game.release_year ? <Text className="tabular text-footnote text-label-2">{game.release_year}</Text> : null}
-          <RatingMeta game={game} scale={scale} />
+          {meta === undefined ? (
+            <>
+              {game.release_year ? <Text className="tabular text-footnote text-label-2">{game.release_year}</Text> : null}
+              <RatingMeta game={game} scale={scale} />
+            </>
+          ) : meta ? (
+            <Text numberOfLines={1} className="text-footnote text-label-2">
+              {meta}
+            </Text>
+          ) : null}
         </View>
       </View>
     </Press>
   );
 }
 
-export function GameCell({ game, scale, signedIn, view }: { game: Game; scale: RatingScale; signedIn: boolean; view: 'grid' | 'list' }) {
-  if (view === 'list') return <GameListRow game={game} scale={scale} />;
+export function GameCell({ game, scale, signedIn, view, meta }: { game: Game; scale: RatingScale; signedIn: boolean; view: 'grid' | 'list'; meta?: string | null }) {
+  if (view === 'list') return <GameListRow game={game} scale={scale} meta={meta} />;
+  if (meta !== undefined) return <GameCard game={registroGameOf(game)} signedIn={signedIn} meta={meta} />;
   return <GameCard game={registroGameOf(game)} signedIn={signedIn} aside={<RatingMeta game={game} scale={scale} />} />;
 }
 

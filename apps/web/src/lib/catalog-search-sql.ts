@@ -1,12 +1,15 @@
 import type { CatalogClient } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
-import { dayKey } from "@clube-do-jogo/domain/dates";
+import { dayKey, shiftDay } from "@clube-do-jogo/domain/dates";
 import { periodEnd, releaseSql } from "@clube-do-jogo/domain/release-date";
+import { ANNOUNCEMENT_WINDOW_DAYS, announcementSql } from "@clube-do-jogo/domain/announcement";
+import { popularityOrderSql } from "@clube-do-jogo/domain/catalog-popularity";
 import { acronymSql, foldedSql, normalizeSearch, normalizedRankSql, normalizedSql, quickNormalizedSql, searchQueries, searchQueriesSql } from "@clube-do-jogo/domain/search";
 
 export type CatalogSearchOptions = NonNullable<Parameters<CatalogClient["search"]>[1]>;
 
 const RELEASE = releaseSql("p.payload");
+const ANNOUNCED = announcementSql("p.payload");
 const ALIAS_SLOTS = 8;
 const TITLE = normalizedSql("i.title");
 const ALIASES = normalizedSql(Array.from({ length: ALIAS_SLOTS }, (_, k) => `coalesce(i.aliases[${k + 1}],'')`).join("||' '||"));
@@ -14,10 +17,12 @@ const ALIASES = normalizedSql(Array.from({ length: ALIAS_SLOTS }, (_, k) => `coa
 const longest = (words: string[]) => words.reduce((best, word) => (word.length > best.length ? word : best), "");
 const trigrams = (word: string) => [...new Set(Array.from({ length: word.length - 2 }, (_, i) => word.slice(i, i + 3)))];
 
-function orderFor(sort: CatalogSearchOptions["sort"]) {
+function orderFor(sort: CatalogSearchOptions["sort"], browsing = false) {
+  const popular = browsing ? popularityOrderSql("i") : "i.priority DESC";
   if (sort === "rated") return "(p.payload->>'average_rating')::numeric DESC NULLS LAST,i.priority DESC";
   if (sort === "recent") return `${RELEASE.starts} DESC NULLS LAST,i.priority DESC`;
-  if (sort === "anticipated") return `${RELEASE.ends},i.priority DESC`;
+  if (sort === "anticipated") return `${RELEASE.upcoming},${popular}`;
+  if (sort === "announced") return `${ANNOUNCED.at} DESC,${popular}`;
   return "i.priority DESC";
 }
 
@@ -88,7 +93,10 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
       ? `EXISTS(SELECT 1 FROM jsonb_array_elements_text(p.payload->'platforms') g WHERE g ILIKE ANY(${param(platformCatalog.find((p) => p.name === options.platform)?.aliases || [options.platform], "text[]")}))`
       : "",
     options.year ? `(p.payload->>'release_year')::int=${param(options.year, "int")}` : "",
-    options.sort === "anticipated" ? `${RELEASE.ends}>${end()}` : "",
+    options.sort === "anticipated" ? `${RELEASE.upcoming}>${end()}` : "",
+    options.sort === "announced"
+      ? ANNOUNCED.within(param(dayKey(today), "text"), param(shiftDay(dayKey(today), -(options.announcedWithinDays ?? ANNOUNCEMENT_WINDOW_DAYS.list)), "text"))
+      : "",
     options.sort === "recent" && !normalized && !options.year ? `${RELEASE.ends}<=${end()}` : "",
   ].filter(Boolean);
 
@@ -99,7 +107,7 @@ export function catalogSearchSql(query: string, options: CatalogSearchOptions = 
   if (!trimmed) {
     const text = `SELECT p.payload FROM published_games p JOIN catalog_index i ON i.id=p.id
     WHERE p.listed${where}
-    ORDER BY ${order}`;
+    ORDER BY ${orderFor(options.sort, true)},p.id LIMIT ${limit} OFFSET ${offset}`;
     return { text, values };
   }
   const raw = param(trimmed, "text");

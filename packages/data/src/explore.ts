@@ -110,8 +110,9 @@ export class ExploreDataClient {
     });
   }
 
-  readHome(): Promise<ExploreHome> {
-    return this.request('ler início público', 'Não foi possível carregar o Início.', apiRoutes.exploreHome.path);
+  async readHome(): Promise<ExploreHome> {
+    const home = await this.request<ExploreHome>('ler início público', 'Não foi possível carregar o Início.', apiRoutes.exploreHome.path);
+    return { ...home, announced: Array.isArray(home.announced) ? home.announced : [] };
   }
 
   searchAll(query: string): Promise<ExploreSearch> {

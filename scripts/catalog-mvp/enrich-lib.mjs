@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { normalize, values } from "../catalog-pilot/model.mjs";
 import { orientation, portrait } from "./media.mjs";
-import { markDerivedYear, privateAddress, readiness, releaseYear, RELEASE_YEAR_BASIS, sourceUrl } from "./policy.mjs";
+import { markDerivedYear, nextReleaseYear, privateAddress, readiness, releaseYear, RELEASE_YEAR_BASIS, sourceUrl } from "./policy.mjs";
 import { YOUTUBE_HOST, blockedHere, parseProxyOembed, proxyOembedUrl } from "./youtube.mjs";
 
 export const readJson = async (file, fallback) => {
@@ -88,14 +88,13 @@ export async function mediaBytes(dir) {
   };
 }
 
-export function fillYear(game) {
+export function fillYear(game, today = new Date().toISOString().slice(0, 10)) {
   const derived = releaseYear(game.releases || []);
-  if (!derived) return false;
-  if (derived.basis !== "full-release" && game.release_year) return false;
-  if (game.release_year === derived.year) return false;
+  const decision = nextReleaseYear(game.release_year ?? null, derived, { today });
+  if (!decision.moved || !decision.year) return false;
   const previous = game.release_year ?? null;
-  game.release_year = derived.year;
-  game.provenance.releaseYear = RELEASE_YEAR_BASIS[derived.basis];
+  game.release_year = decision.year;
+  game.provenance.releaseYear = RELEASE_YEAR_BASIS[decision.basis];
   markDerivedYear(game.provenance, derived, previous);
   return true;
 }

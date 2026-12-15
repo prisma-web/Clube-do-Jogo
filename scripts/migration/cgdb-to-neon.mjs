@@ -8,7 +8,7 @@ const SCHEMA_DIR = new URL('../../infra/catalog-db/neon/', import.meta.url);
 const SEARCH_INDEXES = [
   'catalog_title_search', 'catalog_index_title_words', 'catalog_index_title_initials', 'catalog_index_alias_words',
   'catalog_index_alias_overflow', 'catalog_index_priority', 'published_games_release', 'published_games_release_end',
-  'published_games_rating', 'published_games_year',
+  'published_games_rating', 'published_games_year', 'published_games_announced', 'published_games_upcoming',
 ];
 const ANALYZE_FIRST = ['cgdb.published_games', 'cgdb.catalog_index'];
 const SUPABASE_HOST = /(^|\.)(supabase\.(co|com|net|in)|pooler\.supabase\.com)$/i;

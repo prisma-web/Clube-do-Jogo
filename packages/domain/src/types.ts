@@ -28,6 +28,8 @@ export interface ClubCycle {
   game?: Game | null;
 }
 
+import type { GameAnnouncement } from './announcement';
+
 export type { ClubReward, RewardGrant, RewardKind } from './rewards';
 
 export interface AdminUser extends Profile {
@@ -108,10 +110,11 @@ export interface VoteParticipant extends Profile {
 }
 export type RankingFormula = 'preference' | 'legacy';
 
-export type DiscoverSource = 'popular' | 'rated' | 'recent' | 'anticipated' | 'friends' | 'ranking';
+export type DiscoverSource = 'popular' | 'rated' | 'recent' | 'anticipated' | 'announced' | 'friends' | 'ranking';
 
 export interface DiscoverItem {
   game: Game;
+  announcement?: GameAnnouncement | null;
   activityCount?: number;
   people?: string[];
   addedAt?: string | null;

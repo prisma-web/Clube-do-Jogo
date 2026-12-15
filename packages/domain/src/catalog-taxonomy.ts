@@ -1,4 +1,4 @@
-import { discoverSourceLabels, listSortLabels, type CatalogDiscoverSource, type ListSortOrder } from "./labels";
+import { gamesOrderLabels, listSortLabels, type GamesOrder, type ListSortOrder } from "./labels";
 
 export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
@@ -307,9 +307,9 @@ export function searchYearOptions(now: Date = new Date()): readonly FilterOption
 
 export const SEARCH_YEARS: readonly FilterOption[] = searchYearOptions();
 
-export const SEARCH_GAME_ORDERS: readonly FilterOption<CatalogDiscoverSource>[] = (Object.keys(discoverSourceLabels) as CatalogDiscoverSource[]).map((value) => ({
+export const SEARCH_GAME_ORDERS: readonly FilterOption<GamesOrder>[] = (Object.keys(gamesOrderLabels) as GamesOrder[]).map((value) => ({
   value,
-  label: discoverSourceLabels[value],
+  label: gamesOrderLabels[value],
 }));
 
 export const SEARCH_LIST_ORDERS: readonly FilterOption<ListOrder>[] = [

@@ -1,14 +1,10 @@
 "use client";
 
-import type { HomeSection as HomeSectionData, HomeShelfEntry } from "@clube-do-jogo/domain";
-import type { GameEntry } from "@/components/game/game-card";
+import type { HomeSection as HomeSectionData } from "@clube-do-jogo/domain";
+import { shelfEntry } from "@/components/game/shelf-entry";
 import { CommunityPeople } from "@/components/search/community-results";
 import { ActivityCard } from "./activity-card";
 import { GameShelf, HomeSection, ListShelf, StaffPosts } from "./sections";
-
-function shelfEntry({ game, meta }: HomeShelfEntry): GameEntry {
-  return meta ? { game, hideYear: true, meta: <span className="truncate">{meta}</span> } : { game };
-}
 
 function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId: string | null }) {
   switch (section.kind) {

@@ -105,7 +105,8 @@ test('searches and sorted pages read the catalog through indexes', async () => {
   const cases: Array<[string, CatalogSearchOptions, string]> = [
     ['zelda', {}, 'catalog_index_title_words'], ['hades 2', {}, 'catalog_index_alias_words'], ['witcher 4', {}, 'catalog_index_title_words'], ['eldn ring', { sort: 'rated' }, 'catalog_index_title_words'],
     ['gta', {}, 'catalog_index_title_initials'], ['', {}, 'catalog_index_priority'], ['', { sort: 'rated' }, 'published_games_rating'],
-    ['', { sort: 'recent' }, 'published_games_release'], ['', { sort: 'anticipated' }, 'published_games_release_end'], ['', { year: 2020 }, 'published_games_year'],
+    ['', { sort: 'recent' }, 'published_games_release'], ['', { sort: 'anticipated' }, 'published_games_upcoming'], ['', { year: 2020 }, 'published_games_year'],
+    ['', { sort: 'announced' }, 'published_games_announced'],
   ];
   await db.query('SET LOCAL enable_seqscan = off');
   try {

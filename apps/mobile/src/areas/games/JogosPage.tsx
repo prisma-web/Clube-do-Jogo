@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import type PagerView from 'react-native-pager-view';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
-import { SEARCH_ALL_GAMES, useCatalogGames, useDebouncedValue, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
-import { exploreSource, searchKindLabels, userErrorMessage, type CommunityList, type CommunityPerson, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
+import { SEARCH_ALL_GAMES, useAnnouncedGames, useCatalogGames, useDebouncedValue, useCommunityLists, useHasRatedGames, usePeopleSearch, useSearchAll, useSuggestedPeople, type CatalogFilters } from '@clube-do-jogo/client';
+import { announcedEntry, exploreOrder, searchKindLabels, userErrorMessage, type AnnouncedGame, type CommunityList, type CommunityPerson, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
 import { platformCatalog, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_KINDS, SEARCH_LIST_ORDERS, SEARCH_YEARS, type SearchKind } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { useApp } from '@/boot/app-provider';
 import { usePref } from '@/lib/prefs';
@@ -131,26 +131,64 @@ function PagedList<T extends { id: string }>({ query, header, footer, skeleton, 
   );
 }
 
+function OrderChips({ catalog, hasRated, search, announced, setFilters }: { catalog: CatalogFilters; hasRated: boolean | undefined; search: string; announced: boolean; setFilters: (next: Partial<Filters>) => void }) {
+  return (
+    <View className="mb-4">
+      <ChipRow label="Filtros de jogos">
+        {announced ? null : (
+          <>
+            <FilterChip label="Console" anyLabel="Todos os consoles" value={catalog.platform} options={CONSOLES} onChange={(console) => setFilters({ console })} />
+            <FilterChip label="Gênero" anyLabel="Todos os gêneros" value={catalog.genre} options={SEARCH_GENRES} onChange={(genero) => setFilters({ genero })} />
+            <FilterChip label="Ano" anyLabel="Todos os anos" value={catalog.year} options={SEARCH_YEARS} onChange={(ano) => setFilters({ ano })} />
+          </>
+        )}
+        <FilterChip
+          label="Ordem"
+          value={announced ? 'announced' : catalog.source}
+          options={SEARCH_GAME_ORDERS.filter(({ value }) => (hasRated || value !== 'rated') && (!search || value !== 'announced'))}
+          onChange={(ordem) => setFilters({ ordem: ordem === 'recent' ? '' : ordem })}
+        />
+      </ChipRow>
+    </View>
+  );
+}
+
 function GamesPanel({ search, filters, setFilters, view, onKind }: { search: string; filters: Filters; setFilters: (next: Partial<Filters>) => void; view: View_; onKind: (kind: SearchKind) => void }) {
+  const hasRated = useHasRatedGames();
+  const chosen = exploreOrder(filters.ordem);
+  const announced = chosen === 'announced' && !search;
+  const source = chosen === 'announced' ? 'recent' : chosen;
+  const catalog: CatalogFilters = { search, source: hasRated === false && source === 'rated' ? 'recent' : source, platform: filters.console, genre: filters.genero, year: filters.ano };
+  const header = <OrderChips catalog={catalog} hasRated={hasRated} search={search} announced={announced} setFilters={setFilters} />;
+  return announced ? <AnnouncedPanel header={header} view={view} /> : <CatalogPanel search={search} catalog={catalog} header={header} setFilters={setFilters} view={view} onKind={onKind} />;
+}
+
+function AnnouncedPanel({ header, view }: { header: ReactElement; view: View_ }) {
   const { userId, isDemo } = useApp();
   const [scale] = useRatingScale();
-  const hasRated = useHasRatedGames();
-  const chosen = exploreSource(filters.ordem);
-  const catalog: CatalogFilters = { search, source: hasRated === false && chosen === 'rated' ? 'recent' : chosen, platform: filters.console, genre: filters.genero, year: filters.ano };
+  const query = useAnnouncedGames();
+  const signedIn = !!userId || isDemo;
+  const renderGame = useCallback((item: AnnouncedGame) => <GameCell game={item.game} scale={scale} signedIn={signedIn} view={view} meta={announcedEntry(item).meta} />, [scale, signedIn, view]);
+  return (
+    <PagedList<AnnouncedGame & { id: string }>
+      query={query}
+      header={header}
+      columns={view === 'grid' ? 2 : 1}
+      errorTitle="Não foi possível carregar os anúncios"
+      skeleton={<GameGridSkeleton count={8} view={view} />}
+      empty={<EmptyState icon="megaphone" title="Nenhum anúncio recente" message="Os jogos anunciados nos últimos meses aparecem aqui." />}
+      renderItem={renderGame}
+    />
+  );
+}
+
+function CatalogPanel({ search, catalog, header, setFilters, view, onKind }: { search: string; catalog: CatalogFilters; header: ReactElement; setFilters: (next: Partial<Filters>) => void; view: View_; onKind: (kind: SearchKind) => void }) {
+  const { userId, isDemo } = useApp();
+  const [scale] = useRatingScale();
   const query = useCatalogGames(catalog);
   const filtered = Boolean(catalog.platform || catalog.genre || catalog.year);
   const signedIn = !!userId || isDemo;
   const renderGame = useCallback((game: Game) => <GameCell game={game} scale={scale} signedIn={signedIn} view={view} />, [scale, signedIn, view]);
-  const header = (
-    <View className="mb-4">
-      <ChipRow label="Filtros de jogos">
-        <FilterChip label="Console" anyLabel="Todos os consoles" value={catalog.platform} options={CONSOLES} onChange={(console) => setFilters({ console })} />
-        <FilterChip label="Gênero" anyLabel="Todos os gêneros" value={catalog.genre} options={SEARCH_GENRES} onChange={(genero) => setFilters({ genero })} />
-        <FilterChip label="Ano" anyLabel="Todos os anos" value={catalog.year} options={SEARCH_YEARS} onChange={(ano) => setFilters({ ano })} />
-        <FilterChip label="Ordem" value={catalog.source} options={SEARCH_GAME_ORDERS.filter(({ value }) => hasRated || value !== 'rated')} onChange={(ordem) => setFilters({ ordem: ordem === 'recent' ? '' : ordem })} />
-      </ChipRow>
-    </View>
-  );
   return (
     <PagedList<Game>
       query={query}

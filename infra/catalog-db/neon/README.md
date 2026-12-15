@@ -9,8 +9,9 @@ schema, its roles and `search_path` are the ones in Supabase.
 | --- | --- |
 | `001_cgdb_schema.sql` | `supabase/migrations/20261203010000_cgdb_schema.sql` without the Supabase roles (`anon`, `authenticated`, `service_role`), with `pg_trgm` in schema `extensions`, `catalog_publisher` granted to the connecting owner instead of `postgres`, and a guard on `catalog_web` (below) |
 | `002_search_and_sort_indexes.sql` | `published_games_release` (`20261203200000_release_dates.sql`) and the search and sort indexes of `20261213121000_cgdb_search_indexes.sql` |
+| `003_announcements.sql` | The Anúncios and Futuros indexes of `20261215120000_cgdb_announcements.sql` (`published_games_announced`, `published_games_upcoming`) |
 
-Both files are idempotent and carry no transaction control; `scripts/migration/cgdb-to-neon.mjs --apply-schema` runs
+The files are idempotent and carry no transaction control; `scripts/migration/cgdb-to-neon.mjs --apply-schema` runs
 them inside its own transaction. A change to the Supabase `cgdb` schema needs the same change here until Supabase no
 longer holds the catalog.
 

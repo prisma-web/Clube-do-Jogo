@@ -647,6 +647,23 @@ idênticos. `--revert` restaurou as 293 linhas exatamente, e a ligação refeita
 jogo votado e de ficha legada), e uma busca projetada como `service_role` voltou para a linha de
 produção, não para uma cópia. Não ensaiado: o pooler real (só no dia, em C6).
 
+### Anúncios e Futuros (`20261215120000_cgdb_announcements.sql`)
+
+Os novos dados viajam no payload das fichas (`announced_at`, `announced_source`, `awaiting_release`) e na coluna
+`catalog_index.popularity`, que já existe; o site funciona antes e depois dos índices. A mudança de schema são dois
+índices parciais: `published_games_announced` (Anúncios) e `published_games_upcoming` (Futuros, com os anunciados
+sem data no fim).
+
+- [ ] No Supabase o CI aplica a migração no merge. No Neon `clube-cgdb`, com a conexão do dono (direta, sem
+      `-pooler`): `psql "$TARGET_DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/003_announcements.sql`.
+      O arquivo é idempotente.
+- [ ] Mídia das fichas novas: `npm run catalog:publish-media -- --execute` com as `MEDIA_*` de produção.
+- [ ] `npm run catalog:load-cgdb -- --dir <.local/catalog-mvp>` com `CGDB_DATABASE_URL` do dono do `clube-cgdb`:
+      simulação. Confira `announced`, `awaitingRelease` e `problems: 0`; depois `--execute`. As fichas que mudaram
+      sobem de revisão, então a carga as regrava.
+- [ ] No site: `/api/discover?source=announced` responde 200 com `items[].announcement`; Futuros termina pelos
+      anunciados sem data.
+
 ## 6. Depois do deploy
 
 - [ ] Cadastro com um e-mail novo e real: o e-mail chega, o link abre `https://<domínio>/auth/confirm…`

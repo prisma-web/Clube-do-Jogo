@@ -28,11 +28,13 @@ import {
   readiness,
   compatibleTitle,
   metadataPatch,
+  projectionFingerprint,
   officialPageMatches,
   officialSynopsisMatches,
   wikipediaArticleMatches,
   wikipediaImageUsable,
 } from "./policy.mjs";
+import { readCreated, refreshScope } from "./announcements-lib.mjs";
 import {
   migrateGame,
   setCollectedSynopsis,
@@ -664,7 +666,9 @@ try {
           (command === "apply-review" ? reviewDecisions.has(j.id) : command === "refine"
             ? needsRefinement(state.games.find((g) => g.id === j.id))
             : command === "refresh"
-              ? Date.parse(j.nextMetadataAt || "") <= Date.now()
+              ? Date.parse(j.nextMetadataAt || "") <= Date.now() ||
+                (process.argv.includes("--upcoming") &&
+                  refreshScope(state.games.find((g) => g.id === j.id)))
               : j.status === "queued" ||
                 (j.status === "retry" &&
                   Date.parse(j.nextAttemptAt || "") <= Date.now())),
@@ -725,19 +729,7 @@ try {
         );
       const g = state.games.find((g) => g.id === job.id),
         e = es[g.qid];
-      const projected = () =>
-        JSON.stringify([
-          g.title,
-          g.aliases,
-          g.description,
-          g.platforms,
-          g.genres,
-          g.release_year,
-          g.image_url,
-          g.trailer_url,
-          g.screenshot_urls,
-          g.provenance.cover?.url,
-        ]);
+      const projected = () => projectionFingerprint(g);
       const before = projected();
       const issueCount = g.issues.length;
       deadline = Date.now() + 90000;
@@ -750,7 +742,8 @@ try {
       try {
         if (command !== "apply-review" && (!e || e.missing !== undefined))
           throw new Error("Missing Wikidata identity");
-        if (!mediaOnly) Object.assign(g, metadataPatch(g, e, label));
+        if (!mediaOnly)
+          Object.assign(g, metadataPatch(g, e, label, new Date().toISOString(), { created: await readCreated(dir, g.qid) }));
         if (command !== "refresh") {
           const requestsBefore = state.requests,
             bytesBefore = state.bytes;
