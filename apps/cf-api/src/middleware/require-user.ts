@@ -17,7 +17,9 @@ export function bearer(header: string | undefined): string | null {
   return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
 }
 
-export function requireSecret(name: "PUSH_ENQUEUE_SECRET" | "PUSH_WORKER_SECRET" | "REALTIME_BROADCAST_SECRET"): MiddlewareHandler<AppEnv> {
+type ServiceSecret = "PUSH_ENQUEUE_SECRET" | "PUSH_WORKER_SECRET" | "REALTIME_BROADCAST_SECRET" | "VISITOR_LIMIT_SECRET";
+
+export function requireSecret(name: ServiceSecret): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const expected = c.env[name];
     if (!expected) return c.json({ error: "not_configured" }, 503);

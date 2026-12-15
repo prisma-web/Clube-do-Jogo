@@ -5,8 +5,8 @@ import { capBody, readBody } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
 import { bearer, requireSecret, requireUser } from "../middleware/require-user";
 import type { Fetcher } from "../push/message";
-import { deliver, hubStub, userHub } from "../realtime/deliver";
-import { eq, Postgrest } from "../realtime/postgrest";
+import { clubHub, deliver, hubStub, userHub } from "../realtime/deliver";
+import { eq, Postgrest, rowsOf } from "../realtime/postgrest";
 import {
   canonicalTarget,
   isRealtimeScope,
@@ -20,22 +20,30 @@ import {
 } from "../realtime/protocol";
 import { AUTH_EXP_CAP_MS, mintTicket, TICKET_TTL_MS, verifyTicket } from "../realtime/ticket";
 
-export type MembershipCheck = (token: string, userId: string, clubId: string, env: Env) => Promise<boolean | null>;
-
-export type RealtimeDeps = { fetch: Fetcher; now: () => number; verifyClubMembership?: MembershipCheck };
+export type RealtimeDeps = { fetch: Fetcher; now: () => number };
 
 const TICKET_BODY_BYTES = 1024;
 const BROADCAST_BODY_BYTES = 64 * 1024;
 
-export function postgrestMembership(fetcher: Fetcher): MembershipCheck {
-  return async (token, userId, clubId, env) => {
-    const database = Postgrest.for(fetcher, env, token);
-    if (!database) return null;
-    const query = new URLSearchParams({ club_id: eq(clubId), user_id: eq(userId), status: "eq.active", select: "club_id" });
-    const result = await database.call("GET", "club_memberships", { query }).catch(() => null);
-    if (!result?.ok) return null;
-    return Array.isArray(result.body) && result.body.length > 0;
-  };
+async function activeMembers(fetcher: Fetcher, env: Env, token: string, clubId: string): Promise<string[] | null> {
+  const database = Postgrest.for(fetcher, env, token);
+  if (!database) return null;
+  const query = new URLSearchParams({ club_id: eq(clubId), status: "eq.active", select: "user_id" });
+  const result = await database.call("GET", "club_memberships", { query }).catch(() => null);
+  if (!result?.ok) return null;
+  return rowsOf(result.body).flatMap(({ user_id }) => (typeof user_id === "string" ? [user_id.toLowerCase()] : []));
+}
+
+async function isActiveMember(fetcher: Fetcher, env: Env, token: string, userId: string, clubId: string): Promise<boolean | null> {
+  const club = clubHub(env, clubId);
+  if (!club) return null;
+  const { known, now: askedAt } = await club.knownMember(userId);
+  if (known) return true;
+  const members = await activeMembers(fetcher, env, token, clubId);
+  if (!members) return null;
+  if (!members.includes(userId)) return false;
+  await club.rememberMembers(members, askedAt);
+  return true;
 }
 
 function ticketTarget(body: Record<string, unknown>, userId: string): { scope: RealtimeScope; target: string } | null {
@@ -72,7 +80,6 @@ export function realtimeSocket({ now }: Pick<RealtimeDeps, "now">): Handler<AppE
 
 export function realtimeRoutes(deps: RealtimeDeps) {
   const realtime = new Hono<AppEnv>();
-  const membership = deps.verifyClubMembership ?? postgrestMembership(deps.fetch);
 
   realtime.post(
     "/ticket",
@@ -94,7 +101,7 @@ export function realtimeRoutes(deps: RealtimeDeps) {
         const tracker = userHub(c.env, userId);
         if (!tracker) return c.json({ error: "not_configured" }, 503);
         if (grant.scope === "club") {
-          const active = await membership(bearer(c.req.header("authorization")) ?? "", userId, grant.target, c.env);
+          const active = await isActiveMember(deps.fetch, c.env, bearer(c.req.header("authorization")) ?? "", userId, grant.target);
           if (active === null) return c.json({ error: "membership_unavailable" }, 503);
           if (!active) return c.json({ error: "forbidden" }, 403);
         }

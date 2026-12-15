@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { identityRoute } from "@/lib/api-route";
+import { cfBackend } from "@/lib/cf-backend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -75,12 +76,26 @@ export const POST = identityRoute(async function POST(request: Request) {
       },
       userIds: [grant.user_id as string],
     };
-    let sendWeb = isPushConfigured();
+    const delivery = {
+      event_key: clubEventKey(club.id, eventKey),
+      user_id: grant.user_id,
+    };
+    if (cfBackend) {
+      const sentBefore = await admin
+        .from("push_notification_deliveries")
+        .select("user_id")
+        .match(delivery)
+        .maybeSingle();
+      if (sentBefore.error)
+        return databaseErrorResponse(
+          sentBefore.error,
+          "Não foi possível registrar a notificação.",
+        );
+      if (sentBefore.data) continue;
+    }
+    let sendWeb = !cfBackend && isPushConfigured();
     if (sendWeb) {
-      const claim = await admin.from("push_notification_deliveries").insert({
-        event_key: clubEventKey(club.id, eventKey),
-        user_id: grant.user_id,
-      });
+      const claim = await admin.from("push_notification_deliveries").insert(delivery);
       if (claim.error?.code === "23505") sendWeb = false;
       else if (claim.error) {
         await dispatchClubPushNotification(admin, {
@@ -99,7 +114,9 @@ export const POST = identityRoute(async function POST(request: Request) {
     });
     sent += result.sent;
     queued += result.native.queued;
-    nativeError ||= "error" in result.native;
+    if ("error" in result.native) nativeError = true;
+    else if (cfBackend && result.native.configured)
+      await admin.from("push_notification_deliveries").insert(delivery);
   }
   return NextResponse.json({
     sent,

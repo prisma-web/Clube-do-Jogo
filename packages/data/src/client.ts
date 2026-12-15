@@ -1116,17 +1116,21 @@ export class DataClient {
 
   async readGame(input: GameQuery): Promise<Game | null> {
     if (input.isDemo) return this.demo.readGame(input.gameId);
-    if (this.localCatalog) return this.readLocalCatalogGame(input.gameId);
+    if (this.localCatalog) return this.readSiteGame('game', input.gameId, { cache: 'no-store' });
     return withDataErrors('ler jogo', 'Não foi possível carregar o jogo.', async () => {
-      const { data, error } = await this.client('ler jogo').from('games').select(input.userId ? '*' : CATALOG_GAME_COLUMNS).eq('id', input.gameId).maybeSingle();
-      if (error) throw error;
-      return data as Game | null;
+      const readRow = async () => {
+        const { data, error } = await this.client('ler jogo').from('games').select(input.userId ? '*' : CATALOG_GAME_COLUMNS).eq('id', input.gameId).maybeSingle();
+        if (error) throw error;
+        return data as Game | null;
+      };
+      if (!this.port?.databaseSleeps) return readRow();
+      const readRecord = () => this.readSiteGame('catalogGame', input.gameId);
+      return input.userId ? (await readRow()) ?? readRecord() : (await readRecord()) ?? readRow();
     });
   }
 
-
-  private async readLocalCatalogGame(gameId: string): Promise<Game | null> {
-    const response = await this.transport('ler jogo').request(apiRoutes.game.path(gameId), { method: apiRoutes.game.method, cache: 'no-store' });
+  private async readSiteGame(route: 'game' | 'catalogGame', gameId: string, init?: RequestInit): Promise<Game | null> {
+    const response = await this.transport('ler jogo').request(apiRoutes[route].path(gameId), { method: apiRoutes[route].method, ...init });
     if (response.status === 404) return null;
     if (!response.ok) throw new DataError('ler jogo', 'Jogo temporariamente indisponível.');
     return (await response.json()) as Game;

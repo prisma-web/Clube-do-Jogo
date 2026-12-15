@@ -9,6 +9,7 @@ import { localCatalogDirectory } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";
 import { catalogSearchSql } from "./catalog-search-sql";
 import { serverSecret } from "./server-secret";
+import { productionLinksSql, type ProductionLink } from "./visitor-catalog";
 let pool: pg.Pool | undefined;
 let supabaseCatalogLogged = false;
 
@@ -86,6 +87,11 @@ export const catalog: CatalogClient =
           platformCatalog.find((p) => p.name === name)?.aliases || [name],
       })
     : postgresCatalog;
+
+export async function productionLinks(ids: string[]): Promise<ProductionLink[]> {
+  if (catalog !== postgresCatalog || !ids.length) return [];
+  return (await (await catalogDatabase()).query(productionLinksSql, [ids])).rows;
+}
 
 export function requestCatalogGame(id: string, requester: string) {
   return catalog === postgresCatalog

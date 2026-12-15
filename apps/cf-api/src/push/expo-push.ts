@@ -1,6 +1,7 @@
 import type { DeliveryOutcome, Fetcher, PushMessage } from "./message";
 
 export const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+export const EXPO_MESSAGES_PER_REQUEST = 100;
 const REQUEST_TIMEOUT_MS = 15_000;
 export const EXPO_PUSH_TOKEN = /^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]{10,200}\]$/;
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertServiceToken, createHarness, MOBILE_CALLBACK, WEB_ORIGIN, type OutboundCall } from "./harness";
-import { startRealtime, type PostgrestCall, type PostgrestReply, type RealtimeServer } from "./realtime-harness";
+import { ownMembership, startRealtime, type PostgrestCall, type PostgrestReply, type RealtimeServer } from "./realtime-harness";
 
 const DB_URL = "https://db.test/rest/v1";
 const verifier = "v".repeat(43);
@@ -86,7 +86,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
   beforeEach(() => {
     outcome = { body: { user_id: "x", outcome: "deleted" } };
     rt.handlers.splice(0, rt.handlers.length, (call: PostgrestCall) => {
-      if (call.method === "GET" && call.path === "club_memberships") return { body: [{ club_id: call.query.get("club_id")?.slice(3) }] };
+      if (call.method === "GET" && call.path === "club_memberships") return { body: ownMembership(call) };
       if (call.method === "POST" && call.path === "rpc/delete_user_account_data") return outcome;
       return undefined;
     });
@@ -104,8 +104,6 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
       ...["pending", "leased", "sent"].map((status) =>
         ops.prepare("INSERT INTO push_outbox (id, event_key, channel, user_id, target_id, payload_json, status, next_attempt_at, lease_token, created_at, updated_at) VALUES (?1, ?2, 'web', ?3, 't', '{}', ?4, ?5, ?6, ?5, ?5)").bind(randomUUID(), randomUUID(), userId, status, now, status === "leased" ? "lease" : null),
       ),
-      ops.prepare("INSERT INTO meeting_reminders (id, meeting_id, club_id, user_id, remind_at, title, body, url, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 't', 'b', '/', ?5)").bind(randomUUID(), randomUUID(), randomUUID(), userId, now + 60_000),
-      ops.prepare("INSERT INTO meeting_reminders (id, meeting_id, club_id, user_id, remind_at, title, body, url, created_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?5, 't', 'b', '/', ?5, ?5)").bind(randomUUID(), randomUUID(), randomUUID(), userId, now),
     ];
     await ops.batch(statements);
   }
@@ -115,7 +113,6 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
       subscriptions: (await rows("SELECT disabled_at FROM push_subscriptions WHERE user_id = ?1", userId)).map((row) => row.disabled_at !== null),
       installations: (await rows("SELECT disabled_at FROM native_push_installations WHERE user_id = ?1", userId)).map((row) => row.disabled_at !== null),
       outbox: (await rows("SELECT status, lease_token FROM push_outbox WHERE user_id = ?1 ORDER BY status", userId)).map((row) => `${row.status}:${row.lease_token ?? ""}`),
-      reminders: (await rows("SELECT sent_at IS NOT NULL AS sent, canceled_at IS NOT NULL AS canceled FROM meeting_reminders WHERE user_id = ?1 ORDER BY sent", userId)).map((row) => `${row.sent}:${row.canceled}`),
     };
   }
 
@@ -164,7 +161,6 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
       subscriptions: [true],
       installations: [true],
       outbox: ["canceled:", "canceled:", "sent:"],
-      reminders: ["0:1", "1:0"],
     });
     for (const socket of sockets) assert.deepEqual(await socket.waitClosed(), { code: 4001, reason: "logged_out" });
 
@@ -173,7 +169,6 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
       subscriptions: [false],
       installations: [false],
       outbox: ["leased:lease", "pending:", "sent:"],
-      reminders: ["0:0", "1:0"],
     });
     await tick(150);
     assert.equal(otherSocket.closed(), null);

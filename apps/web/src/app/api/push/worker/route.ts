@@ -12,6 +12,7 @@ import {
   enqueueNativePushNotification,
   runNativePushWorker,
 } from "@/lib/push-native";
+import { cfBackend } from "@/lib/cf-backend";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runClubNotificationWorker } from "./club-notifications";
@@ -22,6 +23,7 @@ export const maxDuration = 300;
 async function work(request: Request) {
   if (!(await cronAuthorized(request)))
     return NextResponse.json({ error: "Nao autorizado." }, { status: 401 });
+  if (cfBackend) return NextResponse.json({ handledBy: "cf-api" });
   const admin = createAdminClient();
   if (!admin)
     return NextResponse.json(

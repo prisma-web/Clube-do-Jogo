@@ -97,13 +97,29 @@ Do not use production member accounts, send real pushes, or alter the active clu
 `apps/cf-api` carries the replacement for this pipeline, built so the five-minute tick never wakes the app
 database. `apps/cf-api/migrations/ops/0002_push_and_reminders.sql` adds five D1 tables: `push_subscriptions`,
 `native_push_installations`, `push_outbox` (one queue for Web Push and Expo rows), `meeting_reminders` and
-`push_state` (the compare-and-set value behind ranking-leader and vote-threshold events). The routes, the retry
-policy and the Cron Triggers are in `apps/cf-api/README.md`.
+`push_state` (the compare-and-set value behind ranking-leader and vote-threshold events). `0004_neon_wakes.sql` adds
+`neon_wakes`, the moments when the Worker may open a connection to Neon. `meeting_reminders` and `push_state` are not
+written by any caller today. The routes, the retry policy and the Cron Triggers are in `apps/cf-api/README.md`.
+
+In Cloudflare mode:
+
+- The notifications Postgres creates (meetings, messages, accepted invites, revealed votes) reach the D1 queue right
+  after the write that caused them, in the Worker route that made the write.
+- The notifications the web routes create (vote threshold, ranking leader, club game, reward, comment) go to
+  `POST /v1/push/enqueue` with `PUSH_ENQUEUE_SECRET`. The Worker sends them on both channels.
+- Browsers and phones register in the Worker. The subscriptions made before the cut come from the migration's
+  `--push-out` seed. On the first signed-in start a browser asks the Worker whether its subscription belongs to the member,
+  and renews it when it was made with another VAPID public key. An interrupted renewal is finished at the next start. A
+  subscription of another member stays with them until whoever signed in turns push on, as outside Cloudflare mode. The
+  app registers on every start.
+- `/api/push/worker` answers `200 {"handledBy":"cf-api"}` and opens no connection.
 
 What changes against the Vercel worker above:
 
-- Web Push is signed and encrypted on WebCrypto in the Worker, with the same VAPID keys, so existing browser
-  subscriptions stay valid once copied to D1.
+- Web Push is signed and encrypted on WebCrypto in the Worker, with a new VAPID pair: the Vercel private key cannot be
+  read back. Copied browser subscriptions are refused by the push service until each browser renews on its first
+  signed-in start (`madeWithAnotherKey`), so the site's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` changes to the new public key at
+  the cut.
 - A tick leases at most 10 deliveries for 2 minutes and sends every Expo row of the tick in one request, which keeps
   it under the 50 subrequests of the Workers Free plan.
 - Push receipts are not polled. `DeviceNotRegistered` is acted on when Expo returns it in the ticket.
@@ -113,13 +129,12 @@ What changes against the Vercel worker above:
   queued deliveries: they move to the new installation, and one event never reaches the token twice.
 - A gone answer disables a subscription or installation only while the tick still holds its lease and the target
   keeps the `version` read at claim, so a stale answer never disables a target re-registered meanwhile.
-- Meeting reminders keep the domain's kinds (`MeetingReminderKind`): one unsent reminder per member, meeting and
-  kind, as in the Postgres `meeting_reminders` table, so `rsvp_7d`, `rsvp_3d` and `rsvp_1d` stay active together.
-  Rescheduling or canceling a kind touches only that kind's reminders and their deliveries.
+- Postgres still decides who gets each meeting reminder, when it is due. D1 keeps only the moments to ask
+  (`neon_wakes`, from `MEETING_REMINDER_RULES`), so a reminder also writes its notification row and lights the bell.
 - Recipient filtering (`push_enabled`, blocks, club membership) stays with the caller, which reads Postgres when an
   event happens, not on the tick.
 
-Nothing writes to the D1 queue yet: the web and the app still use `/api/push/*` on Vercel, and
+`npm run db:supabase-to-neon -- --push-out <file>` writes the D1 seed of the existing subscriptions and phones.
+Outside Cloudflare mode nothing changes: the web and the app use `/api/push/*` on Vercel, and
 `.github/workflows/push-worker.yml` and `.github/workflows/trending.yml` keep running. Retiring them is a step in
-`docs/deploy-runbook.md` (section 8), taken only after the callers move to `/v1/push/*` and the soak shows the
-Worker delivering.
+`docs/deploy-runbook.md` (section 8).

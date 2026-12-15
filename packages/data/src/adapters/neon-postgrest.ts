@@ -64,6 +64,8 @@ export const REALTIME_WRITE_RPCS: Readonly<Record<string, RpcRoute>> = {
   set_meeting_rsvp: to('club-meetings', 'rsvp'),
   manage_club_member: to('club-memberships', 'manage'),
   accept_club_invite: to('club-memberships', 'join'),
+  redeem_club_invite: to('club-memberships', 'redeem'),
+  set_club_votes_revealed: to('club-settings', 'reveal'),
   mark_notifications_read: to('notifications', 'read'),
   acknowledge_reward_grant: to('reward-grants', 'acknowledge'),
   set_goty_event_settings: to('goty-events', 'settings'),

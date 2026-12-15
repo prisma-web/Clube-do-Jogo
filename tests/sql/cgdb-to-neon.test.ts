@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, describe, test } from 'node:test';
 import pg from 'pg';
 import { catalogSearchSql } from '../../apps/web/src/lib/catalog-search-sql';
+import { productionLinksSql } from '../../apps/web/src/lib/visitor-catalog';
 
 const BASE = process.env.LOCAL_DB_URL ?? '';
 const SCRIPT = new URL('../../scripts/migration/cgdb-to-neon.mjs', import.meta.url).pathname;
@@ -304,6 +305,7 @@ describe('cgdb-to-neon', () => {
         ['INSERT INTO catalog_demand(game_id,requester) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING 1', [fresh, MEMBER]],
         ['UPDATE catalog_index SET demand=LEAST(demand+1,1000000) WHERE id=$1', [fresh]],
         [catalogSearchSql('zelda', {}).text, catalogSearchSql('zelda', {}).values],
+        [productionLinksSql, [[ZELDA]]],
       ] as Array<[string, unknown[]]>)
         assert.equal(await attempt(sql, values), 'ok', sql);
       for (const sql of [
@@ -326,6 +328,8 @@ describe('cgdb-to-neon', () => {
         'SELECT * FROM catalog_events',
         'SELECT * FROM catalog_editorial_records',
         'SELECT * FROM production_game_links',
+        'SELECT linked_at FROM production_game_links',
+        "UPDATE production_game_links SET reverted_at = now()",
         'SELECT * FROM catalog_candidates',
         'SELECT * FROM catalog_versions',
         'SELECT * FROM media_manifests',

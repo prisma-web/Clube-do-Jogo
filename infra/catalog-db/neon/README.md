@@ -73,7 +73,8 @@ copy back, truncation included, and exits `1`.
 
    `catalog_web` then reads `catalog_index`, `published_games`, `external_game_ids`, `catalog_jobs` and
    `catalog_demand`, and writes only `INSERT (game_id)` on `catalog_jobs`, `INSERT` on `catalog_demand` and
-   `UPDATE (demand)` on `catalog_index`. Every other `cgdb` table, column and write answers `42501`.
+   `UPDATE (demand)` on `catalog_index`. It also reads four columns of `production_game_links`, which give signed-out
+   visitors the club's ids for the old games. Every other `cgdb` table, column and write answers `42501`.
 2. Dry run, then `--execute --apply-schema` as above, during a quiet hour (the copy is a snapshot: catalog writes
    after it starts stay in Supabase).
 3. Point `CATALOG_DATABASE_URL` in Vercel at `catalog_web` on the `clube-cgdb` pooler host
@@ -89,7 +90,28 @@ copy back, truncation included, and exits `1`.
 
    After the redeploy, a catalog search answers, and `SELECT current_user, session_user, current_setting('search_path')`
    through the pooler as `catalog_web` returns `catalog_web`, `catalog_web`, `cgdb, extensions`.
-4. After seven days without catalog errors, a later migration drops `cgdb` from Supabase.
+4. Before Cloudflare mode goes on, a target created before that grant existed needs it once, as the owner:
+
+   ```sql
+   GRANT SELECT (catalog_id, game_id, previous_game, reverted_at) ON cgdb.production_game_links TO catalog_app;
+   ```
+
+   Without it signed-out catalog pages answer `503`, and `npm run catalog:check-cgdb` fails until it is granted.
+   The links must also be the ones members use. Both queries return the same row, the first on the club's database and
+   the second on `clube-cgdb`:
+
+   ```sql
+   SELECT count(*), md5(string_agg(catalog_id || '>' || game_id, ',' ORDER BY catalog_id))
+   FROM public.catalog_game_links WHERE catalog_id <> game_id;
+
+   SELECT count(*), md5(string_agg(catalog_id || '>' || game_id, ',' ORDER BY catalog_id))
+   FROM cgdb.production_game_links WHERE reverted_at IS NULL AND catalog_id <> game_id;
+   ```
+
+   `apps/operations-worker/src/map-catalog.ts` writes both sides of a new link: the club's first, then, once that is
+   committed, `clube-cgdb`'s. It refuses a pair that either side already maps elsewhere and, run again, completes a
+   missing half.
+5. After seven days without catalog errors, a later migration drops `cgdb` from Supabase.
 
 `tests/sql/cgdb-to-neon.test.ts` runs the script between two databases of a throwaway Postgres 17
 (`bash tests/sql/run-throwaway.sh tests/sql/cgdb-to-neon.test.ts`).

@@ -615,7 +615,9 @@ quem carrega: usuário `postgres.<ref>`, **Session pooler** do mesmo painel (por
       `CATALOG_DATABASE_URL='<url de C2>' npm run catalog:check-cgdb -- --game <id do CGDB de um jogo
       votado>`. Ele confere o login (`catalog_web` agindo como `catalog_app`), o `search_path`, o
       `pg_trgm`, que o app não escreve fichas nem lê `public`, o Explorar (24 fichas com capa https), a
-      busca com erro de digitação e a ficha pedida. Sai com erro se algo falhar.
+      busca com erro de digitação e a ficha pedida. Sai com erro se algo falhar. A leitura de
+      `production_game_links` só passa no `clube-cgdb` (passo 4 de `infra/catalog-db/neon/README.md`): no `cgdb` do
+      Supabase esse item falha, e o resto vale.
 - [ ] **C7.** No site: `/api/discover?source=popular` e `/api/search?q=hades` respondem 200; a ficha de
       um jogo de um mês antigo mostra capa do R2 e os votos de sempre; o GOTY abre com os indicados.
 
@@ -726,28 +728,54 @@ sem data no fim).
 
 ## 8. Cloudflare Worker `apps/cf-api`: push, lembretes e crons
 
-O Worker roda a fila de push, os lembretes de encontro e os agendamentos no D1 `ops`, sem tocar no Postgres. Os
-passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
+O Worker roda a fila de push e os agendamentos no D1 `ops`. Com `POSTGREST_URL`, ele também abre o Neon, mas só em três
+momentos: numa escrita que gera aviso, nos horários gravados em `neon_wakes` (os lembretes de encontro e as repetições do
+que falhou) e uma vez por dia, às 06:00 UTC. Um tick sem nada vencido não toca no Postgres. Os passos de conta, domínio e
+segredos de login estão em `apps/cf-api/README.md` (Production).
 
+- [ ] **Configuração de produção.** O `wrangler.jsonc` do repositório, que é público, não traz o domínio nem o id do D1.
+      Publicado com ele, o Worker liga o endereço `workers.dev` e as prévias e não declara o domínio próprio. Em
+      `apps/cf-api`, com `CLOUDFLARE_ACCOUNT_ID` e `CLOUDFLARE_API_TOKEN` no ambiente e `D1_ID` copiado de
+      `npx wrangler d1 list`, gere o `wrangler.prod.jsonc`, que o git ignora:
+
+      ```sh
+      node -e 'const fs=require("fs"),c=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8"));
+      c.d1_databases[0].database_id=process.env.D1_ID;
+      Object.assign(c,{workers_dev:false,preview_urls:false,routes:[{pattern:"clubedojogo-api.prismasoft.net",custom_domain:true,zone_name:"prismasoft.net"}]});
+      fs.writeFileSync("wrangler.prod.jsonc",JSON.stringify(c,null,2))'
+      ```
+
+      Todo `npx wrangler deploy` leva `--config wrangler.prod.jsonc`. Os comandos `d1`, `secret` e `rollback` acham o
+      Worker e o D1 pelo nome e funcionam com qualquer das duas configurações. Gere de novo depois de um merge que mude o
+      `wrangler.jsonc`, e apague o arquivo no fim.
 - [ ] Compare o histórico do D1 com `npx wrangler d1 migrations list OPS_DB --remote` (em `apps/cf-api`). A
-      `0002_push_and_reminders.sql` e a `0003_email_codes.sql` só criam tabelas e índices novos. Aplique com
+      `0002_push_and_reminders.sql` e a `0003_email_codes.sql` só criam tabelas e índices novos. A `0004_neon_wakes.sql`
+      cria `neon_wakes` e uma coluna com valor padrão em `push_outbox`. Aplique até a `0004` com
       `npx wrangler d1 migrations apply OPS_DB --remote` antes de publicar o Worker, mesmo sem ligar o código por
-      e-mail: sem a `0003`, a limpeza de hora em hora falha inteira.
+      e-mail: sem a `0003`, a limpeza de hora em hora falha inteira, e sem a `0004` nenhum tick funciona e nenhum push sai.
 - [ ] Cadastre os segredos com `npx wrangler secret put <NOME>`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e
-      `VAPID_SUBJECT` com os mesmos valores da Vercel (as assinaturas dos navegadores estão presas a essa chave
-      pública), `EXPO_PROJECT_ID`, `EXPO_ACCESS_TOKEN` (só com a segurança reforçada do Expo ligada), e dois
-      segredos aleatórios diferentes, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`.
-- [ ] Publique com `npm run deploy --workspace @clube-do-jogo/cf-api`. O cron `*/5 * * * *` começa na hora; com a
+      `VAPID_SUBJECT` de um par **novo**, guardado no gerenciador de senhas. A chave privada da Vercel é `Sensitive` e não
+      se lê de volta. As assinaturas de hoje estão presas à chave pública antiga: no corte, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+      da Vercel passa a ser a pública nova (seção 11, **Trocar**), e cada navegador renova a própria assinatura na primeira
+      vez que abre o site com login. Até lá, o push para ele falha. Cadastre também dois segredos aleatórios diferentes,
+      `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`. Guarde os dois no gerenciador de senhas: o primeiro vai também na
+      Vercel, e o segundo é usado na janela do corte.
+- [ ] `EXPO_PROJECT_ID` só com um projeto EAS. Hoje não há nenhum (nem na Vercel nem em `app.config.ts`), então o push
+      nativo já está desligado e nenhum celular está cadastrado: o Worker responde `503` ao registro, como o site.
+      `EXPO_ACCESS_TOKEN` só com a segurança reforçada do Expo ligada.
+- [ ] Gere outro com `openssl rand -hex 32` e cadastre `VISITOR_LIMIT_SECRET`: com ele o Worker conta as buscas de quem não
+      tem conta, sem abrir o Neon. Guarde o valor, que vai também na Vercel.
+- [ ] Publique com `npx wrangler deploy --config wrangler.prod.jsonc`, em `apps/cf-api`. Anote a versão anterior
+      (`npx wrangler deployments list --config wrangler.prod.jsonc`) para voltar com `npx wrangler rollback <versão>`. Confira
+      depois que o JWKS e `/health` não mudaram. O cron `*/5 * * * *` começa na hora; com a
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
-      `{"cron":"*/5 * * * *","result":{"claimed":0,...}}`.
+      `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
 - [ ] Deixe `TRENDING_CRON_URL` sem valor enquanto o workflow **Em alta** estiver ligado, para o recálculo não rodar
       duas vezes por dia.
 
-**Desligar os workflows do GitHub (só depois do soak):** os workflows **Push worker** e **Em alta** continuam
-ligados até o site e o app enfileirarem em `/v1/push/*`, as assinaturas e instalações estarem copiadas para o D1 e
-o Worker entregar sem erro por uma semana.
+**Desligar os workflows do GitHub:** o **Push worker** é desligado na janela do corte (seção 11), e não antes: até lá é
+ele quem entrega. O **Em alta** muda de lado depois que o Worker entregar sem erro por uma semana.
 
-- [ ] `gh workflow disable push-worker.yml`. Confira no log do Worker que os ticks seguem entregando.
 - [ ] `npx wrangler secret put TRENDING_CRON_SECRET` (o `CRON_SECRET` da Vercel). Sem a URL o cron segue pulando.
 - [ ] Fora da janela entre 06:00 e 07:00 UTC, em sequência: `gh workflow disable trending.yml` e
       `npx wrangler secret put TRENDING_CRON_URL` (`https://clubedojogo.prismasoft.net/api/explore/trending`). O
@@ -794,8 +822,9 @@ login pelo Supabase. O app nativo não tem esse modo e não muda.
       `*.workers.dev`.
 - [ ] A partir do commit integrado em `master`, publique o Worker antes de ativar a variável da Vercel.
       Para publicar só o catálogo, defina `CATALOG_WORKER_CONFIG` com o caminho absoluto da configuração
-      atual do Worker. Confira se `main` aponta para `apps/cf-api/src/index.ts` desse commit e preserve os
-      vínculos do D1 e dos Durable Objects e os agendamentos atuais.
+      atual do Worker (o `wrangler.prod.jsonc` da seção 8). Confira se `main` aponta para
+      `apps/cf-api/src/index.ts` desse commit e preserve os vínculos do D1 e dos Durable Objects e os agendamentos
+      atuais.
       Se os crons de push ainda estão desligados, mantenha a configuração sem crons. Na raiz, execute
       `npm run deploy --workspace @clube-do-jogo/cf-api -- --config "$CATALOG_WORKER_CONFIG"`.
       Confira no painel da Cloudflare se a versão publicada é a que está recebendo o tráfego.
@@ -859,12 +888,26 @@ vêm antes das variáveis que ligam o login.
       modo Cloudflare o site não lê o Vault do Supabase, então `CATALOG_DATABASE_URL` (o login `catalog_web` no pooler
       do `clube-cgdb`, passo 3 de `infra/catalog-db/neon/README.md`; uma URL do Supabase é recusada) e `CRON_SECRET` (o
       mesmo valor do secret `CRON_SECRET` do GitHub e do `TRENDING_CRON_SECRET` do Worker) precisam estar definidas
-      direto na Vercel. Sem a primeira, o catálogo inteiro responde `503`. Sem a segunda, `/api/push/worker` e
-      `/api/explore/trending` respondem `401`, e param push, lembretes de encontro e "Em alta".
+      direto na Vercel. Sem a primeira, o catálogo inteiro responde `503`. Sem a segunda, `/api/explore/trending` responde
+      `401`, e para o "Em alta".
+- [ ] Vercel, só no servidor, também antes das variáveis públicas: `PUSH_ENQUEUE_SECRET`, com o mesmo valor do Worker, como
+      Sensitive. Sem ele param os avisos que o site cria (nova liderança, jogos novos na votação, jogo do mês, recompensa),
+      e o único sinal é um `console.error` que cita a variável. Os de encontro, mensagem, convite e votos revelados não
+      dependem dele.
+- [ ] Vercel, só no servidor, também antes das variáveis públicas: `VISITOR_LIMIT_SECRET`, com o mesmo valor do Worker, como
+      Sensitive. Sem ele, com outro valor ou com um Worker publicado antes desta rota, todo visitante sem conta recebe
+      `503` na busca, no Explorar e nas páginas de jogo. O log diz o motivo uma vez. Antes de gravar, teste o valor:
+
+      ```sh
+      curl -sS -X POST https://clubedojogo-api.prismasoft.net/v1/limits/visitor -H "authorization: Bearer $VISITOR_LIMIT_SECRET" \
+        -H 'content-type: application/json' -d '{"key":"00000000000000000000000000000000"}'
+      ```
+
+      Responde `{"verdict":"ok","retryAfterSeconds":0}`.
 - [ ] Vercel, só no servidor, também antes das variáveis públicas: `POSTGREST_SERVICE_ROLE_KEY` com o token estático
       gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a passo e teste com `curl` em
       `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao trocar a `JWT_SIGNING_KEY`.
-      No modo Cloudflare ele sustenta o limite de visitantes, o catálogo, convites, exportação de dados, compras, o
+      No modo Cloudflare ele sustenta o catálogo, convites, exportação de dados, compras, o
       webhook de pagamento e o push. Sem ele, essas rotas respondem `503`, e o log cita a variável.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`
       dele, `https://clubedojogo-api.prismasoft.net`; com outra, como a de `*.workers.dev`, todo membro recebe `401` no
@@ -982,17 +1025,48 @@ recusa estas opções.
 
 ### Dias antes (nada muda para os membros)
 
-- [ ] O push e os lembretes rodam no D1 do Worker, sem consultar o Neon num tick vazio. Se `/api/push/worker` ainda
-      consultar o Neon, **não faça o corte**: chamado a cada 5 min ele nunca deixa o banco dormir, gasta uns 180 CU-h por
-      mês, e o plano Free suspende o banco ao chegar a 100.
+- [ ] O push e os lembretes rodam no Worker, com a fila e os horários no D1, e um tick sem nada vencido não abre o Neon. O
+      código já é assim; prove no que está publicado, com `POSTGREST_URL` cadastrada: em Workers → Logs os ticks de 5 min
+      mostram `"wakes":0`, e 10 min depois do último uso o compute do `clube-app` aparece suspenso no painel do Neon. Se ele
+      não dormir, **não faça o corte**: acordado o mês todo ele gasta uns 180 CU-h, e o plano Free suspende o banco ao
+      chegar a 100.
 - [ ] No branch principal do `clube-app`: `install.sh` aplicado, Data API com o JWKS do `cf-api` e audience
       `authenticated`, zero perfis.
-- [ ] Worker publicado com as migrações do D1, `POSTGREST_URL` do branch principal e o código por e-mail ligado (seção 8),
-      com o domínio verificado no Resend. Nenhum cliente o usa ainda.
-- [ ] Vercel: as variáveis só de servidor da seção 8 (`CATALOG_DATABASE_URL`, `CRON_SECRET`, `POSTGREST_SERVICE_ROLE_KEY`).
+- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI só aplica as
+      novas no Supabase. Leve-as ao Neon na ordem, com o checkout em `origin/master`:
+
+      ```sh
+      set -o pipefail
+      git fetch origin
+      git diff --name-only --no-renames --diff-filter=A d77d806e origin/master -- supabase/migrations
+      neon() { psql -X -q -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL" "$@"; }
+      for f in <cada arquivo da lista, na ordem>; do
+        perl -p infra/neon-app/rewrite.pl "$f" | sed 's/auth_compat\.users/public.profiles/g' | neon -1 -f - || break
+      done
+      for f in infra/neon-app/00[234]_*.sql; do neon < "$f" || break; done
+      ```
+
+      Leia cada arquivo antes: se ele usa de `auth.users` algo além do `id`, adapte à mão. Um erro desfaz o
+      arquivo inteiro e para a primeira volta: corrija e retome dele. A segunda volta é obrigatória no fim: sem o `003`, uma
+      função nova aceita o token ainda válido de uma conta excluída. Anote o commit até onde aplicou: é o novo ponto de
+      partida no lugar de `d77d806e`. O `--dry-run` da cópia acusa tabela, coluna ou função que falte, mas não
+      o corpo de uma função ou de uma policy que mudou, então ele não substitui este passo.
+- [ ] Worker publicado **depois** das migrações do D1 até a `0004`, com `POSTGREST_URL` do branch principal e o código por
+      e-mail ligado (seção 8), com o domínio verificado no Resend. Nenhum cliente o usa ainda.
+- [ ] `npx wrangler secret list --config wrangler.prod.jsonc`, em `apps/cf-api`, mostra os segredos do login
+      (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SIGNING_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`), `POSTGREST_URL`, os do
+      push (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`) e o
+      `VISITOR_LIMIT_SECRET`. `EXPO_PROJECT_ID` só aparece se houver projeto EAS (seção 8).
+- [ ] Vercel: as variáveis só de servidor da seção 8 (`CATALOG_DATABASE_URL`, `CRON_SECRET`, `POSTGREST_SERVICE_ROLE_KEY`,
+      `PUSH_ENQUEUE_SECRET`, `VISITOR_LIMIT_SECRET`).
       Com zero perfis, o teste do token de serviço responde `200` com `[]`. `CATALOG_DATABASE_URL` já vale no modo Supabase,
       e o deploy seguinte muda o catálogo de todos. Ela aponta para o `clube-cgdb` desde 14/12/2026: se precisar regravá-la,
       confira antes os passos 1 e 2 de `infra/catalog-db/neon/README.md` e, depois do deploy, uma busca e o Explorar.
+- [ ] **Catálogo sem conta.** No modo novo, quem não tem conta lê as ligações dos jogos antigos em
+      `cgdb.production_game_links`, no `clube-cgdb`. Siga o passo 4 de `infra/catalog-db/neon/README.md`: o `GRANT` como dono,
+      `npm run catalog:check-cgdb` passando, e as duas contagens das ligações (Supabase e `clube-cgdb`) iguais. Se
+      diferirem, rode `apps/operations-worker/src/map-catalog.ts` para cada par que falta antes do corte: sem a ligação,
+      a ficha sem conta mostra o jogo com o id do catálogo, e quem entra depois vê outro id.
 - [ ] **Ensaio de login.** Com o app do Google **Em produção** na tela de consentimento, abra
       `https://clubedojogo-api.prismasoft.net/v1/auth/google/start?platform=web&next=/` e entre com uma conta que não esteja
       na lista de testadores. O site abre **sem login**, e é o esperado: ele ainda usa o Supabase. Confira uma linha em
@@ -1005,7 +1079,8 @@ recusa estas opções.
       ```
 
       O `start` responde `202` para qualquer endereço, mas o código só chega a quem está em `auth_identities`. Para provar a
-      entrega num Hotmail, repita tudo com uma conta Google **cadastrada com um endereço Hotmail**, e olhe o spam. Leia
+      entrega num Hotmail, repita tudo com uma conta Google **cadastrada com um endereço Hotmail**, e olhe o lixo
+      eletrônico: no ensaio de 15/12/2026 o código chegou ao Gmail na caixa de entrada e ao Hotmail no lixo eletrônico. Leia
       `profiles` na Data API com o `access_token` recebido, sem deixá-lo em log. No fim apague as linhas do D1 e conte 0. O
       perfil que sobra no Neon some no `--truncate-target`.
 - [ ] **App Android:** `gh workflow disable ios-release.yml` **antes da tag**, porque a tag também envia o app ao
@@ -1032,21 +1107,43 @@ recusa estas opções.
 - [ ] Aviso aos membros, por fora do app, com o texto aprovado pelo dono. O app antigo pode abrir parecendo normal, com
       dados velhos e sem avisar, então o aviso precisa dizer: atualize o app ou recarregue o site; nada feito no app antigo
       depois da hora marcada é salvo; abra o app, e o site no navegador que costuma usar, antes da janela para enviar
-      anotações pendentes; entre com o Google ou com o código por e-mail, usando o endereço do cadastro. No iPhone, o app novo chega algumas horas depois: até lá, o site.
+      anotações pendentes; entre com o Google ou com o código por e-mail, usando o endereço do cadastro; o código pode cair
+      no spam ou no lixo eletrônico (Hotmail e Outlook). No iPhone, o app novo chega algumas horas depois: até lá, o site.
 - [ ] Um recado individual a cada membro do `email-map.json`, com o endereço exato que ele vai usar. Para ele o do cadastro
       não serve: o código responde que foi enviado e não chega, e um Google com esse endereço cria uma conta vazia.
 
-### Congelar (evite 04:00 UTC, backup, e 07:00 UTC, "Em alta")
+### Congelar (evite 04:00 UTC, backup, 06:00 UTC, sincronização diária do Worker, e 07:00 UTC, "Em alta")
 
 - [ ] `gh api rate_limit` tem folga. Sem cota, os comandos do GitHub falham no meio da janela.
-- [ ] Pare os merges na `master`. `gh workflow disable` em `push-worker.yml`, `trending.yml` e `db-migrations.yml`, e
-      espere as execuções em curso.
-- [ ] `npm run db:supabase-to-neon -- --dry-run --truncate-target --identities-out ops-identities.sql --email-map
-      email-map.json --report report.json`, com a produção como origem e o **branch principal** do `clube-app` como destino.
-      Com `--dry-run` ele abre o destino só para leitura, e as outras opções fazem todas as recusas aparecerem agora.
-- [ ] No D1, `total` é 0.
+- [ ] Pare os merges na `master`. `gh workflow disable` em `trending.yml` e `db-migrations.yml`, e espere as execuções em
+      curso. O `push-worker.yml` ainda fica ligado.
+- [ ] `EXPO_PROJECT_ID=<o do Worker, ou none> npm run db:supabase-to-neon -- --dry-run --truncate-target --identities-out
+      ops-identities.sql --push-out ops-push.sql --email-map email-map.json --report report.json`, com a produção como
+      origem e o **branch principal** do `clube-app` como destino. Com `--dry-run` ele abre o destino só para leitura, e as
+      outras opções fazem todas as recusas aparecerem agora. Em `push.otherProjects` ficam os aparelhos de outro projeto
+      Expo, que não vão: se não for 0, confira o `EXPO_PROJECT_ID`. Sem projeto EAS (seção 8), `--push-out` ainda pede a
+      variável: use `none` aqui e na cópia, e `push.installations` e `push.otherProjects` dão 0 (em 15/12/2026 não havia
+      nenhum celular cadastrado).
+- [ ] No D1, `total` é 0, e as tabelas do push também estão vazias: `npx wrangler d1 execute OPS_DB --remote --json --command
+      "SELECT (SELECT COUNT(*) FROM push_subscriptions) AS web, (SELECT COUNT(*) FROM native_push_installations) AS phones,
+      (SELECT COUNT(*) FROM push_outbox) AS queued"`. Numa segunda tentativa, rode também `DELETE FROM neon_wakes`: a
+      sincronização das 06:00 UTC recria os horários a partir da cópia que ficou no Neon, e um que vença antes do fim da
+      janela enviaria ou perderia os avisos copiados.
 - [ ] Se a cópia recusar, se `withoutEmail` não for `[]` ou se o D1 não estiver em 0, **não comece**: o site ainda está no
-      ar. Religue os três workflows com `gh workflow enable` e resolva com calma.
+      ar. Religue os dois workflows com `gh workflow enable` e resolva com calma.
+- [ ] **Esvazie a fila de push do Supabase e só então desligue quem a entrega.** Rode `gh workflow run push-worker.yml`,
+      espere terminar e conte o que sobrou, repetindo até não vir nenhuma linha:
+
+      ```sh
+      psql "$SUPABASE_DIRECT_URL" -Atc "SELECT state, count(*) FROM notification_outbox WHERE recipient_user_id IS NOT NULL AND state IN ('user_pending', 'user_retry', 'user_sending') GROUP BY 1 UNION ALL SELECT 'expo ' || status, count(*) FROM native_push_deliveries WHERE status IN ('pending', 'sending', 'retry') GROUP BY 1"
+      ```
+
+      Depois `gh workflow disable push-worker.yml`, espere a execução em curso e siga na hora para a manutenção. O lado
+      antigo não envia mais nada, e o Worker só envia depois da cópia, então nenhum aviso sai pelos dois. O que nascer nesses
+      minutos como `user_pending` vai na cópia e sai pelo Worker. O que nascer em `native_push_deliveries` se perde: o Neon
+      não lê essa fila. Não espere mais de 10 min pelo que não some: um `user_sending` ou `user_retry` pode chegar repetido, e um
+      `expo retry` pode esperar até 2 h pela próxima tentativa. Seguir com ele na fila é perder esse push, porque o Neon não
+      lê essa fila.
 - [ ] Vercel: grave `MAINTENANCE_MODE` com `true` e publique. O site responde `503` com a página de manutenção, e
       `/api/health` responde `200`.
 - [ ] `freeze.sql`, com saída 0. Se parar só em sessões de `supabase_admin`, compare com a lista guardada. Se for a mesma,
@@ -1059,15 +1156,23 @@ recusa estas opções.
 
 ### Copiar
 
-- [ ] `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql --email-map
-      email-map.json --report report.json`, com a conexão direta do Supabase como origem e o branch principal do `clube-app`
-      como destino.
+- [ ] `EXPO_PROJECT_ID=<o do Worker, ou none> npm run db:supabase-to-neon -- --execute --truncate-target --identities-out
+      ops-identities.sql --push-out ops-push.sql --email-map email-map.json --report report.json`, com a conexão direta do
+      Supabase como origem e o branch principal do `clube-app` como destino. **Sem `--skip-push`:** ele também deixa para
+      trás `meeting_reminders`, e os encontros já marcados ficariam sem lembrete.
+- [ ] **Push no D1, logo depois da cópia** e antes das 06:00 UTC, em `apps/cf-api`: `npx wrangler d1 execute OPS_DB --remote
+      --file ../../ops-push.sql`. Repita a contagem do push: `web` e `phones` são iguais a `push.subscriptions` e
+      `push.installations` do relatório. Enquanto isto não estiver no D1, qualquer sincronização do Worker marca os avisos
+      copiados como enviados sem ter para onde mandar, e quem tinha push no navegador precisa ligá-lo de novo. Conferiu,
+      apague o `ops-push.sql`: ele tem as chaves dos navegadores e os tokens dos aparelhos.
 - [ ] D1: carga do seed e segunda contagem (seção 8). `total` e `pending` são iguais a `identities.exported`.
 - [ ] `check.sql` de novo: `frozen`, com os contadores, `server_started` e `counters_reset` iguais aos guardados.
 - [ ] Com o site ainda em manutenção, o dono instala o APK do rascunho e entra com a conta dele. Confere clubes, votos,
       ranking do ciclo atual e diário contra os de antes, vota uma vez e escreve uma anotação. Uma segunda conta entra pelo
       código por e-mail. As telas que dependem do site mostram erro neste teste: **o Início, que é a primeira a abrir**,
-      busca, Explorar, mídia da ficha e envio de imagem. Vá direto para a aba Clube.
+      busca, Explorar, mídia da ficha e envio de imagem. Vá direto para a aba Clube. **Não escreva no chat, não mexa em
+      encontro e não use convite neste teste:** essas escritas já enviam os avisos copiados, e numa volta o Supabase os
+      enviaria de novo.
 
 ### Go/no-go (decisão do dono)
 
@@ -1080,22 +1185,50 @@ login do dono, os contadores do Supabase parados e o dono vendo os próprios dad
 2. Apague `MAINTENANCE_MODE` e publique.
 3. Faça a **limpeza**, abaixo.
 
-**Limpeza**, comum às duas voltas: `gh workflow enable` em `push-worker.yml`, `trending.yml` e `db-migrations.yml`; no D1,
-`DELETE FROM auth_identities RETURNING user_id` e contagem 0; apague as duas variables `EXPO_PUBLIC_*` do corte e o
+**Limpeza**, comum às duas voltas: no D1, primeiro `DELETE FROM push_outbox; DELETE FROM neon_wakes; DELETE FROM
+push_subscriptions; DELETE FROM native_push_installations; DELETE FROM push_state;` e a contagem do push em 0, senão o Worker
+segue entregando a fila dele e a próxima carga ignora em silêncio as linhas que já existem; depois
+`DELETE FROM auth_identities RETURNING user_id` e contagem 0; `gh workflow enable` em `push-worker.yml`, `trending.yml` e
+`db-migrations.yml`; apague `ops-push.sql`, se ainda existir; apague as duas variables `EXPO_PUBLIC_*` do corte e o
 rascunho do release; desinstale o APK do rascunho dos aparelhos do teste e reinstale o release atual (entrar por ele de novo
 criaria uma linha no D1); avise os membros de que o corte foi adiado e de que o app atual voltou a salvar. O Neon fica com as
 linhas copiadas, e uma nova tentativa usa `--truncate-target` normalmente e a **próxima** versão: a tag já usada não dispara
 o workflow de novo.
 
+**O push numa volta:**
+
+- **Avisos pendentes:** no go/no-go reprovado o Worker ainda não enviou nenhum. Eles seguem no Supabase, e o
+  `push-worker.yml` religado os entrega. Na volta de emergência o Worker já enviou os copiados: cancele-os no Supabase (passo
+  4 dela). Os criados no Neon se perdem com o resto. Um lembrete de encontro que venceu entre as duas trocas pode repetir.
+- **Push ligado só no modo novo:** a assinatura existe só no D1 e some na limpeza. O navegador mostra "Ativar" em Conta, e a
+  pessoa liga de novo.
+- **Quem abriu o site com login no modo novo:** o navegador trocou a assinatura pela da chave nova, que só existe no D1 e
+  some na limpeza. A antiga acabou, e o primeiro envio do Supabase a apaga. O navegador mostra "Ativar" em Conta, e a
+  pessoa liga de novo. Diga isso no aviso de que o corte foi adiado.
+- **Quem saiu da conta no modo novo:** o navegador cancelou a própria assinatura. A linha dela ainda está no Supabase, mas o
+  serviço de push responde que ela acabou, e o primeiro envio a apaga. No celular, sair pelo app do rascunho não avisa o
+  Supabase: por isso ele é desinstalado na limpeza.
+
 ### Trocar
 
 - [ ] `moved.sql`, e a prova responde `clube_moved`. Rode **antes** de abrir o site: daqui em diante o `unfreeze.sql` pede
       uma confirmação explícita.
-- [ ] Vercel: grave `NEXT_PUBLIC_CF_API_URL` e `NEXT_PUBLIC_NEON_DATA_API_URL`, apague `MAINTENANCE_MODE` e publique uma vez
-      só. **O site está aberto a partir daqui.** Prova: `curl -sI https://clubedojogo.prismasoft.net | grep -c
-      apirest` responde 1. É o endereço da Data API do Neon, que só entra no `content-security-policy` no modo novo: com uma
+- [ ] Vercel: grave `NEXT_PUBLIC_CF_API_URL` e `NEXT_PUBLIC_NEON_DATA_API_URL`, troque `NEXT_PUBLIC_VAPID_PUBLIC_KEY` pela
+      pública do Worker (seção 8; anote a antiga para a volta de emergência), apague `MAINTENANCE_MODE` e publique uma vez
+      só. **O site está aberto a partir daqui.** Prova: `curl -sI https://clubedojogo.prismasoft.net | grep -c apirest`
+      responde 1. É o endereço da Data API do Neon, que só entra no `content-security-policy` no modo novo: com uma
       URL inválida o site volta, sem avisar, para o Supabase congelado. Se o deploy falhar, o site segue em manutenção:
       corrija e publique de novo, ou siga a volta de emergência.
+- [ ] Entregue o que veio pendente na cópia e grave no D1 os horários dos lembretes dos encontros marcados. Sem isto eles só
+      entram às 06:00 UTC, e um lembrete que vencer antes atrasa. Só rode com o push já carregado no D1 (passo **Copiar**):
+
+      ```sh
+      curl -sS -X POST https://clubedojogo-api.prismasoft.net/v1/push/reconcile -H "authorization: Bearer $PUSH_WORKER_SECRET"
+      ```
+
+      Responde `{"reminders":…,"queued":…,"waiting":false}`. Com `"waiting":true` ainda há aviso preso, e o Worker tenta
+      de novo sozinho em minutos. Os avisos copiados para navegadores não chegam: as assinaturas ainda são da chave antiga,
+      o serviço de push recusa, e eles ficam só na central de notificações. `SELECT COUNT(*) FROM neon_wakes` no D1 é maior que 0 se há encontro marcado para a frente.
 - [ ] O domínio antigo passa a redirecionar, porque o Worker recusa qualquer outra origem:
 
       ```sh
@@ -1107,7 +1240,8 @@ o workflow de novo.
       `curl -sI https://clube-do-jogo-coral.vercel.app` responde `308` com o domínio principal em `location`.
 - [ ] O dono entra no site e confere os dados. No app do rascunho, abre o Início, a busca, o Explorar e envia uma imagem. No
       site, testa o mesmo, um convite, uma mensagem com dois aparelhos abertos e uma notificação. Uma conta Google nova cria
-      um perfil.
+      um perfil. Numa janela anônima, uma busca sem conta traz resultados: `503` é o `VISITOR_LIMIT_SECRET`, e o log da
+      Vercel diz o motivo.
 - [ ] Feche os terminais que têm `TARGET_DATABASE_URL`. **Nunca mais rode `--truncate-target` contra o branch principal:**
       apagaria o que os membros gravaram.
 - [ ] **Sem volta a partir daqui,** então só com todos os testes do dono aprovados: publique o release do Android
@@ -1124,8 +1258,12 @@ uma versão menor por cima. O que foi gravado no Neon não volta para o Supabase
 2. Grave `MAINTENANCE_MODE` com `true` e publique.
 3. `umask 077` e `pg_dump -Fc --no-owner --no-acl -f neon-volta.dump "<URL direta do Neon>"`.
 4. `psql -X -v allow_after_move=yes -f infra/app-db/cutover/unfreeze.sql "$SUPABASE_DIRECT_URL"`, e a prova até voltar a
-   lista de jogos.
-5. Apague `NEXT_PUBLIC_CF_API_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL` e `MAINTENANCE_MODE` e publique uma vez só.
+   lista de jogos. Se o site novo chegou a abrir, feche no Supabase os avisos copiados, antes de reabrir o antigo: o
+   `reconcile` ou qualquer mensagem de um membro já fez o Worker enviá-los:
+   `psql "$SUPABASE_DIRECT_URL" -c "UPDATE notification_outbox SET state = 'cancelled', lease_until = NULL, last_error =
+   'sent_by_cf_api' WHERE recipient_user_id IS NOT NULL AND state IN ('user_pending', 'user_retry', 'user_sending')"`.
+5. Apague `NEXT_PUBLIC_CF_API_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL` e `MAINTENANCE_MODE`, volte
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY` para a chave antiga e publique uma vez só.
 6. Faça a **limpeza**, acima.
 
 ### Depois
@@ -1139,9 +1277,11 @@ uma versão menor por cima. O que foi gravado no Neon não volta para o Supabase
 - [ ] Religue `trending.yml`. `push-worker.yml` fica desligado: o Worker assume.
 - [ ] `db-migrations.yml` fica **desligado**: ele aponta para o Supabase. Até existir o equivalente para o Neon, nenhum PR
       com migração entra.
-- [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
+- [ ] Apague `ops-identities.sql`, `ops-push.sql`, `email-map.json` e `report.json` da máquina.
 - [ ] Por 72 h, veja no painel do Neon se o `clube-app` dorme de madrugada e se a projeção do mês fica abaixo de 75 CU-h e
-      de 3,5 GB de saída. Se ele não dormir, algo está consultando o banco sem ninguém usando.
+      de 3,5 GB de saída. A prova tem dois lados: em Workers → Logs os ticks da madrugada mostram `"wakes":0`, e o painel
+      mostra o compute suspenso nessas horas. Se ele não dormir com `"wakes":0`, quem consulta o banco não é o Worker. Se
+      `wakes` passa de 0 em todo tick, leia o erro no mesmo log.
 - [ ] Por 30 dias, repita a prova toda semana. `permission denied` quer dizer protegido, mas sem a mensagem: rode
       `freeze.sql`, que mantém a mensagem nova. Se o Supabase pausar o projeto, os dados seguem guardados.
 - [ ] No dia 30: dump final com restauração testada. Pausar ou apagar o projeto Supabase pede uma aprovação separada do dono.
