@@ -6,6 +6,7 @@ import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/pu
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 import { cfBackend } from "@/lib/cf-backend";
+import { maintenanceResponse } from "@/lib/maintenance";
 import { requestDatabase } from "@/lib/neon-server";
 import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
 
@@ -18,6 +19,8 @@ function catalogResponse(request: NextRequest, response: NextResponse, visitor: 
 }
 
 export async function proxy(request: NextRequest) {
+  const maintenance = maintenanceResponse(request.nextUrl.pathname);
+  if (maintenance) return maintenance;
   if (
     process.env.NODE_ENV === "development" &&
     process.env.LOCAL_CATALOG_MVP === "true"

@@ -32,7 +32,7 @@ const asRole = (url: string, user: string) => {
 };
 
 const OWNER_URL = asRole(URLS.copy, 'neondb_owner');
-const source = new pg.Client({ connectionString: URLS.source });
+let source = new pg.Client({ connectionString: URLS.source });
 const target = new pg.Client({ connectionString: URLS.copy });
 const owner = new pg.Client({ connectionString: OWNER_URL });
 
@@ -42,6 +42,14 @@ function migrate(args: string[], env: Record<string, string> = {}) {
     encoding: 'utf8',
   });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+async function cutover(file: string) {
+  await source.end();
+  const { status, stderr } = spawnSync('psql', ['-X', '-q', '-f', `infra/app-db/cutover/${file}`, URLS.source], { encoding: 'utf8' });
+  source = new pg.Client({ connectionString: URLS.source });
+  await source.connect();
+  assert.equal(status, 0, `${file}: ${stderr}`);
 }
 
 async function populateSource() {
@@ -313,6 +321,43 @@ test('needsGoogleEmail lists exactly the exported members the Worker refuses to 
   }
   assert.equal(seeded.length, exported);
   assert.deepEqual(refused, needsGoogleEmail);
+});
+
+test('a source frozen for the cutover copies like an open one: its gate is no schema drift', async () => {
+  const dryRun = () => {
+    const run = migrate([]);
+    assert.equal(run.status, 0, run.stderr);
+    return { ...JSON.parse(run.stdout), elapsedMs: null };
+  };
+  const open = dryRun();
+  await source.query(`DO $$ BEGIN
+    IF to_regrole('authenticator') IS NULL THEN CREATE ROLE authenticator LOGIN NOINHERIT; END IF;
+    IF to_regrole('supabase_admin') IS NULL THEN CREATE ROLE supabase_admin; END IF;
+  END $$`);
+  const listener = new pg.Client({ connectionString: asRole(URLS.source, 'authenticator') });
+  await listener.connect();
+  await listener.query('LISTEN "pgrst"');
+  try {
+    await cutover('freeze.sql');
+    await assert.rejects(source.query('CREATE TABLE public.leak (id integer)'), { code: '25006' });
+    assert.deepEqual(dryRun(), open);
+    const run = migrate(['--execute', '--truncate-target']);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(Number((await target.query('SELECT count(*) AS n FROM profiles')).rows[0].n), PEOPLE.length + 4);
+  } finally {
+    await cutover('unfreeze.sql');
+    await listener.end();
+  }
+});
+
+test('the cutover scripts refuse a Neon database', async () => {
+  for (const file of ['freeze.sql', 'moved.sql', 'unfreeze.sql', 'check.sql']) {
+    const { status, stderr } = spawnSync('psql', ['-X', '-q', '-f', `infra/app-db/cutover/${file}`, OWNER_URL], { encoding: 'utf8' });
+    assert.notEqual(status, 0, file);
+    assert.match(stderr, /not a Supabase database/, file);
+  }
+  const { rows } = await target.query("SELECT to_regnamespace('cutover') AS schema, count(*)::int AS settings FROM pg_db_role_setting WHERE 'default_transaction_read_only=on' = ANY (setconfig)");
+  assert.deepEqual(rows, [{ schema: null, settings: 0 }]);
 });
 
 test('execute copies every table 1:1 with checksums, keeps sequences and exports D1 identities', async () => {

@@ -9,9 +9,9 @@ SMTP (passo 3), e os testes com conta do passo 6.
 **Produção hoje:**
 - Web: Vercel, `https://clubedojogo.prismasoft.net` e `https://clube-do-jogo-coral.vercel.app` (o mesmo
   projeto). Ao trocar de domínio, repita os itens marcados com 🌐.
-- Ninguém do time tem hoje acesso ao painel da Vercel. Tudo o que o site novo precisa dela está no
-  repositório: `vercel.json` monta `apps/web` a partir da raiz, e os segredos que faltam lá vêm do Vault
-  do Supabase (passo 4).
+- Ninguém do time entra no painel da Vercel. As variáveis são lidas e gravadas pela API, com um token do projeto
+  guardado no gerenciador de senhas. O resto está no repositório: `vercel.json` monta `apps/web` a partir da raiz, e
+  até o corte do `N4b` os segredos que faltam lá vêm do Vault do Supabase (passo 4).
 - Banco e auth: um projeto Supabase **com dados reais**. Leia `AGENTS.md` (Production data safety)
   antes de tudo.
 
@@ -758,8 +758,8 @@ seguem no Supabase Realtime, e a publicação `supabase_realtime` fica como est�
       POSTGREST_SERVICE_ROLE_KEY`. Ele não é mais lido e é um token que ignora RLS.
 - [ ] Confira que há uma cópia da `JWT_SIGNING_KEY` no gerenciador de senhas: a Cloudflare não mostra o segredo
       depois, e o token de serviço da Vercel é assinado com ela (`apps/cf-api/README.md`).
-- [ ] O login com uma conta Google de teste fica para depois da carga do seed e da segunda contagem em **Login só com
-      Google**, abaixo: antes do seed, ele cria uma linha no D1 e a contagem da janela para.
+- [ ] Um login de teste cria uma linha no D1, e a contagem da janela exige zero. Faça-o só no **Ensaio de login** da seção
+      11, que termina apagando a linha.
 - [ ] `npx wrangler secret put REALTIME_BROADCAST_SECRET` com um segredo aleatório próprio
       (`openssl rand -base64 32`). Sem ele, `/v1/realtime/internal/broadcast` responde `503`.
 - [ ] Opcional: `REALTIME_TICKET_SECRET`. Sem ele, os tickets usam uma chave HKDF derivada de `JWT_SIGNING_KEY`, e
@@ -830,7 +830,8 @@ vêm antes das variáveis que ligam o login.
       o D1 local do wrangler.
 - [ ] Repita a contagem. `total` e `pending` precisam ser iguais a `identities.exported` do relatório. Se um deles for
       diferente, não ligue o login: alguém ficou fora do seed.
-- [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
+- [ ] No fim da seção 11, e não antes, apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina: o
+      go/no-go usa o relatório.
 - [ ] No Worker, `WEB_ORIGIN` é a origem exata do site (`https://clubedojogo.prismasoft.net`) e `MOBILE_SCHEMES`
       lista os esquemas de cada variante do app (`clubedojogo`, `clubedojogo-next`): o `cf-api` só aceita
       `<esquema>://auth/callback` como retorno do app.
@@ -939,3 +940,191 @@ Nada aqui muda a produção do Supabase: o Supabase só é lido. O passo a passo
       trocou de e-mail e rode de novo.
 - [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina no fim do ensaio. Se o corte vier em
       seguida, apague só depois da carga em produção.
+
+## 11. Corte do `N4b`: do Supabase para o Neon
+
+A ordem do dia. Os detalhes de cada ferramenta ficam onde já estavam: login e D1 na seção 8, cópia na seção 10,
+congelamento em `infra/app-db/cutover/README.md`. Faça com o dono presente: o go/no-go e a abertura são dele.
+
+**Decidido pelo dono:** depois da troca o app antigo não lê nem grava, e não há volta depois que o release sai e os
+membros são avisados.
+
+**Comandos que se repetem.** Na Vercel, em bash, com `VERCEL_TOKEN` no ambiente e `V="npx --yes vercel@69.2.0 --token
+$VERCEL_TOKEN --scope artursccs-projects"`. A versão é fixa de propósito: o `npx vercel` do repositório é a 58.4.4, que
+recusa estas opções.
+
+- gravar: `$V env add <NOME> --environment production --project clube-do-jogo --force --type config --value <valor>`. O
+  `--type config` é obrigatório: sem ele a CLI para e pergunta em `NEXT_PUBLIC_NEON_DATA_API_URL`, e a opção já marcada
+  troca o nome para `NEON_DATA_API_URL`, que o site não lê. Um segredo entra pela entrada padrão, com `--sensitive` no
+  lugar de `--type config --value <valor>`;
+- apagar: `$V env rm <NOME> --environment production --project clube-do-jogo --confirm-name <NOME>`;
+- **publicar:** `$V redeploy https://clubedojogo.prismasoft.net --environment production`. Nenhuma variável vale antes
+  disso. Use o domínio, nunca uma URL de deploy anotada antes: ela republica código antigo.
+
+"Prova" é a requisição à API do Supabase descrita em `infra/app-db/cutover/README.md`.
+
+### Dias antes (nada muda para os membros)
+
+- [ ] O push e os lembretes rodam no D1 do Worker, sem consultar o Neon num tick vazio. Se `/api/push/worker` ainda
+      consultar o Neon, **não faça o corte**: chamado a cada 5 min ele nunca deixa o banco dormir, gasta uns 180 CU-h por
+      mês, e o plano Free suspende o banco ao chegar a 100.
+- [ ] No branch principal do `clube-app`: `install.sh` aplicado, Data API com o JWKS do `cf-api` e audience
+      `authenticated`, zero perfis.
+- [ ] Worker publicado com as migrações do D1, `POSTGREST_URL` do branch principal e o código por e-mail ligado (seção 8),
+      com o domínio verificado no Resend. Nenhum cliente o usa ainda.
+- [ ] Vercel: as variáveis só de servidor da seção 8 (`CATALOG_DATABASE_URL`, `CRON_SECRET`, `POSTGREST_SERVICE_ROLE_KEY`).
+      Com zero perfis, o teste do token de serviço responde `200` com `[]`. `CATALOG_DATABASE_URL` já vale no modo Supabase,
+      e o deploy seguinte muda o catálogo de todos. Ela aponta para o `clube-cgdb` desde 14/12/2026: se precisar regravá-la,
+      confira antes os passos 1 e 2 de `infra/catalog-db/neon/README.md` e, depois do deploy, uma busca e o Explorar.
+- [ ] **Ensaio de login.** Com o app do Google **Em produção** na tela de consentimento, abra
+      `https://clubedojogo-api.prismasoft.net/v1/auth/google/start?platform=web&next=/` e entre com uma conta que não esteja
+      na lista de testadores. O site abre **sem login**, e é o esperado: ele ainda usa o Supabase. Confira uma linha em
+      `auth_identities` e um perfil no Neon. Depois peça um código para esse mesmo e-mail e troque-o:
+
+      ```sh
+      api=https://clubedojogo-api.prismasoft.net/v1/auth/email
+      curl -sS "$api/start" -H 'content-type: application/json' -d '{"email":"<e-mail>"}'
+      curl -sS "$api/verify" -H 'content-type: application/json' -d '{"email":"<e-mail>","code":"<código>","platform":"mobile"}'
+      ```
+
+      O `start` responde `202` para qualquer endereço, mas o código só chega a quem está em `auth_identities`. Para provar a
+      entrega num Hotmail, repita tudo com uma conta Google **cadastrada com um endereço Hotmail**, e olhe o spam. Leia
+      `profiles` na Data API com o `access_token` recebido, sem deixá-lo em log. No fim apague as linhas do D1 e conte 0. O
+      perfil que sobra no Neon some no `--truncate-target`.
+- [ ] **App Android:** `gh workflow disable ios-release.yml` **antes da tag**, porque a tag também envia o app ao
+      TestFlight, que o entrega sozinho aos testadores: quem entrasse nele antes do seed ganharia uma conta vazia. Crie as
+      duas variables da seção 8 e depois `gh release create vX.Y.Z --draft --title vX.Y.Z --notes "<novidades>"`. Confira
+      com `gh variable list` que `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_SITE_URL` são
+      `https://clubedojogo.prismasoft.net`: o app recusa redirecionamento, e o domínio antigo passa a redirecionar no corte.
+      Se estiverem só em secrets, que não dá para ler, crie as variables, que têm prioridade. Antes da tag,
+      `gh release view vX.Y.Z --json isDraft` responde `true`, e o mesmo depois que o workflow anexar o APK. Se ele
+      sair publicado, rode na hora `gh release edit vX.Y.Z --draft=true`. Até o corte, nenhuma outra tag `v*` sai: ela
+      publicaria um app já ligado ao Neon.
+- [ ] **App iOS:** `gh workflow enable ios-release.yml` e `gh workflow run ios-release.yml --ref vX.Y.Z -f
+      validate_only=true`. Sem a opção, ele **envia** ao TestFlight. Confira no log "Nada foi enviado".
+- [ ] `psql "$SUPABASE_DIRECT_URL" -c 'select 1'` da máquina que vai rodar o corte (a conexão direta é só IPv6).
+- [ ] `check.sql` responde `open`. Guarde a lista de sessões de `supabase_admin`. Confira os schemas expostos pela API.
+- [ ] No Supabase, confirme que não há `cron.job`, webhooks de banco, Edge Functions nem buckets de Storage em uso.
+- [ ] O papel de `BACKUP_DB_URL` é `postgres` ou membro de `pg_read_all_data`. Outro papel perde o acesso a `public` com o
+      congelamento, e o backup da janela falha.
+- [ ] Veja se a cobrança está ligada (`BILLING_ENABLED` na Vercel). Se estiver, uma compra na janela só é entregue quando a
+      Stripe repetir o aviso.
+- [ ] Grave e apague uma variável `CUTOVER_TEST` com os comandos acima e publique o site uma vez, sem mudar mais nada. Anote
+      quanto demora: a janela tem dois ou três.
+- [ ] Backup do passo 1, com a restauração testada.
+- [ ] Aviso aos membros, por fora do app, com o texto aprovado pelo dono. O app antigo pode abrir parecendo normal, com
+      dados velhos e sem avisar, então o aviso precisa dizer: atualize o app ou recarregue o site; nada feito no app antigo
+      depois da hora marcada é salvo; abra o app, e o site no navegador que costuma usar, antes da janela para enviar
+      anotações pendentes; entre com o Google ou com o código por e-mail, usando o endereço do cadastro. No iPhone, o app novo chega algumas horas depois: até lá, o site.
+- [ ] Um recado individual a cada membro do `email-map.json`, com o endereço exato que ele vai usar. Para ele o do cadastro
+      não serve: o código responde que foi enviado e não chega, e um Google com esse endereço cria uma conta vazia.
+
+### Congelar (evite 04:00 UTC, backup, e 07:00 UTC, "Em alta")
+
+- [ ] `gh api rate_limit` tem folga. Sem cota, os comandos do GitHub falham no meio da janela.
+- [ ] Pare os merges na `master`. `gh workflow disable` em `push-worker.yml`, `trending.yml` e `db-migrations.yml`, e
+      espere as execuções em curso.
+- [ ] `npm run db:supabase-to-neon -- --dry-run --truncate-target --identities-out ops-identities.sql --email-map
+      email-map.json --report report.json`, com a produção como origem e o **branch principal** do `clube-app` como destino.
+      Com `--dry-run` ele abre o destino só para leitura, e as outras opções fazem todas as recusas aparecerem agora.
+- [ ] No D1, `total` é 0.
+- [ ] Se a cópia recusar, se `withoutEmail` não for `[]` ou se o D1 não estiver em 0, **não comece**: o site ainda está no
+      ar. Religue os três workflows com `gh workflow enable` e resolva com calma.
+- [ ] Vercel: grave `MAINTENANCE_MODE` com `true` e publique. O site responde `503` com a página de manutenção, e
+      `/api/health` responde `200`.
+- [ ] `freeze.sql`, com saída 0. Se parar só em sessões de `supabase_admin`, compare com a lista guardada. Se for a mesma,
+      repita com `-v allow_superuser_sessions=yes`, **e use a opção em todo `check.sql` daqui em diante**: sem ela ele
+      responde `incomplete`.
+- [ ] A prova responde `clube_frozen`. Repita de outra rede.
+- [ ] Espere 15 s. `check.sql` responde `frozen`. Guarde os contadores, `server_started` e `counters_reset`.
+- [ ] Rode o workflow **Database backup** e confirme o arquivo no R2 (sem os segredos ele só avisa e não copia nada). Se
+      falhar: `umask 077` e `pg_dump -Fc --no-owner --no-acl -f clube.dump "$SUPABASE_DIRECT_URL"`.
+
+### Copiar
+
+- [ ] `npm run db:supabase-to-neon -- --execute --truncate-target --identities-out ops-identities.sql --email-map
+      email-map.json --report report.json`, com a conexão direta do Supabase como origem e o branch principal do `clube-app`
+      como destino.
+- [ ] D1: carga do seed e segunda contagem (seção 8). `total` e `pending` são iguais a `identities.exported`.
+- [ ] `check.sql` de novo: `frozen`, com os contadores, `server_started` e `counters_reset` iguais aos guardados.
+- [ ] Com o site ainda em manutenção, o dono instala o APK do rascunho e entra com a conta dele. Confere clubes, votos,
+      ranking do ciclo atual e diário contra os de antes, vota uma vez e escreve uma anotação. Uma segunda conta entra pelo
+      código por e-mail. As telas que dependem do site mostram erro neste teste: **o Início, que é a primeira a abrir**,
+      busca, Explorar, mídia da ficha e envio de imagem. Vá direto para a aba Clube.
+
+### Go/no-go (decisão do dono)
+
+Siga só se tudo acima passou: `committed: true`, `identities.withoutEmail` igual a `[]`, as contagens do D1 iguais antes do
+login do dono, os contadores do Supabase parados e o dono vendo os próprios dados no app novo.
+
+**Se não passou,** nada se perde, porque só o teste do dono ficou no Neon:
+
+1. `unfreeze.sql`, e a prova até voltar a lista de jogos.
+2. Apague `MAINTENANCE_MODE` e publique.
+3. Faça a **limpeza**, abaixo.
+
+**Limpeza**, comum às duas voltas: `gh workflow enable` em `push-worker.yml`, `trending.yml` e `db-migrations.yml`; no D1,
+`DELETE FROM auth_identities RETURNING user_id` e contagem 0; apague as duas variables `EXPO_PUBLIC_*` do corte e o
+rascunho do release; desinstale o APK do rascunho dos aparelhos do teste e reinstale o release atual (entrar por ele de novo
+criaria uma linha no D1); avise os membros de que o corte foi adiado e de que o app atual voltou a salvar. O Neon fica com as
+linhas copiadas, e uma nova tentativa usa `--truncate-target` normalmente e a **próxima** versão: a tag já usada não dispara
+o workflow de novo.
+
+### Trocar
+
+- [ ] `moved.sql`, e a prova responde `clube_moved`. Rode **antes** de abrir o site: daqui em diante o `unfreeze.sql` pede
+      uma confirmação explícita.
+- [ ] Vercel: grave `NEXT_PUBLIC_CF_API_URL` e `NEXT_PUBLIC_NEON_DATA_API_URL`, apague `MAINTENANCE_MODE` e publique uma vez
+      só. **O site está aberto a partir daqui.** Prova: `curl -sI https://clubedojogo.prismasoft.net | grep -c
+      apirest` responde 1. É o endereço da Data API do Neon, que só entra no `content-security-policy` no modo novo: com uma
+      URL inválida o site volta, sem avisar, para o Supabase congelado. Se o deploy falhar, o site segue em manutenção:
+      corrija e publique de novo, ou siga a volta de emergência.
+- [ ] O domínio antigo passa a redirecionar, porque o Worker recusa qualquer outra origem:
+
+      ```sh
+      curl -sS -X PATCH 'https://api.vercel.com/v9/projects/clube-do-jogo/domains/clube-do-jogo-coral.vercel.app?slug=artursccs-projects' \
+        -H "authorization: Bearer $VERCEL_TOKEN" -H 'content-type: application/json' \
+        -d '{"redirect":"clubedojogo.prismasoft.net","redirectStatusCode":308}'
+      ```
+
+      `curl -sI https://clube-do-jogo-coral.vercel.app` responde `308` com o domínio principal em `location`.
+- [ ] O dono entra no site e confere os dados. No app do rascunho, abre o Início, a busca, o Explorar e envia uma imagem. No
+      site, testa o mesmo, um convite, uma mensagem com dois aparelhos abertos e uma notificação. Uma conta Google nova cria
+      um perfil.
+- [ ] Feche os terminais que têm `TARGET_DATABASE_URL`. **Nunca mais rode `--truncate-target` contra o branch principal:**
+      apagaria o que os membros gravaram.
+- [ ] **Sem volta a partir daqui,** então só com todos os testes do dono aprovados: publique o release do Android
+      (`gh release edit vX.Y.Z --draft=false`), rode `gh workflow run ios-release.yml --ref vX.Y.Z` e avise os membros.
+
+**Volta de emergência,** só por falha grave logo depois de abrir e **antes de publicar o release do Android ou rodar o
+`ios-release.yml`**. Depois disso, conserte no Neon: quem atualizou ficaria preso a um app sem banco, e o Android não instala
+uma versão menor por cima. O que foi gravado no Neon não volta para o Supabase:
+
+1. No Neon, como `neondb_owner`: `REVOKE USAGE ON SCHEMA public FROM PUBLIC, anon, authenticated, service_role;`. Faça
+   primeiro: a Data API passa a responder `403` a todos na hora, inclusive a abas abertas e ao app novo. Antes de uma nova
+   tentativa, desfaça com `GRANT USAGE ON SCHEMA public TO PUBLIC, anon, authenticated, service_role;` (testado num branch
+   descartável em 15/12/2026).
+2. Grave `MAINTENANCE_MODE` com `true` e publique.
+3. `umask 077` e `pg_dump -Fc --no-owner --no-acl -f neon-volta.dump "<URL direta do Neon>"`.
+4. `psql -X -v allow_after_move=yes -f infra/app-db/cutover/unfreeze.sql "$SUPABASE_DIRECT_URL"`, e a prova até voltar a
+   lista de jogos.
+5. Apague `NEXT_PUBLIC_CF_API_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL` e `MAINTENANCE_MODE` e publique uma vez só.
+6. Faça a **limpeza**, acima.
+
+### Depois
+
+- [ ] **No mesmo dia, antes das 04:00 UTC:** `BACKUP_DB_URL` aponta para o `clube-app`, pelo host direto (sem `-pooler`). Rode
+      o workflow e confirme o arquivo. Sem isso, a primeira noite copia o Supabase congelado e o Neon fica sem backup. Teste
+      a restauração num banco **vazio** de um branch do Neon: a restauração para na primeira tabela que já existe, e o dump
+      traz a extensão `pg_session_jwt`, que um Postgres comum não tem.
+- [ ] O D1 não entra nesse backup. Em hora calma, porque o banco não atende durante a exportação: `npx wrangler d1 export
+      OPS_DB --remote --output ops.sql`, guardado com permissão 600 (tem e-mails).
+- [ ] Religue `trending.yml`. `push-worker.yml` fica desligado: o Worker assume.
+- [ ] `db-migrations.yml` fica **desligado**: ele aponta para o Supabase. Até existir o equivalente para o Neon, nenhum PR
+      com migração entra.
+- [ ] Apague `ops-identities.sql`, `email-map.json` e `report.json` da máquina.
+- [ ] Por 72 h, veja no painel do Neon se o `clube-app` dorme de madrugada e se a projeção do mês fica abaixo de 75 CU-h e
+      de 3,5 GB de saída. Se ele não dormir, algo está consultando o banco sem ninguém usando.
+- [ ] Por 30 dias, repita a prova toda semana. `permission denied` quer dizer protegido, mas sem a mensagem: rode
+      `freeze.sql`, que mantém a mensagem nova. Se o Supabase pausar o projeto, os dados seguem guardados.
+- [ ] No dia 30: dump final com restauração testada. Pausar ou apagar o projeto Supabase pede uma aprovação separada do dono.
