@@ -148,7 +148,7 @@ export function AccountDataControls() {
           title="Baixar meus dados"
           subtitle="Perfil, biblioteca, votos e comentários"
           trailing={accountExport.busy ? <span className="text-subhead">Preparando…</span> : undefined}
-          onClick={() => void accountExport.run()}
+          onClick={isDemo ? undefined : () => void accountExport.run()}
         />
         <ListRow
           leading={<NotebookPen className="size-5" />}

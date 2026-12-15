@@ -40,8 +40,8 @@ export function takeVerifier(): string | null {
   return verifier;
 }
 
-export function dropVerifier(): void {
-  pendingVerifier = null;
+export function dropVerifier(verifier: string): void {
+  if (pendingVerifier === verifier) pendingVerifier = null;
 }
 
 type Outcome = { code: string } | null;

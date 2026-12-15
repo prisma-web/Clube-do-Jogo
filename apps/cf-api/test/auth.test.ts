@@ -10,6 +10,7 @@ const legacyId = "2f1f3c3e-0000-4000-8000-000000000001";
 const bruno = { sub: "google-bruno", email: "bruno@example.com" };
 const verifier = "v".repeat(43);
 const challenge = createHash("sha256").update(verifier).digest("base64url");
+const WEB_ERROR_PAGE = `${WEB_ORIGIN}/auth/auth-code-error`;
 const mobileStart = { platform: "mobile", redirect_uri: MOBILE_CALLBACK, code_challenge: challenge, next: "/c/clube" };
 
 type TokenResponse = { access_token: string; refresh_token?: string; expires_in: number; user: { id: string; email: string } };
@@ -111,16 +112,27 @@ describe("GET /v1/auth/google/callback", () => {
     }
   });
 
-  it("accepts each state once and only for ten minutes", async () => {
+  const sessionsOpened = (h: ReturnType<typeof createHarness>) => h.sqlite.prepare("SELECT count(*) AS n FROM auth_sessions").get()?.n;
+  const codesIssued = (h: ReturnType<typeof createHarness>) => h.sqlite.prepare("SELECT count(*) AS n FROM auth_exchange_codes").get()?.n;
+
+  function assertInvalidState(response: Response, page: string) {
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), `${page}?error=invalid_state`);
+    assert.equal(response.headers.get("set-cookie"), null);
+  }
+
+  it("accepts each web state once and only for ten minutes, then sends the member to the web error page", async () => {
     const h = createHarness();
     const first = await h.start({ platform: "web" });
     h.google.nextIdToken = () => idToken(ana);
-    assert.equal((await h.callback(first, "code=c")).status, 302);
-    assert.equal((await h.callback(first, "code=c")).status, 400);
+    assert.equal((await h.callback(first, "code=c")).headers.get("location"), `${WEB_ORIGIN}/inicio`);
+    assertInvalidState(await h.callback(first, "code=c"), WEB_ERROR_PAGE);
 
     const second = await h.start({ platform: "web" });
     h.advance(10 * 60 * 1000 + 1);
-    assert.equal((await h.callback(second, "code=c")).status, 400);
+    assertInvalidState(await h.callback(second, "code=c"), WEB_ERROR_PAGE);
+    assert.equal(h.google.tokenRequests.length, 1);
+    assert.equal(sessionsOpened(h), 1);
   });
 
   it("refuses a web callback in a browser that did not start the sign-in", async () => {
@@ -128,9 +140,47 @@ describe("GET /v1/auth/google/callback", () => {
     const attacker = await h.start({ platform: "web" });
     const victim = await h.start({ platform: "web" });
     h.google.nextIdToken = () => idToken(ana);
-    assert.equal((await h.callback({ ...attacker, stateCookie: "" }, "code=c")).status, 400);
-    assert.equal((await h.callback({ ...attacker, stateCookie: victim.stateCookie }, "code=c")).status, 400);
+    assertInvalidState(await h.callback({ ...attacker, stateCookie: "" }, "code=c"), WEB_ERROR_PAGE);
+    const another = await h.start({ platform: "web" });
+    assertInvalidState(await h.callback({ ...another, stateCookie: victim.stateCookie }, "code=c"), WEB_ERROR_PAGE);
     assert.equal(h.google.tokenRequests.length, 0);
+    assert.equal(sessionsOpened(h), 0);
+    assert.equal((await h.callback(victim, "code=c")).headers.get("location"), `${WEB_ORIGIN}/inicio`);
+  });
+
+  it("returns a reused, expired or purged app state to the app that started it, without a code", async () => {
+    for (const scheme of ["clubedojogo", "clubedojogo-next"]) {
+      const h = createHarness();
+      const redirect = `${scheme}://auth/callback`;
+      const query = { ...mobileStart, redirect_uri: redirect };
+      h.google.nextIdToken = () => idToken(ana);
+      const used = await h.start(query);
+      assert.match((await h.callback(used, "code=c")).headers.get("location") ?? "", new RegExp(`^${redirect}\\?code=`));
+      assertInvalidState(await h.callback(used, "code=c"), redirect);
+
+      const expired = await h.start(query);
+      const purged = await h.start(query);
+      h.advance(10 * 60 * 1000 + 1);
+      assertInvalidState(await h.callback(expired, "code=c"), redirect);
+      await purgeExpired(h.env.OPS_DB, h.now());
+      assertInvalidState(await h.callback(purged, "code=c"), redirect);
+      assert.equal(h.google.tokenRequests.length, 1);
+      assert.equal(codesIssued(h), 0);
+      assert.equal(sessionsOpened(h), 0);
+    }
+  });
+
+  it("sends a missing, unknown or forged state to the web error page and never outside MOBILE_SCHEMES", async () => {
+    const h = createHarness();
+    h.google.nextIdToken = () => idToken(ana);
+    assertInvalidState(await h.request("/v1/auth/google/callback?code=c"), WEB_ERROR_PAGE);
+    for (const state of ["unknown", "evil.abc", "https://evil.test", "clubedojogo", "clubedojogo-nextabc"]) {
+      assertInvalidState(await h.callback({ state: encodeURIComponent(state), stateCookie: `__Host-oauth_state=${state}` }, "code=c"), WEB_ERROR_PAGE);
+    }
+    assertInvalidState(await h.callback({ state: "clubedojogo.forged", stateCookie: "" }, "code=c"), "clubedojogo://auth/callback");
+    assert.equal(h.google.tokenRequests.length, 0);
+    assert.equal(sessionsOpened(h), 0);
+    assert.equal(codesIssued(h), 0);
   });
 
   it("refuses id_tokens that are unverified, signed by another key, issued to another client or missing claims", async () => {

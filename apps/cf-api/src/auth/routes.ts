@@ -88,6 +88,22 @@ function mobileCallbacks(env: Env): string[] {
   return env.MOBILE_SCHEMES.split(",").map((scheme) => `${scheme.trim()}://auth/callback`);
 }
 
+function schemeTag(callback: string): string {
+  return `${callback.slice(0, callback.indexOf(":"))}.`;
+}
+
+function newState(start: OAuthState): string {
+  return start.platform === "mobile" ? schemeTag(start.redirectUri) + randomToken() : randomToken();
+}
+
+function webErrorPage(env: Env): string {
+  return `${env.WEB_ORIGIN}/auth/auth-code-error`;
+}
+
+function invalidStatePage(env: Env, state: string): string {
+  return mobileCallbacks(env).find((callback) => state.startsWith(schemeTag(callback))) ?? webErrorPage(env);
+}
+
 function googleRedirectUri(c: Context<AppEnv>): string {
   return new URL("/v1/auth/google/callback", c.req.url).toString();
 }
@@ -141,7 +157,7 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     const codeVerifier = randomToken();
     const start = parseStart(c, codeVerifier);
     if (!start) return c.json({ error: "invalid_request" }, 400);
-    const state = randomToken();
+    const state = newState(start);
     await saveOAuthState(c.env.OPS_DB, state, start, now() + STATE_TTL_MS);
     if (start.platform === "web") {
       setCookie(c, STATE_COOKIE, state, { httpOnly: true, sameSite: "Lax", maxAge: STATE_TTL_MS / 1000, prefix: "host" });
@@ -159,11 +175,11 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     const stateParam = text(c.req.query("state"));
     const state = await takeOAuthState(c.env.OPS_DB, stateParam, now());
     if (!state || (state.platform === "web" && getCookie(c, STATE_COOKIE, "host") !== stateParam)) {
-      return c.json({ error: "invalid_state" }, 400);
+      return c.redirect(withParams(invalidStatePage(c.env, stateParam), { error: "invalid_state" }), 302);
     }
     if (state.platform === "web") deleteCookie(c, STATE_COOKIE, { prefix: "host" });
     const fail = (error: string) =>
-      c.redirect(withParams(state.platform === "web" ? `${c.env.WEB_ORIGIN}/auth/auth-code-error` : state.redirectUri, { error }), 302);
+      c.redirect(withParams(state.platform === "web" ? webErrorPage(c.env) : state.redirectUri, { error }), 302);
 
     const code = c.req.query("code");
     if (!code) return fail("access_denied");

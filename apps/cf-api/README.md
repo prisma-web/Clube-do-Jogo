@@ -22,6 +22,11 @@ Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authentic
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
 D1 keeps only hashes of refresh tokens and exchange codes.
 
+A callback whose `state` is missing, unknown, expired or already used, or whose web state cookie does not match, signs
+nobody in and redirects with `?error=invalid_state`. The `state` of an app sign-in starts with the app's scheme
+(`<scheme>.<random>`), so the Worker returns to `<scheme>://auth/callback` even after the stored row is gone. The scheme
+must be in `MOBILE_SCHEMES`; every other `state` goes to `${WEB_ORIGIN}/auth/auth-code-error`.
+
 A Google sign-in links to an existing account without a `google_sub` only when that row has
 `legacy_link_allowed = 1` and Google vouches for the email: a verified Gmail address, or a Workspace account whose
 `hd` claim is the email's domain. Linking clears the flag. Set it only on the accounts migrated from Supabase.

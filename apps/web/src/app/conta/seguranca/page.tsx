@@ -23,6 +23,7 @@ import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Copy, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
 import { AccountDataControls } from "@/components/account-data-controls";
+import { useAppPick } from "@/components/app-provider";
 import { GoogleSecurity } from "@/components/google-security";
 import { webCf } from "@/lib/cf-ports";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export default function Security() {
 }
 
 function PasswordSecurity() {
+  const { isDemo } = useAppPick("isDemo");
   const [password, setPassword] = useState("");
   const [nonce, setNonce] = useState("");
   const [needsReauthentication, setNeedsReauthentication] = useState(false);
@@ -422,7 +424,7 @@ function PasswordSecurity() {
         )}
         <ListRow
           title={<span className="tone-negative tone-text">Encerrar outras sessões</span>}
-          onClick={busy ? undefined : () => setEndingSessions(true)}
+          onClick={busy || isDemo ? undefined : () => setEndingSessions(true)}
         />
       </ListSection>
 
