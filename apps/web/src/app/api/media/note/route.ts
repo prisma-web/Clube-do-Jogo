@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 import { imageBytesProblem, mediaImageLabels, NOTE_IMAGE, NOTE_IMAGE_MAX_GIF_BYTES } from "@clube-do-jogo/domain";
@@ -7,7 +8,7 @@ export const runtime = "nodejs";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   if (!serverPrivateMedia()) return new Response(null, { status: 404, headers: PRIVATE });
   const db = await createClient();
   const userId = await requestUserId(db);
@@ -23,4 +24,4 @@ export async function POST(request: Request) {
     console.error("Note image upload failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: mediaImageLabels.uploadFailed }, { status: 502 });
   }
-}
+});

@@ -1,8 +1,9 @@
 import { isSearchableQuery, normalizeSearchQuery } from "@clube-do-jogo/data";
+import { identityRoute } from "@/lib/api-route";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
 import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
-export async function GET(request: Request) {
+export const GET = identityRoute(async function GET(request: Request) {
   const q = normalizeSearchQuery(new URL(request.url).searchParams.get("q"));
   if (!isSearchableQuery(q))
     return Response.json(
@@ -22,4 +23,4 @@ export async function GET(request: Request) {
       { status: 503 },
     );
   }
-}
+});

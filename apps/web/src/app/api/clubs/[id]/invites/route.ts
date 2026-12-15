@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { uuidPattern } from "@clube/catalog-contracts";
 import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
-export async function POST(
+export const POST = identityRoute(async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -81,4 +82,4 @@ export async function POST(
     },
     { headers: { "Cache-Control": "no-store" } },
   );
-}
+});

@@ -1,6 +1,6 @@
 import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { createClient } from "@supabase/supabase-js";
-import type { DatabasePort } from "@clube-do-jogo/data";
+import type { Database, DatabasePort } from "@clube-do-jogo/data";
 import { cfBackend } from "./cf-backend";
 import { serviceDatabase, type ServiceDatabase } from "./neon-server";
 
@@ -120,16 +120,21 @@ function supabaseService(): ServiceDatabase | null {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
   if (serviceClient?.url !== url || serviceClient.key !== key)
-    serviceClient = { url, key, client: createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) };
+    serviceClient = { url, key, client: createClient<Database>(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) };
   return serviceClient;
 }
 
 const loggedServiceFailures = new Set<string>();
 
-function logServiceFailure(code: string) {
-  if (loggedServiceFailures.has(code)) return;
-  loggedServiceFailures.add(code);
-  console.error(`The Neon Data API did not answer the visitor limit as service_role (${code}), so visitors get 503. Check POSTGREST_SERVICE_ROLE_KEY.`);
+function logServiceFailure(status: number, code: string | undefined) {
+  const reason = code || (status ? `HTTP ${status}` : "no answer");
+  if (loggedServiceFailures.has(reason)) return;
+  loggedServiceFailures.add(reason);
+  console.error(
+    status === 401 || status === 403
+      ? `The Neon Data API refused the server as service_role (${reason}), so visitors get 503. Check POSTGREST_SERVICE_ROLE_KEY.`
+      : `The Neon Data API did not answer the visitor limit (${reason}), so visitors get 503.`,
+  );
 }
 
 export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
@@ -141,9 +146,10 @@ export async function anonymousGate(headers: Headers): Promise<AnonymousGateResu
       bucket_name: "catalog",
     });
     if (error || typeof data !== "boolean") {
-      if (cfBackend) logServiceFailure(error?.code || `HTTP ${status}`);
+      if (cfBackend) logServiceFailure(status, error?.code);
       return "unavailable";
     }
+    loggedServiceFailures.clear();
     return data ? "ok" : "limited";
   } catch {
     return "unavailable";

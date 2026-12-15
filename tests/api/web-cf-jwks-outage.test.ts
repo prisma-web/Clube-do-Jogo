@@ -17,6 +17,7 @@ async function workerEnv(kid: string) {
 const env = await workerEnv('worker-key');
 const rotated = await workerEnv('next-key');
 const MINUTE = 60_000;
+const COOLDOWN = 5_000;
 const down = () => new Response('bad gateway', { status: 502 });
 const publish = async (signer: Env) => {
   const { jwks } = await signingKeys(signer);
@@ -24,7 +25,12 @@ const publish = async (signer: Env) => {
 };
 
 let keys: () => Response = down;
-globalThis.fetch = (async (input: RequestInfo | URL) => (String(input) === `${API}/.well-known/jwks.json` ? keys() : Response.json('ok'))) as typeof fetch;
+let keyReads = 0;
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  if (String(input) !== `${API}/.well-known/jwks.json`) return Response.json('ok');
+  keyReads += 1;
+  return keys();
+}) as typeof fetch;
 
 let routeHeaders = new Headers();
 mock.module('next/headers', { exports: { headers: async () => routeHeaders, cookies: async () => ({ getAll: () => [], set() {} }) } });
@@ -39,7 +45,11 @@ const PERSON = { userId: '11111111-1111-4111-8111-111111111111', email: 'ana@exa
 const token = (signer = env) => issueAccessToken(signer, PERSON, Math.floor(Date.now() / 1000));
 const read = (bearer: string, path = '/api/account/export') => proxy(new NextRequest(`http://localhost${path}`, { headers: { authorization: `Bearer ${bearer}` } }));
 
-beforeEach(() => log.mock.resetCalls());
+beforeEach(() => {
+  log.mock.resetCalls();
+  mock.timers.tick(COOLDOWN);
+  keyReads = 0;
+});
 
 test('while the Worker keys are out of reach members get 503, not an expired session, and the log says why', async () => {
   for (const path of ['/api/account/export', '/api/search?q=hades']) {
@@ -54,6 +64,24 @@ test('while the Worker keys are out of reach members get 503, not an expired ses
 test('a key answer that is not a key set counts as out of reach', async () => {
   keys = () => Response.json({ oops: true });
   assert.equal((await read(await token())).status, 503);
+  assert.equal(keyReads, 1);
+});
+
+test('an outage costs one read of the keys every few seconds and one log line a minute, however many requests arrive', async () => {
+  mock.timers.tick(MINUTE);
+  keys = down;
+  const burst = async () => {
+    for (let n = 0; n < 25; n += 1) assert.equal((await read(await token())).status, 503);
+    assert.ok((await Promise.all(Array.from({ length: 25 }, async () => (await read(await token())).status))).every((status) => status === 503));
+  };
+  await burst();
+  assert.deepEqual([keyReads, log.mock.callCount()], [1, 1]);
+  mock.timers.tick(COOLDOWN);
+  await burst();
+  assert.deepEqual([keyReads, log.mock.callCount()], [2, 1]);
+  mock.timers.tick(MINUTE);
+  await burst();
+  assert.deepEqual([keyReads, log.mock.callCount()], [3, 2]);
 });
 
 test('a route handler does not take an unreadable key set for a signed-out member', async () => {
@@ -74,7 +102,9 @@ test('access returns with the keys, and they outlive a short outage', async () =
 test('a new signing key is picked up at once, long before the kept keys age out', async () => {
   keys = down;
   assert.equal((await read(await token(rotated))).status, 503, 'the new key cannot be read yet');
+  assert.equal((await read(await token(env))).status, 200, 'the kept key still opens the gate during the pause');
   keys = await publish(rotated);
+  mock.timers.tick(COOLDOWN);
   assert.equal((await read(await token(rotated))).status, 200);
   assert.equal((await read(await token(env))).status, 401, 'the withdrawn key no longer opens the gate');
 });

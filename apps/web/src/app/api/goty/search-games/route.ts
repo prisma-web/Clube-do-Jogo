@@ -4,6 +4,7 @@ import {
   type GotySearchGameResult,
 } from "@clube-do-jogo/domain";
 import type { CatalogGame } from "@clube/catalog-contracts";
+import { identityRoute } from "@/lib/api-route";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
@@ -22,7 +23,7 @@ function curated(query: string, limit: number): GotySearchGameResult[] {
   ).slice(0, limit);
 }
 
-export async function GET(request: Request) {
+export const GET = identityRoute(async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const query = (params.get("q") || "").trim().slice(0, 120);
   const includeAllYears = params.get("includeAllYears") === "true";
@@ -70,4 +71,4 @@ export async function GET(request: Request) {
     { items, source: "catalog", only2026: !includeAllYears },
     { headers: { "Cache-Control": "private, no-store" } },
   );
-}
+});

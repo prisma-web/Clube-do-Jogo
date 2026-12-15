@@ -2,7 +2,7 @@ type Env = Record<string, string | undefined>;
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 const tailnetHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net$/i;
-const hostedSupabase = /(?:^|\.)supabase\.(?:co|com|in)$/i;
+export const hostedSupabase = /(?:^|\.)supabase\.(?:co|com|in)$/i;
 
 export function previewSupabaseUrlAllowed(
   value: string | undefined,

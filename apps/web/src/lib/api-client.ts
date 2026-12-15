@@ -2,7 +2,7 @@ import type { AccessTokenOptions } from "@clube-do-jogo/data";
 import { webCf } from "./cf-ports";
 
 function sameSite(path: string): boolean {
-  return typeof location !== "undefined" && new URL(path, location.origin).origin === location.origin;
+  return typeof document !== "undefined" && new URL(path, document.baseURI).origin === location.origin;
 }
 
 async function untilAborted<T>(start: () => Promise<T>, signal: AbortSignal | null | undefined): Promise<T> {

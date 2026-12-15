@@ -1,4 +1,5 @@
 import { GOTY_2026_EDITION_YEAR } from "@clube-do-jogo/domain";
+import { identityRoute } from "@/lib/api-route";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -8,7 +9,7 @@ function normalize(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-z0-9]+/gi, " ").toLowerCase().trim();
 }
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
   if (!(await getRequestClaims(supabase)))
     return Response.json({ error: "Entre na sua conta para continuar." }, { status: 401 });
@@ -65,4 +66,4 @@ export async function POST(request: Request) {
     next: offset + unmatched,
     remaining: Math.max(0, byQuery.size - offset - batch.length),
   });
-}
+});

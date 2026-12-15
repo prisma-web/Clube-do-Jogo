@@ -255,7 +255,8 @@ the web server no longer uses the old service token, because removing it invalid
 ### Service token for the web server
 
 The web server does not hold `JWT_SIGNING_KEY`, so it needs a static token: the Vercel variable
-`POSTGREST_SERVICE_ROLE_KEY`, which no code reads yet. It has the claims of the Worker's own service role token and a
+`POSTGREST_SERVICE_ROLE_KEY`, which the site reads in Cloudflare mode (`apps/web/src/lib/neon-server.ts`) for its
+route handlers and the visitor limit. It has the claims of the Worker's own service role token and a
 long expiry. It bypasses RLS, so treat it like the database password. The Worker never reads it.
 
 Mint it from the repository root with Node 22.18 or later and the signing key in a file outside the repository:

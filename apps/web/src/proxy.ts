@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { keysUnavailableResponse } from "@/lib/api-route";
 import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
 import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/public-catalog";
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 import { cfBackend } from "@/lib/cf-backend";
 import { requestDatabase } from "@/lib/neon-server";
-import { requestIdentity, WorkerKeysUnavailableError, type RequestIdentity } from "@/lib/request-identity";
+import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
   const target = catalogRewrite(request.method, request.nextUrl, visitor);
@@ -134,11 +135,7 @@ export async function proxy(request: NextRequest) {
     try {
       identity = await requestIdentity(request.headers, supabase);
     } catch (error) {
-      if (!(error instanceof WorkerKeysUnavailableError)) throw error;
-      return NextResponse.json(
-        { error: "Não foi possível confirmar sua sessão agora. Tente novamente em instantes." },
-        { status: 503 },
-      );
+      return keysUnavailableResponse(error);
     }
     if (!identity) {
       if (useBearer || !(localMedia || isPublicCatalogApi(request.method, path))) return unauthorized();

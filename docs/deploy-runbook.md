@@ -835,11 +835,17 @@ vêm antes das variáveis que ligam o login.
 - [ ] O `cf-api` fica num subdomínio do mesmo site (`clubedojogo-api.prismasoft.net`): o cookie `__Host-refresh_token`
       é `SameSite=Lax` e o site o envia com `credentials: 'include'` em `/v1/auth/refresh`, `/logout` e
       `/delete-account`.
-- [ ] Vercel, só no servidor (Production e Preview que forem testar), antes das duas variáveis públicas abaixo:
-      `POSTGREST_SERVICE_ROLE_KEY` com o token estático gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a
-      passo e teste com `curl` em `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao
-      trocar a `JWT_SIGNING_KEY`. Sem ele, no modo Cloudflare toda leitura do catálogo sem conta (busca, Explorar, jogo)
-      responde `503`, e o log cita a variável.
+- [ ] Vercel, só no servidor (Production e Preview que forem testar), antes das duas variáveis públicas abaixo: no
+      modo Cloudflare o site não lê o Vault do Supabase, então `CATALOG_DATABASE_URL` (o login `catalog_web` no pooler
+      do `clube-cgdb`, passo 3 de `infra/catalog-db/neon/README.md`; uma URL do Supabase é recusada) e `CRON_SECRET` (o
+      mesmo valor do secret `CRON_SECRET` do GitHub e do `TRENDING_CRON_SECRET` do Worker) precisam estar definidas
+      direto na Vercel. Sem a primeira, o catálogo inteiro responde `503`. Sem a segunda, `/api/push/worker` e
+      `/api/explore/trending` respondem `401`, e param push, lembretes de encontro e "Em alta".
+- [ ] Vercel, só no servidor, também antes das variáveis públicas: `POSTGREST_SERVICE_ROLE_KEY` com o token estático
+      gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a passo e teste com `curl` em
+      `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao trocar a `JWT_SIGNING_KEY`.
+      No modo Cloudflare ele sustenta o limite de visitantes, o catálogo, convites, exportação de dados, compras, o
+      webhook de pagamento e o push. Sem ele, essas rotas respondem `503`, e o log cita a variável.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`
       dele, `https://clubedojogo-api.prismasoft.net`; com outra, como a de `*.workers.dev`, todo membro recebe `401` no
       `/api`) e `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`).

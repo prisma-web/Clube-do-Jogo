@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { uuidPattern } from "@clube/catalog-contracts";
@@ -10,7 +11,7 @@ import {
 import { enqueueNativePushNotification } from "@/lib/push-native";
 import { requestUserId } from "@/lib/request-user";
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const db = await createClient();
   const userId = await requestUserId(db);
   const user = userId ? { id: userId } : null;
@@ -85,4 +86,4 @@ export async function POST(request: Request) {
     }
   }
   return Response.json({ queued: true }, { status: 202 });
-}
+});

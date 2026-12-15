@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { projectCatalogGames } from "@/lib/catalog-projection";
@@ -10,7 +11,7 @@ import { publicCatalogGame } from "@/lib/public-catalog";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 
-export async function GET(
+export const GET = identityRoute(async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -127,4 +128,4 @@ export async function GET(
       { status: 503 },
     );
   }
-}
+});

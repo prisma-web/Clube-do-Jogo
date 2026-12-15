@@ -1,16 +1,28 @@
 import "server-only";
-import { localDevelopment } from "./local-preview";
+import { hostedSupabase, localDevelopment } from "./local-preview";
 import pg from "pg";
 import type { CatalogClient, CatalogGame } from "@clube/catalog-contracts";
 import { genrePatterns, platformCatalog } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { cfBackend } from "./cf-backend";
 import { createFileCatalog } from "./file-catalog";
 import { localCatalogDirectory } from "./local-catalog";
 import { catalogPoolConfig } from "./catalog-pool";
 import { catalogSearchSql } from "./catalog-search-sql";
 import { serverSecret } from "./server-secret";
 let pool: pg.Pool | undefined;
+let supabaseCatalogLogged = false;
+
+function leftOnSupabase(url: string) {
+  return URL.canParse(url) && hostedSupabase.test(new URL(url).hostname);
+}
+
 export async function catalogDatabaseUrl() {
-  return process.env.CATALOG_DATABASE_URL || (await serverSecret("catalog_database_url"));
+  const url = process.env.CATALOG_DATABASE_URL || (await serverSecret("catalog_database_url"));
+  if (!cfBackend || !url || !leftOnSupabase(url)) return url;
+  if (!supabaseCatalogLogged)
+    console.error("CATALOG_DATABASE_URL still points at Supabase, which Cloudflare mode does not use: set it to the Neon catalog.");
+  supabaseCatalogLogged = true;
+  return null;
 }
 export async function catalogDatabase() {
   if (pool) return pool;

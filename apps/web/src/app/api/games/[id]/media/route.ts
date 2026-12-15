@@ -1,7 +1,8 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { catalog } from "@/lib/catalog";
 import { uuidPattern } from "@clube/catalog-contracts";
-export async function POST(
+export const POST = identityRoute(async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -37,4 +38,4 @@ export async function POST(
       { status: 503 },
     );
   }
-}
+});

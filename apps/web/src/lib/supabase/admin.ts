@@ -1,7 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@clube-do-jogo/data';
+import { cfBackend } from '../cf-backend';
+import { serviceDatabase } from '../neon-server';
 
 export function createAdminClient() {
+  if (cfBackend) return serviceDatabase()?.client ?? null;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 

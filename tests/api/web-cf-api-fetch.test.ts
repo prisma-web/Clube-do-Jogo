@@ -5,7 +5,9 @@ const API = 'https://api.clube.test';
 process.env.NEXT_PUBLIC_CF_API_URL = API;
 process.env.NEXT_PUBLIC_NEON_DATA_API_URL = 'https://neon.test/rest/v1';
 const SITE = 'https://clube.test';
+const page = { baseURI: `${SITE}/jogos` };
 Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL(`${SITE}/jogos`) });
+Object.defineProperty(globalThis, 'document', { configurable: true, value: page });
 
 type Call = { path: string; authorization: string | null; init: RequestInit | undefined };
 let calls: Call[] = [];
@@ -142,13 +144,21 @@ test('the token never leaves for another origin', async () => {
   assert.ok(calls.every((call) => call.authorization), 'this site still gets it');
 });
 
+test('a path is resolved like fetch does, against the base of the document', async (t) => {
+  t.after(() => Object.assign(page, { baseURI: `${SITE}/jogos` }));
+  page.baseURI = 'https://elsewhere.test/';
+  await apiFetch('/api/discover');
+  await apiFetch(`${SITE}/api/discover`);
+  assert.deepEqual(calls.map((call) => Boolean(call.authorization)), [false, true]);
+});
+
 test('outside a browser there is no site of its own, so no token', async () => {
-  const site = Object.getOwnPropertyDescriptor(globalThis, 'location')!;
-  Reflect.deleteProperty(globalThis, 'location');
+  const site = Object.getOwnPropertyDescriptor(globalThis, 'document')!;
+  Reflect.deleteProperty(globalThis, 'document');
   try {
     await apiFetch('/api/discover');
   } finally {
-    Object.defineProperty(globalThis, 'location', site);
+    Object.defineProperty(globalThis, 'document', site);
   }
   assert.deepEqual(calls.map((call) => call.authorization), [null]);
 });

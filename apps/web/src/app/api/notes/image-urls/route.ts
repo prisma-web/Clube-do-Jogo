@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 import { isNoteImageKey, NOTE_IMAGE_URLS_MAX_KEYS, noteImageKeyOwnedBy } from "@clube-do-jogo/domain";
@@ -15,7 +16,7 @@ function requestedKeys(body: ApiUntrustedBody<"noteImageUrls"> | null): string[]
   return keys.every(isNoteImageKey) ? [...new Set(keys)] : null;
 }
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   if (!serverPrivateMedia()) return new Response(null, { status: 404, headers: PRIVATE });
   const db = await createClient();
   const userId = await requestUserId(db);
@@ -37,4 +38,4 @@ export async function POST(request: Request) {
     console.error("Note image signing failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: "Não foi possível carregar as imagens agora." }, { status: 502, headers: PRIVATE });
   }
-}
+});

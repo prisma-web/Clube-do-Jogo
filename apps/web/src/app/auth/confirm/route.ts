@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { authLinkDefaultTarget, authLinkFailureReason, isEmailLinkType } from "@clube-do-jogo/domain";
+import { cfBackend } from "@/lib/cf-backend";
 import { createClient } from "@/lib/supabase/server";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { authRedirectTarget } from "@/lib/redirects";
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
     );
 
   const tokenHash = params.get("token_hash");
+  const code = params.get("code");
+  if (cfBackend && (tokenHash || code)) return fail("invalid_link");
   if (tokenHash) {
     if (!isEmailLinkType(type)) return fail("invalid_link");
     const supabase = await createClient();
@@ -47,7 +50,6 @@ export async function GET(request: Request) {
     return redirect(next);
   }
 
-  const code = params.get("code");
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
