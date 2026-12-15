@@ -3,6 +3,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import pg from 'pg';
+import { queueMemberPushes } from '../../apps/cf-api/src/push/member-pushes';
+import { upsertSubscription } from '../../apps/cf-api/src/push/store';
+import type { Postgrest } from '../../apps/cf-api/src/realtime/postgrest';
+import { createD1 } from '../../apps/cf-api/test/harness';
 import { issuer, session, URLS, type Person } from './neon-session';
 
 const id = (n: number) => `00000000-0000-4000-c0c0-${String(n).padStart(12, '0')}`;
@@ -778,4 +782,88 @@ test('unassured and deleted sessions are still rejected by assure_reader, profil
     assert.equal((await c.attempt('SELECT profile_follows($1)', [live.id])).error?.code, '42501');
     assert.equal(await c.call<string>('api_gate($1)', ['catalog']), 'unassured');
   });
+});
+
+async function outboxOf(n: number, slug: string) {
+  const owner = person(n, `${slug}-a@gmail.com`);
+  const guest = person(n + 1, `${slug}-b@gmail.com`);
+  await committed(async (c) => {
+    await c.asService();
+    for (const who of [owner, guest]) await c.call('ensure_profile($1)', [who.id]);
+  });
+  const club = await committed(async (c) => {
+    await c.asUser(owner);
+    return c.call<string>('(create_club($1, $1)).id', [slug]);
+  });
+  const invite = await committed(async (c) => {
+    await c.asUser(owner);
+    return c.call<{ token: string }>('create_club_invite($1)', [club]);
+  });
+  await committed(async (c) => {
+    await c.asUser(guest);
+    await c.call('redeem_club_invite($1)', [invite.token]);
+  });
+
+  const { d1, sqlite } = createD1();
+  await upsertSubscription(d1, { userId: owner.id, endpoint: `https://fcm.googleapis.com/fcm/send/${slug}`, p256dh: 'k', auth: 'a', userAgent: null }, Date.now());
+  const answer = (body: unknown) => ({ ok: true, status: 200, body });
+  const asWorker = <T extends pg.QueryResultRow>(sql: string, params: unknown[]) =>
+    committed(async (c, client) => {
+      await c.asService();
+      return (await client.query<T>(sql, params)).rows;
+    });
+  const neon = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      assert.equal(name, 'claim_user_push_jobs');
+      return answer(await asWorker('SELECT * FROM claim_user_push_jobs($1)', [args.target_limit]));
+    },
+    call: async (method: string, path: string, { query, body }: { query: URLSearchParams; body?: Record<string, unknown> }) => {
+      assert.equal(path, 'notification_outbox');
+      if (method === 'GET') {
+        assert.equal(query.get('recipient_user_id'), 'not.is.null');
+        const states = query.get('state')!.slice('in.('.length, -1).split(',');
+        return answer(await asWorker('SELECT id FROM notification_outbox WHERE recipient_user_id IS NOT NULL AND state = ANY ($1) LIMIT $2', [states, query.get('limit')]));
+      }
+      assert.deepEqual([method, query.get('state')], ['PATCH', 'eq.user_sending']);
+      const ids = query.get('id')!.slice('in.('.length, -1).split(',');
+      return answer(
+        await asWorker("UPDATE notification_outbox SET state = $2, lease_until = $3, last_error = $4 WHERE id = ANY ($1) AND state = 'user_sending' RETURNING id", [ids, body!.state, body!.lease_until, body!.last_error]),
+      );
+    },
+  } as unknown as Postgrest;
+  return {
+    d1,
+    neon,
+    owner,
+    asWorker,
+    drain: () => queueMemberPushes(d1, neon, Date.now()),
+    queued: () => sqlite.prepare('SELECT user_id, channel, payload_json FROM push_outbox').all(),
+    state: async () => (await asWorker('SELECT DISTINCT state FROM notification_outbox WHERE recipient_user_id = $1', [owner.id])).map((row) => row.state),
+  };
+}
+
+test('the Worker claims, queues and closes each member push once on the real schema', async () => {
+  const { owner, drain, queued, state } = await outboxOf(171, 'avisos');
+  assert.equal((await drain()).waiting, false);
+  assert.deepEqual(queued().map((row) => [row.user_id, row.channel]), [[owner.id, 'web']]);
+  assert.ok(JSON.parse(String(queued()[0].payload_json)).title);
+  assert.deepEqual(await state(), ['sent']);
+  assert.deepEqual(await drain(), { queued: 0, waiting: false });
+  assert.equal(queued().length, 1);
+});
+
+test('a push claimed by an isolate that died is still waiting until the lease of the real schema ends', async () => {
+  const { d1, neon, owner, asWorker, drain, queued, state } = await outboxOf(173, 'lease');
+  const broken = { ...d1, batch: () => Promise.reject(new Error('D1 is down')) } as unknown as D1Database;
+  await assert.rejects(queueMemberPushes(broken, neon, Date.now()), /D1 is down/);
+  assert.deepEqual(await state(), ['user_sending']);
+
+  assert.deepEqual(await drain(), { queued: 0, waiting: true }, 'nothing to claim, but the notice was not delivered');
+  await asWorker("UPDATE notification_outbox SET lease_until = now() - interval '1 second' WHERE recipient_user_id = $1", [owner.id]);
+  assert.deepEqual(await drain(), { queued: 1, waiting: false });
+  assert.deepEqual([queued().length, await state()], [1, ['sent']]);
+
+  await asWorker("UPDATE notification_outbox SET state = 'user_sending', lease_until = now() - interval '1 second', attempts = 5 WHERE recipient_user_id = $1", [owner.id]);
+  assert.deepEqual(await drain(), { queued: 0, waiting: false }, 'a notice out of attempts is closed, so it cannot keep Neon awake');
+  assert.deepEqual(await state(), ['failed']);
 });

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { LEASE_MS, MAX_DELIVERIES_PER_TICK, RETRY_DELAYS_MS, runPushTick } from "../src/cron/push-worker";
+import { DELIVERIES_PER_TICK, LEASE_MS, RETRY_DELAYS_MS, runPushTick } from "../src/cron/push-worker";
+import { runPushCron } from "../src/cron/neon-sync";
 import { cronJobs } from "../src/cron/schedule";
 import { EXPO_PUSH_URL } from "../src/push/expo-push";
-import { cancelReminders, enqueuePush, purgePushHistory, registerInstallation, scheduleReminders, upsertSubscription } from "../src/push/store";
+import { enqueuePush, purgePushHistory, queuePushes, registerInstallation, stopUserPush, upsertSubscription } from "../src/push/store";
 import { createHarness, type OutboundCall } from "./harness";
 import { decryptWithNode, receiver } from "./web-push-receiver";
 
@@ -12,8 +13,6 @@ type Harness = ReturnType<typeof createHarness>;
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const BRUNO = "22222222-2222-4222-8222-222222222222";
-const MEETING = "44444444-4444-4444-8444-444444444444";
-const CLUB = "55555555-5555-4555-8555-555555555555";
 const message = { title: "Novo jogo", body: "Hades entrou na votação", url: "/c/clube/ranking", tag: "club:1:game" };
 const ANA_TOKEN = "ExponentPushToken[ana-token-0123456789]";
 
@@ -40,7 +39,7 @@ function addInstallation(h: Harness, userId: string, token = ANA_TOKEN) {
 const enqueue = (h: Harness, eventKey: string, userIds: string[], channels: ("web" | "expo")[] = ["web", "expo"]) =>
   enqueuePush(h.env.OPS_DB, { eventKey, message, userIds, channels }, h.now());
 
-const tick = (h: Harness, maxDeliveries?: number) => runPushTick(h.env, { fetch: h.fetch, maxDeliveries }, h.now);
+const tick = (h: Harness, limit?: number) => runPushTick(h.env, { fetch: h.fetch, limits: limit ? { web: limit, expo: limit } : undefined }, h.now);
 
 function expoReplies(h: Harness, ticket: (token: string) => unknown) {
   h.outbound.respond = (call: OutboundCall) => {
@@ -54,78 +53,57 @@ describe("push worker tick", () => {
   it("makes no outbound request and a single D1 round trip when nothing is due", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(
-      h.env.OPS_DB,
-      { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now() + 60_000, message },
-      h.now(),
-    );
     const before = h.roundTrips.count;
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
     assert.equal(h.roundTrips.count - before, 1);
     assert.equal(h.outbound.calls.length, 0);
   });
 
-  it("turns due meeting reminders into Web Push and Expo deliveries the subscriber can decrypt", async () => {
+  it("sends a member push once through Web Push and Expo, in a form the subscriber can decrypt", async () => {
     const h = createHarness();
     const ana = addWebSubscription(h, ANA);
     addInstallation(h, ANA);
     expoReplies(h, () => ({ status: "ok", id: "ticket-1" }));
-    const reminder = { title: "Reunião amanhã", body: "Às 20h no Discord", url: "/c/clube/reunioes" };
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA, BRUNO], remindAt: h.now() + 60_000, message: reminder }, h.now());
-    h.advance(60_000);
+    const reminder = { title: "Reunião amanhã", body: "Às 20h no Discord", url: "/c/clube/reunioes", tag: "club:1:meeting_reminder:1" };
+    const pushes = [ANA, BRUNO].map((userId) => ({ eventKey: `user:${userId}`, userId, message: reminder, urgent: true }));
+    assert.equal(await queuePushes(h.env.OPS_DB, pushes, h.now()), 2);
+    assert.equal(await queuePushes(h.env.OPS_DB, pushes, h.now()), 0);
 
-    assert.deepEqual(await tick(h), { reminders: 2, claimed: 2, sent: 2, retried: 0, failed: 0, dead: 0 });
-    const tag = `club:${CLUB}:meeting:${MEETING}`;
+    assert.deepEqual(await tick(h), { claimed: 2, sent: 2, retried: 0, failed: 0, dead: 0 });
     const web = h.outbound.calls.find((call) => call.url === `https://fcm.googleapis.com/fcm/send/${ANA}`);
     assert.ok(web);
     const headers = web.init.headers as Record<string, string>;
     assert.equal(headers["content-encoding"], "aes128gcm");
     assert.match(headers.authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/);
-    assert.deepEqual(JSON.parse(decryptWithNode(web.init.body as Uint8Array, ana.keys, ana.auth).toString("utf8")), { ...reminder, tag });
+    assert.deepEqual(JSON.parse(decryptWithNode(web.init.body as Uint8Array, ana.keys, ana.auth).toString("utf8")), reminder);
     const expo = h.outbound.calls.find((call) => call.url === EXPO_PUSH_URL);
     assert.equal(expo?.init.redirect, "manual");
     assert.deepEqual(JSON.parse(String(expo?.init.body)), [
-      { to: ANA_TOKEN, title: reminder.title, body: reminder.body, sound: "default", channelId: "default", data: { url: reminder.url, tag } },
+      { to: ANA_TOKEN, title: reminder.title, body: reminder.body, sound: "default", channelId: "default", data: { url: reminder.url, tag: reminder.tag } },
     ]);
     assert.deepEqual(rows(h, "SELECT status, attempts, sent_at FROM push_outbox"), [
       { status: "sent", attempts: 1, sent_at: h.now() },
       { status: "sent", attempts: 1, sent_at: h.now() },
     ]);
-    assert.equal(rows(h, "SELECT id FROM meeting_reminders WHERE sent_at IS NULL").length, 0);
 
     h.outbound.calls.length = 0;
     assert.equal((await tick(h)).claimed, 0);
     assert.equal(h.outbound.calls.length, 0);
   });
 
-  it("drops a reminder's queued deliveries when the meeting is canceled", async () => {
+  it("never sends a push canceled while its delivery is leased, even when that attempt fails transiently", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
-    h.outbound.respond = () => new Response(null, { status: 503 });
-    await tick(h);
-    const response = await h.request(`/v1/push/reminders/${MEETING}`, { method: "DELETE", headers: { authorization: `Bearer ${h.env.PUSH_ENQUEUE_SECRET}` } });
-    assert.deepEqual(await response.json(), { canceled: 0, dropped: 1 });
-    h.advance(RETRY_DELAYS_MS[0]);
-    h.outbound.calls.length = 0;
-    assert.equal((await tick(h)).claimed, 0);
-    assert.equal(h.outbound.calls.length, 0);
-  });
-
-  it("never sends a reminder canceled while its delivery is leased, even when that attempt fails transiently", async () => {
-    const h = createHarness();
-    addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
+    await enqueue(h, "club:1:game", [ANA], ["web"]);
     let release: (response: Response) => void = () => {};
     const stalledResponse = new Promise<Response>((resolve) => (release = resolve));
     h.outbound.respond = () => stalledResponse;
     const stalled = tick(h);
     while (!h.outbound.calls.length) await new Promise((resolve) => setImmediate(resolve));
 
-    const response = await h.request(`/v1/push/reminders/${MEETING}`, { method: "DELETE", headers: { authorization: `Bearer ${h.env.PUSH_ENQUEUE_SECRET}` } });
-    assert.deepEqual(await response.json(), { canceled: 0, dropped: 1 });
+    await h.env.OPS_DB.batch(stopUserPush(h.env.OPS_DB, ANA, h.now()));
     release(new Response(null, { status: 503 }));
-    assert.deepEqual(await stalled, { reminders: 1, claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await stalled, { claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(rows(h, "SELECT status, lease_token FROM push_outbox"), [{ status: "canceled", lease_token: null }]);
 
     h.advance(LEASE_MS + RETRY_DELAYS_MS[0]);
@@ -133,23 +111,6 @@ describe("push worker tick", () => {
     h.outbound.respond = () => new Response(null, { status: 201 });
     assert.equal((await tick(h)).claimed, 0);
     assert.equal(h.outbound.calls.length, 0);
-  });
-
-  it("drops the earlier reminder's queued retry when the meeting is rescheduled", async () => {
-    const h = createHarness();
-    addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
-    h.outbound.respond = () => new Response(null, { status: 503 });
-    assert.equal((await tick(h)).retried, 1);
-
-    const later = h.now() + 60 * 60_000;
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: later, message }, h.now());
-    h.outbound.respond = () => new Response(null, { status: 201 });
-    h.advance(RETRY_DELAYS_MS[0]);
-    assert.equal((await tick(h)).claimed, 0);
-    h.advance(later - h.now());
-    assert.deepEqual(await tick(h), { reminders: 1, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
-    assert.equal(h.outbound.calls.length, 2);
   });
 
   for (const channel of ["web", "expo"] as const) {
@@ -188,7 +149,7 @@ describe("push worker tick", () => {
 
     const stalled = tick(h);
     while (!h.outbound.calls.length) await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
     assert.equal(h.outbound.calls.length, 1);
 
     h.advance(LEASE_MS);
@@ -263,7 +224,7 @@ describe("push worker tick", () => {
     addInstallation(h, BRUNO, "ExpoPushToken[bruno-token-0123456789]");
     expoReplies(h, (to) => (to === ANA_TOKEN ? { status: "error", details: { error: "DeviceNotRegistered" } } : { status: "ok", id: "t" }));
     await enqueue(h, "club:1:game", [ANA, BRUNO], ["expo"]);
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 2, sent: 1, retried: 0, failed: 0, dead: 1 });
+    assert.deepEqual(await tick(h), { claimed: 2, sent: 1, retried: 0, failed: 0, dead: 1 });
     assert.equal(h.outbound.calls.length, 1);
     assert.deepEqual(rows(h, "SELECT user_id, disabled_at FROM native_push_installations ORDER BY user_id"), [
       { user_id: ANA, disabled_at: h.now() },
@@ -297,12 +258,12 @@ describe("push worker tick", () => {
     assert.deepEqual(rows(h, "SELECT user_id, disabled_at FROM push_subscriptions"), [{ user_id: BRUNO, disabled_at: null }]);
   });
 
-  it(`claims at most ${MAX_DELIVERIES_PER_TICK} deliveries per tick even when 25 are due`, async () => {
+  it(`sends at most ${DELIVERIES_PER_TICK.web} Web Push requests per tick even when 25 are due`, async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
     for (let event = 0; event < 25; event += 1) await enqueue(h, `club:1:event-${event}`, [ANA], ["web"]);
-    assert.equal((await tick(h)).claimed, MAX_DELIVERIES_PER_TICK);
-    assert.equal(h.outbound.calls.length, MAX_DELIVERIES_PER_TICK);
+    assert.equal((await tick(h)).claimed, 10);
+    assert.equal(h.outbound.calls.length, 10);
     assert.deepEqual(rows(h, "SELECT status, count(*) AS n FROM push_outbox GROUP BY status ORDER BY status"), [
       { status: "pending", n: 15 },
       { status: "sent", n: 10 },
@@ -312,13 +273,62 @@ describe("push worker tick", () => {
     assert.equal(h.outbound.calls.length, 25);
   });
 
-  it("sends every Expo delivery of a tick in one request", async () => {
+  it("spends one request on up to 100 Expo deliveries, beside the Web Push ones", async () => {
     const h = createHarness();
     addInstallation(h, ANA);
+    addWebSubscription(h, ANA);
     expoReplies(h, () => ({ status: "ok", id: "t" }));
-    for (let event = 0; event < 25; event += 1) await enqueue(h, `club:1:event-${event}`, [ANA], ["expo"]);
-    assert.equal((await tick(h)).sent, 10);
-    assert.equal(h.outbound.calls.length, 1);
+    for (let event = 0; event < 120; event += 1) await enqueue(h, `club:1:event-${event}`, [ANA]);
+    assert.equal((await tick(h)).sent, 110);
+    assert.equal(h.outbound.calls.length, 11);
+    assert.equal(expoTokensSent(h).length, 100);
+    assert.equal((await tick(h)).sent, 30);
+    assert.equal(expoTokensSent(h).length, 120);
+  });
+
+  it("sends a meeting reminder in the next tick, ahead of the chat already waiting", async () => {
+    const h = createHarness();
+    const ana = addWebSubscription(h, ANA);
+    addInstallation(h, ANA);
+    expoReplies(h, () => ({ status: "ok", id: "t" }));
+    const push = (eventKey: string, title: string, urgent: boolean) => ({ eventKey, userId: ANA, message: { ...message, title }, urgent });
+    await queuePushes(h.env.OPS_DB, Array.from({ length: 300 }, (_, n) => push(`user:chat-${n}`, "Mensagem", false)), h.now());
+    h.advance(60_000);
+    await queuePushes(h.env.OPS_DB, [push("user:reminder", "Reunião em 3 horas", true)], h.now());
+    await tick(h);
+    const web = h.outbound.calls.filter((call) => call.url !== EXPO_PUSH_URL).map((call) => JSON.parse(decryptWithNode(call.init.body as Uint8Array, ana.keys, ana.auth).toString("utf8")) as { title: string });
+    const phone = JSON.parse(String(h.outbound.calls.find((call) => call.url === EXPO_PUSH_URL)?.init.body)) as { title: string }[];
+    for (const titles of [web, phone]) assert.equal(titles.filter(({ title }) => title === "Reunião em 3 horas").length, 1);
+  });
+
+  it("spends 33 of the 50 subrequests of the Free plan in the busiest tick, counting each D1 statement", async () => {
+    const h = createHarness();
+    Object.assign(h.env, { POSTGREST_URL: "https://db.test/rest/v1" });
+    addWebSubscription(h, ANA);
+    addInstallation(h, ANA);
+    for (let event = 0; event < 120; event += 1) await enqueue(h, `club:1:event-${event}`, [ANA]);
+    h.sqlite.prepare("INSERT INTO neon_wakes (id, due_at) VALUES ('meeting:x', 0)").run();
+    let claims = 0;
+    h.outbound.respond = ({ url, init }) => {
+      const path = url.replace("https://db.test/rest/v1/", "").split("?")[0];
+      if (url === EXPO_PUSH_URL) return Response.json({ data: (JSON.parse(String(init.body)) as unknown[]).map(() => ({ status: "error", details: { error: "DeviceNotRegistered" } })) });
+      if (path === url) return new Response(null, { status: 410 });
+      if (path === "rpc/claim_due_meeting_reminders") return Response.json(8);
+      if (path === "rpc/claim_user_push_jobs") {
+        claims += 1;
+        return Response.json(
+          Array.from({ length: 100 }, (_, n) => ({ job_id: `job-${claims}-${n}`, recipient_user_id: ANA, event_key: `user:${claims}-${n}`, message: { ...message, kind: "message_new" } })),
+        );
+      }
+      if (path === "club_meetings") return Response.json([{ id: ANA, status: "scheduled", starts_at: new Date(h.now() + 10 * 24 * 60 * 60_000).toISOString() }]);
+      return Response.json(path === "notification_outbox" && init.method === "GET" ? [{ id: "more" }] : []);
+    };
+    const before = h.roundTrips.statements;
+    const result = await runPushCron(h.env, { fetch: h.fetch }, h.now);
+    assert.deepEqual([result.wakes, result.claimed, claims], [1, 110, 2]);
+    const subrequests = h.roundTrips.statements - before + h.outbound.calls.length;
+    const clearingTheWake = 1;
+    assert.equal(subrequests + clearingTheWake, 33);
   });
 });
 
@@ -341,13 +351,12 @@ describe("hourly cleanup indexes", () => {
   it("purges canceled deliveries with the rest of the history", async () => {
     const h = createHarness();
     addWebSubscription(h, ANA);
-    await scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind: "default", userIds: [ANA], remindAt: h.now(), message }, h.now());
-    h.outbound.respond = () => new Response(null, { status: 503 });
-    await tick(h);
-    assert.deepEqual(await cancelReminders(h.env.OPS_DB, { meetingId: MEETING }, h.now()), { canceled: 0, dropped: 1 });
+    await enqueue(h, "club:1:game", [ANA], ["web"]);
+    await h.env.OPS_DB.batch(stopUserPush(h.env.OPS_DB, ANA, h.now()));
+    assert.deepEqual(rows(h, "SELECT status FROM push_outbox"), [{ status: "canceled" }]);
     h.advance(7 * 24 * 60 * 60_000);
     await purgePushHistory(h.env.OPS_DB, h.now());
-    assert.equal(rows(h, "SELECT id FROM push_outbox").length + rows(h, "SELECT id FROM meeting_reminders").length, 0);
+    assert.equal(rows(h, "SELECT id FROM push_outbox").length, 0);
   });
 
   it("reaches every row it purges through an index", async () => {
@@ -361,7 +370,7 @@ describe("hourly cleanup indexes", () => {
       },
     } as unknown as D1Database;
     await purgePushHistory(db, h.now());
-    assert.equal(statements.length, 5);
+    assert.equal(statements.length, 4);
     for (const { sql, params } of statements) {
       const plan = h.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params).map((row) => String(row.detail));
       assert.ok(plan.every((detail) => !detail.startsWith("SCAN ")), `${sql}\n${plan.join("\n")}`);
@@ -379,12 +388,12 @@ describe("cron triggers", () => {
   it("skips the trending refresh when TRENDING_CRON_URL is unset and calls it with its secret when set", async () => {
     const h = createHarness();
     const trending = cronJobs(h.fetch)["0 6 * * *"];
-    assert.equal(await trending(h.env, h.now), "skipped");
+    assert.deepEqual(await trending(h.env, h.now), { neon: "skipped", trending: "skipped" });
     assert.equal(h.outbound.calls.length, 0);
 
     Object.assign(h.env, { TRENDING_CRON_URL: "https://clubedojogo.test/api/explore/trending", TRENDING_CRON_SECRET: "cron-secret" });
     h.outbound.respond = () => new Response(null, { status: 200 });
-    assert.equal(await trending(h.env, h.now), "refreshed");
+    assert.deepEqual(await trending(h.env, h.now), { neon: "skipped", trending: "refreshed" });
     assert.equal(h.outbound.calls[0].url, "https://clubedojogo.test/api/explore/trending");
     assert.deepEqual(h.outbound.calls[0].init.headers, { authorization: "Bearer cron-secret" });
 
@@ -494,7 +503,7 @@ describe("an Expo token re-registered by the same member under a new installatio
     await reinstall(h, "installation-ana-2");
     h.outbound.respond = expoOk;
 
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
   });
 
@@ -526,7 +535,7 @@ describe("an Expo token re-registered by the same member under a new installatio
     await reinstall(h, "installation-ana-2");
     h.outbound.respond = expoOk;
 
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(expoTokensSent(h), [ANA_TOKEN]);
     assert.deepEqual(rows(h, "SELECT status FROM push_outbox ORDER BY status"), [{ status: "canceled" }, { status: "sent" }]);
   });
@@ -566,10 +575,10 @@ describe("an Expo token re-registered by the same member under a new installatio
     await reinstall(h, "installation-ana-2");
 
     stall.release(new Response(null, { status: 503 }));
-    assert.deepEqual(await stalled, { reminders: 0, claimed: 1, sent: 0, retried: 1, failed: 0, dead: 0 });
+    assert.deepEqual(await stalled, { claimed: 1, sent: 0, retried: 1, failed: 0, dead: 0 });
     h.advance(60_000);
     h.outbound.respond = expoOk;
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(expoTokensSent(h), [ANA_TOKEN, ANA_TOKEN]);
     assert.deepEqual(await enqueue(h, "club:1:game", [ANA], ["expo"]), { queued: 0, changed: true });
   });
@@ -593,9 +602,9 @@ describe("an Expo token re-registered by the same member under a new installatio
         ),
       }),
     );
-    assert.deepEqual(await stalled, { reminders: 0, claimed: 2, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await stalled, { claimed: 2, sent: 1, retried: 0, failed: 0, dead: 0 });
     h.advance(60_000);
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 0, sent: 0, retried: 0, failed: 0, dead: 0 });
     assert.equal(expoTokensSent(h).filter((token) => token === ANA_TOKEN).length, 1);
   });
 
@@ -623,72 +632,16 @@ describe("an Expo token re-registered by the same member under a new installatio
 
     await reinstall(h, "installation-ana-2");
     stall.release(new Response(null, { status: 503 }));
-    assert.deepEqual(await stalled, { reminders: 0, claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await stalled, { claimed: 1, sent: 0, retried: 0, failed: 0, dead: 0 });
 
     h.advance(60_000);
     h.outbound.respond = expoOk;
-    assert.deepEqual(await tick(h), { reminders: 0, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
+    assert.deepEqual(await tick(h), { claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
     assert.deepEqual(
       rows(h, "SELECT event_key, status FROM push_outbox WHERE target_id = (SELECT id FROM native_push_installations WHERE installation_id = 'installation-ana-2') ORDER BY event_key"),
       [
         { event_key: "club:1:already-sent", status: "sent" },
         { event_key: "club:1:over-canceled", status: "sent" },
-      ],
-    );
-  });
-});
-
-describe("rescheduling a meeting reminder", () => {
-  const schedule = (h: Harness, remindAt: number, kind = "default") =>
-    scheduleReminders(h.env.OPS_DB, { meetingId: MEETING, clubId: CLUB, kind, userIds: [ANA], remindAt, message }, h.now());
-
-  it("cancels only that reminder's deliveries and never another event about the same meeting", async () => {
-    const h = createHarness();
-    addWebSubscription(h, ANA);
-    await schedule(h, h.now());
-    await enqueue(h, `meeting:${MEETING}:changed`, [ANA], ["web"]);
-    h.outbound.respond = () => new Response(null, { status: 503 });
-    assert.equal((await tick(h)).retried, 2);
-
-    assert.equal(await schedule(h, h.now() + 5 * 60_000), 1);
-    assert.deepEqual(rows(h, "SELECT event_key, status FROM push_outbox ORDER BY event_key"), [
-      { event_key: `meeting:${MEETING}:changed`, status: "pending" },
-      { event_key: rows(h, "SELECT 'reminder:' || id AS k FROM meeting_reminders WHERE sent_at IS NOT NULL")[0].k, status: "canceled" },
-    ]);
-  });
-
-  it("ignores a repeat of a time already sent and keeps the reminder that replaced it", async () => {
-    const h = createHarness();
-    addWebSubscription(h, ANA);
-    const first = h.now();
-    const later = h.now() + 5 * 60_000;
-    await schedule(h, first);
-    assert.equal((await tick(h)).sent, 1);
-    assert.equal(await schedule(h, later), 1);
-
-    assert.equal(await schedule(h, first), 0);
-    assert.deepEqual(rows(h, "SELECT remind_at, sent_at IS NOT NULL AS sent, canceled_at FROM meeting_reminders ORDER BY remind_at"), [
-      { remind_at: first, sent: 1, canceled_at: null },
-      { remind_at: later, sent: 0, canceled_at: null },
-    ]);
-    h.advance(later - h.now());
-    assert.deepEqual(await tick(h), { reminders: 1, claimed: 1, sent: 1, retried: 0, failed: 0, dead: 0 });
-  });
-
-  it("replaces only the reminder of the same kind", async () => {
-    const h = createHarness();
-    addWebSubscription(h, ANA);
-    await schedule(h, h.now(), "rsvp_7d");
-    await schedule(h, h.now(), "rsvp_3d");
-    h.outbound.respond = () => new Response(null, { status: 503 });
-    assert.equal((await tick(h)).retried, 2);
-
-    assert.equal(await schedule(h, h.now() + 60_000, "rsvp_3d"), 1);
-    assert.deepEqual(
-      rows(h, "SELECT r.kind, o.status FROM push_outbox o JOIN meeting_reminders r ON r.id = o.reminder_id ORDER BY r.kind"),
-      [
-        { kind: "rsvp_3d", status: "canceled" },
-        { kind: "rsvp_7d", status: "pending" },
       ],
     );
   });

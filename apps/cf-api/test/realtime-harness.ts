@@ -18,7 +18,7 @@ export const TOKEN_ENV = {
   JWT_SIGNING_KEY: JSON.stringify(currentSigningKey),
 } as unknown as Env;
 
-export type PostgrestCall = { method: string; path: string; query: URLSearchParams; body: unknown; authorization: string | null; apikey: string | null };
+export type PostgrestCall = { host: string; method: string; path: string; query: URLSearchParams; body: unknown; authorization: string | null; apikey: string | null };
 export type PostgrestReply = { status?: number; body?: unknown };
 export type PostgrestHandler = (call: PostgrestCall) => PostgrestReply | Promise<PostgrestReply | undefined> | undefined;
 
@@ -85,6 +85,7 @@ export async function startRealtime(options: { bindings?: Record<string, string>
               const url = new URL(request.url);
               const body = await request.text();
               const call: PostgrestCall = {
+                host: url.host,
                 method: request.method,
                 path: url.pathname.replace("/rest/v1/", ""),
                 query: url.searchParams,
@@ -172,8 +173,15 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     return open(minted.json.url, headers);
   }
 
+  const cron = async (expression: string) => {
+    const worker = await mf.getWorker("api");
+    return worker.scheduled({ cron: expression, scheduledTime: new Date() });
+  };
+
   return {
     mf,
+    cron,
+    ops,
     calls,
     handlers,
     bearer,

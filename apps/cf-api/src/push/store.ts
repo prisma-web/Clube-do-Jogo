@@ -198,60 +198,24 @@ export async function enqueuePush(db: D1Database, input: EnqueueInput, now: numb
   return { queued, changed: input.state ? results[0].results.length > 0 : true };
 }
 
-export const DEFAULT_REMINDER_KIND = "default";
+export type MemberPush = { eventKey: string; userId: string; message: PushMessage; urgent: boolean };
 
-export type ReminderInput = {
-  meetingId: string;
-  clubId: string;
-  kind: string;
-  userIds: string[];
-  remindAt: number;
-  message: Pick<PushMessage, "title" | "body" | "url">;
-};
-
-const SUPERSEDED_REMINDERS = `meeting_id = ?1 AND kind = ?2 AND remind_at <> ?3 AND user_id IN (SELECT value FROM json_each(?4))
-  AND NOT EXISTS (
-    SELECT 1 FROM meeting_reminders sent
-    WHERE sent.meeting_id = ?1 AND sent.kind = ?2 AND sent.remind_at = ?3 AND sent.user_id = meeting_reminders.user_id AND sent.sent_at IS NOT NULL
-  )`;
-
-const CANCEL_REMINDER_DELIVERIES = `UPDATE push_outbox SET ${CANCEL}, updated_at = ?5
-  WHERE status IN ('pending', 'leased') AND reminder_id IN`;
-
-export async function scheduleReminders(db: D1Database, input: ReminderInput, now: number): Promise<number> {
-  const scope = [input.meetingId, input.kind, input.remindAt, JSON.stringify(input.userIds), now] as const;
-  const [, , saved] = await db.batch([
-    db.prepare(`${CANCEL_REMINDER_DELIVERIES} (SELECT id FROM meeting_reminders WHERE ${SUPERSEDED_REMINDERS})`).bind(...scope),
-    db
-      .prepare(`UPDATE meeting_reminders SET canceled_at = ?5 WHERE ${SUPERSEDED_REMINDERS} AND sent_at IS NULL AND canceled_at IS NULL`)
-      .bind(...scope),
-    db
-      .prepare(
-        `INSERT INTO meeting_reminders (id, meeting_id, kind, remind_at, user_id, created_at, club_id, title, body, url)
-         SELECT ${NEW_ID}, ?1, ?2, ?3, value, ?5, ?6, ?7, ?8, ?9 FROM json_each(?4) WHERE true
-         ON CONFLICT (meeting_id, user_id, kind, remind_at) DO UPDATE SET
-           club_id = excluded.club_id, title = excluded.title, body = excluded.body, url = excluded.url, canceled_at = NULL
-         WHERE meeting_reminders.sent_at IS NULL
-         RETURNING id`,
-      )
-      .bind(...scope, input.clubId, input.message.title, input.message.body, input.message.url),
-  ]);
-  return saved.results.length;
-}
-
-export type ReminderFilter = { meetingId: string; clubId?: string; userId?: string; kind?: string };
-
-const FILTERED_REMINDERS = `meeting_id = ?1 AND (?2 IS NULL OR club_id = ?2) AND (?3 IS NULL OR user_id = ?3) AND (?4 IS NULL OR kind = ?4)`;
-
-export async function cancelReminders(db: D1Database, filter: ReminderFilter, now: number): Promise<{ canceled: number; dropped: number }> {
-  const scope = [filter.meetingId, filter.clubId ?? null, filter.userId ?? null, filter.kind ?? null, now] as const;
-  const [dropped, canceled] = await db.batch([
-    db.prepare(`${CANCEL_REMINDER_DELIVERIES} (SELECT id FROM meeting_reminders WHERE ${FILTERED_REMINDERS}) RETURNING id`).bind(...scope),
-    db
-      .prepare(`UPDATE meeting_reminders SET canceled_at = ?5 WHERE ${FILTERED_REMINDERS} AND sent_at IS NULL AND canceled_at IS NULL RETURNING id`)
-      .bind(...scope),
-  ]);
-  return { canceled: canceled.results.length, dropped: dropped.results.length };
+export async function queuePushes(db: D1Database, pushes: readonly MemberPush[], now: number): Promise<number> {
+  if (!pushes.length) return 0;
+  const list = JSON.stringify(pushes);
+  const results = await db.batch(
+    Object.entries(TARGET_TABLES).map(([channel, table]) =>
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO push_outbox (id, event_key, channel, user_id, target_id, payload_json, urgent, next_attempt_at, created_at, updated_at)
+           SELECT ${NEW_ID}, p.value ->> 'eventKey', '${channel}', t.user_id, t.id, p.value -> 'message', p.value ->> 'urgent', ?2, ?2, ?2
+           FROM json_each(?1) p JOIN ${table} t ON t.user_id = p.value ->> 'userId' AND t.disabled_at IS NULL
+           RETURNING id`,
+        )
+        .bind(list, now),
+    ),
+  );
+  return results.reduce((total, result) => total + result.results.length, 0);
 }
 
 export async function purgePushHistory(db: D1Database, now: number): Promise<void> {
@@ -259,7 +223,6 @@ export async function purgePushHistory(db: D1Database, now: number): Promise<voi
   const disabled = now - DISABLED_TARGET_RETENTION_MS;
   await db.batch([
     db.prepare(`DELETE FROM push_outbox WHERE status IN ('sent', 'failed', 'dead', 'canceled') AND updated_at <= ?1`).bind(history),
-    db.prepare(`DELETE FROM meeting_reminders WHERE sent_at <= ?1 OR canceled_at <= ?1`).bind(history),
     db.prepare(`DELETE FROM push_subscriptions WHERE disabled_at <= ?1`).bind(disabled),
     db.prepare(`DELETE FROM native_push_installations WHERE disabled_at <= ?1`).bind(disabled),
     db.prepare(`DELETE FROM push_state WHERE updated_at <= ?1`).bind(now - STATE_RETENTION_MS),
@@ -275,6 +238,5 @@ export function stopUserPush(db: D1Database, userId: string, now: number): D1Pre
       .prepare(`UPDATE native_push_installations SET disabled_at = ?2, updated_at = ?2, version = version + 1 WHERE user_id = ?1 AND disabled_at IS NULL`)
       .bind(userId, now),
     db.prepare(`UPDATE push_outbox SET ${CANCEL}, updated_at = ?2 WHERE user_id = ?1 AND status IN ('pending', 'leased')`).bind(userId, now),
-    db.prepare(`UPDATE meeting_reminders SET canceled_at = ?2 WHERE user_id = ?1 AND sent_at IS NULL AND canceled_at IS NULL`).bind(userId, now),
   ];
 }

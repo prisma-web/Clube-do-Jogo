@@ -53,10 +53,10 @@ async function readJson<T>(response: Response): Promise<Unvalidated<T>> {
   return value as Unvalidated<T>;
 }
 
-export function createNativePushApi(transport: MobileApiTransport): NativePushApi {
+export function createNativePushApi(transport: MobileApiTransport, path: string = apiRoutes.pushNativeRegister.path): NativePushApi {
   return {
     async register(input) {
-      const value = await readJson<ApiResult<'pushNativeRegister'>>(await transport.request(apiRoutes.pushNativeRegister.path, {
+      const value = await readJson<ApiResult<'pushNativeRegister'>>(await transport.request(path, {
         method: apiRoutes.pushNativeRegister.method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input satisfies ApiRequestBody<'pushNativeRegister'>),
@@ -64,7 +64,7 @@ export function createNativePushApi(transport: MobileApiTransport): NativePushAp
       return { rotated: value.rotated === true, transferred: value.transferred === true };
     },
     async unlink(input, options) {
-      const value = await readJson<ApiResult<'pushNativeUnlink'>>(await transport.request(apiRoutes.pushNativeUnlink.path, {
+      const value = await readJson<ApiResult<'pushNativeUnlink'>>(await transport.request(path, {
         method: apiRoutes.pushNativeUnlink.method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input satisfies ApiRequestBody<'pushNativeUnlink'>),

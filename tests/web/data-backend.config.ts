@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { CLOUDFLARE, SUPABASE } from './fixtures/data-backends';
+import { CLOUDFLARE, SUPABASE, VAPID_PUBLIC_KEY } from './fixtures/data-backends';
 
 const githubReleaseStub = fileURLToPath(new URL('./fixtures/github-release-stub.mjs', import.meta.url));
 
@@ -44,6 +44,7 @@ export default defineConfig({
     env: {
       ...env,
       NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE: 'false',
+      NEXT_PUBLIC_VAPID_PUBLIC_KEY: VAPID_PUBLIC_KEY,
       NEXT_DIST_DIR: `.next-data-${name}`,
       NODE_OPTIONS: `--import ${githubReleaseStub}`,
     },

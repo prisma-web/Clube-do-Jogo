@@ -37,6 +37,7 @@ const INVITE = 'a'.repeat(43);
 const SERVICE_TOKEN = 'service-token';
 const ANON_KEY = 'anon-key';
 const CRON = 'cron-secret';
+const PUSH_ENQUEUE = 'push-enqueue-secret';
 const STRIPE_SECRET = 'whsec_fixture';
 const EXPO_TOKEN = 'ExponentPushToken[abcdefghijklmnop]';
 const ROUTES_ROOT = 'apps/web/src/app';
@@ -105,6 +106,7 @@ const clubLookup = uses('member', 'GET club_memberships');
 const recipients = uses('service', 'GET club_memberships', 'GET account_preferences');
 const enqueue = uses('service', 'POST rpc/enqueue_native_push_deliveries');
 const delivery = [...recipients, ...uses('service', 'GET push_subscriptions'), ...enqueue];
+const workerDelivery = [...recipients, 'worker push enqueue'];
 const projection = uses('service', 'POST rpc/project_catalog_games');
 const picture = { __picture: true };
 
@@ -185,10 +187,12 @@ export const ROUTE_CASES: RouteCase[] = [
   {
     route: 'api/push/club-game', method: 'POST', as: 'member', body: { clubId: CLUB, gameId: GAME, month: MONTH }, status: 200,
     calls: [...clubLookup, ...uses('service', 'GET club_cycles', 'GET games'), ...recipients, ...enqueue],
+    onCloudflare: [...clubLookup, ...uses('service', 'GET club_cycles', 'GET games'), ...workerDelivery],
   },
   {
     route: 'api/push/comment', method: 'POST', as: 'member', body: { commentId: ROW }, status: 202,
     calls: [...uses('member', 'GET club_comments'), ...uses('service', 'POST notification_outbox', 'GET clubs', 'GET user_blocks'), ...recipients, ...enqueue],
+    onCloudflare: [...uses('member', 'GET club_comments'), ...uses('service', 'POST notification_outbox', 'GET clubs', 'GET user_blocks'), ...workerDelivery],
   },
   {
     route: 'api/push/native-installations', method: 'POST', as: 'member', status: 200,
@@ -203,10 +207,12 @@ export const ROUTE_CASES: RouteCase[] = [
   {
     route: 'api/push/ranking-leader', method: 'POST', as: 'member', body: threshold, status: 200,
     calls: [...clubLookup, ...uses('member', 'POST rpc/club_vote_privacy'), ...uses('service', 'GET votes', 'GET games', 'POST rpc/claim_ranking_leader_notification'), ...delivery],
+    onCloudflare: [...clubLookup, ...uses('member', 'POST rpc/club_vote_privacy'), ...uses('service', 'GET votes', 'GET games', 'POST rpc/claim_ranking_leader_notification'), ...workerDelivery],
   },
   {
     route: 'api/push/rewards', method: 'POST', as: 'member', body: { clubId: CLUB, clubMonth: MONTH }, status: 200,
     calls: [...clubLookup, ...uses('service', 'GET club_rewards', 'GET user_reward_grants', 'POST push_notification_deliveries'), ...delivery],
+    onCloudflare: [...clubLookup, ...uses('service', 'GET club_rewards', 'GET user_reward_grants', 'GET push_notification_deliveries'), ...workerDelivery, ...uses('service', 'POST push_notification_deliveries')],
   },
   {
     route: 'api/push/subscribe', method: 'POST', as: 'member', status: 200,
@@ -219,6 +225,7 @@ export const ROUTE_CASES: RouteCase[] = [
   {
     route: 'api/push/voting-threshold', method: 'POST', as: 'member', body: { ...threshold, action: 'vote-saved', gameId: GAME }, status: 200,
     calls: [...clubLookup, ...uses('service', 'GET votes', 'POST rpc/claim_vote_threshold_notifications'), ...delivery],
+    onCloudflare: [...clubLookup, ...uses('service', 'GET votes', 'POST rpc/claim_vote_threshold_notifications'), ...workerDelivery],
   },
   ...(['GET', 'POST'] as const).map((method): RouteCase => ({
     route: 'api/push/worker', method, as: 'cron', status: 200,
@@ -227,6 +234,7 @@ export const ROUTE_CASES: RouteCase[] = [
       ...uses('service', 'GET push_subscriptions', 'POST rpc/claim_native_push_deliveries', 'POST rpc/claim_native_push_receipts'),
       ...enqueue,
     ],
+    onCloudflare: [],
   })),
   { route: 'api/search', as: 'visitor', query: 'q=hades&anonymous=1', status: 200, calls: projection },
   { route: 'api/search', as: 'member', query: 'q=hades', status: 200, calls: projection },
@@ -244,6 +252,7 @@ const ENVIRONMENT = {
   BILLING_ENABLED: 'true',
   STRIPE_SECRET_KEY: 'sk_test_fixture',
   STRIPE_WEBHOOK_SECRET: STRIPE_SECRET,
+  PUSH_ENQUEUE_SECRET: PUSH_ENQUEUE,
   PREMIUM_1_MONTHS_CENTS: '900',
   EXPO_PROJECT_ID: 'expo-project',
   VAPID_PUBLIC_KEY: 'public',
@@ -290,6 +299,8 @@ export async function openWebRoutes(backend: Backend) {
     catalogUrls: [] as string[],
     vault: [] as string[],
     clients: [] as string[],
+    enqueued: [] as unknown[],
+    enqueueStatuses: [] as number[],
     rows: {} as Record<string, unknown[]>,
   };
 
@@ -337,6 +348,12 @@ export async function openWebRoutes(backend: Backend) {
       const caller = who(request.headers.get('authorization'));
       state.data.push(`worker ${address.slice(`${CF_API}/v1/realtime/writes/`.length)} ${json().action}${caller === 'member' ? '' : ` as ${caller}`}`);
       return Response.json(CLUB);
+    }
+    if (address === `${CF_API}/v1/push/enqueue`) {
+      state.data.push(`worker push enqueue${request.headers.get('authorization') === `Bearer ${PUSH_ENQUEUE}` ? '' : ' without its secret'}`);
+      state.enqueued.push(json());
+      const status = state.enqueueStatuses.shift() ?? 200;
+      return Response.json(status === 200 ? { queued: 1, duplicate: 0 } : { error: 'down' }, { status });
     }
     state.outside.push(`${request.method} ${url.host}`);
     if (url.host === 'api.stripe.com') return stripe(request);
@@ -402,7 +419,7 @@ export async function openWebRoutes(backend: Backend) {
       headers: { host: 'localhost', ...credentials(entry, body) },
       body: isPicture ? picture : body,
     });
-    Object.assign(state, { data: [], supabase: [], outside: [], clients: [], rows: entry.rows ?? {} });
+    Object.assign(state, { data: [], supabase: [], outside: [], clients: [], enqueued: [], rows: entry.rows ?? {} });
     current = request.headers;
     const local = { NODE_ENV: 'development', CATALOG_SOURCE: 'local-file' };
     const saved = { NODE_ENV: process.env.NODE_ENV, CATALOG_SOURCE: process.env.CATALOG_SOURCE };

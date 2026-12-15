@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { resolveIdentity } from '../../apps/cf-api/src/auth/store';
+import { enqueuePush, registerInstallation, upsertSubscription } from '../../apps/cf-api/src/push/store';
 import { createD1 } from '../../apps/cf-api/test/harness';
 import { issuer, session, URLS } from './neon-session';
 
@@ -728,4 +729,46 @@ test('a second execute into the now populated target is refused', async () => {
   const run = migrate(['--execute']);
   assert.equal(run.status, 2);
   assert.match(run.stderr, /public\.profiles/);
+});
+
+test('--push-out moves every live web subscription and phone to D1, so the first push after the cut reaches them', async () => {
+  const file = join(URLS.work, 'push.sql');
+  const PROJECT = 'expo-project';
+  const endpoint = (n: number) => `https://fcm.googleapis.com/fcm/send/secret-${n}`;
+  const token = (n: number) => `ExponentPushToken[secretToken${n}]`;
+  await source.query('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4), ($5, $6, $3, $4)', [
+    PEOPLE[0].id, endpoint(1), "p256'dh", 'auth', PEOPLE[1].id, endpoint(2),
+  ]);
+  await source.query(
+    `INSERT INTO native_push_installations (user_id, installation_id, expo_push_token, project_id, platform, active) VALUES
+     ($1, 'phone-of-ana', $2, $5, 'ios', true), ($1, 'old-phone-of-ana', $3, $5, 'android', false), ($1, 'other-build', $4, 'other-project', 'ios', true)`,
+    [PEOPLE[0].id, token(1), token(2), token(3), PROJECT],
+  );
+  try {
+    const refused = migrate(['--push-out', file]);
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /EXPO_PROJECT_ID/);
+    assert.ok(!existsSync(file));
+
+    const run = migrate(['--push-out', file], { EXPO_PROJECT_ID: PROJECT });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout).push, { subscriptions: 2, installations: 1, otherProjects: 1 });
+    assert.ok(!/secret|p256/.test(run.stdout + run.stderr), 'no endpoint, key or token is printed');
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+
+    const { d1, sqlite } = createD1();
+    const sql = readFileSync(file, 'utf8');
+    sqlite.exec(sql);
+    sqlite.exec(sql);
+    const message = { title: 'Oi', body: '', url: '/inicio', tag: 't' };
+    const queued = await enqueuePush(d1, { eventKey: 'first-after-cut', message, userIds: PEOPLE.map((person) => person.id), channels: ['web', 'expo'] }, Date.now());
+    assert.equal(queued.queued, 3);
+    assert.equal(await upsertSubscription(d1, { userId: PEOPLE[0].id, endpoint: endpoint(1), p256dh: "p256'dh", auth: 'auth', userAgent: null }, Date.now()), 'saved');
+    const again = await registerInstallation(d1, { userId: PEOPLE[0].id, installationId: 'phone-of-ana', expoPushToken: token(1), platform: 'ios', appVersion: null }, Date.now());
+    assert.deepEqual([again.kind, again.kind === 'linked' && again.rotated], ['linked', false]);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM native_push_installations').get()?.n, 1);
+  } finally {
+    await source.query('DELETE FROM push_subscriptions');
+    await source.query('DELETE FROM native_push_installations');
+  }
 });

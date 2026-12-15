@@ -1,20 +1,17 @@
-import { MEETING_REMINDER_RULES } from "@clube-do-jogo/domain/meetings";
 import { Hono, type Context } from "hono";
+import { runPushCron, syncWithNeon } from "../cron/neon-sync";
 import { runPushTick } from "../cron/push-worker";
 import { fromBase64url } from "../crypto";
 import type { AppEnv } from "../env";
-import { capBody, readBody, type Body } from "../middleware/body";
+import { afterResponse, capBody, readBody, type Body } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
 import { requireSecret, requireUser } from "../middleware/require-user";
 import { EXPO_PUSH_TOKEN } from "../push/expo-push";
 import { parsePushMessage, type Fetcher } from "../push/message";
 import {
-  cancelReminders,
-  DEFAULT_REMINDER_KIND,
   disableSubscription,
   enqueuePush,
   registerInstallation,
-  scheduleReminders,
   subscriptionStatus,
   unlinkInstallation,
   upsertSubscription,
@@ -28,24 +25,11 @@ export type PushDeps = { fetch: Fetcher; now: () => number };
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const EVENT_KEY = /^[A-Za-z0-9:._-]{1,200}$/;
 const MAX_RECIPIENTS = 1000;
-const REMINDER_PAST_TOLERANCE_MS = 60_000;
 const MEMBER_BODY_BYTES = 16 * 1024;
 const SERVICE_BODY_BYTES = 128 * 1024;
-const ISO_INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
-
-const REMINDER_KINDS: ReadonlySet<string> = new Set([DEFAULT_REMINDER_KIND, ...MEETING_REMINDER_RULES.map((rule) => rule.kind)]);
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function instant(value: string): number | null {
-  const match = ISO_INSTANT.exec(value);
-  if (!match) return null;
-  const [year, month, day] = match.slice(1, 4).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  return Date.parse(value);
 }
 
 function invalid(c: Context<AppEnv>) {
@@ -72,11 +56,6 @@ function installationFields(body: Body) {
   const expoPushToken = text(body.expoPushToken);
   if (installationId.length < 8 || installationId.length > 200 || !EXPO_PUSH_TOKEN.test(expoPushToken)) return null;
   return { installationId, expoPushToken };
-}
-
-function reminderKind(value: unknown): string | null | undefined {
-  if (value === undefined) return undefined;
-  return typeof value === "string" && REMINDER_KINDS.has(value) ? value : null;
 }
 
 function pushState(value: unknown): EnqueueInput["state"] | null | undefined {
@@ -156,33 +135,17 @@ export function pushRoutes({ fetch, now }: PushDeps) {
     const state = pushState(body.state);
     if (!EVENT_KEY.test(eventKey) || !message || !recipients || state === null) return invalid(c);
     const channels: Channel[] = vapidKeys(c.env) ? ["web", "expo"] : ["expo"];
-    return c.json(await enqueuePush(c.env.OPS_DB, { eventKey, message, userIds: recipients, channels, state }, now()));
+    const result = await enqueuePush(c.env.OPS_DB, { eventKey, message, userIds: recipients, channels, state }, now());
+    if (result.queued) afterResponse(c, () => runPushTick(c.env, { fetch }, now));
+    return c.json(result);
   });
 
-  push.post("/reminders", ...service, async (c) => {
-    const body = await readBody(c);
-    const meetingId = text(body.meetingId);
-    const clubId = text(body.clubId);
-    const recipients = userIds(body.userIds);
-    const remindAt = instant(text(body.remindAt));
-    const message = parsePushMessage({ title: body.title, body: body.body, url: body.url });
-    const kind = body.kind === undefined ? DEFAULT_REMINDER_KIND : reminderKind(body.kind);
-    if (!ID.test(meetingId) || !ID.test(clubId) || !recipients || !message || remindAt === null || !kind) return invalid(c);
-    if (remindAt < now() - REMINDER_PAST_TOLERANCE_MS) return c.json({ error: "remind_at_in_past" }, 400);
-    const scheduled = await scheduleReminders(c.env.OPS_DB, { meetingId, clubId, kind, userIds: recipients, remindAt, message }, now());
-    return c.json({ scheduled });
-  });
+  push.post("/worker", requireSecret("PUSH_WORKER_SECRET"), capBody(SERVICE_BODY_BYTES), async (c) => c.json(await runPushCron(c.env, { fetch }, now)));
 
-  push.delete("/reminders/:meetingId", ...service, async (c) => {
-    const meetingId = c.req.param("meetingId");
-    const clubId = c.req.query("clubId");
-    const userId = c.req.query("userId");
-    const kind = reminderKind(c.req.query("kind"));
-    if (!ID.test(meetingId) || kind === null || [clubId, userId].some((id) => id !== undefined && !ID.test(id))) return invalid(c);
-    return c.json(await cancelReminders(c.env.OPS_DB, { meetingId, clubId, userId, kind }, now()));
+  push.post("/reconcile", requireSecret("PUSH_WORKER_SECRET"), capBody(SERVICE_BODY_BYTES), async (c) => {
+    const synced = await syncWithNeon(c.env, fetch, now());
+    return synced === "skipped" ? c.json({ error: "not_configured" }, 503) : c.json(synced);
   });
-
-  push.post("/worker", requireSecret("PUSH_WORKER_SECRET"), capBody(SERVICE_BODY_BYTES), async (c) => c.json(await runPushTick(c.env, { fetch }, now)));
 
   return push;
 }

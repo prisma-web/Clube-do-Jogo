@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { getMobileApiTransport, getMobileCf, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
+import { getMobileCf, getMobilePushApi, getMobileSupabaseClient, mobileSessionAssured, nativeStorage } from '@/platform';
 import { createExpoNotificationsAdapter } from '@/platform/notifications';
-import { createNativePushApi } from '@/platform/push-api';
 import {
   createPushController,
   type PushController,
@@ -36,7 +35,7 @@ export function NotificationBridge({ children }: { children: React.ReactNode }):
     const client = cf ? null : getMobileSupabaseClient();
     return createPushController({
       adapter,
-      api: createNativePushApi(getMobileApiTransport()),
+      api: getMobilePushApi(),
       storage: nativeStorage,
       sessionAssured: cf ? async () => Boolean(await cf.auth.session().catch(() => null)) : () => mobileSessionAssured(client),
     });

@@ -57,7 +57,7 @@ import {
   type ThemeId,
 } from "@/lib/themes";
 import { clubErrorMessage } from "@/lib/club-errors";
-import { releaseBrowserPush } from "@/lib/push-client";
+import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
 import { RewardCelebration } from "./reward-celebration";
 import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
@@ -504,6 +504,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timer);
     };
   }, [fetchProfile, fetchRewards, isDemo, showError, userId]);
+
+  useEffect(() => {
+    if (!isDemo && userId) void syncBrowserPush(userId);
+  }, [isDemo, userId]);
 
   useEffect(() => {
     if (isDemo || !userId) return;

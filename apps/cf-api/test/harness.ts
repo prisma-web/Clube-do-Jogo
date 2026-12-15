@@ -13,14 +13,17 @@ type Statement = { sql: string; params: SQLInputValue[] };
 
 const MIGRATIONS = new URL("../migrations/ops/", import.meta.url);
 
-export function createD1(): { d1: D1Database; sqlite: DatabaseSync; roundTrips: { count: number } } {
+export function createD1(): { d1: D1Database; sqlite: DatabaseSync; roundTrips: { count: number; statements: number } } {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort()) {
     sqlite.exec(readFileSync(new URL(file, MIGRATIONS), "utf8"));
   }
-  const roundTrips = { count: 0 };
-  const execute = ({ sql, params }: Statement) => ({ results: sqlite.prepare(sql).all(...params), success: true, meta: {} });
+  const roundTrips = { count: 0, statements: 0 };
+  const execute = ({ sql, params }: Statement) => {
+    roundTrips.statements += 1;
+    return { results: sqlite.prepare(sql).all(...params), success: true, meta: {} };
+  };
   const single = (statement: Statement) => {
     roundTrips.count += 1;
     return execute(statement);
