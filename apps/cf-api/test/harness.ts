@@ -1,7 +1,8 @@
+import assert from "node:assert/strict";
 import { createECDH } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT, type JSONWebKeySet } from "jose";
 import { createApp } from "../src/app";
 import { issueAccessToken } from "../src/auth/tokens";
 import type { Env } from "../src/env";
@@ -58,7 +59,7 @@ const googleKey = await generateKeyPair("RS256");
 const strangerKey = await generateKeyPair("RS256");
 const googleJwk = { ...(await exportJWK(googleKey.publicKey)), kid: "google-1", alg: "RS256" };
 
-async function signingJwk(kid: string) {
+export async function signingJwk(kid: string) {
   const { privateKey } = await generateKeyPair("ES256", { extractable: true });
   return { ...(await exportJWK(privateKey)), kid, alg: "ES256" };
 }
@@ -66,6 +67,22 @@ async function signingJwk(kid: string) {
 export const currentSigningKey = await signingJwk("current");
 const previousSigningKey = await signingJwk("previous");
 const previousPublicKey = { ...previousSigningKey, d: undefined };
+
+export async function assertServiceToken(authorization: string | null, jwks: { json(): Promise<unknown> }, now = Date.now()) {
+  const token = /^Bearer (.+)$/.exec(authorization ?? "")?.[1] ?? "";
+  const { payload } = await jwtVerify(token, createLocalJWKSet((await jwks.json()) as JSONWebKeySet), {
+    issuer: "https://api.test",
+    audience: "authenticated",
+    algorithms: ["ES256"],
+    currentDate: new Date(now),
+  });
+  assert.equal(payload.role, "service_role");
+  assert.equal(payload.sub, undefined);
+  const { iat = 0, exp = Number.POSITIVE_INFINITY } = payload;
+  assert.ok(exp - iat <= 300, `the service token lives ${exp - iat}s`);
+  assert.ok(exp * 1000 - now >= 60_000, "the service token is about to expire");
+  return token;
+}
 
 export type IdTokenOptions = { audience?: string | string[]; signedBy?: "google" | "stranger"; expires?: boolean };
 

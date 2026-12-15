@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { createHarness, MOBILE_CALLBACK, WEB_ORIGIN, type OutboundCall } from "./harness";
+import { assertServiceToken, createHarness, MOBILE_CALLBACK, WEB_ORIGIN, type OutboundCall } from "./harness";
 import { startRealtime, type PostgrestCall, type PostgrestReply, type RealtimeServer } from "./realtime-harness";
 
-const SERVICE_KEY = "service-role-key";
 const DB_URL = "https://db.test/rest/v1";
 const verifier = "v".repeat(43);
 const challenge = createHash("sha256").update(verifier).digest("base64url");
@@ -13,7 +12,7 @@ const ana = { sub: "google-ana", email: "ana@gmail.com", name: "Ana Souza", pict
 
 function withPostgrest(respond: (call: OutboundCall) => Response | Promise<Response>) {
   const h = createHarness();
-  Object.assign(h.env, { POSTGREST_URL: DB_URL, POSTGREST_SERVICE_ROLE_KEY: SERVICE_KEY });
+  Object.assign(h.env, { POSTGREST_URL: DB_URL });
   h.outbound.respond = respond;
   return h;
 }
@@ -31,7 +30,7 @@ describe("ensure_profile on the Google callback", () => {
     const [call] = profileCalls(h);
     const userId = String(h.sqlite.prepare("SELECT user_id FROM auth_identities WHERE google_sub = ?").get(ana.sub)?.user_id);
     assert.deepEqual(JSON.parse(String(call.init.body)), { p_user_id: userId, p_display_name: "Ana Souza", p_avatar_url: "https://img.test/ana.png" });
-    assert.equal(new Headers(call.init.headers).get("authorization"), `Bearer ${SERVICE_KEY}`);
+    await assertServiceToken(new Headers(call.init.headers).get("authorization"), await h.request("/.well-known/jwks.json"), h.now());
     assert.equal(call.init.method, "POST");
   });
 
@@ -78,7 +77,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
   let outcome: PostgrestReply;
 
   before(async () => {
-    rt = await startRealtime({ bindings: { POSTGREST_SERVICE_ROLE_KEY: SERVICE_KEY } });
+    rt = await startRealtime();
     ops = (await rt.mf.getD1Database("OPS_DB")) as unknown as D1Database;
   });
   after(async () => {
@@ -155,7 +154,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
 
     const [call] = deletions();
     assert.deepEqual(call.body, { p_user_id: user });
-    assert.equal(call.authorization, `Bearer ${SERVICE_KEY}`);
+    await assertServiceToken(call.authorization, await rt.mf.dispatchFetch("https://api.test/.well-known/jwks.json"));
     assert.deepEqual(await authState(user), { identities: 0, sessions: 0, used: 0, codes: 0 });
     assert.deepEqual(await pushState(user), {
       subscriptions: [true],
@@ -227,10 +226,10 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
   });
 });
 
-describe("POST /v1/auth/delete-account without the service role", () => {
+describe("POST /v1/auth/delete-account without POSTGREST_URL", () => {
   let rt: RealtimeServer;
   before(async () => {
-    rt = await startRealtime();
+    rt = await startRealtime({ bindings: { POSTGREST_URL: "" } });
   });
   after(async () => {
     await rt.dispose();

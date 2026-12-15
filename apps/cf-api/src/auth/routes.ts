@@ -180,7 +180,7 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     if (!profile) return fail("google_failed");
     const identity = await resolveIdentity(c.env.OPS_DB, profile, now());
     if (!identity) return fail("identity_conflict");
-    const account = await ensureProfile(c.env, fetch, { userId: identity.userId, name: profile.name, avatarUrl: profile.picture });
+    const account = await ensureProfile(c.env, fetch, { userId: identity.userId, name: profile.name, avatarUrl: profile.picture }, now());
     if (account.kind === "deleted") return fail("account_deleted");
     if (account.kind === "failed") return fail("profile_unavailable");
 
@@ -239,7 +239,7 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     if (getCookie(c, REFRESH_COOKIE, "host") && c.req.header("origin") !== c.env.WEB_ORIGIN) return c.json({ error: "forbidden_origin" }, 403);
     const user = c.get("user");
     if (!(await hasActiveSession(c.env.OPS_DB, user.userId, user.sessionId, now()))) return c.json({ error: "unauthorized" }, 401);
-    const service = serviceDatabase(c.env, fetch);
+    const service = await serviceDatabase(c.env, fetch, now());
     if (!service) return c.json({ error: "not_configured" }, 503);
     const result = await service.rpc("delete_user_account_data", { p_user_id: user.userId }).catch((error: unknown) => {
       console.error("delete_user_account_data failed", error);

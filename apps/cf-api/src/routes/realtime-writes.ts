@@ -1,5 +1,6 @@
 import { isGotyEdition } from "@clube-do-jogo/domain/realtime";
 import { Hono } from "hono";
+import { serviceDatabase } from "../auth/ensure-profile";
 import type { AppEnv } from "../env";
 import { afterResponse, capBody, readBody, type Body } from "../middleware/body";
 import { edgeLimit } from "../middleware/rate-limit";
@@ -23,7 +24,7 @@ type Check = (value: unknown) => boolean;
 type Field = { check: Check; required: boolean };
 type Schema = Record<string, Field>;
 type Args = Record<string, unknown>;
-type Context = { db: Postgrest; service: Postgrest | null; userId: string; startedAt: number };
+type Context = { db: Postgrest; service: Postgrest; userId: string; startedAt: number };
 type Outcome = { result: PostgrestResult; followUp?: () => Promise<Delivery[]> };
 type Action = { fields: Schema; run: (ctx: Context, args: Args) => Promise<Outcome> };
 
@@ -142,7 +143,6 @@ function lowerUuid(value: unknown): string | null {
 }
 
 async function createdNotifications(ctx: Context, filters: Record<string, string>, exclude?: ReadonlySet<string>): Promise<Delivery[]> {
-  if (!ctx.service) return [];
   const rows = await ctx.service
     .rows("user_notifications", filters, { select: "id,user_id", order: "created_at.desc,id.desc", limit: String(MAX_NOTIFICATIONS) })
     .catch(() => []);
@@ -155,7 +155,6 @@ async function createdNotifications(ctx: Context, filters: Record<string, string
 }
 
 async function existingNotificationIds(ctx: Context, filters: Record<string, string>): Promise<Set<string> | null> {
-  if (!ctx.service) return null;
   const rows = await lookup(ctx.service, "user_notifications", filters, "id", {
     order: "created_at.desc,id.desc",
     limit: String(MAX_NOTIFICATIONS),
@@ -367,7 +366,7 @@ function meetingAction(
     run: async (ctx, args) => {
       const targetId = eventType === "INSERT" ? null : lowerUuid(args.target_meeting);
       const notifiesUpdate = options.notifyMode === "update" && meetingUpdateNotifies(args.changes);
-      const seenBefore = notifiesUpdate && ctx.service && targetId ? await existingNotificationIds(ctx, meetingChangedFilters(ctx, targetId)) : undefined;
+      const seenBefore = notifiesUpdate && targetId ? await existingNotificationIds(ctx, meetingChangedFilters(ctx, targetId)) : undefined;
       const result = await ctx.db.rpc(rpc, pick(args, sent));
       const followUp = async () => {
         const id = eventType === "INSERT" ? idOf(result.body) : String(args.target_meeting);
@@ -564,8 +563,8 @@ export function realtimeWriteRoutes({ fetch, now }: RealtimeWriteDeps) {
       if (!action || !args) return c.json({ error: "invalid_request" }, 400);
       const userId = c.get("user").userId.toLowerCase();
       const db = Postgrest.for(fetch, c.env, bearer(c.req.header("authorization")) ?? "");
-      if (!db) return c.json({ error: "not_configured" }, 503);
-      const service = c.env.POSTGREST_SERVICE_ROLE_KEY ? Postgrest.for(fetch, c.env, c.env.POSTGREST_SERVICE_ROLE_KEY) : null;
+      const service = await serviceDatabase(c.env, fetch, now());
+      if (!db || !service) return c.json({ error: "not_configured" }, 503);
       const outcome = await action.run({ db, service, userId, startedAt: now() }, args).catch((error: unknown) => {
         console.error("realtime write failed", error);
         return null;
