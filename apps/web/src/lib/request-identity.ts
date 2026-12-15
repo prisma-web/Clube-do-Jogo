@@ -1,5 +1,5 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
-import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
+import { createRemoteJWKSet, customFetch, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { cfBackend } from "./cf-backend";
 import { bearerToken } from "./supabase/bearer";
 
@@ -14,6 +14,8 @@ const AUDIENCE = "authenticated";
 const MEMBER_ROLE = "authenticated";
 
 const KEYS_MAX_AGE_MS = 60 * 60 * 1000;
+const KEYS_RETRY_AFTER_MS = 5_000;
+const KEYS_LOG_EVERY_MS = 60_000;
 
 export class WorkerKeysUnavailableError extends Error {
   constructor(cause: unknown) {
@@ -25,13 +27,26 @@ export class WorkerKeysUnavailableError extends Error {
 const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 
 function workerKeys(apiUrl: string): JWTVerifyGetKey {
-  const published = createRemoteJWKSet(new URL(`${apiUrl}/.well-known/jwks.json`), { cacheMaxAge: KEYS_MAX_AGE_MS });
+  let failure: { error: unknown; at: number } | null = null;
+  let loggedAt = -Infinity;
+  const published = createRemoteJWKSet(new URL(`${apiUrl}/.well-known/jwks.json`), {
+    cacheMaxAge: KEYS_MAX_AGE_MS,
+    [customFetch]: async (url, options) => {
+      if (failure && Date.now() - failure.at < KEYS_RETRY_AFTER_MS) throw failure.error;
+      return fetch(url, options);
+    },
+  });
   return async (header, token) => {
     try {
       return await published(header, token);
     } catch (error) {
       if (error instanceof errors.JWKSNoMatchingKey || error instanceof errors.JWKSMultipleMatchingKeys) throw error;
-      console.error("Could not read the cf-api JWKS, so members get 503:", error);
+      const now = Date.now();
+      if (error !== failure?.error) failure = { error, at: now };
+      if (now - loggedAt >= KEYS_LOG_EVERY_MS) {
+        loggedAt = now;
+        console.error("Could not read the cf-api JWKS, so members get 503:", error);
+      }
       throw new WorkerKeysUnavailableError(error);
     }
   };

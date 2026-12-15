@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import {
   parseNativeInstallationInput,
   parseNativeUnlinkInput,
@@ -15,7 +16,7 @@ async function authenticatedClient() {
   return user ? client : null;
 }
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const client = await authenticatedClient();
   if (!client)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -48,9 +49,9 @@ export async function POST(request: Request) {
       "Não foi possível registrar esta instalação.",
     );
   }
-}
+});
 
-export async function DELETE(request: Request) {
+export const DELETE = identityRoute(async function DELETE(request: Request) {
   const client = await authenticatedClient();
   if (!client)
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -73,4 +74,4 @@ export async function DELETE(request: Request) {
       "Não foi possível desassociar esta instalação.",
     );
   }
-}
+});

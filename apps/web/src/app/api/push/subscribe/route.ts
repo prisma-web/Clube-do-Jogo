@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,7 +41,7 @@ async function readJson(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);
   if (!userId)
@@ -108,9 +109,9 @@ export async function POST(request: Request) {
       { status: 500 },
     );
   return NextResponse.json({ ok: true });
-}
+});
 
-export async function DELETE(request: Request) {
+export const DELETE = identityRoute(async function DELETE(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);
   if (!userId)
@@ -133,4 +134,4 @@ export async function DELETE(request: Request) {
       { status: 500 },
     );
   return NextResponse.json({ ok: true });
-}
+});

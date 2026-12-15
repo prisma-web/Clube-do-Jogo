@@ -1,6 +1,7 @@
 import { uuidPattern } from "@clube/catalog-contracts";
 import { MAX_THRESHOLD_GAMES } from "@clube-do-jogo/data";
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -35,7 +36,7 @@ function validMonth(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);
   const user = userId ? { id: userId } : null;
@@ -144,4 +145,4 @@ export async function POST(request: Request) {
     recipients: results.length,
     deliveries: results,
   });
-}
+});

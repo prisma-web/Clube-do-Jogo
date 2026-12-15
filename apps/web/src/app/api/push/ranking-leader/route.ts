@@ -1,6 +1,7 @@
 import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { parseVotePrivacy } from "@clube-do-jogo/domain";
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -26,7 +27,7 @@ type RequestBody = {
   leaderId?: unknown;
 };
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);
   const user = userId ? { id: userId } : null;
@@ -189,4 +190,4 @@ export async function POST(request: Request) {
     sendWeb: isPushConfigured(),
   });
   return NextResponse.json({ ...result, changed: true });
-}
+});

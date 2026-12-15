@@ -188,8 +188,41 @@ test('when Neon refuses the service token the log says it once per error code, w
   assert.equal((await call(GAME_PATH)).status, 503);
   assert.equal(lines().length, 2);
   assert.match(lines()[1], /42501/);
+  assert.ok(lines().every((line) => /Check POSTGREST_SERVICE_ROLE_KEY/.test(line)));
   process.env.POSTGREST_SERVICE_ROLE_KEY = 'broken\nservice-token';
   assert.equal((await call(GAME_PATH)).status, 503, 'a token that cannot even be sent');
   assert.equal(lines().length, 3);
   assert.ok(!lines().some((line) => line.includes(SERVICE_TOKEN)));
+});
+
+test('a refusal that comes back after a working answer is logged again', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const refused = { status: 401, body: { code: 'PGRST301', message: 'refused' } };
+  rpc.consume_anonymous_request_limit = { status: 200, body: true };
+  assert.equal((await call(GAME_PATH)).status, 200);
+  rpc.consume_anonymous_request_limit = refused;
+  assert.equal((await call(GAME_PATH)).status, 503);
+  assert.equal(log.mock.callCount(), 1);
+  rpc.consume_anonymous_request_limit = { status: 200, body: true };
+  assert.equal((await call(GAME_PATH)).status, 200);
+  rpc.consume_anonymous_request_limit = refused;
+  assert.equal((await call(GAME_PATH)).status, 503);
+  assert.equal(log.mock.callCount(), 2);
+});
+
+test('when Neon is out of reach or failing the log does not blame the service token', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  rpc.consume_anonymous_request_limit = { status: 500, body: { message: 'down' } };
+  assert.equal((await call(GAME_PATH)).status, 503);
+  const realFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  globalThis.fetch = (async () => {
+    throw new TypeError('fetch failed');
+  }) as typeof fetch;
+  assert.equal((await call(GAME_PATH)).status, 503);
+  const lines = log.mock.calls.map((entry) => String(entry.arguments[0]));
+  assert.equal(lines.length, 2);
+  assert.ok(lines.every((line) => /Neon Data API did not answer/.test(line) && !/POSTGREST_SERVICE_ROLE_KEY/.test(line)), lines.join('\n'));
 });

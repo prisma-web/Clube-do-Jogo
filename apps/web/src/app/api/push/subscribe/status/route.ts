@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
   const userId = await requestUserId(supabase);
   if (!userId)
@@ -34,4 +35,4 @@ export async function POST(request: Request) {
     { owned: Boolean(data) },
     { headers: { "Cache-Control": "no-store" } },
   );
-}
+});

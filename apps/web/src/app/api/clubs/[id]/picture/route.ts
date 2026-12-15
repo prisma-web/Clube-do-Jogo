@@ -1,4 +1,5 @@
 import { uuidPattern } from "@clube/catalog-contracts";
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 import { CLUB_PICTURE_IMAGE, mediaImageLabels } from "@clube-do-jogo/domain";
@@ -6,7 +7,7 @@ import { readBodyCapped, serverMedia, storePicture } from "@/lib/media";
 
 export const runtime = "nodejs";
 
-export async function POST(
+export const POST = identityRoute(async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -46,4 +47,4 @@ export async function POST(
     return databaseErrorResponse(error, "Não foi possível salvar a imagem do clube.");
   }
   return Response.json({ url, updatedAt: data }, { headers: { "Cache-Control": "no-store" } });
-}
+});

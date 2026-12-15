@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { identityRoute } from "@/lib/api-route";
 import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
 import { readCatalogPage } from "@/lib/catalog-page";
 import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
@@ -63,7 +64,7 @@ function matchesFilters(
   return true;
 }
 
-export async function GET(request: Request) {
+export const GET = identityRoute(async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawSource = searchParams.get("source") as DiscoverSource | null;
   const source: DiscoverSource =
@@ -270,4 +271,4 @@ export async function GET(request: Request) {
       { status: 503 },
     );
   }
-}
+});

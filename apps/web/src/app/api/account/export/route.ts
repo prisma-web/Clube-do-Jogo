@@ -1,7 +1,8 @@
 import { untypedClient } from "@clube-do-jogo/data";
+import { identityRoute } from "@/lib/api-route";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-export async function GET() {
+export const GET = identityRoute(async function GET() {
   const claims = await getRequestClaims(await createClient());
   if (!claims)
     return Response.json(
@@ -79,4 +80,4 @@ export async function GET() {
       "Cache-Control": "no-store",
     },
   });
-}
+});

@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { catalogDatabase, requestCatalogGame } from "@/lib/catalog";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { uuidPattern } from "@clube/catalog-contracts";
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Catálogo indisponível." }, { status: 503 });
   }
 }
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   let id;
   try {
     ({ id } = await request.json());
@@ -83,4 +84,4 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Fila indisponível." }, { status: 503 });
   }
-}
+});

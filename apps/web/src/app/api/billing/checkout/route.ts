@@ -1,9 +1,10 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { uuidPattern } from "@clube/catalog-contracts";
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   const db = await createClient();
   const userId = await requestUserId(db);
   if (!userId)
@@ -217,4 +218,4 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
-}
+});

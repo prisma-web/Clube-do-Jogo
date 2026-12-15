@@ -5,9 +5,10 @@ import {
   type DiscoverSource,
   type Game,
 } from "@clube-do-jogo/domain";
-import { contractJson } from "@/lib/api-route";
+import { contractJson, identityRoute } from "@/lib/api-route";
 import { readCatalogPage } from "@/lib/catalog-page";
 import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog";
+import { WorkerKeysUnavailableError } from "@/lib/request-identity";
 import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
 
 const json = contractJson<"exploreHome">();
@@ -16,12 +17,13 @@ const QUIET: CommunityHome = { posts: [], trending: [], reviews: [], lists: [], 
 
 function failed(section: string) {
   return (error: unknown) => {
+    if (error instanceof WorkerKeysUnavailableError) throw error;
     console.error(`Explorar sem ${section}:`, error);
     return null;
   };
 }
 
-export async function GET(request: Request) {
+export const GET = identityRoute(async function GET(request: Request) {
   const visitor = sharedCatalogVisitor(request);
   const db = visitor ? createVisitorClient() : await createClient();
   const signedIn = visitor ? false : getRequestClaims(db).then(Boolean);
@@ -38,4 +40,4 @@ export async function GET(request: Request) {
     withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [] }),
     { headers: { "Cache-Control": catalogCacheControl(visitor && Boolean(community && recent && upcoming)) } },
   );
-}
+});

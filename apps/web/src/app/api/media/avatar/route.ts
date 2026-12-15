@@ -1,3 +1,4 @@
+import { identityRoute } from "@/lib/api-route";
 import { createClient } from "@/lib/supabase/server";
 import { requestUserId } from "@/lib/request-user";
 import { AVATAR_IMAGE, imageBytesProblem, mediaImageLabels } from "@clube-do-jogo/domain";
@@ -5,7 +6,7 @@ import { readBodyCapped, serverMedia, storePicture } from "@/lib/media";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+export const POST = identityRoute(async function POST(request: Request) {
   if (!serverMedia()) return new Response(null, { status: 404 });
   const db = await createClient();
   const userId = await requestUserId(db);
@@ -21,4 +22,4 @@ export async function POST(request: Request) {
     console.error("Avatar upload failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: mediaImageLabels.uploadFailed }, { status: 502 });
   }
-}
+});
