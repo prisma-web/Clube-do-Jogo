@@ -416,6 +416,83 @@ describe('createCfAuthPort on the web', () => {
   });
 });
 
+describe('the email code sign-in', () => {
+  const MEMBER_EMAIL = 'caio@hotmail.com';
+  const limited = () => Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': '40' } });
+
+  it('is offered only when the Worker lists it, and an older Worker without the route does not', async () => {
+    let reply = () => Response.json({ methods: ['google', 'email_code'] });
+    const { port } = setup({}, { '/v1/auth/methods': () => reply() });
+    assert.equal(await port.emailCodeAvailable(), true);
+    reply = () => Response.json({ methods: ['google'] });
+    assert.equal(await port.emailCodeAvailable(), false);
+    reply = () => Response.json({ error: 'not_found' }, { status: 404 });
+    assert.equal(await port.emailCodeAvailable(), false);
+    reply = () => Response.json({ error: 'internal' }, { status: 500 });
+    await assert.rejects(port.emailCodeAvailable(), { status: 500 });
+  });
+
+  it('asks for a code and reports how long to wait when the Worker limits it', async () => {
+    let reply = () => Response.json({ ok: true }, { status: 202 });
+    const { port, calls } = setup({}, { '/v1/auth/email/start': () => reply() });
+    await port.startEmailCode(MEMBER_EMAIL);
+    assert.deepEqual(calls.map(({ path, method, body }) => ({ path, method, body })), [{ path: '/v1/auth/email/start', method: 'POST', body: { email: MEMBER_EMAIL } }]);
+    reply = limited;
+    await assert.rejects(port.startEmailCode(MEMBER_EMAIL), { status: 429, code: 'rate_limited', retryAfterSeconds: 40 });
+  });
+
+  it('signs the web in with credentials included, and the session needs no refresh', async () => {
+    const { port, calls, events, record } = setup({}, {
+      '/v1/auth/refresh': () => Response.json({ error: 'invalid_grant' }, { status: 401 }),
+      '/v1/auth/email/verify': () => tokens(50),
+    });
+    record();
+    await flush();
+    const session = await port.verifyEmailCode(MEMBER_EMAIL, '04251783');
+    const call = calls.at(-1);
+    assert.equal(call?.credentials, 'include');
+    assert.deepEqual(call?.body, { email: MEMBER_EMAIL, code: '04251783', platform: 'web' });
+    assert.equal(session.accessToken, 'access-50');
+    assert.equal(await port.getAccessToken(), 'access-50');
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/email/verify']);
+    assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'SIGNED_IN']);
+  });
+
+  it('signs the app in without cookies and stores the refresh token', async () => {
+    const store = new MemoryStore();
+    const { port, calls } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/email/verify': () => tokens(50, 'email-refresh') });
+    assert.equal((await port.verifyEmailCode(MEMBER_EMAIL, '04251783')).userId, USER);
+    assert.equal(calls[0].credentials, undefined);
+    assert.equal(calls[0].body.platform, 'mobile');
+    assert.equal(store.token, 'email-refresh');
+  });
+
+  it('rejects a wrong code, and an app reply without a refresh token, without opening a session', async () => {
+    const store = new MemoryStore();
+    let reply = () => Response.json({ error: 'invalid_code' }, { status: 401 });
+    const { port, events, record } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/email/verify': () => reply() });
+    record();
+    await assert.rejects(port.verifyEmailCode(MEMBER_EMAIL, '00000000'), { status: 401, code: 'invalid_code' });
+    reply = () => tokens(50);
+    await assert.rejects(port.verifyEmailCode(MEMBER_EMAIL, '04251783'), { code: 'invalid_response' });
+    await flush();
+    assert.equal(await port.getAccessToken(), null);
+    assert.equal(store.token, null);
+    assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
+  });
+
+  it('drops a code confirmed after the member signed out', async () => {
+    const gate = deferred<Response>();
+    const store = new MemoryStore('old-refresh');
+    const { port } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/email/verify': () => gate.promise });
+    const pending = assert.rejects(port.verifyEmailCode(MEMBER_EMAIL, '04251783'), { code: 'superseded' });
+    await port.signOut();
+    gate.resolve(tokens(50, 'email-refresh'));
+    await pending;
+    assert.equal(store.token, null);
+  });
+});
+
 describe('createCfAuthPort in the app', () => {
   it('requires a refresh token store', () => {
     assert.throws(() => createCfAuthPort({ baseUrl: 'https://api.test', platform: 'mobile' }), /refreshTokenStore/);

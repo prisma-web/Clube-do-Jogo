@@ -1,22 +1,26 @@
 import { safeNext } from "@clube-do-jogo/domain/auth";
+import { emailCodeMessage, isEmailAddress } from "@clube-do-jogo/domain/email-code";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomToken, sha256 } from "../crypto";
 import type { AppEnv, Env } from "../env";
 import { afterResponse } from "../middleware/body";
-import { clientIp, edgeLimit } from "../middleware/rate-limit";
+import { clientIp, edgeLimit, hitBucket, tooManyRequests } from "../middleware/rate-limit";
 import { requireUser } from "../middleware/require-user";
 import type { Fetcher } from "../push/message";
 import { stopUserPush } from "../push/store";
 import { hubStub, userHub } from "../realtime/deliver";
 import { rowsOf } from "../realtime/postgrest";
 import { CLOSE_LOGGED_OUT_REASON, CLOSE_SIGNED_OUT } from "../realtime/protocol";
+import type { SendEmail } from "./email";
+import { issueEmailCode, redeemEmailCode } from "./email-code";
 import { ensureProfile, serviceDatabase } from "./ensure-profile";
 import { authorizationUrl, exchangeCode, type GoogleDeps } from "./google";
 import {
   createSession,
   forgetUser,
   hasActiveSession,
+  normalizeEmail,
   redeemExchangeCode,
   resolveIdentity,
   revokeSessions,
@@ -40,7 +44,7 @@ const LOGOUT_SCOPES: readonly LogoutScope[] = ["current", "others", "all"];
 
 const ACCOUNT_OUTCOMES: ReadonlySet<unknown> = new Set(["deleted", "anonymized", "absent"]);
 
-export type AuthDeps = { google: GoogleDeps; fetch: Fetcher; now: () => number };
+export type AuthDeps = { google: GoogleDeps; fetch: Fetcher; email: (env: Env) => SendEmail | null; now: () => number };
 
 async function disconnectRealtime(env: Env, scope: LogoutScope, revoked: { userId: string; sessionId: string }, now: number): Promise<void> {
   const user = userHub(env, revoked.userId);
@@ -149,7 +153,7 @@ async function tokenBody(env: Env, session: SessionUser, now: number) {
   };
 }
 
-export function authRoutes({ google, fetch, now }: AuthDeps) {
+export function authRoutes({ google, fetch, email, now }: AuthDeps) {
   const auth = new Hono<AppEnv>();
   const anonymous = edgeLimit("ANON_LIMITER", clientIp);
 
@@ -221,6 +225,40 @@ export function authRoutes({ google, fetch, now }: AuthDeps) {
     const redeemed = code ? await redeemExchangeCode(c.env.OPS_DB, code, text(body.code_verifier), now()) : null;
     if (!redeemed) return c.json({ error: "invalid_grant" }, 400);
     return c.json({ ...(await tokenBody(c.env, redeemed.session, now())), refresh_token: redeemed.refreshToken });
+  });
+
+  auth.get("/methods", anonymous, (c) => c.json({ methods: email(c.env) ? ["google", "email_code"] : ["google"] }));
+
+  auth.post("/email/start", anonymous, async (c) => {
+    const send = email(c.env);
+    if (!send) return c.json({ error: "not_configured" }, 503);
+    const address = normalizeEmail(text((await readBody(c)).email));
+    if (!isEmailAddress(address)) return c.json({ error: "invalid_email" }, 400);
+    for (const [bucket, key] of [["email_code_ip", clientIp(c)], ["email_code_minute", address], ["email_code_hour", address]] as const) {
+      const verdict = await hitBucket(c.env, bucket, key);
+      if (!verdict.allowed) return tooManyRequests(c, verdict.retryAfterSeconds);
+    }
+    const { code, hasAccount } = await issueEmailCode(c.env, address, now());
+    if (hasAccount) afterResponse(c, () => send({ to: address, ...emailCodeMessage(code) }));
+    return c.json({ ok: true }, 202);
+  });
+
+  auth.post("/email/verify", anonymous, async (c) => {
+    if (!email(c.env)) return c.json({ error: "not_configured" }, 503);
+    const body = await readBody(c);
+    const { platform } = body;
+    if (platform !== "web" && platform !== "mobile") return c.json({ error: "invalid_request" }, 400);
+    if (platform === "web" && c.req.header("origin") !== c.env.WEB_ORIGIN) return c.json({ error: "forbidden_origin" }, 403);
+    const member = await redeemEmailCode(c.env, normalizeEmail(text(body.email)), text(body.code), now());
+    if (!member) return c.json({ error: "invalid_code" }, 401);
+    const account = await ensureProfile(c.env, fetch, member, now());
+    if (account.kind === "deleted") return c.json({ error: "account_deleted" }, 403);
+    if (account.kind === "failed") return c.json({ error: "profile_unavailable" }, 502);
+    const { sessionId, refreshToken } = await createSession(c.env.OPS_DB, member.userId, c.req.header("user-agent") ?? null, now());
+    const tokens = await tokenBody(c.env, { sessionId, userId: member.userId, email: member.email }, now());
+    if (platform === "mobile") return c.json({ ...tokens, refresh_token: refreshToken });
+    setRefreshCookie(c, refreshToken);
+    return c.json(tokens);
   });
 
   auth.post("/refresh", anonymous, async (c) => {

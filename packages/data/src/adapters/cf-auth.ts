@@ -33,6 +33,9 @@ export interface AccessTokenOptions {
 export interface CfAuthPort extends AuthPort {
   googleStartUrl(options: GoogleStartOptions): string;
   exchangeCode(code: string, codeVerifier: string): Promise<AuthSession>;
+  emailCodeAvailable(): Promise<boolean>;
+  startEmailCode(email: string): Promise<void>;
+  verifyEmailCode(email: string, code: string): Promise<AuthSession>;
   getAccessToken(options?: AccessTokenOptions): Promise<string | null>;
   close(): void;
 }
@@ -41,6 +44,7 @@ export class CfAuthError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly retryAfterSeconds: number | null = null,
   ) {
     super(`cf-api auth ${status}: ${code}`);
     this.name = 'CfAuthError';
@@ -56,6 +60,10 @@ const SERVER_SCOPES: Readonly<Record<SignOutScope, 'current' | 'all' | 'others'>
 async function errorCode(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
   return typeof body?.error === 'string' ? body.error : `http_${response.status}`;
+}
+
+async function refusal(response: Response): Promise<CfAuthError> {
+  return new CfAuthError(response.status, await errorCode(response), Number(response.headers.get('retry-after')) || null);
 }
 
 function tokenBody(raw: unknown, now: number): TokenBody {
@@ -264,6 +272,27 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       ...(mobile ? {} : { credentials: 'include' as const }),
     });
 
+  const post = (path: string, body: Record<string, string>, init: RequestInit = {}) =>
+    request(`${baseUrl}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...init });
+
+  async function signInWith(reply: Promise<Response>): Promise<AuthSession> {
+    const requested = resets;
+    const response = await reply;
+    if (!response.ok) throw await refusal(response);
+    const { session, refreshToken } = tokenBody(await response.json(), now());
+    if (mobile && !refreshToken) throw new CfAuthError(502, 'invalid_response');
+    if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
+    epoch += 1;
+    inflight = null;
+    const started = epoch;
+    if (mobile && refreshToken) await remember(refreshToken);
+    if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
+    signedOut = false;
+    loaded = true;
+    commit(session, 'SIGNED_IN');
+    return session;
+  }
+
   return {
     session: () => ensureFresh(false),
 
@@ -358,27 +387,24 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
     async exchangeCode(code, codeVerifier) {
       if (!mobile) throw new Error('exchangeCode is the app sign-in; the web signs in through the refresh cookie');
-      const requested = resets;
-      const response = await request(`${baseUrl}/v1/auth/exchange`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, code_verifier: codeVerifier }),
-      });
-      if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
-      const body = tokenBody(await response.json(), now());
-      const refreshToken = body.refreshToken;
-      if (!refreshToken) throw new CfAuthError(502, 'invalid_response');
-      if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
-      epoch += 1;
-      inflight = null;
-      const started = epoch;
-      await remember(refreshToken);
-      if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
-      signedOut = false;
-      loaded = true;
-      commit(body.session, 'SIGNED_IN');
-      return body.session;
+      return signInWith(post('/v1/auth/exchange', { code, code_verifier: codeVerifier }));
     },
+
+    async emailCodeAvailable() {
+      const response = await request(`${baseUrl}/v1/auth/methods`);
+      if (response.status === 404) return false;
+      if (!response.ok) throw await refusal(response);
+      const { methods } = (await response.json()) as { methods?: unknown };
+      return Array.isArray(methods) && methods.includes('email_code');
+    },
+
+    async startEmailCode(email) {
+      const response = await post('/v1/auth/email/start', { email });
+      if (!response.ok) throw await refusal(response);
+    },
+
+    verifyEmailCode: (email, code) =>
+      signInWith(post('/v1/auth/email/verify', { email, code, platform: options.platform }, mobile ? {} : { credentials: 'include' })),
 
     close() {
       closed = true;

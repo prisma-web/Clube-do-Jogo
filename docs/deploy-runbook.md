@@ -713,8 +713,9 @@ O Worker roda a fila de push, os lembretes de encontro e os agendamentos no D1 `
 passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
 
 - [ ] Compare o histórico do D1 com `npx wrangler d1 migrations list OPS_DB --remote` (em `apps/cf-api`). A
-      `0002_push_and_reminders.sql` só cria tabelas e índices novos. Aplique com
-      `npx wrangler d1 migrations apply OPS_DB --remote`.
+      `0002_push_and_reminders.sql` e a `0003_email_codes.sql` só criam tabelas e índices novos. Aplique com
+      `npx wrangler d1 migrations apply OPS_DB --remote` antes de publicar o Worker, mesmo sem ligar o código por
+      e-mail: sem a `0003`, a limpeza de hora em hora falha inteira.
 - [ ] Cadastre os segredos com `npx wrangler secret put <NOME>`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e
       `VAPID_SUBJECT` com os mesmos valores da Vercel (as assinaturas dos navegadores estão presas a essa chave
       pública), `EXPO_PROJECT_ID`, `EXPO_ACCESS_TOKEN` (só com a segurança reforçada do Expo ligada), e dois
@@ -810,7 +811,8 @@ vêm antes das variáveis que ligam o login.
       `user_id` que ficarem pendentes. A lista não pega um Gmail exportado com pontos diferentes dos da conta Google
       (cadastro `caio.lima@gmail.com`, conta `caiolima@gmail.com`): esse membro também cai numa conta vazia.
 - [ ] Avise antes da janela cada membro que ficou pendente para não entrar com o Google até informar o Gmail e você
-      gravá-lo. Um login antes disso cria uma conta vazia, que **Ligar um membro depois do corte** não conserta. No
+      gravá-lo. Um login antes disso cria uma conta vazia, que **Ligar um membro depois do corte** não conserta. Com o
+      código por e-mail ligado, quem não tem Gmail entra com o próprio e-mail do cadastro e não precisa informar nada. No
       aviso a todos, peça para entrarem com o mesmo endereço do cadastro.
 - [ ] Na janela, com a escrita no Supabase parada, gere o seed final com o `--execute` da seção 10 e confira as duas
       listas de novo. O seed usa `INSERT OR IGNORE`: depois de carregado, um seed novo não corrige o e-mail de quem já
@@ -851,9 +853,16 @@ vêm antes das variáveis que ligam o login.
       `/api`) e `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`).
       Novo deploy. Se o log mostrar `Could not read the cf-api JWKS`, o site não está lendo as chaves do Worker e os
       membros recebem `503` no `/api`.
+- [ ] Ligue o código por e-mail, a entrada de quem não tem conta Google. Com o domínio `prismasoft.net` verificado no
+      Resend e uma chave que só envia por ele, rode em `apps/cf-api` `npx wrangler secret put EMAIL_FROM` (`Clube do Jogo
+      <login@prismasoft.net>`) e `npx wrangler secret put RESEND_API_KEY`. Confira que `GET /v1/auth/methods` lista
+      `email_code`. O código só chega a um e-mail que está em `auth_identities.email_norm`: depois da carga do seed, peça
+      um código para uma conta real sem Google, confira a caixa de entrada e o spam, e entre com ele. Para desligar,
+      apague `RESEND_API_KEY`.
 - [ ] App: as variables `EXPO_PUBLIC_CF_API_URL` e `EXPO_PUBLIC_NEON_DATA_API_URL` com os mesmos valores, repassadas
       pelos workflows de release ao bundle, e uma tag nova.
-- [ ] Confira nos dois: a tela de entrada mostra só "Continuar com Google"; o login volta para a página pedida;
+- [ ] Confira nos dois: a tela de entrada mostra "Continuar com Google" e "Entrar com código por e-mail", e nenhuma senha
+      (sem os segredos do item do código, só o Google); o login volta para a página pedida;
       "Encerrar outras sessões" derruba o outro aparelho; uma conta dona de clube recebe o pedido de passar a
       posse ao tentar excluir a conta.
 

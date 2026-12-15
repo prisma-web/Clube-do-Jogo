@@ -21,6 +21,7 @@ export function createApp(deps: AppDeps) {
       credentials: true,
       allowMethods: ["GET", "POST", "DELETE"],
       allowHeaders: ["authorization", "content-type"],
+      exposeHeaders: ["retry-after", "x-catalog-cache"],
     }),
   );
   app.get("/health", (c) => c.json({ ok: true }));

@@ -1,4 +1,4 @@
-import { base64url, fromBase64url, randomToken } from "../crypto";
+import { base64url, deriveHmacKey, fromBase64url, randomToken } from "../crypto";
 import type { Env } from "../env";
 import { canonicalTarget, isRealtimeScope, isRealtimeTarget, REALTIME_UUID, type RealtimeScope } from "./protocol";
 
@@ -25,14 +25,7 @@ async function deriveKey(env: Env): Promise<CryptoKey> {
     return crypto.subtle.importKey("raw", encoder.encode(env.REALTIME_TICKET_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   }
   if (!env.JWT_SIGNING_KEY) throw new Error("REALTIME_TICKET_SECRET or JWT_SIGNING_KEY must be set");
-  const material = await crypto.subtle.importKey("raw", encoder.encode(env.JWT_SIGNING_KEY), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: encoder.encode(TICKET_HKDF_INFO) },
-    material,
-    { name: "HMAC", hash: "SHA-256", length: 256 },
-    false,
-    ["sign", "verify"],
-  );
+  return deriveHmacKey(env.JWT_SIGNING_KEY, TICKET_HKDF_INFO);
 }
 
 export function ticketKey(env: Env): Promise<CryptoKey> {

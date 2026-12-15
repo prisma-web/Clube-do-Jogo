@@ -20,6 +20,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET: string;
   JWT_SIGNING_KEY: string;
   JWT_PREVIOUS_PUBLIC_KEY?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;

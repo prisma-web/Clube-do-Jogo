@@ -4,7 +4,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { createLocalJWKSet, exportJWK, generateKeyPair, jwtVerify, SignJWT, type JSONWebKeySet } from "jose";
 import { createApp } from "../src/app";
+import type { EmailMessage } from "../src/auth/email";
 import { issueAccessToken } from "../src/auth/tokens";
+import { BUCKETS, take, type Bucket } from "../src/durable-objects/sliding-window";
 import type { Env } from "../src/env";
 
 type Statement = { sql: string; params: SQLInputValue[] };
@@ -117,6 +119,12 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
       return { success: !blocked.has(name) };
     },
   });
+  const bucketHits = new Map<string, number[]>();
+  const email = {
+    configured: true,
+    sent: [] as EmailMessage[],
+    deliver: (): Promise<void> => Promise.resolve(),
+  };
   const google = {
     nextIdToken: (): Promise<string> => Promise.reject(new Error("no Google user queued")),
     tokenRequests: [] as URLSearchParams[],
@@ -125,6 +133,15 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
     OPS_DB: d1,
     READ_LIMITER: limiter("READ_LIMITER"),
     ANON_LIMITER: limiter("ANON_LIMITER"),
+    RATE_LIMIT_DO: {
+      getByName: (name: string) => ({
+        hit: async (bucket: Bucket) => {
+          const { hits, ...verdict } = take(bucketHits.get(name) ?? [], BUCKETS[bucket], clock);
+          bucketHits.set(name, hits);
+          return verdict;
+        },
+      }),
+    },
     JWT_ISSUER: "https://api.test",
     JWT_AUDIENCE: "authenticated",
     WEB_ORIGIN,
@@ -152,6 +169,13 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
   const app = createApp({
     now: () => clock,
     fetch,
+    email: () =>
+      email.configured
+        ? (message) => {
+            email.sent.push(message);
+            return email.deliver();
+          }
+        : null,
     google: {
       keys: createLocalJWKSet({ keys: [googleJwk] }),
       fetch: async (_input, init) => {
@@ -204,6 +228,7 @@ export function createHarness(startAt = "2026-12-13T12:00:00Z") {
     bearer,
     now: () => clock,
     google,
+    email,
     limiterKeys,
     blocked,
     request,

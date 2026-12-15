@@ -200,3 +200,78 @@ test('leaving the account signs out of the active backend', async ({ page, net }
   await press(page, 'Sair da conta');
   await expect.poll(() => net.sent('POST', info.project.name === 'cloudflare' ? '/v1/auth/logout' : '/auth/v1/logout').length).toBe(1);
 });
+
+test.describe('the email code sign-in', () => {
+  const START = '/v1/auth/email/start';
+  const VERIFY = '/v1/auth/email/verify';
+  const code = (page: Page) => page.getByRole('textbox', { name: 'Código de oito dígitos' });
+
+  test.beforeEach(({ net }, info) => {
+    test.skip(info.project.name !== 'cloudflare', 'only the Worker sends codes');
+    net.signIn.signedOut = true;
+  });
+
+  async function askForCode(page: Page, path: string) {
+    await page.goto(path);
+    await press(page, 'Entrar com código por e-mail');
+    await expect(page.getByRole('heading', { name: 'Entrar com código' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'E-mail' })).toBeFocused();
+    await page.getByRole('textbox', { name: 'E-mail' }).fill('caio@hotmail.com');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible();
+  }
+
+  test('signs the member in and opens the page they came for', async ({ page, net }) => {
+    await askForCode(page, '/entrar?next=%2Fclubes');
+    expect(net.sent('POST', START).map((call) => call.body)).toEqual([{ email: 'caio@hotmail.com' }]);
+    await expect(page.getByText('Se caio@hotmail.com tiver uma conta, o código chega em instantes')).toBeVisible();
+    await expect(code(page)).toBeFocused();
+    await expect(code(page)).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(page.getByRole('button', { name: /^Reenviar código em \d+ s$/ })).toBeDisabled();
+
+    net.signIn.verify = { status: 401, json: { error: 'invalid_code' } };
+    await code(page).fill('00000000');
+    await press(page, 'Entrar');
+    await expect(page.getByRole('alert').filter({ hasText: 'Código incorreto ou vencido' })).toBeVisible();
+    await expect(code(page)).toHaveValue('');
+
+    net.signIn.verify = { status: 200, json: { access_token: 'cloudflare-access', token_type: 'bearer', expires_in: 900, user: { id: MEMBER, email: 'ana@example.com' } } };
+    await code(page).pressSequentially('0425 1783');
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**/clubes');
+    await expect(page.getByText('Clube da Ana').first()).toBeVisible();
+    expect(net.sent('POST', VERIFY).map((call) => call.body)).toEqual([
+      { email: 'caio@hotmail.com', code: '00000000', platform: 'web' },
+      { email: 'caio@hotmail.com', code: '04251783', platform: 'web' },
+    ]);
+  });
+
+  test('keeps a code already sent usable when asking again is limited, and walks back to Google', async ({ page, net }) => {
+    net.signIn.start = { status: 429, json: { error: 'rate_limited' }, headers: { 'retry-after': '1800' } };
+    await askForCode(page, '/entrar');
+    await expect(page.getByText('Nenhum código novo foi enviado. Se você já recebeu um, digite-o abaixo.')).toBeVisible();
+    await expect(page.getByText('Muitos pedidos seguidos. Para pedir outro código, espere 30 min.')).toBeVisible();
+    await expect(page.getByText('o código chega em instantes')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reenviar código em 30 min' })).toBeDisabled();
+    await press(page, 'Usar outro e-mail');
+    await expect(page.getByRole('textbox', { name: 'E-mail' })).toHaveValue('caio@hotmail.com');
+    await press(page, 'Voltar');
+    await expect(page.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
+  });
+
+  test('shows all eight digits on the narrowest phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await askForCode(page, '/entrar');
+    await code(page).fill('88888888');
+    const overflow = await code(page).evaluate((input) => input.scrollWidth - input.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test('stays hidden while the Worker does not offer it', async ({ page, net }) => {
+    net.signIn.methods = ['google'];
+    await page.goto('/entrar');
+    await hydrated(page.getByRole('button', { name: 'Continuar com Google' }));
+    await expect.poll(() => net.sent('GET', '/v1/auth/methods').length).toBeGreaterThan(0);
+    await expect(page.getByRole('button', { name: 'Entrar com código por e-mail' })).toHaveCount(0);
+  });
+});

@@ -250,6 +250,7 @@ export async function purgeExpired(db: D1Database, now: number): Promise<void> {
   await db.batch([
     db.prepare(`DELETE FROM auth_oauth_states WHERE expires_at <= ?1`).bind(nowIso),
     db.prepare(`DELETE FROM auth_exchange_codes WHERE expires_at <= ?1`).bind(nowIso),
+    db.prepare(`DELETE FROM auth_email_codes WHERE expires_at <= ?1`).bind(nowIso),
     db.prepare(`DELETE FROM auth_sessions WHERE expires_at <= ?1 OR revoked_at IS NOT NULL`).bind(nowIso),
     db.prepare(`DELETE FROM auth_used_refresh_tokens WHERE used_at <= ?1`).bind(isoAt(now - SESSION_TTL_MS)),
   ]);
