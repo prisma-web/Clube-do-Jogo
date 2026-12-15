@@ -5,6 +5,8 @@ import { carriesCredentials, catalogRewrite, isPublicCatalogApi } from "@/lib/pu
 import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 import { cfBackend } from "@/lib/cf-backend";
+import { requestDatabase } from "@/lib/neon-server";
+import { requestIdentity, WorkerKeysUnavailableError, type RequestIdentity } from "@/lib/request-identity";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
   const target = catalogRewrite(request.method, request.nextUrl, visitor);
@@ -80,7 +82,9 @@ export async function proxy(request: NextRequest) {
   const authorization = request.headers.get("authorization");
   const token = bearerToken(authorization);
   const useBearer = isApi && authorization !== null;
-  const db = useBearer
+  const supabase = cfBackend
+    ? null
+    : useBearer
     ? createBearerClient(supabaseUrl, supabaseKey, authorization)
     : createServerClient(supabaseUrl, supabaseKey, {
         cookies: {
@@ -126,10 +130,17 @@ export async function proxy(request: NextRequest) {
       /^\/api\/local-catalog\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/(?:cover|screenshots\/[a-f0-9]{64})$/i.test(
         path,
       );
-    const { data: verified, error: claimsError } = await db.auth.getClaims(
-      token ?? undefined,
-    );
-    if (claimsError || !verified?.claims?.sub) {
+    let identity: RequestIdentity | null;
+    try {
+      identity = await requestIdentity(request.headers, supabase);
+    } catch (error) {
+      if (!(error instanceof WorkerKeysUnavailableError)) throw error;
+      return NextResponse.json(
+        { error: "Não foi possível confirmar sua sessão agora. Tente novamente em instantes." },
+        { status: 503 },
+      );
+    }
+    if (!identity) {
       if (useBearer || !(localMedia || isPublicCatalogApi(request.method, path))) return unauthorized();
       if (localMedia) return response;
       const limit = await anonymousGate(request.headers);
@@ -145,7 +156,8 @@ export async function proxy(request: NextRequest) {
         );
       return catalogResponse(request, response, !carriesCredentials(request.headers) && !response.cookies.getAll().length);
     }
-    const gate = await apiGate(db, localMedia ? null : apiGateLimit(request.method, path), verified.claims.sub);
+    const db = supabase ?? requestDatabase(identity.token);
+    const gate = await apiGate(db, localMedia ? null : apiGateLimit(request.method, path), identity.userId);
     if (gate === "unauthenticated") return unauthorized();
     if (gate === "unassured")
       return NextResponse.json(
@@ -161,11 +173,11 @@ export async function proxy(request: NextRequest) {
         { status: 429, headers: { "Retry-After": "60" } },
       );
   }
-  if (!isApi && !cfBackend && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
-    const { data: verified } = await db.auth.getClaims();
+  if (!isApi && supabase && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
+    const { data: verified } = await supabase.auth.getClaims();
     if (verified?.claims?.sub && path !== "/verificar" && !path.startsWith("/auth/")) {
-      (db.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
-      const { data } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      (supabase.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
+      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
         const redirect = NextResponse.redirect(
           new URL(

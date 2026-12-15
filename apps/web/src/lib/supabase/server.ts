@@ -1,7 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import type { Database, DataSupabaseClient } from '@clube-do-jogo/data';
 import { cookies, headers } from 'next/headers';
-import { bearerToken, createBearerClient } from './bearer';
+import { requestIdentity } from '../request-identity';
+import { createBearerClient } from './bearer';
 
 export function createVisitorClient(): DataSupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
@@ -40,7 +41,6 @@ export async function createClient(): Promise<DataSupabaseClient> {
 }
 
 export async function getRequestClaims(supabase: DataSupabaseClient) {
-  const token = bearerToken((await headers()).get('authorization'));
-  const { data, error } = await supabase.auth.getClaims(token ?? undefined);
-  return !error && data?.claims?.sub ? data.claims : null;
+  const identity = await requestIdentity(await headers(), supabase);
+  return identity && { sub: identity.userId, email: identity.email };
 }

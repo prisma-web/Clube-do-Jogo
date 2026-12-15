@@ -6,10 +6,11 @@ import { PurchaseHistory } from "@/components/purchase-history";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/form";
 import { Page, PageHeader, SectionHeader } from "@/components/ui/page";
+import { apiFetch } from "@/lib/api-client";
 import { premiumOfferLabel, type PremiumOffer } from "@clube-do-jogo/domain/club-admin";
 import { readBillingProducts, startPremiumCheckout } from "@clube-do-jogo/data";
 
-const browserApi = { request: (path: string, init?: RequestInit) => fetch(path, init) };
+const browserApi = { request: apiFetch };
 
 export default function Shop() {
   const { club } = useClub();

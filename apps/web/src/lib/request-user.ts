@@ -1,15 +1,11 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
 import { headers } from "next/headers";
-import { bearerToken } from "./supabase/bearer";
+import { requestIdentity } from "./request-identity";
 
 export async function requestUserId(
   client: DataSupabaseClient,
 ): Promise<string | null> {
-  const token = bearerToken((await headers()).get("authorization"));
-  const { data, error } = await client.auth.getClaims(token ?? undefined);
-  if (error) return null;
-  const sub = data?.claims?.sub;
-  return typeof sub === "string" && sub ? sub : null;
+  return (await requestIdentity(await headers(), client))?.userId ?? null;
 }
 
 export function databaseErrorResponse(error: unknown, fallback: string) {
