@@ -149,6 +149,10 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
     closeQuietly(socket, 1011, "socket_error");
   }
 
+  protected userRevokedAt(user: string): number | undefined {
+    return this.ctx.storage.kv.get<number>(`${REVOKED_USER_PREFIX}${user}`);
+  }
+
   private closeWhere(
     matches: (attachment: Partial<SocketAttachment> | null) => boolean,
     code: number,
@@ -185,7 +189,7 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
     this.prune(Date.now());
     const before = (at: number | undefined) => at !== undefined && claims.iat <= at;
     if (before(kv.get<number>(REVOKED_ALL))) return true;
-    if (before(kv.get<number>(`${REVOKED_USER_PREFIX}${claims.sub}`))) return true;
+    if (before(this.userRevokedAt(claims.sub))) return true;
     if (before(kv.get<number>(`${REVOKED_SID_PREFIX}${claims.sid}`))) return true;
     const others = kv.get<OthersRevocation>(`${REVOKED_OTHERS_PREFIX}${claims.sub}`);
     return Boolean(others && claims.sid !== others.keepSid && claims.iat <= others.at);

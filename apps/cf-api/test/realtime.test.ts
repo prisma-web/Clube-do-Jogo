@@ -7,6 +7,8 @@ import { AUTH_EXP_CAP_MS, mintTicket, TICKET_HKDF_INFO, TICKET_TTL_SECONDS, veri
 import { assertServiceToken, createHarness, WEB_ORIGIN } from "./harness";
 import {
   BROADCAST_SECRET,
+  callerOf,
+  ownMembership,
   startRealtime,
   TOKEN_ENV,
   type ChangeFrame,
@@ -21,11 +23,6 @@ const GOTY_CATEGORY = "tga2026:innovation-in-accessibility";
 const GOTY_NOMINEE = "tga2026:innovation-in-accessibility:assassins-creed-black-flag-resynced";
 const SESSION = { sessionId: "session-1", authExpiresAt: Number.MAX_SAFE_INTEGER };
 const SECRET_ENV = { ...TOKEN_ENV, REALTIME_TICKET_SECRET: "ticket-secret-0123456789abcdef" } as Env;
-
-function subOf(authorization: string | null) {
-  const token = authorization?.replace(/^Bearer /, "") ?? "";
-  return (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString() || "{}") as { sub?: string }).sub;
-}
 
 function claimsOf(ticket: string) {
   return JSON.parse(Buffer.from(ticket.split(".")[0], "base64url").toString()) as Record<string, unknown>;
@@ -105,7 +102,7 @@ type Membership = (call: PostgrestCall) => boolean;
 
 function serve(rt: RealtimeServer, routes: Record<string, PostgrestReply | ((call: PostgrestCall) => PostgrestReply | undefined)>, member: Membership = () => true) {
   rt.handlers.splice(0, rt.handlers.length, (call) => {
-    if (call.method === "GET" && call.path === "club_memberships") return { body: member(call) ? [{ club_id: call.query.get("club_id")?.slice(3) }] : [] };
+    if (call.method === "GET" && call.path === "club_memberships") return { body: member(call) ? ownMembership(call) : [] };
     const route = routes[`${call.method} ${call.path}`];
     return typeof route === "function" ? route(call) : route;
   });
@@ -149,13 +146,13 @@ describe("realtime on Miniflare", () => {
     it("mints a club ticket only for an active member, checked through PostgREST with the caller's token", async () => {
       const caller = randomUUID();
       const club = randomUUID();
-      serve(rt, {}, (call) => call.query.get("user_id") === `eq.${caller}` && call.query.get("status") === "eq.active");
+      serve(rt, {}, (call) => callerOf(call) === caller && call.query.get("status") === "eq.active");
       const before = rt.calls.length;
       assert.equal((await rt.ticket(caller, { scope: "club", clubId: club })).response.status, 200);
       const check = rt.calls[before];
       assert.equal(check.path, "club_memberships");
       assert.equal(check.query.get("club_id"), `eq.${club}`);
-      assert.equal(subOf(check.authorization), caller);
+      assert.equal(callerOf(check), caller);
       assert.equal(check.apikey, "anon-key");
       assert.equal((await rt.ticket(randomUUID(), { scope: "club", clubId: club })).response.status, 403);
     });
@@ -497,7 +494,7 @@ describe("realtime on Miniflare", () => {
         assert.ok(response.status >= 200 && response.status < 300, `${response.status} ${await response.clone().text()}`);
         const mutation = rt.calls.slice(before).find((call) => `${call.method} ${call.path}` === entry.mutation);
         assert.ok(mutation, entry.mutation);
-        assert.equal(subOf(mutation.authorization), s.actor);
+        assert.equal(callerOf(mutation), s.actor);
         assert.equal(mutation.apikey, "anon-key");
         for (const expected of entry.expect) {
           const event = await s[expected.socket as "clubSocket"].nextChange();
@@ -792,7 +789,7 @@ describe("realtime revocation and session expiry on Miniflare", () => {
         if (call.method === "GET" && call.path === "club_memberships") {
           membershipStarted();
           await gate;
-          return { body: [{ club_id: club }] };
+          return { body: ownMembership(call) };
         }
         return undefined;
       });
@@ -817,7 +814,7 @@ describe("realtime revocation and session expiry on Miniflare", () => {
   it("refuses a club ticket whose membership lookup started before the member was removed", async () => {
     const [club, member, admin] = [randomUUID(), randomUUID(), randomUUID()];
     const active = await rt.session(member);
-    const existing = await rt.connect(member, { scope: "club", clubId: club }, {}, active.headers);
+    let held = false;
     let membershipStarted = () => undefined;
     let releaseMembership = () => undefined;
     const entered = new Promise<void>((resolve) => {
@@ -828,9 +825,12 @@ describe("realtime revocation and session expiry on Miniflare", () => {
     });
     rt.handlers.splice(0, rt.handlers.length, async (call) => {
       if (call.method === "GET" && call.path === "club_memberships") {
-        membershipStarted();
-        await gate;
-        return { body: [{ club_id: club }] };
+        if (!held) {
+          held = true;
+          membershipStarted();
+          await gate;
+        }
+        return { body: ownMembership(call) };
       }
       if (call.method === "POST" && call.path === "rpc/manage_club_member") return { status: 204 };
       return undefined;
@@ -838,6 +838,7 @@ describe("realtime revocation and session expiry on Miniflare", () => {
 
     const inFlight = rt.ticket(member, { scope: "club", clubId: club }, active.headers);
     await entered;
+    const existing = await rt.connect(member, { scope: "club", clubId: club }, {}, active.headers);
     await tick(5);
     assert.equal(
       (await rt.post("/v1/realtime/writes/club-memberships", { action: "manage", args: { target_club: club, target_user: member, action: "removed" } }, await rt.bearer(admin))).status,
@@ -1037,7 +1038,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
       "GET club_meetings": { body: [{ id: meeting, club_id: club, title: "Encontro" }] },
       "POST rpc/set_scoped_club_game": { body: { ok: true } },
       "GET club_cycles": { body: [{ id: cycle, club_id: club, month: "2026-12" }] },
-      "GET club_memberships": (call) => (call.query.get("club_id") ? { body: [{ club_id: club }] } : { body: [] }),
+      "GET club_memberships": (call) => (call.query.get("club_id") ? { body: ownMembership(call) } : { body: [] }),
       "POST rpc/accept_club_invite_outcome": { body: { club_id: club, changed: true } },
       "GET user_notifications": (call) => {
         lookups.push(call);
@@ -1258,7 +1259,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
     let reacted = true;
     rt.handlers.splice(0, rt.handlers.length, (call) => {
       const key = `${call.method} ${call.path}`;
-      if (key === "GET club_memberships") return { body: [{ club_id: club }] };
+      if (key === "GET club_memberships") return { body: ownMembership(call) };
       if (key === "POST rpc/mark_notifications_read") return { body: count };
       if (key === "POST rpc/accept_club_invite_outcome") return { body: { club_id: club, changed: !active } };
       if (key === "POST rpc/set_thread_reaction_outcome") {

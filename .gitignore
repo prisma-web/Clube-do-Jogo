@@ -74,4 +74,5 @@ apps/mobile/fastlane/report.xml
 
 # member emails from the N4b identity export (docs/deploy-runbook.md)
 /ops-identities.sql
+/ops-push.sql
 /email-map.json

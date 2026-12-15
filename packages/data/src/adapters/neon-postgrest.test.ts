@@ -206,6 +206,8 @@ describe('realtime writes through cf-api', () => {
       ['set_meeting_rsvp', { target_meeting: MEETING, rsvp_status: 'going' }, { path: 'club-meetings', action: 'rsvp', args: { target_meeting: MEETING, rsvp_status: 'going' } }],
       ['manage_club_member', { target_club: CLUB, target_user: USER, action: 'admin' }, { path: 'club-memberships', action: 'manage', args: { target_club: CLUB, target_user: USER, action: 'admin' } }],
       ['accept_club_invite', { invite_hash: 'h' }, { path: 'club-memberships', action: 'join', args: { invite_hash: 'h' } }],
+      ['redeem_club_invite', { token_or_code: 'c' }, { path: 'club-memberships', action: 'redeem', args: { token_or_code: 'c' } }],
+      ['set_club_votes_revealed', { target_club: CLUB, revealed: true }, { path: 'club-settings', action: 'reveal', args: { target_club: CLUB, revealed: true } }],
       ['mark_notifications_read', {}, { path: 'notifications', action: 'read', args: {} }],
       ['acknowledge_reward_grant', { target_grant_id: N1 }, { path: 'reward-grants', action: 'acknowledge', args: { target_grant_id: N1 } }],
       ['set_goty_event_settings', { target_edition_year: 2026, next_status: null }, { path: 'goty-events', action: 'settings', args: { target_edition_year: 2026, next_status: null } }],
@@ -225,10 +227,10 @@ describe('realtime writes through cf-api', () => {
     const exposed = [
       'cycle-comments:create', 'cycle-comments:edit', 'cycle-comments:delete', 'comment-reactions:add', 'comment-reactions:remove',
       'club-messages:create', 'club-messages:edit', 'club-messages:delete', 'club-message-reactions:add', 'club-message-reactions:remove',
-      'club-cycles:set-game', 'club-cycles:undo', 'club-cycles:redo', 'club-settings:update',
+      'club-cycles:set-game', 'club-cycles:undo', 'club-cycles:redo', 'club-settings:update', 'club-settings:reveal',
       'club-meetings:create', 'club-meetings:approve', 'club-meetings:add-option', 'club-meetings:remove-option', 'club-meetings:option-vote',
       'club-meetings:decide', 'club-meetings:update', 'club-meetings:cancel', 'club-meetings:complete', 'club-meetings:rsvp',
-      'club-memberships:manage', 'club-memberships:join', 'notifications:read', 'notifications:unread',
+      'club-memberships:manage', 'club-memberships:join', 'club-memberships:redeem', 'notifications:read', 'notifications:unread',
       'reward-grants:acknowledge', 'goty-events:settings', 'goty-categories:winner',
     ];
     const reached = new Set(['club-settings:update', 'notifications:unread']);

@@ -30,6 +30,7 @@ export function createCfDataPort(options: CfDataPortOptions): CfDataPort {
   return {
     auth,
     realtime,
+    databaseSleeps: true,
     database: createNeonDatabasePort({
       postgrestUrl: options.postgrestUrl,
       getAccessToken: tokenOptions => auth.getAccessToken(tokenOptions),

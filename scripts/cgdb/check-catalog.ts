@@ -21,6 +21,8 @@ try {
             strict_word_similarity('portla', 'portal')::float AS trigram,
             has_table_privilege('cgdb.published_games', 'INSERT') AS "canWriteCatalog",
             has_table_privilege('cgdb.catalog_demand', 'INSERT') AS "canRequest",
+            (SELECT bool_and(has_column_privilege('cgdb.production_game_links', name, 'SELECT'))
+               FROM unnest(ARRAY['catalog_id', 'game_id', 'previous_game', 'reverted_at']) AS name) AS "canReadLinks",
             coalesce(has_table_privilege(to_regclass('public.profiles'), 'SELECT'), false) AS "canReadApp",
             (SELECT count(*)::int FROM published_games) AS published,
             (SELECT count(*)::int FROM published_games WHERE listed) AS listed`,
@@ -29,6 +31,7 @@ try {
   expect(who.trigram > 0.3, "strict_word_similarity não respondeu como esperado");
   expect(!who.canWriteCatalog, "o papel do app consegue escrever em published_games");
   expect(who.canRequest, "o papel do app não consegue registrar pedidos (catalog_demand)");
+  expect(who.canReadLinks, "o papel do app não lê as ligações (production_game_links): no modo Cloudflare o catálogo sem conta responde 503");
   expect(!who.canReadApp, "o papel do app consegue ler public.profiles");
   expect(who.listed > 0, "nenhuma ficha listada");
 

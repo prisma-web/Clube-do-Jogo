@@ -47,7 +47,7 @@ test('personal notes are read, written and deleted in the active backend', async
 test('an invite link is previewed and redeemed in the active backend', async ({ page, net }) => {
   await page.goto('/convite/abcdefghijklmnopqrstuvwxyz0123456789abcdefg');
   await press(page, 'Entrar no clube');
-  await expect.poll(() => net.sent('POST', 'rpc/redeem_club_invite').length).toBe(1);
+  await expectWrite(net, 'redeem_club_invite', { path: 'club-memberships', action: 'redeem' });
   expect(net.sent('POST', 'rpc/preview_club_invite').length).toBeGreaterThan(0);
   await expect(page).toHaveURL(new RegExp(`${CLUB_PAGE}`));
 });
@@ -274,4 +274,47 @@ test.describe('the email code sign-in', () => {
     await expect.poll(() => net.sent('GET', '/v1/auth/methods').length).toBeGreaterThan(0);
     await expect(page.getByRole('button', { name: 'Entrar com código por e-mail' })).toHaveCount(0);
   });
+});
+
+test('a browser that already had push keeps it: the Worker renews it on the first start, the site routes stay as they were', async ({ page, net }, info) => {
+  const site: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/push/')) site.push(`${request.method()} ${pathname}`);
+  });
+  await page.addInitScript(() => {
+    const subscription = (endpoint: string, key: ArrayBuffer) => ({
+      endpoint,
+      options: { applicationServerKey: key, userVisibleOnly: true },
+      toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: 'p256dh', auth: 'auth' } }),
+      unsubscribe: async () => {
+        current = null;
+        return true;
+      },
+    });
+    let current: ReturnType<typeof subscription> | null = subscription('https://fcm.googleapis.com/fcm/send/retired', new Uint8Array(65).fill(9).buffer);
+    const registration = {
+      pushManager: {
+        getSubscription: async () => current,
+        subscribe: async ({ applicationServerKey }: { applicationServerKey: Uint8Array<ArrayBuffer> }) => {
+          current = subscription('https://fcm.googleapis.com/fcm/send/renewed', applicationServerKey.slice().buffer);
+          return current;
+        },
+      },
+    };
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', { value: async () => registration });
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+  });
+  await page.goto('/conta/notificacoes');
+  const saved = () => net.sent('POST', '/v1/push/subscribe').map((call) => (call.body as { endpoint: string }).endpoint);
+  if (info.project.name === 'cloudflare') {
+    await expect.poll(saved).toEqual(['https://fcm.googleapis.com/fcm/send/renewed']);
+    await expect(page.getByText('Ativadas')).toBeVisible();
+    expect(net.sent('DELETE', '/v1/push/subscribe').map((call) => (call.body as { endpoint: string }).endpoint)).toEqual(['https://fcm.googleapis.com/fcm/send/retired']);
+    expect(site).toEqual([]);
+    return;
+  }
+  await expect(page.getByRole('button', { name: 'Ativar' })).toBeEnabled();
+  expect(new Set(site)).toEqual(new Set(['POST /api/push/subscribe/status']));
+  expect(saved()).toEqual([]);
 });

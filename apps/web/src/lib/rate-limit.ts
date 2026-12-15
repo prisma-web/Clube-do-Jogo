@@ -2,7 +2,6 @@ import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { createClient } from "@supabase/supabase-js";
 import type { Database, DatabasePort } from "@clube-do-jogo/data";
 import { cfBackend } from "./cf-backend";
-import { serviceDatabase, type ServiceDatabase } from "./neon-server";
 
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
 export type ApiGateLimit = RateLimitBucket | "instance";
@@ -21,18 +20,21 @@ export function apiGateLimit(method: string, path: string): ApiGateLimit {
 }
 
 export const INSTANCE_READ_LIMIT = 60;
+const INSTANCE_VISITOR_LIMIT = 600;
 const INSTANCE_WINDOW_MS = 60_000;
 const INSTANCE_ACTORS = 10_000;
-const instanceReads = new Map<string, number[]>();
+type ReadTimes = Map<string, number[]>;
+const memberReads: ReadTimes = new Map();
+const visitorReads: ReadTimes = new Map();
 
-function allowInstanceRead(actor: string): boolean {
+function allowInstanceRead(reads: ReadTimes, actor: string, limit = INSTANCE_READ_LIMIT): boolean {
   const now = Date.now();
-  const recent = (instanceReads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
-  const allowed = recent.length < INSTANCE_READ_LIMIT;
+  const recent = (reads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+  const allowed = recent.length < limit;
   if (allowed) recent.push(now);
-  instanceReads.delete(actor);
-  instanceReads.set(actor, recent);
-  if (instanceReads.size > INSTANCE_ACTORS) instanceReads.delete(instanceReads.keys().next().value as string);
+  reads.delete(actor);
+  reads.set(actor, recent);
+  if (reads.size > INSTANCE_ACTORS) reads.delete(reads.keys().next().value as string);
   return allowed;
 }
 
@@ -44,7 +46,7 @@ export async function apiGate(
   actor: string,
 ): Promise<ApiGateResult> {
   const result = await databaseGate(db, limit === "instance" ? null : limit);
-  if (result === "ok" && limit === "instance" && !allowInstanceRead(actor)) return "limited";
+  if (result === "ok" && limit === "instance" && !allowInstanceRead(memberReads, actor)) return "limited";
   return result;
 }
 
@@ -113,9 +115,9 @@ export async function anonymousClientKey(address: string, secret: string) {
   return Array.from(new Uint8Array(signature).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-let serviceClient: (ServiceDatabase & { url: string }) | null = null;
+let serviceClient: { url: string; key: string; client: DatabasePort } | null = null;
 
-function supabaseService(): ServiceDatabase | null {
+function supabaseService() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return null;
@@ -124,34 +126,90 @@ function supabaseService(): ServiceDatabase | null {
   return serviceClient;
 }
 
-const loggedServiceFailures = new Set<string>();
-
-function logServiceFailure(status: number, code: string | undefined) {
-  const reason = code || (status ? `HTTP ${status}` : "no answer");
-  if (loggedServiceFailures.has(reason)) return;
-  loggedServiceFailures.add(reason);
-  console.error(
-    status === 401 || status === 403
-      ? `The Neon Data API refused the server as service_role (${reason}), so visitors get 503. Check POSTGREST_SERVICE_ROLE_KEY.`
-      : `The Neon Data API did not answer the visitor limit (${reason}), so visitors get 503.`,
-  );
-}
-
-export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
-  const service = cfBackend ? serviceDatabase() : supabaseService();
+async function supabaseVisitorGate(address: string): Promise<AnonymousGateResult> {
+  const service = supabaseService();
   if (!service) return "unavailable";
   try {
-    const { data, error, status } = await service.client.rpc("consume_anonymous_request_limit", {
-      client_key: await anonymousClientKey(clientAddress(headers), service.key),
+    const { data, error } = await service.client.rpc("consume_anonymous_request_limit", {
+      client_key: await anonymousClientKey(address, service.key),
       bucket_name: "catalog",
     });
-    if (error || typeof data !== "boolean") {
-      if (cfBackend) logServiceFailure(status, error?.code);
-      return "unavailable";
-    }
-    loggedServiceFailures.clear();
+    if (error || typeof data !== "boolean") return "unavailable";
     return data ? "ok" : "limited";
   } catch {
     return "unavailable";
   }
+}
+
+const SENDABLE_SECRET = /^[\x21-\x7e]+$/;
+const VISITOR_LIMIT_TIMEOUT_MS = 3_000;
+const EVERY_VISITOR = "everyone";
+const verdicts = new Map<unknown, AnonymousGateResult>([
+  ["ok", "ok"],
+  ["client", "limited"],
+  ["everyone", "limited"],
+]);
+const visitorRefusals = new Map<string, number>();
+let workerDaySpentUntil = 0;
+const loggedLimitFailures = new Set<string>();
+
+function refusedVisitor(key: string): boolean {
+  if ((visitorRefusals.get(key) ?? 0) > Date.now()) return true;
+  visitorRefusals.delete(key);
+  return false;
+}
+
+function rememberRefusal(key: string, until: number) {
+  visitorRefusals.set(key, until);
+  if (visitorRefusals.size > INSTANCE_ACTORS) visitorRefusals.delete(visitorRefusals.keys().next().value as string);
+}
+
+function logLimitOnce(message: string) {
+  if (!loggedLimitFailures.has(message)) console.error(message);
+  loggedLimitFailures.add(message);
+}
+
+function limitUnavailable(failure: string): AnonymousGateResult {
+  logLimitOnce(`${failure} Visitors get 503 on the catalog.`);
+  return "unavailable";
+}
+
+function instanceVisitorGate(key: string): AnonymousGateResult {
+  return allowInstanceRead(visitorReads, key) && allowInstanceRead(visitorReads, EVERY_VISITOR, INSTANCE_VISITOR_LIMIT) ? "ok" : "limited";
+}
+
+async function workerVisitorGate(apiUrl: string, address: string): Promise<AnonymousGateResult> {
+  const secret = process.env.VISITOR_LIMIT_SECRET;
+  if (!secret || !SENDABLE_SECRET.test(secret))
+    return limitUnavailable(`VISITOR_LIMIT_SECRET is ${secret ? "not a value a header can carry" : "not set"}.`);
+  const key = await anonymousClientKey(address, secret);
+  if (workerDaySpentUntil > Date.now()) return instanceVisitorGate(key);
+  if (refusedVisitor(EVERY_VISITOR) || refusedVisitor(key)) return "limited";
+  const response = await fetch(`${apiUrl}/v1/limits/visitor`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+    body: JSON.stringify({ key }),
+    signal: AbortSignal.timeout(VISITOR_LIMIT_TIMEOUT_MS),
+  }).catch(() => null);
+  if (!response) return limitUnavailable("The cf-api Worker did not answer the visitor limit (no answer).");
+  const answer = (await response.json().catch(() => null)) as { verdict?: unknown; retryAfterSeconds?: unknown; error?: unknown } | null;
+  const opensAt = Date.now() + Number(answer?.retryAfterSeconds ?? 0) * 1000;
+  if (response.ok && answer?.verdict === "day") {
+    workerDaySpentUntil = opensAt;
+    logLimitOnce("Visitors used their daily calls to the cf-api Worker. Each server counts them in memory until 00:00 UTC.");
+    return instanceVisitorGate(key);
+  }
+  const result = response.ok ? verdicts.get(answer?.verdict) : undefined;
+  if (!result) {
+    const reason = typeof answer?.error === "string" ? answer.error : `HTTP ${response.status}`;
+    return limitUnavailable(`The cf-api Worker refused the visitor limit (${reason}). Check VISITOR_LIMIT_SECRET here and in the Worker.`);
+  }
+  loggedLimitFailures.clear();
+  if (result === "limited") rememberRefusal(answer?.verdict === "client" ? key : EVERY_VISITOR, opensAt);
+  return result;
+}
+
+export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
+  const address = clientAddress(headers);
+  return cfBackend ? workerVisitorGate(cfBackend.apiUrl, address) : supabaseVisitorGate(address);
 }

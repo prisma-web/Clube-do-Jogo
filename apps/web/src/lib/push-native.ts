@@ -1,5 +1,7 @@
 import { rpcArgsWithNulls, type DataSupabaseClient, type Json } from "@clube-do-jogo/data";
+import { cfBackend } from "./cf-backend";
 import type { PushMessage } from "./push";
+import { enqueueOnWorker } from "./push-worker-queue";
 
 const DELIVERY_CLAIM_LIMIT = 25;
 const RECEIPT_CLAIM_LIMIT = 100;
@@ -351,6 +353,7 @@ export async function enqueueNativePushNotification(
   message: PushMessage,
   userIds: string[],
 ) {
+  if (cfBackend) return enqueueOnWorker(cfBackend.apiUrl, eventKey, message, userIds);
   const projectId = process.env.EXPO_PROJECT_ID;
   if (!projectId) return { queued: 0, configured: false };
   if (!userIds.length) return { queued: 0, configured: true };

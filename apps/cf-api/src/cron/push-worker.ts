@@ -1,17 +1,16 @@
 import type { Env } from "../env";
-import { sendExpoPush } from "../push/expo-push";
+import { EXPO_MESSAGES_PER_REQUEST, sendExpoPush } from "../push/expo-push";
 import type { DeliveryOutcome, Fetcher, PushMessage } from "../push/message";
-import { NEW_ID, TARGET_TABLES, type Channel } from "../push/store";
+import { TARGET_TABLES, type Channel } from "../push/store";
 import { sendWebPush, vapidKeys } from "../push/web-push";
 
-export const MAX_DELIVERIES_PER_TICK = 10;
-export const REMINDERS_PER_TICK = 50;
+export const DELIVERIES_PER_TICK = { web: 10, expo: EXPO_MESSAGES_PER_REQUEST } as const satisfies Record<Channel, number>;
 export const LEASE_MS = 120_000;
 export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 60 * 60_000] as const;
 
-export type PushWorkerDeps = { fetch: Fetcher; maxDeliveries?: number };
+export type PushWorkerDeps = { fetch: Fetcher; limits?: Record<Channel, number> };
 
-export type TickResult = { reminders: number; claimed: number; sent: number; retried: number; failed: number; dead: number };
+export type TickResult = { claimed: number; sent: number; retried: number; failed: number; dead: number };
 
 type ClaimedRow = {
   id: string;
@@ -29,30 +28,7 @@ type ClaimedRow = {
   expo_push_token: string | null;
 };
 
-const DUE_REMINDERS = `SELECT id FROM meeting_reminders
-  WHERE sent_at IS NULL AND canceled_at IS NULL AND remind_at <= ?1
-  ORDER BY remind_at, id LIMIT ?2`;
-
-function materializeReminders(db: D1Database, now: number, channels: readonly Channel[]): D1PreparedStatement[] {
-  const inserts = channels.map((channel) =>
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO push_outbox (id, event_key, channel, user_id, target_id, reminder_id, payload_json, next_attempt_at, created_at, updated_at)
-         SELECT ${NEW_ID}, 'reminder:' || r.id, '${channel}', r.user_id, t.id, r.id,
-           json_object('title', r.title, 'body', r.body, 'url', r.url, 'tag', 'club:' || r.club_id || ':meeting:' || r.meeting_id),
-           ?1, ?1, ?1
-         FROM meeting_reminders r JOIN ${TARGET_TABLES[channel]} t ON t.user_id = r.user_id AND t.disabled_at IS NULL
-         WHERE r.id IN (${DUE_REMINDERS})`,
-      )
-      .bind(now, REMINDERS_PER_TICK),
-  );
-  return [
-    ...inserts,
-    db.prepare(`UPDATE meeting_reminders SET sent_at = ?1 WHERE id IN (${DUE_REMINDERS}) RETURNING id`).bind(now, REMINDERS_PER_TICK),
-  ];
-}
-
-function claimStatements(db: D1Database, now: number, token: string, limit: number): D1PreparedStatement[] {
+function claimStatements(db: D1Database, now: number, token: string, limits: Record<Channel, number>): D1PreparedStatement[] {
   return [
     db
       .prepare(
@@ -66,13 +42,15 @@ function claimStatements(db: D1Database, now: number, token: string, limit: numb
         `UPDATE push_outbox SET status = 'leased', lease_until = ?1 + ?2, lease_token = ?3, attempts = attempts + 1, updated_at = ?1
          WHERE id IN (
            SELECT id FROM (
-             SELECT id, next_attempt_at AS due FROM push_outbox WHERE status = 'pending' AND next_attempt_at <= ?1
-             UNION ALL
-             SELECT id, lease_until AS due FROM push_outbox WHERE status = 'leased' AND lease_until <= ?1
-           ) ORDER BY due, id LIMIT ?4
+             SELECT id, channel, row_number() OVER (PARTITION BY channel ORDER BY urgent DESC, due, id) AS place FROM (
+               SELECT id, channel, urgent, next_attempt_at AS due FROM push_outbox WHERE status = 'pending' AND next_attempt_at <= ?1
+               UNION ALL
+               SELECT id, channel, urgent, lease_until AS due FROM push_outbox WHERE status = 'leased' AND lease_until <= ?1
+             )
+           ) WHERE place <= CASE channel WHEN 'web' THEN ?4 ELSE ?5 END
          )`,
       )
-      .bind(now, LEASE_MS, token, limit),
+      .bind(now, LEASE_MS, token, limits.web, limits.expo),
     db
       .prepare(
         `SELECT o.id, o.channel, o.user_id, o.target_id, o.payload_json, o.attempts, o.max_attempts,
@@ -92,43 +70,45 @@ function claimStatements(db: D1Database, now: number, token: string, limit: numb
   ];
 }
 
-type Tally = Exclude<keyof TickResult, "reminders" | "claimed">;
+type Settlement = { id: string; status: "sent" | "pending" | "failed" | "dead"; error: string | null; nextAttemptAt: number | null };
 
-const LEASE_HELD = "status = 'leased' AND lease_token = ?2 AND lease_until > ?3";
+const TALLIES = { sent: "sent", pending: "retried", failed: "failed", dead: "dead" } as const satisfies Record<Settlement["status"], keyof TickResult>;
 
-function disableGoneTarget(db: D1Database, row: ClaimedRow, token: string, now: number): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE ${TARGET_TABLES[row.channel]} SET disabled_at = ?3, updated_at = ?3, version = version + 1
-       WHERE id = ?4 AND user_id = ?5 AND version = ?6 AND disabled_at IS NULL
-         AND EXISTS (SELECT 1 FROM push_outbox WHERE id = ?1 AND ${LEASE_HELD})`,
-    )
-    .bind(row.id, token, now, row.target_id, row.user_id, row.target_version);
+function settlement({ id, attempts, max_attempts }: ClaimedRow, outcome: DeliveryOutcome, now: number): Settlement {
+  if (outcome.kind === "sent") return { id, status: "sent", error: null, nextAttemptAt: null };
+  if (outcome.kind === "retry" && attempts < max_attempts) {
+    return { id, status: "pending", error: outcome.error, nextAttemptAt: now + RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1] };
+  }
+  return { id, status: outcome.kind === "failed" ? "failed" : "dead", error: outcome.error, nextAttemptAt: null };
 }
 
-function finish(db: D1Database, row: ClaimedRow, outcome: DeliveryOutcome, token: string, now: number): { tally: Tally; statements: D1PreparedStatement[] } {
-  const owned = "WHERE id = ?1 AND status = 'leased' AND lease_token = ?2 RETURNING id";
-  const release = "lease_until = NULL, lease_token = NULL, updated_at = ?3";
-  if (outcome.kind === "sent") {
-    return {
-      tally: "sent",
-      statements: [db.prepare(`UPDATE push_outbox SET status = 'sent', sent_at = ?3, last_error = NULL, ${release} ${owned}`).bind(row.id, token, now)],
-    };
-  }
-  if (outcome.kind === "retry" && row.attempts < row.max_attempts) {
-    const delay = RETRY_DELAYS_MS[Math.min(row.attempts, RETRY_DELAYS_MS.length) - 1];
-    return {
-      tally: "retried",
-      statements: [
-        db
-          .prepare(`UPDATE push_outbox SET status = 'pending', next_attempt_at = ?3 + ?4, last_error = ?5, ${release} ${owned}`)
-          .bind(row.id, token, now, delay, outcome.error),
-      ],
-    };
-  }
-  const status = outcome.kind === "failed" ? "failed" : "dead";
-  const settle = db.prepare(`UPDATE push_outbox SET status = '${status}', last_error = ?4, ${release} ${owned}`).bind(row.id, token, now, outcome.error);
-  return { tally: status, statements: outcome.kind === "gone" ? [disableGoneTarget(db, row, token, now), settle] : [settle] };
+function settle(db: D1Database, settlements: Settlement[], token: string, now: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE push_outbox SET status = v.value ->> 'status', last_error = v.value ->> 'error',
+         next_attempt_at = coalesce(v.value ->> 'nextAttemptAt', next_attempt_at),
+         sent_at = CASE v.value ->> 'status' WHEN 'sent' THEN ?3 ELSE sent_at END,
+         lease_until = NULL, lease_token = NULL, updated_at = ?3
+       FROM json_each(?1) v
+       WHERE push_outbox.id = v.value ->> 'id' AND push_outbox.status = 'leased' AND push_outbox.lease_token = ?2
+       RETURNING push_outbox.status`,
+    )
+    .bind(JSON.stringify(settlements), token, now);
+}
+
+function disableGoneTargets(db: D1Database, channel: Channel, gone: ClaimedRow[], token: string, now: number): D1PreparedStatement[] {
+  const rows = gone.filter((row) => row.channel === channel);
+  if (!rows.length) return [];
+  return [
+    db
+      .prepare(
+        `UPDATE ${TARGET_TABLES[channel]} AS t SET disabled_at = ?3, updated_at = ?3, version = version + 1
+         FROM json_each(?1) v
+         WHERE t.id = v.value ->> 'target_id' AND t.user_id = v.value ->> 'user_id' AND t.version = v.value ->> 'target_version' AND t.disabled_at IS NULL
+           AND EXISTS (SELECT 1 FROM push_outbox o WHERE o.id = v.value ->> 'id' AND o.status = 'leased' AND o.lease_token = ?2 AND o.lease_until > ?3)`,
+      )
+      .bind(JSON.stringify(rows.map(({ id, target_id, user_id, target_version }) => ({ id, target_id, user_id, target_version }))), token, now),
+  ];
 }
 
 async function deliver(env: Env, deps: PushWorkerDeps, rows: ClaimedRow[], now: number): Promise<DeliveryOutcome[]> {
@@ -161,24 +141,24 @@ export async function runPushTick(env: Env, deps: PushWorkerDeps, clock: () => n
   const db = env.OPS_DB;
   const now = clock();
   const token = crypto.randomUUID();
-  const channels: readonly Channel[] = vapidKeys(env) ? ["web", "expo"] : ["expo"];
-  const results = await db.batch([
-    ...materializeReminders(db, now, channels),
-    ...claimStatements(db, now, token, deps.maxDeliveries ?? MAX_DELIVERIES_PER_TICK),
-  ]);
-  const reminders = results[channels.length].results.length;
+  const results = await db.batch(claimStatements(db, now, token, deps.limits ?? DELIVERIES_PER_TICK));
   const rows = results[results.length - 1].results as ClaimedRow[];
-  const tally: TickResult = { reminders, claimed: rows.length, sent: 0, retried: 0, failed: 0, dead: 0 };
+  const tally: TickResult = { claimed: rows.length, sent: 0, retried: 0, failed: 0, dead: 0 };
   if (!rows.length) return tally;
 
   const outcomes = await deliver(env, deps, rows, now);
   const finishedAt = clock();
-  const settlements = rows.map((row, index) => finish(db, row, outcomes[index], token, finishedAt));
-  const settled = await db.batch(settlements.flatMap(({ statements }) => statements));
-  let position = 0;
-  for (const { tally: kind, statements } of settlements) {
-    position += statements.length;
-    if (settled[position - 1].results.length) tally[kind] += 1;
-  }
+  const gone = rows.filter((_, index) => outcomes[index].kind === "gone");
+  const settled = await db.batch<{ status: Settlement["status"] }>([
+    ...disableGoneTargets(db, "web", gone, token, finishedAt),
+    ...disableGoneTargets(db, "expo", gone, token, finishedAt),
+    settle(
+      db,
+      rows.map((row, index) => settlement(row, outcomes[index], finishedAt)),
+      token,
+      finishedAt,
+    ),
+  ]);
+  for (const { status } of settled[settled.length - 1].results) tally[TALLIES[status]] += 1;
   return tally;
 }

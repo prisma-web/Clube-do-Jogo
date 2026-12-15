@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /perfil
+Disallow: /listas
+Disallow: /convite
+Disallow: /novidades

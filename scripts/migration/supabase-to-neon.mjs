@@ -40,6 +40,8 @@ const usage = `Usage: SOURCE_DATABASE_URL=... TARGET_DATABASE_URL=... node scrip
   --email-map <file>      JSON object: user id or current email -> Google email
                           (every key must match exactly one exported account,
                           and every value must be an email)
+  --push-out <file>       write the D1 ops seed (.sql) of web push subscriptions and phones;
+                          needs EXPO_PROJECT_ID, the Worker's own value
   --show-emails           print the identity list with emails to stdout
   --report <file>         write the JSON report to a file`;
 
@@ -82,6 +84,7 @@ function options() {
       skip: { type: 'string', multiple: true },
       'allow-schema-drift': { type: 'boolean' },
       'identities-out': { type: 'string' },
+      'push-out': { type: 'string' },
       'email-map': { type: 'string' },
       'show-emails': { type: 'boolean' },
       report: { type: 'string' },
@@ -96,6 +99,8 @@ function options() {
   const source = process.env.SOURCE_DATABASE_URL;
   const target = process.env.TARGET_DATABASE_URL;
   if (!source || !target) throw new Refusal('SOURCE_DATABASE_URL and TARGET_DATABASE_URL are required.');
+  const expoProject = process.env.EXPO_PROJECT_ID;
+  if (values['push-out'] && !expoProject) throw new Refusal('--push-out needs EXPO_PROJECT_ID: Expo refuses a batch that mixes projects.');
   return {
     source,
     target,
@@ -104,6 +109,8 @@ function options() {
     skip: new Set([...EPHEMERAL_TABLES, ...(values['skip-push'] ? PUSH_TABLES : []), ...(values.skip ?? [])]),
     allowDrift: Boolean(values['allow-schema-drift']),
     identitiesOut: values['identities-out'],
+    pushOut: values['push-out'],
+    expoProject,
     emailMap: values['email-map'] === undefined ? new Map() : readEmailMap(values['email-map']),
     showEmails: Boolean(values['show-emails']),
     report: values.report,
@@ -560,7 +567,32 @@ function writePrivate(path, text) {
   }
 }
 
-function publishIdentities(exported, opts) {
+const epochMs = (column) => `floor(extract(epoch FROM ${column}) * 1000)::bigint::text`;
+
+async function pushTargets(source, expoProject) {
+  const live = "JOIN auth.users u ON u.id = t.user_id AND (to_jsonb(u)->>'deleted_at') IS NULL";
+  const subscriptions = await source.query(
+    `SELECT t.id::text, t.user_id::text, t.endpoint, t.p256dh, t.auth, ${epochMs('t.created_at')} AS created_at, ${epochMs('t.updated_at')} AS updated_at
+     FROM public.push_subscriptions t ${live} ORDER BY t.created_at, t.id`);
+  const phones = await source.query(
+    `SELECT t.id::text, t.user_id::text, t.installation_id, t.expo_push_token, t.platform, t.project_id = $1 AS ours,
+            ${epochMs('t.created_at')} AS created_at, ${epochMs('t.updated_at')} AS updated_at
+     FROM public.native_push_installations t ${live} WHERE t.active ORDER BY t.created_at, t.id`, [expoProject]);
+  const installations = phones.rows.filter((row) => row.ours);
+  return { subscriptions: subscriptions.rows, installations, otherProjects: phones.rows.length - installations.length };
+}
+
+function pushFile({ subscriptions, installations }) {
+  const insert = (table, names, row) =>
+    `INSERT OR IGNORE INTO ${table} (${[...names, 'created_at', 'updated_at'].join(', ')}) VALUES (${[...names.map((name) => sqlText(row[name])), row.created_at, row.updated_at].join(', ')});\n`;
+  return [
+    ...subscriptions.map((row) => insert('push_subscriptions', ['id', 'user_id', 'endpoint', 'p256dh', 'auth'], row)),
+    ...installations.map((row) => insert('native_push_installations', ['id', 'user_id', 'installation_id', 'expo_push_token', 'platform'], row)),
+  ].join('');
+}
+
+function publish(exported, push, opts) {
+  if (push) writePrivate(opts.pushOut, pushFile(push));
   if (!exported) return;
   if (opts.identitiesOut) writePrivate(opts.identitiesOut, identitiesFile(exported.list, opts.identitiesOut));
   if (opts.showEmails) for (const i of exported.list) console.log(`${i.user_id}\t${i.email_norm}`);
@@ -597,6 +629,8 @@ async function run(opts) {
         needsGoogleEmail: exported.needsGoogleEmail,
       };
     }
+    const push = opts.pushOut ? await pushTargets(source, opts.expoProject) : null;
+    if (push) report.push = { subscriptions: push.subscriptions.length, installations: push.installations.length, otherProjects: push.otherProjects };
     const missingSequences = sourceSequences.filter((seq) => !targetSequences.has(seq.name)).map((seq) => `${seq.name}: missing in target`);
     if (plan.problems.length || missingSequences.length) throw new Refusal(`Schema mismatch:\n  ${[...plan.problems, ...missingSequences].join('\n  ')}`);
     if (Object.keys(plan.drift).length && !opts.allowDrift) {
@@ -609,7 +643,7 @@ async function run(opts) {
       }
     }
     if (!opts.execute) {
-      publishIdentities(exported, opts);
+      publish(exported, push, opts);
       return report;
     }
     if (report.nonEmptyTarget.length && !opts.truncate) {
@@ -654,7 +688,7 @@ async function run(opts) {
     }
     await target.query('COMMIT');
     report.committed = true;
-    publishIdentities(exported, opts);
+    publish(exported, push, opts);
     return report;
   } finally {
     report.elapsedMs = Date.now() - started;
@@ -674,6 +708,7 @@ try {
     skipped: report.skipped,
     nonEmptyTarget: report.nonEmptyTarget,
     identities: report.identities,
+    push: report.push,
     committed: Boolean(report.committed),
     elapsedMs: report.elapsedMs,
   };

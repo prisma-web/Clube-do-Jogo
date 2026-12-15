@@ -2,7 +2,8 @@
 
 Cloudflare Worker (`clube-do-jogo-api`) that signs members in with Google, issues the ES256 access tokens the
 Neon Data API verifies through `/.well-known/jwks.json`, and runs the push queue, meeting reminders and scheduled
-jobs on D1 `ops`. Nothing calls it yet: the web and the app still sign in and send pushes through Supabase.
+jobs on D1 `ops`. The web and the app use it only in Cloudflare mode (`NEXT_PUBLIC_CF_API_URL` and
+`EXPO_PUBLIC_CF_API_URL` set). Until that cut they sign in and send pushes through Supabase and Vercel.
 
 ## Endpoints
 
@@ -83,7 +84,7 @@ cookie comes along, the `Origin`. Postgres decides first: a refusal (an owner wh
 `400`) is relayed as is and D1 stays untouched. Once Postgres answers `deleted`, `anonymized` or `absent`, one D1
 batch removes the member's identity, sessions, used refresh tokens and exchange codes (the email code goes with the
 identity, by `ON DELETE CASCADE`), disables their web subscriptions and app installations, and cancels their pending
-pushes and reminders. The response clears the refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the
+pushes. The response clears the refresh cookie, and every `UserDO`, `ClubDO` and `GotyDO` socket of the
 member closes with `4001 logged_out`.
 Calling it again after a D1 failure is safe: the function answers `anonymized` or `absent` the second time.
 
@@ -101,26 +102,64 @@ the secret is unset.
 | `POST /v1/push/native-installations` | member | `{ installationId, expoPushToken, projectId, platform, appVersion? }` → `{ installation, rotated, transferred }`. An Expo token has one active installation: registering it under a new `installationId` disables the member's older one and moves its queued, in-flight and sent deliveries to the new one, so each event still reaches that token once. It moves from another account only when both `installationId` and `expoPushToken` match (the same phone, signed into a new account); the token alone answers `409` |
 | `DELETE /v1/push/native-installations` | member | `{ installationId, expoPushToken }` → `{ unlinked }` |
 | `POST /v1/push/enqueue` | `PUSH_ENQUEUE_SECRET` | `{ eventKey, userIds, message: { title, body, url, tag }, state?: { key, value } }` → `{ queued, changed }`. One outbox row per active subscription and installation, unique per `(eventKey, channel, target)`. With `state`, queues only when `value` differs from the stored one, and keys the event by the new sequence |
-| `POST /v1/push/reminders` | `PUSH_ENQUEUE_SECRET` | `{ meetingId, clubId, userIds, remindAt, title, body, url, kind? }` → `{ scheduled }`. `kind` is `default` when omitted, or a `MeetingReminderKind` from `@clube-do-jogo/domain/meetings` (`rsvp_7d`, `rsvp_3d`, `rsvp_1d`, `maybe_2d`, `going_3h`). Keeps one unsent reminder per member, meeting and kind: a new `remindAt` cancels that kind's earlier unsent reminder and the queued deliveries of its earlier ones, and leaves other kinds and other events about the meeting alone. Repeating a `remindAt` already sent changes nothing |
-| `DELETE /v1/push/reminders/:meetingId?clubId=&userId=&kind=` | `PUSH_ENQUEUE_SECRET` | Cancels the meeting's unsent reminders, narrowed by any of the optional filters, and marks their pending and in-flight deliveries `canceled` → `{ canceled, dropped }` |
-| `POST /v1/push/worker` | `PUSH_WORKER_SECRET` | Runs one delivery tick, the same as the five-minute cron |
+| `POST /v1/push/worker` | `PUSH_WORKER_SECRET` | Runs one tick, the same as the five-minute cron |
+| `POST /v1/push/reconcile` | `PUSH_WORKER_SECRET` | Runs the [sync with Neon](#what-wakes-neon) whatever the wakes say: claims due reminders, queues every waiting member push and rebuilds the wakes of scheduled meetings → `{ reminders, queued, waiting }`. `waiting: true` means Postgres still holds a push that is not delivered yet, and a wake stays armed for it. For the cut, after the data copy, and after an outage. `503` while `POSTGREST_URL` is unset |
 
 Member routes refuse a body over 16 KiB and service routes, `/worker` included, one over 128 KiB with `413`, before parsing it.
 
-The recipients' push preferences and blocks live in Postgres, so the caller of `enqueue` and `reminders` filters
-`userIds` before it calls.
+The recipients' push preferences and blocks live in Postgres, so the caller of `enqueue` filters `userIds` before it
+calls. `enqueue` sends the first deliveries right after it answers.
+
+### What wakes Neon
+
+Postgres decides who is notified: its functions write `user_notifications` and, for push, `notification_outbox` rows.
+The Worker moves those rows to D1 and never polls for them. It opens a connection only for a row of `neon_wakes` that
+is due:
+
+| Wake | Written | Due | What it runs |
+| --- | --- | --- | --- |
+| `write:<uuid>` | before each `/v1/realtime/writes` action that can notify, beside the write | 2 minutes later | Only when the write's own follow-up failed. The follow-up broadcasts the bell, claims the waiting pushes (`claim_user_push_jobs`), queues them in D1, marks them `sent` and deletes the wake |
+| `sync:<uuid>` | before the daily sync and `/v1/push/reconcile` | 2 minutes later | The same sync, only when that run failed or left a push waiting |
+| `meeting:<id>:<due>` | when a meeting is created, approved, decided, edited or answered, one per reminder moment of `MEETING_REMINDER_RULES` | at that moment | `claim_due_meeting_reminders`, which writes the notifications, then the bell broadcast and the same queueing |
+
+A wake names a moment, not a member. A meeting that moved or was cancelled leaves its old wakes behind; each costs one
+query that finds nobody. `claim_user_push_jobs` leases each push for 5 minutes, so a Worker that dies after the claim
+leaves nothing to claim and a push nobody sent. A wake is therefore deleted only when `notification_outbox` has no open
+row left: pending, retrying or leased, whoever holds the lease. Any other wake returns after 6 minutes, one more than
+the lease, doubling to 2 hours, and is dropped after 16 tries. A push closes by itself after 5 claims or a day, so it
+cannot hold a wake for ever. D1 keys each push by `user:<notification id>` and target, so a repeated claim never sends
+twice. The daily cron runs the same sync once as a safety net and rebuilds the meeting wakes.
 
 Web Push is RFC 8291 `aes128gcm` with a VAPID ES256 JWT, both on WebCrypto (`src/push/vapid-webcrypto.ts`). Expo
-Push sends every Expo delivery of a tick in one request to `https://exp.host/--/api/v2/push/send`. Push tickets are
+Push sends every Expo delivery of a tick, up to 100, in one request to `https://exp.host/--/api/v2/push/send`. Push tickets are
 read; push receipts are not.
 
 ### Cron Triggers
 
 | Cron | Job |
 | --- | --- |
-| `*/5 * * * *` | `runPushTick`: turns up to 50 due reminders into outbox rows, then leases up to 10 due deliveries for 2 minutes and sends them. It reads and writes only D1 `ops` and makes no outbound request when nothing is due, so Postgres stays asleep. 10 Web Push requests plus one Expo request stay under the Free plan's 50 subrequests |
-| `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries and finished reminders older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
-| `0 6 * * *` | `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
+| `*/5 * * * *` | `runPushCron`: serves the due rows of `neon_wakes`, then leases due deliveries for 2 minutes and sends them: up to 10 Web Push requests and one Expo request of up to 100 messages. With no wake due it reads and writes only D1 `ops`, so Postgres stays asleep. The result carries `wakes`, the number served: `0` means the tick did not touch Neon |
+| `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
+| `0 6 * * *` | The sync with Neon, skipped while `POSTGREST_URL` is unset, then `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
+
+Meeting notices (`urgent` in `push_outbox`) leave before everything else in the queue, chat included. The limit counts
+requests, because the Free plan allows 50 subrequests and 50 D1 queries per invocation. The busiest tick spends 33,
+with each statement of a D1 batch counted as one:
+
+| Step | Requests |
+| --- | --- |
+| Take and clear the due wakes | 3 |
+| Claim the reminders, read their bells, read the meetings, store their wakes | 4 |
+| Claim, queue (2) and close the waiting pushes, at most 2 rounds of 100 | 8 |
+| Ask whether a push is still open | 1 |
+| Lease the deliveries | 3 |
+| Web Push and Expo | 10 + 1 |
+| Settle the deliveries and disable gone targets | 3 |
+
+The busiest write, a meeting edit, also spends 33: 6 on its wake, the write, the rows read before and after it and the
+reminder wakes, 9 on the pushes, 1 to clear the wake and 17 on the tick. The broadcast adds one Durable Object
+call per bell, at most 100, which the Free plan counts apart, among 1,000 calls to Cloudflare services. Ten Web Push
+requests also keep the encryption near the 10 ms of CPU a Free invocation gets (about 0.8 ms each, measured in Node).
 
 A delivery that fails with a network error, HTTP 429 or 5xx, or Expo `MessageRateExceeded` is retried after 1 min,
 5 min, 30 min and 2 h, then marked `dead`. Web Push `404` or `410`, Expo `DeviceNotRegistered` and an endpoint that
@@ -135,6 +174,28 @@ while it still holds that row's lease, and disables the target only before the l
 and never disables a target that was re-registered, even in the same millisecond, or whose lease lapsed. The tick's
 counts report only rows it settled.
 
+## Visitor limit
+
+`POST /v1/limits/visitor`, with `VISITOR_LIMIT_SECRET` as the bearer, takes `{ key }` and answers
+`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode before every signed-out catalog read, so the limit
+does not wake Neon (`apps/web/src/lib/rate-limit.ts`). `key` is 32 hexadecimal characters of an HMAC of the visitor's
+address (IPv4, or the /64 of an IPv6), made by the site: the Worker never sees the address, and its own
+`cf-connecting-ip` would be Vercel's.
+
+| `verdict` | Meaning | The site answers |
+| --- | --- | --- |
+| `ok` | Counted | the read |
+| `client` | This visitor made 60 reads in the minute that began with their first one | `429` |
+| `everyone` | Visitors together made 600 reads in a minute | `429` |
+| `day` | Visitors used 50,000 calls since 00:00 UTC, half of what the Free plan gives the Worker, and the rest is for members | by its own count |
+
+One `RateLimitDO` object (`visitor:catalog`) holds every count in one row. The site keeps a refusal in memory until
+`retryAfterSeconds` runs out, so a refused visitor costs no more calls from that instance. After a `day` it logs once and
+counts visitors in memory until 00:00 UTC, 60 reads a minute each and 600 together on each instance: spending the day's
+calls on purpose loosens the limit but does not close the catalog to everyone else. Without the secret, without an
+answer in 3 s or with any other answer, the site refuses visitors with `503` and logs the reason once. Members never
+depend on this route.
+
 ## Realtime
 
 Three SQLite-backed Durable Object classes replace Supabase Realtime, each placed with `locationHint: "sam"`:
@@ -146,7 +207,7 @@ wire frames and the binding matcher live in `@clube-do-jogo/domain/realtime`, sh
 
 | Route | Caller | What it does |
 | --- | --- | --- |
-| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
+| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership (`403` otherwise, `503` while `POSTGREST_URL` is unset or does not answer), which the club's object [remembers](#club-membership-and-neon). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
 | `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target, the ticket and `auth_sessions` in `OPS_DB` before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
 | `POST /v1/realtime/internal/broadcast` | `REALTIME_BROADCAST_SECRET` | `{ scope, target, event?, disconnectUserId? }` → `{ delivered, disconnected }`. The event's table must belong to the scope and its row must name the target. `disconnectUserId` (club only) closes that member's sockets with `4003` and refuses their pending tickets before the event goes out. The event is stripped to its structural keys like every other broadcast |
 | `POST /v1/realtime/writes/<table-group>` | member | `{ action, args }`; see below |
@@ -168,6 +229,25 @@ closes with `4001` `logged_out` on the member's `UserDO` and on every club and G
 checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its
 access token has not reached `exp`.
 
+### Club membership and Neon
+
+A club tab renews its ticket every 14.5 minutes, hidden or not. One query per renewal would keep the Neon compute from
+staying suspended, so `ClubDO` remembers who is an active member. When a ticket asks for someone it does not know, the Worker reads the
+club's active members from PostgREST with the caller's token, and the object keeps them for six hours from the moment
+the question was asked. Every tab of the club then costs one query per six hours together. Someone missing from that
+list is always asked for again, so a new member gets in at once. Each answer replaces the list, unless it names only the
+person who asked: that is all the database shows in an archived club, so it is added instead.
+
+- A membership that ends through the Worker (`removed`, `banned`, `leave`, the internal route) erases the member from the
+  list, closes the sockets and refuses pending tickets at once, with two more tries if the object fails. A lookup that
+  started before a removal never puts the member back. A logout or an account deletion ends the session, and a ticket
+  needs a live one.
+- A membership that ends any other way (SQL by an operator, `manage_club_member` called straight on the Data API, or a
+  disconnect that failed three times after the write) is noticed at the next answer that lists the club, or at the first
+  renewal after six hours. The last socket then closes with its authorization: at most 6 h 15 min after the last query.
+  Until then that person receives only the structural keys of each event; every read still goes through RLS. To end it
+  at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
+
 The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
 authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
 inside `waitUntil`, and only when a row changed. Every id is checked as a UUID, an edition year or a GOTY key
@@ -184,7 +264,8 @@ It runs in the write routes, in the internal route and again in the object befor
 `user_notifications` come only from the rows the database created. With the service role, each write reads only the
 notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`, and meeting
 create/approve/decide/cancel; `kind = meeting_changed` + `payload->>meeting_id` for meeting edits;
-`kind = invite_accepted` + `actor_id` + `club_id` for invite joins; 100 at most), and each row goes to its member's
+`kind = invite_accepted` + `actor_id` + `club_id` for invite joins; `kind = votes_revealed` + `club_id` for a reveal; 100 at
+most), and each row goes to its member's
 `UserDO`. Edits never notify on threads.
 
 `POSTGREST_URL` points at the Neon Data API once `N4a` applies `001_neon_auth_compat.sql` and
@@ -198,9 +279,9 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 | `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
 | `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
 | `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
-| `club-settings` | `update` (`PATCH club_settings`) | the returned row |
+| `club-settings` | `update` (`PATCH club_settings`), `reveal` (`set_club_votes_revealed`) | the returned row; notifications on `reveal` |
 | `club-meetings` | `create`, `approve`, `add-option`, `remove-option`, `option-vote`, `decide`, `update`, `cancel`, `complete`, `rsvp` | the meeting; notifications for `create`, `approve`, `decide`, `update` and `cancel` |
-| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite_outcome`) | `club_memberships` to the member's `UserDO`, on `join` only when the transaction activated the membership; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
+| `club-memberships` | `manage` (`manage_club_member`), `join` (`accept_club_invite_outcome`), `redeem` (`redeem_club_invite`) | `club_memberships` to the member's `UserDO`, on `join` and `redeem` only when the transaction activated the membership; `leave`, `removed` and `banned` also close the member's `ClubDO` sockets |
 | `notifications` | `read` (`mark_notifications_read`), `unread` (`PATCH user_notifications`) | the caller's `UserDO`, when a row changed |
 | `reward-grants` | `acknowledge` | the grant row |
 | `goty-events`, `goty-categories` | `settings`, `winner` | the edition's `GotyDO` |
@@ -220,9 +301,10 @@ its /64).
 | `GET /v1/catalog/games/:id` | `/api/catalog/games/:id` | `s-maxage=900, stale-while-revalidate=1800` |
 
 `anonymous=1` asks the site for its visitor copy, the one it marks `public` (the site's proxy adds it as well for any
-caller without a session). `/api/catalog/games/:id` reads the `games` row with the visitor client and the public
-catalog columns only, never a session, so it answers the same to everyone; a club game or an unknown id answers
-`404`. `/api/games/:id` is the local preview route and answers `404` in production.
+caller without a session). `/api/catalog/games/:id` answers the public catalog columns only; a club game or an unknown
+id answers `404`. In Cloudflare mode the site answers all three from `clube-cgdb` without reading the club's database
+([`docs/public-profiles.md`](../../docs/public-profiles.md#sem-conta-no-modo-cloudflare)). `/api/games/:id` is the
+local preview route and answers `404` in production.
 
 The cache key is the route plus its allowlisted parameters, normalized and sorted: `source` (`popular`, `rated`,
 `recent` or `anticipated`; the member-only `friends` and `ranking` answer `400`), `q` (trimmed, 120 characters at
@@ -269,16 +351,20 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 
    | Secret | Value |
    | --- | --- |
-   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | The Vercel values, copied as they are. Browser subscriptions are bound to that public key. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | A new pair kept in the password manager: the Vercel private key is `Sensitive` and cannot be read back. At the cut the site's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` changes to this public key, and each browser renews its subscription the first time it opens the site signed in; until then pushes to it fail. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
    | `RESEND_API_KEY`, `EMAIL_FROM` | A Resend key that may only send, and the sender, such as `Clube do Jogo <login@prismasoft.net>`, on a domain verified there. They turn on the email code |
-   | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it |
+   | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it. There is no EAS project today, on Vercel or in `app.config.ts`, so leave it unset |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
-   | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`) |
+   | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
+   | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, signed-out visitors get `503` on the catalog |
    | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
-   `npx wrangler d1 migrations apply OPS_DB --remote`, and only then
-   `npm run deploy --workspace @clube-do-jogo/cf-api`. The code needs its tables even while a feature is off: without
+   `npx wrangler d1 migrations apply OPS_DB --remote`, and only then `npx wrangler deploy --config wrangler.prod.jsonc`.
+   `wrangler.jsonc` is public and holds neither the domain nor the D1 id, so the deploy uses a generated, git-ignored
+   `wrangler.prod.jsonc` (runbook section 8 has the command); `d1` and `secret` commands find the Worker and the D1 by
+   name. The code needs its tables even while a feature is off: without
+   `0004_neon_wakes.sql` every five-minute tick fails, so no push goes out; without
    `0003_email_codes.sql` the hourly cleanup fails whole, so expired sessions and states pile up too, and the email code
    routes answer `500` once their secrets are set.
 4. Point the Neon Data API at `https://clubedojogo-api.prismasoft.net/.well-known/jwks.json` with audience
@@ -294,7 +380,7 @@ the web server no longer uses the old service token, because removing it invalid
 
 The web server does not hold `JWT_SIGNING_KEY`, so it needs a static token: the Vercel variable
 `POSTGREST_SERVICE_ROLE_KEY`, which the site reads in Cloudflare mode (`apps/web/src/lib/neon-server.ts`) for its
-route handlers and the visitor limit. It has the claims of the Worker's own service role token and a
+route handlers. It has the claims of the Worker's own service role token and a
 long expiry. It bypasses RLS, so treat it like the database password. The Worker never reads it.
 
 Mint it from the repository root with Node 22.18 or later and the signing key in a file outside the repository:

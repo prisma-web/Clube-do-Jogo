@@ -315,6 +315,7 @@ GRANT SELECT ON cgdb.catalog_jobs TO catalog_app;
 GRANT INSERT (game_id) ON cgdb.catalog_jobs TO catalog_app;
 GRANT UPDATE (demand) ON cgdb.catalog_index TO catalog_app;
 GRANT SELECT, INSERT ON cgdb.catalog_demand TO catalog_app;
+GRANT SELECT (catalog_id, game_id, previous_game, reverted_at) ON cgdb.production_game_links TO catalog_app;
 
 GRANT SELECT ON cgdb.catalog_index, cgdb.catalog_jobs, cgdb.catalog_candidates, cgdb.published_games,
   cgdb.catalog_versions, cgdb.media_manifests, cgdb.external_game_ids TO catalog_publisher;

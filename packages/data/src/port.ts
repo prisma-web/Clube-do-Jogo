@@ -36,6 +36,7 @@ export interface DataPort {
   readonly auth: AuthPort;
   readonly realtime: RealtimePort;
   readonly database: DatabasePort;
+  readonly databaseSleeps?: boolean;
 }
 
 type SupabaseSession = {
