@@ -724,6 +724,8 @@ segredos de login estão em `apps/cf-api/README.md` (Production).
       pública), `EXPO_PROJECT_ID` (também o da Vercel), `EXPO_ACCESS_TOKEN` (só com a segurança reforçada do Expo ligada),
       e dois segredos aleatórios diferentes, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`. Guarde os dois no gerenciador de
       senhas: o primeiro vai também na Vercel, e o segundo é usado na janela do corte.
+- [ ] Gere outro com `openssl rand -hex 32` e cadastre `VISITOR_LIMIT_SECRET`: com ele o Worker conta as buscas de quem não
+      tem conta, sem abrir o Neon. Guarde o valor, que vai também na Vercel.
 - [ ] Publique com `npm run deploy --workspace @clube-do-jogo/cf-api`. O cron `*/5 * * * *` começa na hora; com a
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
       `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
@@ -850,10 +852,20 @@ vêm antes das variáveis que ligam o login.
       Sensitive. Sem ele param os avisos que o site cria (nova liderança, jogos novos na votação, jogo do mês, recompensa),
       e o único sinal é um `console.error` que cita a variável. Os de encontro, mensagem, convite e votos revelados não
       dependem dele.
+- [ ] Vercel, só no servidor, também antes das variáveis públicas: `VISITOR_LIMIT_SECRET`, com o mesmo valor do Worker, como
+      Sensitive. Sem ele, com outro valor ou com um Worker publicado antes desta rota, todo visitante sem conta recebe
+      `503` na busca, no Explorar e nas páginas de jogo. O log diz o motivo uma vez. Antes de gravar, teste o valor:
+
+      ```sh
+      curl -sS -X POST https://clubedojogo-api.prismasoft.net/v1/limits/visitor -H "authorization: Bearer $VISITOR_LIMIT_SECRET" \
+        -H 'content-type: application/json' -d '{"key":"00000000000000000000000000000000"}'
+      ```
+
+      Responde `{"verdict":"ok","retryAfterSeconds":0}`.
 - [ ] Vercel, só no servidor, também antes das variáveis públicas: `POSTGREST_SERVICE_ROLE_KEY` com o token estático
       gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a passo e teste com `curl` em
       `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao trocar a `JWT_SIGNING_KEY`.
-      No modo Cloudflare ele sustenta o limite de visitantes, o catálogo, convites, exportação de dados, compras, o
+      No modo Cloudflare ele sustenta o catálogo, convites, exportação de dados, compras, o
       webhook de pagamento e o push. Sem ele, essas rotas respondem `503`, e o log cita a variável.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`
       dele, `https://clubedojogo-api.prismasoft.net`; com outra, como a de `*.workers.dev`, todo membro recebe `401` no
@@ -978,12 +990,31 @@ recusa estas opções.
       chegar a 100.
 - [ ] No branch principal do `clube-app`: `install.sh` aplicado, Data API com o JWKS do `cf-api` e audience
       `authenticated`, zero perfis.
+- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI só aplica as
+      novas no Supabase. Leve-as ao Neon na ordem, com o checkout em `origin/master`:
+
+      ```sh
+      set -o pipefail
+      git fetch origin
+      git diff --name-only --no-renames --diff-filter=A d77d806e origin/master -- supabase/migrations
+      neon() { psql -X -q -v ON_ERROR_STOP=1 "$TARGET_DATABASE_URL" "$@"; }
+      for f in <cada arquivo da lista, na ordem>; do
+        perl -p infra/neon-app/rewrite.pl "$f" | sed 's/auth_compat\.users/public.profiles/g' | neon -1 -f - || break
+      done
+      for f in infra/neon-app/00[234]_*.sql; do neon < "$f" || break; done
+      ```
+
+      Leia cada arquivo antes: se ele usa de `auth.users` algo além do `id`, adapte à mão. Um erro desfaz o
+      arquivo inteiro e para a primeira volta: corrija e retome dele. A segunda volta é obrigatória no fim: sem o `003`, uma
+      função nova aceita o token ainda válido de uma conta excluída. Anote o commit até onde aplicou: é o novo ponto de
+      partida no lugar de `d77d806e`. O `--dry-run` da cópia acusa tabela, coluna ou função que falte, mas não
+      o corpo de uma função ou de uma policy que mudou, então ele não substitui este passo.
 - [ ] Worker publicado **depois** das migrações do D1 até a `0004`, com `POSTGREST_URL` do branch principal e o código por
       e-mail ligado (seção 8), com o domínio verificado no Resend. Nenhum cliente o usa ainda.
-- [ ] `npx wrangler secret list`, em `apps/cf-api`, mostra os segredos do push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
-      `VAPID_SUBJECT`, `EXPO_PROJECT_ID`, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`.
+- [ ] `npx wrangler secret list`, em `apps/cf-api`, mostra os segredos do push (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+      `VAPID_SUBJECT`, `EXPO_PROJECT_ID`, `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`) e o `VISITOR_LIMIT_SECRET`.
 - [ ] Vercel: as variáveis só de servidor da seção 8 (`CATALOG_DATABASE_URL`, `CRON_SECRET`, `POSTGREST_SERVICE_ROLE_KEY`,
-      `PUSH_ENQUEUE_SECRET`).
+      `PUSH_ENQUEUE_SECRET`, `VISITOR_LIMIT_SECRET`).
       Com zero perfis, o teste do token de serviço responde `200` com `[]`. `CATALOG_DATABASE_URL` já vale no modo Supabase,
       e o deploy seguinte muda o catálogo de todos. Ela aponta para o `clube-cgdb` desde 14/12/2026: se precisar regravá-la,
       confira antes os passos 1 e 2 de `infra/catalog-db/neon/README.md` e, depois do deploy, uma busca e o Explorar.
@@ -1151,7 +1182,8 @@ o workflow de novo.
       `curl -sI https://clube-do-jogo-coral.vercel.app` responde `308` com o domínio principal em `location`.
 - [ ] O dono entra no site e confere os dados. No app do rascunho, abre o Início, a busca, o Explorar e envia uma imagem. No
       site, testa o mesmo, um convite, uma mensagem com dois aparelhos abertos e uma notificação. Uma conta Google nova cria
-      um perfil.
+      um perfil. Numa janela anônima, uma busca sem conta traz resultados: `503` é o `VISITOR_LIMIT_SECRET`, e o log da
+      Vercel diz o motivo.
 - [ ] Feche os terminais que têm `TARGET_DATABASE_URL`. **Nunca mais rode `--truncate-target` contra o branch principal:**
       apagaria o que os membros gravaram.
 - [ ] **Sem volta a partir daqui,** então só com todos os testes do dono aprovados: publique o release do Android

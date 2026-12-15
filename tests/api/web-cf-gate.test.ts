@@ -5,12 +5,13 @@ import { after, beforeEach, mock, test } from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { NextRequest } from 'next/server';
 import { issueAccessToken, signingKeys } from '../../apps/cf-api/src/auth/tokens';
+import { countVisitor, type VisitorState } from '../../apps/cf-api/src/durable-objects/visitor-window';
 import type { Env } from '../../apps/cf-api/src/env';
 
 type Hit = { method: string; path: string; authorization: string | null; body: unknown };
 type Reply = { status: number; body: unknown };
 
-async function fake(reply: (path: string) => Reply) {
+async function fake(reply: (path: string, body: unknown) => Reply) {
   const hits: Hit[] = [];
   const read = async (request: IncomingMessage) => {
     let text = '';
@@ -19,8 +20,9 @@ async function fake(reply: (path: string) => Reply) {
   };
   const server = createServer(async (request, response) => {
     const path = request.url ?? '/';
-    hits.push({ method: request.method ?? '', path, authorization: request.headers.authorization ?? null, body: await read(request) });
-    const { status, body } = reply(path);
+    const sent = await read(request);
+    hits.push({ method: request.method ?? '', path, authorization: request.headers.authorization ?? null, body: sent });
+    const { status, body } = reply(path, sent);
     response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -37,12 +39,21 @@ async function signingKey(kid: string) {
 }
 
 const SERVICE_TOKEN = 'service-token';
+const LIMIT_SECRET = 'visitor-limit-secret';
+const LIMIT_PATH = '/v1/limits/visitor';
 const PERSON = { userId: '11111111-1111-4111-8111-111111111111', email: 'ana@example.com', sessionId: '22222222-2222-4222-8222-222222222222' };
 const GAME_PATH = '/api/search?q=hades';
 
 let jwks: Reply = { status: 503, body: {} };
 let rpc: Record<string, Reply> = {};
-const worker = await fake(() => jwks);
+let visitors: VisitorState | undefined;
+const countedByWorker = (body: unknown): Reply => {
+  const { state, ...answer } = countVisitor(visitors, (body as { key: string }).key, Date.now());
+  visitors = state;
+  return { status: 200, body: answer };
+};
+let limiter: (body: unknown) => Reply = countedByWorker;
+const worker = await fake((path, body) => (path === LIMIT_PATH ? limiter(body) : jwks));
 const neon = await fake((path) => rpc[path.replace('/neondb/rest/v1/rpc/', '')] ?? { status: 404, body: { code: 'PGRST202', message: 'missing' } });
 const supabase = await fake(() => ({ status: 500, body: {} }));
 
@@ -80,6 +91,10 @@ function call(path: string, { method = 'GET', token, headers = {} }: { method?: 
 beforeEach(() => {
   jwks = published;
   rpc = { api_gate: { status: 200, body: 'ok' }, consume_anonymous_request_limit: { status: 200, body: true } };
+  limiter = countedByWorker;
+  visitors = undefined;
+  worker.hits.length = 0;
+  process.env.VISITOR_LIMIT_SECRET = LIMIT_SECRET;
   process.env.POSTGREST_SERVICE_ROLE_KEY = SERVICE_TOKEN;
   routeHeaders = new Headers();
   neon.hits.length = 0;
@@ -140,80 +155,101 @@ test('route handlers read the member from the same token', async () => {
   }
 });
 
-test('a visitor is limited on Neon with the service token, whatever old Supabase cookie the browser keeps', async () => {
+const limitCalls = () => worker.hits.filter(({ path }) => path === LIMIT_PATH);
+let addresses = 0;
+const visitor = (ip = `198.51.100.${(addresses += 1)}`) => ({ headers: { 'x-real-ip': ip } });
+const answers = (verdict: string, retryAfterSeconds = 0): Reply => ({ status: 200, body: { verdict, retryAfterSeconds } });
+
+test('a visitor is limited by the Worker and never reaches Neon, whatever old Supabase cookie the browser keeps', async () => {
   const cookie = 'sb-project-auth-token=base64-eyJhY2Nlc3NfdG9rZW4iOiJvbGQifQ';
   for (const headers of [{ 'x-real-ip': '203.0.113.7' }, { 'x-real-ip': '203.0.113.7', cookie }])
     assert.equal((await call(GAME_PATH, { headers })).status, 200);
-  assert.equal(neon.hits.length, 2);
-  for (const hit of neon.hits) {
-    assert.equal(hit.path, '/neondb/rest/v1/rpc/consume_anonymous_request_limit');
-    assert.equal(hit.authorization, `Bearer ${SERVICE_TOKEN}`);
-    const body = hit.body as { client_key: string; bucket_name: string };
-    assert.equal(body.bucket_name, 'catalog');
-    assert.match(body.client_key, /^[0-9a-f]{32}$/);
-  }
-  rpc.consume_anonymous_request_limit = { status: 200, body: false };
-  assert.equal((await call(GAME_PATH)).status, 429);
-  rpc.consume_anonymous_request_limit = { status: 500, body: { message: 'down' } };
-  assert.equal((await call(GAME_PATH)).status, 503);
-  neon.hits.length = 0;
+  const [first, second] = limitCalls();
+  assert.equal(limitCalls().length, 2);
+  assert.equal(first.method, 'POST');
+  assert.equal(first.authorization, `Bearer ${LIMIT_SECRET}`);
+  assert.match((first.body as { key: string }).key, /^[0-9a-f]{32}$/);
+  assert.deepEqual(second.body, first.body);
   assert.equal((await call('/api/account/export', { headers: { cookie } })).status, 401);
+  assert.equal(limitCalls().length, 2);
   assert.deepEqual(neon.hits, []);
 });
 
-test('without the service token visitors get 503 and the log names the variable once', async (t) => {
-  delete process.env.POSTGREST_SERVICE_ROLE_KEY;
-  const log = t.mock.method(console, 'error', () => {});
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal(log.mock.callCount(), 1);
-  assert.match(String(log.mock.calls[0].arguments[0]), /POSTGREST_SERVICE_ROLE_KEY/);
+test('the Worker counts the address of the visitor, hashed, not the one of the server that asks', async () => {
+  const addresses = [{ 'x-real-ip': '203.0.113.20' }, { 'x-forwarded-for': '203.0.113.21, 10.0.0.1' }, { 'x-real-ip': '203.0.113.20', 'x-forwarded-for': '203.0.113.99' }];
+  for (const headers of addresses) await call(GAME_PATH, { headers });
+  const keys = limitCalls().map((hit) => (hit.body as { key: string }).key);
+  assert.equal(keys[0], keys[2]);
+  assert.notEqual(keys[0], keys[1]);
+  assert.ok(!JSON.stringify(worker.hits).includes('203.0.113'));
+});
+
+test('the 61st read of a visitor in a minute gets 429, and their next ones do not ask the Worker again until it ends', async (t) => {
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const eager = visitor('203.0.113.30');
+  for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, eager)).status, 200, `read ${i + 1}`);
+  const refused = await call(GAME_PATH, eager);
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get('retry-after'), '60');
+  assert.deepEqual(await refused.json(), { error: 'Muitas solicitações. Tente novamente em um minuto.' });
+  assert.equal((await call(GAME_PATH, eager)).status, 429);
+  assert.equal(limitCalls().length, 61);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200, 'another visitor');
+  t.mock.timers.setTime(start + 60_000);
+  assert.equal((await call(GAME_PATH, eager)).status, 200);
   assert.deepEqual(neon.hits, []);
+});
+
+test('when visitors together used the minute, nobody signed out asks the Worker until it ends', async (t) => {
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  limiter = () => answers('everyone', 40);
+  for (let i = 0; i < 3; i += 1) assert.equal((await call(GAME_PATH, visitor())).status, 429);
+  assert.equal(limitCalls().length, 1);
+  limiter = () => answers('ok');
+  t.mock.timers.setTime(start + 40_000);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
+});
+
+test('without VISITOR_LIMIT_SECRET visitors get 503, the log names it once and members carry on', async (t) => {
+  delete process.env.VISITOR_LIMIT_SECRET;
+  const log = t.mock.method(console, 'error', () => {});
+  assert.equal((await call(GAME_PATH, visitor())).status, 503);
+  assert.equal((await call(GAME_PATH, visitor())).status, 503);
+  assert.equal(log.mock.callCount(), 1);
+  assert.match(String(log.mock.calls[0].arguments[0]), /VISITOR_LIMIT_SECRET is not set/);
+  assert.deepEqual(limitCalls(), []);
   assert.equal((await call(GAME_PATH, { token: await workerToken() })).status, 200, 'members do not depend on it');
 });
 
-test('when Neon refuses the service token the log says it once per error code, without the token', async (t) => {
+test('a visitor gets 503 whenever the Worker does not answer with a verdict, and the log says why once per reason', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
   const lines = () => log.mock.calls.map((entry) => entry.arguments.map(String).join(' '));
-  const refuse = (status: number, code: string) => {
-    rpc.consume_anonymous_request_limit = { status, body: { code, message: `refused ${SERVICE_TOKEN}` } };
-  };
-  refuse(401, 'PGRST301');
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal(lines().length, 1);
-  assert.match(lines()[0], /PGRST301/);
-  refuse(403, '42501');
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal(lines().length, 2);
-  assert.match(lines()[1], /42501/);
-  assert.ok(lines().every((line) => /Check POSTGREST_SERVICE_ROLE_KEY/.test(line)));
-  process.env.POSTGREST_SERVICE_ROLE_KEY = 'broken\nservice-token';
-  assert.equal((await call(GAME_PATH)).status, 503, 'a token that cannot even be sent');
-  assert.equal(lines().length, 3);
-  assert.ok(!lines().some((line) => line.includes(SERVICE_TOKEN)));
+  const failures: [Reply, RegExp][] = [
+    [{ status: 401, body: { error: 'unauthorized' } }, /unauthorized.*VISITOR_LIMIT_SECRET/],
+    [{ status: 503, body: { error: 'not_configured' } }, /not_configured.*VISITOR_LIMIT_SECRET/],
+    [{ status: 500, body: { error: 'internal' } }, /internal/],
+    [{ status: 429, body: 'error code: 1027' }, /HTTP 429/],
+    [{ status: 200, body: { verdict: 'maybe' } }, /HTTP 200/],
+    [{ status: 200, body: null }, /HTTP 200/],
+  ];
+  for (const [reply] of failures) {
+    limiter = () => reply;
+    assert.equal((await call(GAME_PATH, visitor())).status, 503);
+    assert.equal((await call(GAME_PATH, visitor())).status, 503);
+  }
+  assert.equal(lines().length, 5);
+  for (const [index, [, expected]] of failures.slice(0, 5).entries()) assert.match(lines()[index], expected);
+  assert.ok(!lines().some((line) => line.includes(LIMIT_SECRET)));
+  assert.deepEqual(neon.hits, []);
 });
 
-test('a refusal that comes back after a working answer is logged again', async (t) => {
+test('a visitor gets 503 when the Worker is out of reach or the secret cannot be sent, and the log never prints it', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
-  const refused = { status: 401, body: { code: 'PGRST301', message: 'refused' } };
-  rpc.consume_anonymous_request_limit = { status: 200, body: true };
-  assert.equal((await call(GAME_PATH)).status, 200);
-  rpc.consume_anonymous_request_limit = refused;
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal(log.mock.callCount(), 1);
-  rpc.consume_anonymous_request_limit = { status: 200, body: true };
-  assert.equal((await call(GAME_PATH)).status, 200);
-  rpc.consume_anonymous_request_limit = refused;
-  assert.equal((await call(GAME_PATH)).status, 503);
-  assert.equal(log.mock.callCount(), 2);
-});
-
-test('when Neon is out of reach or failing the log does not blame the service token', async (t) => {
-  const log = t.mock.method(console, 'error', () => {});
-  rpc.consume_anonymous_request_limit = { status: 500, body: { message: 'down' } };
-  assert.equal((await call(GAME_PATH)).status, 503);
+  process.env.VISITOR_LIMIT_SECRET = 'broken\nvisitor-secret';
+  assert.equal((await call(GAME_PATH, visitor())).status, 503);
+  process.env.VISITOR_LIMIT_SECRET = LIMIT_SECRET;
   const realFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = realFetch;
@@ -221,8 +257,59 @@ test('when Neon is out of reach or failing the log does not blame the service to
   globalThis.fetch = (async () => {
     throw new TypeError('fetch failed');
   }) as typeof fetch;
-  assert.equal((await call(GAME_PATH)).status, 503);
+  assert.equal((await call(GAME_PATH, visitor())).status, 503);
   const lines = log.mock.calls.map((entry) => String(entry.arguments[0]));
   assert.equal(lines.length, 2);
-  assert.ok(lines.every((line) => /Neon Data API did not answer/.test(line) && !/POSTGREST_SERVICE_ROLE_KEY/.test(line)), lines.join('\n'));
+  assert.match(lines[0], /VISITOR_LIMIT_SECRET is not a value a header can carry/);
+  assert.match(lines[1], /no answer/);
+  assert.ok(!lines[1].includes('VISITOR_LIMIT_SECRET'));
+  assert.ok(!lines.some((line) => /visitor-secret|visitor-limit-secret/.test(line)));
+});
+
+test('a failure that comes back after a working answer is logged again', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const [reply, status, logged] of [
+    [answers('ok'), 200, 0],
+    [{ status: 401, body: { error: 'unauthorized' } }, 503, 1],
+    [answers('ok'), 200, 1],
+    [{ status: 401, body: { error: 'unauthorized' } }, 503, 2],
+  ] as const) {
+    limiter = () => reply;
+    assert.equal((await call(GAME_PATH, visitor())).status, status);
+    assert.equal(log.mock.callCount(), logged);
+  }
+});
+
+test('when visitors used the day of the Worker, this server counts them itself until it ends and says so once', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  limiter = () => answers('day', 3600);
+  const eager = visitor('203.0.113.40');
+  for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, eager)).status, 200, `read ${i + 1}`);
+  assert.equal((await call(GAME_PATH, eager)).status, 429);
+  for (let i = 0; i < 540; i += 1) assert.equal((await call(GAME_PATH, visitor(`192.0.2.${i % 200}`))).status, 200, `visitor ${i + 1}`);
+  assert.equal((await call(GAME_PATH, visitor('192.0.2.201'))).status, 429, 'the 601st read of everyone');
+  assert.equal((await call(GAME_PATH, { token: await workerToken() })).status, 200, 'a member');
+  t.mock.timers.setTime(start + 60_000);
+  assert.equal((await call(GAME_PATH, eager)).status, 200);
+  assert.equal(limitCalls().length, 1);
+  assert.equal(log.mock.callCount(), 1);
+  assert.match(String(log.mock.calls[0].arguments[0]), /daily calls/);
+  limiter = () => answers('ok');
+  t.mock.timers.setTime(start + 3_600_000);
+  assert.equal((await call(GAME_PATH, eager)).status, 200);
+  assert.equal(limitCalls().length, 2);
+  assert.deepEqual(neon.hits.filter(({ path }) => !path.endsWith('/api_gate')), []);
+});
+
+test('visitors counted here never push out the count of a member', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 3_600_000 });
+  limiter = () => answers('day', 3600);
+  const token = await workerToken();
+  for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, { token })).status, 200, `read ${i + 1}`);
+  assert.equal((await call(GAME_PATH, { token })).status, 429);
+  for (let i = 0; i < 10_050; i += 1) await call(GAME_PATH, visitor(`2001:db8:${i.toString(16)}:1::1`));
+  assert.equal((await call(GAME_PATH, { token })).status, 429);
 });

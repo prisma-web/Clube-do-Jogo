@@ -22,10 +22,17 @@ export type PostgrestCall = { host: string; method: string; path: string; query:
 export type PostgrestReply = { status?: number; body?: unknown };
 export type PostgrestHandler = (call: PostgrestCall) => PostgrestReply | Promise<PostgrestReply | undefined> | undefined;
 
+export function callerOf(call: Pick<PostgrestCall, "authorization">): string | undefined {
+  const payload = call.authorization?.split(".")[1] ?? "";
+  return (JSON.parse(Buffer.from(payload, "base64url").toString() || "{}") as { sub?: string }).sub;
+}
+
+export const ownMembership = (call: PostgrestCall) => [{ club_id: call.query.get("club_id")?.slice(3), user_id: callerOf(call) }];
+
 const MIGRATIONS = new URL("../migrations/ops/", import.meta.url);
 
 const bundle = await build({
-  entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
+  entryPoints: [new URL("./clocked-worker.ts", import.meta.url).pathname],
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -39,6 +46,8 @@ const bundle = await build({
 
 export async function startRealtime(options: { bindings?: Record<string, string> } = {}) {
   const calls: PostgrestCall[] = [];
+  let clockOffset = 0;
+  const clock = () => Date.now() + clockOffset;
   const handlers: PostgrestHandler[] = [];
   const text = (value: string) => ({ type: "text" as const, value });
   const durableObject = (exportName: string) => ({ type: "durable-object" as const, worker: "api", exportName });
@@ -125,7 +134,7 @@ export async function startRealtime(options: { bindings?: Record<string, string>
       .bind(sessionId, userId, await sha256(`refresh-${sessionId}`), new Date(Date.now() + 86_400_000).toISOString(), now)
       .run();
     return {
-      authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId }, Math.floor(Date.now() / 1000))}`,
+      authorization: `Bearer ${await issueAccessToken(TOKEN_ENV, { userId, email: `${userId}@example.com`, sessionId }, Math.floor(clock() / 1000))}`,
     };
   };
 
@@ -150,6 +159,11 @@ export async function startRealtime(options: { bindings?: Record<string, string>
   async function ticket(userId: string, body: Record<string, unknown>, headers?: Record<string, string>) {
     const response = await post("/v1/realtime/ticket", body, headers ?? (await bearer(userId)));
     return { response, json: (await response.json()) as { ticket: string; url: string; expiresAt: string; authExpiresAt: string } };
+  }
+
+  async function advance(ms: number) {
+    clockOffset += ms;
+    await mf.dispatchFetch(`${API}/__clock?offset=${clockOffset}`);
   }
 
   async function upgrade(url: string, headers: Record<string, string> = {}) {
@@ -188,6 +202,7 @@ export async function startRealtime(options: { bindings?: Record<string, string>
     session,
     post,
     ticket,
+    advance,
     upgrade,
     open,
     connect,

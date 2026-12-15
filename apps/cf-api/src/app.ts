@@ -5,6 +5,7 @@ import { signingKeys } from "./auth/tokens";
 import type { AppEnv } from "./env";
 import { clientIp, edgeLimit } from "./middleware/rate-limit";
 import { catalogCacheRoutes } from "./routes/catalog-cache";
+import { limitRoutes } from "./routes/limits";
 import { pushRoutes, type PushDeps } from "./routes/push";
 import { realtimeRoutes, realtimeSocket, type RealtimeDeps } from "./routes/realtime";
 import { realtimeWriteRoutes } from "./routes/realtime-writes";
@@ -32,6 +33,7 @@ export function createApp(deps: AppDeps) {
   });
   app.route("/v1/auth", authRoutes(deps));
   app.route("/v1/catalog", catalogCacheRoutes(deps));
+  app.route("/v1/limits", limitRoutes());
   app.route("/v1/push", pushRoutes(deps));
   app.route("/v1/realtime/writes", realtimeWriteRoutes(deps));
   app.route("/v1/realtime", realtimeRoutes(deps));

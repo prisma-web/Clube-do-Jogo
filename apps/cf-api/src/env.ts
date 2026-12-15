@@ -29,6 +29,7 @@ export interface Env {
   EXPO_ACCESS_TOKEN?: string;
   PUSH_ENQUEUE_SECRET?: string;
   PUSH_WORKER_SECRET?: string;
+  VISITOR_LIMIT_SECRET?: string;
   TRENDING_CRON_URL?: string;
   TRENDING_CRON_SECRET?: string;
   REALTIME_TICKET_SECRET?: string;

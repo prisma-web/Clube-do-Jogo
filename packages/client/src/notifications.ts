@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import {
   answerFollowRequest,
   fetchFollowRequests,
@@ -22,10 +22,12 @@ import { account, useClientSession, type ClientSession } from './session';
 
 const EMPTY_SUMMARY: UnreadSummary = { total: 0, clubs: {} };
 export const UNREAD_POLL_MS = 5 * 60_000;
+export const SLEEPY_UNREAD_POLL = { minMs: 10 * 60_000, maxMs: 60 * 60_000 } as const;
 export const LIVE_REFRESH_DEBOUNCE_MS = 150;
 
 const live = new Map<string, { count: number; stop: () => void }>();
 const connected = new Set<string>();
+const downSince = new Map<string, number>();
 const connectionListeners = new Set<() => void>();
 
 export function notificationsLiveId(session: Pick<ClientSession, 'sessionEpoch' | 'userId'>): string {
@@ -34,6 +36,8 @@ export function notificationsLiveId(session: Pick<ClientSession, 'sessionEpoch' 
 
 function setConnected(id: string, value: boolean) {
   if (connected.has(id) === value) return;
+  if (value) downSince.delete(id);
+  else downSince.set(id, Date.now());
   if (value) connected.add(id);
   else connected.delete(id);
   for (const listener of [...connectionListeners]) listener();
@@ -52,6 +56,18 @@ export function isNotificationsLive(id: string): boolean {
 
 export function unreadSummaryRefetchInterval(liveConnected: boolean): number | false {
   return liveConnected ? false : UNREAD_POLL_MS;
+}
+
+type ReadTimes = { state: Pick<Query['state'], 'dataUpdatedAt' | 'errorUpdatedAt'> };
+
+export function unreadRefetchInterval(id: string, port: Pick<DataPort, 'databaseSleeps'> | null): number | false | ((query: ReadTimes) => number) {
+  const steady = unreadSummaryRefetchInterval(isNotificationsLive(id));
+  if (steady === false || !port?.databaseSleeps) return steady;
+  return ({ state }) => {
+    const lastRead = Math.max(state.dataUpdatedAt, state.errorUpdatedAt);
+    const downFor = lastRead - (downSince.get(id) ?? lastRead);
+    return Math.min(Math.max(downFor, SLEEPY_UNREAD_POLL.minMs), SLEEPY_UNREAD_POLL.maxMs);
+  };
 }
 
 export function retainNotificationsLive(id: string, port: DataPort | RealtimePort, userId: string, refresh: () => void): () => void {
@@ -89,6 +105,7 @@ export function retainNotificationsLive(id: string, port: DataPort | RealtimePor
     }
     setConnected(id, true);
   });
+  downSince.set(id, Date.now());
   live.set(id, {
     count: 1,
     stop: () => {
@@ -96,6 +113,7 @@ export function retainNotificationsLive(id: string, port: DataPort | RealtimePor
       clearTimeout(timer);
       stop();
       setConnected(id, false);
+      downSince.delete(id);
     },
   });
   return release;
@@ -118,12 +136,13 @@ export function useNotifications() {
 export function useUnreadSummary() {
   const session = useClientSession();
   const id = notificationsLiveId(session);
-  const liveConnected = useSyncExternalStore(subscribeNotificationsLive, () => isNotificationsLive(id), () => false);
+  const enabled = signedIn(session);
+  useSyncExternalStore(subscribeNotificationsLive, () => isNotificationsLive(id), () => false);
   return useQuery<UnreadSummary, Error>({
     queryKey: keys.notificationSummary(session),
-    enabled: signedIn(session),
+    enabled,
     queryFn: () => fetchUnreadSummary(account(session)),
-    refetchInterval: unreadSummaryRefetchInterval(liveConnected),
+    refetchInterval: unreadRefetchInterval(id, enabled ? session.dataPort(null) : null),
   });
 }
 
