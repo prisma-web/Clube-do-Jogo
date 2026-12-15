@@ -835,8 +835,16 @@ vêm antes das variáveis que ligam o login.
 - [ ] O `cf-api` fica num subdomínio do mesmo site (`clubedojogo-api.prismasoft.net`): o cookie `__Host-refresh_token`
       é `SameSite=Lax` e o site o envia com `credentials: 'include'` em `/v1/auth/refresh`, `/logout` e
       `/delete-account`.
-- [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker) e
-      `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`). Novo deploy.
+- [ ] Vercel, só no servidor (Production e Preview que forem testar), antes das duas variáveis públicas abaixo:
+      `POSTGREST_SERVICE_ROLE_KEY` com o token estático gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a
+      passo e teste com `curl` em `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao
+      trocar a `JWT_SIGNING_KEY`. Sem ele, no modo Cloudflare toda leitura do catálogo sem conta (busca, Explorar, jogo)
+      responde `503`, e o log cita a variável.
+- [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`
+      dele, `https://clubedojogo-api.prismasoft.net`; com outra, como a de `*.workers.dev`, todo membro recebe `401` no
+      `/api`) e `NEXT_PUBLIC_NEON_DATA_API_URL` (a mesma URL de `POSTGREST_URL`, com o caminho completo até `/rest/v1`).
+      Novo deploy. Se o log mostrar `Could not read the cf-api JWKS`, o site não está lendo as chaves do Worker e os
+      membros recebem `503` no `/api`.
 - [ ] App: as variables `EXPO_PUBLIC_CF_API_URL` e `EXPO_PUBLIC_NEON_DATA_API_URL` com os mesmos valores, repassadas
       pelos workflows de release ao bundle, e uma tag nova.
 - [ ] Confira nos dois: a tela de entrada mostra só "Continuar com Google"; o login volta para a página pedida;

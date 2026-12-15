@@ -1,6 +1,8 @@
 import { rpcArgsWithNulls } from "@clube-do-jogo/data";
 import { createClient } from "@supabase/supabase-js";
-import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import type { DatabasePort } from "@clube-do-jogo/data";
+import { cfBackend } from "./cf-backend";
+import { serviceDatabase, type ServiceDatabase } from "./neon-server";
 
 export type RateLimitBucket = "catalog" | "invite" | "checkout" | "push" | "notes";
 export type ApiGateLimit = RateLimitBucket | "instance";
@@ -37,7 +39,7 @@ function allowInstanceRead(actor: string): boolean {
 const gateResults = new Set<string>(["ok", "unauthenticated", "unassured", "limited"]);
 
 export async function apiGate(
-  db: DataSupabaseClient,
+  db: DatabasePort,
   limit: ApiGateLimit | null,
   actor: string,
 ): Promise<ApiGateResult> {
@@ -47,7 +49,7 @@ export async function apiGate(
 }
 
 async function databaseGate(
-  db: DataSupabaseClient,
+  db: DatabasePort,
   bucket: RateLimitBucket | null,
 ): Promise<ApiGateResult> {
   const { data, error } = await db.rpc("api_gate", rpcArgsWithNulls<"api_gate">({ bucket_name: bucket }));
@@ -63,7 +65,7 @@ async function databaseGate(
   return "unassured";
 }
 
-export async function rateLimit(db: DataSupabaseClient, bucket: RateLimitBucket) {
+export async function rateLimit(db: DatabasePort, bucket: RateLimitBucket) {
   const { data, error } = await db.rpc("consume_request_limit", {
     bucket_name: bucket,
   });
@@ -111,20 +113,37 @@ export async function anonymousClientKey(address: string, secret: string) {
   return Array.from(new Uint8Array(signature).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-let serviceClient: { url: string; key: string; client: DataSupabaseClient } | null = null;
+let serviceClient: (ServiceDatabase & { url: string }) | null = null;
 
-export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
+function supabaseService(): ServiceDatabase | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return "unavailable";
+  if (!url || !key) return null;
   if (serviceClient?.url !== url || serviceClient.key !== key)
     serviceClient = { url, key, client: createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } }) };
+  return serviceClient;
+}
+
+const loggedServiceFailures = new Set<string>();
+
+function logServiceFailure(code: string) {
+  if (loggedServiceFailures.has(code)) return;
+  loggedServiceFailures.add(code);
+  console.error(`The Neon Data API did not answer the visitor limit as service_role (${code}), so visitors get 503. Check POSTGREST_SERVICE_ROLE_KEY.`);
+}
+
+export async function anonymousGate(headers: Headers): Promise<AnonymousGateResult> {
+  const service = cfBackend ? serviceDatabase() : supabaseService();
+  if (!service) return "unavailable";
   try {
-    const { data, error } = await serviceClient.client.rpc("consume_anonymous_request_limit", {
-      client_key: await anonymousClientKey(clientAddress(headers), key),
+    const { data, error, status } = await service.client.rpc("consume_anonymous_request_limit", {
+      client_key: await anonymousClientKey(clientAddress(headers), service.key),
       bucket_name: "catalog",
     });
-    if (error || typeof data !== "boolean") return "unavailable";
+    if (error || typeof data !== "boolean") {
+      if (cfBackend) logServiceFailure(error?.code || `HTTP ${status}`);
+      return "unavailable";
+    }
     return data ? "ok" : "limited";
   } catch {
     return "unavailable";

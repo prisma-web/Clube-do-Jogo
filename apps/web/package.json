@@ -33,6 +33,7 @@
     "embla-carousel-react": "^8.6.0",
     "emojibase-data": "^17.0.0",
     "frimousse": "^0.4.0",
+    "jose": "^6.2.3",
     "lucide-react": "^1.25.0",
     "motion": "^12.42.2",
     "next": "^16.2.12",

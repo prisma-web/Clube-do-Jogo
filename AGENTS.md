@@ -60,7 +60,7 @@ rule that only tool directives may be comments.
 - `apps/web` (`@clube/web`): the Next.js site. Pages and components in `src/app` and
   `src/components`; route handlers in `src/app/api/**/route.ts`; server and browser
   infrastructure in `src/lib` (Supabase clients in `src/lib/supabase/`, club scope, push, catalog,
-  notes sync). `src/proxy.ts` authenticates every gated `/api` route once (`getClaims` +
+  notes sync). `src/proxy.ts` authenticates every gated `/api` route once (`requestIdentity` +
   `api_gate`).
 - `apps/mobile` (`@clube-do-jogo/mobile`): the Expo app. Routes in `src/app` (Expo Router, at the
   web's paths), screens in `src/areas/<area>`, the UI kit in `src/ui`, everything imported as `@/…`;

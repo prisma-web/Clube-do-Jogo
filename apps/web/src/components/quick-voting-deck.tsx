@@ -366,7 +366,7 @@ export function QuickVotingDeck() {
         body: JSON.stringify({ clubId, action: "opened", voteMonth }),
       }).catch(() => {});
     const closeSession = () => {
-      void fetch(apiRoutes.pushVotingThreshold.path, {
+      void apiFetch(apiRoutes.pushVotingThreshold.path, {
         method: apiRoutes.pushVotingThreshold.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clubId, action: "closed", voteMonth }),
