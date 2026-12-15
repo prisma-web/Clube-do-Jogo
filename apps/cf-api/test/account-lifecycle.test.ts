@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { assertServiceToken, createHarness, MOBILE_CALLBACK, WEB_ORIGIN, type OutboundCall } from "./harness";
-import { startRealtime, type PostgrestCall, type PostgrestReply, type RealtimeServer } from "./realtime-harness";
+import { ownMembership, startRealtime, type PostgrestCall, type PostgrestReply, type RealtimeServer } from "./realtime-harness";
 
 const DB_URL = "https://db.test/rest/v1";
 const verifier = "v".repeat(43);
@@ -86,7 +86,7 @@ describe("POST /v1/auth/delete-account on Miniflare", () => {
   beforeEach(() => {
     outcome = { body: { user_id: "x", outcome: "deleted" } };
     rt.handlers.splice(0, rt.handlers.length, (call: PostgrestCall) => {
-      if (call.method === "GET" && call.path === "club_memberships") return { body: [{ club_id: call.query.get("club_id")?.slice(3) }] };
+      if (call.method === "GET" && call.path === "club_memberships") return { body: ownMembership(call) };
       if (call.method === "POST" && call.path === "rpc/delete_user_account_data") return outcome;
       return undefined;
     });

@@ -174,6 +174,28 @@ while it still holds that row's lease, and disables the target only before the l
 and never disables a target that was re-registered, even in the same millisecond, or whose lease lapsed. The tick's
 counts report only rows it settled.
 
+## Visitor limit
+
+`POST /v1/limits/visitor`, with `VISITOR_LIMIT_SECRET` as the bearer, takes `{ key }` and answers
+`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode before every signed-out catalog read, so the limit
+does not wake Neon (`apps/web/src/lib/rate-limit.ts`). `key` is 32 hexadecimal characters of an HMAC of the visitor's
+address (IPv4, or the /64 of an IPv6), made by the site: the Worker never sees the address, and its own
+`cf-connecting-ip` would be Vercel's.
+
+| `verdict` | Meaning | The site answers |
+| --- | --- | --- |
+| `ok` | Counted | the read |
+| `client` | This visitor made 60 reads in the minute that began with their first one | `429` |
+| `everyone` | Visitors together made 600 reads in a minute | `429` |
+| `day` | Visitors used 50,000 calls since 00:00 UTC, half of what the Free plan gives the Worker, and the rest is for members | by its own count |
+
+One `RateLimitDO` object (`visitor:catalog`) holds every count in one row. The site keeps a refusal in memory until
+`retryAfterSeconds` runs out, so a refused visitor costs no more calls from that instance. After a `day` it logs once and
+counts visitors in memory until 00:00 UTC, 60 reads a minute each and 600 together on each instance: spending the day's
+calls on purpose loosens the limit but does not close the catalog to everyone else. Without the secret, without an
+answer in 3 s or with any other answer, the site refuses visitors with `503` and logs the reason once. Members never
+depend on this route.
+
 ## Realtime
 
 Three SQLite-backed Durable Object classes replace Supabase Realtime, each placed with `locationHint: "sam"`:
@@ -185,7 +207,7 @@ wire frames and the binding matcher live in `@clube-do-jogo/domain/realtime`, sh
 
 | Route | Caller | What it does |
 | --- | --- | --- |
-| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership, read from PostgREST with the caller's token (`403` otherwise, `503` while `POSTGREST_URL` is unset). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
+| `POST /v1/realtime/ticket` | member | `{ scope: "user" }`, `{ scope: "club", clubId }` or `{ scope: "goty", editionYear }` → `{ ticket, expiresAt, authExpiresAt, url }`, `Cache-Control: no-store`. A user ticket always names the caller. A club ticket needs an active membership (`403` otherwise, `503` while `POSTGREST_URL` is unset or does not answer), which the club's object [remembers](#club-membership-and-neon). Club and GOTY tickets record their target on the caller's `UserDO` and re-check `auth_sessions` in `OPS_DB` before minting so a concurrent logout cancels them |
 | `GET /v1/realtime/ws/:scope/:target?ticket=` | anyone with a ticket | WebSocket upgrade. The Worker checks `Origin` (absent, or `WEB_ORIGIN`), the target, the ticket and `auth_sessions` in `OPS_DB` before it wakes the object; the object checks them again, spends the ticket's `jti` once and answers `403` to a ticket whose authorization lapsed or that was minted before a revocation |
 | `POST /v1/realtime/internal/broadcast` | `REALTIME_BROADCAST_SECRET` | `{ scope, target, event?, disconnectUserId? }` → `{ delivered, disconnected }`. The event's table must belong to the scope and its row must name the target. `disconnectUserId` (club only) closes that member's sockets with `4003` and refuses their pending tickets before the event goes out. The event is stripped to its structural keys like every other broadcast |
 | `POST /v1/realtime/writes/<table-group>` | member | `{ action, args }`; see below |
@@ -206,6 +228,25 @@ closes with `4001` `logged_out` on the member's `UserDO` and on every club and G
 `4001` as final, except `4001` `session_expired`, and reconnect after anything else. `POST /v1/realtime/ticket`
 checks `auth_sessions` in `OPS_DB` before minting, so a revoked session is refused (`401`) immediately even if its
 access token has not reached `exp`.
+
+### Club membership and Neon
+
+A club tab renews its ticket every 14.5 minutes, hidden or not. One query per renewal would keep the Neon compute from
+staying suspended, so `ClubDO` remembers who is an active member. When a ticket asks for someone it does not know, the Worker reads the
+club's active members from PostgREST with the caller's token, and the object keeps them for six hours from the moment
+the question was asked. Every tab of the club then costs one query per six hours together. Someone missing from that
+list is always asked for again, so a new member gets in at once. Each answer replaces the list, unless it names only the
+person who asked: that is all the database shows in an archived club, so it is added instead.
+
+- A membership that ends through the Worker (`removed`, `banned`, `leave`, the internal route) erases the member from the
+  list, closes the sockets and refuses pending tickets at once, with two more tries if the object fails. A lookup that
+  started before a removal never puts the member back. A logout or an account deletion ends the session, and a ticket
+  needs a live one.
+- A membership that ends any other way (SQL by an operator, `manage_club_member` called straight on the Data API, or a
+  disconnect that failed three times after the write) is noticed at the next answer that lists the club, or at the first
+  renewal after six hours. The last socket then closes with its authorization: at most 6 h 15 min after the last query.
+  Until then that person receives only the structural keys of each event; every read still goes through RLS. To end it
+  at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
 
 The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
 authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
@@ -314,6 +355,7 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
+   | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, signed-out visitors get `503` on the catalog |
    | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then
@@ -335,7 +377,7 @@ the web server no longer uses the old service token, because removing it invalid
 
 The web server does not hold `JWT_SIGNING_KEY`, so it needs a static token: the Vercel variable
 `POSTGREST_SERVICE_ROLE_KEY`, which the site reads in Cloudflare mode (`apps/web/src/lib/neon-server.ts`) for its
-route handlers and the visitor limit. It has the claims of the Worker's own service role token and a
+route handlers. It has the claims of the Worker's own service role token and a
 long expiry. It bypasses RLS, so treat it like the database password. The Worker never reads it.
 
 Mint it from the repository root with Node 22.18 or later and the signing key in a file outside the repository:

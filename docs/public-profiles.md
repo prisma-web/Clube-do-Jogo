@@ -51,7 +51,8 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>` e os personagens). O proxy
   as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
   por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
-  `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). As respostas sem conta levam só as
+  `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). No modo Cloudflare quem conta é o Worker
+  (`POST /v1/limits/visitor`, em `apps/cf-api/README.md`), sem consultar o Neon. As respostas sem conta levam só as
   colunas de catálogo (`CATALOG_GAME_COLUMNS`), as mesmas que `anon` lê; amigos, votação do clube, o pedido
   de jogo ao catálogo e `/api/games/<id>/media` continuam pedindo conta.
 
