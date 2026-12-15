@@ -208,6 +208,10 @@ test('authLinkProblem explains every Google sign-in failure and only offers the 
     assert.deepEqual(problem.actions, [{ href: '/entrar', label: 'Ir para o login' }], reason);
     assert.doesNotMatch(problem.detail, /senha/i, reason);
   }
+  assert.equal(
+    authLinkProblem({ reason: 'invalid_state', google: true }).detail,
+    'O pedido de login expirou, já foi usado ou foi aberto em outro navegador. Tente entrar de novo.',
+  );
   assert.equal(authLinkProblem({ google: true }).title, 'Não foi possível entrar com o Google');
   assert.equal(authLinkProblem({ reason: 'constructor', google: true }).title, 'Não foi possível entrar com o Google');
 });

@@ -68,7 +68,8 @@ export async function startGoogleSignIn(cf: MobileCfBackend, next: string): Prom
     result = await WebBrowser.openAuthSessionAsync(url, redirectUri);
   } finally {
     const callback = endAuthSession(result);
+    const code = callback && new URLSearchParams(callback.split('?')[1]).get('code');
+    if (!code) dropVerifier(verifier);
     if (callback) go(callback);
-    else dropVerifier();
   }
 }

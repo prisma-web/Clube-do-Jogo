@@ -23,7 +23,7 @@ function GoogleSecurity({ cf }: { cf: MobileCfBackend }) {
     <Screen title={accountLabels.security} back="/conta">
       <Notice tone="info">{GOOGLE_SIGN_IN.managed}</Notice>
       {actions.message ? <Notice tone="info">{actions.message}</Notice> : null}
-      <GoogleSessions cf={cf} actions={actions} />
+      <GoogleSessions cf={cf} isDemo={isDemo} actions={actions} />
       <DataControls db={null} cf={cf} userId={userId} isDemo={isDemo} />
     </Screen>
   );

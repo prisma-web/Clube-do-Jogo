@@ -42,7 +42,7 @@ export function Sessions({ db, actions }: { db: DataSupabaseClient | null; actio
   );
 }
 
-export function GoogleSessions({ cf, actions }: { cf: MobileCfBackend; actions: SecurityActions }) {
+export function GoogleSessions({ cf, isDemo, actions }: { cf: MobileCfBackend; isDemo: boolean; actions: SecurityActions }) {
   const { busy, setBusy, setMessage } = actions;
   async function endOthers() {
     const yes = await confirm({ title: SECURITY_MESSAGES.endSessionsTitle, message: SECURITY_MESSAGES.endSessionsMessage, confirm: 'Encerrar', destructive: true });
@@ -60,7 +60,7 @@ export function GoogleSessions({ cf, actions }: { cf: MobileCfBackend; actions: 
   }
   return (
     <ListSection title="Sessões da conta" footer={SECURITY_MESSAGES.endSessionsMessage}>
-      <ListRow title="Encerrar outras sessões" destructive chevron={false} onPress={busy ? undefined : () => void endOthers()} />
+      <ListRow title="Encerrar outras sessões" destructive chevron={false} onPress={busy || isDemo ? undefined : () => void endOthers()} />
     </ListSection>
   );
 }

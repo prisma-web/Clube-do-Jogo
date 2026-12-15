@@ -138,7 +138,7 @@ const GOOGLE_PROBLEMS: Readonly<Record<string, Omit<AuthLinkProblem, 'actions'>>
   },
   invalid_state: {
     title: 'Este login expirou',
-    detail: 'O pedido de login expirou ou foi aberto em outro navegador. Comece de novo pela tela de entrada.',
+    detail: 'O pedido de login expirou, já foi usado ou foi aberto em outro navegador. Tente entrar de novo.',
   },
   exchange_failed: {
     title: 'Não foi possível entrar com o Google',

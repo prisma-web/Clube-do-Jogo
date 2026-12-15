@@ -77,7 +77,7 @@ export function DataControls({ db, cf = null, userId, isDemo }: { db: DataSupaba
           subtitle="Perfil, biblioteca, votos e comentários"
           trailing={exporting ? <Text className="text-subhead text-label-2">Preparando…</Text> : undefined}
           chevron={false}
-          onPress={transport ? () => void exportAccount() : undefined}
+          onPress={isDemo || !transport ? undefined : () => void exportAccount()}
         />
       </ListSection>
       {cf ? (
