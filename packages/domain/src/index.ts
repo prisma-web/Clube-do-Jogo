@@ -107,6 +107,7 @@ export * from './motion';
 export * from './motion-feedback';
 export * from './brand-mark';
 export * from './pull-mark';
+export * from './brand-motion';
 export * from './odometer';
 export * from './sparks';
 export * from './micro-interactions';

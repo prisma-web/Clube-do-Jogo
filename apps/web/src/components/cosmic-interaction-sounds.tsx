@@ -50,7 +50,7 @@ export function CosmicInteractionSounds() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       const interactive = target.closest<HTMLElement>(INTERACTIVE_SELECTOR);
-      if (!interactive || isDisabled(interactive)) return;
+      if (!interactive || isDisabled(interactive) || interactive.hasAttribute('data-brand-press')) return;
       const before = visibleLayerCount();
       const fallback = classify(interactive);
       window.clearTimeout(pending);

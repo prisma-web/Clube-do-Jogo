@@ -1,0 +1,17 @@
+{
+  "eyebrow": "APARÊNCIA",
+  "title": "O clique da logo",
+  "body": "Os botões principais respondem com um plim e um pulso nas quatro cores da logo.",
+  "highlights": [
+    "Segure o botão antes de soltar: o som e o pulso crescem com o tempo segurado.",
+    "Desligue o som em Ajustes › Aparência › Sons."
+  ],
+  "android": {
+    "body": "Ao puxar a tela para atualizar, os quatro botões da logo acendem um a um, apertam com um plim e jogam combos enquanto a lista carrega.",
+    "highlights": [
+      "Os botões principais respondem com o plim, uma vibração e um pulso nas quatro cores. Segure antes de soltar para um clique mais forte.",
+      "O app abre com a logo jogando até tudo ficar pronto.",
+      "Desligue o som em Ajustes › Aparência › Sons."
+    ]
+  }
+}

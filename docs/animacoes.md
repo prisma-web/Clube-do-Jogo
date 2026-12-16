@@ -196,7 +196,9 @@ termina.
 | --- | --- | --- | --- |
 | Check que marca (marcar como jogado, item de lista) | 0–1 | 1 + 5 | Escala com mola curta no ícone, `feedback('checkOff')`; sem partícula no caso comum |
 | Explosão ao marcar (faíscas) | 1 | 1 (≤ 8 views) ou 2 | Até 8 pontos em `transform`/`opacity` desmontados ao fim (`LikeHeart`); acima disso, a camada de efeitos em canvas |
-| Puxar para atualizar (app) | 0–1 | 1 + 5 | Logo do clube segue o puxão; os 4 botões acendem por opacidade e afundam por escala ao atualizar (`pull-mark.tsx`, `pull-mark.ts`) |
+| Puxar para atualizar (app) | 0–1 | 1 + 2 + 5 | Logo do clube segue o puxão; os 4 botões acendem um a um com um pulinho, o logo respira quando armado; ao soltar, o clique da logo (afunda, achata, plim, pulso em faixas no Skia), o loop “jogando” enquanto carrega e o clique final que recolhe (`pull-mark.tsx`, `brand-live.tsx`, `brand-motion.ts`) |
+| Clique da logo nos botões principais | 1 | 1 + 2 + 5 | Botão `filled` carrega ao segurar (150 ms → 1 s): brilho por opacidade, prévia do contorno em 4 cores, tick a cada ¼; ao soltar, plim, vibração e pulso em faixas proporcionais à carga, num canvas Skia (app) ou SVG (web) montado só durante o efeito. Sem tremor (recusado pelo dono). Sem carga quando segurar já abre menu |
+| Abertura do app | 3 | 1 + 2 | Sobreposição com a logo do splash nativo jogando até o app ficar pronto; ao ficar pronto, clique final e recolher, sem tempo mínimo (`shell/BrandSplash.tsx`) |
 | “Comecei a jogar” | 1 | 1 | Ícone de salvar e barra cheia por `translateX` no próprio botão, por `SAVE_POINT_MS`; a ação sai no toque |
 | Conquista (“Já joguei”, jogo do mês) | 1 | 1 + 5 | Aviso existente com capa e troféu; duas batidas (`ACHIEVEMENT_BEATS`) |
 | Faíscas do tema no botão primário | 1 | 1 (app) / 2 (web) | Só Fogueira (faíscas) e Bosque (vaga-lumes), orçamento fixo em `sparks.ts`; uma camada montada, parada até o toque |

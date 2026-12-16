@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Platform, RefreshControl, View, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { PULL_MARK, pullDotLight, pullProgress } from '@clube-do-jogo/domain';
-import { spring, timing } from '@/theme/motion';
-import { haptic } from './haptics';
-import { BrandMark } from './brand-mark';
+import { PULL_MARK, pullDotsLit, pullProgress } from '@clube-do-jogo/domain';
+import { timing } from '@/theme/motion';
+import { BrandMarkLive, useBrandMarkMotion, type BrandDot } from './brand-live';
+import { brandStrike } from './brand-sound';
 import { useCalm } from './feedback';
 
 const UNFIRED_MS = 700;
@@ -39,35 +39,74 @@ export function useRestingOffset() {
   return { offset, onScrollEndDrag: rest, onMomentumScrollEnd: rest };
 }
 
-function useDotStyle(pull: SharedValue<number>, press: SharedValue<number>, index: number) {
-  return useAnimatedStyle(() => ({
-    opacity: PULL_MARK.idleDot + (1 - PULL_MARK.idleDot) * pullDotLight(pull.get(), index),
-    transform: [{ scale: press.get() }],
-  }));
+function useDot(): BrandDot {
+  return { light: useSharedValue<number>(PULL_MARK.idleDot), pop: useSharedValue(1) };
 }
 
 export function PullMark({ refresh, offset, top = 0, children }: { refresh: Refresh; offset: SharedValue<number>; top?: number; children: ReactNode }) {
   const { refreshing, start } = refresh;
   const calm = useCalm();
   const pull = useSharedValue(0);
-  const press = useSharedValue(1);
+  const breath = useSharedValue(0);
   const busy = useSharedValue(false);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const tracking = useSharedValue(false);
   const claimed = useSharedValue(false);
+  const motion = useBrandMarkMotion();
+  const { press, play, finish, playAt } = motion;
+  const dots = [useDot(), useDot(), useDot(), useDot()];
+  const began = useRef(0);
+  const playing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useAnimatedReaction(
+    () => pullDotsLit(pull.get()),
+    (lit, before) => {
+      const was = before ?? 0;
+      dots.forEach((dot, index) => {
+        if (index < lit && index >= was) {
+          dot.light.set(withTiming(1, { duration: PULL_MARK.popMs }));
+          if (!calm) dot.pop.set(withSequence(withTiming(PULL_MARK.popScale, { duration: PULL_MARK.popMs }), withTiming(1, { duration: PULL_MARK.popMs })));
+        } else if (index >= lit && index < was) dot.light.set(PULL_MARK.idleDot);
+      });
+      const armed = lit === PULL_MARK.dots && !busy.get();
+      if (armed && was < PULL_MARK.dots && !calm) breath.set(withRepeat(withSequence(withTiming(1, { duration: PULL_MARK.breatheMs }), withTiming(0, { duration: PULL_MARK.breatheMs })), -1));
+      else if (!armed && was === PULL_MARK.dots) {
+        cancelAnimation(breath);
+        breath.set(0);
+      }
+    },
+  );
 
   useEffect(() => {
     if (refreshing) {
       busy.set(true);
-      haptic.light();
+      cancelAnimation(breath);
+      breath.set(0);
       pull.set(1);
-      if (!calm) press.set(withSequence(withTiming(PULL_MARK.pressScale, { duration: PULL_MARK.pressMs }), withSpring(1, spring.bouncy)));
+      began.current = Date.now();
+      brandStrike(0);
+      if (!calm) {
+        press(0);
+        playing.current = setTimeout(play, PULL_MARK.playAfterMs);
+      }
     } else if (busy.get()) {
       busy.set(false);
-      pull.set(withDelay(PULL_MARK.pressMs * 3, withTiming(0, timing.fade)));
+      if (calm) {
+        pull.set(withDelay(PULL_MARK.minPlayMs, withTiming(0, timing.fade)));
+        return;
+      }
+      const wait = Math.max(0, PULL_MARK.playAfterMs + PULL_MARK.minPlayMs - (Date.now() - began.current));
+      const end = setTimeout(() => {
+        clearTimeout(playing.current);
+        if (playAt.get() < 0) play();
+        finish(() => pull.set(0));
+      }, wait);
+      return () => clearTimeout(end);
     }
-  }, [refreshing, calm, busy, press, pull]);
+  }, [refreshing, calm, busy, pull, breath, press, play, finish, playAt]);
+
+  useEffect(() => () => clearTimeout(playing.current), []);
 
   const release = () => {
     'worklet';
@@ -122,20 +161,16 @@ export function PullMark({ refresh, offset, top = 0, children }: { refresh: Refr
     const p = pull.get();
     return {
       opacity: Math.min(1, p * 3),
-      transform: [{ translateY: calm ? PULL_MARK.travel : -PULL_MARK.size + (PULL_MARK.size + PULL_MARK.travel) * p }, { scale: calm ? 1 : 0.85 + 0.15 * p }],
+      transform: [{ translateY: calm ? PULL_MARK.travel : -PULL_MARK.size + (PULL_MARK.size + PULL_MARK.travel) * p }, { scale: calm ? 1 : (0.85 + 0.15 * p) * (1 + PULL_MARK.breathe * breath.get()) }],
     };
   });
-  const first = useDotStyle(pull, press, 0);
-  const second = useDotStyle(pull, press, 1);
-  const third = useDotStyle(pull, press, 2);
-  const fourth = useDotStyle(pull, press, 3);
 
   return (
     <GestureDetector gesture={watch}>
       <View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
         {children}
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', top: top - PULL_MARK.size / 2, alignSelf: 'center' }, badge]}>
-          <BrandMark size={PULL_MARK.size} dotStyles={[first, second, third, fourth]} />
+          <BrandMarkLive motion={motion} size={PULL_MARK.size} dots={dots} />
         </Animated.View>
       </View>
     </GestureDetector>

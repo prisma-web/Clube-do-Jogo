@@ -15,6 +15,7 @@ import { GatesHost } from '@/areas/gates/GatesHost';
 import { RegistroSheet } from '@/components/RegistroSheet';
 import { NavBridge } from '@/lib/nav';
 import { AuthGate } from '@/shell/AuthGate';
+import { BrandSplash } from '@/shell/BrandSplash';
 import { installGlobalHandler } from '@/shell/crash';
 import { NavFloor } from '@/shell/NavFloor';
 import { ErrorBoundary as Boundary, stackPage } from '@/shell/PageFrame';
@@ -70,6 +71,7 @@ export default function RootLayout() {
                   </Boundary>
                   <OverlayHost />
                   <AuthGate />
+                  <BrandSplash />
                 </GameMenuScope>
               </AppData>
             </ThemeProvider>
