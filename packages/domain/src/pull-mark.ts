@@ -2,12 +2,16 @@ export const PULL_MARK = {
   slop: 8,
   claim: 4,
   distance: 128,
-  size: 40,
-  travel: 56,
+  size: 52,
+  travel: 64,
   dots: 4,
   idleDot: 0.22,
-  pressMs: 90,
-  pressScale: 0.72,
+  popScale: 1.18,
+  popMs: 75,
+  breathe: 0.05,
+  breatheMs: 250,
+  playAfterMs: 390,
+  minPlayMs: 300,
 } as const;
 
 export function pullProgress(dragY: number): number {

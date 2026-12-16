@@ -51,6 +51,7 @@
     "test:catalog-fullstack": "node --max-old-space-size=256 scripts/catalog-mvp/verify-fullstack.mjs",
     "test:catalog-mvp:browser": "node --max-old-space-size=256 scripts/catalog-mvp/verify.mjs",
     "typecheck:mobile": "npm run typecheck --workspace @clube-do-jogo/mobile",
+    "sounds:generate": "tsx scripts/brand-sounds.mjs",
     "test:domain": "node scripts/themes/generate.mjs --check && tsx --test packages/domain/src/*.test.ts",
     "themes:generate": "node scripts/themes/generate.mjs",
     "themes:check": "node scripts/themes/generate.mjs --check",

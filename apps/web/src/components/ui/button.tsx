@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import Link from "@/components/app-link";
+import { brandPressCancel, brandPressDown, brandPressUp, brandStrike } from "@/lib/brand-press";
 import { cn } from "@/lib/utils";
 
 export type ButtonVariant = "filled" | "tinted" | "gray" | "plain" | "destructive" | "glass";
@@ -45,19 +46,42 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant, size, block, loading, className, disabled, children, type = "button", ...props },
+  { variant, size, block, loading, className, disabled, children, type = "button", onClick, onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, ...props },
   ref,
 ) {
   const look = disabled && !loading && variant !== "plain" ? "gray" : variant;
+  const brand = (variant ?? "filled") === "filled" && !disabled && !loading;
   return (
     <button
       ref={ref}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={buttonClass({ variant: look, size, block, className })}
+      data-brand-press={brand || undefined}
+      className={buttonClass({ variant: look, size, block, className: cn(brand && "relative [-webkit-touch-callout:none]", className) })}
+      onClick={(event) => {
+        if (brand) brandStrike(event.currentTarget);
+        onClick?.(event);
+      }}
+      onPointerDown={(event) => {
+        if (brand) brandPressDown(event);
+        onPointerDown?.(event);
+      }}
+      onPointerUp={(event) => {
+        if (brand) brandPressUp(event);
+        onPointerUp?.(event);
+      }}
+      onPointerCancel={(event) => {
+        if (brand) brandPressCancel(event);
+        onPointerCancel?.(event);
+      }}
+      onPointerLeave={(event) => {
+        if (brand) brandPressCancel(event);
+        onPointerLeave?.(event);
+      }}
       {...props}
     >
+      {brand && <span aria-hidden data-brand-shine className="pointer-events-none absolute inset-0 rounded-[inherit] bg-white opacity-0" />}
       {loading && (
         <span aria-hidden className="size-[1em] animate-spin rounded-full border-2 border-current border-r-transparent" />
       )}
