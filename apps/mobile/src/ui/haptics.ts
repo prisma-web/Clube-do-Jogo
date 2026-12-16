@@ -17,7 +17,7 @@ export const haptic = {
   light: () => feel(() => Android.Context_Click, () => Haptics.impactAsync(Impact.Light)),
   lift: () => feel(() => Android.Long_Press, () => Haptics.impactAsync(Impact.Medium)),
   done: () => feel(() => since(30, Android.Confirm, Android.Context_Click), () => Haptics.notificationAsync(Notification.Success)),
-  strong: () => void Haptics.impactAsync(Impact.Heavy),
+  strong: () => feel(() => since(30, Android.Confirm, Android.Long_Press), () => Haptics.impactAsync(Impact.Heavy)),
   warn: () => feel(() => since(30, Android.Reject, Android.Long_Press), () => Haptics.notificationAsync(Notification.Warning)),
 };
 

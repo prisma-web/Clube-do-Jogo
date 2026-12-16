@@ -108,6 +108,10 @@ export function brandPressDown(event: React.PointerEvent<HTMLElement>) {
   };
   holds.set(button, hold);
   const loop = (now: number) => {
+    if (!button.isConnected || (button as HTMLButtonElement).disabled) {
+      stop(button);
+      return;
+    }
     hold.charge = brandCharge(now - hold.start);
     const step = brandChargeStep(hold.charge);
     if (step > hold.step) {

@@ -262,6 +262,7 @@ export interface BrandPose {
   scale: number[];
   flash: number[];
   over: number;
+  settled: number[];
   rings: { x: number; y: number; progress: number; alpha: number; button: number }[];
 }
 
@@ -271,6 +272,7 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
   const t = timeMs - loops * plan.durationMs;
   const loopsMod = loops % loopCap;
   const slots = slotsAt(plan, loopsMod, t);
+  const settled = [...slots];
   const x = [0, 0, 0, 0];
   const y = [0, 0, 0, 0];
   const scale = [1, 1, 1, 1];
@@ -285,6 +287,7 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
     if (move.at + move.ms <= t) continue;
     const before = slotsAt(plan, loopsMod, move.at);
     const e = easeInOutCubic((t - move.at) / move.ms);
+    if (e < 0.5) for (let i = 0; i < 4; i++) settled[i] = before[i];
     for (let i = 0; i < 4; i++) {
       const from = before[i];
       if (move.kind === 'spin') {
@@ -319,7 +322,7 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
       rings.push({ x: BRAND_HOME[press.slot][0], y: BRAND_HOME[press.slot][1], progress: e, alpha: BRAND_MINI_PULSE.alpha * (1 - e), button: owner });
     }
   }
-  return { x, y, scale, flash, over, rings };
+  return { x, y, scale, flash, over, rings, settled };
 }
 
 export function brandFinishPose(elapsedMs: number): { buttonScale: number; flash: number; gather: number; markScale: number; opacity: number; done: boolean } {

@@ -102,20 +102,18 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
   const tint = face.ink ?? color;
   const s = sizes[size];
   const token = useThemeTokens();
-  const brand = useBrandButton(look === 'filled' && !menu && !disabled && !loading && !!onPress, radius);
-  const press = brand
-    ? {
-        onPressIn: () => {
-          face.pressHandlers.onPressIn?.();
-          brand.onPressIn();
-        },
-        onPressOut: () => {
-          face.pressHandlers.onPressOut?.();
-          brand.onPressOut();
-        },
-        onLayout: (e: LayoutChangeEvent) => brand.onLayout(e.nativeEvent.layout.width, e.nativeEvent.layout.height),
-      }
-    : face.pressHandlers;
+  const brand = useBrandButton(variant === 'filled', look === 'filled' && !menu && !disabled && !loading && !!onPress, radius);
+  const press = {
+    onPressIn: () => {
+      face.pressHandlers.onPressIn?.();
+      if (brand.enabled) brand.onPressIn();
+    },
+    onPressOut: () => {
+      face.pressHandlers.onPressOut?.();
+      if (brand.enabled) brand.onPressOut();
+    },
+    onLayout: variant === 'filled' ? (e: LayoutChangeEvent) => brand.onLayout(e.nativeEvent.layout.width, e.nativeEvent.layout.height) : undefined,
+  };
   const caps = token('control-case') === 'uppercase' ? { textTransform: 'uppercase' as const, letterSpacing: emPixels(token('control-tracking'), 17) } : null;
   const text = title ? (
     <Text numberOfLines={wrap ? 2 : 1} className={`${textClassName ?? `${s.text} ${size === 'sm' ? 'font-medium' : ''}`} ${wrap ? 'shrink text-center' : ''}`} style={[{ color: tint }, caps]}>
@@ -128,7 +126,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
       onPress={
         disabled || loading || !onPress
           ? undefined
-          : brand
+          : brand.enabled
             ? () => {
                 brand.strike();
                 onPress();
@@ -145,7 +143,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
       {...press}
     >
       <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
-      {brand?.layer}
+      {brand.layer}
       {loading ? <ActivityIndicator size="small" color={tint} /> : icon ? <Icon name={icon} size={s.icon} color={tint} /> : null}
       {wrapTitle ? wrapTitle(text) : text}
       {iconAfter ? <Icon name={iconAfter} size={s.icon} color={tint} /> : null}

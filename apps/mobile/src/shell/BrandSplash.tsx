@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import * as SplashScreen from 'expo-splash-screen';
 import { BRAND_SPLASH } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
+import { SPLASH_DEADLINE_MS } from '@/boot/session-restore';
 import { BrandMarkLive, useBrandMarkMotion } from '@/ui/brand-live';
 import { warmBrandSound } from '@/ui/brand-sound';
 import { useCalm } from '@/ui/feedback';
@@ -29,10 +30,18 @@ function Splash({ onDone }: { onDone: () => void }) {
   }, [play]);
 
   useEffect(() => {
-    if (!ready || finishing.current) return;
-    finishing.current = true;
-    veil.set(withDelay(BRAND_SPLASH.revealAfterMs, withTiming(0, { duration: BRAND_SPLASH.revealMs })));
-    finish(onDone);
+    const end = () => {
+      if (finishing.current) return;
+      finishing.current = true;
+      veil.set(withDelay(BRAND_SPLASH.revealAfterMs, withTiming(0, { duration: BRAND_SPLASH.revealMs })));
+      finish(onDone);
+    };
+    if (ready) {
+      end();
+      return;
+    }
+    const deadline = setTimeout(end, SPLASH_DEADLINE_MS);
+    return () => clearTimeout(deadline);
   }, [ready, finish, onDone, veil]);
 
   return (

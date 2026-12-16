@@ -46,7 +46,7 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant, size, block, loading, className, disabled, children, type = "button", onClick, onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, ...props },
+  { variant, size, block, loading, className, disabled, children, type = "button", onClick, onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, onContextMenu, ...props },
   ref,
 ) {
   const look = disabled && !loading && variant !== "plain" ? "gray" : variant;
@@ -68,15 +68,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         onPointerDown?.(event);
       }}
       onPointerUp={(event) => {
-        if (brand) brandPressUp(event);
+        brandPressUp(event);
         onPointerUp?.(event);
       }}
       onPointerCancel={(event) => {
-        if (brand) brandPressCancel(event);
+        brandPressCancel(event);
         onPointerCancel?.(event);
       }}
+      onContextMenu={(event) => {
+        if (brand) event.preventDefault();
+        onContextMenu?.(event);
+      }}
       onPointerLeave={(event) => {
-        if (brand) brandPressCancel(event);
+        brandPressCancel(event);
         onPointerLeave?.(event);
       }}
       {...props}

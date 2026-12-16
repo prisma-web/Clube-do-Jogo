@@ -143,3 +143,13 @@ test('o contorno de um botão divide as quatro cores em partes iguais do períme
   assert.equal(top.y, 0);
   assert.ok(top.x > 0 && top.x < 100);
 });
+
+test('a saída no meio de uma troca encaixa cada botão numa casa diferente', () => {
+  const plan = planBrandPlay(seeded(9));
+  for (const move of plan.moves) {
+    for (const k of [0.25, 0.5, 0.75]) {
+      const pose = brandPlayPose(plan, move.at + move.ms * k);
+      assert.deepEqual([...pose.settled].sort(), [0, 1, 2, 3]);
+    }
+  }
+});

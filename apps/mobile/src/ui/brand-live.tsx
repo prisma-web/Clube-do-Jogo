@@ -77,6 +77,12 @@ export function useBrandMarkMotion(): BrandMarkMotion {
       plan,
       reset,
       press: (charge = 0) => {
+        if (finishAt.get() >= 0) {
+          clearTimeout(timer.current);
+          finishAt.set(-1);
+          playAt.set(-1);
+          plan.set(null);
+        }
         pressAt.set(clock.get());
         pressCharge.set(charge);
         setLive(true);
@@ -129,8 +135,8 @@ function poseAt(motion: BrandMarkMotion): Pose {
   if (plan && playAt >= 0) {
     const play = brandPlayPose(plan, (finishAt >= 0 ? finishAt : t) - playAt);
     for (let i = 0; i < 4; i++) {
-      pose.x[i] = finishAt >= 0 ? Math.round(play.x[i]) : play.x[i];
-      pose.y[i] = finishAt >= 0 ? Math.round(play.y[i]) : play.y[i];
+      pose.x[i] = finishAt >= 0 ? HOME_X[play.settled[i]] : play.x[i];
+      pose.y[i] = finishAt >= 0 ? HOME_Y[play.settled[i]] : play.y[i];
       if (finishAt < 0) {
         pose.scale[i] = play.scale[i];
         pose.flash[i] = play.flash[i];

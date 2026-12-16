@@ -68,7 +68,7 @@ function RingCanvas({ box, charge, strikeAt, strikeCharge }: { box: Box; charge:
   );
 }
 
-export function useBrandButton(enabled: boolean, radius: number) {
+export function useBrandButton(present: boolean, enabled: boolean, radius: number) {
   const calm = useCalm();
   const charge = useSharedValue(0);
   const strikeAt = useSharedValue(-1);
@@ -87,8 +87,6 @@ export function useBrandButton(enabled: boolean, radius: number) {
   );
 
   const shine = useAnimatedStyle(() => ({ opacity: BRAND_BUTTON_HOLD.brighten * charge.get() }));
-
-  if (!enabled) return null;
 
   const onPressIn = () => {
     clearTimeout(idle.current);
@@ -120,13 +118,14 @@ export function useBrandButton(enabled: boolean, radius: number) {
       setLive(false);
     }, total + 50);
   };
-  const layer = (
+  const layer = present ? (
     <>
       {live && box ? <RingCanvas box={box} charge={charge} strikeAt={strikeAt} strikeCharge={strikeCharge} /> : null}
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius, backgroundColor: '#fff' }, shine]} />
     </>
-  );
+  ) : null;
   return {
+    enabled: present && enabled,
     layer,
     onPressIn,
     onPressOut,
