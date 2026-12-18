@@ -37,7 +37,7 @@ const doc = Object.assign(new EventTarget(), {
   nodeType: 9,
   activeElement: null,
   visibilityState: 'visible',
-  documentElement: { dataset: {} as Record<string, string>, style: {} },
+  documentElement: { dataset: {} as Record<string, string>, style: {}, removeAttribute() {} },
   querySelector: () => null,
 });
 const win = Object.assign(new EventTarget(), {
