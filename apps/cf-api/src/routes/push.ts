@@ -104,17 +104,18 @@ export function pushRoutes({ fetch, now }: PushDeps) {
   });
 
   push.post("/native-installations", ...member, async (c) => {
-    if (!c.env.EXPO_PROJECT_ID) return c.json({ error: "native_push_not_configured" }, 503);
+    const projectId = c.env.EXPO_PROJECT_ID?.trim().toLowerCase();
+    if (!projectId) return c.json({ error: "native_push_not_configured" }, 503);
     const body = await readBody(c);
     const fields = installationFields(body);
     const platform = body.platform;
     const appVersion = text(body.appVersion).slice(0, 50) || null;
     if (!fields || (platform !== "android" && platform !== "ios")) return invalid(c);
-    if (text(body.projectId) !== c.env.EXPO_PROJECT_ID) return c.json({ error: "invalid_project" }, 400);
+    if (text(body.projectId).toLowerCase() !== projectId) return c.json({ error: "invalid_project" }, 400);
     const result = await registerInstallation(c.env.OPS_DB, { userId: c.get("user").userId, ...fields, platform, appVersion }, now());
     if (result.kind === "token_owned_by_other") return c.json({ error: "push_token_owned_by_other" }, 409);
     return c.json({
-      installation: { installationId: fields.installationId, projectId: c.env.EXPO_PROJECT_ID, platform, linkedAt: result.linkedAt },
+      installation: { installationId: fields.installationId, projectId, platform, linkedAt: result.linkedAt },
       rotated: result.rotated,
       transferred: result.transferred,
     });

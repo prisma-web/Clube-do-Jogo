@@ -128,6 +128,10 @@ jobs:
           [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]] || exit 0
           file="$RUNNER_TEMP/google-services.json"
           printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$file"
+          if ! node -e 'const [file, pkg] = process.argv.slice(1); const json = JSON.parse(require("fs").readFileSync(file, "utf8")); process.exit(json.client?.some((c) => c.client_info?.android_client_info?.package_name === pkg) ? 0 : 1)' "$file" "$EXPO_APPLICATION_ID"; then
+            echo "::error::O google-services.json de GOOGLE_SERVICES_JSON_BASE64 não é um JSON válido ou não registra o pacote $EXPO_APPLICATION_ID. Baixe-o de novo no Firebase depois de registrar o app. Veja docs/mobile-release.md."
+            exit 1
+          fi
           echo "GOOGLE_SERVICES_JSON=$file" >> "$GITHUB_ENV"
 
       - name: Generate the native Android project

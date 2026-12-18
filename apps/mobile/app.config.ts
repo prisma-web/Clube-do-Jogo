@@ -42,7 +42,7 @@ const apkUpdates = variant === 'production' ? { repo: 'prisma-web/Clube-do-Jogo'
 const productUpdatesReleases = variant === 'development' ? process.env.EXPO_PRODUCT_UPDATES_RELEASES_URL : undefined;
 const productUpdates = productUpdatesReleases ? { releases: productUpdatesReleases } : null;
 
-const pushProjectId = process.env.EXPO_PROJECT_ID?.trim() || null;
+const pushProjectId = process.env.EXPO_PROJECT_ID?.trim().toLowerCase() || null;
 if (pushProjectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pushProjectId)) {
   throw new Error(`EXPO_PROJECT_ID deve ser o UUID do projeto no expo.dev; recebido "${pushProjectId}".`);
 }

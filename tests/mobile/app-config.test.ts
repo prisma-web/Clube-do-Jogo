@@ -192,14 +192,7 @@ test('só um build de desenvolvimento aceita outro endereço para as Novidades, 
 });
 
 function readIntrospectedInfoPlist(variables: Record<string, string>) {
-  const env = { ...process.env };
-  for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'IOS_BUILD_NUMBER']) delete env[key];
-  const result = spawnSync(process.execPath, [expoBin, 'config', '--type', 'introspect', '--json'], {
-    cwd: mobileRoot,
-    env: { ...env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', ...variables },
-    encoding: 'utf8',
-    timeout: 120_000,
-  });
+  const result = readIntrospected(variables);
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout).ios?.infoPlist ?? {};
 }
@@ -248,6 +241,12 @@ test('EXPO_PROJECT_ID vira o projectId do EAS que o app usa para pedir o token d
   const config = JSON.parse(production.stdout);
   assert.deepEqual(config.extra?.eas, { projectId: PROJECT_ID });
   assert.deepEqual(config.extra?.apkUpdates, { repo: 'prisma-web/Clube-do-Jogo' });
+});
+
+test('EXPO_PROJECT_ID sai em minúsculas, como o Worker compara', () => {
+  const result = readConfig({ EXPO_PROJECT_ID: ` ${PROJECT_ID.toUpperCase()}\n` });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).extra?.eas, { projectId: PROJECT_ID });
 });
 
 test('EXPO_PROJECT_ID que não é UUID é rejeitado', () => {

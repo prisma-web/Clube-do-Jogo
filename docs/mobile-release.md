@@ -216,14 +216,22 @@ Configuração única, nesta ordem:
 4. No Apple Developer, em Keys → +, crie uma chave com Apple Push Notifications service (APNs) e baixe o `.p8`, que só
    pode ser baixado uma vez. Envie-o no expo.dev, em Credentials → iOS → bundle → Push Key, com o Key ID e o Team ID.
    O App ID já precisa ter a capability Push Notifications ([Configuração única na Apple](#configuração-única-na-apple)).
+   Para testar com o build local num iPhone, o App ID `com.clubedojogo.mobile.next` também precisa da capability e da
+   mesma chave no expo.dev.
 5. No GitHub, crie a variable `EXPO_PROJECT_ID` com o UUID e o secret `GOOGLE_SERVICES_JSON_BASE64` com a saída de
    `base64 -w0 google-services.json`. Com `EXPO_PROJECT_ID` sem esse secret, a tag do Android falha antes do build.
 6. No Worker, cadastre o mesmo UUID com `npx wrangler secret put EXPO_PROJECT_ID` (`docs/deploy-runbook.md`, passo 8).
    Sem ele, o registro do celular recebe `503`.
 
 Builds distribuídos (`preview` e `production`) pedem o APNs de produção (`aps-environment`), e o de desenvolvimento
-pede o sandbox. O Expo escolhe o ambiente pelo profile do build, com a mesma chave `.p8`. Para o build local do
-Android receber push, exporte `EXPO_PROJECT_ID` e `GOOGLE_SERVICES_JSON` (o caminho do arquivo) antes do `prebuild`.
+pede o sandbox. O Expo escolhe o ambiente pelo profile do build, com a mesma chave `.p8`. Para o build local receber
+push, exporte `GOOGLE_SERVICES_JSON` (o caminho do arquivo) antes do `prebuild` e mantenha `EXPO_PROJECT_ID` exportado
+até o fim do build e no `expo start`: o projectId entra na configuração embutida pelo Gradle, pelo Xcode e pelo Metro.
+
+O Worker marca `sent` quando o Expo aceita a mensagem, não quando o celular a recebe. Erros de credencial
+(`InvalidCredentials`, `MismatchSenderId`) só aparecem no recibo. Na primeira entrega de teste, pegue o id do ticket e
+consulte `https://exp.host/--/api/v2/push/getReceipts` com `{"ids": ["<id>"]}`; `status: "ok"` confirma o FCM ou o
+APNs.
 
 ## Evidência e limites
 
