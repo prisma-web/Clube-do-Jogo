@@ -225,6 +225,16 @@ describe("/v1/push/native-installations", () => {
     );
   });
 
+  it("matches the Expo project ID regardless of case and of whitespace around the secret", async () => {
+    const h = createHarness();
+    const projectId = "0f4b6a52-3c1e-4d8a-9b7f-2a6c1e5d9f30";
+    h.env.EXPO_PROJECT_ID = `${projectId.toUpperCase()}\n`;
+    const response = await asUser(h, ANA, "POST", "/v1/push/native-installations", { ...installation(), projectId });
+    assert.equal(response.status, 200);
+    assert.equal(((await response.json()) as { installation: { projectId: string } }).installation.projectId, projectId);
+    assert.equal(rows(h, "SELECT id FROM native_push_installations").length, 1);
+  });
+
   it("rejects malformed tokens, unknown platforms, another Expo project and missing auth", async () => {
     const h = createHarness();
     for (const body of [

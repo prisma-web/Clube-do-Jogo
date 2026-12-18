@@ -760,9 +760,10 @@ segredos de login estão em `apps/cf-api/README.md` (Production).
       vez que abre o site com login. Até lá, o push para ele falha. Cadastre também dois segredos aleatórios diferentes,
       `PUSH_ENQUEUE_SECRET` e `PUSH_WORKER_SECRET`. Guarde os dois no gerenciador de senhas: o primeiro vai também na
       Vercel, e o segundo é usado na janela do corte.
-- [ ] `EXPO_PROJECT_ID` só com um projeto EAS. Hoje não há nenhum (nem na Vercel nem em `app.config.ts`), então o push
-      nativo já está desligado e nenhum celular está cadastrado: o Worker responde `503` ao registro, como o site.
-      `EXPO_ACCESS_TOKEN` só com a segurança reforçada do Expo ligada.
+- [ ] `EXPO_PROJECT_ID`: o UUID do projeto no expo.dev, o mesmo da variable `EXPO_PROJECT_ID` do GitHub
+      (`docs/mobile-release.md`, **Push nos celulares**). Sem ele, o Worker responde `503` ao registro do celular e o
+      push nativo fica desligado. Cadastre-o antes de publicar a versão do app que o leva. `EXPO_ACCESS_TOKEN` só com a
+      segurança reforçada do Expo ligada.
 - [ ] Gere outro com `openssl rand -hex 32` e cadastre `VISITOR_LIMIT_SECRET`: com ele o Worker conta as buscas de quem não
       tem conta, sem abrir o Neon. Guarde o valor, que vai também na Vercel.
 - [ ] Publique com `npx wrangler deploy --config wrangler.prod.jsonc`, em `apps/cf-api`. Anote a versão anterior

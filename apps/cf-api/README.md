@@ -353,7 +353,7 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    | --- | --- |
    | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | A new pair kept in the password manager: the Vercel private key is `Sensitive` and cannot be read back. At the cut the site's `NEXT_PUBLIC_VAPID_PUBLIC_KEY` changes to this public key, and each browser renews its subscription the first time it opens the site signed in; until then pushes to it fail. Web Push stays off unless `VAPID_SUBJECT` is a `mailto:` address or an `https:` URL |
    | `RESEND_API_KEY`, `EMAIL_FROM` | A Resend key that may only send, and the sender, such as `Clube do Jogo <login@prismasoft.net>`, on a domain verified there. They turn on the email code |
-   | `EXPO_PROJECT_ID` | The EAS project ID; native registration answers `503` without it. There is no EAS project today, on Vercel or in `app.config.ts`, so leave it unset |
+   | `EXPO_PROJECT_ID` | The expo.dev project ID, the same UUID as the GitHub variable the app build reads (`docs/mobile-release.md`, "Push nos celulares"); native registration answers `503` without it |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
    | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, signed-out visitors get `503` on the catalog |
