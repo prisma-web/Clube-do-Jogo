@@ -8,7 +8,7 @@ const expoBin = fileURLToPath(new URL('../../node_modules/expo/bin/cli', import.
 
 function readConfig(variables: Record<string, string> = {}) {
   const env = { ...process.env };
-  for (const key of ['APP_VARIANT', 'APP_VERSION', 'EAS_BUILD_PROFILE', 'EXPO_APPLICATION_ID', 'EXPO_EAS_PROJECT_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PRODUCT_UPDATES_RELEASES_URL', 'EXPO_PUBLIC_SITE_URL', 'IOS_BUILD_NUMBER']) {
+  for (const key of ['APP_VARIANT', 'APP_VERSION', 'EAS_BUILD_PROFILE', 'EXPO_APPLICATION_ID', 'EXPO_EAS_PROJECT_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PRODUCT_UPDATES_RELEASES_URL', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'EXPO_PUBLIC_SITE_URL', 'IOS_BUILD_NUMBER']) {
     delete env[key];
   }
   return spawnSync(process.execPath, [expoBin, 'config', '--type', 'public', '--json'], {
@@ -193,7 +193,7 @@ test('só um build de desenvolvimento aceita outro endereço para as Novidades, 
 
 function readIntrospectedInfoPlist(variables: Record<string, string>) {
   const env = { ...process.env };
-  for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'IOS_BUILD_NUMBER']) delete env[key];
+  for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'IOS_BUILD_NUMBER']) delete env[key];
   const result = spawnSync(process.execPath, [expoBin, 'config', '--type', 'introspect', '--json'], {
     cwd: mobileRoot,
     env: { ...env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', ...variables },
@@ -202,6 +202,17 @@ function readIntrospectedInfoPlist(variables: Record<string, string>) {
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout).ios?.infoPlist ?? {};
+}
+
+function readIntrospected(variables: Record<string, string>) {
+  const env = { ...process.env };
+  for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'EXPO_PROJECT_ID', 'GOOGLE_SERVICES_JSON', 'IOS_BUILD_NUMBER']) delete env[key];
+  return spawnSync(process.execPath, [expoBin, 'config', '--type', 'introspect', '--json'], {
+    cwd: mobileRoot,
+    env: { ...env, EXPO_NO_DOTENV: '1', EXPO_NO_TELEMETRY: '1', ...variables },
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
 }
 
 function readIntrospectedSchemes(variables: Record<string, string>) {
@@ -222,5 +233,50 @@ test('o esquema exp+ do dev client só existe na variante development', () => {
     const schemes = readIntrospectedSchemes({ APP_VARIANT: variant, EXPO_APPLICATION_ID: `com.example.club.${variant}` });
     assert.ok(schemes.includes('clubedojogo'), `${variant} mantém o esquema do app: ${schemes.join(',')}`);
     assert.ok(!schemes.some(scheme => scheme.startsWith('exp+')), `${variant} vazou esquema do dev client: ${schemes.join(',')}`);
+  }
+});
+
+const PROJECT_ID = '0f4b6a52-3c1e-4d8a-9b7f-2a6c1e5d9f30';
+
+test('EXPO_PROJECT_ID vira o projectId do EAS que o app usa para pedir o token de push', () => {
+  const result = readConfig({ EXPO_PROJECT_ID: PROJECT_ID });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).extra?.eas, { projectId: PROJECT_ID });
+
+  const production = readConfig({ APP_VARIANT: 'production', EXPO_APPLICATION_ID: 'com.example.club', EXPO_PROJECT_ID: PROJECT_ID });
+  assert.equal(production.status, 0, production.stderr);
+  const config = JSON.parse(production.stdout);
+  assert.deepEqual(config.extra?.eas, { projectId: PROJECT_ID });
+  assert.deepEqual(config.extra?.apkUpdates, { repo: 'prisma-web/Clube-do-Jogo' });
+});
+
+test('EXPO_PROJECT_ID que não é UUID é rejeitado', () => {
+  const result = readConfig({ EXPO_PROJECT_ID: 'clube-do-jogo' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /EXPO_PROJECT_ID deve ser o UUID/);
+});
+
+test('GOOGLE_SERVICES_JSON liga o Firebase do Android e precisa apontar para um arquivo', () => {
+  const file = fileURLToPath(new URL('./fixtures/google-services.json', import.meta.url));
+  const result = readConfig({ GOOGLE_SERVICES_JSON: file });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).android.googleServicesFile, file);
+
+  assert.equal(JSON.parse(readConfig().stdout).android.googleServicesFile, undefined);
+
+  const missing = readConfig({ GOOGLE_SERVICES_JSON: '/nonexistent/google-services.json' });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /GOOGLE_SERVICES_JSON aponta para um arquivo que não existe/);
+});
+
+test('builds distribuídos pedem o APNs de produção; o de desenvolvimento fica com o sandbox', () => {
+  const entitlements = (variables: Record<string, string>) => {
+    const result = readIntrospected(variables);
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout).ios?.entitlements ?? {};
+  };
+  assert.equal(entitlements({})['aps-environment'], 'development');
+  for (const variant of ['preview', 'production']) {
+    assert.equal(entitlements({ APP_VARIANT: variant, EXPO_APPLICATION_ID: `com.example.club.${variant}` })['aps-environment'], 'production', variant);
   }
 });

@@ -41,6 +41,7 @@ jobs:
       EXPO_PUBLIC_NEON_DATA_API_URL: ${{ vars.EXPO_PUBLIC_NEON_DATA_API_URL || secrets.EXPO_PUBLIC_NEON_DATA_API_URL }}
       EXPO_PUBLIC_MEDIA_UPLOADS: ${{ vars.EXPO_PUBLIC_MEDIA_UPLOADS }}
       EXPO_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.EXPO_PUBLIC_TURNSTILE_SITE_KEY }}
+      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
     steps:
       - name: Check tag and release configuration
         if: github.ref_type == 'tag'
@@ -49,6 +50,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
             echo "::error::A tag $TAG não é vX.Y.Z com minor e patch abaixo de 100."
@@ -61,6 +63,10 @@ jobs:
           done
           if (( ${#missing[@]} )); then
             echo "::error::Faltam secrets ou variables do repositório: ${missing[*]}. Veja docs/mobile-release.md."
+            exit 1
+          fi
+          if [[ -n "$EXPO_PROJECT_ID" && -z "$GOOGLE_SERVICES_JSON_BASE64" ]]; then
+            echo "::error::EXPO_PROJECT_ID liga o push, mas falta o secret GOOGLE_SERVICES_JSON_BASE64 (o google-services.json do Firebase). Sem ele o Android não recebe token. Veja docs/mobile-release.md."
             exit 1
           fi
           origin='^https://[A-Za-z0-9.-]+(:[0-9]+)?'
@@ -114,6 +120,15 @@ jobs:
           keystore="$RUNNER_TEMP/release.keystore"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+
+      - name: Write the Firebase config
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          [[ -n "$GOOGLE_SERVICES_JSON_BASE64" ]] || exit 0
+          file="$RUNNER_TEMP/google-services.json"
+          printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$file"
+          echo "GOOGLE_SERVICES_JSON=$file" >> "$GITHUB_ENV"
 
       - name: Generate the native Android project
         working-directory: apps/mobile

@@ -79,7 +79,7 @@ describe("push worker tick", () => {
     const expo = h.outbound.calls.find((call) => call.url === EXPO_PUSH_URL);
     assert.equal(expo?.init.redirect, "manual");
     assert.deepEqual(JSON.parse(String(expo?.init.body)), [
-      { to: ANA_TOKEN, title: reminder.title, body: reminder.body, sound: "default", channelId: "default", data: { url: reminder.url, tag: reminder.tag } },
+      { to: ANA_TOKEN, title: reminder.title, body: reminder.body, sound: "default", channelId: "default", priority: "high", data: { url: reminder.url, tag: reminder.tag } },
     ]);
     assert.deepEqual(rows(h, "SELECT status, attempts, sent_at FROM push_outbox"), [
       { status: "sent", attempts: 1, sent_at: h.now() },
