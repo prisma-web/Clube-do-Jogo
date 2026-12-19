@@ -191,6 +191,7 @@ describe("realtime on Miniflare", () => {
       const base = `https://api.test/v1/realtime/ws/club/${club}`;
       assert.equal((await rt.mf.dispatchFetch(base)).status, 426);
       assert.equal((await rt.upgrade(base)).status, 401);
+      assert.equal((await rt.upgrade(base, { origin: "https://api.test" })).status, 401);
       const expired = await mintTicket(TOKEN_ENV, { ...SESSION, userId: user, scope: "club", target: club }, Date.now() - 61_000);
       assert.equal((await rt.upgrade(`${base}?ticket=${expired.ticket}`)).status, 401);
       const { json } = await rt.ticket(user, { scope: "club", clubId: club });
