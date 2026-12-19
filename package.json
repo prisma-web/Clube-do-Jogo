@@ -75,7 +75,13 @@
     "test:cutover": "bash tests/cutover/run-freeze.sh",
     "test:parity": "bash tests/parity/run-neon-parity.sh",
     "db:supabase-to-neon": "node scripts/migration/supabase-to-neon.mjs",
-    "test:web": "playwright test -c playwright.web.config.ts && playwright test -c tests/web/notes-migration.config.ts && playwright test -c tests/web/instant-navigation.config.ts && playwright test -c tests/web/data-backend.config.ts"
+    "test:web": "playwright test -c playwright.web.config.ts && playwright test -c tests/web/notes-migration.config.ts && playwright test -c tests/web/instant-navigation.config.ts && playwright test -c tests/web/data-backend.config.ts",
+    "lab:up": "node lab/stack.mjs up",
+    "lab:reset": "node lab/stack.mjs reset",
+    "lab:down": "node lab/stack.mjs down",
+    "lab:quality": "node --test lab/quality/*.test.mjs",
+    "lab:verify": "bash lab/verify.sh",
+    "lab:audit": "node lab/audit/audit.mjs"
   },
   "overrides": {
     "postcss": "^8.5.20",
