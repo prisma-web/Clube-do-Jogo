@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { CONTRACT_CASES, EXPECTED_STEPS, SUITES, audit, latencyStats } from "../audit/gates.mjs";
+import { CATALOG_COMMANDS, CONTRACT_CASES, EXPECTED_STEPS, SUITES, WORKER_CASES, audit, latencyStats } from "../audit/gates.mjs";
 import { declaration } from "../contract/typecheck.mjs";
 
 export const HEAD = "0123456789abcdef0123456789abcdef01234567";
 export const DB_CONTAINER = "supabase_db_clube-lab-test0001";
 export const RUN_ID = "lab0run001";
+export const CATALOG_CONTAINER = "clube-lab-test0001-catalog-database-1";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
@@ -73,6 +74,26 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
   });
 }
 
+export function services() {
+  const signingKey = { kid: `lab-${RUN_ID}`, x: "x".repeat(43), y: "y".repeat(43) };
+  const bodies = {
+    health: { ok: true },
+    jwks: { keys: [{ kty: "EC", crv: "P-256", ...signingKey, alg: "ES256", use: "sig" }] },
+    methods: { methods: ["google"] },
+    meSignedOut: { error: "unauthorized" },
+    emailCodeNotConfigured: { error: "not_configured" },
+  };
+  return {
+    "worker/summary.json": JSON.stringify({ signingKey, cases: WORKER_CASES.map((item) => ({ ...item, body: bodies[item.name] })), stopped: true, problems: [] }),
+    "catalog/summary.json": JSON.stringify({
+      container: CATALOG_CONTAINER,
+      commands: CATALOG_COMMANDS.map((name) => ({ name, exit: 0, seconds: 1 })),
+      published: 100,
+      leftoverDatabases: [],
+    }),
+  };
+}
+
 export const APK = { sha256: "a".repeat(64), bytes: 60000000 };
 
 export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
@@ -97,6 +118,16 @@ export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i *
       apk: APK,
       target: "release build on a headless x86_64 emulator, not a phone",
     }),
+  };
+}
+
+const IOS = { binarySha256: "c".repeat(64), bundleSha256: "d".repeat(64) };
+const IOS_DEVICE = { host: "mac", simulator: "clube-lab-test0001-ios", udid: "00000000-0000-0000-0000-000000000001", runtime: "iOS-27-2", appId: "com.clubedojogo.mobile.next" };
+
+export function ios() {
+  return {
+    "ios/build.json": JSON.stringify({ revision: HEAD, host: "mac", bundleId: IOS_DEVICE.appId, seconds: 240, ...IOS }),
+    "ios/device.json": JSON.stringify({ ...IOS_DEVICE, forwardedPorts: [54381, 43122] }),
   };
 }
 
@@ -132,6 +163,7 @@ export function flow() {
       confirmation: `Você entrou em ${club.name}`,
       screenshot: "hop3.png",
     }),
+    "flow/hop4.json": JSON.stringify({ account: guest, expectedClubName: club.name, surface: "ios", device: IOS_DEVICE, build: IOS, sawClub: true, screenshot: "hop4.png" }),
     "flow/state.json": JSON.stringify({
       container: DB_CONTAINER,
       club: { ...club, created_by: owner.id, created_at: "2026-12-19T10:00:05.000Z" },
@@ -185,16 +217,19 @@ export function goodEvidence() {
     "report.md": "# Lab run\n",
     "flow/hop1.png": png(400, 300),
     "flow/hop3.png": png(400, 300),
+    "flow/hop4.png": png(400, 300),
     ...flow(),
     ...contract(),
     ...android(),
+    ...ios(),
+    ...services(),
   };
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog();
   return files;
 }
 
 export function context(overrides = {}) {
-  return { head: HEAD, porcelain: "", dbContainer: DB_CONTAINER, floors: floors(), pending: true, ...overrides };
+  return { head: HEAD, porcelain: "", dbContainer: DB_CONTAINER, catalogContainer: CATALOG_CONTAINER, floors: floors(), pending: true, ...overrides };
 }
 
 export function finished(files) {

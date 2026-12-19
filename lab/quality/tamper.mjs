@@ -91,6 +91,22 @@ const cases = [
     },
   },
   {
+    name: "iOS hop on another build",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "flow/hop4.json", (value) => (value.build.bundleSha256 = [...value.build.bundleSha256].reverse().join("")));
+      return "hop4.json names another JavaScript bundle than the one built";
+    },
+  },
+  {
+    name: "catalog command failed",
+    gate: "services",
+    change: (dir) => {
+      editJson(dir, "catalog/summary.json", (value) => (value.commands[2].exit = 1));
+      return "catalog/summary.json says the worker suite exited 1";
+    },
+  },
+  {
     name: "edited contract response",
     gate: "contract",
     change: (dir) => {

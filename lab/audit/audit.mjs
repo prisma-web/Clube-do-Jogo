@@ -23,6 +23,7 @@ function checkoutContext(lab = currentLab(), { pending = false } = {}) {
     head: git("rev-parse", "--verify", "HEAD").trim(),
     porcelain: git("status", "--porcelain", "--untracked-files=normal"),
     dbContainer: dbContainer(lab),
+    catalogContainer: lab.catalog.container,
     floors: JSON.parse(readFileSync(new URL("./floors.json", import.meta.url), "utf8")),
     pending,
   };
