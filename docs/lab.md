@@ -48,15 +48,25 @@ passes.
 | contract | Requests against the stack for health and the invite routes; each body is type-checked by `tsc` against its entry in `packages/data/src/api-contracts.ts` |
 | latency | 20 signed-in `GET /api/account/export` samples after 5 warm-up, raw samples kept |
 | clean | Rebuilds the stack again so the flow starts from known state |
-| flow | Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries) through three hops |
+| android-build | Generates the native project when its inputs changed and builds the release APK (development application id, JavaScript embedded, x86_64) pointed at the lab stack |
+| android-up | Boots the `clube-a16` virtual device read-only and headless on port 5584, installs the APK and reverses the stack's ports into it |
+| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept |
+| flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb` |
 | state | Reads the club's invites and memberships through `docker exec` in this lab's database container |
 
 The flow: (1) on the web a new owner creates a club and an invite, and the link and short code are read from the
-page; (2) a second account previews that token through `GET /api/invites/<token>`; (3) in a second browser context
-that account types hop 1's code, expects the club name hop 2 returned, and joins. Each hop reads its input from the
-previous hop's file. Hop 3 stands in for the Android app until stage 2.
+page; (2) a second account previews that token through `GET /api/invites/<token>`; (3) in the Android app
+that account signs in, types hop 1's code, expects the club name hop 2 returned, and joins. Each hop reads its input
+from the previous hop's file.
 
-A full run took 171 s on a 32-core machine at load 6 to 22, half of it the two resets.
+The Android steps need the Android SDK with its emulator (`ANDROID_HOME`, default `~/Android/Sdk`), a JDK, KVM and
+a virtual device named `clube-a16`. A machine without them fails at `android-build` or `android-up` with a message
+that names what is missing. The emulator runs with `-read-only`, so it never writes to the shared device image, and
+`lab:down` stops it by its recorded process group. The first build compiles every native module and takes about
+15 minutes; later builds reuse Gradle's outputs. `lab/android/ui.mjs` drives the app by reading the accessibility
+tree with `uiautomator` and tapping by label.
+
+Before Android, a full run took 155 to 216 s on a 32-core machine at load 6 to 22, half of it the two resets.
 
 ## Evidence
 
@@ -75,9 +85,9 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | revisions | The recorded revision is not the checkout's `HEAD`, or the checkout has changes |
 | steps | Any step is missing, failed, skipped, repeated or out of order |
 | tests | A suite log has no single summary, any failure or cancellation, or counts below `lab/audit/floors.json` |
-| measurements | The statistics in `latency.json` do not recompute from its samples, or unit, count, warm-up, load, cores or the `next dev` caveat is missing |
+| measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples, unit, count, warm-up, load, cores or the caveat is missing, or the cold start measured another APK |
 | contract | The type check failed, a problem was recorded, the requests or statuses are not the expected eight, or a response file is not the one `tsc` checked |
-| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, or the club name differs across hops |
+| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 3 did not run on the Android app, or the APK built from this revision is not the one installed and used |
 | artifacts | A screenshot is missing, duplicated, not a valid PNG, implausibly sized or one colour |
 | verdict | `PASS` without an audit that passed every gate, or a report that says otherwise |
 
@@ -96,7 +106,7 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 
 ## Not covered
 
-The Android and iOS apps, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing
+The iOS app, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
 Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The
 screenshots show the flow ran; nothing compares them with a design.

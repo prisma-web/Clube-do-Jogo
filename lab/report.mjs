@@ -70,6 +70,17 @@ const out = [
       `This measures ${latency.target}.`,
     ];
   }),
+  ...section("Android", () => {
+    const build = json("android/build.json");
+    const startup = json("android/startup.json");
+    if (!build || !startup) throw Error("the build or the cold-start measurement is missing");
+    const { stats } = startup;
+    return [
+      `APK \`${build.apk.sha256}\` (${build.apk.bytes} bytes) built from \`${build.revision}\` in ${build.seconds} s, native project generation ${build.prebuild}. ${build.variant}.`,
+      `Cold start, ${startup.count} samples after ${startup.warmup} warm-up, in ${startup.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
+      `This measures a ${startup.target}.`,
+    ];
+  }),
   ...section("Flow", () => {
     const hop1 = json("flow/hop1.json");
     const hop2 = json("flow/hop2.json");
@@ -80,13 +91,13 @@ const out = [
     return [
       `1. Web: ${hop1.owner.email} created \`${hop1.club.slug}\` and an invite with code \`${hop1.invite.code}\` (\`flow/hop1.png\`).`,
       `2. API: ${hop2.account.email} previewed the token read from hop 1: ${hop2.status}, club "${hop2.body.club.name}", ${hop2.body.memberCount} member.`,
-      `3. Second browser context: the same account typed hop 1's code, expected "${hop3.expectedClubName}" from hop 2 and landed on ${hop3.url} (\`flow/hop3.png\`). This hop stands in for the Android app until stage 2.`,
+      `3. Android app (${hop3.device.appId} on ${hop3.device.avd}, Android ${hop3.device.release}, APK ${hop3.apk.sha256.slice(0, 12)}): the same account signed in, typed hop 1's code, expected "${hop3.expectedClubName}" from hop 2 and the app answered "${hop3.confirmation}" (\`flow/hop3.png\`).`,
       `4. State from \`${state.container}\`: ${state.memberships.length} memberships, the second account is ${guest ? `${guest.role} ${guest.status} since ${guest.joined_at}` : "absent"}.`,
     ];
   }),
   "## Not covered",
   "",
-  "Android and iOS apps, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build. Latency is `next dev`, not production.",
+  "The iOS app, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build. Latency is `next dev`, not production, and the Android app runs on an emulator, not a phone.",
 ];
 writeFileSync(join(folder, "report.md"), out.join("\n") + "\n");
 console.log(`Wrote ${join(folder, "report.md")}`);

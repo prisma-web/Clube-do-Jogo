@@ -71,6 +71,26 @@ const cases = [
     },
   },
   {
+    name: "edited cold start sample",
+    gate: "measurements",
+    change: (dir) => {
+      let note = "";
+      editJson(dir, "android/startup.json", (value) => {
+        note = `startup samples[0] ${value.samples[0]}→${value.samples[0] - 100}`;
+        value.samples[0] -= 100;
+      });
+      return note;
+    },
+  },
+  {
+    name: "another APK on the device",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "android/device.json", (value) => (value.apk.sha256 = [...value.apk.sha256].reverse().join("")));
+      return "device.json names another APK than the one built";
+    },
+  },
+  {
     name: "edited contract response",
     gate: "contract",
     change: (dir) => {

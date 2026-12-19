@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFil
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
+import { emulatorDown } from "./android/device.mjs";
 import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, webUrl } from "./lib/lab.mjs";
 import { capture, checkPortsFree, describe, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
 
@@ -141,6 +142,7 @@ function leftovers() {
 }
 
 async function down() {
+  await emulatorDown(lab);
   await stopWeb();
   if (leftovers().length) {
     say(`Stopping Supabase ${lab.projectId} and removing its volumes`);
