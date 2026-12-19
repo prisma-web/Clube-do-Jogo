@@ -55,7 +55,7 @@ passes.
 | ios-build | Mirrors the tracked files to the Mac named by `LAB_IOS_HOST`, installs dependencies and pods when their inputs changed, and builds the app for the simulator (Release, JavaScript embedded) |
 | android-up | Boots the `clube-a16` virtual device read-only and headless on port 5584, installs the APK and reverses the stack's ports into it |
 | ios-up | Creates and boots this lab's own simulator on the Mac, installs the app, and opens an SSH tunnel so the Mac's 54381 and 43122 reach this stack |
-| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept |
+| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept, with the device's thermal status read before and after |
 | flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb`, hop 4 in the iOS app through Maestro (`lab/ios/hop4.yaml`) |
 | state | Reads the club's invites and memberships through `docker exec` in this lab's database container |
 
