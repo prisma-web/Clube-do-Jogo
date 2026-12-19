@@ -1,5 +1,6 @@
+import { rmSync, writeFileSync } from "node:fs";
 import { currentLab } from "../lib/lab.mjs";
-import { iosHost, remote, tunnelDown, tunnelUp } from "./remote.mjs";
+import { knownHosts, recordedHost, remote, tunnelDown, tunnelUp } from "./remote.mjs";
 
 const say = (message) => console.log(`[lab ${new Date().toISOString()}] ${message}`);
 const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/;
@@ -17,9 +18,46 @@ export function recordedSimulator(lab, mac = remote(lab)) {
   return found[0] ?? null;
 }
 
+export function builtApp(lab, mac) {
+  return JSON.parse(
+    mac.read(`
+cd ${mac.dir}/build/Build/Products/Release-iphonesimulator
+app=$(ls -d *.app | head -1)
+binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+signed=$(codesign -d --entitlements - "$app" 2>/dev/null | grep -c '<key>' || true)
+section=$(otool -l "$app/$binary" | grep -c __entitlements || true)
+printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","entitlements":"%s"}' "$app" \\
+  "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" \\
+  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" \\
+  "$([[ $signed == 0 && $section == 0 ]] && echo none || echo present)"
+`),
+  );
+}
+
+export function installedApp(lab, mac, udid) {
+  return JSON.parse(
+    mac.read(`
+app=$(xcrun simctl get_app_container ${udid} ${lab.ios.appId} app)
+binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+printf '{"binarySha256":"%s","bundleSha256":"%s"}' "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)"
+`),
+  );
+}
+
+export function assertBuiltAppInstalled(lab, mac, udid, built = builtApp(lab, mac)) {
+  const installed = installedApp(lab, mac, udid);
+  if (installed.binarySha256 !== built.binarySha256 || installed.bundleSha256 !== built.bundleSha256)
+    throw Error(`${lab.ios.simulator} has another app installed than the one built on ${mac.host}. Run node lab/ios/cli.mjs up.`);
+  return installed;
+}
+
 export async function simulatorUp(lab = currentLab()) {
   const mac = remote(lab);
   const { simulator, deviceType, appId } = lab.ios;
+  const earlier = recordedHost(lab);
+  if (earlier && earlier !== mac.host)
+    throw Error(`This lab prepared a simulator on ${earlier}. Run npm run lab:down with that Mac reachable before using ${mac.host}.`);
+  writeFileSync(lab.ios.hostFile, `${mac.host}\n`);
   let device = recordedSimulator(lab, mac);
   if (!device) {
     const udid = mac.read(`xcrun simctl create ${simulator} '${deviceType}' 2>/dev/null`).split("\n").pop();
@@ -36,20 +74,27 @@ xcrun simctl get_app_container ${device.udid} ${appId} >/dev/null
 `,
     { timeout: 15 * 60 * 1000 },
   );
+  const installed = assertBuiltAppInstalled(lab, mac, device.udid);
   const tunnel = await tunnelUp(lab, mac.host);
   const health = mac.read(`curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:${lab.ports.web}/api/health || true`);
   if (health !== "200") throw Error(`${mac.host} does not reach this lab's web through the tunnel (HTTP ${health || "none"})`);
   say(`${simulator} booted on ${mac.host} with ${appId} installed; the stack answers there through the tunnel`);
-  return { host: mac.host, simulator, udid: device.udid, runtime: device.runtime, deviceType, appId, tunnelProcess: tunnel, forwardedPorts: [lab.ports.api, lab.ports.web] };
+  return { host: mac.host, simulator, udid: device.udid, runtime: device.runtime, deviceType, appId, installed, tunnelProcess: tunnel, forwardedPorts: [lab.ports.api, lab.ports.web] };
+}
+
+export async function simulatorDelete(lab = currentLab()) {
+  for (const host of knownHosts(lab)) {
+    const mac = remote(lab, host);
+    for (const device of simulators(mac, lab.ios.simulator)) {
+      say(`Deleting simulator ${lab.ios.simulator} (${device.udid}) on ${mac.host}`);
+      mac.run(`xcrun simctl shutdown ${device.udid} 2>/dev/null || true\nxcrun simctl delete ${device.udid}`);
+    }
+    if (simulators(mac, lab.ios.simulator).length) throw Error(`${lab.ios.simulator} is still on ${mac.host}`);
+  }
+  rmSync(lab.ios.hostFile, { force: true });
 }
 
 export async function simulatorDown(lab = currentLab()) {
   await tunnelDown(lab);
-  if (!process.env.LAB_IOS_HOST) return;
-  const mac = remote(lab, iosHost());
-  const device = recordedSimulator(lab, mac);
-  if (!device) return;
-  say(`Deleting simulator ${lab.ios.simulator} (${device.udid}) on ${mac.host}`);
-  mac.run(`xcrun simctl shutdown ${device.udid} 2>/dev/null || true\nxcrun simctl delete ${device.udid}`);
-  if (recordedSimulator(lab, mac)) throw Error(`${lab.ios.simulator} is still on ${mac.host}`);
+  await simulatorDelete(lab);
 }

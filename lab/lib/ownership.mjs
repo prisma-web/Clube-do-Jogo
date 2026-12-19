@@ -52,9 +52,9 @@ export function recordedWeb(lab) {
 }
 
 export function webListener(lab) {
-  const line = capture("ss", ["-ltnpH", `sport = :${lab.ports.web}`]);
-  const pid = /pid=(\d+)/.exec(line)?.[1];
-  return pid ? Number(pid) : null;
+  const pids = [...new Set([...capture("ss", ["-ltnpH", `sport = :${lab.ports.web}`]).matchAll(/pid=(\d+)/g)].map((match) => Number(match[1])))];
+  if (pids.length > 1) throw Error(`Port ${lab.ports.web} (web) is held by ${pids.length} processes: ${pids.map(describe).join(", ")}.`);
+  return pids[0] ?? null;
 }
 
 export function dockerHolders(port) {

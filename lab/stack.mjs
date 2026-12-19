@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { emulatorDown } from "./android/device.mjs";
-import { simulatorDown } from "./ios/device.mjs";
+import { simulatorDelete } from "./ios/device.mjs";
+import { tunnelDown } from "./ios/remote.mjs";
 import { workerDown } from "./worker/process.mjs";
-import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, runEvery, webUrl } from "./lib/lab.mjs";
+import { EXCLUDED_SERVICES, ambientEnvFiles, blocksReset, currentLab, labEnv, runEvery, webUrl } from "./lib/lab.mjs";
 import { capture, checkPortsFree, describe, dockerHolders, listening, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
 
 const lab = currentLab();
@@ -148,23 +149,25 @@ async function startCatalog() {
   await compose("up", "-d", "--wait", "database");
 }
 
-function leftovers() {
+function labelled(label) {
   return [
-    ...names(capture("docker", ["ps", "-a", "--filter", catalogLabel, "--format", "{{.Names}}"])).map((name) => `container ${name}`),
-    ...names(capture("docker", ["volume", "ls", "--filter", catalogLabel, "--format", "{{.Name}}"])).map((name) => `volume ${name}`),
-    ...names(capture("docker", ["ps", "-a", "--filter", projectLabel, "--format", "{{.Names}}"])).map((name) => `container ${name}`),
-    ...names(capture("docker", ["volume", "ls", "--filter", projectLabel, "--format", "{{.Name}}"])).map((name) => `volume ${name}`),
+    ...names(capture("docker", ["ps", "-a", "--filter", label, "--format", "{{.Names}}"])).map((name) => `container ${name}`),
+    ...names(capture("docker", ["volume", "ls", "--filter", label, "--format", "{{.Name}}"])).map((name) => `volume ${name}`),
   ];
 }
 
+function leftovers() {
+  return [...labelled(catalogLabel), ...labelled(projectLabel)];
+}
+
 async function stopCatalog() {
-  if (!leftovers().some((item) => item.includes(lab.catalog.composeProject))) return;
+  if (!labelled(catalogLabel).length) return;
   say(`Stopping the catalog database ${lab.catalog.composeProject} and removing its volume`);
   await compose("down", "-v");
 }
 
 async function stopSupabase() {
-  if (!leftovers().length) return;
+  if (!labelled(projectLabel).length) return;
   say(`Stopping Supabase ${lab.projectId} and removing its volumes`);
   await run(cli, ["stop", "--no-backup", "--workdir", lab.workdir]);
 }
@@ -172,7 +175,8 @@ async function stopSupabase() {
 async function teardown() {
   const failures = await runEvery([
     { name: "emulator", run: () => emulatorDown(lab) },
-    { name: "simulator", run: () => simulatorDown(lab) },
+    { name: "tunnel", run: () => tunnelDown(lab) },
+    { name: "simulator", run: () => simulatorDelete(lab) },
     { name: "worker", run: () => workerDown(lab) },
     { name: "web", run: stopWeb },
     { name: "catalog", run: stopCatalog },
@@ -198,7 +202,7 @@ async function down() {
 }
 
 async function reset() {
-  const blocking = (await teardown()).filter(({ name }) => name !== "simulator");
+  const blocking = blocksReset(await teardown());
   if (blocking.length) throw Error(`${blocking.map(({ name }) => name).join(", ")} did not stop cleanly`);
   await up();
 }

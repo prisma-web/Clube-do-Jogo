@@ -3,7 +3,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { supabaseKeys } from "../lib/accounts.mjs";
 import { currentLab, webUrl } from "../lib/lab.mjs";
+import { prebuildInputs } from "../lib/native.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
+import { builtApp } from "./device.mjs";
 import { quote, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence } = process.env;
@@ -23,6 +25,7 @@ const settings = {
 const exports = Object.entries({ ...settings, CI: "1" })
   .map(([name, value]) => `export ${name}=${quote(value)}`)
   .join("\n");
+const inputs = prebuildInputs(lab.root, settings);
 const started = Date.now();
 
 mac.run(`mkdir -p ${mac.dir}/src`);
@@ -41,23 +44,28 @@ mac.run(
   `
 cd ${mac.dir}/src
 ${exports}
-lock=$(shasum -a 256 package-lock.json | cut -d' ' -f1)
-if [[ ! -d node_modules || "$(cat ../npm-ci.stamp 2>/dev/null)" != "$lock" ]]; then
+if [[ -d node_modules ]]; then
+  node lab/dependencies.mjs
+else
   npm ci --no-audit --no-fund
-  echo "$lock" > ../npm-ci.stamp
-else
-  echo "npm ci skipped: node_modules was installed from this package-lock.json."
 fi
-cd apps/mobile
-inputs=$( (cat app.config.ts package.json ../../package-lock.json plugins/*; echo ${quote(JSON.stringify(settings))}) | shasum -a 256 | cut -d' ' -f1)
-if [[ ! -d ios/Pods || "$(cat ../../../prebuild.stamp 2>/dev/null)" != "$inputs" ]]; then
-  ../../node_modules/.bin/expo prebuild --platform ios --no-install --clean
-  (cd ios && pod install)
-  echo "$inputs" > ../../../prebuild.stamp
-else
-  echo "expo prebuild and pod install skipped: the native project was generated from the same config, plugins, lock file and settings."
+tree() { node -e 'import("./lab/lib/native.mjs").then((native) => console.log(native.nativeTree("apps/mobile/ios")))'; }
+stamp=../prebuild.stamp
+recorded=($(cat $stamp 2>/dev/null || true))
+stale=""
+if [[ ! -d apps/mobile/ios/Pods ]]; then stale="there is no native project"
+elif [[ "\${recorded[1]:-}" != ${inputs} ]]; then stale="a tracked file of apps/mobile outside src, the lock file or a setting changed"
+elif [[ "\${recorded[2]:-}" != "$(tree)" ]]; then stale="the native project is not the one expo prebuild generated"
 fi
-cd ios
+if [[ -n $stale ]]; then
+  echo "expo prebuild and pod install run: $stale."
+  (cd apps/mobile && ../../node_modules/.bin/expo prebuild --platform ios --no-install --clean && cd ios && pod install)
+  echo "${inputs} $(tree)" > $stamp
+else
+  echo "expo prebuild and pod install skipped: the native project is the one generated from these tracked files, lock file and settings."
+fi
+echo "native project $(tree)"
+cd apps/mobile/ios
 workspace=$(ls -d *.xcworkspace | head -1)
 xcodebuild -workspace "$workspace" -scheme "\${workspace%.xcworkspace}" -configuration Release -sdk iphonesimulator \\
   -destination 'generic/platform=iOS Simulator' -derivedDataPath ../../../../build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tail -30
@@ -65,21 +73,15 @@ xcodebuild -workspace "$workspace" -scheme "\${workspace%.xcworkspace}" -configu
   { timeout: 120 * 60 * 1000 },
 );
 
-const identity = JSON.parse(
-  mac.read(`
-cd ${mac.dir}/build/Build/Products/Release-iphonesimulator
-app=$(ls -d *.app | head -1)
-binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","xcode":"%s"}' "$app" \\
-  "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" \\
-  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" "$(xcodebuild -version | head -1)"
-`),
-);
+const identity = { ...builtApp(lab, mac), xcode: mac.read("xcodebuild -version | head -1") };
+if (identity.entitlements !== "none")
+  throw Error(`${identity.app} carries entitlements. The lab's simulator build must be unsigned, so that it reaches no associated domain.`);
 const record = {
   revision: execFileSync("git", ["-C", lab.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim(),
   host: mac.host,
   variant: "development bundle id, Release configuration for the simulator with the JavaScript bundle embedded, arm64",
   seconds: Math.round((Date.now() - started) / 1000),
+  prebuildInputs: inputs,
   ...identity,
   settings: { ...settings, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "[local key]" },
 };

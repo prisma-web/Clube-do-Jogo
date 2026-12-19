@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { exportJWK, generateKeyPair } from "jose";
 import { WORKER_CASES } from "../audit/gates.mjs";
-import { currentLab, labEnv, workerEnvFiles } from "../lib/lab.mjs";
+import { currentLab, labEnv, webUrl, workerEnvFiles } from "../lib/lab.mjs";
 import { listening } from "../lib/ownership.mjs";
 import { workerDown } from "./process.mjs";
 
@@ -30,6 +30,8 @@ const migrate = spawnSync(wrangler, ["d1", "migrations", "apply", "OPS_DB", "--l
 console.log(`${migrate.stdout}${migrate.stderr}`.trim());
 if (migrate.status !== 0) throw Error(`wrangler d1 migrations apply exited ${migrate.status}`);
 
+const origin = `http://127.0.0.1:${port}`;
+const vars = { JWT_ISSUER: origin, WEB_ORIGIN: webUrl(lab) };
 const log = openSync(join(dir, "wrangler.log"), "w");
 const child = spawn(
   wrangler,
@@ -47,6 +49,7 @@ const child = spawn(
     "--show-interactive-dev-session=false",
     "--var",
     `JWT_SIGNING_KEY:${JSON.stringify(jwk)}`,
+    ...Object.entries(vars).flatMap(([name, value]) => ["--var", `${name}:${value}`]),
     "--var",
     "GOOGLE_CLIENT_ID:lab-not-a-client",
     "--var",
@@ -60,7 +63,6 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
   process.once(signal, () => {
     workerDown(lab).finally(() => process.exit(1));
   });
-const origin = `http://127.0.0.1:${port}`;
 
 async function stop() {
   await workerDown(lab);
@@ -107,7 +109,7 @@ if (published.x !== jwk.x || published.y !== jwk.y || published.kid !== jwk.kid)
 if (await listening(port)) problems.push(`port ${port} is still held after the Worker was stopped`);
 writeFileSync(
   join(dir, "summary.json"),
-  JSON.stringify({ runtime: "workerd through wrangler dev --local, D1 on disk in .local/lab/wrangler", origin, signingKey: { kid: jwk.kid, x: jwk.x, y: jwk.y }, cases, stopped: !(await listening(port)), problems }, null, 2) + "\n",
+  JSON.stringify({ runtime: "workerd through wrangler dev --local, D1 on disk in .local/lab/wrangler", origin, vars, signingKey: { kid: jwk.kid, x: jwk.x, y: jwk.y }, cases, stopped: !(await listening(port)), problems }, null, 2) + "\n",
 );
 if (problems.length) {
   for (const problem of problems) console.error(problem);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { CATALOG_COMMANDS, CONTRACT_CASES, EXPECTED_STEPS, SUITES, WORKER_CASES, audit, latencyStats } from "../audit/gates.mjs";
+import { CATALOG, CATALOG_COMMANDS, CONTRACT_CASES, EXPECTED_STEPS, SUITES, WORKER_CASES, audit, latencyStats } from "../audit/gates.mjs";
 import { declaration } from "../contract/typecheck.mjs";
 
 export const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -43,9 +43,17 @@ export function floors() {
   return Object.fromEntries(SUITES.map(({ script }) => [script, { tests: 10, pass: 9 }]));
 }
 
-export function suiteLog({ tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
+export function steps() {
+  return EXPECTED_STEPS.map((label) => ({ label, command: `run ${label}` }));
+}
+
+export function stepLog(label, body = "done") {
+  return `$ run ${label}\n${body}\n`;
+}
+
+export function suiteLog({ label = "test", tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
   return [
-    "> some suite",
+    `$ run ${label}`,
     "✔ a test (1.2ms)",
     `ℹ tests ${tests}`,
     "ℹ suites 0",
@@ -62,15 +70,20 @@ export function suiteLog({ tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
 export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
   return JSON.stringify({
     route: "accountExport",
+    method: "GET",
+    path: "/api/account/export",
+    signedIn: true,
     unit: "ms",
     count: samples.length,
     warmup: 5,
+    warmupSamples: [30, 12, 11, 10.5, 10.2],
     samples,
     stats: latencyStats(samples),
     loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
     cores: 32,
     throttled: false,
     target: "next dev on the lab stack, not a production build",
+    measuredAt: "2026-12-19T09:59:30.000Z",
   });
 }
 
@@ -84,10 +97,19 @@ export function services() {
     emailCodeNotConfigured: { error: "not_configured" },
   };
   return {
-    "worker/summary.json": JSON.stringify({ signingKey, cases: WORKER_CASES.map((item) => ({ ...item, body: bodies[item.name] })), stopped: true, problems: [] }),
+    "worker/summary.json": JSON.stringify({
+      origin: `http://127.0.0.1:${WORKER_PORT}`,
+      vars: { JWT_ISSUER: `http://127.0.0.1:${WORKER_PORT}`, WEB_ORIGIN: `http://127.0.0.1:${PORTS.web}` },
+      signingKey,
+      cases: WORKER_CASES.map((item) => ({ ...item, body: bodies[item.name] })),
+      stopped: true,
+      problems: [],
+    }),
+    "worker/wrangler.log": "[wrangler:info] Ready on http://127.0.0.1:43187\n",
     "catalog/summary.json": JSON.stringify({
       container: CATALOG_CONTAINER,
-      commands: CATALOG_COMMANDS.map((name) => ({ name, exit: 0, seconds: 1 })),
+      snapshot: CATALOG.snapshot,
+      commands: CATALOG_COMMANDS.map((item) => ({ ...item, exit: 0, seconds: 1 })),
       published: 100,
       leftoverDatabases: [],
     }),
@@ -95,28 +117,49 @@ export function services() {
 }
 
 export const APK = { sha256: "a".repeat(64), bytes: 60000000 };
+export const INSTALLED = { sha256: APK.sha256, path: "/data/app/~~x==/com.clubedojogo.mobile.next-y==/base.apk" };
+export const PORTS = { api: 54381, db: 54382, mail: 54384, web: 43122 };
+export const WORKER_PORT = 43187;
+const DEVICE = { serial: "emulator-5584", avd: "clube-a16" };
 
 export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
   return {
-    "android/build.json": JSON.stringify({ revision: HEAD, prebuild: "skipped", seconds: 90, apk: APK }),
+    "android/build.json": JSON.stringify({
+      revision: HEAD,
+      prebuild: "skipped",
+      seconds: 90,
+      apk: APK,
+      settings: {
+        APP_VARIANT: "development",
+        EXPO_LOCAL_HTTP: "1",
+        EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTS.api}`,
+        EXPO_PUBLIC_API_BASE_URL: `http://127.0.0.1:${PORTS.web}`,
+        EXPO_PUBLIC_SITE_URL: `http://127.0.0.1:${PORTS.web}`,
+      },
+    }),
     "android/device.json": JSON.stringify({
       serial: "emulator-5584",
       avd: "clube-a16",
       appId: "com.clubedojogo.mobile.next",
       apk: APK,
-      reversedPorts: [54381, 43122],
+      installed: INSTALLED,
+      reversedPorts: [PORTS.api, PORTS.web],
     }),
     "android/startup.json": JSON.stringify({
       unit: "ms",
       count: samples.length,
       warmup: 5,
+      warmupSamples: [1500, 1000, 950, 940, 930],
       samples,
       stats: latencyStats(samples),
       loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
       cores: 32,
+      measuredAt: "2026-12-19T10:03:00.000Z",
       thermalStatus: { before: 0, after: 0 },
       throttled: false,
+      device: DEVICE,
       apk: APK,
+      installed: INSTALLED,
       target: "release build on a headless x86_64 emulator, not a phone",
     }),
   };
@@ -127,13 +170,28 @@ const IOS_DEVICE = { host: "mac", simulator: "clube-lab-test0001-ios", udid: "00
 
 export function ios() {
   return {
-    "ios/build.json": JSON.stringify({ revision: HEAD, host: "mac", bundleId: IOS_DEVICE.appId, seconds: 240, ...IOS }),
-    "ios/device.json": JSON.stringify({ ...IOS_DEVICE, forwardedPorts: [54381, 43122] }),
+    "ios/build.json": JSON.stringify({
+      revision: HEAD,
+      host: "mac",
+      bundleId: IOS_DEVICE.appId,
+      seconds: 240,
+      ...IOS,
+      entitlements: "none",
+      settings: {
+        APP_VARIANT: "development",
+        EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTS.api}`,
+        EXPO_PUBLIC_API_BASE_URL: `http://127.0.0.1:${PORTS.web}`,
+        EXPO_PUBLIC_SITE_URL: `http://127.0.0.1:${PORTS.web}`,
+      },
+    }),
+    "ios/device.json": JSON.stringify({ ...IOS_DEVICE, installed: IOS, forwardedPorts: [PORTS.api, PORTS.web] }),
   };
 }
 
 export function hop4Log(clubName) {
   return [
+    `Running on ${IOS_DEVICE.simulator} - iOS 27.2 - ${IOS_DEVICE.udid}`,
+    " > Flow hop4",
     'Launch app "com.clubedojogo.mobile.next" with clear state and clear keychain... COMPLETED',
     'Assert that "Esqueci minha senha" is not visible... COMPLETED',
     `Assert that "${clubName}" is visible... COMPLETED`,
@@ -173,13 +231,16 @@ export function flow() {
       surface: "android",
       device: { serial: "emulator-5584", avd: "clube-a16", release: "16", appId: "com.clubedojogo.mobile.next" },
       apk: APK,
+      installed: INSTALLED,
       confirmation: `Você entrou em ${club.name}`,
+      landedOn: club.name,
       screenshot: "hop3.png",
     }),
-    "flow/hop4.json": JSON.stringify({ account: guest, expectedClubName: club.name, surface: "ios", device: IOS_DEVICE, build: IOS, screenshot: "hop4.png" }),
+    "flow/hop4.json": JSON.stringify({ account: guest, expectedClubName: club.name, surface: "ios", device: IOS_DEVICE, build: IOS, installed: IOS, screenshot: "hop4.png" }),
     "flow/hop4.log": hop4Log(club.name),
     "flow/state.json": JSON.stringify({
       container: DB_CONTAINER,
+      queriedAt: "2026-12-19T10:02:00.000Z",
       club: { ...club, created_by: owner.id, created_at: "2026-12-19T10:00:05.000Z" },
       invites: [
         {
@@ -199,16 +260,29 @@ export function flow() {
   };
 }
 
+const CONTRACT_TOKEN = "C".repeat(43);
 const CONTRACT_BODIES = {
   health: { status: "ok", catalogConfigured: true, billingEnabled: false },
   healthReady: { status: "ready" },
-  inviteCreate: { url: `http://127.0.0.1:43122/convite/${"C".repeat(43)}` },
-  invitePreview: { club: { name: "Contrato x" }, sender: "Dona", memberCount: 1 },
-  inviteAccept: { slug: "contrato-x" },
+  inviteCreate: { url: `http://127.0.0.1:43122/convite/${CONTRACT_TOKEN}` },
+  invitePreview: { club: { name: `Contrato ${RUN_ID}` }, sender: "Dona", memberCount: 1 },
+  inviteAccept: { slug: `contrato-${RUN_ID}` },
+};
+const CONTRACT_PATHS = {
+  health: "/api/health",
+  healthReady: "/api/health/ready",
+  inviteCreateSignedOut: "/api/clubs/33333333-3333-4333-8333-333333333333/invites",
+  inviteCreate: "/api/clubs/33333333-3333-4333-8333-333333333333/invites",
+  invitePreviewMalformed: "/api/invites/not-a-token",
 };
 
 export function contract() {
-  const cases = CONTRACT_CASES.map((item) => ({ ...item, method: "GET", path: "/api/x", body: CONTRACT_BODIES[item.name] ?? { error: "Não autorizado." } }));
+  const cases = CONTRACT_CASES.map((item) => ({
+    ...item,
+    method: "GET",
+    path: CONTRACT_PATHS[item.name] ?? `/api/invites/${CONTRACT_TOKEN}`,
+    body: CONTRACT_BODIES[item.name] ?? { error: "Não autorizado." },
+  }));
   const files = {
     "contract/summary.json": JSON.stringify({
       cases: cases.map(({ name, key, method, path, status }) => ({ name, key, method, path, status })),
@@ -221,29 +295,44 @@ export function contract() {
   return files;
 }
 
+export const REPORT = `# Lab run ${RUN_ID}\n\nRevision: \`. ${HEAD}\`.\n`;
+
 export function goodEvidence() {
   const files = {
     "verdict.txt": "FAIL\n",
     "revisions.txt": `. ${HEAD}\n`,
     "steps.txt": EXPECTED_STEPS.map((label) => `PASS ${label}`).join("\n") + "\n",
-    "machine.json": JSON.stringify({ runId: RUN_ID }),
+    "machine.json": JSON.stringify({ runId: RUN_ID, startedAt: "2026-12-19T09:59:00.000Z", cores: 32, lab: { ports: PORTS, workerPort: WORKER_PORT } }),
     "latency.json": latency(),
-    "report.md": "# Lab run\n",
+    "report.md": REPORT,
+    "report.log": "Wrote report.md\n",
+    "timings.txt": [...EXPECTED_STEPS.map((label) => `${label} 1`), `total ${EXPECTED_STEPS.length}`].join("\n") + "\n",
     "flow/hop1.png": png(400, 300),
-    "flow/hop3.png": png(400, 300),
-    "flow/hop4.png": png(400, 300),
+    "flow/hop3.png": png(400, 300, (x, y) => [y % 256, x % 256, 64]),
+    "flow/hop4.png": png(400, 300, (x, y) => [(x + y) % 256, 32, y % 256]),
     ...flow(),
     ...contract(),
     ...android(),
     ...ios(),
     ...services(),
   };
-  for (const { label } of SUITES) files[`${label}.log`] = suiteLog();
+  for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
+  for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }
 
 export function context(overrides = {}) {
-  return { head: HEAD, porcelain: "", dbContainer: DB_CONTAINER, catalogContainer: CATALOG_CONTAINER, floors: floors(), pending: true, ...overrides };
+  return {
+    head: HEAD,
+    porcelain: "",
+    dbContainer: DB_CONTAINER,
+    catalogContainer: CATALOG_CONTAINER,
+    floors: floors(),
+    steps: steps(),
+    typecheck: { ok: true, failing: [] },
+    pending: true,
+    ...overrides,
+  };
 }
 
 export function finished(files) {
@@ -251,6 +340,6 @@ export function finished(files) {
     ...files,
     "verdict.txt": "PASS\n",
     "quality.json": JSON.stringify(audit(files, context())),
-    "report.md": "# Lab run\n\nOverall: PASS\n",
+    "report.md": `${REPORT}\nOverall: PASS\n`,
   };
 }

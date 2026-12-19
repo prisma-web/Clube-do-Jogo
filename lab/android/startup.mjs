@@ -3,7 +3,7 @@ import { cpus, loadavg } from "node:os";
 import { join } from "node:path";
 import { STARTUP, latencyStats } from "../audit/gates.mjs";
 import { currentLab } from "../lib/lab.mjs";
-import { apkIdentity, assertOwnEmulator } from "./device.mjs";
+import { assertBuiltApkInstalled, assertOwnEmulator } from "./device.mjs";
 import { device } from "./ui.mjs";
 
 const { EVIDENCE: evidence } = process.env;
@@ -12,6 +12,7 @@ const lab = currentLab();
 console.log(assertOwnEmulator(lab));
 const { appId, serial, avd } = lab.android;
 const app = device(serial);
+const identity = assertBuiltApkInstalled(lab);
 
 function sample() {
   app.shell("am", "force-stop", appId);
@@ -47,9 +48,9 @@ const result = {
   loadAverage: { before, after },
   cores: cpus().length,
   thermalStatus: thermal,
-  throttled: thermal.before > 0 || thermal.after > 0,
+  throttled: thermal.before !== 0 || thermal.after !== 0,
   device: { serial, avd },
-  apk: apkIdentity(lab),
+  ...identity,
   target: "release build on a headless x86_64 emulator, not a phone: these numbers compare lab runs, not devices",
   measuredAt: new Date().toISOString(),
 };

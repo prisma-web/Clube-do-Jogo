@@ -44,7 +44,8 @@ const clubName = `Contrato ${runId}`;
 const club = await rpc(keys, ownerToken, "create_club", { club_name: clubName, club_slug: `contrato-${runId}` });
 
 await request("health", "health", { expect: 200 });
-await request("healthReady", "healthReady", { expect: 200 });
+const ready = await request("healthReady", "healthReady", { expect: 200 });
+if (ready.status !== "ready") problems.push(`health/ready answered ${ready.status}`);
 await request("inviteCreateSignedOut", "clubInviteCreate", { args: [club.id], body: {}, expect: 401 });
 const created = await request("inviteCreate", "clubInviteCreate", { args: [club.id], token: ownerToken, body: {}, expect: 200 });
 const token = /\/convite\/([A-Za-z0-9_-]{43})$/.exec(created.url)?.[1];

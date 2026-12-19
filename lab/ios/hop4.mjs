@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { PASSWORD } from "../lib/accounts.mjs";
 import { currentLab } from "../lib/lab.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
-import { recordedSimulator } from "./device.mjs";
+import { assertBuiltAppInstalled, recordedSimulator } from "./device.mjs";
 import { quote, recordedTunnel, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
@@ -17,6 +17,7 @@ const flow = join(evidence, "flow");
 const read = (name) => JSON.parse(readFileSync(join(flow, name), "utf8"));
 const hop3 = read("hop3.json");
 const build = JSON.parse(readFileSync(join(evidence, "ios/build.json"), "utf8"));
+const installed = assertBuiltAppInstalled(lab, mac, device.udid, build);
 const clubName = hop3.expectedClubName;
 const out = `${mac.dir}/maestro-${runId}`;
 const steps = readFileSync(join(lab.root, "lab/ios/hop4.yaml"), "utf8");
@@ -54,6 +55,7 @@ writeFileSync(
       surface: "ios",
       device: { host: mac.host, simulator: lab.ios.simulator, udid: device.udid, runtime: device.runtime, appId: lab.ios.appId },
       build: { binarySha256: build.binarySha256, bundleSha256: build.bundleSha256 },
+      installed,
       log: "hop4.log",
       screenshot: "hop4.png",
     },

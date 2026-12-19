@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { labEnv } from "../lib/lab.mjs";
 import { processGroup } from "../lib/ownership.mjs";
@@ -8,9 +8,21 @@ const SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "Se
 const PREAMBLE = 'set -euo pipefail\nexport PATH="/opt/homebrew/bin:$HOME/.maestro/bin:$PATH" LANG=en_US.UTF-8\n';
 const say = (message) => console.log(`[lab ${new Date().toISOString()}] ${message}`);
 
+const HOST = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export function recordedHost(lab) {
+  if (!existsSync(lab.ios.hostFile)) return null;
+  const host = readFileSync(lab.ios.hostFile, "utf8").trim();
+  return HOST.test(host) ? host : null;
+}
+
+export function knownHosts(lab, source = process.env) {
+  return [...new Set([recordedHost(lab), HOST.test(source.LAB_IOS_HOST ?? "") ? source.LAB_IOS_HOST : null].filter(Boolean))];
+}
+
 export function iosHost(source = process.env) {
   const host = source.LAB_IOS_HOST;
-  if (!host || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(host))
+  if (!host || !HOST.test(host))
     throw Error("LAB_IOS_HOST is not set. The iOS steps need a Mac with Xcode, CocoaPods, Node and Maestro reachable as `ssh $LAB_IOS_HOST`.");
   return host;
 }
@@ -56,8 +68,15 @@ export function recordedTunnel(lab) {
   const pid = Number(readFileSync(tunnelPid, "utf8").trim());
   if (!Number.isInteger(pid) || pid < 2) return null;
   try {
-    const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
-    const owned = processGroup(pid) === pid && args[0] === "ssh" && args.includes(`${lab.ports.web}:127.0.0.1:${lab.ports.web}`);
+    const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").filter(Boolean);
+    const host = recordedHost(lab);
+    const owned =
+      processGroup(pid) === pid &&
+      readlinkSync(`/proc/${pid}/cwd`) === lab.root &&
+      args[0] === "ssh" &&
+      [lab.ports.api, lab.ports.web].every((port) => args.includes(`${port}:127.0.0.1:${port}`)) &&
+      host !== null &&
+      args.at(-1) === host;
     return owned ? pid : null;
   } catch {
     return null;
@@ -79,6 +98,7 @@ export async function tunnelUp(lab, host = iosHost()) {
   const forwards = [lab.ports.api, lab.ports.web].flatMap((port) => ["-R", `${port}:127.0.0.1:${port}`]);
   const log = openSync(lab.ios.tunnelLog, "w");
   const child = spawn("ssh", [...SSH_OPTIONS, "-o", "ExitOnForwardFailure=yes", "-N", ...forwards, host], {
+    cwd: lab.root,
     env: labEnv(lab),
     detached: true,
     stdio: ["ignore", log, log],

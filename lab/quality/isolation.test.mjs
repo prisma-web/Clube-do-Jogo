@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { iosHost } from "../ios/remote.mjs";
-import { ambientEnvFiles, labEnv, labFor, runEvery, workerEnvFiles } from "../lib/lab.mjs";
+import { iosHost, knownHosts, recordedHost, recordedTunnel } from "../ios/remote.mjs";
+import { ambientEnvFiles, blocksReset, labEnv, labFor, runEvery, workerEnvFiles } from "../lib/lab.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "lab-isolation-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -71,4 +71,37 @@ test("every stage of a teardown runs even when earlier ones fail, and the failur
 test("the iOS host must be a plain host name that cannot pass for an option", () => {
   assert.equal(iosHost({ LAB_IOS_HOST: "macbook-2.tail.ts.net" }), "macbook-2.tail.ts.net");
   for (const bad of ["-oProxyCommand=id", "--rsh=sh", "mac host", "mac;id", "", undefined]) assert.throws(() => iosHost({ LAB_IOS_HOST: bad }), /LAB_IOS_HOST/, String(bad));
+});
+
+test("a reset goes on only when the one thing left is the simulator on a Mac that cannot be reached", () => {
+  const failure = (name) => ({ name, message: "failed" });
+  assert.deepEqual(blocksReset([failure("simulator")]), []);
+  assert.deepEqual(blocksReset([failure("tunnel"), failure("simulator")]), [failure("tunnel")]);
+  assert.deepEqual(blocksReset([failure("emulator"), failure("worker")]), [failure("emulator"), failure("worker")]);
+});
+
+test("the Mac a simulator was prepared on is remembered, so a later down finds it without LAB_IOS_HOST", () => {
+  const root = join(scratch, "ios");
+  mkdirSync(join(root, ".local/lab"), { recursive: true });
+  const lab = labFor(root);
+  assert.equal(recordedHost(lab), null);
+  assert.deepEqual(knownHosts(lab, {}), []);
+  assert.deepEqual(knownHosts(lab, { LAB_IOS_HOST: "other-mac" }), ["other-mac"]);
+  writeFileSync(lab.ios.hostFile, "macbook-2\n");
+  assert.equal(recordedHost(lab), "macbook-2");
+  assert.deepEqual(knownHosts(lab, {}), ["macbook-2"]);
+  assert.deepEqual(knownHosts(lab, { LAB_IOS_HOST: "macbook-2" }), ["macbook-2"]);
+  assert.deepEqual(knownHosts(lab, { LAB_IOS_HOST: "other-mac" }), ["macbook-2", "other-mac"]);
+  assert.deepEqual(knownHosts(lab, { LAB_IOS_HOST: "-oProxyCommand=id" }), ["macbook-2"]);
+  writeFileSync(lab.ios.hostFile, "-oProxyCommand=id\n");
+  assert.equal(recordedHost(lab), null);
+});
+
+test("a pid file that names a process of another checkout is not this lab's tunnel", () => {
+  const root = join(scratch, "tunnel");
+  mkdirSync(join(root, ".local/lab"), { recursive: true });
+  const lab = labFor(root);
+  writeFileSync(lab.ios.hostFile, "macbook-2\n");
+  writeFileSync(lab.ios.tunnelPid, `${process.pid}\n`);
+  assert.equal(recordedTunnel(lab), null);
 });

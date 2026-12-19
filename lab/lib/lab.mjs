@@ -30,7 +30,6 @@ export function labFor(checkout) {
       container: `${projectId}-catalog-database-1`,
       port: 55482,
       url: "postgresql://clube_local:local-development-only@127.0.0.1:55482/catalog",
-      snapshot: "data/catalog/pilot-20260908.jsonl.gz",
     },
     ios: {
       simulator: `${projectId}-ios`,
@@ -39,6 +38,7 @@ export function labFor(checkout) {
       scheme: "clubedojogo-next",
       tunnelPid: join(home, "ios-tunnel.pid"),
       tunnelLog: join(home, "ios-tunnel.log"),
+      hostFile: join(home, "ios-host"),
     },
     android: {
       avd: "clube-a16",
@@ -63,7 +63,7 @@ export function webUrl(lab) {
   return `http://127.0.0.1:${lab.ports.web}`;
 }
 
-const PASSED_THROUGH = [
+export const PASSED_THROUGH = [
   "PATH",
   "HOME",
   "USER",
@@ -117,6 +117,10 @@ export async function runEvery(stages) {
     }
   }
   return failures;
+}
+
+export function blocksReset(failures) {
+  return failures.filter(({ name }) => name !== "simulator");
 }
 
 export function labEnv(lab, source = process.env) {

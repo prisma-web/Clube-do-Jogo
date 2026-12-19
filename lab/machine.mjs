@@ -25,7 +25,7 @@ console.log(
       loadAverage: loadavg(),
       node: process.version,
       docker: probe("docker", ["version", "--format", "{{.Server.Version}}"]),
-      lab: { projectId: lab.projectId, ports: lab.ports, containers: lab.containers },
+      lab: { projectId: lab.projectId, ports: lab.ports, workerPort: lab.worker.port, containers: lab.containers },
     },
     null,
     2,
