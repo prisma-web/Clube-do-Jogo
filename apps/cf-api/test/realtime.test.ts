@@ -167,11 +167,14 @@ describe("realtime on Miniflare", () => {
   });
 
   describe("GET /v1/realtime/ws/:scope/:target", () => {
-    it("checks Origin: the web origin and a native client without Origin connect, a foreign origin does not", async () => {
+    it("checks Origin: the web origin and native clients connect, a foreign origin does not", async () => {
       const user = randomUUID();
       for (const [headers, status] of [
         [{ origin: "https://evil.test" }, 403],
+        [{ origin: "http://api.test" }, 403],
+        [{ origin: "https://api.test.evil.test" }, 403],
         [{ origin: WEB_ORIGIN }, 101],
+        [{ origin: "https://api.test" }, 101],
         [{}, 101],
       ] as const) {
         const { json } = await rt.ticket(user, { scope: "user" });
