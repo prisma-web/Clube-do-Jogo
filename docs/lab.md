@@ -75,7 +75,13 @@ The iOS steps need `LAB_IOS_HOST`: a Mac reachable as `ssh $LAB_IOS_HOST` withou
 Node, rsync and Maestro on its SSH `PATH`, and ports 54381 and 43122 free. Without the variable `ios-build` fails
 and says so. On the Mac the lab keeps a mirror of the tracked files, `node_modules` and the build under
 `~/Library/Caches/clube-lab/<project>/`, and a simulator named `<project>-ios`. `lab:down` closes the tunnel and
-deletes the simulator when `LAB_IOS_HOST` is set; the cache stays for the next build.
+deletes the simulator when `LAB_IOS_HOST` is set; the cache stays for the next build. `lab:down` runs every stage
+even when one fails and exits non-zero naming the ones that did; when the Mac is unreachable it stops everything
+local and says the simulator may still be there. Only what git tracks is mirrored to the Mac.
+
+The Worker step refuses to run while `apps/cf-api` holds a `.dev.vars*` or `.env*` file other than `.env.example`,
+because `wrangler dev` would load it. A Worker left by an interrupted run is recorded in `.local/lab/worker.pid`
+and stopped by `lab:down` or by the next run.
 
 `lab:up` also starts the catalog database (`compose.yaml` under the project name `<project>-catalog`, port 55482),
 and `lab:down` removes it with its volume.

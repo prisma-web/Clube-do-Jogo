@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { exportJWK, generateKeyPair } from "jose";
 import { WORKER_CASES } from "../audit/gates.mjs";
-import { currentLab, labEnv } from "../lib/lab.mjs";
+import { currentLab, labEnv, workerEnvFiles } from "../lib/lab.mjs";
 import { listening } from "../lib/ownership.mjs";
+import { workerDown } from "./process.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
 if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run through npm run lab:verify");
@@ -13,12 +14,16 @@ const lab = currentLab();
 const { project, port, state } = lab.worker;
 const dir = join(evidence, "worker");
 mkdirSync(dir, { recursive: true });
+const ambient = workerEnvFiles(lab.root);
+if (ambient.length)
+  throw Error(`wrangler dev would load ${ambient.join(", ")}. The lab's Worker runs only on values made for the run: move those files away, or run it from a checkout without them.`);
+await workerDown(lab);
 if (await listening(port)) throw Error(`Port ${port} (Worker) is held by something else. The lab starts and stops its own Worker inside this step.`);
 
 const { privateKey } = await generateKeyPair("ES256", { extractable: true });
 const jwk = { ...(await exportJWK(privateKey)), kid: `lab-${runId}`, alg: "ES256" };
 const wrangler = join(lab.root, "node_modules/.bin/wrangler");
-const env = { ...labEnv(lab), WRANGLER_SEND_METRICS: "false", CI: "1" };
+const env = { ...labEnv(lab), WRANGLER_SEND_METRICS: "false", CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false", CI: "1" };
 rmSync(state, { recursive: true, force: true });
 
 const migrate = spawnSync(wrangler, ["d1", "migrations", "apply", "OPS_DB", "--local", "--persist-to", state], { cwd: project, env, encoding: "utf8" });
@@ -49,16 +54,17 @@ const child = spawn(
   ],
   { cwd: project, env, detached: true, stdio: ["ignore", log, log] },
 );
+writeFileSync(lab.worker.pidFile, `${child.pid}\n`);
 const exited = new Promise((resolve) => child.once("exit", resolve));
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
+  process.once(signal, () => {
+    workerDown(lab).finally(() => process.exit(1));
+  });
 const origin = `http://127.0.0.1:${port}`;
 
 async function stop() {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  process.kill(-child.pid, "SIGTERM");
-  if ((await Promise.race([exited, sleep(15000, "timeout")])) === "timeout") {
-    process.kill(-child.pid, "SIGKILL");
-    await exited;
-  }
+  await workerDown(lab);
+  if (child.exitCode === null && child.signalCode === null) await Promise.race([exited, sleep(5000)]);
 }
 
 let failure = null;

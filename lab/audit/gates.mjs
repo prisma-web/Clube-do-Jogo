@@ -268,7 +268,9 @@ export function gateFlow(files, { dbContainer }) {
   expect(hop4.surface === "ios", `hop 4 ran on ${hop4.surface}, not the iOS app`);
   expect(hop4.account?.id === guest.id && hop4.account?.email === guest.email, "hop 4 signed in as another account than hop 3's");
   expect(hop4.expectedClubName === hop3.expectedClubName, "hop 4 did not look for hop 3's club");
-  expect(hop4.sawClub === true, "the iOS app did not list the club");
+  const hop4Log = lines(text(files, "flow/hop4.log"));
+  expect(hop4Log.includes(`Assert that "${hop3.expectedClubName}" is visible... COMPLETED`), "Maestro's log does not show the iOS app listing hop 3's club");
+  expect(hop4Log.at(-1) === "maestro exit 0" && !hop4Log.some((line) => line.endsWith("FAILED")), "Maestro's log does not end in a clean exit");
   expect(iosBuild.revision === revision, `the iOS app was built from ${iosBuild.revision}, the run names ${revision}`);
   expect(SHA256.test(iosBuild.bundleSha256 ?? "") && SHA256.test(iosBuild.binarySha256 ?? ""), "the iOS build recorded no app");
   expect(hop4.build?.bundleSha256 === iosBuild.bundleSha256 && hop4.build?.binarySha256 === iosBuild.binarySha256, "hop 4 ran another iOS build than this run's");

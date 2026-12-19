@@ -99,6 +99,14 @@ const cases = [
     },
   },
   {
+    name: "iOS assertion failed in the log",
+    gate: "flow",
+    change: (dir) => {
+      editText(dir, "flow/hop4.log", (raw) => raw.replace(/^(Assert that ".*" is visible\.\.\. )COMPLETED$/m, "$1FAILED"));
+      return "hop4.log says an assertion failed while hop4.json stands";
+    },
+  },
+  {
     name: "catalog command failed",
     gate: "services",
     change: (dir) => {

@@ -10,7 +10,7 @@ const say = (message) => console.log(`[lab ${new Date().toISOString()}] ${messag
 
 export function iosHost(source = process.env) {
   const host = source.LAB_IOS_HOST;
-  if (!host || !/^[A-Za-z0-9._-]+$/.test(host))
+  if (!host || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(host))
     throw Error("LAB_IOS_HOST is not set. The iOS steps need a Mac with Xcode, CocoaPods, Node and Maestro reachable as `ssh $LAB_IOS_HOST`.");
   return host;
 }
@@ -36,8 +36,13 @@ export function remote(lab, host = iosHost()) {
     dir: `Library/Caches/clube-lab/${lab.projectId}`,
     run,
     read: (script, options) => run(script, { ...options, capture: true }),
-    copyTo(local, remotePath, args = []) {
-      execFileSync("rsync", ["-a", "-e", `ssh ${SSH_OPTIONS.join(" ")}`, ...args, local, `${host}:${remotePath}`], { env, stdio: "inherit", timeout: 10 * 60 * 1000 });
+    copyTo(local, remotePath, args = [], input) {
+      execFileSync("rsync", ["-a", "-e", `ssh ${SSH_OPTIONS.join(" ")}`, ...args, local, `${host}:${remotePath}`], {
+        env,
+        input,
+        stdio: [input === undefined ? "ignore" : "pipe", "inherit", "inherit"],
+        timeout: 10 * 60 * 1000,
+      });
     },
     fetch(remotePath, local) {
       execFileSync("rsync", ["-a", "-e", `ssh ${SSH_OPTIONS.join(" ")}`, `${host}:${remotePath}`, local], { env, stdio: "inherit", timeout: 5 * 60 * 1000 });

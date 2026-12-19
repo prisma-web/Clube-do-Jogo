@@ -5,7 +5,8 @@ import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { emulatorDown } from "./android/device.mjs";
 import { simulatorDown } from "./ios/device.mjs";
-import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, webUrl } from "./lib/lab.mjs";
+import { workerDown } from "./worker/process.mjs";
+import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, runEvery, webUrl } from "./lib/lab.mjs";
 import { capture, checkPortsFree, describe, dockerHolders, listening, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
 
 const lab = currentLab();
@@ -156,21 +157,50 @@ function leftovers() {
   ];
 }
 
+async function stopCatalog() {
+  if (!leftovers().some((item) => item.includes(lab.catalog.composeProject))) return;
+  say(`Stopping the catalog database ${lab.catalog.composeProject} and removing its volume`);
+  await compose("down", "-v");
+}
+
+async function stopSupabase() {
+  if (!leftovers().length) return;
+  say(`Stopping Supabase ${lab.projectId} and removing its volumes`);
+  await run(cli, ["stop", "--no-backup", "--workdir", lab.workdir]);
+}
+
+async function teardown() {
+  const failures = await runEvery([
+    { name: "emulator", run: () => emulatorDown(lab) },
+    { name: "simulator", run: () => simulatorDown(lab) },
+    { name: "worker", run: () => workerDown(lab) },
+    { name: "web", run: stopWeb },
+    { name: "catalog", run: stopCatalog },
+    { name: "supabase", run: stopSupabase },
+    {
+      name: "leftovers",
+      run: () => {
+        const left = leftovers();
+        if (left.length) throw Error(`Left behind: ${left.join(", ")}`);
+      },
+    },
+  ]);
+  for (const { name, message } of failures) console.error(`[lab] stopping ${name} failed: ${message}`);
+  if (failures.some(({ name }) => name === "simulator"))
+    console.error(`[lab] The simulator ${lab.ios.simulator} may still exist on the Mac. Run npm run lab:down again when it is reachable.`);
+  return failures;
+}
+
 async function down() {
-  await emulatorDown(lab);
-  await simulatorDown(lab);
-  await stopWeb();
-  if (leftovers().some((item) => item.includes(lab.catalog.composeProject))) {
-    say(`Stopping the catalog database ${lab.catalog.composeProject} and removing its volume`);
-    await compose("down", "-v");
-  }
-  if (leftovers().length) {
-    say(`Stopping Supabase ${lab.projectId} and removing its volumes`);
-    await run(cli, ["stop", "--no-backup", "--workdir", lab.workdir]);
-  }
-  const left = leftovers();
-  if (left.length) throw Error(`Left behind: ${left.join(", ")}`);
+  const failures = await teardown();
+  if (failures.length) throw Error(`${failures.map(({ name }) => name).join(", ")} did not stop cleanly`);
   say(`Nothing of ${lab.projectId} is running`);
+}
+
+async function reset() {
+  const blocking = (await teardown()).filter(({ name }) => name !== "simulator");
+  if (blocking.length) throw Error(`${blocking.map(({ name }) => name).join(", ")} did not stop cleanly`);
+  await up();
 }
 
 async function up() {
@@ -186,7 +216,7 @@ async function up() {
   await startWeb();
 }
 
-const commands = { up, down, reset: async () => (await down(), await up()) };
+const commands = { up, down, reset };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`Usage: node lab/stack.mjs ${Object.keys(commands).join("|")}`);

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,7 @@ export function labFor(checkout) {
       project: join(root, "apps/cf-api"),
       port: 43187,
       state: join(home, "wrangler"),
+      pidFile: join(home, "worker.pid"),
     },
     catalog: {
       composeProject: `${projectId}-catalog`,
@@ -95,6 +96,27 @@ const NEXT_ENV_FILES = [".env", ".env.local", ".env.development", ".env.developm
 
 export function ambientEnvFiles(root) {
   return NEXT_ENV_FILES.map((name) => `apps/web/${name}`).filter((path) => existsSync(join(root, path)));
+}
+
+export function workerEnvFiles(root) {
+  const dir = join(root, "apps/cf-api");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => /^\.(dev\.vars|env)/.test(name) && name !== ".env.example")
+    .sort()
+    .map((name) => `apps/cf-api/${name}`);
+}
+
+export async function runEvery(stages) {
+  const failures = [];
+  for (const { name, run } of stages) {
+    try {
+      await run();
+    } catch (error) {
+      failures.push({ name, message: error.message });
+    }
+  }
+  return failures;
 }
 
 export function labEnv(lab, source = process.env) {

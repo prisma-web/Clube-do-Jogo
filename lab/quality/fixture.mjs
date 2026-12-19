@@ -132,6 +132,18 @@ export function ios() {
   };
 }
 
+export function hop4Log(clubName) {
+  return [
+    'Launch app "com.clubedojogo.mobile.next" with clear state and clear keychain... COMPLETED',
+    'Assert that "Esqueci minha senha" is not visible... COMPLETED',
+    `Assert that "${clubName}" is visible... COMPLETED`,
+    'Assert that "Início" is visible... COMPLETED',
+    "Take screenshot hop4... COMPLETED",
+    "maestro exit 0",
+    "",
+  ].join("\n");
+}
+
 export function flow() {
   const token = "A".repeat(43);
   const code = "ABCD-EFGH";
@@ -164,7 +176,8 @@ export function flow() {
       confirmation: `Você entrou em ${club.name}`,
       screenshot: "hop3.png",
     }),
-    "flow/hop4.json": JSON.stringify({ account: guest, expectedClubName: club.name, surface: "ios", device: IOS_DEVICE, build: IOS, sawClub: true, screenshot: "hop4.png" }),
+    "flow/hop4.json": JSON.stringify({ account: guest, expectedClubName: club.name, surface: "ios", device: IOS_DEVICE, build: IOS, screenshot: "hop4.png" }),
+    "flow/hop4.log": hop4Log(club.name),
     "flow/state.json": JSON.stringify({
       container: DB_CONTAINER,
       club: { ...club, created_by: owner.id, created_at: "2026-12-19T10:00:05.000Z" },

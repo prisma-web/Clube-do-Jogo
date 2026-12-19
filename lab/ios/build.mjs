@@ -26,8 +26,16 @@ const exports = Object.entries({ ...settings, CI: "1" })
 const started = Date.now();
 
 mac.run(`mkdir -p ${mac.dir}/src`);
-mac.copyTo(`${lab.root}/`, `${mac.dir}/src/`, ["--delete", "--filter=:- .gitignore", "--exclude", ".git"]);
-console.log(`Tracked files mirrored to ${mac.host}:${mac.dir}/src`);
+const ignored = execFileSync("git", ["-C", lab.root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], {
+  encoding: "utf8",
+  maxBuffer: 64 * 1024 * 1024,
+})
+  .split("\0")
+  .filter(Boolean)
+  .map((path) => `/${path}`)
+  .join("\0");
+mac.copyTo(`${lab.root}/`, `${mac.dir}/src/`, ["--delete", "--from0", "--exclude-from=-", "--filter=:- .gitignore", "--exclude", ".git"], ignored);
+console.log(`Tracked files mirrored to ${mac.host}:${mac.dir}/src; nothing git ignores here was sent`);
 
 mac.run(
   `

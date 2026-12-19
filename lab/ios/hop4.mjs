@@ -19,20 +19,24 @@ const hop3 = read("hop3.json");
 const build = JSON.parse(readFileSync(join(evidence, "ios/build.json"), "utf8"));
 const clubName = hop3.expectedClubName;
 const out = `${mac.dir}/maestro-${runId}`;
+const steps = readFileSync(join(lab.root, "lab/ios/hop4.yaml"), "utf8");
+if (!steps.includes("${CLUB_NAME}") || /[\r\n"\\]/.test(clubName)) throw Error(`cannot put the club name ${JSON.stringify(clubName)} into lab/ios/hop4.yaml`);
+const resolved = steps.replaceAll("${CLUB_NAME}", `"${clubName}"`);
 
 const log = mac.read(
   `
 rm -rf ${out} && mkdir -p ${out}
+print -r -- ${quote(resolved)} > ${out}/hop4.yaml
 export MAESTRO_CLI_NO_ANALYTICS=1
 set +e
-maestro --device ${device.udid} test --test-output-dir ${out} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} -e CLUB_NAME=${quote(clubName)} ${mac.dir}/src/lab/ios/hop4.yaml 2>&1
+maestro --device ${device.udid} test --test-output-dir ${out} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} ${out}/hop4.yaml 2>&1
 echo "maestro exit $?"
 `,
   { timeout: 15 * 60 * 1000 },
 );
-const steps = log.split("\n").filter((line) => /\.\.\. ?(COMPLETED|FAILED)$|^maestro exit /.test(line.trim()) || / (COMPLETED|FAILED)$/.test(line));
+const outcomes = log.split("\n").filter((line) => /\.\.\. ?(COMPLETED|FAILED)$|^maestro exit /.test(line.trim()) || / (COMPLETED|FAILED)$/.test(line));
 writeFileSync(join(flow, "hop4.log"), log.replaceAll(PASSWORD, "[lab password]") + "\n");
-console.log(steps.join("\n"));
+console.log(outcomes.join("\n"));
 const exit = Number(/^maestro exit (\d+)$/m.exec(log)?.[1] ?? 1);
 if (exit === 0) {
   const shot = mac.read(`find ${out} -name hop4.png | head -1`);
@@ -50,8 +54,7 @@ writeFileSync(
       surface: "ios",
       device: { host: mac.host, simulator: lab.ios.simulator, udid: device.udid, runtime: device.runtime, appId: lab.ios.appId },
       build: { binarySha256: build.binarySha256, bundleSha256: build.bundleSha256 },
-      sawClub: log.includes(`Assert that "\${CLUB_NAME}" is visible... COMPLETED`),
-      assertions: (log.match(/COMPLETED/g) ?? []).length,
+      log: "hop4.log",
       screenshot: "hop4.png",
     },
     null,
