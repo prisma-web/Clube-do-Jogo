@@ -42,9 +42,17 @@ export function floors() {
   return Object.fromEntries(SUITES.map(({ script }) => [script, { tests: 10, pass: 9 }]));
 }
 
-export function suiteLog({ tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
+export function steps() {
+  return EXPECTED_STEPS.map((label) => ({ label, command: `run ${label}` }));
+}
+
+export function stepLog(label, body = "done") {
+  return `$ run ${label}\n${body}\n`;
+}
+
+export function suiteLog({ label = "test", tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
   return [
-    "> some suite",
+    `$ run ${label}`,
     "✔ a test (1.2ms)",
     `ℹ tests ${tests}`,
     "ℹ suites 0",
@@ -61,15 +69,20 @@ export function suiteLog({ tests = 10, pass = 9, fail = 0, skipped = 1 } = {}) {
 export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
   return JSON.stringify({
     route: "accountExport",
+    method: "GET",
+    path: "/api/account/export",
+    signedIn: true,
     unit: "ms",
     count: samples.length,
     warmup: 5,
+    warmupSamples: [30, 12, 11, 10.5, 10.2],
     samples,
     stats: latencyStats(samples),
     loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
     cores: 32,
     throttled: false,
     target: "next dev on the lab stack, not a production build",
+    measuredAt: "2026-12-19T09:59:30.000Z",
   });
 }
 
@@ -104,6 +117,7 @@ export function flow() {
     }),
     "flow/state.json": JSON.stringify({
       container: DB_CONTAINER,
+      queriedAt: "2026-12-19T10:02:00.000Z",
       club: { ...club, created_by: owner.id, created_at: "2026-12-19T10:00:05.000Z" },
       invites: [
         {
@@ -123,16 +137,29 @@ export function flow() {
   };
 }
 
+const CONTRACT_TOKEN = "C".repeat(43);
 const CONTRACT_BODIES = {
   health: { status: "ok", catalogConfigured: true, billingEnabled: false },
   healthReady: { status: "ready" },
-  inviteCreate: { url: `http://127.0.0.1:43122/convite/${"C".repeat(43)}` },
-  invitePreview: { club: { name: "Contrato x" }, sender: "Dona", memberCount: 1 },
-  inviteAccept: { slug: "contrato-x" },
+  inviteCreate: { url: `http://127.0.0.1:43122/convite/${CONTRACT_TOKEN}` },
+  invitePreview: { club: { name: `Contrato ${RUN_ID}` }, sender: "Dona", memberCount: 1 },
+  inviteAccept: { slug: `contrato-${RUN_ID}` },
+};
+const CONTRACT_PATHS = {
+  health: "/api/health",
+  healthReady: "/api/health/ready",
+  inviteCreateSignedOut: "/api/clubs/33333333-3333-4333-8333-333333333333/invites",
+  inviteCreate: "/api/clubs/33333333-3333-4333-8333-333333333333/invites",
+  invitePreviewMalformed: "/api/invites/not-a-token",
 };
 
 export function contract() {
-  const cases = CONTRACT_CASES.map((item) => ({ ...item, method: "GET", path: "/api/x", body: CONTRACT_BODIES[item.name] ?? { error: "Não autorizado." } }));
+  const cases = CONTRACT_CASES.map((item) => ({
+    ...item,
+    method: "GET",
+    path: CONTRACT_PATHS[item.name] ?? `/api/invites/${CONTRACT_TOKEN}`,
+    body: CONTRACT_BODIES[item.name] ?? { error: "Não autorizado." },
+  }));
   const files = {
     "contract/summary.json": JSON.stringify({
       cases: cases.map(({ name, key, method, path, status }) => ({ name, key, method, path, status })),
@@ -145,25 +172,39 @@ export function contract() {
   return files;
 }
 
+export const REPORT = `# Lab run ${RUN_ID}\n\nRevision: \`. ${HEAD}\`.\n`;
+
 export function goodEvidence() {
   const files = {
     "verdict.txt": "FAIL\n",
     "revisions.txt": `. ${HEAD}\n`,
     "steps.txt": EXPECTED_STEPS.map((label) => `PASS ${label}`).join("\n") + "\n",
-    "machine.json": JSON.stringify({ runId: RUN_ID }),
+    "machine.json": JSON.stringify({ runId: RUN_ID, startedAt: "2026-12-19T09:59:00.000Z", cores: 32 }),
     "latency.json": latency(),
-    "report.md": "# Lab run\n",
+    "report.md": REPORT,
+    "report.log": "Wrote report.md\n",
+    "timings.txt": [...EXPECTED_STEPS.map((label) => `${label} 1`), `total ${EXPECTED_STEPS.length}`].join("\n") + "\n",
     "flow/hop1.png": png(400, 300),
-    "flow/hop3.png": png(400, 300),
+    "flow/hop3.png": png(400, 300, (x, y) => [y % 256, x % 256, 64]),
     ...flow(),
     ...contract(),
   };
-  for (const { label } of SUITES) files[`${label}.log`] = suiteLog();
+  for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
+  for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }
 
 export function context(overrides = {}) {
-  return { head: HEAD, porcelain: "", dbContainer: DB_CONTAINER, floors: floors(), pending: true, ...overrides };
+  return {
+    head: HEAD,
+    porcelain: "",
+    dbContainer: DB_CONTAINER,
+    floors: floors(),
+    steps: steps(),
+    typecheck: { ok: true, failing: [] },
+    pending: true,
+    ...overrides,
+  };
 }
 
 export function finished(files) {
@@ -171,6 +212,6 @@ export function finished(files) {
     ...files,
     "verdict.txt": "PASS\n",
     "quality.json": JSON.stringify(audit(files, context())),
-    "report.md": "# Lab run\n\nOverall: PASS\n",
+    "report.md": `${REPORT}\nOverall: PASS\n`,
   };
 }

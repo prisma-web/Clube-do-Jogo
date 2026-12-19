@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EXPECTED_STEPS, GATES, audit, latencyStats } from "../audit/gates.mjs";
-import { HEAD, context, finished, goodEvidence, latency, png, suiteLog } from "./fixture.mjs";
+import { CONTRACT_CASES, EXPECTED_STEPS, GATES, audit, latencyStats } from "../audit/gates.mjs";
+import { declaration } from "../contract/typecheck.mjs";
+import { HEAD, REPORT, context, finished, goodEvidence, latency, png, stepLog, suiteLog } from "./fixture.mjs";
 
 function failed(files, ctx = context()) {
   return audit(files, ctx).results.filter((result) => result.status !== "pass").map((result) => result.gate);
@@ -19,6 +20,11 @@ function editJson(path, change) {
     change(value);
     return JSON.stringify(value);
   });
+}
+
+function checked(files) {
+  const cases = CONTRACT_CASES.map((item, index) => JSON.parse(files[`contract/${String(index + 1).padStart(2, "0")}-${item.name}.json`]));
+  return ["import x;", ...cases.map(declaration)].join("\n") + "\n";
 }
 
 function without(path) {
@@ -58,15 +64,38 @@ test("steps: removed, failed, skipped, reordered or repeated steps", () => {
     assert.deepEqual(failed(edit("steps.txt", () => variant.join("\n") + "\n")), ["steps"], variant.join(","));
 });
 
+test("steps: a log that is missing, empty or from another command, and timings that skip a step", () => {
+  assert.deepEqual(failed(without("reset.log")), ["steps"]);
+  assert.deepEqual(failed(edit("state.log", () => "")), ["steps"]);
+  assert.deepEqual(failed(edit("state.log", () => "$ run state\n")), ["steps"]);
+  assert.deepEqual(failed(edit("flow.log", () => stepLog("state"))), ["steps"]);
+  assert.deepEqual(failed(edit("flow.log", () => "$ true\ndone\n")), ["steps"]);
+  assert.deepEqual(failed(without("timings.txt")), ["steps"]);
+  assert.deepEqual(failed(edit("timings.txt", (text) => text.replace("flow 1\n", ""))), ["steps"]);
+  assert.deepEqual(failed(edit("timings.txt", (text) => text.replace(/total \d+\n/, ""))), ["steps"]);
+  assert.deepEqual(failed(without("report.log")), ["steps"]);
+  assert.deepEqual(failed(goodEvidence(), context({ steps: [] })), ["steps"]);
+});
+
 test("tests: lowered, failing, cancelled, missing or doubled suite output", () => {
-  assert.deepEqual(failed(edit("test-domain.log", () => suiteLog({ tests: 9, pass: 8 }))), ["tests"]);
-  assert.deepEqual(failed(edit("test-domain.log", () => suiteLog({ tests: 10, pass: 8, skipped: 2 }))), ["tests"]);
-  assert.deepEqual(failed(edit("test-data.log", () => suiteLog({ tests: 11, pass: 9, fail: 1 }))), ["tests"]);
+  assert.deepEqual(failed(edit("test-domain.log", () => suiteLog({ label: "test-domain", tests: 9, pass: 8 }))), ["tests"]);
+  assert.deepEqual(failed(edit("test-domain.log", () => suiteLog({ label: "test-domain", tests: 10, pass: 8, skipped: 2 }))), ["tests"]);
+  assert.deepEqual(failed(edit("test-data.log", () => suiteLog({ label: "test-data", tests: 11, pass: 9, fail: 1 }))), ["tests"]);
   assert.deepEqual(failed(edit("test.log", (text) => text.replace("ℹ cancelled 0", "ℹ cancelled 1"))), ["tests"]);
-  assert.deepEqual(failed(edit("test-api.log", () => "no summary here\n")), ["tests"]);
+  assert.deepEqual(failed(edit("test-api.log", () => stepLog("test-api", "no summary here"))), ["tests"]);
   assert.deepEqual(failed(edit("test-api.log", (text) => text + text)), ["tests"]);
-  assert.deepEqual(failed(without("test-media-cli.log")), ["tests"]);
-  assert.deepEqual(failed(edit("test-lint.log", () => suiteLog({ tests: 12, pass: 9, skipped: 1 }))), ["tests"]);
+  assert.deepEqual(failed(without("test-media-cli.log")), ["steps", "tests"]);
+  assert.deepEqual(failed(edit("test-lint.log", () => suiteLog({ label: "test-lint", tests: 12, pass: 9, skipped: 1 }))), ["tests"]);
+});
+
+test("tests: the lab's own suite has a floor, and skipped or todo tests cannot grow past it", () => {
+  assert.deepEqual(failed(edit("quality.log", () => suiteLog({ label: "quality", tests: 9, pass: 8 }))), ["tests"]);
+  assert.deepEqual(failed(edit("test-api.log", () => suiteLog({ label: "test-api", tests: 12, pass: 9, skipped: 3 }))), ["tests"]);
+  assert.deepEqual(failed(edit("test-api.log", (text) => text.replace("ℹ pass 9", "ℹ pass 8").replace("ℹ todo 0", "ℹ todo 1"))), ["tests"]);
+});
+
+test("tests and steps: one suite's log copied over another's is refused", () => {
+  assert.deepEqual(failed(edit("test-api.log", () => suiteLog({ label: "test-domain" }))), ["steps"]);
 });
 
 test("latencyStats recomputes from raw samples", () => {
@@ -85,6 +114,16 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.loadAverage)), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.target = "production"))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.samples[0] = -1))), ["measurements"]);
+});
+
+test("measurements: another route, signed out, missing warm-up samples, other machine or measured before the run", () => {
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.route = "health"))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.signedIn = false))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => value.warmupSamples.pop())), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.warmupSamples)), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.cores = 4))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.measuredAt = "2020-01-01T00:00:00.000Z"))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.measuredAt)), ["measurements"]);
 });
 
 test("flow: swapped code or token, other club, missing or extra membership, stale data, other instance", () => {
@@ -109,8 +148,26 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
     editJson("flow/state.json", (value) => (value.container = "supabase_db_clube-public-auth-local")),
     without("flow/state.json"),
     edit("flow/hop2.json", () => "{not json"),
+    editJson("flow/hop2.json", (value) => (value.body.memberCount = 2)),
+    editJson("flow/hop2.json", (value) => (value.body.sender = "")),
+    editJson("flow/state.json", (value) => (value.queriedAt = "2026-12-19T10:00:30.000Z")),
+    editJson("flow/state.json", (value) => delete value.queriedAt),
   ];
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
+});
+
+test("flow: a whole flow backdated to before the run started is refused", () => {
+  const files = goodEvidence();
+  for (const path of ["flow/hop1.json", "flow/state.json"]) files[path] = files[path].replaceAll("2026-12-19T", "2020-01-01T");
+  assert.deepEqual(failed(files), ["flow"]);
+});
+
+test("flow and contract: a response that tsc refuses when the audit checks it again", () => {
+  assert.deepEqual(failed(goodEvidence(), context({ typecheck: { ok: false, failing: ["hop2"] } })), ["flow"]);
+  assert.deepEqual(failed(goodEvidence(), context({ typecheck: { ok: false, failing: ["invitePreview"] } })), ["contract"]);
+  assert.deepEqual(failed(goodEvidence(), context({ typecheck: { ok: false, failing: [] } })), ["contract", "flow"]);
+  assert.deepEqual(failed(goodEvidence(), context({ typecheck: { error: "contract/05-invitePreview.json is missing" } })), ["contract", "flow"]);
+  assert.deepEqual(failed(goodEvidence(), context({ typecheck: undefined })), ["contract", "flow"]);
 });
 
 test("contract: failed type check, recorded problem, other requests, edited or missing response", () => {
@@ -128,6 +185,26 @@ test("contract: failed type check, recorded problem, other requests, edited or m
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["contract"], `case ${index}`));
 });
 
+test("contract: a response tsc accepts that is not what the run asked for", () => {
+  const other = `/api/invites/${"D".repeat(43)}`;
+  const cases = [
+    ["contract/02-healthReady.json", (value) => (value.body.status = "unavailable")],
+    ["contract/05-invitePreview.json", (value) => (value.body.club.name = "Outro")],
+    ["contract/05-invitePreview.json", (value) => (value.body.memberCount = null)],
+    ["contract/05-invitePreview.json", (value) => (value.path = other)],
+    ["contract/07-inviteAccept.json", (value) => (value.body = {})],
+    ["contract/07-inviteAccept.json", (value) => (value.path = other)],
+    ["contract/08-invitePreviewUsed.json", (value) => (value.path = other)],
+    ["contract/04-inviteCreate.json", (value) => (value.body.url = "http://127.0.0.1:43122/convite/short")],
+    ["contract/03-inviteCreateSignedOut.json", (value) => (value.path = "/api/clubs/other/invites")],
+  ];
+  cases.forEach(([path, change], index) => {
+    const files = editJson(path, change);
+    files["contract/typecheck/check.ts"] = checked(files);
+    assert.deepEqual(failed(files), ["contract"], `case ${index}`);
+  });
+});
+
 test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () => {
   const blank = png(400, 300, () => [255, 255, 255]);
   const cases = [
@@ -142,6 +219,9 @@ test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () =
     }),
     without("flow/hop3.png"),
     { ...goodEvidence(), "flow/extra/hop1.png": png(400, 300) },
+    edit("flow/hop3.png", () => goodEvidence()["flow/hop1.png"]),
+    edit("flow/hop3.png", () => png(400, 300, (x, y) => (x === 0 && y === 0 ? [0, 0, 0] : [255, 255, 255]))),
+    edit("flow/hop3.png", () => png(400, 300, (x, y) => (y === 0 && x < 40 ? [x, x, x] : [255, 255, 255]))),
   ];
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["artifacts"], `case ${index}`));
 });
@@ -149,8 +229,10 @@ test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () =
 test("verdict: PASS too early, PASS with a failed audit or report, unknown verdict", () => {
   const done = () => finished(goodEvidence());
   assert.deepEqual(failed({ ...goodEvidence(), "verdict.txt": "PASS\n" }), ["verdict"]);
-  assert.deepEqual(failed({ ...done(), "report.md": "# Lab run\n\nOverall: FAIL\n" }, context({ pending: false })), ["verdict"]);
+  assert.deepEqual(failed({ ...done(), "report.md": `${REPORT}\nOverall: FAIL\n` }, context({ pending: false })), ["verdict"]);
   assert.deepEqual(failed({ ...done(), "report.md": "" }, context({ pending: false })), ["verdict"]);
+  assert.deepEqual(failed({ ...done(), "report.md": "Overall: PASS\n" }, context({ pending: false })), ["verdict"]);
+  assert.deepEqual(failed({ ...goodEvidence(), "report.md": "# Lab run\n" }), ["verdict"]);
   assert.deepEqual(
     failed({ ...done(), "quality.json": JSON.stringify({ status: "fail", results: [] }) }, context({ pending: false })),
     ["verdict"],

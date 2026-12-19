@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { EXPECTED_STEPS } from "../audit/gates.mjs";
+import { PASSED_THROUGH } from "../lib/lab.mjs";
 
 const lab = fileURLToPath(new URL("..", import.meta.url));
 const verify = join(lab, "verify.sh");
@@ -15,7 +16,7 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
 
-function world(name, { steps = {}, report, audit, dirty } = {}) {
+function world(name, { steps = {}, report, audit, dirty, env = {} } = {}) {
   const base = join(scratch, name);
   const repo = join(base, "repo");
   const marks = join(base, "marks");
@@ -27,7 +28,8 @@ function world(name, { steps = {}, report, audit, dirty } = {}) {
   git("commit", "-q", "-m", "one");
   if (dirty === "modified") writeFileSync(join(repo, "file.txt"), "two\n");
   if (dirty === "untracked") writeFileSync(join(repo, "new.txt"), "new\n");
-  const rows = EXPECTED_STEPS.map((label) => `${label} ${steps[label] ?? `echo ran > "$MARKS/${label}"`}`);
+  const command = (label) => (steps[label] ?? `echo ran > "$MARKS/${label}"`).replaceAll("$MARKS", marks).replaceAll("$REPO", repo);
+  const rows = EXPECTED_STEPS.map((label) => `${label} ${command(label)}`);
   const table = [
     "lab_steps=(",
     ...rows.map((row) => `  ${quote(row)}`),
@@ -39,12 +41,12 @@ function world(name, { steps = {}, report, audit, dirty } = {}) {
   writeFileSync(join(base, "steps.sh"), table);
   const run = spawnSync("bash", [runner, repo, join(base, "steps.sh"), join(base, "evidence")], {
     encoding: "utf8",
-    env: { ...process.env, MARKS: marks },
+    env: { ...process.env, ...env },
   });
   const folders = readdirSync(join(base, "evidence"));
   const evidence = folders.length === 1 ? join(base, "evidence", folders[0]) : null;
   const read = (path) => readFileSync(join(evidence, path), "utf8");
-  return { run, folders, evidence, read, ran: (label) => existsSync(join(marks, label)), marks };
+  return { run, folders, evidence, read, ran: (label) => existsSync(join(marks, label)), marks, base, command };
 }
 
 test("every step passing, a report and a passing audit end in PASS", () => {
@@ -69,6 +71,47 @@ test("a failed reset launches nothing after it", () => {
   for (const label of EXPECTED_STEPS.slice(0, at)) assert.ok(ran(label), `${label} should have run`);
   for (const label of EXPECTED_STEPS.slice(at + 1)) assert.ok(!ran(label), `${label} ran after the failed reset`);
   assert.deepEqual(read("steps.txt").trim().split("\n").slice(at), ["FAIL reset", ...EXPECTED_STEPS.slice(at + 1).map((label) => `SKIP ${label}`)]);
+  assert.equal(read("verdict.txt"), "FAIL\n");
+});
+
+test("each log starts with the command of its step", () => {
+  const { read, command } = world("log-header");
+  for (const label of EXPECTED_STEPS) assert.equal(read(`${label}.log`).split("\n")[0], `$ ${command(label)}`);
+});
+
+test("a shell start-up file or an exported function cannot turn a failing step into a pass", () => {
+  const startup = join(scratch, "bash-env.sh");
+  writeFileSync(startup, "false() { return 0; }\n");
+  const cases = { "bash-env": { BASH_ENV: startup }, "exported-function": { "BASH_FUNC_false%%": "() { return 0; }" } };
+  for (const [name, env] of Object.entries(cases)) {
+    const { run, read } = world(name, { steps: { contract: "false" }, env });
+    assert.notEqual(run.status, 0, name);
+    assert.match(read("steps.txt"), /^FAIL contract$/m, name);
+    assert.equal(read("verdict.txt"), "FAIL\n", name);
+  }
+});
+
+test("variables of the caller's shell do not reach a step", () => {
+  const { run, marks } = world("ambient", {
+    steps: { flow: 'echo "${NODE_OPTIONS:-none} ${SUPABASE_ACCESS_TOKEN:-none} ${EVIDENCE:+evidence}" > "$MARKS/seen"' },
+    env: { NODE_OPTIONS: "--require /tmp/hook.js", SUPABASE_ACCESS_TOKEN: "real" },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readFileSync(join(marks, "seen"), "utf8"), "none none evidence\n");
+});
+
+test("the runner keeps every variable the lab passes to its services", () => {
+  const kept = /^allowed=\((.*)\)$/m.exec(readFileSync(runner, "utf8"))[1].split(" ");
+  for (const name of PASSED_THROUGH.filter((name) => !["EVIDENCE", "LAB_RUN_ID"].includes(name))) assert.ok(kept.includes(name), name);
+});
+
+test("a file edited while the run is going stops the next step", () => {
+  const { run, read, ran } = world("edited-mid-run", { steps: { reset: 'echo two > "$REPO/file.txt"' } });
+  assert.notEqual(run.status, 0);
+  const at = EXPECTED_STEPS.indexOf("reset");
+  assert.ok(!ran(EXPECTED_STEPS[at + 1]));
+  assert.equal(read("steps.txt").trim().split("\n")[at + 1], `FAIL ${EXPECTED_STEPS[at + 1]}`);
+  assert.match(read(`${EXPECTED_STEPS[at + 1]}.log`), /The checkout changed during the run/);
   assert.equal(read("verdict.txt"), "FAIL\n");
 });
 
