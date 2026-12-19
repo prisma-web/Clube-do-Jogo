@@ -6,7 +6,7 @@ const env = {
   ...localEnvironment(),
   LOCAL_CATALOG_MVP: "false",
   CATALOG_SOURCE: "local-file",
-  CATALOG_LOCAL_DIR: resolve(".local/catalog-mvp"),
+  CATALOG_LOCAL_DIR: resolve(process.env.CATALOG_LOCAL_DIR || ".local/catalog-mvp"),
   NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:43122",
   NEXT_PUBLIC_UNLOCK_ALL_THEMES: "true",
   NEXT_PUBLIC_LOCAL_CATALOG_FULLSTACK: "true",
