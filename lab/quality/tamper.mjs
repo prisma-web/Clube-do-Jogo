@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { declaration } from "../contract/typecheck.mjs";
+import { png } from "./fixture.mjs";
 
 const source = process.argv[2] && resolve(process.argv[2]);
 if (!source || !existsSync(join(source, "verdict.txt"))) {
@@ -83,6 +85,30 @@ const cases = [
     },
   },
   {
+    name: "another APK installed on the emulator",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "flow/hop3.json", (value) => (value.installed.sha256 = [...value.installed.sha256].reverse().join("")));
+      return "hop3.json says the emulator had another APK installed than the one built";
+    },
+  },
+  {
+    name: "ports that lead nowhere",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "android/device.json", (value) => (value.reversedPorts = ["bogus", 0]));
+      return 'device.json reversedPorts turned into ["bogus", 0]';
+    },
+  },
+  {
+    name: "cold start on another device",
+    gate: "measurements",
+    change: (dir) => {
+      editJson(dir, "android/startup.json", (value) => (value.device.serial = "emulator-5554"));
+      return "startup.json says it measured emulator-5554";
+    },
+  },
+  {
     name: "another APK on the device",
     gate: "flow",
     change: (dir) => {
@@ -131,6 +157,86 @@ const cases = [
         note = `removed ${guest} from state.json memberships`;
       });
       return note;
+    },
+  },
+  {
+    name: "contract response rewritten together with the file tsc checked",
+    gate: "contract",
+    change: (dir) => {
+      const path = "contract/05-invitePreview.json";
+      const before = declaration(JSON.parse(readFileSync(join(dir, path), "utf8")));
+      editJson(dir, path, (value) => (value.body = { completely: "broken", memberCount: "not-a-number" }));
+      const after = declaration(JSON.parse(readFileSync(join(dir, path), "utf8")));
+      editText(dir, "contract/typecheck/check.ts", (raw) => raw.replace(before, after));
+      return "invitePreview body replaced and its line in check.ts rewritten to match";
+    },
+  },
+  {
+    name: "health not ready",
+    gate: "contract",
+    change: (dir) => {
+      const path = "contract/02-healthReady.json";
+      const before = declaration(JSON.parse(readFileSync(join(dir, path), "utf8")));
+      editJson(dir, path, (value) => (value.body.status = "unavailable"));
+      editText(dir, "contract/typecheck/check.ts", (raw) => raw.replace(before, declaration(JSON.parse(readFileSync(join(dir, path), "utf8")))));
+      return 'health/ready body says "unavailable", which its type allows';
+    },
+  },
+  {
+    name: "same screenshot twice",
+    gate: "artifacts",
+    change: (dir) => {
+      copyFileSync(join(dir, "flow/hop1.png"), join(dir, "flow/hop3.png"));
+      return "hop1.png copied over hop3.png";
+    },
+  },
+  {
+    name: "blank screenshot with one dot",
+    gate: "artifacts",
+    change: (dir) => {
+      writeFileSync(join(dir, "flow/hop3.png"), png(400, 300, (x, y) => (x + y ? [255, 255, 255] : [0, 0, 0])));
+      return "hop3.png replaced by a white image with one black pixel";
+    },
+  },
+  {
+    name: "flow backdated",
+    gate: "flow",
+    change: (dir) => {
+      const day = JSON.parse(readFileSync(join(dir, "flow/hop1.json"), "utf8")).startedAt.slice(0, 10);
+      for (const path of ["flow/hop1.json", "flow/state.json"]) editText(dir, path, (raw) => raw.replaceAll(day, "2020-01-01"));
+      return `every ${day} in hop1.json and state.json turned into 2020-01-01`;
+    },
+  },
+  {
+    name: "one suite log copied over another",
+    gate: "steps",
+    change: (dir) => {
+      copyFileSync(join(dir, "test-domain.log"), join(dir, "test-lint.log"));
+      return "test-domain.log copied over test-lint.log";
+    },
+  },
+  {
+    name: "step log deleted",
+    gate: "steps",
+    change: (dir) => {
+      rmSync(join(dir, "state.log"));
+      return "state.log removed";
+    },
+  },
+  {
+    name: "latency of another route",
+    gate: "measurements",
+    change: (dir) => {
+      editJson(dir, "latency.json", (value) => (value.route = "health"));
+      return 'latency.json route turned into "health"';
+    },
+  },
+  {
+    name: "report gutted",
+    gate: "verdict",
+    change: (dir) => {
+      writeFileSync(join(dir, "report.md"), "Overall: PASS\n");
+      return "report.md reduced to its last line";
     },
   },
   {

@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { supabaseKeys } from "../lib/accounts.mjs";
 import { currentLab, webUrl } from "../lib/lab.mjs";
+import { nativeTree, prebuildInputs } from "../lib/native.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
 import { androidEnv, apkIdentity } from "./device.mjs";
 
@@ -30,29 +30,30 @@ function run(command, args, cwd, timeout) {
   if (result.status !== 0) throw Error(`${command} ${args[0]} exited ${result.status ?? result.signal}`);
 }
 
-function prebuildInputs() {
-  const hash = createHash("sha256");
-  const plugins = readdirSync(join(project, "plugins")).sort().map((name) => join(project, "plugins", name));
-  for (const path of [join(project, "app.config.ts"), join(project, "package.json"), join(lab.root, "package-lock.json"), ...plugins])
-    hash.update(path).update(readFileSync(path));
-  hash.update(JSON.stringify(settings));
-  return hash.digest("hex");
-}
-
 const started = Date.now();
-const inputs = prebuildInputs();
-const recorded = existsSync(prebuildStamp) ? JSON.parse(readFileSync(prebuildStamp, "utf8")).inputs : null;
-const prebuild = recorded !== inputs || !existsSync(join(project, "android/gradlew"));
-if (prebuild) {
+const inputs = prebuildInputs(lab.root, settings);
+const native = join(project, "android");
+const recorded = existsSync(prebuildStamp) ? JSON.parse(readFileSync(prebuildStamp, "utf8")) : {};
+const stale = !existsSync(join(native, "gradlew"))
+  ? "there is no native project"
+  : recorded.inputs !== inputs
+    ? "a tracked file of apps/mobile outside src, the lock file or a setting changed"
+    : recorded.tree !== nativeTree(native)
+      ? "the native project is not the one expo prebuild generated"
+      : null;
+if (stale) {
+  console.log(`expo prebuild runs: ${stale}.`);
   run(join(lab.root, "node_modules/.bin/expo"), ["prebuild", "--platform", "android", "--no-install", "--clean"], project, 10 * 60 * 1000);
-  writeFileSync(prebuildStamp, JSON.stringify({ inputs }) + "\n");
-} else console.log("expo prebuild skipped: the native project was generated from the same config, plugins, lock file and settings.");
+  writeFileSync(prebuildStamp, JSON.stringify({ inputs, tree: nativeTree(native) }) + "\n");
+} else console.log("expo prebuild skipped: the native project is the one generated from these tracked files, lock file and settings.");
 run("flock", ["/tmp/clube-gradle.lock", "./gradlew", "assembleRelease", "-PreactNativeArchitectures=x86_64", "--console=plain"], join(project, "android"), 90 * 60 * 1000);
 
 const record = {
   revision: execFileSync("git", ["-C", lab.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim(),
   variant: "development application id, release build type with the JavaScript bundle embedded, x86_64",
-  prebuild: prebuild ? "ran" : "skipped",
+  prebuild: stale ? "ran" : "skipped",
+  prebuildInputs: inputs,
+  nativeProject: nativeTree(native),
   seconds: Math.round((Date.now() - started) / 1000),
   apk: apkIdentity(lab),
   settings: { ...settings, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "[local key]" },

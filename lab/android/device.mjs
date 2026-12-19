@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -29,7 +29,12 @@ export function recordedEmulator(lab) {
   if (!Number.isInteger(pid) || pid < 2) return null;
   try {
     const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
-    const owned = processGroup(pid) === pid && args[args.indexOf("-avd") + 1] === avd && args[args.indexOf("-port") + 1] === String(consolePort);
+    const owned =
+      processGroup(pid) === pid &&
+      readlinkSync(`/proc/${pid}/cwd`) === lab.root &&
+      args[0] === join(androidSdk(), "emulator/emulator") &&
+      args[args.indexOf("-avd") + 1] === avd &&
+      args[args.indexOf("-port") + 1] === String(consolePort);
     return owned ? pid : null;
   } catch {
     return null;
@@ -55,7 +60,7 @@ function booted(lab) {
 
 export function assertOwnEmulator(lab) {
   const pid = recordedEmulator(lab);
-  if (!pid || !booted(lab)) throw Error(`${lab.android.serial} is not this lab's booted emulator. Run node lab/android/device.mjs up.`);
+  if (!pid || !booted(lab)) throw Error(`${lab.android.serial} is not this lab's booted emulator. Run node lab/android/cli.mjs up.`);
   return `${lab.android.serial} is ${lab.android.avd}, process group ${pid}`;
 }
 
@@ -63,6 +68,26 @@ export function apkIdentity(lab) {
   if (!existsSync(lab.android.apk)) throw Error(`${lab.android.apk} is missing. Run node lab/android/build.mjs.`);
   const data = readFileSync(lab.android.apk);
   return { sha256: createHash("sha256").update(data).digest("hex"), bytes: data.length };
+}
+
+export function installedApk(lab) {
+  const { serial, appId } = lab.android;
+  const target = device(serial);
+  const paths = target.shell("pm", "path", appId).split("\n").filter(Boolean);
+  if (paths.length !== 1 || !/^package:\/data\/app\/[A-Za-z0-9_.~=\/-]+\/base\.apk$/.test(paths[0]))
+    throw Error(`${appId} is not installed on ${serial} as one APK: ${paths.join(", ") || "no package"}`);
+  const path = paths[0].slice("package:".length);
+  const sha256 = target.shell("sha256sum", path).split(/\s+/)[0];
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw Error(`${serial} could not hash ${path}`);
+  return { sha256, path };
+}
+
+export function assertBuiltApkInstalled(lab) {
+  const built = apkIdentity(lab);
+  const installed = installedApk(lab);
+  if (installed.sha256 !== built.sha256)
+    throw Error(`${lab.android.serial} has APK ${installed.sha256.slice(0, 12)} installed, this checkout built ${built.sha256.slice(0, 12)}. Run node lab/android/cli.mjs up.`);
+  return { apk: built, installed };
 }
 
 export async function emulatorUp(lab) {
@@ -98,8 +123,7 @@ export async function emulatorUp(lab) {
   for (const port of [lab.ports.api, lab.ports.web]) target.adb(["reverse", `tcp:${port}`, `tcp:${port}`]);
   const apk = apkIdentity(lab);
   target.adb(["install", "-r", lab.android.apk], { timeout: 5 * 60 * 1000 });
-  const installed = target.shell("pm", "path", appId);
-  if (!installed.startsWith("package:")) throw Error(`${appId} is not installed on ${serial}`);
+  const { installed } = assertBuiltApkInstalled(lab);
   say(`${serial} booted, ${appId} installed from APK ${apk.sha256.slice(0, 12)} (${apk.bytes} bytes), ports ${lab.ports.api} and ${lab.ports.web} reversed`);
   return {
     serial,
@@ -110,6 +134,7 @@ export async function emulatorUp(lab) {
     abi: target.shell("getprop", "ro.product.cpu.abi"),
     appId,
     apk,
+    installed,
     reversedPorts: [lab.ports.api, lab.ports.web],
   };
 }

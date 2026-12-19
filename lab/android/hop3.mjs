@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { PASSWORD } from "../lib/accounts.mjs";
 import { currentLab } from "../lib/lab.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
-import { apkIdentity, assertOwnEmulator } from "./device.mjs";
+import { assertBuiltApkInstalled, assertOwnEmulator } from "./device.mjs";
 import { device } from "./ui.mjs";
 
 const { EVIDENCE: evidence } = process.env;
@@ -19,6 +19,7 @@ const hop2 = read("hop2.json");
 const clubName = hop2.body.club.name;
 const { appId, scheme, serial } = lab.android;
 const app = device(serial);
+const identity = assertBuiltApkInstalled(lab);
 const open = (path) => app.shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `${scheme}://${path}`, appId);
 
 app.shell("pm", "clear", appId);
@@ -47,7 +48,7 @@ writeFileSync(
       expectedClubName: clubName,
       surface: "android",
       device: { serial, avd: lab.android.avd, release: app.shell("getprop", "ro.build.version.release"), appId },
-      apk: apkIdentity(lab),
+      ...identity,
       confirmation: joined.text || joined.label,
       landedOn: heading.text || heading.label,
       screenshot: "hop3.png",

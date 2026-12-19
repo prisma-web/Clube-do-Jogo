@@ -1,4 +1,5 @@
 {
+  "lab:quality": { "tests": 52, "pass": 52 },
   "test": { "tests": 150, "pass": 150 },
   "test:domain": { "tests": 883, "pass": 883 },
   "test:data": { "tests": 429, "pass": 421 },

@@ -48,7 +48,7 @@ export function decodePng(data) {
   const stride = width * channels;
   if (raw.length !== height * (stride + 1)) throw Error(`pixel data is ${raw.length} bytes, expected ${height * (stride + 1)}`);
   let previous = Buffer.alloc(stride);
-  const colours = new Set();
+  const colours = new Map();
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];
     const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
@@ -62,9 +62,13 @@ export function decodePng(data) {
       else if (filter === 4) line[i] = (line[i] + paeth(left, up, corner)) & 255;
       else if (filter !== 0) throw Error(`bad filter ${filter} on row ${y}`);
     }
-    if (colours.size < COLOUR_CAP)
-      for (let x = 0; x < stride; x += channels) colours.add(line.toString("latin1", x, x + channels));
+    for (let x = 0; x < stride; x += channels) {
+      const colour = line.toString("latin1", x, x + channels);
+      const seen = colours.get(colour);
+      if (seen !== undefined) colours.set(colour, seen + 1);
+      else if (colours.size < COLOUR_CAP) colours.set(colour, 1);
+    }
     previous = line;
   }
-  return { width, height, colours: colours.size };
+  return { width, height, colours: colours.size, dominant: Math.max(0, ...colours.values()) / (width * height) };
 }

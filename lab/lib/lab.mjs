@@ -42,7 +42,7 @@ export function webUrl(lab) {
   return `http://127.0.0.1:${lab.ports.web}`;
 }
 
-const PASSED_THROUGH = [
+export const PASSED_THROUGH = [
   "PATH",
   "HOME",
   "USER",
