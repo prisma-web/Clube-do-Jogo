@@ -41,7 +41,7 @@ test("revisions: another commit, local changes, a second repository or no file",
   assert.deepEqual(failed(goodEvidence(), context({ head: "f".repeat(40) })), ["revisions"]);
   assert.deepEqual(failed(goodEvidence(), context({ porcelain: " M lab/verify.sh\n" })), ["revisions"]);
   assert.deepEqual(failed(edit("revisions.txt", (text) => text + `apps/x ${HEAD}\n`)), ["revisions"]);
-  assert.deepEqual(failed(without("revisions.txt")), ["revisions"]);
+  assert.deepEqual(failed(without("revisions.txt")), ["revisions", "flow"]);
 });
 
 test("steps: removed, failed, skipped, reordered or repeated steps", () => {
@@ -85,6 +85,12 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.loadAverage)), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.target = "production"))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.samples[0] = -1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.samples[2] -= 100))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => value.samples.pop())), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.warmup = 0))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.target = "a phone"))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements"]);
+  assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
 });
 
 test("flow: swapped code or token, other club, missing or extra membership, stale data, other instance", () => {
@@ -107,6 +113,13 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
     editJson("flow/state.json", (value) => (value.invites[0].uses = 2)),
     editJson("flow/state.json", (value) => (value.invites[0].club_id = "55555555-5555-4555-8555-555555555555")),
     editJson("flow/state.json", (value) => (value.container = "supabase_db_clube-public-auth-local")),
+    editJson("flow/hop3.json", (value) => (value.surface = "web")),
+    editJson("flow/hop3.json", (value) => (value.confirmation = "Você já participa de Clube Lab x")),
+    editJson("flow/hop3.json", (value) => (value.apk.sha256 = "b".repeat(64))),
+    editJson("flow/hop3.json", (value) => (value.device.serial = "emulator-5554")),
+    editJson("android/device.json", (value) => (value.apk.sha256 = "b".repeat(64))),
+    editJson("android/device.json", (value) => (value.reversedPorts = [])),
+    without("android/device.json"),
     without("flow/state.json"),
     edit("flow/hop2.json", () => "{not json"),
   ];
@@ -126,6 +139,12 @@ test("contract: failed type check, recorded problem, other requests, edited or m
     without("contract/summary.json"),
   ];
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["contract"], `case ${index}`));
+});
+
+test("flow and measurements: an APK built from another revision or not recorded", () => {
+  assert.deepEqual(failed(editJson("android/build.json", (value) => (value.revision = "f".repeat(40)))), ["flow"]);
+  assert.deepEqual(failed(editJson("android/build.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements", "flow"]);
+  assert.deepEqual(failed(without("android/build.json")), ["measurements", "flow"]);
 });
 
 test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () => {

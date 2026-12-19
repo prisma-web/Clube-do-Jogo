@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { NAVIGATION, createAccount, createClub, settle, signIn, signedInPage, userClient } from "../../tests/e2e/support.ts";
+import { NAVIGATION, createAccount, createClub, signIn, userClient } from "../../tests/e2e/support.ts";
 
 const flow = join(process.env.EVIDENCE, "flow");
 const read = (name) => JSON.parse(readFileSync(join(flow, name), "utf8"));
@@ -52,32 +52,4 @@ test("hop 2: a second account previews the invite through the API", async ({ req
     body: await response.json(),
   });
   expect(response.status()).toBe(200);
-});
-
-test("hop 3: the second account joins with the short code in a second browser context", async ({ browser }) => {
-  const hop1 = read("hop1.json");
-  const hop2 = read("hop2.json");
-  const clubName = hop2.body.club.name;
-  const page = await signedInPage(browser, { ...hop2.account, name: "Convidado" });
-  await page.goto("/clubes");
-  await settle(page);
-  await page.getByRole("button", { name: /Entrar com código/ }).click();
-  await page.getByRole("textbox", { name: "Código do convite" }).fill(hop1.invite.code);
-  await page.getByRole("button", { name: "Continuar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Entrar com código" });
-  await expect(dialog.getByRole("heading", { name: clubName })).toBeVisible();
-  await dialog.getByRole("button", { name: "Entrar no clube" }).click();
-  await expect(page).toHaveURL(new RegExp(`/c/${hop1.club.slug}$`), NAVIGATION);
-  await expect(page.getByText(`Você entrou em ${clubName}`)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: clubName })).toBeVisible();
-  await page.screenshot({ path: join(flow, "hop3.png") });
-  write("hop3.json", {
-    account: hop2.account,
-    code: hop1.invite.code,
-    expectedClubName: clubName,
-    url: page.url(),
-    screenshot: "hop3.png",
-    standsInFor: "the Android app, until stage 2",
-  });
-  await page.context().close();
 });

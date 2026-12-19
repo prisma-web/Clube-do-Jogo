@@ -19,6 +19,18 @@ export function labFor(checkout) {
     webLog: join(home, "web.log"),
     ports: { api: 54381, db: 54382, mail: 54384, web: 43122 },
     containers: SERVICES.map((service) => `supabase_${service}_${projectId}`),
+    android: {
+      avd: "clube-a16",
+      consolePort: 5584,
+      serial: "emulator-5584",
+      appId: "com.clubedojogo.mobile.next",
+      scheme: "clubedojogo-next",
+      project: join(root, "apps/mobile"),
+      apk: join(root, "apps/mobile/android/app/build/outputs/apk/release/app-release.apk"),
+      prebuildStamp: join(home, "android-prebuild.json"),
+      pidFile: join(home, "emulator.pid"),
+      log: join(home, "emulator.log"),
+    },
   };
 }
 
@@ -49,6 +61,9 @@ const PASSED_THROUGH = [
   "DOCKER_HOST",
   "DOCKER_CONFIG",
   "DOCKER_CONTEXT",
+  "JAVA_HOME",
+  "ANDROID_HOME",
+  "ANDROID_AVD_HOME",
   "PLAYWRIGHT_CHROMIUM_PATH",
   "PLAYWRIGHT_BROWSERS_PATH",
   "EVIDENCE",

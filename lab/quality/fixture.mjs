@@ -73,6 +73,33 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
   });
 }
 
+export const APK = { sha256: "a".repeat(64), bytes: 60000000 };
+
+export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
+  return {
+    "android/build.json": JSON.stringify({ revision: HEAD, prebuild: "skipped", seconds: 90, apk: APK }),
+    "android/device.json": JSON.stringify({
+      serial: "emulator-5584",
+      avd: "clube-a16",
+      appId: "com.clubedojogo.mobile.next",
+      apk: APK,
+      reversedPorts: [54381, 43122],
+    }),
+    "android/startup.json": JSON.stringify({
+      unit: "ms",
+      count: samples.length,
+      warmup: 5,
+      samples,
+      stats: latencyStats(samples),
+      loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+      cores: 32,
+      throttled: false,
+      apk: APK,
+      target: "release build on a headless x86_64 emulator, not a phone",
+    }),
+  };
+}
+
 export function flow() {
   const token = "A".repeat(43);
   const code = "ABCD-EFGH";
@@ -99,7 +126,10 @@ export function flow() {
       account: guest,
       code,
       expectedClubName: club.name,
-      url: `http://127.0.0.1:43122/c/${club.slug}`,
+      surface: "android",
+      device: { serial: "emulator-5584", avd: "clube-a16", release: "16", appId: "com.clubedojogo.mobile.next" },
+      apk: APK,
+      confirmation: `Você entrou em ${club.name}`,
       screenshot: "hop3.png",
     }),
     "flow/state.json": JSON.stringify({
@@ -157,6 +187,7 @@ export function goodEvidence() {
     "flow/hop3.png": png(400, 300),
     ...flow(),
     ...contract(),
+    ...android(),
   };
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog();
   return files;
