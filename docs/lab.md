@@ -52,7 +52,7 @@ page; (2) a second account previews that token through `GET /api/invites/<token>
 that account types hop 1's code, expects the club name hop 2 returned, and joins. Each hop reads its input from the
 previous hop's file. Hop 3 stands in for the Android app until stage 2.
 
-A full run takes about ten minutes, most of it the two resets and the suites.
+A full run took 171 s on a 32-core machine at load 6 to 22, half of it the two resets.
 
 ## Evidence
 
