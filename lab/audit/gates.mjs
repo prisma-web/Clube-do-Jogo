@@ -192,6 +192,9 @@ export function gateMeasurements(files) {
   if (typeof latency.route !== "string" || !latency.route) problems.push("latency: route is not named");
   if (typeof startup.target !== "string" || !startup.target.includes("emulator") || !startup.target.includes("not a phone"))
     problems.push("startup: does not say it measures an emulator and not a phone");
+  const thermal = startup.thermalStatus;
+  if (![thermal?.before, thermal?.after].every(Number.isInteger)) problems.push("startup: the device's thermal status before and after is not recorded");
+  else if (thermal.before > 0 || thermal.after > 0) problems.push(`startup: the device reported thermal status ${thermal.before} before and ${thermal.after} after`);
   if (!SHA256.test(startup.apk?.sha256 ?? "") || startup.apk.sha256 !== build.apk?.sha256) problems.push("startup: measured another APK than the one this run built");
   return verdictOf(
     "measurements",

@@ -50,7 +50,7 @@ passes.
 | clean | Rebuilds the stack again so the flow starts from known state |
 | android-build | Generates the native project when its inputs changed and builds the release APK (development application id, JavaScript embedded, x86_64) pointed at the lab stack |
 | android-up | Boots the `clube-a16` virtual device read-only and headless on port 5584, installs the APK and reverses the stack's ports into it |
-| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept |
+| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept, with the device's thermal status read before and after |
 | flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb` |
 | state | Reads the club's invites and memberships through `docker exec` in this lab's database container |
 

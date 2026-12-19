@@ -21,12 +21,20 @@ function sample() {
   return Number(time);
 }
 
+function thermalStatus() {
+  const status = /^Thermal Status: (\d+)$/m.exec(app.shell("dumpsys", "thermalservice"))?.[1];
+  if (status === undefined) throw Error("dumpsys thermalservice reported no thermal status");
+  return Number(status);
+}
+
+const thermal = { before: thermalStatus() };
 const before = loadavg();
 const warmup = [];
 for (let i = 0; i < STARTUP.warmup; i++) warmup.push(sample());
 const samples = [];
 for (let i = 0; i < STARTUP.count; i++) samples.push(sample());
 const after = loadavg();
+thermal.after = thermalStatus();
 app.shell("am", "force-stop", appId);
 const result = {
   metric: "cold start to first frame, TotalTime reported by am start -W",
@@ -38,7 +46,8 @@ const result = {
   stats: latencyStats(samples),
   loadAverage: { before, after },
   cores: cpus().length,
-  throttled: false,
+  thermalStatus: thermal,
+  throttled: thermal.before > 0 || thermal.after > 0,
   device: { serial, avd },
   apk: apkIdentity(lab),
   target: "release build on a headless x86_64 emulator, not a phone: these numbers compare lab runs, not devices",

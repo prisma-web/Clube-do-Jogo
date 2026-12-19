@@ -93,6 +93,7 @@ export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i *
       stats: latencyStats(samples),
       loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
       cores: 32,
+      thermalStatus: { before: 0, after: 0 },
       throttled: false,
       apk: APK,
       target: "release build on a headless x86_64 emulator, not a phone",

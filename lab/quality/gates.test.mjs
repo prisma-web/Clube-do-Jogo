@@ -90,6 +90,8 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.warmup = 0))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.target = "a phone"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalStatus.after = 2))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalStatus)), ["measurements"]);
   assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
 });
 
