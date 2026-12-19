@@ -9,6 +9,7 @@ import { clubHub, deliver, hubStub, userHub } from "../realtime/deliver";
 import { eq, Postgrest, rowsOf } from "../realtime/postgrest";
 import {
   canonicalTarget,
+  isAllowedSocketOrigin,
   isRealtimeScope,
   isRealtimeTarget,
   REALTIME_UUID,
@@ -58,8 +59,7 @@ function ticketTarget(body: Record<string, unknown>, userId: string): { scope: R
 export function realtimeSocket({ now }: Pick<RealtimeDeps, "now">): Handler<AppEnv> {
   return async (c) => {
     if (c.req.header("upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "upgrade_required" }, 426);
-    const origin = c.req.header("origin");
-    if (origin !== undefined && origin !== c.env.WEB_ORIGIN) return c.json({ error: "forbidden_origin" }, 403);
+    if (!isAllowedSocketOrigin(c.req.header("origin"), c.env.WEB_ORIGIN, c.req.url)) return c.json({ error: "forbidden_origin" }, 403);
     const scope = c.req.param("scope");
     const target = c.req.param("target");
     if (!isRealtimeScope(scope) || !isRealtimeTarget(scope, target)) return c.json({ error: "invalid_target" }, 400);
