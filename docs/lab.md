@@ -26,11 +26,15 @@ running stack by container name and process group first. `lab/lib/lab.mjs` is th
 
 The data is synthetic: the legacy schema and every migration applied to an empty database, the catalog preview
 account, an empty catalog, and accounts created per run with the run id in the email. Billing, Turnstile, push and
-the Worker are off.
+the Worker are off. The stack starts with a short list of machine variables (`PATH`, `HOME`, Docker and Playwright
+paths) and nothing else from your shell, and `lab:up` refuses to start while `apps/web` holds an env file that
+`next dev` would load (`.env`, `.env.local`, `.env.development`, `.env.development.local`).
 
 ## What verify runs
 
-`lab/verify.sh` refuses uncommitted or untracked changes before anything else, writes `FAIL` to `verdict.txt`,
+`lab/verify.sh` takes no arguments and reads no override from the environment: it hands this checkout, the committed
+`lab/steps.sh` and `evidence/` to `lab/runner.sh`. Only `lab:quality` calls the runner with a stub table, in a
+throwaway repository. The runner refuses uncommitted or untracked changes before anything else, writes `FAIL` to `verdict.txt`,
 records the revision and the machine, and runs the steps in `lab/steps.sh`, cheapest first. It stops at the first
 failure and marks the rest `SKIP`. Then it writes the report, runs the audit, and writes `PASS` only after the audit
 passes.
@@ -72,6 +76,7 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | steps | Any step is missing, failed, skipped, repeated or out of order |
 | tests | A suite log has no single summary, any failure or cancellation, or counts below `lab/audit/floors.json` |
 | measurements | The statistics in `latency.json` do not recompute from its samples, or unit, count, warm-up, load, cores or the `next dev` caveat is missing |
+| contract | The type check failed, a problem was recorded, the requests or statuses are not the expected eight, or a response file is not the one `tsc` checked |
 | flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, or the club name differs across hops |
 | artifacts | A screenshot is missing, duplicated, not a valid PNG, implausibly sized or one colour |
 | verdict | `PASS` without an audit that passed every gate, or a report that says otherwise |

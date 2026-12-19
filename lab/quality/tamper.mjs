@@ -71,6 +71,14 @@ const cases = [
     },
   },
   {
+    name: "edited contract response",
+    gate: "contract",
+    change: (dir) => {
+      editJson(dir, "contract/05-invitePreview.json", (value) => (value.body.memberCount = String(value.body.memberCount)));
+      return "invitePreview memberCount turned into a string after tsc ran";
+    },
+  },
+  {
     name: "swapped invite code",
     gate: "flow",
     change: (dir) => {

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { declaration } from "../contract/typecheck.mjs";
 import { decodePng } from "./png.mjs";
 
 export const SUITES = [
@@ -25,6 +26,17 @@ export const EXPECTED_STEPS = [
   "flow",
   "state",
 ];
+
+export const CONTRACT_CASES = [
+  ["health", "health", 200],
+  ["healthReady", "healthReady", 200],
+  ["inviteCreateSignedOut", "clubInviteCreate", 401],
+  ["inviteCreate", "clubInviteCreate", 200],
+  ["invitePreview", "invitePreview", 200],
+  ["invitePreviewMalformed", "invitePreview", 404],
+  ["inviteAccept", "inviteAccept", 200],
+  ["invitePreviewUsed", "invitePreview", 404],
+].map(([name, key, status]) => ({ name, key, status }));
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
 export const LATENCY = { count: 20, warmup: 5, unit: "ms" };
@@ -233,6 +245,24 @@ export function gateFlow(files, { dbContainer }) {
   return verdictOf("flow", problems, `code ${code} and its token joined ${guest.id} to ${club.slug} once`);
 }
 
+export function gateContract(files) {
+  const summary = json(files, "contract/summary.json");
+  const checked = lines(text(files, "contract/typecheck/check.ts"));
+  const problems = [];
+  if (summary.typecheck !== true) problems.push("the type check did not pass");
+  if (!Array.isArray(summary.problems) || summary.problems.length) problems.push(`recorded problems: ${[summary.problems].flat().join(", ")}`);
+  const recorded = (summary.cases ?? []).map(({ name, key, status }) => ({ name, key, status }));
+  if (JSON.stringify(recorded) !== JSON.stringify(CONTRACT_CASES)) problems.push("summary does not list the expected requests and statuses");
+  CONTRACT_CASES.forEach((expected, index) => {
+    const path = `contract/${String(index + 1).padStart(2, "0")}-${expected.name}.json`;
+    const item = json(files, path);
+    if (item.name !== expected.name || item.key !== expected.key || item.status !== expected.status)
+      problems.push(`${path} is ${item.key} ${item.status}, expected ${expected.key} ${expected.status}`);
+    else if (!checked.includes(declaration(item))) problems.push(`${path} is not the response tsc checked`);
+  });
+  return verdictOf("contract", problems.slice(0, 4), `${CONTRACT_CASES.length} responses are the ones tsc checked against their contract entries`);
+}
+
 export function gateArtifacts(files) {
   const problems = [];
   const found = Object.keys(files).filter((path) => path.toLowerCase().endsWith(".png")).sort();
@@ -281,6 +311,7 @@ const CHECKS = {
   steps: gateSteps,
   tests: gateTests,
   measurements: gateMeasurements,
+  contract: gateContract,
   flow: gateFlow,
   artifacts: gateArtifacts,
   verdict: gateVerdict,

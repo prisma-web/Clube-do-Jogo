@@ -6,7 +6,7 @@ import { repositoryRoot } from "../lib/lab.mjs";
 const contracts = join(repositoryRoot, "packages/data/src/api-contracts.ts");
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9]*$/;
 
-function declaration({ name, key, status, body }) {
+export function declaration({ name, key, status, body }) {
   if (!IDENTIFIER.test(name) || !IDENTIFIER.test(key)) throw Error(`unusable case name ${name} or key ${key}`);
   const literal = JSON.stringify(body);
   if (status >= 200 && status < 300) return `export const ${name}: ApiResponse<"${key}"> = ${literal};`;

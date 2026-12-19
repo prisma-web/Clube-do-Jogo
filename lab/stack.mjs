@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFil
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
-import { EXCLUDED_SERVICES, currentLab, labEnv, webUrl } from "./lib/lab.mjs";
+import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, webUrl } from "./lib/lab.mjs";
 import { capture, checkPortsFree, describe, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
 
 const lab = currentLab();
@@ -152,6 +152,9 @@ async function down() {
 }
 
 async function up() {
+  const ambient = ambientEnvFiles(lab.root);
+  if (ambient.length)
+    throw Error(`next dev would load ${ambient.join(", ")}. The lab runs only on its own local environment: move those files away, or run it from a checkout without them.`);
   await checkPortsFree(lab);
   prepareWorkdir();
   await startSupabase();

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
-import { EXPECTED_STEPS, SUITES, audit, latencyStats } from "../audit/gates.mjs";
+import { CONTRACT_CASES, EXPECTED_STEPS, SUITES, audit, latencyStats } from "../audit/gates.mjs";
+import { declaration } from "../contract/typecheck.mjs";
 
 export const HEAD = "0123456789abcdef0123456789abcdef01234567";
 export const DB_CONTAINER = "supabase_db_clube-lab-test0001";
@@ -122,6 +123,28 @@ export function flow() {
   };
 }
 
+const CONTRACT_BODIES = {
+  health: { status: "ok", catalogConfigured: true, billingEnabled: false },
+  healthReady: { status: "ready" },
+  inviteCreate: { url: `http://127.0.0.1:43122/convite/${"C".repeat(43)}` },
+  invitePreview: { club: { name: "Contrato x" }, sender: "Dona", memberCount: 1 },
+  inviteAccept: { slug: "contrato-x" },
+};
+
+export function contract() {
+  const cases = CONTRACT_CASES.map((item) => ({ ...item, method: "GET", path: "/api/x", body: CONTRACT_BODIES[item.name] ?? { error: "Não autorizado." } }));
+  const files = {
+    "contract/summary.json": JSON.stringify({
+      cases: cases.map(({ name, key, method, path, status }) => ({ name, key, method, path, status })),
+      typecheck: true,
+      problems: [],
+    }),
+    "contract/typecheck/check.ts": ['import type { ApiResponse } from "x";', ...cases.map(declaration)].join("\n") + "\n",
+  };
+  cases.forEach((item, index) => (files[`contract/${String(index + 1).padStart(2, "0")}-${item.name}.json`] = JSON.stringify(item, null, 2)));
+  return files;
+}
+
 export function goodEvidence() {
   const files = {
     "verdict.txt": "FAIL\n",
@@ -133,6 +156,7 @@ export function goodEvidence() {
     "flow/hop1.png": png(400, 300),
     "flow/hop3.png": png(400, 300),
     ...flow(),
+    ...contract(),
   };
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog();
   return files;

@@ -113,6 +113,21 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });
 
+test("contract: failed type check, recorded problem, other requests, edited or missing response", () => {
+  const cases = [
+    editJson("contract/summary.json", (value) => (value.typecheck = false)),
+    editJson("contract/summary.json", (value) => value.problems.push("preview names another club")),
+    editJson("contract/summary.json", (value) => value.cases.pop()),
+    editJson("contract/summary.json", (value) => (value.cases[4].status = 404)),
+    editJson("contract/05-invitePreview.json", (value) => (value.body.memberCount = "1")),
+    editJson("contract/05-invitePreview.json", (value) => (value.status = 404)),
+    edit("contract/typecheck/check.ts", () => "export {};\n"),
+    without("contract/07-inviteAccept.json"),
+    without("contract/summary.json"),
+  ];
+  cases.forEach((files, index) => assert.deepEqual(failed(files), ["contract"], `case ${index}`));
+});
+
 test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () => {
   const blank = png(400, 300, () => [255, 255, 255]);
   const cases = [

@@ -9,6 +9,7 @@ import { EXPECTED_STEPS } from "../audit/gates.mjs";
 
 const lab = fileURLToPath(new URL("..", import.meta.url));
 const verify = join(lab, "verify.sh");
+const runner = join(lab, "runner.sh");
 const scratch = mkdtempSync(join(tmpdir(), "lab-verify-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -36,9 +37,9 @@ function world(name, { steps = {}, report, audit, dirty } = {}) {
     "",
   ].join("\n");
   writeFileSync(join(base, "steps.sh"), table);
-  const run = spawnSync("bash", [verify], {
+  const run = spawnSync("bash", [runner, repo, join(base, "steps.sh"), join(base, "evidence")], {
     encoding: "utf8",
-    env: { ...process.env, LAB_ROOT: repo, LAB_STEP_TABLE: join(base, "steps.sh"), LAB_EVIDENCE_ROOT: join(base, "evidence"), MARKS: marks },
+    env: { ...process.env, MARKS: marks },
   });
   const folders = readdirSync(join(base, "evidence"));
   const evidence = folders.length === 1 ? join(base, "evidence", folders[0]) : null;
@@ -98,4 +99,16 @@ test("the real step table runs exactly the steps the audit expects", () => {
     encoding: "utf8",
   });
   assert.deepEqual(labels.trim().split("\n"), EXPECTED_STEPS);
+});
+
+test("verify.sh runs the committed step table on its own checkout and reads no override from the environment", () => {
+  const source = readFileSync(verify, "utf8");
+  assert.doesNotMatch(source, /\$\{?LAB_/);
+  assert.match(source, /^exec bash "\$here\/runner\.sh" "\$root" "\$here\/steps\.sh" "\$root\/evidence"$/m);
+});
+
+test("the runner refuses to start without a checkout, a step table and an evidence root", () => {
+  const run = spawnSync("bash", [runner], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /Usage/);
 });

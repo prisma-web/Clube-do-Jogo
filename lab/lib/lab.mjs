@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,9 +30,39 @@ export function webUrl(lab) {
   return `http://127.0.0.1:${lab.ports.web}`;
 }
 
-export function labEnv(lab) {
+const PASSED_THROUGH = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "TMPDIR",
+  "TERM",
+  "CI",
+  "XDG_RUNTIME_DIR",
+  "XDG_CONFIG_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_DATA_HOME",
+  "DOCKER_HOST",
+  "DOCKER_CONFIG",
+  "DOCKER_CONTEXT",
+  "PLAYWRIGHT_CHROMIUM_PATH",
+  "PLAYWRIGHT_BROWSERS_PATH",
+  "EVIDENCE",
+  "LAB_RUN_ID",
+];
+const NEXT_ENV_FILES = [".env", ".env.local", ".env.development", ".env.development.local"];
+
+export function ambientEnvFiles(root) {
+  return NEXT_ENV_FILES.map((name) => `apps/web/${name}`).filter((path) => existsSync(join(root, path)));
+}
+
+export function labEnv(lab, source = process.env) {
   return {
-    ...process.env,
+    ...Object.fromEntries(PASSED_THROUGH.filter((name) => source[name] !== undefined).map((name) => [name, source[name]])),
     CLUBE_SUPABASE_WORKDIR: lab.workdir,
     CATALOG_LOCAL_DIR: lab.catalogDir,
   };
