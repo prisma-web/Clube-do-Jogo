@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { emulatorDown } from "./android/device.mjs";
+import { simulatorDown } from "./ios/device.mjs";
 import { EXCLUDED_SERVICES, ambientEnvFiles, currentLab, labEnv, webUrl } from "./lib/lab.mjs";
-import { capture, checkPortsFree, describe, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
+import { capture, checkPortsFree, describe, dockerHolders, listening, names, processGroup, recordedWeb, webListener } from "./lib/ownership.mjs";
 
 const lab = currentLab();
 const cli = join(lab.root, "node_modules/.bin/supabase");
@@ -134,8 +135,22 @@ async function stopWeb() {
   rmSync(lab.pidFile, { force: true });
 }
 
+const catalogLabel = `label=com.docker.compose.project=${lab.catalog.composeProject}`;
+const compose = (...args) => run("docker", ["compose", "-p", lab.catalog.composeProject, "-f", join(lab.root, "compose.yaml"), ...args]);
+
+async function startCatalog() {
+  const holders = dockerHolders(lab.catalog.port);
+  if (holders.length === 1 && holders[0] === lab.catalog.container) return say(`Catalog database ${lab.catalog.container} is already running`);
+  if (holders.length) throw Error(`Port ${lab.catalog.port} (catalog database) is held by container ${holders.join(", ")}, not this lab.`);
+  if (await listening(lab.catalog.port)) throw Error(`Port ${lab.catalog.port} (catalog database) is held by a process outside Docker.`);
+  say(`Starting the catalog database as ${lab.catalog.composeProject}`);
+  await compose("up", "-d", "--wait", "database");
+}
+
 function leftovers() {
   return [
+    ...names(capture("docker", ["ps", "-a", "--filter", catalogLabel, "--format", "{{.Names}}"])).map((name) => `container ${name}`),
+    ...names(capture("docker", ["volume", "ls", "--filter", catalogLabel, "--format", "{{.Name}}"])).map((name) => `volume ${name}`),
     ...names(capture("docker", ["ps", "-a", "--filter", projectLabel, "--format", "{{.Names}}"])).map((name) => `container ${name}`),
     ...names(capture("docker", ["volume", "ls", "--filter", projectLabel, "--format", "{{.Name}}"])).map((name) => `volume ${name}`),
   ];
@@ -143,7 +158,12 @@ function leftovers() {
 
 async function down() {
   await emulatorDown(lab);
+  await simulatorDown(lab);
   await stopWeb();
+  if (leftovers().some((item) => item.includes(lab.catalog.composeProject))) {
+    say(`Stopping the catalog database ${lab.catalog.composeProject} and removing its volume`);
+    await compose("down", "-v");
+  }
   if (leftovers().length) {
     say(`Stopping Supabase ${lab.projectId} and removing its volumes`);
     await run(cli, ["stop", "--no-backup", "--workdir", lab.workdir]);
@@ -161,6 +181,7 @@ async function up() {
   prepareWorkdir();
   await startSupabase();
   await checkPortsFree(lab);
+  await startCatalog();
   await seed();
   await startWeb();
 }

@@ -120,6 +120,17 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
     editJson("android/device.json", (value) => (value.apk.sha256 = "b".repeat(64))),
     editJson("android/device.json", (value) => (value.reversedPorts = [])),
     without("android/device.json"),
+    editJson("flow/hop4.json", (value) => (value.surface = "web")),
+    editJson("flow/hop4.json", (value) => (value.sawClub = false)),
+    editJson("flow/hop4.json", (value) => (value.account.id = "44444444-4444-4444-8444-444444444444")),
+    editJson("flow/hop4.json", (value) => (value.expectedClubName = "Outro")),
+    editJson("flow/hop4.json", (value) => (value.build.bundleSha256 = "e".repeat(64))),
+    editJson("flow/hop4.json", (value) => (value.device.udid = "00000000-0000-0000-0000-000000000002")),
+    editJson("ios/build.json", (value) => (value.revision = "f".repeat(40))),
+    editJson("ios/build.json", (value) => (value.host = "another-mac")),
+    editJson("ios/device.json", (value) => (value.forwardedPorts = [])),
+    without("ios/build.json"),
+    without("flow/hop4.json"),
     without("flow/state.json"),
     edit("flow/hop2.json", () => "{not json"),
   ];
@@ -145,6 +156,27 @@ test("flow and measurements: an APK built from another revision or not recorded"
   assert.deepEqual(failed(editJson("android/build.json", (value) => (value.revision = "f".repeat(40)))), ["flow"]);
   assert.deepEqual(failed(editJson("android/build.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements", "flow"]);
   assert.deepEqual(failed(without("android/build.json")), ["measurements", "flow"]);
+});
+
+test("services: a Worker with other routes, another key, a leaked private key or left running; a catalog that failed, is empty or elsewhere", () => {
+  const cases = [
+    editJson("worker/summary.json", (value) => (value.cases[3].status = 200)),
+    editJson("worker/summary.json", (value) => value.cases.pop()),
+    editJson("worker/summary.json", (value) => (value.cases[0].body = { ok: false })),
+    editJson("worker/summary.json", (value) => (value.cases[1].body.keys[0].x = "z".repeat(43))),
+    editJson("worker/summary.json", (value) => (value.cases[1].body.keys[0].d = "private")),
+    editJson("worker/summary.json", (value) => (value.cases[2].body.methods = ["google", "email_code"])),
+    editJson("worker/summary.json", (value) => (value.stopped = false)),
+    editJson("worker/summary.json", (value) => value.problems.push("port still held")),
+    editJson("catalog/summary.json", (value) => (value.commands[2].exit = 1)),
+    editJson("catalog/summary.json", (value) => value.commands.pop()),
+    editJson("catalog/summary.json", (value) => (value.published = 0)),
+    editJson("catalog/summary.json", (value) => (value.container = "clube-public-local-database-1")),
+    editJson("catalog/summary.json", (value) => value.leftoverDatabases.push("catalog_worker_test_1")),
+    without("worker/summary.json"),
+    without("catalog/summary.json"),
+  ];
+  cases.forEach((files, index) => assert.deepEqual(failed(files), ["services"], `case ${index}`));
 });
 
 test("artifacts: truncated, blank, tiny, missing, duplicated or not a PNG", () => {

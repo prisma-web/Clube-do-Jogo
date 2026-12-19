@@ -13,6 +13,7 @@ export const SUITES = [
   "test:migrations",
   "test:backup",
   "test:media-cli",
+  "test:cf-api",
 ].map((script) => ({ script, label: script.replace(":", "-") }));
 
 export const EXPECTED_STEPS = [
@@ -20,11 +21,15 @@ export const EXPECTED_STEPS = [
   "dependencies",
   ...SUITES.map((suite) => suite.label),
   "reset",
+  "worker",
+  "catalog",
   "contract",
   "latency",
   "clean",
   "android-build",
+  "ios-build",
   "android-up",
+  "ios-up",
   "startup",
   "flow",
   "state",
@@ -41,7 +46,16 @@ export const CONTRACT_CASES = [
   ["invitePreviewUsed", "invitePreview", 404],
 ].map(([name, key, status]) => ({ name, key, status }));
 
-export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
+export const WORKER_CASES = [
+  ["health", "GET", "/health", 200],
+  ["jwks", "GET", "/.well-known/jwks.json", 200],
+  ["methods", "GET", "/v1/auth/methods", 200],
+  ["meSignedOut", "GET", "/v1/auth/me", 401],
+  ["emailCodeNotConfigured", "POST", "/v1/auth/email/start", 503],
+].map(([name, method, path, status]) => ({ name, method, path, status }));
+export const CATALOG_COMMANDS = ["migrate", "import", "worker", "portability"];
+
+export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
 export const LATENCY = { count: 20, warmup: 5, unit: "ms" };
 export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
@@ -210,6 +224,9 @@ export function gateFlow(files, { dbContainer }) {
   const hop1 = json(files, "flow/hop1.json");
   const hop2 = json(files, "flow/hop2.json");
   const hop3 = json(files, "flow/hop3.json");
+  const hop4 = json(files, "flow/hop4.json");
+  const iosBuild = json(files, "ios/build.json");
+  const iosDevice = json(files, "ios/device.json");
   const state = json(files, "flow/state.json");
   const machine = json(files, "machine.json");
   const build = json(files, "android/build.json");
@@ -244,6 +261,17 @@ export function gateFlow(files, { dbContainer }) {
   expect(hop3.apk?.sha256 === build.apk?.sha256, "hop 3 ran another APK than the one this run built");
   expect(hop3.device?.serial === installed.serial && hop3.device?.appId === installed.appId, "hop 3 ran on another device or app than the one installed");
   expect(Array.isArray(installed.reversedPorts) && installed.reversedPorts.length === 2, "the emulator's ports to the lab stack are not recorded");
+
+  expect(hop4.surface === "ios", `hop 4 ran on ${hop4.surface}, not the iOS app`);
+  expect(hop4.account?.id === guest.id && hop4.account?.email === guest.email, "hop 4 signed in as another account than hop 3's");
+  expect(hop4.expectedClubName === hop3.expectedClubName, "hop 4 did not look for hop 3's club");
+  expect(hop4.sawClub === true, "the iOS app did not list the club");
+  expect(iosBuild.revision === revision, `the iOS app was built from ${iosBuild.revision}, the run names ${revision}`);
+  expect(SHA256.test(iosBuild.bundleSha256 ?? "") && SHA256.test(iosBuild.binarySha256 ?? ""), "the iOS build recorded no app");
+  expect(hop4.build?.bundleSha256 === iosBuild.bundleSha256 && hop4.build?.binarySha256 === iosBuild.binarySha256, "hop 4 ran another iOS build than this run's");
+  expect(iosBuild.bundleId === iosDevice.appId && hop4.device?.appId === iosDevice.appId, "the iOS build, the installed app and hop 4 name different apps");
+  expect(hop4.device?.udid === iosDevice.udid && hop4.device?.host === iosDevice.host && iosBuild.host === iosDevice.host, "hop 4 ran on another simulator or Mac than the one prepared");
+  expect(Array.isArray(iosDevice.forwardedPorts) && iosDevice.forwardedPorts.length === 2, "the simulator's ports to the lab stack are not recorded");
 
   expect(state.container === dbContainer, `state read from ${state.container}, the lab database is ${dbContainer}`);
   const club = state.club ?? {};
@@ -286,6 +314,32 @@ export function gateContract(files) {
     else if (!checked.includes(declaration(item))) problems.push(`${path} is not the response tsc checked`);
   });
   return verdictOf("contract", problems.slice(0, 4), `${CONTRACT_CASES.length} responses are the ones tsc checked against their contract entries`);
+}
+
+export function gateServices(files, { catalogContainer }) {
+  const worker = json(files, "worker/summary.json");
+  const catalog = json(files, "catalog/summary.json");
+  const problems = [];
+  const got = (worker.cases ?? []).map(({ name, method, path, status }) => ({ name, method, path, status }));
+  if (JSON.stringify(got) !== JSON.stringify(WORKER_CASES)) problems.push("the Worker did not answer the expected routes with the expected statuses");
+  const body = (name) => (worker.cases ?? []).find((item) => item.name === name)?.body;
+  if (body("health")?.ok !== true) problems.push("the Worker's /health did not say ok");
+  const key = body("jwks")?.keys?.[0] ?? {};
+  const given = worker.signingKey ?? {};
+  if (!given.x || key.x !== given.x || key.y !== given.y || key.kid !== given.kid || key.d !== undefined)
+    problems.push("the Worker's JWKS is not the public half of the key this run gave it");
+  if (JSON.stringify(body("methods")) !== JSON.stringify({ methods: ["google"] })) problems.push("the Worker offers sign-in methods the lab did not configure");
+  if (worker.stopped !== true) problems.push("the Worker was not stopped");
+  if (!Array.isArray(worker.problems) || worker.problems.length) problems.push(`Worker problems: ${[worker.problems].flat().join(", ")}`);
+
+  if (catalog.container !== catalogContainer) problems.push(`catalog ran in ${catalog.container}, the lab's is ${catalogContainer}`);
+  const ran = (catalog.commands ?? []).map((command) => command.name);
+  if (JSON.stringify(ran) !== JSON.stringify(CATALOG_COMMANDS)) problems.push(`catalog ran ${ran.join(", ") || "nothing"}, expected ${CATALOG_COMMANDS.join(", ")}`);
+  if ((catalog.commands ?? []).some((command) => command.exit !== 0)) problems.push("a catalog command failed");
+  if (!Number.isInteger(catalog.published) || catalog.published < 1) problems.push(`the catalog holds ${catalog.published} published games after the import`);
+  if (!Array.isArray(catalog.leftoverDatabases) || catalog.leftoverDatabases.length)
+    problems.push(`catalog tests left databases behind: ${[catalog.leftoverDatabases].flat().join(", ")}`);
+  return verdictOf("services", problems.slice(0, 5), `the Worker answered ${WORKER_CASES.length} routes with the lab's key, the catalog worker migrated, imported ${catalog.published} games and passed its two suites`);
 }
 
 export function gateArtifacts(files) {
@@ -337,6 +391,7 @@ const CHECKS = {
   tests: gateTests,
   measurements: gateMeasurements,
   contract: gateContract,
+  services: gateServices,
   flow: gateFlow,
   artifacts: gateArtifacts,
   verdict: gateVerdict,
