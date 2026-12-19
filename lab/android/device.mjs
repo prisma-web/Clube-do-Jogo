@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, openSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -32,7 +32,7 @@ export function recordedEmulator(lab) {
     const owned =
       processGroup(pid) === pid &&
       readlinkSync(`/proc/${pid}/cwd`) === lab.root &&
-      args[0] === join(androidSdk(), "emulator/emulator") &&
+      readlinkSync(`/proc/${pid}/exe`).startsWith(`${realpathSync(join(androidSdk(), "emulator"))}/`) &&
       args[args.indexOf("-avd") + 1] === avd &&
       args[args.indexOf("-port") + 1] === String(consolePort);
     return owned ? pid : null;
