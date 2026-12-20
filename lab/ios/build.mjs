@@ -26,6 +26,7 @@ const exports = Object.entries({ ...settings, CI: "1" })
   .map(([name, value]) => `export ${name}=${quote(value)}`)
   .join("\n");
 const inputs = prebuildInputs(lab.root, settings);
+const GENERATED_ON_THE_MAC = ["/apps/mobile/ios/"];
 const started = Date.now();
 
 mac.run(`mkdir -p ${mac.dir}/src`);
@@ -36,6 +37,7 @@ const ignored = execFileSync("git", ["-C", lab.root, "ls-files", "-z", "--others
   .split("\0")
   .filter(Boolean)
   .map((path) => `/${path}`)
+  .concat(GENERATED_ON_THE_MAC)
   .join("\0");
 mac.copyTo(`${lab.root}/`, `${mac.dir}/src/`, ["--delete", "--from0", "--exclude-from=-", "--filter=:- .gitignore", "--exclude", ".git"], ignored);
 console.log(`Tracked files mirrored to ${mac.host}:${mac.dir}/src; nothing git ignores here was sent`);
