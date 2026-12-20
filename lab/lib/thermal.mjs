@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 const COUNTERS = { core: "core_throttle_count", package: "package_throttle_count" };
 
@@ -15,3 +16,23 @@ export function throttleCounts(root = "/sys/devices/system/cpu") {
 }
 
 export const throttledBetween = (before, after) => after.core !== before.core || after.package !== before.package;
+
+export const COOLDOWN = { quietMs: 10000, limitMs: 180000, intervalMs: 1000 };
+
+export async function settled({ read = throttleCounts, sleep = delay, now = Date.now, quietMs, limitMs, intervalMs } = COOLDOWN) {
+  const started = now();
+  const first = read();
+  let last = first;
+  let stillSince = started;
+  while (now() - stillSince < quietMs) {
+    if (now() - started >= limitMs)
+      throw Error(
+        `The machine is still throttling after ${limitMs / 1000} s: core ${first.core}→${last.core}, package ${first.package}→${last.package}. Measure when it is cooler.`,
+      );
+    await sleep(intervalMs);
+    const next = read();
+    if (throttledBetween(last, next)) stillSince = now();
+    last = next;
+  }
+  return now() - started;
+}

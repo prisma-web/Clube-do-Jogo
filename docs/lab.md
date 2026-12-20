@@ -136,8 +136,9 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 
 The catalog studio, sign-in through the Worker (it needs Google or a mail provider), the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
-Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step reads
-the CPU's thermal throttle counters before and after its samples, and the audit refuses a run where they moved. The
+Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step waits
+up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds, reads them before and after
+its samples, and the audit refuses a run where they moved. The
 screenshots show the flow ran; nothing compares them with a design.
 
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by

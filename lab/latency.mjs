@@ -7,7 +7,7 @@ import { LATENCY, latencyStats } from "./audit/gates.mjs";
 import { accessToken, createAccount, supabaseKeys } from "./lib/accounts.mjs";
 import { currentLab, webUrl } from "./lib/lab.mjs";
 import { assertOwnStack } from "./lib/ownership.mjs";
-import { throttleCounts, throttledBetween } from "./lib/thermal.mjs";
+import { COOLDOWN, settled, throttleCounts, throttledBetween } from "./lib/thermal.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
 if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run through npm run lab:verify");
@@ -28,6 +28,7 @@ async function sample() {
   return Math.round(elapsed * 1000) / 1000;
 }
 
+const cooldown = { ...COOLDOWN, waitedMs: await settled() };
 const thermalThrottle = { before: throttleCounts() };
 const before = loadavg();
 const warmup = [];
@@ -50,6 +51,7 @@ const result = {
   sequential: true,
   loadAverage: { before, after },
   cores: cpus().length,
+  cooldown,
   thermalThrottle,
   throttled: throttledBetween(thermalThrottle.before, thermalThrottle.after),
   target: "next dev on the lab stack, not a production build: these numbers measure the lab, not the product",
