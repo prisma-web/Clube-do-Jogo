@@ -111,7 +111,7 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | revisions | The recorded revision is not the checkout's `HEAD`, or the checkout has changes |
 | steps | Any step is missing, failed, skipped, repeated or out of order, a step's log is missing, empty or does not start with the command `lab/steps.sh` has for it, or `timings.txt` skips a step |
 | tests | A suite log (the lab's own suite included) has no single summary, any failure, cancellation or todo, counts below `lab/audit/floors.json`, or more skipped tests than its floors allow |
-| measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples; unit, count, warm-up samples, load, the run's core count, a time inside the run or the caveat is missing; the latency is of another route or signed out; the emulator reported a thermal status other than 0; or the cold start measured another APK than the one this run built and the emulator had installed |
+| measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples; unit, count, warm-up samples, load, the run's core count, a time inside the run or the caveat is missing; the latency step's thermal throttle counters moved or are missing; the latency is of another route or signed out; the emulator reported a thermal status other than 0; or the cold start measured another APK than the one this run built and the emulator had installed |
 | contract | `tsc`, run again by the audit on the recorded bodies, refuses one; a problem was recorded; the requests or statuses are not the expected eight; health is not ready; or the invite responses do not carry the created token, this run's club and one member |
 | services | The Worker did not answer its five routes as expected, its JWKS is not this run's key, it ran with another issuer, origin or address than the lab's, its log is missing, it was left running, or the catalog commands are not the expected ones, failed, ran elsewhere, imported fewer than the pilot's 100 games or left databases behind |
 | flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, a time is older than the run, hop 3 did not run on the Android app, or the APK built from this revision is not the one the emulator reported as installed when it was set up and when hop 3 ran, the APK was built against another stack, the emulator's ports are not this lab's, or hop 4 did not see the club in the iOS build of this revision: Maestro's log must show the lab's simulator, the launch of the lab's app, the club, the home tab and the screenshot, and the simulator must report the built app as installed |
@@ -136,7 +136,8 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 
 The catalog studio, sign-in through the Worker (it needs Google or a mail provider), the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
-Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The
+Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step reads
+the CPU's thermal throttle counters before and after its samples, and the audit refuses a run where they moved. The
 screenshots show the flow ran; nothing compares them with a design.
 
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by
