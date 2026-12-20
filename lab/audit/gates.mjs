@@ -1,0 +1,418 @@
+import { createHash } from "node:crypto";
+import { declaration } from "../contract/typecheck.mjs";
+import { throttledBetween } from "../lib/thermal.mjs";
+import { decodePng } from "./png.mjs";
+
+export const SUITES = [
+  "lab:quality",
+  "test",
+  "test:domain",
+  "test:data",
+  "test:api",
+  "test:mobile",
+  "test:lint",
+  "test:release-notes",
+  "test:migrations",
+  "test:backup",
+  "test:media-cli",
+].map((script) => ({ script, label: script === "lab:quality" ? "quality" : script.replace(":", "-") }));
+
+export const EXPECTED_STEPS = [
+  "quality",
+  "dependencies",
+  ...SUITES.map((suite) => suite.label).filter((label) => label !== "quality"),
+  "reset",
+  "contract",
+  "latency",
+  "clean",
+  "flow",
+  "state",
+];
+
+export const CONTRACT_CASES = [
+  ["health", "health", 200],
+  ["healthReady", "healthReady", 200],
+  ["inviteCreateSignedOut", "clubInviteCreate", 401],
+  ["inviteCreate", "clubInviteCreate", 200],
+  ["invitePreview", "invitePreview", 200],
+  ["invitePreviewMalformed", "invitePreview", 404],
+  ["inviteAccept", "inviteAccept", 200],
+  ["invitePreviewUsed", "invitePreview", 404],
+].map(([name, key, status]) => ({ name, key, status }));
+
+export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
+export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
+export const SCREENSHOT = { colours: 64, dominant: 0.9 };
+const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+const CODE = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+const SHA = /^[0-9a-f]{40}$/;
+
+const round = (value) => Math.round(value * 1000) / 1000;
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+function text(files, path) {
+  const value = files[path];
+  return value === undefined ? undefined : Buffer.isBuffer(value) ? value.toString("utf8") : String(value);
+}
+
+function json(files, path) {
+  const raw = text(files, path);
+  if (raw === undefined) throw Error(`${path} is missing`);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw Error(`${path} is not JSON`);
+  }
+}
+
+function lines(raw) {
+  return (raw ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+function verdictOf(gate, problems, passReason) {
+  return problems.length
+    ? { gate, status: "fail", reason: problems.join("; ") }
+    : { gate, status: "pass", reason: passReason };
+}
+
+function guarded(gate, check) {
+  try {
+    return check();
+  } catch (error) {
+    return { gate, status: "fail", reason: error.message };
+  }
+}
+
+export function latencyStats(samples) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const n = sorted.length;
+  const middle = Math.floor(n / 2);
+  return {
+    min: round(sorted[0]),
+    median: round(n % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2),
+    p95: round(sorted[Math.ceil(0.95 * n) - 1]),
+    max: round(sorted[n - 1]),
+    mean: round(sorted.reduce((sum, value) => sum + value, 0) / n),
+  };
+}
+
+export function parseSuiteCounts(raw) {
+  const counts = {};
+  for (const name of COUNTS) {
+    const found = [...raw.matchAll(new RegExp(`^(?:ℹ|#) ${name} (\\d+)$`, "gm"))];
+    if (found.length !== 1) throw Error(`expected one "${name}" count, found ${found.length}`);
+    counts[name] = Number(found[0][1]);
+  }
+  return counts;
+}
+
+export function gateRevisions(files, { head, porcelain }) {
+  const problems = [];
+  const recorded = lines(text(files, "revisions.txt"));
+  if (!recorded.length) problems.push("revisions.txt is missing or empty");
+  else if (recorded.length !== 1) problems.push(`expected one repository, found ${recorded.length}`);
+  const [dir, revision] = (recorded[0] ?? "").split(/\s+/);
+  if (recorded.length && (dir !== "." || !SHA.test(revision ?? ""))) problems.push(`unreadable revision line "${recorded[0]}"`);
+  else if (recorded.length && revision !== head) problems.push(`recorded ${revision}, checkout is at ${head}`);
+  if (porcelain.trim()) problems.push(`checkout has uncommitted changes: ${lines(porcelain).slice(0, 5).join(", ")}`);
+  return verdictOf("revisions", problems, `evidence names ${head}, checkout clean`);
+}
+
+export function gateSteps(files, { steps }) {
+  const recorded = lines(text(files, "steps.txt"));
+  const expected = EXPECTED_STEPS.map((label) => `PASS ${label}`);
+  const problems = [];
+  if (recorded.length !== expected.length) problems.push(`expected ${expected.length} steps, found ${recorded.length}`);
+  expected.forEach((line, index) => {
+    if (recorded[index] !== line) problems.push(`step ${index + 1} is "${recorded[index] ?? "missing"}", expected "${line}"`);
+  });
+  const table = (steps ?? []).map((step) => step.label);
+  if (JSON.stringify(table) !== JSON.stringify(EXPECTED_STEPS)) problems.push("the committed step table does not list the expected steps");
+  for (const { label, command } of steps ?? []) {
+    const log = text(files, `${label}.log`);
+    if (log === undefined) problems.push(`${label}.log is missing`);
+    else if (log.split("\n")[0] !== `$ ${command}`) problems.push(`${label}.log does not start with the committed command "$ ${command}"`);
+    else if (!lines(log).slice(1).length) problems.push(`${label}.log has no output`);
+  }
+  const timings = lines(text(files, "timings.txt"));
+  const timed = [...EXPECTED_STEPS, "total"];
+  if (timings.length !== timed.length || !timed.every((label, index) => new RegExp(`^${label} \\d+$`).test(timings[index])))
+    problems.push("timings.txt does not time every step and the total");
+  if (!lines(text(files, "report.log")).length) problems.push("report.log is missing or empty");
+  return verdictOf("steps", problems.slice(0, 4), `${expected.length} steps passed in order, each with the output of its committed command`);
+}
+
+export function gateTests(files, { floors }) {
+  const problems = [];
+  let total = 0;
+  for (const { label, script } of SUITES) {
+    const raw = text(files, `${label}.log`);
+    const floor = floors?.[script];
+    if (!floor) {
+      problems.push(`${script}: no floor`);
+      continue;
+    }
+    if (raw === undefined) {
+      problems.push(`${script}: ${label}.log is missing`);
+      continue;
+    }
+    let counts;
+    try {
+      counts = parseSuiteCounts(raw);
+    } catch (error) {
+      problems.push(`${script}: ${error.message}`);
+      continue;
+    }
+    total += counts.tests;
+    if (counts.fail || counts.cancelled) problems.push(`${script}: ${counts.fail} failed, ${counts.cancelled} cancelled`);
+    if (counts.pass + counts.skipped + counts.todo !== counts.tests)
+      problems.push(`${script}: pass ${counts.pass} + skipped ${counts.skipped} + todo ${counts.todo} is not tests ${counts.tests}`);
+    if (counts.tests < floor.tests) problems.push(`${script}: ${counts.tests} tests, floor ${floor.tests}`);
+    if (counts.pass < floor.pass) problems.push(`${script}: ${counts.pass} passed, floor ${floor.pass}`);
+    if (counts.skipped > floor.tests - floor.pass)
+      problems.push(`${script}: ${counts.skipped} skipped, the floors allow ${floor.tests - floor.pass}`);
+    if (counts.todo) problems.push(`${script}: ${counts.todo} todo`);
+  }
+  return verdictOf("tests", problems, `${SUITES.length} suites, ${total} tests, all at or above their floors`);
+}
+
+export function gateMeasurements(files) {
+  const latency = json(files, "latency.json");
+  const machine = json(files, "machine.json");
+  const problems = [];
+  const samples = latency.samples;
+  if (latency.unit !== LATENCY.unit) problems.push(`unit is ${latency.unit}, expected ${LATENCY.unit}`);
+  if (latency.warmup !== LATENCY.warmup) problems.push(`warm-up is ${latency.warmup}, expected ${LATENCY.warmup}`);
+  if (latency.count !== LATENCY.count) problems.push(`count is ${latency.count}, expected ${LATENCY.count}`);
+  if (!Array.isArray(samples) || samples.length !== latency.count)
+    problems.push(`${samples?.length ?? 0} raw samples for a count of ${latency.count}`);
+  else if (!samples.every((value) => Number.isFinite(value) && value > 0)) problems.push("a sample is not a positive number");
+  else if (JSON.stringify(latencyStats(samples)) !== JSON.stringify(latency.stats))
+    problems.push(`reported ${JSON.stringify(latency.stats)}, raw samples give ${JSON.stringify(latencyStats(samples))}`);
+  const thermal = latency.thermalThrottle;
+  const counters = [thermal?.before?.core, thermal?.before?.package, thermal?.after?.core, thermal?.after?.package];
+  if (!counters.every((value) => Number.isInteger(value) && value >= 0)) problems.push("thermal throttle counters before and after are not recorded");
+  else if (thermal.after.core < thermal.before.core || thermal.after.package < thermal.before.package)
+    problems.push("a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(thermal.before, thermal.after))
+    problems.push(
+      `the machine throttled during the measurement: core ${thermal.before.core}→${thermal.after.core}, package ${thermal.before.package}→${thermal.after.package}`,
+    );
+  const discarded = latency.discardedAttempts;
+  if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
+    problems.push(`discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
+  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
+    problems.push("an attempt was discarded although the throttle counters it recorded did not move");
+  if (latency.throttled !== false) problems.push("measurement was throttled or does not say");
+  const load = latency.loadAverage;
+  if (![load?.before, load?.after].every((value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)))
+    problems.push("load average before and after is not recorded");
+  if (!Number.isInteger(latency.cores) || latency.cores < 1) problems.push("core count is not recorded");
+  else if (latency.cores !== machine.cores) problems.push(`measured on ${latency.cores} cores, the run's machine has ${machine.cores}`);
+  const warm = latency.warmupSamples;
+  if (!Array.isArray(warm) || warm.length !== latency.warmup || !warm.every((value) => Number.isFinite(value) && value > 0))
+    problems.push(`${warm?.length ?? 0} raw warm-up samples for a warm-up of ${latency.warmup}`);
+  if (latency.signedIn !== true) problems.push("the request was not signed in");
+  if (typeof latency.measuredAt !== "string" || !(at(latency.measuredAt) >= at(machine.startedAt)))
+    problems.push("was not measured during this run");
+  if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
+    problems.push("does not say it measures next dev and not a production build");
+  if (latency.route !== LATENCY.route) problems.push(`route is ${latency.route}, expected ${LATENCY.route}`);
+  return verdictOf(
+    "measurements",
+    problems,
+    `${latency.count} samples after ${latency.warmup} warm-up recompute to median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms`,
+  );
+}
+
+function at(value) {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) throw Error(`unreadable time "${value}"`);
+  return time;
+}
+
+function retyped(typecheck, names) {
+  if (!typecheck) return ["the audit did not run tsc on the recorded responses"];
+  if (typecheck.error) return [`tsc could not check the recorded responses: ${typecheck.error}`];
+  const failing = (typecheck.failing ?? []).filter((name) => names.includes(name));
+  if (failing.length) return [`tsc refuses the recorded response of ${failing.join(", ")}`];
+  if (!typecheck.ok && !(typecheck.failing ?? []).length) return ["tsc failed on the recorded responses"];
+  return [];
+}
+
+export function gateFlow(files, { dbContainer, typecheck }) {
+  const hop1 = json(files, "flow/hop1.json");
+  const hop2 = json(files, "flow/hop2.json");
+  const hop3 = json(files, "flow/hop3.json");
+  const state = json(files, "flow/state.json");
+  const machine = json(files, "machine.json");
+  const problems = [];
+  const expect = (condition, message) => condition || problems.push(message);
+  const { token, code, link } = hop1.invite ?? {};
+  const owner = hop1.owner ?? {};
+  const guest = hop2.account ?? {};
+  const started = at(hop1.startedAt);
+  problems.push(...retyped(typecheck, ["hop2"]));
+
+  expect(started >= at(machine.startedAt), "hop 1 started before this run");
+  expect(hop1.runId === machine.runId, `hop 1 ran as ${hop1.runId}, this run is ${machine.runId}`);
+  for (const [who, account] of [["owner", owner], ["second account", guest]])
+    expect(String(account.email ?? "").includes(`e2e-${machine.runId}-`), `${who} email does not carry the run id`);
+  expect(owner.id && guest.id && owner.id !== guest.id, "owner and second account are not two accounts");
+  expect(TOKEN.test(token ?? "") && String(link ?? "").endsWith(`/convite/${token}`), "hop 1 token is not the one in its link");
+  expect(CODE.test(code ?? ""), `hop 1 code "${code}" is not a short code`);
+
+  expect(hop2.status === 200, `hop 2 preview answered ${hop2.status}`);
+  expect(hop2.request?.path === `/api/invites/${token}`, "hop 2 did not preview hop 1's token");
+  expect(hop2.body?.club?.name === hop1.club?.name, "hop 2 club name differs from hop 1");
+  expect(hop2.body?.memberCount === 1, `hop 2 counted ${hop2.body?.memberCount} members before the second account joined`);
+  expect(typeof hop2.body?.sender === "string" && hop2.body.sender !== "", "hop 2 names no sender");
+
+  expect(hop3.code === code, "hop 3 did not type hop 1's code");
+  expect(hop3.expectedClubName === hop2.body?.club?.name, "hop 3 did not expect hop 2's club name");
+  expect(hop3.account?.id === guest.id, "hop 3 joined as another account");
+  expect(String(hop3.url ?? "").endsWith(`/c/${hop1.club?.slug}`), "hop 3 did not land in hop 1's club");
+
+  expect(state.container === dbContainer, `state read from ${state.container}, the lab database is ${dbContainer}`);
+  const club = state.club ?? {};
+  expect(club.slug === hop1.club?.slug && club.name === hop1.club?.name, "state club is not hop 1's club");
+  expect(club.created_by === owner.id, "state club was not created by hop 1's owner");
+  expect(at(club.created_at) >= started, "state club is older than this run");
+
+  const invites = (state.invites ?? []).filter((invite) => invite.token_hash === sha256(token ?? ""));
+  expect(invites.length === 1, `hop 1 token maps to ${invites.length} invites`);
+  const invite = invites[0] ?? {};
+  expect(invite.code_hash === sha256(String(code ?? "").replace("-", "")), "hop 1 code does not belong to hop 1's invite");
+  expect(invite.club_id === club.id, "invite belongs to another club");
+  expect(invite.uses === 1 && invite.revoked_at === null, `invite used ${invite.uses} times, revoked ${invite.revoked_at}`);
+
+  const memberships = state.memberships ?? [];
+  const joined = memberships.filter((row) => row.user_id === guest.id);
+  expect(joined.length === 1, `second account has ${joined.length} memberships in the club`);
+  const membership = joined[0] ?? {};
+  expect(membership.status === "active" && membership.role === "member", `membership is ${membership.status} ${membership.role}`);
+  expect(membership.joined_at && at(membership.joined_at) >= started, "membership is older than this run");
+  expect(state.queriedAt && membership.joined_at && at(state.queriedAt) >= at(membership.joined_at), "state was read before the second account joined");
+  const others = memberships.filter((row) => row.user_id !== guest.id);
+  expect(others.length === 1 && others[0].user_id === owner.id && others[0].status === "active", "club has members other than its owner and the second account");
+
+  return verdictOf("flow", problems, `code ${code} and its token joined ${guest.id} to ${club.slug} once`);
+}
+
+export function gateContract(files, { typecheck }) {
+  const summary = json(files, "contract/summary.json");
+  const checked = lines(text(files, "contract/typecheck/check.ts"));
+  const { runId } = json(files, "machine.json");
+  const problems = retyped(typecheck, CONTRACT_CASES.map((item) => item.name));
+  const bodies = {};
+  if (summary.typecheck !== true) problems.push("the type check did not pass");
+  if (!Array.isArray(summary.problems) || summary.problems.length) problems.push(`recorded problems: ${[summary.problems].flat().join(", ")}`);
+  const recorded = (summary.cases ?? []).map(({ name, key, status }) => ({ name, key, status }));
+  if (JSON.stringify(recorded) !== JSON.stringify(CONTRACT_CASES)) problems.push("summary does not list the expected requests and statuses");
+  CONTRACT_CASES.forEach((expected, index) => {
+    const path = `contract/${String(index + 1).padStart(2, "0")}-${expected.name}.json`;
+    const item = json(files, path);
+    if (item.name !== expected.name || item.key !== expected.key || item.status !== expected.status)
+      problems.push(`${path} is ${item.key} ${item.status}, expected ${expected.key} ${expected.status}`);
+    else if (!checked.includes(declaration(item))) problems.push(`${path} is not the response tsc checked`);
+    bodies[expected.name] = item;
+  });
+  const expect = (condition, message) => condition || problems.push(message);
+  const token = /\/convite\/([A-Za-z0-9_-]{43})$/.exec(bodies.inviteCreate?.body?.url ?? "")?.[1];
+  expect(bodies.health?.body?.status === "ok", "health did not answer ok");
+  expect(bodies.healthReady?.body?.status === "ready", `health/ready answered ${bodies.healthReady?.body?.status}`);
+  expect(token, "the created invite URL carries no token");
+  expect(bodies.inviteCreateSignedOut?.path === bodies.inviteCreate?.path, "the signed-out request went to another club");
+  for (const name of ["invitePreview", "inviteAccept", "invitePreviewUsed"])
+    expect(bodies[name]?.path === `/api/invites/${token}`, `${name} did not use the created invite's token`);
+  expect(bodies.invitePreview?.body?.club?.name === `Contrato ${runId}`, "the preview names another club");
+  expect(bodies.invitePreview?.body?.memberCount === 1, `the preview counts ${bodies.invitePreview?.body?.memberCount} members`);
+  expect(bodies.inviteAccept?.body?.slug === `contrato-${runId}`, `accepting returned slug ${bodies.inviteAccept?.body?.slug}`);
+  return verdictOf("contract", problems.slice(0, 4), `${CONTRACT_CASES.length} responses are the ones tsc checked against their contract entries`);
+}
+
+export function gateArtifacts(files) {
+  const problems = [];
+  const found = Object.keys(files).filter((path) => path.toLowerCase().endsWith(".png")).sort();
+  for (const path of found) if (!SCREENSHOTS.includes(path)) problems.push(`unexpected screenshot ${path}`);
+  const sizes = [];
+  const digests = new Map();
+  for (const path of SCREENSHOTS) {
+    const data = files[path];
+    if (!Buffer.isBuffer(data)) {
+      problems.push(`${path} is missing`);
+      continue;
+    }
+    try {
+      const image = decodePng(data);
+      if (image.width < 320 || image.width > 8192 || image.height < 200 || image.height > 32768)
+        problems.push(`${path} is ${image.width}x${image.height}`);
+      else if (image.colours < SCREENSHOT.colours) problems.push(`${path} has ${image.colours} colours, a screen has at least ${SCREENSHOT.colours}`);
+      else if (image.dominant > SCREENSHOT.dominant)
+        problems.push(`${path} is ${Math.round(image.dominant * 1000) / 10}% one colour`);
+      else if (digests.has(sha256(data))) problems.push(`${path} is the same image as ${digests.get(sha256(data))}`);
+      else sizes.push(`${path} ${image.width}x${image.height} ${image.colours >= 4096 ? "4096+" : image.colours} colours`);
+      digests.set(sha256(data), path);
+    } catch (error) {
+      problems.push(`${path}: ${error.message}`);
+    }
+  }
+  return verdictOf("artifacts", problems, sizes.join(", "));
+}
+
+function reportProblems(files) {
+  const report = text(files, "report.md") ?? "";
+  let runId;
+  try {
+    runId = json(files, "machine.json").runId;
+  } catch {
+    return ["machine.json is unreadable"];
+  }
+  const problems = [];
+  if (!report.startsWith(`# Lab run ${runId}\n`)) problems.push("report.md is not the report of this run");
+  const [revision] = lines(text(files, "revisions.txt"));
+  if (revision && !report.includes(`\`${revision}\``)) problems.push("report.md does not name the recorded revision");
+  return problems;
+}
+
+export function gateVerdict(files, { pending }) {
+  const verdict = lines(text(files, "verdict.txt"));
+  if (pending)
+    return verdictOf(
+      "verdict",
+      [...(verdict.join() === "FAIL" ? [] : [`verdict is "${verdict.join()}" before the audit`]), ...reportProblems(files)],
+      "FAIL until the audit passes",
+    );
+  const problems = reportProblems(files);
+  if (verdict.join() !== "PASS") problems.push(`verdict is "${verdict.join()}"`);
+  let quality = {};
+  try {
+    quality = json(files, "quality.json");
+  } catch (error) {
+    problems.push(error.message);
+  }
+  const passed = new Set((quality.results ?? []).filter((result) => result.status === "pass").map((result) => result.gate));
+  if (quality.status !== "pass" || !GATES.every((gate) => passed.has(gate)))
+    problems.push("the audit recorded during the run did not pass every gate");
+  if (lines(text(files, "report.md")).at(-1) !== "Overall: PASS") problems.push("report does not end in Overall: PASS");
+  return verdictOf("verdict", problems, "PASS, recorded after an audit that passed every gate");
+}
+
+const CHECKS = {
+  revisions: gateRevisions,
+  steps: gateSteps,
+  tests: gateTests,
+  measurements: gateMeasurements,
+  contract: gateContract,
+  flow: gateFlow,
+  artifacts: gateArtifacts,
+  verdict: gateVerdict,
+};
+
+export const GATES = Object.keys(CHECKS);
+
+export function audit(files, context) {
+  const results = GATES.map((gate) => guarded(gate, () => CHECKS[gate](files, context)));
+  return { status: results.every((result) => result.status === "pass") ? "pass" : "fail", results };
+}

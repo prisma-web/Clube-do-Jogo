@@ -39,6 +39,12 @@ Production changes (Supabase dashboard, Vercel settings, the backup before a mig
 collected in `docs/deploy-runbook.md`. Follow it in order when deploying, and add to it any new
 step that only production needs.
 
+## Lab
+
+`npm run lab:verify` runs every layer on committed code against a local stack of synthetic data and writes an evidence
+folder that `npm run lab:audit -- <folder>` re-checks offline. Read `docs/lab.md` before running it, and attach the
+passing folder when asking for review. `npm run lab:down` stops what it started.
+
 ## Release notes
 
 Every PR either adds a release note in `updates/notes/<slug>.json` for each change a member notices,
