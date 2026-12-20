@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { declaration } from "../contract/typecheck.mjs";
+import { throttledBetween } from "../lib/thermal.mjs";
 import { decodePng } from "./png.mjs";
 
 export const SUITES = [
@@ -213,6 +214,16 @@ export function gateMeasurements(files) {
   const machine = json(files, "machine.json");
   const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
+  const throttle = latency.thermalThrottle;
+  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
+  if (!counters.every((value) => Number.isInteger(value) && value >= 0))
+    problems.push("latency: thermal throttle counters before and after are not recorded");
+  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
+    problems.push("latency: a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(throttle.before, throttle.after))
+    problems.push(
+      `latency: the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
+    );
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);

@@ -7,6 +7,7 @@ import { LATENCY, latencyStats } from "./audit/gates.mjs";
 import { accessToken, createAccount, supabaseKeys } from "./lib/accounts.mjs";
 import { currentLab, webUrl } from "./lib/lab.mjs";
 import { assertOwnStack } from "./lib/ownership.mjs";
+import { throttleCounts, throttledBetween } from "./lib/thermal.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
 if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run through npm run lab:verify");
@@ -27,12 +28,14 @@ async function sample() {
   return Math.round(elapsed * 1000) / 1000;
 }
 
+const thermalThrottle = { before: throttleCounts() };
 const before = loadavg();
 const warmup = [];
 for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample());
 const samples = [];
 for (let i = 0; i < LATENCY.count; i++) samples.push(await sample());
 const after = loadavg();
+thermalThrottle.after = throttleCounts();
 const result = {
   route: "accountExport",
   method: route.method,
@@ -47,9 +50,12 @@ const result = {
   sequential: true,
   loadAverage: { before, after },
   cores: cpus().length,
-  throttled: false,
+  thermalThrottle,
+  throttled: throttledBetween(thermalThrottle.before, thermalThrottle.after),
   target: "next dev on the lab stack, not a production build: these numbers measure the lab, not the product",
   measuredAt: new Date().toISOString(),
 };
 writeFileSync(join(evidence, "latency.json"), JSON.stringify(result, null, 2) + "\n");
-console.log(JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, cores: result.cores }));
+console.log(
+  JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, cores: result.cores, thermalThrottle, throttled: result.throttled }),
+);
