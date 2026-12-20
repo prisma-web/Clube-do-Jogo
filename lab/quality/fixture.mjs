@@ -81,6 +81,7 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
     stats: latencyStats(samples),
     loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
     cores: 32,
+    discardedAttempts: [],
     thermalThrottle: { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } },
     throttled: false,
     target: "next dev on the lab stack, not a production build",
