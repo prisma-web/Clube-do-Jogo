@@ -41,7 +41,7 @@ export const CONTRACT_CASES = [
 ].map(([name, key, status]) => ({ name, key, status }));
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
-export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport" };
+export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -199,6 +199,11 @@ export function gateMeasurements(files) {
     problems.push(
       `the machine throttled during the measurement: core ${thermal.before.core}→${thermal.after.core}, package ${thermal.before.package}→${thermal.after.package}`,
     );
+  const discarded = latency.discardedAttempts;
+  if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
+    problems.push(`discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
+  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
+    problems.push("an attempt was discarded although the throttle counters it recorded did not move");
   if (latency.throttled !== false) problems.push("measurement was throttled or does not say");
   const load = latency.loadAverage;
   if (![load?.before, load?.after].every((value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)))
