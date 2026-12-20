@@ -15,6 +15,7 @@ export const SUITES = [
   "test:migrations",
   "test:backup",
   "test:media-cli",
+  "test:cf-api",
 ].map((script) => ({ script, label: script === "lab:quality" ? "quality" : script.replace(":", "-") }));
 
 export const EXPECTED_STEPS = [
@@ -22,11 +23,15 @@ export const EXPECTED_STEPS = [
   "dependencies",
   ...SUITES.map((suite) => suite.label).filter((label) => label !== "quality"),
   "reset",
+  "worker",
+  "catalog",
   "contract",
   "latency",
   "clean",
   "android-build",
+  "ios-build",
   "android-up",
+  "ios-up",
   "startup",
   "flow",
   "state",
@@ -43,7 +48,22 @@ export const CONTRACT_CASES = [
   ["invitePreviewUsed", "invitePreview", 404],
 ].map(([name, key, status]) => ({ name, key, status }));
 
-export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
+export const WORKER_CASES = [
+  ["health", "GET", "/health", 200],
+  ["jwks", "GET", "/.well-known/jwks.json", 200],
+  ["methods", "GET", "/v1/auth/methods", 200],
+  ["meSignedOut", "GET", "/v1/auth/me", 401],
+  ["emailCodeNotConfigured", "POST", "/v1/auth/email/start", 503],
+].map(([name, method, path, status]) => ({ name, method, path, status }));
+export const CATALOG = { snapshot: "data/catalog/pilot-20260908.jsonl.gz", published: 100 };
+export const CATALOG_COMMANDS = [
+  ["migrate", "apps/catalog-worker/src/cli.ts migrate"],
+  ["import", `apps/catalog-worker/src/portable-snapshot.ts import ${CATALOG.snapshot}`],
+  ["worker", "infra/catalog-db/test-worker-local.ts"],
+  ["portability", "infra/catalog-db/test-portability-local.ts"],
+].map(([name, command]) => ({ name, command }));
+
+export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
 export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
 export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
@@ -268,6 +288,9 @@ export function gateFlow(files, { dbContainer, typecheck }) {
   const hop1 = json(files, "flow/hop1.json");
   const hop2 = json(files, "flow/hop2.json");
   const hop3 = json(files, "flow/hop3.json");
+  const hop4 = json(files, "flow/hop4.json");
+  const iosBuild = json(files, "ios/build.json");
+  const iosDevice = json(files, "ios/device.json");
   const state = json(files, "flow/state.json");
   const machine = json(files, "machine.json");
   const build = json(files, "android/build.json");
@@ -319,6 +342,36 @@ export function gateFlow(files, { dbContainer, typecheck }) {
   );
   expect(hop3.device?.serial === installed.serial && hop3.device?.appId === installed.appId, "hop 3 ran on another device or app than the one installed");
   expect(JSON.stringify(installed.reversedPorts) === JSON.stringify([ports.api, ports.web]), "the emulator's ports do not lead to this lab's API and web");
+
+  expect(hop4.surface === "ios", `hop 4 ran on ${hop4.surface}, not the iOS app`);
+  expect(hop4.account?.id === guest.id && hop4.account?.email === guest.email, "hop 4 signed in as another account than hop 3's");
+  expect(hop4.expectedClubName === hop3.expectedClubName, "hop 4 did not look for hop 3's club");
+  const hop4Log = lines(text(files, "flow/hop4.log"));
+  expect(hop4Log.includes(`Assert that "${hop3.expectedClubName}" is visible... COMPLETED`), "Maestro's log does not show the iOS app listing hop 3's club");
+  expect(hop4Log.at(-1) === "maestro exit 0" && !hop4Log.some((line) => line.endsWith("FAILED")), "Maestro's log does not end in a clean exit");
+  expect(
+    (hop4Log[0] ?? "").startsWith(`Running on ${iosDevice.simulator} - `) && (hop4Log[0] ?? "").endsWith(` - ${iosDevice.udid}`),
+    "Maestro's log does not start on the simulator this run prepared",
+  );
+  for (const line of [`Launch app "${iosDevice.appId}" with clear state and clear keychain... COMPLETED`, 'Assert that "Início" is visible... COMPLETED', "Take screenshot hop4... COMPLETED"])
+    expect(hop4Log.includes(line), `Maestro's log has no "${line}"`);
+  for (const [who, installedApp] of [["the simulator", iosDevice.installed], ["hop 4", hop4.installed]])
+    expect(
+      installedApp?.bundleSha256 === iosBuild.bundleSha256 && installedApp?.binarySha256 === iosBuild.binarySha256,
+      `the app ${who} found installed is not the iOS build of this run`,
+    );
+  const iosSettings = iosBuild.settings ?? {};
+  expect(
+    iosSettings.EXPO_PUBLIC_SUPABASE_URL === local(ports.api) && iosSettings.EXPO_PUBLIC_API_BASE_URL === local(ports.web) && iosSettings.EXPO_PUBLIC_SITE_URL === local(ports.web),
+    "the iOS app was not built against this lab's stack",
+  );
+  expect(iosBuild.entitlements === "none", `the iOS build carries entitlements (${iosBuild.entitlements}), so it may reach the associated domain`);
+  expect(iosBuild.revision === revision, `the iOS app was built from ${iosBuild.revision}, the run names ${revision}`);
+  expect(SHA256.test(iosBuild.bundleSha256 ?? "") && SHA256.test(iosBuild.binarySha256 ?? ""), "the iOS build recorded no app");
+  expect(hop4.build?.bundleSha256 === iosBuild.bundleSha256 && hop4.build?.binarySha256 === iosBuild.binarySha256, "hop 4 ran another iOS build than this run's");
+  expect(iosBuild.bundleId === iosDevice.appId && hop4.device?.appId === iosDevice.appId, "the iOS build, the installed app and hop 4 name different apps");
+  expect(hop4.device?.udid === iosDevice.udid && hop4.device?.host === iosDevice.host && iosBuild.host === iosDevice.host, "hop 4 ran on another simulator or Mac than the one prepared");
+  expect(JSON.stringify(iosDevice.forwardedPorts) === JSON.stringify([ports.api, ports.web]), "the simulator's ports do not lead to this lab's API and web");
 
   expect(state.container === dbContainer, `state read from ${state.container}, the lab database is ${dbContainer}`);
   const club = state.club ?? {};
@@ -376,6 +429,45 @@ export function gateContract(files, { typecheck }) {
   expect(bodies.invitePreview?.body?.memberCount === 1, `the preview counts ${bodies.invitePreview?.body?.memberCount} members`);
   expect(bodies.inviteAccept?.body?.slug === `contrato-${runId}`, `accepting returned slug ${bodies.inviteAccept?.body?.slug}`);
   return verdictOf("contract", problems.slice(0, 4), `${CONTRACT_CASES.length} responses are the ones tsc checked against their contract entries`);
+}
+
+export function gateServices(files, { catalogContainer }) {
+  const worker = json(files, "worker/summary.json");
+  const catalog = json(files, "catalog/summary.json");
+  const problems = [];
+  const got = (worker.cases ?? []).map(({ name, method, path, status }) => ({ name, method, path, status }));
+  if (JSON.stringify(got) !== JSON.stringify(WORKER_CASES)) problems.push("the Worker did not answer the expected routes with the expected statuses");
+  const body = (name) => (worker.cases ?? []).find((item) => item.name === name)?.body;
+  if (body("health")?.ok !== true) problems.push("the Worker's /health did not say ok");
+  const key = body("jwks")?.keys?.[0] ?? {};
+  const given = worker.signingKey ?? {};
+  if (!given.x || key.x !== given.x || key.y !== given.y || key.kid !== given.kid || key.d !== undefined)
+    problems.push("the Worker's JWKS is not the public half of the key this run gave it");
+  if (JSON.stringify(body("methods")) !== JSON.stringify({ methods: ["google"] })) problems.push("the Worker offers sign-in methods the lab did not configure");
+  const machine = json(files, "machine.json");
+  const origin = `http://127.0.0.1:${machine.lab?.workerPort}`;
+  if (worker.origin !== origin) problems.push(`the Worker answered at ${worker.origin}, the lab's is ${origin}`);
+  if (worker.vars?.JWT_ISSUER !== origin || worker.vars?.WEB_ORIGIN !== `http://127.0.0.1:${machine.lab?.ports?.web}`)
+    problems.push("the Worker ran with another issuer or web origin than the lab's");
+  if (given.kid !== `lab-${machine.runId}`) problems.push(`the Worker's key is ${given.kid}, not this run's`);
+  if (JSON.stringify(body("meSignedOut")) !== JSON.stringify({ error: "unauthorized" })) problems.push("the Worker answered a signed-out /v1/auth/me with something other than unauthorized");
+  if (JSON.stringify(body("emailCodeNotConfigured")) !== JSON.stringify({ error: "not_configured" }))
+    problems.push("the Worker's e-mail sign-in did not say it is not configured");
+  if (!lines(text(files, "worker/wrangler.log")).length) problems.push("worker/wrangler.log is missing or empty");
+  if (worker.stopped !== true) problems.push("the Worker was not stopped");
+  if (!Array.isArray(worker.problems) || worker.problems.length) problems.push(`Worker problems: ${[worker.problems].flat().join(", ")}`);
+
+  if (catalog.container !== catalogContainer) problems.push(`catalog ran in ${catalog.container}, the lab's is ${catalogContainer}`);
+  const ran = (catalog.commands ?? []).map(({ name, command }) => ({ name, command }));
+  if (JSON.stringify(ran) !== JSON.stringify(CATALOG_COMMANDS))
+    problems.push(`catalog ran ${ran.map((item) => item.command).join(", ") || "nothing"}, expected ${CATALOG_COMMANDS.map((item) => item.command).join(", ")}`);
+  if (catalog.snapshot !== CATALOG.snapshot) problems.push(`catalog imported ${catalog.snapshot}, expected ${CATALOG.snapshot}`);
+  if ((catalog.commands ?? []).some((command) => command.exit !== 0)) problems.push("a catalog command failed");
+  if (!Number.isInteger(catalog.published) || catalog.published < CATALOG.published)
+    problems.push(`the catalog holds ${catalog.published} published games after the import, the pilot snapshot has ${CATALOG.published}`);
+  if (!Array.isArray(catalog.leftoverDatabases) || catalog.leftoverDatabases.length)
+    problems.push(`catalog tests left databases behind: ${[catalog.leftoverDatabases].flat().join(", ")}`);
+  return verdictOf("services", problems.slice(0, 5), `the Worker answered ${WORKER_CASES.length} routes with the lab's key, the catalog worker migrated, imported ${catalog.published} games and passed its two suites`);
 }
 
 export function gateArtifacts(files) {
@@ -451,6 +543,7 @@ const CHECKS = {
   tests: gateTests,
   measurements: gateMeasurements,
   contract: gateContract,
+  services: gateServices,
   flow: gateFlow,
   artifacts: gateArtifacts,
   verdict: gateVerdict,

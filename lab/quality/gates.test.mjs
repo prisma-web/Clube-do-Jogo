@@ -167,6 +167,21 @@ test("flow: swapped code or token, other club, missing or extra membership, stal
     editJson("flow/hop3.json", (value) => (value.device.serial = "emulator-5554")),
     editJson("android/device.json", (value) => (value.apk.sha256 = "b".repeat(64))),
     editJson("android/device.json", (value) => (value.reversedPorts = [])),
+    editJson("flow/hop4.json", (value) => (value.surface = "web")),
+    edit("flow/hop4.log", (text) => text.replace('"Clube Lab x" is visible... COMPLETED', '"Clube Lab x" is visible... FAILED')),
+    edit("flow/hop4.log", (text) => text.replace('"Clube Lab x" is visible', '"Outro clube" is visible')),
+    edit("flow/hop4.log", (text) => text.replace('"Clube Lab x" is visible', '"${CLUB_NAME}" is visible')),
+    edit("flow/hop4.log", (text) => text.replace("maestro exit 0", "maestro exit 1")),
+    without("flow/hop4.log"),
+    editJson("flow/hop4.json", (value) => (value.account.id = "44444444-4444-4444-8444-444444444444")),
+    editJson("flow/hop4.json", (value) => (value.expectedClubName = "Outro")),
+    editJson("flow/hop4.json", (value) => (value.build.bundleSha256 = "e".repeat(64))),
+    editJson("flow/hop4.json", (value) => (value.device.udid = "00000000-0000-0000-0000-000000000002")),
+    editJson("ios/build.json", (value) => (value.revision = "f".repeat(40))),
+    editJson("ios/build.json", (value) => (value.host = "another-mac")),
+    editJson("ios/device.json", (value) => (value.forwardedPorts = [])),
+    without("ios/build.json"),
+    without("flow/hop4.json"),
     without("flow/state.json"),
     edit("flow/hop2.json", () => "{not json"),
     editJson("flow/hop2.json", (value) => (value.body.memberCount = 2)),
@@ -210,6 +225,68 @@ test("flow and measurements: an APK built from another revision or not recorded"
   assert.deepEqual(failed(editJson("android/build.json", (value) => (value.revision = "f".repeat(40)))), ["flow"]);
   assert.deepEqual(failed(editJson("android/build.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements", "flow"]);
   assert.deepEqual(failed(without("android/build.json")), ["measurements", "flow"]);
+});
+
+test("services: a Worker with other routes, another key, a leaked private key or left running; a catalog that failed, is empty or elsewhere", () => {
+  const cases = [
+    editJson("worker/summary.json", (value) => (value.cases[3].status = 200)),
+    editJson("worker/summary.json", (value) => value.cases.pop()),
+    editJson("worker/summary.json", (value) => (value.cases[0].body = { ok: false })),
+    editJson("worker/summary.json", (value) => (value.cases[1].body.keys[0].x = "z".repeat(43))),
+    editJson("worker/summary.json", (value) => (value.cases[1].body.keys[0].d = "private")),
+    editJson("worker/summary.json", (value) => (value.cases[2].body.methods = ["google", "email_code"])),
+    editJson("worker/summary.json", (value) => (value.stopped = false)),
+    editJson("worker/summary.json", (value) => value.problems.push("port still held")),
+    editJson("catalog/summary.json", (value) => (value.commands[2].exit = 1)),
+    editJson("catalog/summary.json", (value) => value.commands.pop()),
+    editJson("catalog/summary.json", (value) => (value.published = 0)),
+    editJson("catalog/summary.json", (value) => (value.container = "clube-public-local-database-1")),
+    editJson("catalog/summary.json", (value) => value.leftoverDatabases.push("catalog_worker_test_1")),
+    without("worker/summary.json"),
+    without("catalog/summary.json"),
+  ];
+  cases.forEach((files, index) => assert.deepEqual(failed(files), ["services"], `case ${index}`));
+});
+
+test("services: a Worker at another address or issuer, with another run's key or no log; a catalog that ran other commands or lost games", () => {
+  const cases = [
+    editJson("worker/summary.json", (value) => (value.origin = "https://clubedojogo-api.prismasoft.net")),
+    editJson("worker/summary.json", (value) => (value.vars.JWT_ISSUER = "https://clubedojogo-api.prismasoft.net")),
+    editJson("worker/summary.json", (value) => (value.vars.WEB_ORIGIN = "https://clubedojogo.prismasoft.net")),
+    editJson("worker/summary.json", (value) => delete value.vars),
+    editJson("worker/summary.json", (value) => {
+      value.signingKey.kid = "lab-otherrun01";
+      value.cases[1].body.keys[0].kid = "lab-otherrun01";
+    }),
+    editJson("worker/summary.json", (value) => (value.cases[3].body = { user: "someone" })),
+    editJson("worker/summary.json", (value) => (value.cases[4].body = { ok: true })),
+    without("worker/wrangler.log"),
+    edit("worker/wrangler.log", () => ""),
+    editJson("catalog/summary.json", (value) => (value.commands[2].command = "true")),
+    editJson("catalog/summary.json", (value) => (value.snapshot = "data/catalog/other.jsonl.gz")),
+    editJson("catalog/summary.json", (value) => (value.published = 1)),
+  ];
+  cases.forEach((files, index) => assert.deepEqual(failed(files), ["services"], `case ${index}`));
+});
+
+test("flow: hop 4 on another simulator or app, without the home tab or the screenshot, or an installed app that is not the build", () => {
+  const cases = [
+    edit("flow/hop4.log", (text) => text.replace("Running on clube-lab-test0001-ios", "Running on iPhone 17")),
+    edit("flow/hop4.log", (text) => text.replace("00000000-0000-0000-0000-000000000001", "00000000-0000-0000-0000-000000000002")),
+    edit("flow/hop4.log", (text) => text.replace('Launch app "com.clubedojogo.mobile.next"', 'Launch app "com.other.app"')),
+    edit("flow/hop4.log", (text) => text.replace('Assert that "Início" is visible... COMPLETED\n', "")),
+    edit("flow/hop4.log", (text) => text.replace("Take screenshot hop4... COMPLETED\n", "")),
+    edit("flow/hop4.log", () => 'Assert that "Clube Lab x" is visible... COMPLETED\nmaestro exit 0\n'),
+    editJson("ios/device.json", (value) => (value.forwardedPorts = ["bogus", 0])),
+    editJson("ios/device.json", (value) => (value.installed.bundleSha256 = "e".repeat(64))),
+    editJson("ios/device.json", (value) => delete value.installed),
+    editJson("flow/hop4.json", (value) => (value.installed.binarySha256 = "e".repeat(64))),
+    editJson("flow/hop4.json", (value) => delete value.installed),
+    editJson("ios/build.json", (value) => (value.settings.EXPO_PUBLIC_API_BASE_URL = "https://clubedojogo.prismasoft.net")),
+    editJson("ios/build.json", (value) => delete value.settings),
+    editJson("ios/build.json", (value) => (value.entitlements = "com.apple.developer.associated-domains")),
+  ];
+  cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });
 
 test("flow and measurements: the APK the emulator reports as installed is not the one built", () => {

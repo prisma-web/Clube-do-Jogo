@@ -70,6 +70,20 @@ const out = [
       `This measures ${latency.target}.`,
     ];
   }),
+  ...section("Worker and catalog", () => {
+    const worker = json("worker/summary.json");
+    const catalog = json("catalog/summary.json");
+    if (!worker || !catalog) throw Error("the Worker or the catalog summary is missing");
+    return [
+      `Worker (${worker.runtime}): ${worker.cases.map((item) => `\`${item.method} ${item.path}\` ${item.status}`).join(", ")}. Its JWKS is the public half of the key this run generated (\`${worker.signingKey.kid}\`).`,
+      `Catalog worker in \`${catalog.container}\`: ${catalog.commands.map((command) => `${command.name} exit ${command.exit}`).join(", ")}; ${catalog.published} published games after importing \`${catalog.snapshot}\`.`,
+    ];
+  }),
+  ...section("iOS", () => {
+    const build = json("ios/build.json");
+    if (!build) throw Error("the iOS build record is missing");
+    return [`\`${build.app}\` (${build.bundleId}) built on ${build.host} with ${build.xcode} from \`${build.revision}\` in ${build.seconds} s. ${build.variant}.`];
+  }),
   ...section("Android", () => {
     const build = json("android/build.json");
     const startup = json("android/startup.json");
@@ -86,18 +100,20 @@ const out = [
     const hop2 = json("flow/hop2.json");
     const hop3 = json("flow/hop3.json");
     const state = json("flow/state.json");
-    if (!hop1 || !hop2 || !hop3 || !state) throw Error("a hop artifact is missing");
+    const hop4 = json("flow/hop4.json");
+    if (!hop1 || !hop2 || !hop3 || !hop4 || !state) throw Error("a hop artifact is missing");
     const guest = state.memberships.find((row) => row.user_id === hop2.account.id);
     return [
       `1. Web: ${hop1.owner.email} created \`${hop1.club.slug}\` and an invite with code \`${hop1.invite.code}\` (\`flow/hop1.png\`).`,
       `2. API: ${hop2.account.email} previewed the token read from hop 1: ${hop2.status}, club "${hop2.body.club.name}", ${hop2.body.memberCount} member.`,
       `3. Android app (${hop3.device.appId} on ${hop3.device.avd}, Android ${hop3.device.release}, APK ${hop3.apk.sha256.slice(0, 12)}): the same account signed in, typed hop 1's code, expected "${hop3.expectedClubName}" from hop 2 and the app answered "${hop3.confirmation}" (\`flow/hop3.png\`).`,
-      `4. State from \`${state.container}\`: ${state.memberships.length} memberships, the second account is ${guest ? `${guest.role} ${guest.status} since ${guest.joined_at}` : "absent"}.`,
+      `4. iOS app (${hop4.device.appId} on simulator ${hop4.device.simulator}, ${hop4.device.runtime}, on ${hop4.device.host}, JavaScript ${hop4.build.bundleSha256.slice(0, 12)}): the same account signed in and the app listed "${hop4.expectedClubName}", the club joined on Android (\`flow/hop4.png\`).`,
+      `5. State from \`${state.container}\`: ${state.memberships.length} memberships, the second account is ${guest ? `${guest.role} ${guest.status} since ${guest.joined_at}` : "absent"}.`,
     ];
   }),
   "## Not covered",
   "",
-  "The iOS app, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build. Latency is `next dev`, not production, and the Android app runs on an emulator, not a phone.",
+  "The catalog studio, sign-in through the Worker (it needs Google or a mail provider), the existing `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build. Latency is `next dev`, not production, and the apps run on an emulator and a simulator, not on phones.",
 ];
 writeFileSync(join(folder, "report.md"), out.join("\n") + "\n");
 console.log(`Wrote ${join(folder, "report.md")}`);

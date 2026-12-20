@@ -46,20 +46,25 @@ only after the audit passes.
 | quality | `npm run lab:quality` |
 | dependencies | Proves every `package-lock.json` entry is installed at its version (the optional packages of this platform included), nothing sits in `node_modules` that the lock does not name, every workspace manifest equals its lock entry and the root `overrides` hold; runs `npm ci` only when that fails |
 | test … test-media-cli | The ten fast suites, one log each |
+| test-cf-api | The Worker's own suite (`npm run test --workspace @clube-do-jogo/cf-api`) |
 | reset | Rebuilds the stack from zero |
+| worker | Runs `apps/cf-api` in `workerd` through `wrangler dev --local` on 43187 with a signing key made for the run and D1 migrated on disk, requests five routes, checks the JWKS is that key's public half, and stops it |
+| catalog | Against the lab's own catalog database: migrate, import the pilot snapshot, then the catalog worker's recovery and portability suites |
 | contract | Requests against the stack for health and the invite routes; each body is type-checked by `tsc` against its entry in `packages/data/src/api-contracts.ts` |
 | latency | 20 signed-in `GET /api/account/export` samples after 5 warm-up, raw samples kept |
 | clean | Rebuilds the stack again so the flow starts from known state |
 | android-build | Generates the native project again when a tracked file of `apps/mobile` outside `src`, the lock file or a setting changed, or when the project on disk is no longer the one it generated, and builds the release APK (development application id, JavaScript embedded, x86_64) pointed at the lab stack |
+| ios-build | Mirrors the tracked files to the Mac named by `LAB_IOS_HOST`, runs the dependency check there, generates the native project and installs pods again under the same rule as Android, and builds the app for the simulator (Release, JavaScript embedded, unsigned) |
 | android-up | Boots the `clube-a16` virtual device read-only and headless on port 5584, installs the APK, reads back the hash of the APK the device has installed and reverses the stack's ports into it |
+| ios-up | Creates and boots this lab's own simulator on the Mac, installs the app, reads back the hashes of the app the simulator has installed, and opens an SSH tunnel so the Mac's 54381 and 43122 reach this stack |
 | startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept, with the device's thermal status read before and after |
-| flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb` |
+| flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb`, hop 4 in the iOS app through Maestro (`lab/ios/hop4.yaml`) |
 | state | Reads the club's invites and memberships through `docker exec` in this lab's database container |
 
 The flow: (1) on the web a new owner creates a club and an invite, and the link and short code are read from the
 page; (2) a second account previews that token through `GET /api/invites/<token>`; (3) in the Android app
-that account signs in, types hop 1's code, expects the club name hop 2 returned, and joins. Each hop reads its input
-from the previous hop's file.
+that account signs in, types hop 1's code, expects the club name hop 2 returned, and joins; (4) in the iOS app the same account signs in and the home screen lists the club it joined on Android.
+Each hop reads its input from the previous hop's file.
 
 The Android steps need the Android SDK with its emulator (`ANDROID_HOME`, default `~/Android/Sdk`), a JDK, KVM and
 a virtual device named `clube-a16`. A machine without them fails at `android-build` or `android-up` with a message
@@ -67,6 +72,25 @@ that names what is missing. The emulator runs with `-read-only`, so it never wri
 `lab:down` stops it by its recorded process group. The first build compiles every native module and takes about
 15 minutes; later builds reuse Gradle's outputs. `lab/android/ui.mjs` drives the app by reading the accessibility
 tree with `uiautomator` and tapping by label.
+
+The iOS steps need `LAB_IOS_HOST`: a Mac reachable as `ssh $LAB_IOS_HOST` without a password, with Xcode, CocoaPods,
+Node, rsync and Maestro on its SSH `PATH`, and ports 54381 and 43122 free. Without the variable `ios-build` fails
+and says so. On the Mac the lab keeps a mirror of the tracked files, `node_modules` and the build under
+`~/Library/Caches/clube-lab/<project>/`, and a simulator named `<project>-ios`. `ios-up` writes the Mac's name to
+`.local/lab/ios-host`, so `lab:down` closes the tunnel and deletes every simulator of that name there even when
+`LAB_IOS_HOST` is no longer set; the cache stays for the next build. `lab:down` runs every stage even when one fails
+and exits non-zero naming the ones that did; when the Mac is unreachable it stops everything local and says the
+simulator may still be there. `lab:reset` goes on in that one case and stops for any other failure, a tunnel that
+will not close included. Only what git tracks is mirrored to the Mac. The simulator build is unsigned and the build
+step fails if the app carries entitlements, so the associated domain in the app's config is never contacted.
+
+The Worker step refuses to run while `apps/cf-api` holds a `.dev.vars*` or `.env*` file other than `.env.example`,
+because `wrangler dev` would load it. It starts the Worker with the lab's own address as `JWT_ISSUER` and the lab's
+web as `WEB_ORIGIN`, in place of the production values in `wrangler.jsonc`. A Worker left by an interrupted run is
+recorded in `.local/lab/worker.pid` and stopped by `lab:down` or by the next run.
+
+`lab:up` also starts the catalog database (`compose.yaml` under the project name `<project>-catalog`, port 55482),
+and `lab:down` removes it with its volume.
 
 Before Android, a full run took 155 to 216 s on a 32-core machine at load 6 to 22, half of it the two resets.
 
@@ -89,7 +113,8 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | tests | A suite log (the lab's own suite included) has no single summary, any failure, cancellation or todo, counts below `lab/audit/floors.json`, or more skipped tests than its floors allow |
 | measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples; unit, count, warm-up samples, load, the run's core count, a time inside the run or the caveat is missing; the latency step's thermal throttle counters moved or are missing; the latency is of another route or signed out; the emulator reported a thermal status other than 0; or the cold start measured another APK than the one this run built and the emulator had installed |
 | contract | `tsc`, run again by the audit on the recorded bodies, refuses one; a problem was recorded; the requests or statuses are not the expected eight; health is not ready; or the invite responses do not carry the created token, this run's club and one member |
-| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, a time is older than the run, hop 3 did not run on the Android app, or the APK built from this revision is not the one the emulator reported as installed when it was set up and when hop 3 ran, the APK was built against another stack, or the emulator's ports are not this lab's |
+| services | The Worker did not answer its five routes as expected, its JWKS is not this run's key, it ran with another issuer, origin or address than the lab's, its log is missing, it was left running, or the catalog commands are not the expected ones, failed, ran elsewhere, imported fewer than the pilot's 100 games or left databases behind |
+| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, a time is older than the run, hop 3 did not run on the Android app, or the APK built from this revision is not the one the emulator reported as installed when it was set up and when hop 3 ran, the APK was built against another stack, the emulator's ports are not this lab's, or hop 4 did not see the club in the iOS build of this revision: Maestro's log must show the lab's simulator, the launch of the lab's app, the club, the home tab and the screenshot, and the simulator must report the built app as installed |
 | artifacts | A screenshot is missing, the same image as another, not a valid PNG, implausibly sized, has fewer than 64 colours or is more than 90% one colour |
 | verdict | `PASS` without an audit that passed every gate, or a report that says otherwise or is not this run's |
 
@@ -104,12 +129,12 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 1. Commit. `npm run lab:verify` refuses a dirty checkout.
 2. Run `npm run lab:verify` until it passes. A red run stays on disk: add a one-line `note.txt` with its cause, fix,
    commit, and run again.
-3. Attach the passing folder's `report.md`, `quality.json` and the two screenshots, and name the folder.
+3. Attach the passing folder's `report.md`, `quality.json` and the three screenshots, and name the folder.
 4. `npm run lab:down`, then `npm run lab:audit -- <folder>` to show the verdict holds with nothing running.
 
 ## Not covered
 
-The iOS app, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing
+The catalog studio, sign-in through the Worker (it needs Google or a mail provider), the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
 Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step waits
 up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds, reads them before and after
@@ -120,3 +145,7 @@ screenshots show the flow ran; nothing compares them with a design.
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by
 someone who rewrites every file consistently, and the dependency check does not read the files inside each installed
 package, so a file edited by hand under `node_modules` goes unseen until the next `npm ci`.
+
+The first `npm ci`, `pod install`, Gradle build or Docker pull of a machine downloads from the public registries.
+The hashes of the iOS app are computed on the Mac. The emulator, the tunnel and the Worker are recognised by their
+recorded process, its executable or arguments and this checkout as its working folder; the web process the same way.

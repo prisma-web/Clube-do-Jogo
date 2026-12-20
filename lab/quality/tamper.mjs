@@ -85,6 +85,46 @@ const cases = [
     },
   },
   {
+    name: "Worker with the production issuer",
+    gate: "services",
+    change: (dir) => {
+      editJson(dir, "worker/summary.json", (value) => (value.vars.JWT_ISSUER = "https://clubedojogo-api.prismasoft.net"));
+      return "worker/summary.json says the Worker ran with the production issuer";
+    },
+  },
+  {
+    name: "catalog with one game",
+    gate: "services",
+    change: (dir) => {
+      editJson(dir, "catalog/summary.json", (value) => (value.published = 1));
+      return "catalog/summary.json published turned into 1";
+    },
+  },
+  {
+    name: "Maestro log cut to two lines",
+    gate: "flow",
+    change: (dir) => {
+      editText(dir, "flow/hop4.log", (raw) => raw.split("\n").filter((line) => /is visible\.\.\. COMPLETED$|^maestro exit/.test(line) && !line.includes("Início") && !line.includes("senha")).join("\n") + "\n");
+      return "hop4.log reduced to the club assertion and the exit line";
+    },
+  },
+  {
+    name: "another app installed on the simulator",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "flow/hop4.json", (value) => (value.installed.bundleSha256 = [...value.installed.bundleSha256].reverse().join("")));
+      return "hop4.json says the simulator had another JavaScript bundle installed";
+    },
+  },
+  {
+    name: "simulator ports that lead nowhere",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "ios/device.json", (value) => (value.forwardedPorts = ["bogus", 0]));
+      return 'ios/device.json forwardedPorts turned into ["bogus", 0]';
+    },
+  },
+  {
     name: "another APK installed on the emulator",
     gate: "flow",
     change: (dir) => {
@@ -114,6 +154,30 @@ const cases = [
     change: (dir) => {
       editJson(dir, "android/device.json", (value) => (value.apk.sha256 = [...value.apk.sha256].reverse().join("")));
       return "device.json names another APK than the one built";
+    },
+  },
+  {
+    name: "iOS hop on another build",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "flow/hop4.json", (value) => (value.build.bundleSha256 = [...value.build.bundleSha256].reverse().join("")));
+      return "hop4.json names another JavaScript bundle than the one built";
+    },
+  },
+  {
+    name: "iOS assertion failed in the log",
+    gate: "flow",
+    change: (dir) => {
+      editText(dir, "flow/hop4.log", (raw) => raw.replace(/^(Assert that ".*" is visible\.\.\. )COMPLETED$/m, "$1FAILED"));
+      return "hop4.log says an assertion failed while hop4.json stands";
+    },
+  },
+  {
+    name: "catalog command failed",
+    gate: "services",
+    change: (dir) => {
+      editJson(dir, "catalog/summary.json", (value) => (value.commands[2].exit = 1));
+      return "catalog/summary.json says the worker suite exited 1";
     },
   },
   {
