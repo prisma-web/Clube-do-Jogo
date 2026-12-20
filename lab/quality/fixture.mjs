@@ -88,6 +88,54 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
   });
 }
 
+export const APK = { sha256: "a".repeat(64), bytes: 60000000 };
+export const INSTALLED = { sha256: APK.sha256, path: "/data/app/~~x==/com.clubedojogo.mobile.next-y==/base.apk" };
+export const PORTS = { api: 54381, db: 54382, mail: 54384, web: 43122 };
+const DEVICE = { serial: "emulator-5584", avd: "clube-a16" };
+
+export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
+  return {
+    "android/build.json": JSON.stringify({
+      revision: HEAD,
+      prebuild: "skipped",
+      seconds: 90,
+      apk: APK,
+      settings: {
+        APP_VARIANT: "development",
+        EXPO_LOCAL_HTTP: "1",
+        EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTS.api}`,
+        EXPO_PUBLIC_API_BASE_URL: `http://127.0.0.1:${PORTS.web}`,
+        EXPO_PUBLIC_SITE_URL: `http://127.0.0.1:${PORTS.web}`,
+      },
+    }),
+    "android/device.json": JSON.stringify({
+      serial: "emulator-5584",
+      avd: "clube-a16",
+      appId: "com.clubedojogo.mobile.next",
+      apk: APK,
+      installed: INSTALLED,
+      reversedPorts: [PORTS.api, PORTS.web],
+    }),
+    "android/startup.json": JSON.stringify({
+      unit: "ms",
+      count: samples.length,
+      warmup: 5,
+      warmupSamples: [1500, 1000, 950, 940, 930],
+      samples,
+      stats: latencyStats(samples),
+      loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+      cores: 32,
+      measuredAt: "2026-12-19T10:03:00.000Z",
+      thermalStatus: { before: 0, after: 0 },
+      throttled: false,
+      device: DEVICE,
+      apk: APK,
+      installed: INSTALLED,
+      target: "release build on a headless x86_64 emulator, not a phone",
+    }),
+  };
+}
+
 export function flow() {
   const token = "A".repeat(43);
   const code = "ABCD-EFGH";
@@ -114,7 +162,12 @@ export function flow() {
       account: guest,
       code,
       expectedClubName: club.name,
-      url: `http://127.0.0.1:43122/c/${club.slug}`,
+      surface: "android",
+      device: { serial: "emulator-5584", avd: "clube-a16", release: "16", appId: "com.clubedojogo.mobile.next" },
+      apk: APK,
+      installed: INSTALLED,
+      confirmation: `Você entrou em ${club.name}`,
+      landedOn: club.name,
       screenshot: "hop3.png",
     }),
     "flow/state.json": JSON.stringify({
@@ -181,7 +234,7 @@ export function goodEvidence() {
     "verdict.txt": "FAIL\n",
     "revisions.txt": `. ${HEAD}\n`,
     "steps.txt": EXPECTED_STEPS.map((label) => `PASS ${label}`).join("\n") + "\n",
-    "machine.json": JSON.stringify({ runId: RUN_ID, startedAt: "2026-12-19T09:59:00.000Z", cores: 32 }),
+    "machine.json": JSON.stringify({ runId: RUN_ID, startedAt: "2026-12-19T09:59:00.000Z", cores: 32, lab: { ports: PORTS } }),
     "latency.json": latency(),
     "report.md": REPORT,
     "report.log": "Wrote report.md\n",
@@ -190,6 +243,7 @@ export function goodEvidence() {
     "flow/hop3.png": png(400, 300, (x, y) => [y % 256, x % 256, 64]),
     ...flow(),
     ...contract(),
+    ...android(),
   };
   for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });

@@ -73,6 +73,50 @@ const cases = [
     },
   },
   {
+    name: "edited cold start sample",
+    gate: "measurements",
+    change: (dir) => {
+      let note = "";
+      editJson(dir, "android/startup.json", (value) => {
+        note = `startup samples[0] ${value.samples[0]}→${value.samples[0] - 100}`;
+        value.samples[0] -= 100;
+      });
+      return note;
+    },
+  },
+  {
+    name: "another APK installed on the emulator",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "flow/hop3.json", (value) => (value.installed.sha256 = [...value.installed.sha256].reverse().join("")));
+      return "hop3.json says the emulator had another APK installed than the one built";
+    },
+  },
+  {
+    name: "ports that lead nowhere",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "android/device.json", (value) => (value.reversedPorts = ["bogus", 0]));
+      return 'device.json reversedPorts turned into ["bogus", 0]';
+    },
+  },
+  {
+    name: "cold start on another device",
+    gate: "measurements",
+    change: (dir) => {
+      editJson(dir, "android/startup.json", (value) => (value.device.serial = "emulator-5554"));
+      return "startup.json says it measured emulator-5554";
+    },
+  },
+  {
+    name: "another APK on the device",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "android/device.json", (value) => (value.apk.sha256 = [...value.apk.sha256].reverse().join("")));
+      return "device.json names another APK than the one built";
+    },
+  },
+  {
     name: "edited contract response",
     gate: "contract",
     change: (dir) => {

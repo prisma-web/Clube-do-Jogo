@@ -25,6 +25,9 @@ export const EXPECTED_STEPS = [
   "contract",
   "latency",
   "clean",
+  "android-build",
+  "android-up",
+  "startup",
   "flow",
   "state",
 ];
@@ -42,11 +45,13 @@ export const CONTRACT_CASES = [
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
 export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
+export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
 const SHA = /^[0-9a-f]{40}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
 
 const round = (value) => Math.round(value * 1000) / 1000;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
@@ -177,52 +182,70 @@ export function gateTests(files, { floors }) {
   return verdictOf("tests", problems, `${SUITES.length} suites, ${total} tests, all at or above their floors`);
 }
 
+function sampleProblems(name, measured, expected, machine) {
+  const problems = [];
+  const samples = measured.samples;
+  if (measured.unit !== expected.unit) problems.push(`unit is ${measured.unit}, expected ${expected.unit}`);
+  if (measured.warmup !== expected.warmup) problems.push(`warm-up is ${measured.warmup}, expected ${expected.warmup}`);
+  if (measured.count !== expected.count) problems.push(`count is ${measured.count}, expected ${expected.count}`);
+  if (!Array.isArray(samples) || samples.length !== measured.count)
+    problems.push(`${samples?.length ?? 0} raw samples for a count of ${measured.count}`);
+  else if (!samples.every((value) => Number.isFinite(value) && value > 0)) problems.push("a sample is not a positive number");
+  else if (JSON.stringify(latencyStats(samples)) !== JSON.stringify(measured.stats))
+    problems.push(`reported ${JSON.stringify(measured.stats)}, raw samples give ${JSON.stringify(latencyStats(samples))}`);
+  if (measured.throttled !== false) problems.push("measurement was throttled or does not say");
+  const load = measured.loadAverage;
+  if (![load?.before, load?.after].every((value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)))
+    problems.push("load average before and after is not recorded");
+  if (!Number.isInteger(measured.cores) || measured.cores < 1) problems.push("core count is not recorded");
+  else if (measured.cores !== machine.cores) problems.push(`measured on ${measured.cores} cores, the run's machine has ${machine.cores}`);
+  const warm = measured.warmupSamples;
+  if (!Array.isArray(warm) || warm.length !== measured.warmup || !warm.every((value) => Number.isFinite(value) && value > 0))
+    problems.push(`${warm?.length ?? 0} raw warm-up samples for a warm-up of ${measured.warmup}`);
+  if (typeof measured.measuredAt !== "string" || !(at(measured.measuredAt) >= at(machine.startedAt)))
+    problems.push("was not measured during this run");
+  return problems.map((problem) => `${name}: ${problem}`);
+}
+
 export function gateMeasurements(files) {
   const latency = json(files, "latency.json");
+  const startup = json(files, "android/startup.json");
+  const build = json(files, "android/build.json");
   const machine = json(files, "machine.json");
-  const problems = [];
-  const samples = latency.samples;
-  if (latency.unit !== LATENCY.unit) problems.push(`unit is ${latency.unit}, expected ${LATENCY.unit}`);
-  if (latency.warmup !== LATENCY.warmup) problems.push(`warm-up is ${latency.warmup}, expected ${LATENCY.warmup}`);
-  if (latency.count !== LATENCY.count) problems.push(`count is ${latency.count}, expected ${LATENCY.count}`);
-  if (!Array.isArray(samples) || samples.length !== latency.count)
-    problems.push(`${samples?.length ?? 0} raw samples for a count of ${latency.count}`);
-  else if (!samples.every((value) => Number.isFinite(value) && value > 0)) problems.push("a sample is not a positive number");
-  else if (JSON.stringify(latencyStats(samples)) !== JSON.stringify(latency.stats))
-    problems.push(`reported ${JSON.stringify(latency.stats)}, raw samples give ${JSON.stringify(latencyStats(samples))}`);
-  const thermal = latency.thermalThrottle;
-  const counters = [thermal?.before?.core, thermal?.before?.package, thermal?.after?.core, thermal?.after?.package];
-  if (!counters.every((value) => Number.isInteger(value) && value >= 0)) problems.push("thermal throttle counters before and after are not recorded");
-  else if (thermal.after.core < thermal.before.core || thermal.after.package < thermal.before.package)
-    problems.push("a thermal throttle counter went down during the measurement");
-  else if (throttledBetween(thermal.before, thermal.after))
+  const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
+  if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
+  const throttle = latency.thermalThrottle;
+  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
+  if (!counters.every((value) => Number.isInteger(value) && value >= 0))
+    problems.push("latency: thermal throttle counters before and after are not recorded");
+  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
+    problems.push("latency: a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(throttle.before, throttle.after))
     problems.push(
-      `the machine throttled during the measurement: core ${thermal.before.core}→${thermal.after.core}, package ${thermal.before.package}→${thermal.after.package}`,
+      `latency: the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
     );
   const discarded = latency.discardedAttempts;
   if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
-    problems.push(`discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
+    problems.push(`latency: discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
   else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
-    problems.push("an attempt was discarded although the throttle counters it recorded did not move");
-  if (latency.throttled !== false) problems.push("measurement was throttled or does not say");
-  const load = latency.loadAverage;
-  if (![load?.before, load?.after].every((value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)))
-    problems.push("load average before and after is not recorded");
-  if (!Number.isInteger(latency.cores) || latency.cores < 1) problems.push("core count is not recorded");
-  else if (latency.cores !== machine.cores) problems.push(`measured on ${latency.cores} cores, the run's machine has ${machine.cores}`);
-  const warm = latency.warmupSamples;
-  if (!Array.isArray(warm) || warm.length !== latency.warmup || !warm.every((value) => Number.isFinite(value) && value > 0))
-    problems.push(`${warm?.length ?? 0} raw warm-up samples for a warm-up of ${latency.warmup}`);
-  if (latency.signedIn !== true) problems.push("the request was not signed in");
-  if (typeof latency.measuredAt !== "string" || !(at(latency.measuredAt) >= at(machine.startedAt)))
-    problems.push("was not measured during this run");
+    problems.push("latency: an attempt was discarded although the throttle counters it recorded did not move");
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
-    problems.push("does not say it measures next dev and not a production build");
-  if (latency.route !== LATENCY.route) problems.push(`route is ${latency.route}, expected ${LATENCY.route}`);
+    problems.push("latency: does not say it measures next dev and not a production build");
+  if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);
+  if (typeof startup.target !== "string" || !startup.target.includes("emulator") || !startup.target.includes("not a phone"))
+    problems.push("startup: does not say it measures an emulator and not a phone");
+  const thermal = startup.thermalStatus;
+  if (![thermal?.before, thermal?.after].every(Number.isInteger)) problems.push("startup: the device's thermal status before and after is not recorded");
+  else if (thermal.before !== 0 || thermal.after !== 0) problems.push(`startup: the device reported thermal status ${thermal.before} before and ${thermal.after} after`);
+  if (!SHA256.test(startup.apk?.sha256 ?? "") || startup.apk.sha256 !== build.apk?.sha256) problems.push("startup: measured another APK than the one this run built");
+  if (startup.installed?.sha256 !== build.apk?.sha256) problems.push("startup: the APK installed on the emulator when it was measured is not the one this run built");
+  const device = json(files, "android/device.json");
+  if (!startup.device?.serial || startup.device.serial !== device.serial || startup.device.avd !== device.avd)
+    problems.push("startup: measured on another device than the one this run set up");
   return verdictOf(
     "measurements",
     problems,
-    `${latency.count} samples after ${latency.warmup} warm-up recompute to median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms`,
+    `latency median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms over ${latency.count} samples; cold start median ${startup.stats?.median} ms, p95 ${startup.stats?.p95} ms over ${startup.count} samples`,
   );
 }
 
@@ -247,6 +270,9 @@ export function gateFlow(files, { dbContainer, typecheck }) {
   const hop3 = json(files, "flow/hop3.json");
   const state = json(files, "flow/state.json");
   const machine = json(files, "machine.json");
+  const build = json(files, "android/build.json");
+  const installed = json(files, "android/device.json");
+  const revision = lines(text(files, "revisions.txt"))[0]?.split(/\s+/)[1];
   const problems = [];
   const expect = (condition, message) => condition || problems.push(message);
   const { token, code, link } = hop1.invite ?? {};
@@ -272,7 +298,27 @@ export function gateFlow(files, { dbContainer, typecheck }) {
   expect(hop3.code === code, "hop 3 did not type hop 1's code");
   expect(hop3.expectedClubName === hop2.body?.club?.name, "hop 3 did not expect hop 2's club name");
   expect(hop3.account?.id === guest.id, "hop 3 joined as another account");
-  expect(String(hop3.url ?? "").endsWith(`/c/${hop1.club?.slug}`), "hop 3 did not land in hop 1's club");
+  expect(hop3.surface === "android", `hop 3 ran on ${hop3.surface}, not the Android app`);
+  expect(hop3.confirmation === `Você entrou em ${hop1.club?.name}`, `the app said "${hop3.confirmation}", not that the account joined hop 1's club`);
+  expect(build.revision === revision, `the APK was built from ${build.revision}, the run names ${revision}`);
+  expect(SHA256.test(build.apk?.sha256 ?? "") && build.apk.bytes > 1_000_000, "the build recorded no plausible APK");
+  expect(installed.apk?.sha256 === build.apk?.sha256, "the emulator got another APK than the one this run built");
+  expect(installed.installed?.sha256 === build.apk?.sha256, "the APK the emulator reported as installed is not the one this run built");
+  expect(hop3.apk?.sha256 === build.apk?.sha256, "hop 3 ran another APK than the one this run built");
+  expect(hop3.installed?.sha256 === build.apk?.sha256, "the APK installed on the emulator when hop 3 ran is not the one this run built");
+  expect(hop3.landedOn === hop1.club?.name, `hop 3 ended on "${hop3.landedOn}", not on hop 1's club`);
+  const ports = machine.lab?.ports ?? {};
+  const local = (port) => `http://127.0.0.1:${port}`;
+  const settings = build.settings ?? {};
+  expect(
+    settings.EXPO_LOCAL_HTTP === "1" &&
+      settings.EXPO_PUBLIC_SUPABASE_URL === local(ports.api) &&
+      settings.EXPO_PUBLIC_API_BASE_URL === local(ports.web) &&
+      settings.EXPO_PUBLIC_SITE_URL === local(ports.web),
+    "the APK was not built against this lab's stack",
+  );
+  expect(hop3.device?.serial === installed.serial && hop3.device?.appId === installed.appId, "hop 3 ran on another device or app than the one installed");
+  expect(JSON.stringify(installed.reversedPorts) === JSON.stringify([ports.api, ports.web]), "the emulator's ports do not lead to this lab's API and web");
 
   expect(state.container === dbContainer, `state read from ${state.container}, the lab database is ${dbContainer}`);
   const club = state.club ?? {};

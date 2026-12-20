@@ -15,6 +15,9 @@ lab_steps=(
   'contract node lab/contract/contract.mjs'
   'latency node lab/latency.mjs'
   'clean node lab/stack.mjs reset'
+  'android-build node lab/android/build.mjs'
+  'android-up node lab/android/cli.mjs up'
+  'startup node lab/android/startup.mjs'
   'flow node lab/flow/run.mjs'
   'state node lab/state.mjs'
 )
