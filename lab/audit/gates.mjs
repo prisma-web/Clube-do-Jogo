@@ -44,7 +44,7 @@ export const CONTRACT_CASES = [
 ].map(([name, key, status]) => ({ name, key, status }));
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png"];
-export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport" };
+export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
 export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
@@ -224,6 +224,11 @@ export function gateMeasurements(files) {
     problems.push(
       `latency: the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
     );
+  const discarded = latency.discardedAttempts;
+  if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
+    problems.push(`latency: discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
+  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
+    problems.push("latency: an attempt was discarded although the throttle counters it recorded did not move");
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);

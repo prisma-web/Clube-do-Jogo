@@ -113,7 +113,8 @@ The iOS app, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studi
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
 Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step waits
 up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds, reads them before and after
-its samples, and the audit refuses a run where they moved. The
+its samples, and measures again, up to five times, when they moved. The audit refuses a run whose kept samples
+saw a counter move. The
 screenshots show the flow ran; nothing compares them with a design.
 
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by

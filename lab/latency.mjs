@@ -28,15 +28,29 @@ async function sample() {
   return Math.round(elapsed * 1000) / 1000;
 }
 
-const cooldown = { ...COOLDOWN, waitedMs: await settled() };
-const thermalThrottle = { before: throttleCounts() };
-const before = loadavg();
-const warmup = [];
-for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample());
-const samples = [];
-for (let i = 0; i < LATENCY.count; i++) samples.push(await sample());
-const after = loadavg();
-thermalThrottle.after = throttleCounts();
+async function attempt() {
+  const cooldown = { ...COOLDOWN, waitedMs: await settled() };
+  const thermalThrottle = { before: throttleCounts() };
+  const before = loadavg();
+  const warmup = [];
+  for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample());
+  const samples = [];
+  for (let i = 0; i < LATENCY.count; i++) samples.push(await sample());
+  const after = loadavg();
+  thermalThrottle.after = throttleCounts();
+  return { cooldown, thermalThrottle, before, after, warmup, samples };
+}
+
+const discardedAttempts = [];
+let measured = await attempt();
+while (throttledBetween(measured.thermalThrottle.before, measured.thermalThrottle.after)) {
+  discardedAttempts.push(measured.thermalThrottle);
+  console.log(`Attempt ${discardedAttempts.length} was throttled: ${JSON.stringify(measured.thermalThrottle)}`);
+  if (discardedAttempts.length === LATENCY.attempts)
+    throw Error(`The machine throttled during each of ${LATENCY.attempts} attempts. Measure when it is cooler.`);
+  measured = await attempt();
+}
+const { cooldown, thermalThrottle, before, after, warmup, samples } = measured;
 const result = {
   route: "accountExport",
   method: route.method,
@@ -52,6 +66,7 @@ const result = {
   loadAverage: { before, after },
   cores: cpus().length,
   cooldown,
+  discardedAttempts,
   thermalThrottle,
   throttled: throttledBetween(thermalThrottle.before, thermalThrottle.after),
   target: "next dev on the lab stack, not a production build: these numbers measure the lab, not the product",
