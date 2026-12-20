@@ -188,6 +188,19 @@ const cases = [
     },
   },
   {
+    name: "throttle counter moved",
+    gate: "measurements",
+    change: (dir) => {
+      let note = "";
+      editJson(dir, "latency.json", (value) => {
+        const { after } = value.thermalThrottle;
+        note = `thermalThrottle.after.package ${after.package}→${after.package + 1}, throttled left false`;
+        after.package += 1;
+      });
+      return note;
+    },
+  },
+  {
     name: "report gutted",
     gate: "verdict",
     change: (dir) => {

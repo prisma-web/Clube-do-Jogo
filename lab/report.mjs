@@ -66,7 +66,7 @@ const out = [
     const { stats } = latency;
     return [
       `Signed-in \`${latency.method} ${latency.path}\` (${latency.route}), ${latency.count} sequential samples after ${latency.warmup} warm-up, in ${latency.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
-      `Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores, not throttled.`,
+      `Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores. Thermal throttle events during the samples: core ${latency.thermalThrottle.after.core - latency.thermalThrottle.before.core}, package ${latency.thermalThrottle.after.package - latency.thermalThrottle.before.package}${latency.throttled ? ", THROTTLED" : ""}.`,
       `This measures ${latency.target}.`,
     ];
   }),

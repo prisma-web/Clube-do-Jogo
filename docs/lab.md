@@ -77,7 +77,7 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | revisions | The recorded revision is not the checkout's `HEAD`, or the checkout has changes |
 | steps | Any step is missing, failed, skipped, repeated or out of order, a step's log is missing, empty or does not start with the command `lab/steps.sh` has for it, or `timings.txt` skips a step |
 | tests | A suite log (the lab's own suite included) has no single summary, any failure, cancellation or todo, counts below `lab/audit/floors.json`, or more skipped tests than its floors allow |
-| measurements | The statistics in `latency.json` do not recompute from its samples, or unit, count, warm-up samples, load, the run's core count, the route, the signed-in flag, a time inside the run or the `next dev` caveat is missing |
+| measurements | The statistics in `latency.json` do not recompute from its samples, or unit, count, warm-up samples, load, the thermal throttle counters, the run's core count, the route, the signed-in flag, a time inside the run or the `next dev` caveat is missing |
 | contract | `tsc`, run again by the audit on the recorded bodies, refuses one; a problem was recorded; the requests or statuses are not the expected eight; health is not ready; or the invite responses do not carry the created token, this run's club and one member |
 | flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, or a time is older than the run |
 | artifacts | A screenshot is missing, the same image as another, not a valid PNG, implausibly sized, has fewer than 64 colours or is more than 90% one colour |
@@ -101,7 +101,8 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 
 The Android and iOS apps, the Cloudflare Worker (`apps/cf-api`), the catalog worker and studio, the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
-Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The
+Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step reads
+the CPU's thermal throttle counters before and after its samples, and the audit refuses a run where they moved. The
 screenshots show the flow ran; nothing compares them with a design.
 
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by

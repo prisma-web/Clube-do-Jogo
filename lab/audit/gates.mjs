@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { declaration } from "../contract/typecheck.mjs";
+import { throttledBetween } from "../lib/thermal.mjs";
 import { decodePng } from "./png.mjs";
 
 export const SUITES = [
@@ -189,6 +190,15 @@ export function gateMeasurements(files) {
   else if (!samples.every((value) => Number.isFinite(value) && value > 0)) problems.push("a sample is not a positive number");
   else if (JSON.stringify(latencyStats(samples)) !== JSON.stringify(latency.stats))
     problems.push(`reported ${JSON.stringify(latency.stats)}, raw samples give ${JSON.stringify(latencyStats(samples))}`);
+  const thermal = latency.thermalThrottle;
+  const counters = [thermal?.before?.core, thermal?.before?.package, thermal?.after?.core, thermal?.after?.package];
+  if (!counters.every((value) => Number.isInteger(value) && value >= 0)) problems.push("thermal throttle counters before and after are not recorded");
+  else if (thermal.after.core < thermal.before.core || thermal.after.package < thermal.before.package)
+    problems.push("a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(thermal.before, thermal.after))
+    problems.push(
+      `the machine throttled during the measurement: core ${thermal.before.core}→${thermal.after.core}, package ${thermal.before.package}→${thermal.after.package}`,
+    );
   if (latency.throttled !== false) problems.push("measurement was throttled or does not say");
   const load = latency.loadAverage;
   if (![load?.before, load?.after].every((value) => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)))
