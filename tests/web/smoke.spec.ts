@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test('shows the public landing page', async ({ page }) => {
+test('the address of the site opens Início', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/inicio$/);
+});
+
+test('shows the page about the product', async ({ page }) => {
+  await page.goto('/sobre');
   await expect(page.getByRole('heading', { name: /Escolham juntos/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
 });
