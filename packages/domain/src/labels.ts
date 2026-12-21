@@ -1073,6 +1073,32 @@ export const sortLabels = {
   moved: (name: string, position: number, total: number) => `${name} movido para a posição ${position} de ${total}.`,
   cancelled: (name: string) => `Movimento cancelado. ${name} voltou ao lugar.`,
 } as const;
+export const gamePageLabels = {
+  want: 'Quero jogar',
+  trailer: 'Ver trailer',
+  copyLink: 'Copiar link',
+  linkCopied: 'Link copiado',
+  linkFailed: 'Não foi possível copiar.',
+  media: 'Trailer e imagens',
+  images: 'Imagens',
+  allImages: 'Ver todas',
+  about: 'Sobre o jogo',
+  reviews: 'Resenhas',
+  lists: 'Em listas',
+  more: 'Carregar mais',
+  similar: 'Parecidos',
+  allSimilar: 'Ver todos',
+  you: 'Você',
+  signIn: 'Entrar para registrar',
+  signInHint: 'Com uma conta você registra, avalia, favorita e monta listas.',
+  release: 'Lançamento',
+  duration: 'Duração',
+  durationHours: (hours: number) => `cerca de ${hours} h`,
+  sources: 'Fontes',
+  genres: (count: number) => (count === 1 ? 'Gênero' : 'Gêneros'),
+  platforms: (count: number) => (count === 1 ? 'Plataforma' : 'Plataformas'),
+} as const;
+
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',

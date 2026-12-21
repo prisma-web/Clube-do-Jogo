@@ -65,11 +65,11 @@ export function VisibilityField({
   );
 }
 
-export function ReviewText({ text, masked, clamp, className }: { text: string; masked: boolean; clamp?: boolean; className?: string }) {
+export function ReviewText({ text, masked, clamp, plain, className }: { text: string; masked: boolean; clamp?: boolean; plain?: boolean; className?: string }) {
   const [revealed, setRevealed] = useState(false);
   if (masked && !revealed)
     return (
-      <div className={cn("flex min-h-11 items-center justify-between gap-3 rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 pl-3 pr-1", className)}>
+      <div className={cn("flex min-h-11 items-center justify-between gap-3", !plain && "rounded-[max(0px,calc(var(--r-card)-0.25rem))] bg-fill-3 pl-3 pr-1", className)}>
         <span className="inline-flex min-w-0 items-center gap-2 text-subhead text-label-2">
           <EyeOff aria-hidden className="size-4 shrink-0" />
           <span className="truncate">{profileLabels.spoilers}</span>
@@ -83,13 +83,10 @@ export function ReviewText({ text, masked, clamp, className }: { text: string; m
         </button>
       </div>
     );
-  return (
-    <Bubble className={className}>
-      <span className={cn("block whitespace-pre-line text-callout text-label [overflow-wrap:anywhere]", clamp && "line-clamp-4")}>
-        {text}
-      </span>
-    </Bubble>
+  const body = (
+    <span className={cn("block whitespace-pre-line text-callout text-label [overflow-wrap:anywhere]", clamp && "line-clamp-4", plain && className)}>{text}</span>
   );
+  return plain ? body : <Bubble className={className}>{body}</Bubble>;
 }
 
 export function LogMarks({ log, className }: { log: Pick<GameLog, "rating" | "review">; className?: string }) {
