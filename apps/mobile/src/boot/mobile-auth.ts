@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import { bindSupabaseAppState, getMobileCf, getMobileSupabaseClient, getSupabaseConfig, nativeStorage, signOutCurrentDevice } from '@/platform';
+import { bindSupabaseAppState, getMobileCf, getMobileSupabaseClient, getSupabaseConfig, secureSessionStorage, signOutCurrentDevice } from '@/platform';
 import { cloudflareAuthSource, supabaseAuthSource, type AuthSource } from './auth-source';
 import { authStorageKey, readStoredAuthUser } from './session-restore';
 
@@ -21,7 +21,7 @@ export function getMobileAuthSource(): AuthSource | null {
   const storageKey = config ? authStorageKey(config.url) : null;
   source = supabaseAuthSource(client, {
     bindAppState: bindSupabaseAppState,
-    storedUser: async () => (storageKey ? readStoredAuthUser(await nativeStorage.getItem(storageKey).catch(() => null)) : null),
+    storedUser: async () => (storageKey ? readStoredAuthUser(await secureSessionStorage.getItem(storageKey).catch(() => null)) : null),
     signOut: signOutCurrentDevice,
   });
   return source;

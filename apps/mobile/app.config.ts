@@ -65,6 +65,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: applicationId,
+    allowBackup: false,
     versionCode,
     adaptiveIcon: {
       foregroundImage: './assets/brand/adaptive-foreground.png',

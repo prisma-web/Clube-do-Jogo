@@ -715,8 +715,8 @@ sem data no fim).
       do clube como data URL. A site key do captcha vai na variable `EXPO_PUBLIC_TURNSTILE_SITE_KEY`. Os
       workflows de release repassam as duas ao bundle.
 - [ ] **Não** definir `EXPO_PUBLIC_CF_API_URL` nem `EXPO_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
-      **Login só com Google**). Com as duas, o app entra só pelo Google no `cf-api` e guarda o refresh token em
-      `clube-do-jogo:cf-refresh-token`; com uma vazia ou inválida, segue no Supabase (ou no modo demonstração sem
+      **Login só com Google**). Com as duas, o app entra só pelo Google no `cf-api` e guarda o refresh token no
+      Keychain/Keystore (`clube-do-jogo:cf-refresh-token`); com uma vazia ou inválida, segue no Supabase (ou no modo demonstração sem
       Supabase). Build de desenvolvimento só aceita endereços desta máquina ou da rede local, como no Supabase.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
 - [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,

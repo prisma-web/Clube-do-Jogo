@@ -32,6 +32,14 @@ test('build local tem identidade própria, para instalar ao lado do app de produ
   assert.deepEqual(config.runtimeVersion, { policy: 'fingerprint' });
 });
 
+test('o backup do Android fica desligado em todas as variantes, para não levar a sessão para outro aparelho', () => {
+  for (const variables of [{}, { APP_VARIANT: 'production', EXPO_APPLICATION_ID: 'com.clubedojogo.mobile' }]) {
+    const result = readConfig(variables);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).android.allowBackup, false);
+  }
+});
+
 test('associated domain aceita só host https sem porta e cai no domínio de produção nos outros casos', () => {
   const production = ['webcredentials:clube-do-jogo-coral.vercel.app'];
   const cases: Array<[string | undefined, string[]]> = [

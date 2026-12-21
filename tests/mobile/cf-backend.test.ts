@@ -6,6 +6,7 @@ import { CfAuthError } from '@clube-do-jogo/data';
 import { assertSharedTopics } from '../fixtures/cf-realtime';
 
 const memory = new Map<string, string>();
+const keychain = new Map<string, string>();
 const appStateListeners: Array<(state: string) => void> = [];
 mock.module('react-native', {
   namedExports: {
@@ -30,6 +31,14 @@ mock.module('@react-native-async-storage/async-storage', {
     getItem: async (key: string) => memory.get(key) ?? null,
     setItem: async (key: string, value: string) => void memory.set(key, value),
     removeItem: async (key: string) => void memory.delete(key),
+  },
+});
+mock.module('expo-secure-store', {
+  namedExports: {
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
+    getItemAsync: async (key: string) => keychain.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => void keychain.set(key, value),
+    deleteItemAsync: async (key: string) => void keychain.delete(key),
   },
 });
 Object.assign(globalThis, { __DEV__: false });
@@ -170,6 +179,7 @@ test('the exchange code is redeemed once, with the held verifier, which is then 
   setEnv({ EXPO_PUBLIC_CF_API_URL: 'https://api.clube.test', EXPO_PUBLIC_NEON_DATA_API_URL: 'https://neon.test/rest/v1' });
   cf.resetMobileCfForTests();
   memory.clear();
+  keychain.clear();
   const calls: Array<{ path: string; body: unknown }> = [];
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -188,7 +198,8 @@ test('the exchange code is redeemed once, with the held verifier, which is then 
     assert.equal(second, null);
     assert.deepEqual(calls.filter((call) => call.path === '/v1/auth/exchange'), [{ path: '/v1/auth/exchange', body: { code: 'code-1', code_verifier: 'verifier-1' } }]);
     assert.equal((await backend.auth.session())?.userId, USER);
-    assert.equal(memory.get('clube-do-jogo:cf-refresh-token'), 'refresh-1');
+    assert.equal(keychain.get('clube-do-jogo_cf-refresh-token'), 'refresh-1');
+    assert.equal(memory.has('clube-do-jogo:cf-refresh-token'), false);
     assert.deepEqual(await redeemGoogleCode('code-2', exchange), { code: 'missing_verifier' });
     assert.equal(calls.filter((call) => call.path === '/v1/auth/exchange').length, 1);
     backend.auth.close();
@@ -365,7 +376,7 @@ test('in Cloudflare mode a phone registers for push in the Worker', async (t) =>
 
   setEnv({ EXPO_PUBLIC_CF_API_URL: 'https://api.test', EXPO_PUBLIC_NEON_DATA_API_URL: 'https://neon.test/rest/v1' });
   cf.resetMobileCfForTests();
-  memory.set('clube-do-jogo:cf-refresh-token', 'refresh-1');
+  keychain.set('clube-do-jogo_cf-refresh-token', 'refresh-1');
   const installation = { installationId: 'installation-1', expoPushToken: 'ExponentPushToken[abcdefghijkl]' };
   const push = getMobilePushApi();
   assert.deepEqual(await push.register({ ...installation, projectId: 'project', platform: 'ios' }), { rotated: true, transferred: false });

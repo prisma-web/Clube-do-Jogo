@@ -36,6 +36,14 @@ mock.module('expo-crypto', {
   },
 });
 mock.module('@react-native-async-storage/async-storage', { defaultExport: storage });
+mock.module('expo-secure-store', {
+  namedExports: {
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
+    getItemAsync: async (key: string) => saved.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => void saved.set(key, value),
+    deleteItemAsync: async (key: string) => void saved.delete(key),
+  },
+});
 mock.module('../../apps/mobile/src/boot/app-provider.tsx', { namedExports: { useAppInternal: () => app.context } });
 const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
 Object.assign(globalThis, { __DEV__: false, IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
