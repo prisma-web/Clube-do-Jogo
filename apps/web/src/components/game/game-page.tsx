@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useNav } from "@/hooks/use-nav-target";
 import {
-  CheckCircle2,
   ChevronLeft,
   CloudOff,
   Crown,
@@ -17,10 +16,11 @@ import {
 } from "lucide-react";
 import { account, diaryGameOf, keys, useClientSession, useFollowedRegistros, useGame, useGameClubRelations, useGameMediaEnrichment, useGameRegistros, useMyPlatforms, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
+import { canEditCustomGame, clubGameAdminLabels, customGameLabels, GAME_STATUS_LABELS, gameDescriptionPreview, gameGalleryImages, gamePageLabels, genreLabels, latestRegistro, orderedGamePlatforms, registroLabels } from "@clube-do-jogo/domain";
 import type { Game } from "@/lib/types";
 import { cn, youtubeEmbedUrl } from "@/lib/utils";
 import type { DiaryGame } from "@clube-do-jogo/data";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useUrlDialog } from "@/hooks/use-url-state";
 import { useClub, type Club } from "@/components/club-provider";
 import { GameGallery } from "@/components/game-gallery";
@@ -47,22 +47,16 @@ import { personal } from "@/components/diary/scope";
 import { AverageRating } from "@/components/diary/stars";
 import { AddToListSheet } from "@/components/game/add-to-list-sheet";
 import { ClubRelations } from "@/components/game/club-relations";
+import { GameDesktop } from "@/components/game/desktop/game-desktop";
+import { CreditLinks, Fact, PlatformChips } from "@/components/game/game-info";
 import { GameTiles } from "@/components/game/game-tiles";
 import { RegistroActions } from "@/components/registros/registro-actions";
 import { FollowedRegistroRow, RegistroRow } from "@/components/registros/registro-row";
 import { useGameActions } from "@/components/registros/use-game-actions";
+import { copyText } from "@/lib/invites";
 import { userErrorMessage } from "@/lib/user-errors";
 import { gameGridClass, GameHeading, gamePosterClass } from "@/components/game/game-heading";
 import { GameSkeleton } from "./game-skeleton";
-
-function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
-  return (
-    <div className={cn("min-w-0", wide && "col-span-2")}>
-      <dt className="text-footnote text-label-2">{label}</dt>
-      <dd className="mt-0.5 text-body text-label [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
 
 function AdminClubItem({ club, gameId }: { club: Club; gameId: string }) {
   const dialog = useUrlDialog(clubGameDialogId(club), { item: gameId });
@@ -87,6 +81,7 @@ function GamePage() {
   const { edit } = useGameActions();
   const signedIn = Boolean(userId);
   const signIn = useSignInHref();
+  const desktop = useDesktop();
 
   const gameQuery = useGame(params.id);
   const mineQuery = useGameRegistros(params.id);
@@ -113,15 +108,23 @@ function GamePage() {
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [listOpen, setListOpen] = useState(false);
 
+  const gameUrl = (id: string) => `${window.location.origin}/jogos/${encodeURIComponent(id)}`;
+
+  async function copyLink() {
+    if (!game) return;
+    const copied = await copyText(gameUrl(game.id));
+    toast.show(copied ? { message: gamePageLabels.linkCopied } : { message: gamePageLabels.linkFailed, tone: "error" });
+  }
+
   async function shareGame() {
     if (!game) return;
-    const url = `${window.location.origin}/jogos/${encodeURIComponent(game.id)}`;
+    const url = gameUrl(game.id);
     const shareData = { title: game.title, text: `Veja ${game.title} no Clube do Jogo`, url };
     if (navigator.share) await navigator.share(shareData).catch(() => undefined);
     else
       await navigator.clipboard
         ?.writeText(url)
-        .then(() => toast.show({ message: "Link copiado" }))
+        .then(() => toast.show({ message: gamePageLabels.linkCopied }))
         .catch(() => undefined);
   }
 
@@ -158,6 +161,97 @@ function GamePage() {
   const personalUi = signedIn && !isPreview;
   const latest = mine && (latestRegistro(mine.registros) ?? mine.registros[0]);
 
+  const moreMenu = (className: string) =>
+    personalUi && (adminClubs.length > 0 || canEditCustom) && (
+    <Menu>
+      <MenuTrigger asChild>
+        <button type="button" aria-label={clubGameAdminLabels.moreActions} className={className}>
+          <Ellipsis aria-hidden />
+        </button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {canEditCustom && (
+          <>
+            <MenuItem icon={<Pencil />} onSelect={() => setCustomEditOpen(true)}>
+              {customGameLabels.editTitle}
+            </MenuItem>
+            <MenuItem icon={<Trash2 />} destructive onSelect={() => setCustomDeleteOpen(true)}>
+              {customGameLabels.deleteAction}
+            </MenuItem>
+          </>
+        )}
+        {adminClubs.length > 0 && <MenuLabel>{clubGameAdminLabels.section}</MenuLabel>}
+        {adminClubs.map((club) => (
+          <AdminClubItem key={club.id} club={club} gameId={game.id} />
+        ))}
+      </MenuContent>
+    </Menu>
+    );
+  const dialogs = (
+    <>
+      {personalUi &&
+        adminClubs.map((club) => <ClubGameAdminDialog key={club.id} game={game} club={club} variant="none" />)}
+      {canEditCustom && customClub && (
+        <>
+          <CustomGameSheet
+            open={customEditOpen}
+            onOpenChange={setCustomEditOpen}
+            club={customClub}
+            game={game}
+            onSaved={(saved) => writeQuery<Game | null>(queryClient, keys.game(session, game.id), saved)}
+          />
+          <Confirm
+            open={customDeleteOpen}
+            onOpenChange={setCustomDeleteOpen}
+            title={customGameLabels.deleteTitle}
+            message={customGameLabels.deleteMessage}
+            confirmLabel={customGameLabels.deleteConfirm}
+            destructive
+            onConfirm={async () => {
+              try {
+                await deleteCustomGame(account(session), game.id);
+                toast.show({ message: customGameLabels.deleted(game.title) });
+                goBack();
+              } catch (error) {
+                toast.show({ message: userErrorMessage(error, customGameLabels.deleteFailed) });
+              }
+            }}
+          />
+        </>
+      )}
+      {personalUi && (
+        <AddToListSheet open={listOpen} onOpenChange={setListOpen} game={diaryGame} />
+      )}
+    </>
+  );
+
+  if (desktop)
+    return (
+      <>
+        <GameDesktop
+          key={game.id}
+          game={game}
+          diaryGame={diaryGame}
+          mine={mine}
+          latest={latest}
+          followed={followedQuery.data ?? []}
+          relations={relationsQuery.data ?? []}
+          personalUi={personalUi}
+          signedIn={signedIn}
+          isPreview={isPreview}
+          trailer={trailer}
+          images={galleryImages}
+          rating={ratingValue}
+          genres={genres}
+          platforms={orderedPlatforms}
+          moreMenu={moreMenu("scene-glass grid size-11 place-items-center rounded-button transition-colors press:scale-[0.96] [&_svg]:size-5")}
+          onCopyLink={() => void copyLink()}
+          onAddToList={() => setListOpen(true)}
+        />
+        {dialogs}
+      </>
+    );
+
   return (
     <div className="game-detail-page">
       <GameHero
@@ -174,31 +268,7 @@ function GamePage() {
             <button type="button" aria-label="Compartilhar jogo" onClick={() => void shareGame()} className={overMediaButton}>
               <Share2 aria-hidden />
             </button>
-            {personalUi && (adminClubs.length > 0 || canEditCustom) && (
-              <Menu>
-                <MenuTrigger asChild>
-                  <button type="button" aria-label={clubGameAdminLabels.moreActions} className={overMediaButton}>
-                    <Ellipsis aria-hidden />
-                  </button>
-                </MenuTrigger>
-                <MenuContent align="end">
-                  {canEditCustom && (
-                    <>
-                      <MenuItem icon={<Pencil />} onSelect={() => setCustomEditOpen(true)}>
-                        {customGameLabels.editTitle}
-                      </MenuItem>
-                      <MenuItem icon={<Trash2 />} destructive onSelect={() => setCustomDeleteOpen(true)}>
-                        {customGameLabels.deleteAction}
-                      </MenuItem>
-                    </>
-                  )}
-                  {adminClubs.length > 0 && <MenuLabel>{clubGameAdminLabels.section}</MenuLabel>}
-                  {adminClubs.map((club) => (
-                    <AdminClubItem key={club.id} club={club} gameId={game.id} />
-                  ))}
-                </MenuContent>
-              </Menu>
-            )}
+            {moreMenu(overMediaButton)}
           </div>
         }
       />
@@ -241,26 +311,26 @@ function GamePage() {
         />
 
         {personalUi && mine && (
-          <div data-reveal className="mt-4 space-y-2.5 min-[900px]:self-start min-[900px]:[grid-area:actions]">
-            <RegistroActions game={diaryGame} registros={mine} className="min-[900px]:gap-1.5 min-[900px]:[&>button]:text-footnote" />
+          <div data-reveal className="mt-4 space-y-2.5">
+            <RegistroActions game={diaryGame} registros={mine} />
             <GameTiles game={diaryGame} status={mine.status} onAddToList={() => setListOpen(true)} />
           </div>
         )}
 
         {!signedIn && (
-          <div data-reveal className="mt-5 min-[900px]:mt-4 min-[900px]:self-start min-[900px]:[grid-area:actions]">
+          <div data-reveal className="mt-5">
             <ButtonLink href={signIn} block>
               <LogIn aria-hidden />
-              Entrar para registrar
+              {gamePageLabels.signIn}
             </ButtonLink>
             <p className="mt-2 text-center text-footnote text-label-2">
-              Com uma conta você registra, avalia, favorita e monta listas.
+              {gamePageLabels.signInHint}
             </p>
           </div>
         )}
 
         {personalUi && latest && (
-          <section data-reveal aria-labelledby="seus-registros" className="mt-3 min-[900px]:self-start min-[900px]:[grid-area:summary]">
+          <section data-reveal aria-labelledby="seus-registros" className="mt-3">
             <Link href={registrosHref(game.id)} className="flex min-h-11 items-center justify-between gap-3 rounded-button px-4">
               <h2 id="seus-registros" className="list-title">
                 {registroLabels.section}
@@ -273,7 +343,7 @@ function GamePage() {
           </section>
         )}
 
-        <div data-reveal className="mt-6 min-w-0 space-y-8 min-[900px]:mt-4 min-[900px]:[grid-area:main]">
+        <div data-reveal className="mt-6 min-w-0 space-y-8">
           {personalUi && Boolean(followedQuery.data?.length) && (
             <ListSection title={registroLabels.followed}>
               {followedQuery.data?.map((followed) => <FollowedRegistroRow key={followed.registro.id} followed={followed} />)}
@@ -304,7 +374,7 @@ function GamePage() {
           {galleryImages.length > 0 && (
             <section>
               <SectionHeader title="Galeria" />
-              <div className="-mx-4 mt-2 sm:-mx-8 min-[900px]:-mx-10 min-[1400px]:-mx-14">
+              <div className="-mx-4 mt-2 sm:-mx-8 min-[1400px]:-mx-14">
                 <GameGallery gameId={game.id} title={game.title} images={galleryImages} />
               </div>
             </section>
@@ -315,66 +385,27 @@ function GamePage() {
               <SectionHeader title="Informações" />
               <dl className="card mt-2 grid grid-cols-2 gap-x-6 gap-y-4 p-4">
                 {!!game.release_year && (
-                  <Fact label="Lançamento">
+                  <Fact label={gamePageLabels.release}>
                     <span className="tabular">{game.release_year}</span>
                   </Fact>
                 )}
                 {!!game.duration_hours && (
-                  <Fact label="Duração">
-                    <span className="tabular">cerca de {game.duration_hours} h</span>
+                  <Fact label={gamePageLabels.duration}>
+                    <span className="tabular">{gamePageLabels.durationHours(game.duration_hours)}</span>
                   </Fact>
                 )}
                 {genres.length > 0 && (
-                  <Fact label={genres.length === 1 ? "Gênero" : "Gêneros"} wide>
+                  <Fact label={gamePageLabels.genres(genres.length)} wide>
                     {genres.join(" · ")}
                   </Fact>
                 )}
                 {orderedPlatforms.length > 0 && (
-                  <Fact label={orderedPlatforms.length === 1 ? "Plataforma" : "Plataformas"} wide>
-                    <ul className="flex flex-wrap gap-1.5 pt-0.5">
-                      {orderedPlatforms.map((platform) => (
-                        <li
-                          key={platform.label}
-                          className={cn(
-                            "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-subhead",
-                            platform.owned ? "tone-positive tone-soft tone-text font-medium" : "bg-fill-3 text-label",
-                          )}
-                        >
-                          {platform.owned && <CheckCircle2 aria-hidden className="-ml-0.5 size-3.5 shrink-0" />}
-                          {platform.label}
-                          {platform.owned && <span className="sr-only"> (você tem)</span>}
-                        </li>
-                      ))}
-                    </ul>
+                  <Fact label={gamePageLabels.platforms(orderedPlatforms.length)} wide>
+                    <PlatformChips platforms={orderedPlatforms} />
                   </Fact>
                 )}
               </dl>
-              {!!game.catalog_credits?.length && (
-                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-4 text-footnote text-label-3">
-                  {game.catalog_credits.map((credit) => (
-                    <span key={credit.field}>
-                      {credit.field}:{" "}
-                      <a href={credit.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                        {credit.label}
-                      </a>
-                      {credit.license && (
-                        <>
-                          {" "}
-                          · colaboradores da Wikipédia,{" "}
-                          <a
-                            href="https://creativecommons.org/licenses/by-sa/4.0/"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline underline-offset-2"
-                          >
-                            {credit.license}
-                          </a>
-                        </>
-                      )}
-                    </span>
-                  ))}
-                </p>
-              )}
+              {!!game.catalog_credits?.length && <CreditLinks credits={game.catalog_credits} className="mt-2 px-4" />}
             </section>
           )}
 
@@ -384,39 +415,7 @@ function GamePage() {
         </div>
       </div>
 
-      {personalUi &&
-        adminClubs.map((club) => <ClubGameAdminDialog key={club.id} game={game} club={club} variant="none" />)}
-      {canEditCustom && customClub && (
-        <>
-          <CustomGameSheet
-            open={customEditOpen}
-            onOpenChange={setCustomEditOpen}
-            club={customClub}
-            game={game}
-            onSaved={(saved) => writeQuery<Game | null>(queryClient, keys.game(session, game.id), saved)}
-          />
-          <Confirm
-            open={customDeleteOpen}
-            onOpenChange={setCustomDeleteOpen}
-            title={customGameLabels.deleteTitle}
-            message={customGameLabels.deleteMessage}
-            confirmLabel={customGameLabels.deleteConfirm}
-            destructive
-            onConfirm={async () => {
-              try {
-                await deleteCustomGame(account(session), game.id);
-                toast.show({ message: customGameLabels.deleted(game.title) });
-                goBack();
-              } catch (error) {
-                toast.show({ message: userErrorMessage(error, customGameLabels.deleteFailed) });
-              }
-            }}
-          />
-        </>
-      )}
-      {personalUi && (
-        <AddToListSheet open={listOpen} onOpenChange={setListOpen} game={diaryGame} />
-      )}
+      {dialogs}
     </div>
   );
 }

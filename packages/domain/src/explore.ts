@@ -52,6 +52,15 @@ export interface ExplorePage<T> {
   hasMore: boolean;
 }
 
+export interface GameReview {
+  id: string;
+  created_at: string;
+  user: PersonCard;
+  rating: number | null;
+  review: string;
+  spoiler: boolean;
+}
+
 export interface ExploreSearch {
   games: ExplorePage<Game>;
   lists: ExplorePage<CommunityList>;

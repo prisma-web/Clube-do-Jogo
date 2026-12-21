@@ -3976,6 +3976,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      public_game_lists: {
+        Args: { page_offset?: number; page_size?: number; target_game: string }
+        Returns: Json
+      }
+      public_game_reviews: {
+        Args: { page_offset?: number; page_size?: number; target_game: string }
+        Returns: Json
+      }
       public_profile: { Args: { target_user: string }; Returns: Json }
       readable_library_user_ids: { Args: never; Returns: string[] }
       record_native_push_receipt: {

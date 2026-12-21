@@ -7,6 +7,7 @@ import {
   type ExploreHome,
   type ExplorePage,
   type ExploreSearch,
+  type GameReview,
   type ListSortOrder,
   type StaffPost,
   type TrendingEntry,
@@ -14,7 +15,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { readApiJson, type ApiTransport } from './api';
-import { apiRoutes } from './api-contracts';
+import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE } from './api-contracts';
 import { DataError, withDataErrors } from './errors';
 import type { Json } from './supabase';
 import type { DatabasePort } from './port';
@@ -69,6 +70,16 @@ export async function searchPeople(supabase: DatabasePort, query: PeopleSearch =
   })));
 }
 
+const gamePage = (gameId: string, offset: number) => ({ target_game: gameId, page_offset: offset, page_size: GAME_COMMUNITY_PAGE_SIZE });
+
+export async function readGameReviews(supabase: DatabasePort, gameId: string, offset: number): Promise<ExplorePage<GameReview>> {
+  return page(answer(await supabase.rpc('public_game_reviews', gamePage(gameId, offset))));
+}
+
+export async function readGameLists(supabase: DatabasePort, gameId: string, offset: number): Promise<ExplorePage<CommunityList>> {
+  return page(answer(await supabase.rpc('public_game_lists', gamePage(gameId, offset))));
+}
+
 export async function readCommunityHome(supabase: DatabasePort): Promise<CommunityHome> {
   return answer(await supabase.rpc('explore_home'));
 }
@@ -117,6 +128,14 @@ export class ExploreDataClient {
 
   searchAll(query: string): Promise<ExploreSearch> {
     return this.request('buscar em tudo', 'Não foi possível buscar agora.', apiRoutes.searchAll.path({ q: query }));
+  }
+
+  readGameReviews(gameId: string, offset = 0): Promise<ExplorePage<GameReview>> {
+    return this.request('ler resenhas do jogo', 'Não foi possível carregar as resenhas.', apiRoutes.gameReviews.path(gameId, { offset: String(offset) }));
+  }
+
+  readGameLists(gameId: string, offset = 0): Promise<ExplorePage<CommunityList>> {
+    return this.request('ler listas com o jogo', 'Não foi possível carregar as listas.', apiRoutes.gameLists.path(gameId, { offset: String(offset) }));
   }
 
   readFriends(): Promise<ExploreFriends> {
