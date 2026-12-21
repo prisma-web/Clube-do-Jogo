@@ -263,6 +263,8 @@ test('validação rejeita projeto, plataforma e token inválidos', () => {
     platform: 'ios',
   };
   assert.deepEqual(parseNativeInstallationInput(valid, 'project-1'), valid);
+  assert.deepEqual(parseNativeInstallationInput(valid, ' PROJECT-1\n'), valid);
+  assert.deepEqual(parseNativeInstallationInput({ ...valid, projectId: 'Project-1' }, 'project-1'), valid);
   assert.throws(() => parseNativeInstallationInput({ ...valid, projectId: 'project-2' }, 'project-1'), /Invalid Expo project/);
   assert.throws(() => parseNativeInstallationInput({ ...valid, platform: 'web' }, 'project-1'), /Invalid native platform/);
   assert.throws(() => parseNativeInstallationInput({ ...valid, expoPushToken: 'token' }, 'project-1'), /Invalid Expo push token/);
