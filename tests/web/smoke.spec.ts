@@ -8,7 +8,7 @@ test('the address of the site opens Início', async ({ page }) => {
 test('shows the page about the product', async ({ page }) => {
   await page.goto('/sobre');
   await expect(page.getByRole('heading', { name: /Escolham juntos/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Criar meu clube' })).toBeVisible();
 });
 
 test('opens the demo club page and its voting', async ({ page }) => {
