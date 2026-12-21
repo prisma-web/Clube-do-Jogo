@@ -183,7 +183,7 @@ consulta de leitura (não feita aqui, por não mexer em produção).
 ## 5. Recomendação e decisão
 
 Decisão do Matheus (21/12/2026): por enquanto os chamados vão por e-mail para `suporte@prismasoft.net`. O processo
-formal (quem atende, triagem, fila) fica para depois. O prazo de resposta está **a definir**.
+formal (quem atende, triagem, fila) fica para depois. Prazo de resposta, provisório: sem prazo fixo, a resposta sai quando der, até o processo ser formalizado.
 
 Fazer em duas etapas:
 
@@ -201,8 +201,8 @@ Descarto a opção C: põe dado de membro em terceiro, pesa no app e o plano gr�
 
 1. Respondida: o canal é `suporte@prismasoft.net`, que já recebe e redireciona para uma caixa interna.
 2. Respondida: o redirecionamento já existe; o destino não fica no repositório.
-3. Quem responde: fica para o processo formal, depois. Prazo de resposta: **a definir** (vai na página `/suporte`
-   quando for decidido).
+3. Respondida, provisoriamente: quem responde fica para o processo formal; até lá não há prazo fixo e a resposta
+   sai quando der. O prazo entra na página `/suporte` quando o processo for formalizado.
 4. Qual plano da Resend estamos usando e quanto da cota os códigos de login já gastam?
 5. Quem é o responsável pelo tratamento e qual o canal LGPD (`legal.ts` ainda tem isso em aberto)? Pode ser o mesmo
    `suporte@`?
