@@ -251,6 +251,36 @@ export interface CatalogRequestResponse {
   state: CatalogRequestState;
 }
 
+export interface HealthResponse {
+  status: 'ok';
+  catalogConfigured: boolean;
+  billingEnabled: boolean;
+}
+
+export interface HealthReadyResponse {
+  status: 'ready' | 'unavailable';
+}
+
+export interface ClubInviteCreateRequest {
+  email?: string;
+  maxUses?: number;
+  expiresDays?: number;
+}
+
+export interface ClubInviteCreateResponse {
+  url: string;
+}
+
+export interface InvitePreviewResponse {
+  club: { name: string };
+  sender: string;
+  memberCount: number | null;
+}
+
+export interface InviteAcceptResponse {
+  slug?: string;
+}
+
 export interface ApiContracts {
   accountExport: RouteTypes<never, never, AccountExportResponse, 401 | 413 | 503>;
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
@@ -282,6 +312,11 @@ export interface ApiContracts {
   catalogPending: RouteTypes<CatalogPendingQuery, never, CatalogPendingGame[], 503>;
   catalogRequestStatus: RouteTypes<never, never, CatalogPendingGame, 400 | 404 | 503>;
   catalogRequest: RouteTypes<never, CatalogRequestBody, CatalogRequestResponse, 400 | 401 | 404 | 429 | 503>;
+  health: RouteTypes<never, never, HealthResponse, never>;
+  healthReady: RouteTypes<never, never, HealthReadyResponse, 503>;
+  clubInviteCreate: RouteTypes<never, ClubInviteCreateRequest, ClubInviteCreateResponse, 400 | 401 | 403 | 429 | 500 | 503>;
+  invitePreview: RouteTypes<never, never, InvitePreviewResponse, 401 | 404 | 503>;
+  inviteAccept: RouteTypes<never, never, InviteAcceptResponse, 400 | 401 | 403 | 409 | 429 | 503>;
 }
 
 export type ApiRouteKey = keyof ApiContracts;
@@ -357,4 +392,9 @@ export const apiRoutes = {
   catalogPending: { method: 'GET', path: (query: CatalogPendingQuery) => withQuery('/api/catalog/requests', { q: query.q.trim() }) },
   catalogRequestStatus: { method: 'GET', path: (id: string) => withQuery('/api/catalog/requests', { id }) },
   catalogRequest: { method: 'POST', path: '/api/catalog/requests' },
+  health: { method: 'GET', path: '/api/health' },
+  healthReady: { method: 'GET', path: '/api/health?ready=1' },
+  clubInviteCreate: { method: 'POST', path: (clubId: string) => `/api/clubs/${encodeURIComponent(clubId)}/invites` },
+  invitePreview: { method: 'GET', path: (token: string) => `/api/invites/${encodeURIComponent(token)}` },
+  inviteAccept: { method: 'POST', path: (token: string) => `/api/invites/${encodeURIComponent(token)}` },
 } as const satisfies { [K in ApiRouteKey]: { method: ApiMethod; path: string | ((...args: never[]) => string) } };

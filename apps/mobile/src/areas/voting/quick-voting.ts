@@ -1,4 +1,4 @@
-import type { QuickVotingStore } from '@clube-do-jogo/domain';
+import type { DeckOpening, QuickVotingStore } from '@clube-do-jogo/domain';
 import { box } from '@/ui/overlayStore';
 
 const session = new Map<string, string>();
@@ -8,3 +8,11 @@ export const sessionQuickVotingStore: QuickVotingStore = {
 };
 
 export const quickDeckOpen = box(false);
+
+let nextOpening: DeckOpening = 'quick';
+
+export function setDeckOpening(opening: DeckOpening) {
+  nextOpening = opening;
+}
+
+export const deckOpening = () => nextOpening;

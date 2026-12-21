@@ -61,6 +61,10 @@ export function routedEvent(scope: RealtimeScope, target: string, value: unknown
   return realtimeEventTarget(scope, event) === canonicalTarget(scope, target) ? event : null;
 }
 
+export function isAllowedSocketOrigin(origin: string | null | undefined, webOrigin: string, requestUrl: string): boolean {
+  return origin == null || origin === webOrigin || origin === new URL(requestUrl).origin;
+}
+
 export function websocketUrl(requestUrl: string, scope: RealtimeScope, target: string, ticket: string): string {
   const url = new URL(`/v1/realtime/ws/${scope}/${encodeURIComponent(target)}`, requestUrl);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";

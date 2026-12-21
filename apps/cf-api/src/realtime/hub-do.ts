@@ -4,6 +4,7 @@ import {
   CLOSE_FORBIDDEN,
   CLOSE_SESSION_EXPIRED_REASON,
   CLOSE_SIGNED_OUT,
+  isAllowedSocketOrigin,
   isRealtimeTarget,
   sanitizeRealtimeEvent,
   SCOPE_HEADER,
@@ -60,8 +61,7 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return Response.json({ error: "upgrade_required" }, { status: 426 });
-    const origin = request.headers.get("origin");
-    if (origin !== null && origin !== this.env.WEB_ORIGIN) return Response.json({ error: "forbidden_origin" }, { status: 403 });
+    if (!isAllowedSocketOrigin(request.headers.get("origin"), this.env.WEB_ORIGIN, request.url)) return Response.json({ error: "forbidden_origin" }, { status: 403 });
     const target = request.headers.get(TARGET_HEADER);
     if (request.headers.get(SCOPE_HEADER) !== this.scope || !isRealtimeTarget(this.scope, target)) {
       return Response.json({ error: "invalid_target" }, { status: 400 });

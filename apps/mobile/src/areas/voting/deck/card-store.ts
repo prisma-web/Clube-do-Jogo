@@ -2,13 +2,16 @@ import { useEffect } from 'react';
 import { Image as RNImage, PixelRatio } from 'react-native';
 import { Skia, type SkData, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { RankingItem } from '@clube-do-jogo/domain';
+import { dataUrlBytes } from '@/components/image-encode';
 import { imageUrl } from '@/platform/config';
 import { useColor, useThemeId } from '@/theme';
 import cardBack from '../../../../assets/cards/quick-card-back.webp';
+import cardBubble from '../../../../assets/cards/quick-card-bubble.webp';
+import cardButtons from '../../../../assets/cards/quick-card-buttons.webp';
 import cardMark from '../../../../assets/cards/quick-card-mark.webp';
 import geist800 from '../../../../assets/fonts/Geist-800.ttf';
 import geist900 from '../../../../assets/fonts/Geist-900.ttf';
-import { disposeSprite, makeBackSprite, type BackSprite, type CardSprite } from './card-ink';
+import { disposeSprite, makeBackSprite, makeMarkSprite, type MarkSprite, type BackSprite, type CardSprite } from './card-ink';
 import { CARD_FONT, cardSprite, paintCardBack, paintCardBase, paintCardOver, type CardFonts } from './card-paint';
 import type { FrameLook } from './frame-paint';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from './capture';
@@ -38,7 +41,7 @@ const fetches = new Map<string, { data: Promise<SkData>; since: number }>();
 const listeners = new Set<() => void>();
 let gate: () => boolean = () => true;
 let fonts: Promise<CardFonts> | null = null;
-let chrome: Promise<{ art: SkImage | null; mark: SkImage | null }> | null = null;
+let chrome: Promise<{ art: SkImage | null; mark: SkImage | null; live: MarkSprite | null }> | null = null;
 let look: FrameLook = { theme: 'original', accent: '#f5f5f7' };
 let pumping = false;
 let wake: (() => void) | null = null;
@@ -55,10 +58,8 @@ function loadFonts(): Promise<CardFonts> {
   fonts ??= Promise.all([assetData(geist800), assetData(geist900)])
     .then((all) => {
       const provider: SkTypefaceFontProvider = Skia.TypefaceFontProvider.Make();
-      for (const data of all) {
-        const face = Skia.Typeface.MakeFreeTypeFaceFromData(data);
-        if (face) provider.registerFont(face, CARD_FONT);
-      }
+      const faces = all.map((data) => Skia.Typeface.MakeFreeTypeFaceFromData(data));
+      for (const face of faces) if (face) provider.registerFont(face, CARD_FONT);
       return { provider };
     })
     .catch(() => ({ provider: null }));
@@ -66,9 +67,9 @@ function loadFonts(): Promise<CardFonts> {
 }
 
 function loadChrome() {
-  chrome ??= Promise.all([assetData(cardBack), assetData(cardMark)])
-    .then(([art, mark]) => ({ art: Skia.Image.MakeImageFromEncoded(art), mark: Skia.Image.MakeImageFromEncoded(mark) }))
-    .catch(() => ({ art: null, mark: null }));
+  chrome ??= Promise.all([cardBack, cardMark, cardBubble, cardButtons].map(async (asset) => Skia.Image.MakeImageFromEncoded(await assetData(asset))))
+    .then(([art, mark, bubble, buttons]) => ({ art, mark, live: bubble && buttons ? makeMarkSprite({ bubble, buttons }) : null }))
+    .catch(() => ({ art: null, mark: null, live: null }));
   return chrome;
 }
 
@@ -121,6 +122,8 @@ function evict(): boolean {
 }
 
 async function downloadCover(url: string): Promise<SkData> {
+  const stored = dataUrlBytes(url);
+  if (stored) return Skia.Data.fromBytes(stored);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), COVER_GIVE_UP_MS);
   try {
@@ -223,7 +226,7 @@ async function compose(item: RankingItem, width: number, key: string) {
 async function composeBack(width: number) {
   const [face, art] = await Promise.all([loadFonts(), loadChrome()]);
   await open();
-  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS, look), width, width * CARD_RATIO));
+  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS, look), width, width * CARD_RATIO, art.live));
 }
 
 async function pump() {

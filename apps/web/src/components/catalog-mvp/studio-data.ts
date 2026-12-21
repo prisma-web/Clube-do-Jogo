@@ -164,7 +164,7 @@ async function priorityIndexSize() {
 let pilotCache: { signature: string; value: PilotOutput[] } | undefined;
 export async function readPilots(): Promise<PilotOutput[]> {
   const root = resolve(
-    process.env.CATALOG_PILOT_DIR || join(dataDirectory(), "pilot"),
+    /*turbopackIgnore: true*/ process.env.CATALOG_PILOT_DIR || join(dataDirectory(), "pilot"),
   );
   let labels: string[];
   try {
@@ -179,7 +179,7 @@ export async function readPilots(): Promise<PilotOutput[]> {
     labels.map(async (label) => {
       const parts = await Promise.all(
         ["decisions.json", "synopsis.json", "summary.json"].map((file) =>
-          stat(join(root, label, file)).then(
+          stat(join(/*turbopackIgnore: true*/ root, label, file)).then(
             (info) => `${info.mtimeMs}:${info.size}`,
             () => "-",
           ),

@@ -182,4 +182,27 @@ body,
 }
 .vote-deck-choice:not([aria-disabled='true']):active { --touch: 1; }
 
-.deck-stamp { will-change: opacity; }
+.deck-tags {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  container-type: size;
+}
+.deck-tag {
+  position: absolute;
+  translate: -50% -50%;
+}
+.deck-tag canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.deck-glow,
+.deck-glow i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.deck-glow { z-index: 30; }

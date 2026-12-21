@@ -14,21 +14,25 @@ try {
   );
   const legacy = [
     "schema.sql",
+    "migration_remove_vote_month.sql",
+    "migration_add_completed_games.sql",
     "migration_add_game_rating_release_year.sql",
     "migration_add_igdb_id.sql",
-    "migration_remove_vote_month.sql",
     "migration_monthly_club.sql",
-    "migration_admin_cycles_game_data.sql",
     "migration_add_game_taxonomy.sql",
     "migration_add_user_platforms.sql",
-    "migration_detailed_ratings.sql",
-    "migration_preferences_favorites.sql",
+    "migration_admin_cycles_game_data.sql",
     "migration_rewards.sql",
+    "migration_detailed_ratings.sql",
+    "migration_timeline_realtime.sql",
+    "migration_rating_scale_0_to_10.sql",
     "migration_push_notifications.sql",
+    "migration_preferences_favorites.sql",
     "migration_push_notification_events.sql",
-    "migration_avatar_crop.sql",
     "migration_user_platforms_visibility.sql",
+    "migration_avatar_crop.sql",
   ];
+
   const migrations = (
     await readdir(new URL("../../supabase/migrations/", import.meta.url))
   )

@@ -76,3 +76,5 @@ apps/mobile/fastlane/report.xml
 /ops-identities.sql
 /ops-push.sql
 /email-map.json
+
+/apps/web/AGENTS.md

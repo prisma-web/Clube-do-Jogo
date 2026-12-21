@@ -454,7 +454,7 @@ export function VotingTab() {
               />
             </div>
           </div>
-          <Button size="sm" loading={quickPreparing} onPointerDown={prepareQuickVoting} onClick={requestQuickVoting} className="h-9 shrink-0">
+          <Button size="sm" loading={quickPreparing} onPointerDown={prepareQuickVoting} onClick={() => requestQuickVoting()} onFullCharge={() => requestQuickVoting("heavy")} className="h-9 shrink-0">
             <Zap aria-hidden className="size-4" />
             {votingProgressLabels.quickVotingAction}
           </Button>

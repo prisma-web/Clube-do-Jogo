@@ -7,7 +7,7 @@ export function localEnvironment() {
       [
         "status",
         "--workdir",
-        resolve("infra/local-supabase"),
+        resolve(process.env.CLUBE_SUPABASE_WORKDIR || "infra/local-supabase"),
         "--output",
         "json",
       ],
