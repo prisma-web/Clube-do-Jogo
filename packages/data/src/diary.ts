@@ -19,6 +19,7 @@ import type { TablesInsert } from './supabase';
 import type { DatabasePort } from './port';
 
 export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
+const LIST_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},description`;
 const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
 
 export interface DiaryGame {
@@ -26,6 +27,7 @@ export interface DiaryGame {
   title: string;
   image_url: string | null;
   release_year?: number | null;
+  description?: string | null;
   platforms?: string[] | null;
   custom_club_id?: string | null;
   genres?: string[] | null;
@@ -196,7 +198,7 @@ export async function fetchLists(supabase: DatabasePort, ownerId: string, audien
 export async function fetchListDetail(supabase: DatabasePort, listId: string): Promise<ListDetail | null> {
   const { data, error } = await supabase
     .from("game_lists")
-    .select(`*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`)
+    .select(`*, items:game_list_items(position,note,game:games(${LIST_GAME_COLUMNS}))`)
     .eq("id", listId)
     .maybeSingle();
   if (error?.code === "22P02") return null;

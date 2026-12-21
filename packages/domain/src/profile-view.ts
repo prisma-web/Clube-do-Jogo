@@ -1,6 +1,7 @@
 import type { DiaryVisibility, ProfileStats } from './diary';
 import { audienceCode, type ProfileAudience } from './diary-view';
-import { profileNumberLabels } from './labels';
+import { profileNumberLabels, profileTotalLabels } from './labels';
+import type { GameStatus } from './diary';
 
 type VisibleProfileStats = Extract<ProfileStats, { visible: true }>;
 
@@ -16,6 +17,14 @@ export function profileNumbers(stats: Pick<VisibleProfileStats, ProfileNumber>) 
     value: format(stats[key]),
     label: profileNumberLabels[key][stats[key] === 1 ? 'one' : 'many'],
   }));
+}
+
+export function profileTotals(stats: Pick<VisibleProfileStats, 'finished'>, average: string | null) {
+  const totals: Array<{ key: 'finished' | 'average'; value: string; label: string }> = [];
+  if (stats.finished > 0)
+    totals.push({ key: 'finished', value: format(stats.finished), label: profileTotalLabels.finished[stats.finished === 1 ? 'one' : 'many'] });
+  if (average !== null) totals.push({ key: 'average', value: average, label: profileTotalLabels.average });
+  return totals;
 }
 
 export function profileHighlights(stats: Pick<VisibleProfileStats, 'finished' | 'average_rating'>) {
@@ -102,6 +111,13 @@ export function profileSections<E extends { game: { id: string }; review: string
   };
 }
 
+export function profileShelves<E extends { game: { id: string }; status_after?: GameStatus | null }>(entries: readonly E[]) {
+  const latest = latestPerGame(entries);
+  const playing = latest.filter(entry => entry.status_after === 'playing').slice(0, PROFILE_RECENT.games);
+  const shown = new Set(playing.map(entry => entry.game.id));
+  return { playing, recent: latest.filter(entry => !shown.has(entry.game.id)).slice(0, PROFILE_RECENT.games) };
+}
+
 export const PROFILE_NAME_MAX = 80;
 export const PROFILE_BIO_MAX = 50;
 export const PROFILE_AVATAR_URL_MAX = 2048;
@@ -125,9 +141,12 @@ export const profileLabels = {
   genres: 'Gêneros preferidos',
   genresShowLess: 'Mostrar menos gêneros',
   consoles: 'Consoles',
+  tastes: 'Gêneros e consoles',
   myConsoles: 'Meus consoles',
   profileTheme: 'Tema do perfil',
   shareProfile: 'Compartilhar perfil',
+  copyLink: 'Copiar link',
+  editProfile: 'Editar perfil',
   share: 'Compartilhar',
   moreOptions: 'Mais opções do perfil',
   linkCopied: 'Link do perfil copiado',
@@ -144,10 +163,12 @@ export const profileLabels = {
   reportSend: 'Enviar denúncia',
   reportSent: 'Denúncia enviada aos administradores',
   reportFailed: 'Não foi possível enviar a denúncia.',
+  numbers: 'Números do perfil',
   followers: 'Seguidores',
   following: 'Seguindo',
   findPeople: 'Encontre pessoas em Buscar › Pessoas.',
   nothingHere: 'Nada por aqui',
+  firstRecord: 'Registrar um jogo',
   sharedOnly: 'Só aparece o que a pessoa compartilha com você.',
   noLists: 'Nenhuma lista por aqui',
   sharedListsOnly: 'Só aparecem as listas que a pessoa compartilha com você.',

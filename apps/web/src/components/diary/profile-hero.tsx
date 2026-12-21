@@ -1,23 +1,26 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChevronLeft, Gamepad2, Heart, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
+import { ChevronDown, ChevronLeft, Gamepad2, Heart, Link2, Palette, Pencil, Share2, SwatchBook, Tags, UserRound } from "lucide-react";
 import { profileKeys, useClientSession, useMyPlatforms, useOwnShowcaseActions, useProfileShowcase, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_SHOWCASE, type ProfileShowcase } from "@clube-do-jogo/data";
 import { profileLabels, profileShareTitle, automaticCover, coverLights, coverPalette, coverPanels, coverStyle, profileCoverFollowsFavorites, profileCoverGames, followLabels, isFavoriteHidden } from "@clube-do-jogo/domain";
 import { overMediaButton } from "@/components/game-hero";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useAppBack } from "@/components/ui/page";
 import { useToast } from "@/components/ui/toast";
 import { shareLink } from "@/lib/share-link";
 import type { ProfileWithGames } from "@/lib/types";
+import { useDesktop } from "@/hooks/use-desktop";
+import { copyText } from "@/lib/invites";
 import { cn } from "@/lib/utils";
 import { ClosedProfileNotice } from "./closed-profile";
 import { FavoritesEditor, useFavorites } from "./favorites-editor";
 import { FavoritesShowcase, FavoritesShowcaseSkeleton } from "./favorites-showcase";
 import { useLists } from "./lists";
-import { followPill, FollowPill } from "./follow-button";
+import { FollowButton, followPill, FollowPill } from "./follow-button";
 import { GenresSheet } from "./genres-sheet";
 import { PlatformsSheet } from "./platforms-sheet";
 import { ProfileFinished, ProfileTastes } from "./profile-about";
@@ -31,7 +34,7 @@ import { personal } from "./scope";
 import { ShowcaseEditor } from "./showcase-editor";
 
 const BAND =
-  "shrink-0 -mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] sm:-mx-8 sm:h-56 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:h-64";
+  "shrink-0 -mx-4 -mt-[calc(0.75rem+var(--page-header-safe,0px))] h-[clamp(9rem,calc(22*var(--svh)),13rem)] sm:-mx-8 sm:h-56 page-bleed profile-band min-[900px]:h-[clamp(18rem,27vw,35rem)]!";
 const BACKDROP_BOX = cn("inset-x-0 top-0", BACKDROP_OVERHANG);
 
 function ProfileFrame({
@@ -52,15 +55,16 @@ function ProfileFrame({
   children: React.ReactNode;
 }) {
   const goBack = useAppBack(backHref);
+  const desktop = useDesktop();
   return (
     <div className="relative">
       <div className={cn("relative", BAND)}>
         {backdrop}
-        <div className="profile-bar pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start [&>*]:pointer-events-auto justify-between p-3 max-[900px]:fixed pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8 min-[900px]:px-4">
+        <div className="profile-bar pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start [&>*]:pointer-events-auto justify-between p-3 max-[900px]:fixed min-[900px]:hidden pt-[calc(0.75rem+var(--page-header-safe,0px))] sm:px-8">
           <button type="button" aria-label="Voltar" onClick={goBack} className={cn("hit", overMediaButton)}>
             <ChevronLeft aria-hidden strokeWidth={2.4} />
           </button>
-          <div className="flex gap-3">{actions}</div>
+          <div className="flex gap-3">{!desktop && actions}</div>
         </div>
       </div>
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
@@ -68,20 +72,38 @@ function ProfileFrame({
         <div data-reveal>
           <ProfileNumbers profileId={profileId} linked={linked} />
         </div>
+        {desktop && actions && <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">{actions}</div>}
       </div>
       <div data-reveal>{children}</div>
     </div>
   );
 }
 
+function profileUrl(profileId: string) {
+  return `${window.location.origin}/perfil/${encodeURIComponent(profileId)}`;
+}
+
 function useShareProfile(profileId: string, name: string) {
   const toast = useToast();
   return async () => {
-    const url = `${window.location.origin}/perfil/${encodeURIComponent(profileId)}`;
-    const result = await shareLink({ title: profileShareTitle(name), url });
+    const result = await shareLink({ title: profileShareTitle(name), url: profileUrl(profileId) });
     if (result === "copied") toast.show({ message: profileLabels.linkCopied });
     if (result === "failed") toast.show({ message: profileLabels.shareFailed, tone: "error" });
   };
+}
+
+function CopyProfileLink({ profileId }: { profileId: string }) {
+  const toast = useToast();
+  const copy = async () => {
+    const copied = await copyText(profileUrl(profileId));
+    toast.show(copied ? { message: profileLabels.linkCopied } : { message: profileLabels.shareFailed, tone: "error" });
+  };
+  return (
+    <Button variant="gray" onClick={() => void copy()}>
+      <Link2 aria-hidden />
+      {profileLabels.copyLink}
+    </Button>
+  );
 }
 
 export const ClosedProfileHero = personal(function ClosedProfileHero({
@@ -98,15 +120,16 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
   backHref: string;
 }) {
   const { userId } = useClientSession();
+  const desktop = useDesktop();
   const shareProfile = useShareProfile(profileId, name);
   return (
     <ProfileFrame
       profileId={profileId}
       backHref={backHref}
       backdrop={
-        <ProfileBackdrop panels={[]} seed={profileId} className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")} />
+        <ProfileBackdrop panels={[]} seed={profileId} className={BACKDROP_BOX} />
       }
-      actions={userId && profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />}
+      actions={userId && profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={desktop ? undefined : () => void shareProfile()} />}
       identity={identity}
       linked={false}
     >
@@ -163,6 +186,7 @@ export const ProfileHero = personal(function ProfileHero({
   const myPlatforms = useMyPlatforms();
   const genres = showcase.data?.genres ?? [];
   const shareProfile = useShareProfile(profileId, name);
+  const desktop = useDesktop();
   const frameRef = useRef<HTMLDivElement>(null);
 
   const entries = stats.data?.visible === false ? [] : favorites.data || [];
@@ -201,7 +225,7 @@ export const ProfileHero = personal(function ProfileHero({
               cuts={showcase.data?.cuts}
               whole={style.whole}
               palette={coverPalette(showcase.data?.theme)}
-              className={cn(BACKDROP_BOX, "min-[900px]:rounded-t-card")}
+              className={BACKDROP_BOX}
             />
           )}
         </>
@@ -211,9 +235,17 @@ export const ProfileHero = personal(function ProfileHero({
           <>
             <Menu>
               <MenuTrigger asChild>
-                <button type="button" aria-label={profileLabels.editShowcase} title={profileLabels.editShowcase} className={cn("hit", overMediaButton)}>
-                  <Pencil aria-hidden />
-                </button>
+                {desktop ? (
+                  <Button variant="gray">
+                    <Pencil aria-hidden />
+                    {profileLabels.editProfile}
+                    <ChevronDown aria-hidden className="text-label-2" />
+                  </Button>
+                ) : (
+                  <button type="button" aria-label={profileLabels.editShowcase} title={profileLabels.editShowcase} className={cn("hit", overMediaButton)}>
+                    <Pencil aria-hidden />
+                  </button>
+                )}
               </MenuTrigger>
               <MenuContent align="end">
                 <MenuItem icon={<UserRound />} onSelect={() => onEditProfile?.()}>
@@ -238,17 +270,28 @@ export const ProfileHero = personal(function ProfileHero({
                 )}
               </MenuContent>
             </Menu>
-            <button type="button" aria-label={profileLabels.shareProfile} title={profileLabels.shareProfile} onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
-              <Share2 aria-hidden />
-            </button>
+            {desktop ? (
+              <CopyProfileLink profileId={profileId} />
+            ) : (
+              <button type="button" aria-label={profileLabels.shareProfile} title={profileLabels.shareProfile} onClick={() => void shareProfile()} className={cn("hit", overMediaButton)}>
+                <Share2 aria-hidden />
+              </button>
+            )}
           </>
         ) : audience ? (
-          <span className={followPill}>{followLabels[audience.follower ? "following" : "open"]}</span>
+          <span className={desktop ? buttonClass({ variant: "gray" }) : followPill}>{followLabels[audience.follower ? "following" : "open"]}</span>
         ) : (
           profileId !== userId && (
             <>
-              <FollowPill userId={profileId} name={name} locked={showcase.data?.locked} />
-              <ProfileMenu profileId={profileId} name={name} onShare={() => void shareProfile()} />
+              {desktop ? (
+                <>
+                  <FollowButton userId={profileId} name={name} locked={showcase.data?.locked} />
+                  <CopyProfileLink profileId={profileId} />
+                </>
+              ) : (
+                <FollowPill userId={profileId} name={name} locked={showcase.data?.locked} />
+              )}
+              <ProfileMenu profileId={profileId} name={name} onShare={desktop ? undefined : () => void shareProfile()} />
             </>
           )
         )
@@ -256,9 +299,9 @@ export const ProfileHero = personal(function ProfileHero({
       identity={identity}
       linked={!audience}
     >
-      <div className="mt-3 space-y-4 sm:mt-5">
+      <div className="mt-3 space-y-4 sm:mt-5 min-[900px]:mt-9!">
         {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}
-        <ProfileFinished profileId={profileId} />
+        {!desktop && <ProfileFinished profileId={profileId} />}
       </div>
       <div className="mt-8 empty:hidden">
         <ProfileTastes genres={genres} platforms={mine ? (myPlatforms.data ?? platforms) : platforms} />

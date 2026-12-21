@@ -127,6 +127,11 @@ export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; 
   following: { one: 'seguindo', many: 'seguindo' },
 };
 
+export const profileTotalLabels = {
+  finished: { one: 'finalizado', many: 'finalizados' },
+  average: 'média',
+} as const;
+
 export const libraryQuickFilterLabels: Readonly<Record<LibraryQuickFilter, string>> = {
   all: 'Todos',
   started: 'Comecei',
@@ -683,6 +688,10 @@ export const listLabels = {
   shareFailed: 'Não foi possível compartilhar agora.',
   options: 'Opções da lista',
   share: 'Compartilhar',
+  copyLink: 'Copiar link',
+  viewAs: 'Ver a lista como',
+  viewCovers: 'Capas',
+  viewSynopsis: 'Com sinopse',
   delete: 'Excluir lista',
   deleteTitle: 'Excluir esta lista?',
   deleteConfirm: 'Excluir',
