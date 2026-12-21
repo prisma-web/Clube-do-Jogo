@@ -506,6 +506,7 @@
   position: absolute;
   inset: 0;
   z-index: 10;
+  border-radius: 4.6% / 3.293%;
 }
 .qd-glare {
   position: absolute;

@@ -28,6 +28,7 @@ import {
   type DeckOpening,
 } from './deck-opening';
 import { deckRayPose, deckRays, deckStreamCount, placeDust, placeEmbers, placeOrbit, placeStreaks, placeStreams, placeWisps, type Placed } from './deck-particles';
+import { DECK_PASS_RATE, DECK_PASS_TAKE_COUNT, deckPassTake, nextDeckPassTake } from './deck-pass';
 import { deckSoundRecipe } from './deck-sound';
 import { QUICK_DECK_ENTRANCE as E } from './quick-voting-card';
 import { renderSound, soundSeconds } from './sound';
@@ -160,6 +161,8 @@ for (const name of OPENINGS) {
     assert.deepEqual(faces[0], { side: 'back', art: 'back' });
     const first = faces.findIndex((face) => face.art === 'front');
     assert.ok(first > 0 && faces.slice(first).every((face) => face.art === 'front' && face.side === 'front'));
+    assert.ok(faces.every((face) => (face.side === 'back') === (face.art === 'back')));
+    assert.equal(faces.some((face) => face.art === 'shadow'), show.spin !== null, 'only the long spin passes the front before the reveal, and shows it in shadow');
     assert.deepEqual(deckFlipPose(1, show), { angle: 0, lift: 0, tilt: 0, grow: 1, z: 0 });
   });
 
@@ -245,10 +248,20 @@ test('every thrown card stays drawn until it has left the screen, within the fin
   }
 });
 
-test('a passing card is a short sound, well below the hit of the opening', () => {
+test('a passing card is a short, soft rustle: no hit at the start, far below the opening, a little different each time', () => {
   const loudest = (samples: Float32Array) => samples.reduce((top, sample) => Math.max(top, Math.abs(sample)), 0);
-  assert.ok(soundSeconds(deckSoundRecipe('pass')) < 0.3);
-  assert.ok(loudest(renderSound(deckSoundRecipe('pass'), 44100)) < loudest(renderSound(deckSoundRecipe('quick'), 44100)) / 3);
+  const takes = Array.from({ length: DECK_PASS_TAKE_COUNT }, (_, take) => deckPassTake(take));
+  assert.equal(takes.length, 3);
+  for (const samples of takes) {
+    assert.ok(samples.length / DECK_PASS_RATE < 0.2);
+    assert.ok(loudest(samples) < loudest(renderSound(deckSoundRecipe('quick'), 44100)) / 4);
+    const head = loudest(samples.subarray(0, Math.round(DECK_PASS_RATE * 0.004)));
+    assert.ok(head < loudest(samples) / 4, 'it fades in instead of starting with a click');
+    assert.ok(Math.abs(samples[samples.length - 1]) < 0.001);
+  }
+  assert.notDeepEqual(takes[0], takes[1]);
+  assert.deepEqual(deckPassTake(DECK_PASS_TAKE_COUNT), takes[0]);
+  assert.deepEqual([0, 1, 2].map(nextDeckPassTake), [1, 2, 0]);
 });
 
 test('each opening has one track that follows its picture and ends with it; the finale does the same', () => {

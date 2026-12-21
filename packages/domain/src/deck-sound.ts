@@ -3,6 +3,7 @@ import { DECK_FINALE, DECK_SHOWS, deckLandAt, type DeckOpening } from './deck-op
 import { mixSounds, type SoundNoise, type SoundRecipe, type SoundShape, type SoundTone } from './sound';
 
 export type DeckSound = DeckOpening | 'finale' | 'pass';
+export type DeckSynth = Exclude<DeckSound, 'pass'>;
 
 const NOTES = [1175, 1568, 1760, 2349] as const;
 const SOFT = 0.004;
@@ -67,15 +68,6 @@ const IMPACT: SoundRecipe = {
 const FAN: SoundRecipe = {
   gain: 0.1,
   noises: [0, 1, 2].map((index) => ({ at: index * 0.05, length: 0.035, from: 3000 + index * 400, to: 1800, amp: 0.7, q: 1, filter: 'bandpass', attack: SOFT })),
-  tones: [],
-};
-
-const PASS: SoundRecipe = {
-  gain: 0.22,
-  noises: [
-    { at: 0, length: 0.2, from: 900, to: 3400, amp: 0.6, q: 0.9, filter: 'bandpass', attack: 0.07 },
-    { at: 0.07, length: 0.16, from: 3000, to: 1200, amp: 0.3, q: 1.2, filter: 'bandpass', attack: 0.03 },
-  ],
   tones: [],
 };
 
@@ -160,10 +152,9 @@ function heavySound(): SoundRecipe {
   };
 }
 
-export function deckSoundRecipe(sound: DeckSound): SoundRecipe {
+export function deckSoundRecipe(sound: DeckSynth): SoundRecipe {
   if (sound === 'quick') return quickSound();
   if (sound === 'heavy') return heavySound();
-  if (sound === 'pass') return PASS;
   const hit = seconds(DECK_FINALE.impactAt);
   return mixSounds([[0, charge(hit)], [hit, { ...IMPACT, gain: IMPACT.gain * 1.1 }], [hit + 0.13, FANFARE]]);
 }

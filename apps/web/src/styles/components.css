@@ -182,34 +182,27 @@ body,
 }
 .vote-deck-choice:not([aria-disabled='true']):active { --touch: 1; }
 
-.deck-tag,
-.deck-tag-wash {
+.deck-tags {
   position: absolute;
   inset: 0;
   z-index: 10;
-  border-radius: 4.6% / 3.293%;
   pointer-events: none;
-}
-.deck-tag {
-  overflow: hidden;
   container-type: size;
 }
-.deck-tag-centre { position: absolute; }
-.deck-tag-rays,
-.deck-tag-line,
-.deck-tag-word { position: absolute; }
-.deck-tag-rays {
-  left: -50cqw;
-  top: -50cqw;
-  width: 100cqw;
-  height: 100cqw;
-  overflow: visible;
+.deck-tag {
+  position: absolute;
+  translate: -50% -50%;
 }
-.deck-tag-line { background: #e4e6f0; }
-.deck-tag-word {
-  color: var(--deck-tag);
-  line-height: 1;
-  paint-order: stroke fill;
-  white-space: nowrap;
+.deck-tag canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
 }
-.deck-tag-letter { display: inline-block; }
+.deck-glow,
+.deck-glow i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.deck-glow { z-index: 30; }

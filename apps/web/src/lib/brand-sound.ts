@@ -1,4 +1,4 @@
-import { BRAND_SOUND_PREF, brandPlimRecipe, deckSoundRecipe, renderSound, type DeckOpening, type DeckSound, type SoundRecipe } from "@clube-do-jogo/domain";
+import { BRAND_SOUND_PREF, DECK_PASS_RATE, DECK_PASS_TAKE_COUNT, brandPlimRecipe, deckPassTake, deckSoundRecipe, nextDeckPassTake, renderSound, type DeckOpening, type DeckSound, type DeckSynth } from "@clube-do-jogo/domain";
 
 export const BRAND_SOUND_EVENT = "clube-do-jogo:sounds-change";
 
@@ -6,7 +6,7 @@ type WebkitWindow = Window & typeof globalThis & { webkitAudioContext?: typeof A
 
 const FADE_SECONDS = 0.05;
 const RATE = 44100;
-const DECK_SOUNDS: readonly DeckSound[] = ["quick", "heavy", "finale", "pass"];
+const DECK_SOUNDS: readonly DeckSynth[] = ["quick", "heavy", "finale"];
 
 let context: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
@@ -31,11 +31,13 @@ function audio() {
   return context;
 }
 
-function bufferFor(name: string, recipe: () => SoundRecipe) {
+type Samples = () => { samples: Float32Array; rate: number };
+
+function bufferFor(name: string, make: Samples) {
   const known = buffers.get(name);
   if (known) return known;
-  const samples = renderSound(recipe(), RATE);
-  const buffer = new AudioBuffer({ length: samples.length, sampleRate: RATE });
+  const { samples, rate } = make();
+  const buffer = new AudioBuffer({ length: samples.length, sampleRate: rate });
   buffer.getChannelData(0).set(samples);
   buffers.set(name, buffer);
   return buffer;
@@ -48,13 +50,13 @@ export interface Playing {
 
 const SILENT: Playing = { stop: () => {}, position: () => null };
 
-function play(name: string, recipe: () => SoundRecipe): Playing {
+function play(name: string, make: Samples): Playing {
   const a = brandSoundsOn() ? audio() : null;
   if (!a) return SILENT;
   if (a.state === "suspended") void a.resume();
   const source = a.createBufferSource();
   const level = a.createGain();
-  source.buffer = bufferFor(name, recipe);
+  source.buffer = bufferFor(name, make);
   source.connect(level).connect(a.destination);
   const startAt = a.currentTime + 0.005;
   source.start(startAt);
@@ -70,19 +72,27 @@ function play(name: string, recipe: () => SoundRecipe): Playing {
 
 export function playPlim(charge = 0) {
   const level = Math.round(charge * 20) / 20;
-  play(`plim-${level}`, () => brandPlimRecipe(level));
+  play(`plim-${level}`, () => ({ samples: renderSound(brandPlimRecipe(level), RATE), rate: RATE }));
 }
 
-const deckBuffer = (sound: DeckSound) => [`deck-${sound}`, () => deckSoundRecipe(sound)] as const;
+let passTake = -1;
+
+function deckBuffer(sound: DeckSynth | number): [string, Samples] {
+  if (typeof sound === "number") return [`deck-pass-${sound}`, () => ({ samples: deckPassTake(sound), rate: DECK_PASS_RATE })];
+  return [`deck-${sound}`, () => ({ samples: renderSound(deckSoundRecipe(sound), RATE), rate: RATE })];
+}
 
 export function warmDeckSounds() {
   if (!brandSoundsOn() || typeof AudioBuffer === "undefined") return;
-  DECK_SOUNDS.forEach((sound, index) => setTimeout(() => bufferFor(...deckBuffer(sound)), index * 60));
+  const sounds = [...DECK_SOUNDS, ...Array.from({ length: DECK_PASS_TAKE_COUNT }, (_, take) => take)];
+  sounds.forEach((sound, index) => setTimeout(() => bufferFor(...deckBuffer(sound)), index * 60));
 }
 
 function playDeck(sound: DeckSound): Playing {
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return SILENT;
-  return play(...deckBuffer(sound));
+  if (sound !== "pass") return play(...deckBuffer(sound));
+  passTake = nextDeckPassTake(passTake);
+  return play(...deckBuffer(passTake));
 }
 
 export const playDeckSound = (sound: Exclude<DeckSound, DeckOpening>) => playDeck(sound).stop;

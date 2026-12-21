@@ -22,7 +22,6 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import type { SkTypeface } from '@shopify/react-native-skia';
 import { keys, useClientSession, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import { voteLimitCap } from '@clube-do-jogo/data';
 import {
@@ -712,17 +711,7 @@ export function QuickVotingDeck() {
   }, [wanted, width]);
   useEffect(() => () => cardStore.want('deck', [], 0), []);
 
-  const tones = useTones();
-  const [face, setFace] = useState<SkTypeface | null>(null);
-  useEffect(() => {
-    let wanted = true;
-    void cardStore.typeface().then((loaded) => wanted && setFace(loaded));
-    return () => {
-      wanted = false;
-    };
-  }, []);
-  const [yes, no] = [tones.positive.tone, tones.negative.tone];
-  const tags = useMemo(() => (face ? makeTags(face, width, height, { positive: yes, negative: no }) : null), [face, height, no, width, yes]);
+  const tags = useMemo(() => (frame ? makeTags(width, { x: 0, y: 0, width: frame.width, height: frame.height }) : null), [frame, width]);
   const tagPop = useSharedValue(0);
   useAnimatedReaction(
     () => VOTE_CHOICE_OPTIONS.some(({ value }) => quickVoteLean(value, leanX.get(), leanY.get()) >= 1),

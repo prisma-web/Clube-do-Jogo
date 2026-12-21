@@ -1,21 +1,26 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { BRAND_SOUND_PREF, brandSoundLevel, brandStrikeHaptic, type BrandSoundLevel, type DeckOpening, type DeckSound } from '@clube-do-jogo/domain';
+import { BRAND_SOUND_PREF, brandSoundLevel, brandStrikeHaptic, nextDeckPassTake, type BrandSoundLevel, type DeckOpening, type DeckSound, type DeckSynth } from '@clube-do-jogo/domain';
 import { getPref, usePref } from '@/lib/prefs';
 import normal from '../../assets/sounds/plim-normal.wav';
 import medium from '../../assets/sounds/plim-medium.wav';
 import strong from '../../assets/sounds/plim-strong.wav';
 import deckFinale from '../../assets/sounds/deck-finale.wav';
 import deckHeavy from '../../assets/sounds/deck-heavy.wav';
-import deckPass from '../../assets/sounds/deck-pass.wav';
+import deckPass1 from '../../assets/sounds/deck-pass-1.wav';
+import deckPass2 from '../../assets/sounds/deck-pass-2.wav';
+import deckPass3 from '../../assets/sounds/deck-pass-3.wav';
 import deckQuick from '../../assets/sounds/deck-quick.wav';
 import { haptic } from './haptics';
 
-type Sound = BrandSoundLevel | DeckSound;
+type Sound = BrandSoundLevel | DeckSynth | `pass-${number}`;
 
-const SOURCES: Record<Sound, number> = { normal, medium, strong, quick: deckQuick, heavy: deckHeavy, finale: deckFinale, pass: deckPass };
+const PASS_TAKES = [deckPass1, deckPass2, deckPass3];
+const SOURCES: Record<Sound, number> = { normal, medium, strong, quick: deckQuick, heavy: deckHeavy, finale: deckFinale, ...Object.fromEntries(PASS_TAKES.map((source, take) => [`pass-${take}`, source])) };
 const CLICKS: readonly Sound[] = ['normal', 'medium', 'strong'];
-const DECK: readonly Sound[] = ['quick', 'heavy', 'finale', 'pass'];
+const DECK: readonly Sound[] = ['quick', 'heavy', 'finale', ...PASS_TAKES.map((_, take) => `pass-${take}` as const)];
 const players = new Map<Sound, AudioPlayer>();
+const REWIND_MS = 400;
+let passTake = -1;
 const START_WAIT_MS = 250;
 const START_POLL_MS = 12;
 const LISTEN_MS = 100;
@@ -56,8 +61,15 @@ export function playPlim(charge = 0) {
   play(brandSoundLevel(charge));
 }
 
+function playPass(): AudioPlayer | null {
+  passTake = nextDeckPassTake(passTake);
+  const player = play(`pass-${passTake}`);
+  if (player) setTimeout(() => void player.seekTo(0).catch(() => undefined), REWIND_MS);
+  return player;
+}
+
 export function playDeckSound(sound: DeckSound): () => void {
-  const player = play(sound);
+  const player = sound === 'pass' ? playPass() : play(sound);
   return () => player?.pause();
 }
 
