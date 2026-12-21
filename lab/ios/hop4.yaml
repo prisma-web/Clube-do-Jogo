@@ -1,0 +1,24 @@
+appId: com.clubedojogo.mobile.next
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Esqueci minha senha
+    timeout: 60000
+- tapOn: voce@exemplo.com
+- inputText: ${EMAIL}
+- tapOn: Sua senha
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: Entrar
+    below: Esqueci minha senha
+- extendedWaitUntil:
+    notVisible: Esqueci minha senha
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ${CLUB_NAME}
+    timeout: 60000
+- assertVisible: Início
+- takeScreenshot: hop4

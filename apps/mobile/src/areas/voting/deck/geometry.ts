@@ -3,7 +3,10 @@ import { DECK_STYLE } from './style';
 export const CARD_RATIO = 88 / 63;
 export const CARD_ROOM = 32;
 
-export const cardRadius = (width: number) => width * DECK_STYLE.frame.radius;
+export function cardRadius(width: number): number {
+  'worklet';
+  return width * DECK_STYLE.frame.radius;
+}
 
 export const cardEdge = (width: number) => Math.round(width * DECK_STYLE.frame.width);
 

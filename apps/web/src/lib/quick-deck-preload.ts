@@ -1,6 +1,6 @@
 "use client";
 
-import { CARD_BACK_ART, CARD_BACK_MARK } from "@/components/quick-card/card-back-art";
+import { CARD_BACK_ART, CARD_BACK_MARK, CARD_BUBBLE, CARD_BUTTONS } from "@/components/quick-card/card-back-art";
 
 const FONT_WEIGHTS = [400, 600, 700, 850, 900] as const;
 let chrome: Promise<void> | null = null;
@@ -31,7 +31,7 @@ export function preloadDeckChrome(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   chrome ||= Promise.all([
     loadFonts(),
-    ...[CARD_BACK_ART, CARD_BACK_MARK].map(cssUrl).flatMap((src) => (src ? [decode(src)] : [])),
+    ...[CARD_BACK_ART, CARD_BACK_MARK, CARD_BUBBLE, ...CARD_BUTTONS].map(cssUrl).flatMap((src) => (src ? [decode(src)] : [])),
   ]).then(() => undefined);
   return chrome;
 }

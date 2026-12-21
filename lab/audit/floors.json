@@ -1,0 +1,14 @@
+{
+  "lab:quality": { "tests": 65, "pass": 65 },
+  "test": { "tests": 150, "pass": 150 },
+  "test:domain": { "tests": 883, "pass": 883 },
+  "test:data": { "tests": 429, "pass": 421 },
+  "test:api": { "tests": 538, "pass": 537 },
+  "test:mobile": { "tests": 265, "pass": 265 },
+  "test:lint": { "tests": 24, "pass": 24 },
+  "test:release-notes": { "tests": 41, "pass": 41 },
+  "test:migrations": { "tests": 23, "pass": 23 },
+  "test:backup": { "tests": 12, "pass": 12 },
+  "test:media-cli": { "tests": 4, "pass": 4 },
+  "test:cf-api": { "tests": 309, "pass": 309 }
+}

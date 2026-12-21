@@ -4,15 +4,22 @@ import {
   BRAND_COMBOS,
   BRAND_FINISH_MS,
   BRAND_PLAY,
+  BRAND_PRESS,
+  BRAND_SHAKE,
   brandBandSlot,
   brandButtonRings,
   brandCharge,
   brandChargeStep,
   brandFinishPose,
+  brandHoldShake,
   brandLogoRings,
   brandPerimeterBand,
   brandPlayPose,
+  brandPressMs,
   brandPressPose,
+  brandReleaseShake,
+  brandReleaseShakeMs,
+  brandSinkLook,
   brandSoundLevel,
   brandStrikeHaptic,
   brandStrikeVibrationMs,
@@ -66,7 +73,6 @@ test('o carregamento alterna combo e troca, sem repetir o mesmo combo em seguida
     const during = plan.presses.filter((press) => press.at > move.at && press.at < move.at + move.ms);
     assert.equal(during.length, 0);
   }
-  for (const press of plan.presses) assert.ok(press.down >= 15 && press.down <= 85, `aperto rápido: ${press.down}`);
   assert.ok(BRAND_COMBOS.length >= 14);
 });
 
@@ -85,15 +91,37 @@ test('a pose começa com os botões em casa e trocas levam um botão por cima do
   assert.deepEqual(xs, [-1, 0, 0, 1]);
 });
 
+test('todo aperto do carregamento desce por pelo menos dois quadros, encosta no fundo e volta antes do próximo', () => {
+  for (const seed of [1, 7, 23]) {
+    const { presses } = planBrandPlay(seeded(seed));
+    presses.forEach((press, i) => {
+      assert.ok(press.down >= 34 && press.down <= 90, `descida: ${press.down}`);
+      assert.ok(press.hold >= 25, `parada: ${press.hold}`);
+      const next = presses.slice(i + 1).find((other) => other.at > press.at);
+      if (next) assert.ok(next.at >= press.at + press.down + press.hold + press.up - 1e-6);
+    });
+  }
+});
+
 test('um aperto afunda o botão e solta um mini pulso da cor dele', () => {
   const plan = planBrandPlay(seeded(11));
   const press = plan.presses[0];
   const pose = brandPlayPose(plan, press.at + press.down + 5);
   const owner = pose.rings[0].button;
-  assert.ok(pose.scale[owner] < 0.8);
-  assert.equal(pose.rings.length >= 1, true);
-  const later = brandPlayPose(plan, press.at + press.down + press.hold + press.up + 500);
-  assert.ok(later.scale.every((s) => s >= 0.5));
+  assert.ok(pose.sink[owner] >= 1);
+  assert.equal(pose.scale[owner], 1);
+  assert.ok(pose.flash[owner] > 0.5);
+  assert.equal(brandPlayPose(plan, press.at - 1).sink[owner], 0);
+});
+
+test('o botão afundado desce, encolhe e escurece sobre o buraco; parado, é a logo de sempre', () => {
+  assert.deepEqual(brandSinkLook(0), { y: 0, scale: 1, shade: 0, hole: 0 });
+  const bottom = brandSinkLook(1);
+  assert.ok(bottom.y > 0 && bottom.scale < 1 && bottom.shade > 0);
+  assert.equal(bottom.hole, 1);
+  const above = brandSinkLook(-0.1);
+  assert.deepEqual([above.shade, above.hole], [0, 0]);
+  assert.ok(above.scale > 1);
 });
 
 test('o loop continua depois do fim do plano com os botões em posições válidas', () => {
@@ -105,19 +133,43 @@ test('o loop continua depois do fim do plano com os botões em posições válid
 
 test('saída: aperto final, recolhe para o centro e some', () => {
   assert.equal(brandFinishPose(0).buttonScale, 1);
-  assert.ok(brandFinishPose(80).buttonScale < 0.7);
+  assert.ok(brandFinishPose(80).sink >= 1);
   assert.equal(brandFinishPose(BRAND_FINISH_MS).opacity, 0);
   assert.equal(brandFinishPose(BRAND_FINISH_MS).done, true);
   assert.equal(brandFinishPose(BRAND_FINISH_MS - 200).gather > 0, true);
 });
 
-test('o clique grande afunda, achata o balão e volta', () => {
-  const down = brandPressPose(70);
-  assert.equal(down.scale, 0.55);
-  assert.ok(down.squashX > 1 && down.squashY < 1);
-  const back = brandPressPose(70 + 320);
-  assert.equal(back.scale, 1);
-  assert.equal(back.flash, 0);
+test('o clique grande afunda, para no fundo e volta; carregado, volta mais devagar', () => {
+  assert.equal(brandPressPose(0).sink, 0);
+  const bottom = brandPressPose(BRAND_PRESS.downMs);
+  assert.equal(bottom.sink, 1);
+  assert.equal(bottom.flash, BRAND_PRESS.flash);
+  assert.deepEqual(brandPressPose(brandPressMs(0)), { sink: 0, flash: 0 });
+  assert.notEqual(brandPressPose(brandPressMs(0), 1).sink, 0);
+  assert.ok(brandPressMs(1) > brandPressMs(0));
+});
+
+const reach = (shake: (t: number) => { x: number }, from: number, to: number) => {
+  let most = 0;
+  for (let t = from; t <= to; t += (to - from) / 200) most = Math.max(most, Math.abs(shake(t).x));
+  return most;
+};
+
+test('segurar treme de leve, cada vez mais, e continua tremendo com a carga cheia', () => {
+  assert.deepEqual(brandHoldShake(200), { x: 0, degrees: 0 });
+  const early = reach(brandHoldShake, 300, 450);
+  const late = reach(brandHoldShake, 850, 1000);
+  assert.ok(early > 0 && late > early && late < 2);
+  assert.ok(reach(brandHoldShake, 3000, 3200) > 1);
+});
+
+test('soltar carregado treme mais forte antes de saltar; um toque rápido não treme', () => {
+  assert.equal(brandReleaseShakeMs(0), 0);
+  assert.equal(brandReleaseShakeMs(BRAND_SHAKE.releaseFrom), 0);
+  assert.equal(brandReleaseShakeMs(1), BRAND_SHAKE.releaseMs);
+  assert.deepEqual(brandReleaseShake(0.3, 0), { x: 0, degrees: 0 });
+  assert.deepEqual(brandReleaseShake(1, 1), { x: 0, degrees: 0 });
+  assert.ok(reach((p) => brandReleaseShake(p, 1), 0, 1) > 2 * reach(brandHoldShake, 850, 1000));
 });
 
 test('o plim carregado ganha uma nota grave, final mais longo e, no máximo, um brilho', () => {

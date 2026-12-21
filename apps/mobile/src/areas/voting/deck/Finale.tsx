@@ -3,15 +3,13 @@ import { StyleSheet } from 'react-native';
 import { Canvas, FilterMode, MipmapMode, Picture, Skia } from '@shopify/react-native-skia';
 import { Easing, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { DECK_FINALE, DECK_FINALE_BEATS, impactKick, impactTime, phase, placeDust, placeStreaks, placeWisps, tossedCard, type DeckBeatHaptic } from '@clube-do-jogo/domain';
 import { haptic } from '@/ui/base';
+import { playDeckSound } from '@/ui/brand-sound';
 import type { BackSprite } from './card-ink';
-import { impactTime, phase } from './entrance';
-import { tossedCard } from './finale-motion';
-import { placeDust, placeStreaks, placeWisps } from './particle-motion';
 import { drawFlash, drawGlow, drawRing, drawShock, drawSwarm, type Burst } from './particles';
-import { DECK_FINALE, DECK_FINALE_BEATS } from './style';
 
-const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
+const beatHaptic = (kind: DeckBeatHaptic) => haptic[kind]();
 
 export function Finale({ burst, back, width, height, cardWidth, cardHeight, markX, markY }: {
   burst: Burst;
@@ -34,6 +32,7 @@ export function Finale({ burst, back, width, height, cardWidth, cardHeight, mark
     };
     clock.set(withTiming(DECK_FINALE.life, { duration: DECK_FINALE.life, easing: Easing.linear }, done));
   }, [clock]);
+  useEffect(() => playDeckSound('finale'), []);
 
   useAnimatedReaction(
     () => clock.get(),
@@ -49,8 +48,8 @@ export function Finale({ burst, back, width, height, cardWidth, cardHeight, mark
     const t = impactTime(clock.get(), f.impactAt, f.hold);
     const canvas = tools.recorder.beginRecording(tools.bounds);
     const unit = width * 0.62;
-    const hit = t >= f.impactAt ? 1 - phase(t, f.impactAt, f.kickLife) : 0;
-    if (hit > 0) canvas.translate(Math.sin(t * 0.19) * hit * hit * f.kick, Math.cos(t * 0.27) * hit * hit * f.kick);
+    const kick = impactKick(t, f.impactAt, f.kickLife, f.kick);
+    canvas.translate(kick.x, kick.y);
     if (t < f.impactAt) {
       const built = phase(t, 0, f.impactAt);
       drawGlow(canvas, burst, markX, markY, unit * (0.3 + 0.5 * built), built * built * f.glow);
@@ -58,7 +57,8 @@ export function Finale({ burst, back, width, height, cardWidth, cardHeight, mark
       placeWisps(burst.finale.wisps.xforms, t, 0, f.impactAt, markX, markY, unit * 1.3, f.wispSize);
       drawSwarm(canvas, burst, burst.finale.wisps);
     } else {
-      drawFlash(canvas, burst, phase(t, f.impactAt, f.flashLife), f.flash);
+      const flash = 1 - phase(t, f.impactAt, f.flashLife);
+      drawFlash(canvas, burst, f.flash * flash * flash);
       placeDust(burst.finale.dust.xforms, t, f.impactAt, f.dustLife, markX, markY, unit, height * 0.2, f.dustSize);
       drawSwarm(canvas, burst, burst.finale.dust);
       drawShock(canvas, burst, markX, markY, unit, phase(t, f.impactAt, f.ringLife), f.ring);

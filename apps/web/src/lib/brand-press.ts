@@ -3,13 +3,19 @@ import {
   BRAND_BUTTON_PULSE,
   BRAND_CHARGE,
   BRAND_SLOT_COLORS,
+  brandButtonPop,
+  brandButtonPopMs,
   brandButtonRings,
   brandCharge,
   brandChargeStep,
+  brandHoldShake,
+  brandReleaseShake,
+  brandReleaseShakeMs,
   brandRingAt,
-  brandRingsMs,
+  brandSoundLevel,
   brandStrikeVibrationMs,
   type BrandRing,
+  type BrandShake,
 } from "@clube-do-jogo/domain";
 import { playPlim, vibrate } from "./brand-sound";
 import { prefersReducedMotion } from "./reduced-motion";
@@ -18,6 +24,9 @@ const NS = "http://www.w3.org/2000/svg";
 const MARGIN = BRAND_BUTTON_PULSE.reachPx + BRAND_BUTTON_PULSE.chargeReachPx + BRAND_BUTTON_PULSE.width + BRAND_BUTTON_PULSE.chargeWidth;
 const TICK_MS = 6;
 const FULL_TICK_MS = 14;
+const RELEASE = "brand-release";
+const POP_FRAMES = 14;
+const SHAKE_FRAMES = 16;
 
 interface Ring {
   svg: SVGSVGElement;
@@ -35,6 +44,8 @@ interface Hold {
   preview: Ring | null;
   shine: HTMLElement | null;
 }
+
+const runs = new WeakMap<HTMLElement, number>();
 
 const holds = new WeakMap<HTMLElement, Hold>();
 const released = new WeakMap<HTMLElement, number>();
@@ -82,12 +93,29 @@ function drawRing(ring: Ring, grow: number, stroke: number, alpha: number) {
   ring.svg.style.opacity = String(alpha);
 }
 
+const shakeStyle = ({ x, degrees }: BrandShake) => ({ translate: `${x}px 0px`, rotate: `${degrees}deg` });
+
+function steady(button: HTMLElement) {
+  button.style.translate = "";
+  button.style.rotate = "";
+}
+
+function shakeThenPop(button: HTMLElement, charge: number, shakeMs: number) {
+  if (shakeMs) {
+    const frames = Array.from({ length: SHAKE_FRAMES + 1 }, (_, i) => ({ ...shakeStyle(brandReleaseShake(i / SHAKE_FRAMES, charge)), scale: String(BRAND_BUTTON_HOLD.pressScale) }));
+    button.animate(frames, { id: RELEASE, duration: shakeMs, easing: "linear" });
+  }
+  const pop = Array.from({ length: POP_FRAMES + 1 }, (_, i) => ({ scale: String(1 - (1 - BRAND_BUTTON_HOLD.pressScale) * (1 - brandButtonPop(i / POP_FRAMES))) }));
+  button.animate(pop, { id: RELEASE, duration: brandButtonPopMs(charge), delay: shakeMs, easing: "linear" });
+}
+
 function stop(button: HTMLElement) {
   const hold = holds.get(button);
   if (!hold) return null;
   cancelAnimationFrame(hold.frame);
   hold.preview?.svg.remove();
   if (hold.shine) hold.shine.style.opacity = "0";
+  steady(button);
   holds.delete(button);
   return hold;
 }
@@ -97,6 +125,8 @@ export function brandPressDown(event: React.PointerEvent<HTMLElement>) {
   const button = event.currentTarget;
   stop(button);
   released.delete(button);
+  button.getAnimations().forEach((animation) => animation.id === RELEASE && animation.cancel());
+  runs.set(button, (runs.get(button) ?? 0) + 1);
   const calm = prefersReducedMotion();
   const hold: Hold = {
     start: performance.now(),
@@ -122,8 +152,9 @@ export function brandPressDown(event: React.PointerEvent<HTMLElement>) {
       hold.preview ??= makeRing(button);
       drawRing(hold.preview, BRAND_BUTTON_PULSE.width / 2, BRAND_BUTTON_PULSE.width, BRAND_BUTTON_PULSE.previewAlpha * hold.charge);
       if (hold.shine) hold.shine.style.opacity = String(BRAND_BUTTON_HOLD.brighten * hold.charge);
+      Object.assign(button.style, shakeStyle(brandHoldShake(now - hold.start)));
     }
-    if (hold.charge < 1 || !hold.preview) hold.frame = requestAnimationFrame(loop);
+    if (hold.charge < 1 || !calm) hold.frame = requestAnimationFrame(loop);
   };
   hold.frame = requestAnimationFrame(loop);
 }
@@ -150,13 +181,20 @@ function expand(button: HTMLElement, spec: BrandRing) {
   requestAnimationFrame(frame);
 }
 
-export function brandStrike(button: HTMLElement) {
+export function brandStrike(button: HTMLElement): boolean {
   const charge = released.get(button) ?? 0;
   released.delete(button);
-  playPlim(charge);
-  vibrate(brandStrikeVibrationMs(charge));
-  if (prefersReducedMotion()) return;
-  const rings = brandButtonRings(charge);
-  rings.forEach((spec) => expand(button, spec));
-  return brandRingsMs(rings);
+  const calm = prefersReducedMotion();
+  const shakeMs = calm ? 0 : brandReleaseShakeMs(charge);
+  const run = runs.get(button);
+  const land = () => {
+    playPlim(charge);
+    vibrate(brandStrikeVibrationMs(charge));
+    if (calm || !button.isConnected || run !== runs.get(button)) return;
+    brandButtonRings(charge).forEach((spec) => expand(button, spec));
+  };
+  if (!calm) shakeThenPop(button, charge, shakeMs);
+  if (shakeMs) setTimeout(land, shakeMs);
+  else land();
+  return brandSoundLevel(charge) === "strong";
 }

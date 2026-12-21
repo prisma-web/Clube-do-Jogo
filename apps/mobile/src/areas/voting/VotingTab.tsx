@@ -22,6 +22,7 @@ import {
   votingTabLabels,
   wouldPlayUsed,
   type BallotProgress,
+  type DeckOpening,
   type Game,
   type RankingGroup,
   type RankingItem,
@@ -34,6 +35,7 @@ import { useGateTurn } from '@/areas/gates/turn';
 import { go } from '@/lib/nav';
 import { usePref } from '@/lib/prefs';
 import { Icon, Press, Text } from '@/ui/base';
+import { warmDeckSounds } from '@/ui/brand-sound';
 import { Button, IconButton } from '@/ui/button';
 import { Chip, Segmented } from '@/ui/controls';
 import { EmptyState, Skeleton, useReveal } from '@/ui/feedback';
@@ -53,7 +55,7 @@ import { PersonAvatarStack } from '@/ui/people';
 import { useCardStudio } from './deck/card-store';
 import { DeckWarmup } from './deck/DeckCanvas';
 import { deckCardWidth } from './deck/geometry';
-import { quickDeckOpen } from './quick-voting';
+import { quickDeckOpen, setDeckOpening } from './quick-voting';
 import { SecretVotingBanner } from './SecretVotingBanner';
 import { useTones } from './tone';
 import { useQuickVotingLauncher } from './use-quick-voting';
@@ -278,6 +280,12 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
   const viewport = useWindowDimensions();
   useCardStudio('voting', deckOpen ? [] : deckArt, deckCardWidth(viewport));
   const openQuick = quick.open;
+  const deckComing = pendingCards > 0;
+  useEffect(() => {
+    if (!deckComing) return;
+    const idle = requestIdleCallback(warmDeckSounds);
+    return () => cancelIdleCallback(idle);
+  }, [deckComing]);
   const [deckWant] = useState(() => box(false));
   const deckWanted = deckWant.useValue();
   const deckTurn = useGateTurn('voting-deck', deckWanted && active);
@@ -291,6 +299,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     releaseDeck.current = () => {
       if (!deckOpened.current) return;
       deckOpened.current = false;
+      setDeckOpening('quick');
       deckWant.set(false);
       setDeckTapped(false);
     };
@@ -312,10 +321,12 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
     deckOpened.current = true;
     deckWant.set(true);
     if (openQuick(() => present.current)) return;
+    setDeckOpening('quick');
     deckOpened.current = false;
     deckWant.set(false);
   }, [deckWant, openQuick]);
-  const tapDeck = () => {
+  const tapDeck = (opening: DeckOpening) => {
+    setDeckOpening(opening);
     setDeckTapped(true);
     launchDeck();
   };
@@ -477,7 +488,7 @@ export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { ac
                 <View className="h-full rounded-full bg-accent" style={{ width: `${(progress.voted / progress.total) * 100}%` }} />
               </View>
             </View>
-            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={deckWanted && !deckTurn && !deckTapped} onPress={tapDeck} />
+            <Button size="sm" icon="zap" title={votingProgressLabels.quickVotingAction} loading={deckWanted && !deckTurn && !deckTapped} onPress={() => tapDeck('quick')} onFullCharge={() => tapDeck('heavy')} />
           </Card>
         ) : null
       ) : null}

@@ -1,3 +1,4 @@
+import { BRAND_BUTTONS, BRAND_SHAPE, BRAND_SINK, brandSinkLook, DECK_MARK, QUICK_CARD_BUTTON_SPAN, QUICK_CARD_MARK_SPAN, type DeckMarkPose } from '@clube-do-jogo/domain';
 import { BlendMode, ClipOp, FilterMode, MipmapMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRRect, type SkShader } from '@shopify/react-native-skia';
 import { cardFoilPlan, foilMotion, motionAmount, motionStrength, type FoilBlend, type FoilPlan, type FoilShape } from './foil';
 import { CARD_ROOM, cardEdge, cardRadius } from './geometry';
@@ -74,6 +75,21 @@ export interface BackSprite {
   source: SkRect;
   room: SkRect;
   paint: SkPaint;
+  mark: MarkSprite | null;
+}
+
+export interface MarkArt {
+  bubble: SkImage;
+  buttons: SkImage;
+}
+
+export interface MarkSprite extends MarkArt {
+  bubbleSource: SkRect;
+  bubbleRoom: SkRect;
+  buttonSources: SkRect[];
+  buttonRoom: SkRect;
+  paint: SkPaint;
+  shade: SkPaint;
 }
 
 function shapeShader(shape: FoilShape): SkShader {
@@ -175,10 +191,30 @@ export function makeSprite(base: SkImage, over: SkImage, ink: CardInk, bleedBand
   return { base, over, baseSource: Skia.XYWHRect(0, 0, base.width(), base.height()), overSource: Skia.XYWHRect(0, 0, over.width(), over.height()), ink, bleedBand, image, dim };
 }
 
-export function makeBackSprite(image: SkImage, width: number, height: number): BackSprite {
+export function makeMarkSprite(art: MarkArt): MarkSprite {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
-  return { image, source: Skia.XYWHRect(0, 0, image.width(), image.height()), room: Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2), paint };
+  const shade = Skia.Paint();
+  shade.setAntiAlias(true);
+  shade.setColor(Skia.Color('#000000'));
+  const cell = art.buttons.height();
+  const span = QUICK_CARD_MARK_SPAN;
+  const button = QUICK_CARD_BUTTON_SPAN;
+  return {
+    ...art,
+    bubbleSource: Skia.XYWHRect(0, 0, art.bubble.width(), art.bubble.height()),
+    bubbleRoom: Skia.XYWHRect(-span / 2, -span / 2, span, span),
+    buttonSources: BRAND_BUTTONS.map((_, slot) => Skia.XYWHRect(slot * cell, 0, cell, cell)),
+    buttonRoom: Skia.XYWHRect(-button / 2, -button / 2, button, button),
+    paint,
+    shade,
+  };
+}
+
+export function makeBackSprite(image: SkImage, width: number, height: number, mark: MarkSprite | null): BackSprite {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  return { image, source: Skia.XYWHRect(0, 0, image.width(), image.height()), room: Skia.XYWHRect(-CARD_ROOM, -CARD_ROOM, width + CARD_ROOM * 2, height + CARD_ROOM * 2), paint, mark };
 }
 
 export function disposeSprite(sprite: CardSprite) {
@@ -272,4 +308,40 @@ export function drawBackCard(canvas: SkCanvas, back: BackSprite, alpha: number, 
     ink.dim.setAlphaf(Math.min(1, dim * alpha));
     canvas.drawRRect(ink.outer, ink.dim);
   }
+}
+
+export function drawMark(canvas: SkCanvas, mark: MarkSprite, pose: DeckMarkPose, x: number, y: number, width: number) {
+  'worklet';
+  const unit = DECK_MARK.unit * width * pose.scale;
+  canvas.save();
+  canvas.translate(x, y);
+  canvas.scale(unit, unit);
+  if (pose.bubble > 0) {
+    canvas.save();
+    canvas.scale(pose.bubbleScale, pose.bubbleScale);
+    mark.paint.setAlphaf(pose.bubble);
+    drawImage(canvas, mark.bubble, mark.bubbleSource, mark.bubbleRoom, mark.paint);
+    canvas.restore();
+  }
+  mark.paint.setAlphaf(1);
+  const sink = brandSinkLook(pose.sink);
+  for (let slot = 0; slot < mark.buttonSources.length; slot++) {
+    const size = pose.buttons[slot];
+    if (size <= 0) continue;
+    canvas.save();
+    canvas.translate(BRAND_BUTTONS[slot].x * BRAND_SHAPE.offset, BRAND_BUTTONS[slot].y * BRAND_SHAPE.offset);
+    if (sink.hole > 0) {
+      mark.shade.setAlphaf(sink.hole);
+      canvas.drawCircle(0, 0, BRAND_SINK.hole, mark.shade);
+    }
+    canvas.translate(0, sink.y);
+    canvas.scale(size * sink.scale, size * sink.scale);
+    drawImage(canvas, mark.buttons, mark.buttonSources[slot], mark.buttonRoom, mark.paint);
+    if (sink.shade > 0) {
+      mark.shade.setAlphaf(sink.shade);
+      canvas.drawCircle(0, 0, BRAND_SHAPE.radius, mark.shade);
+    }
+    canvas.restore();
+  }
+  canvas.restore();
 }
