@@ -34,7 +34,9 @@ import {
   profileHighlights,
   profileNumbers,
   profileSections,
+  profileShelves,
   profileSubPath,
+  profileTotals,
 } from './profile-view';
 
 test('profile numbers always show both sides, agree in number and group thousands', () => {
@@ -46,6 +48,24 @@ test('profile numbers always show both sides, agree in number and group thousand
     '1 seguidor',
     '9.876 seguindo',
   ]);
+});
+
+test('the totals beside the followers leave out what the person does not have', () => {
+  assert.deepEqual(profileTotals({ finished: 0 }, null), []);
+  assert.deepEqual(profileTotals({ finished: 1 }, null), [{ key: 'finished', value: '1', label: 'finalizado' }]);
+  assert.deepEqual(profileTotals({ finished: 1200 }, '4,8'), [
+    { key: 'finished', value: '1.200', label: 'finalizados' },
+    { key: 'average', value: '4,8', label: 'média' },
+  ]);
+});
+
+test('a game being played goes to its own shelf by its latest entry and never repeats in the recent one', () => {
+  const entry = (id: string, status_after: 'playing' | 'finished' | null) => ({ game: { id }, status_after });
+  const shelves = profileShelves([entry('a', 'playing'), entry('b', 'finished'), entry('b', 'playing'), entry('c', null), entry('a', 'finished')]);
+  assert.deepEqual(shelves.playing.map(item => item.game.id), ['a']);
+  assert.deepEqual(shelves.recent.map(item => item.game.id), ['b', 'c']);
+  assert.deepEqual(profileShelves([]), { playing: [], recent: [] });
+  assert.equal(profileShelves(Array.from({ length: 14 }, (_, index) => entry(String(index), 'finished'))).recent.length, 10);
 });
 
 test('finished games stand out only when there are some', () => {

@@ -7,11 +7,13 @@ import Link from "@/components/app-link";
 import { statusIcons } from "@/components/diary/game-icons";
 import { personal, useDiary } from "@/components/diary/scope";
 import { useGameWarmup } from "@/components/game/game-link";
+import { CoverCard } from "@/components/ui/cover-card";
 import { holdList } from "@/components/ui/hold-list";
 import { holdTriggerClass, type QuickMenu } from "@/components/ui/hold-press";
 import { Poster } from "@/components/ui/poster";
 import { useQuickMenu } from "@/components/ui/quick-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useNavTarget } from "@/hooks/use-nav-target";
 import { useGameView, type GameView } from "@/hooks/use-game-view";
 import { useGradualList } from "@/hooks/use-gradual-list";
@@ -34,7 +36,7 @@ export interface GameEntry {
 }
 
 const FIRST_PAINT = { grid: 8, list: 14 } as const;
-const gridClass = "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-4 sm:gap-y-6";
+const gridClass = "grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-x-4 sm:gap-y-6 min-[900px]:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]! min-[900px]:gap-x-[1.125rem]! min-[900px]:gap-y-8! min-[1800px]:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]!";
 const rowsClass = "card divide-y divide-separator overflow-hidden";
 const coverRadius = "rounded-[clamp(0px,calc(var(--r-card)-6px),12px)]";
 const rowClass = "flex min-h-[67px] min-w-0 flex-1 items-center gap-3 py-[6px] pl-4";
@@ -105,6 +107,10 @@ function StatusMark({ status, className, iconClassName }: { status: GameStatus; 
   );
 }
 
+function RankPrefix({ rank }: { rank: number }) {
+  return <span className="tabular max-[899px]:hidden">{rank}. </span>;
+}
+
 const GameCard = memo(function GameCard(props: ItemProps) {
   const { entry, status, showStatus } = props;
   const { game, hideYear, meta, note, rank } = entry;
@@ -117,7 +123,7 @@ const GameCard = memo(function GameCard(props: ItemProps) {
       linkProps={coverHold}
       className={cn(
         entry.coverOpensGame && holdTriggerClass,
-        "aspect-[264/374] w-full shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
+        "aspect-[264/374] w-full min-[900px]:aspect-[2/3] shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",
         coverRadius,
       )}
     />
@@ -128,17 +134,20 @@ const GameCard = memo(function GameCard(props: ItemProps) {
       <Link {...link} className={cn(holdTriggerClass, "block", coverRadius)}>
         {!entry.coverOpensGame && poster}
         <span className="block pr-8 pt-2">
-          <span className="line-clamp-2 text-footnote font-semibold leading-tight text-label [overflow-wrap:anywhere]">{game.title}</span>
-          <span className="mt-0.5 flex min-h-4 min-w-0 items-center gap-2 text-caption text-label-2">
+          <span className="line-clamp-2 text-footnote font-semibold leading-tight text-label [overflow-wrap:anywhere] min-[900px]:text-subhead min-[900px]:font-semibold min-[900px]:leading-tight">
+            {rank && <RankPrefix rank={rank} />}
+            {game.title}
+          </span>
+          <span className="mt-0.5 flex min-h-4 min-w-0 items-center gap-2 text-caption text-label-2 min-[900px]:mt-1 min-[900px]:text-footnote">
             {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
             {meta}
           </span>
         </span>
-        {note && <span className="mt-1 line-clamp-2 text-caption text-label-2 [overflow-wrap:anywhere]">{note}</span>}
+        {note && <span className="note-quote mt-1 line-clamp-2 text-caption text-label-2 [overflow-wrap:anywhere] min-[900px]:mt-1.5 min-[900px]:text-footnote">{note}</span>}
       </Link>
-      <span className="absolute -right-0.5 top-[calc(141.667cqw+0.25rem)]">{more("hit size-7")}</span>
+      <span className="absolute -right-0.5 top-[calc(141.667cqw+0.25rem)] min-[900px]:right-0 min-[900px]:top-[calc(150cqw+0.25rem)]">{more("hit size-7")}</span>
       {rank && (
-        <span className={cn(coverMark, "tabular left-1.5 text-footnote font-semibold")} aria-label={`Posição ${rank}`}>
+        <span className={cn(coverMark, "tabular left-1.5 text-footnote font-semibold min-[900px]:hidden")} aria-label={`Posição ${rank}`}>
           {rank}
         </span>
       )}
@@ -226,17 +235,47 @@ const GameRow = memo(function GameRow(props: ItemProps) {
   );
 });
 
+const SynopsisCard = memo(function SynopsisCard(props: ItemProps) {
+  const { entry, status, showStatus } = props;
+  const { game, hideYear, meta, note, rank } = entry;
+  const { link, more } = useItem(props);
+  return (
+    <li className="min-w-0">
+      <CoverCard game={game} coverClassName="w-[8.5rem]" className="h-[12.75rem]">
+        <Link {...link} className={cn(holdTriggerClass, "block pr-6 after:absolute after:inset-0 after:rounded-[inherit]")}>
+          <span className="line-clamp-2 text-headline leading-tight text-label [overflow-wrap:anywhere]">
+            {rank && <RankPrefix rank={rank} />}
+            {game.title}
+          </span>
+        </Link>
+        <span className="mt-1 flex min-h-[1.125rem] min-w-0 shrink-0 items-center gap-2 text-footnote text-label-2">
+          {!hideYear && game.release_year ? <span className="tabular">{game.release_year}</span> : null}
+          {meta}
+          {showStatus && status && <StatusMark status={status} iconClassName="size-3.5" />}
+        </span>
+        {game.description && (
+          <span className={cn("mt-1.5 text-footnote text-label-2 [overflow-wrap:anywhere]", note ? "line-clamp-2" : "line-clamp-4")}>{game.description}</span>
+        )}
+        {note && <span className="note-quote mt-1.5 line-clamp-2 text-footnote text-label [overflow-wrap:anywhere]">{note}</span>}
+        <span className="absolute right-1.5 top-2 z-10">{more("hit size-8")}</span>
+      </CoverCard>
+    </li>
+  );
+});
+
 export const GameCollection = personal(function GameCollection({
   entries,
   view: fixed,
   showStatus = true,
   ordered,
+  synopsis,
   className,
 }: {
   entries: readonly GameEntry[];
   view?: GameView;
   showStatus?: boolean;
   ordered?: boolean;
+  synopsis?: boolean;
   className?: string;
 }) {
   const { userId } = useDiary();
@@ -245,10 +284,11 @@ export const GameCollection = personal(function GameCollection({
   const marks = useGameMarks();
   const menu = useGameMenu();
   const shown = useGradualList(entries, FIRST_PAINT[view]);
-  const Item = view === "list" ? GameRow : GameCard;
+  const cards = useDesktop() && synopsis && view === "list";
+  const Item = cards ? SynopsisCard : view === "list" ? GameRow : GameCard;
   const List = ordered ? "ol" : "ul";
   return (
-    <List className={cn(view === "list" ? rowsClass : gridClass, className)}>
+    <List className={cn(cards ? "synopsis-grid" : view === "list" ? rowsClass : gridClass, className)}>
       {shown.map((entry) => (
         <Item
           key={entry.listKey ?? entry.game.id}
@@ -284,7 +324,7 @@ export function GameCollectionSkeleton({ count = 8 }: { count?: number }) {
     <ul aria-hidden className={gridClass}>
       {items.map((_, index) => (
         <li key={index}>
-          <Skeleton className={cn("aspect-[264/374] w-full", coverRadius)} />
+          <Skeleton className={cn("aspect-[264/374] w-full min-[900px]:aspect-[2/3]", coverRadius)} />
           <Skeleton className="mt-2 h-4 w-4/5" />
           <Skeleton className="mt-1 h-3.5 w-1/3" />
         </li>

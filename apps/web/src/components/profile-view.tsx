@@ -26,6 +26,8 @@ import { ProfileSkeleton } from "./diary/profile-skeleton";
 import { ProfileAudienceProvider, SharedView, parseAudience } from "./diary/profile-audience";
 import { ProfilePreviewBanner } from "./diary/profile-preview-banner";
 import { useUrlDialog } from "@/hooks/use-url-state";
+import { PROFILE_COLUMN } from "./diary/profile-width";
+import { cn } from "@/lib/utils";
 import { mediaUploadsEnabled, uploadPicture } from "@/lib/media-upload";
 
 const NAME_MAX = PROFILE_NAME_MAX;
@@ -222,23 +224,24 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       name={displayName}
       bio={
         person.bio && (
-          <p data-reveal className="mt-0.5 max-w-md truncate text-subhead text-label-2" title={person.bio}>
+          <p data-reveal className="mt-0.5 max-w-md truncate text-subhead text-label-2 min-[900px]:mt-1.5 min-[900px]:text-body" title={person.bio}>
             {person.bio}
           </p>
         )
       }
     />
   );
+  const screenClass = cn("mx-auto w-full max-w-3xl space-y-8 min-[900px]:max-w-none", preview && "profile-previewing min-[900px]:space-y-0");
   const backHref = own ? "/conta" : "/inicio";
   if (closed)
     return (
-      <div className="mx-auto w-full max-w-3xl space-y-8">
+      <div className={screenClass}>
         {banner}
         <ClosedProfileHero profileId={profileId} locked={locked} name={displayName} identity={identity} backHref={backHref} />
       </div>
     );
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8">
+    <div className={screenClass}>
       {banner}
       <ProfileHero
         profileId={profileId}
@@ -251,7 +254,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
         identity={identity}
       />
 
-      <div data-reveal>
+      <div data-reveal className={cn("min-[900px]:mx-auto min-[900px]:!mt-14", PROFILE_COLUMN)}>
         <SharedView profileId={profileId}>
           <ProfileSections profileId={profileId} name={displayName} linked={!preview} />
         </SharedView>

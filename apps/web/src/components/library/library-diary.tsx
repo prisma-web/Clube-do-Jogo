@@ -50,7 +50,7 @@ function YearSummary() {
         {stats.data?.visible && <Counts items={profileDiaryNumbers(stats.data, new Date().getFullYear())} />}
       </div>
       {retrospective.active && clubs.length > 0 && (
-        <ListSection>
+        <ListSection className="min-[900px]:max-w-xl">
           <ListRow
             leading={<Sparkles aria-hidden className="size-5 text-accent-text" />}
             title={`Retrospectiva ${retrospective.year}`}
@@ -69,7 +69,7 @@ export function LibraryDiary() {
   const { edit } = useGameActions();
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-6 min-[900px]:max-w-none min-[900px]:space-y-8">
       <YearSummary />
       <QueryState
         query={diary}

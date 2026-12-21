@@ -6,7 +6,7 @@ import { useClientSession, useFollowGraph, useProfileBlocked, useProfileModerati
 import { blockQuestion, followRequestLabels, profileLabels, REPORT_REASON_MAX, REPORT_REASON_MIN, reportIntro, reportTitle } from "@clube-do-jogo/domain";
 import { useClub } from "@/components/club-context";
 import { overMediaButton } from "@/components/game-hero";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Confirm } from "@/components/ui/confirm";
 import { TextArea } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -15,7 +15,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { personal } from "./scope";
 
-export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onShare }: { profileId: string; name: string; onShare: () => void }) {
+export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onShare }: { profileId: string; name: string; onShare?: () => void }) {
   const { userId, isDemo } = useClientSession();
   const { clubs } = useClub();
   const [blocking, setBlocking] = useState(false);
@@ -43,21 +43,32 @@ export const ProfileMenu = personal(function ProfileMenu({ profileId, name, onSh
     setReason("");
   }
 
+  const moderates = (enabled && blocked.data !== undefined) || together.length > 0;
+  if (!onShare && !moderates) return null;
+
   return (
     <>
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" aria-label={profileLabels.moreOptions} className={cn("hit", overMediaButton)}>
-            <Ellipsis aria-hidden />
-          </button>
+          {onShare ? (
+            <button type="button" aria-label={profileLabels.moreOptions} className={cn("hit", overMediaButton)}>
+              <Ellipsis aria-hidden />
+            </button>
+          ) : (
+            <IconButton label={profileLabels.moreOptions}>
+              <Ellipsis aria-hidden />
+            </IconButton>
+          )}
         </MenuTrigger>
         <MenuContent align="end">
-          <MenuItem icon={<Share2 />} onSelect={onShare}>
-            {profileLabels.share}
-          </MenuItem>
+          {onShare && (
+            <MenuItem icon={<Share2 />} onSelect={onShare}>
+              {profileLabels.share}
+            </MenuItem>
+          )}
           {enabled && blocked.data !== undefined && (
             <>
-              <MenuSeparator />
+              {onShare && <MenuSeparator />}
               {graph.data?.followers.includes(profileId) && (
                 <MenuItem icon={<UserMinus />} destructive onSelect={() => void dismissFollower()}>
                   {followRequestLabels.remove}

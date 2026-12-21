@@ -17,8 +17,10 @@ import {
 import Link from "@/components/app-link";
 import { GameInfoLink } from "@/components/game/game-info-link";
 import { Bubble } from "@/components/ui/bubble";
+import { CoverCard } from "@/components/ui/cover-card";
 import { Poster } from "@/components/ui/poster";
 import { Segmented } from "@/components/ui/segmented";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useGradualList } from "@/hooks/use-gradual-list";
 import type { DiaryEntry } from "@clube-do-jogo/data";
 import { dayParts } from "@clube-do-jogo/domain";
@@ -161,24 +163,52 @@ export function DiaryRow({
   );
 }
 
+function DiaryCard({ entry, onOpen }: { entry: DiaryEntry; onOpen: () => void }) {
+  return (
+    <li className="min-w-0">
+      <CoverCard game={entry.game} coverClassName="w-[5.5rem]" className="h-[8.25rem]" bodyClassName="px-4 py-3">
+        <div className="flex min-w-0 items-start gap-1">
+          <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-[inherit]">
+            <span className="line-clamp-2 whitespace-normal text-subhead font-semibold leading-tight text-label [overflow-wrap:anywhere]">{entry.game.title}</span>
+          </button>
+          <GameInfoLink gameId={entry.game.id} title={entry.game.title} size="sm" className="relative z-10 -mr-2 -mt-1" />
+        </div>
+        <LogMarks log={entry} className="mt-1.5" />
+        <span className="tabular mt-auto truncate text-footnote text-label-2">
+          {[registroDateLabel(entry, todayISO()), entry.status_after && GAME_STATUS_LABELS[entry.status_after]].filter(Boolean).join(" · ")}
+        </span>
+      </CoverCard>
+    </li>
+  );
+}
+
 export function DiaryMonths({ entries, onOpen }: { entries: readonly DiaryEntry[]; onOpen: (entry: DiaryEntry) => void }) {
+  const desktop = useDesktop();
   const shown = useGradualList(entries, 10);
   const totals = new Map(groupEntriesByMonth(entries).map((month) => [month.key, month.entries.length]));
   return groupEntriesByMonth(shown).map((month) => {
     const total = totals.get(month.key) ?? month.entries.length;
     return (
       <section key={month.key} aria-label={month.label}>
-        <div className="mb-1.5 flex items-end justify-between gap-3 px-4">
+        <div className="mb-1.5 flex items-end justify-between gap-3 px-4 min-[900px]:mb-3 min-[900px]:justify-start min-[900px]:px-0">
           <h2 className="list-title">{month.label}</h2>
           <span className="tabular text-footnote text-label-2">
             {registroCount(total)}
           </span>
         </div>
-        <ul className="card divide-y divide-separator overflow-hidden">
-          {month.entries.map((entry) => (
-            <DiaryRow key={entry.id} entry={entry} onOpen={() => onOpen(entry)} />
-          ))}
-        </ul>
+        {desktop ? (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(19rem,100%),1fr))] gap-4">
+            {month.entries.map((entry) => (
+              <DiaryCard key={entry.id} entry={entry} onOpen={() => onOpen(entry)} />
+            ))}
+          </ul>
+        ) : (
+          <ul className="card divide-y divide-separator overflow-hidden">
+            {month.entries.map((entry) => (
+              <DiaryRow key={entry.id} entry={entry} onOpen={() => onOpen(entry)} />
+            ))}
+          </ul>
+        )}
       </section>
     );
   });

@@ -6,6 +6,7 @@ import { Star } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConsoleIcon } from "@/components/ui/console-icon";
 import { Poster } from "@/components/ui/poster";
+import { useDesktop } from "@/hooks/use-desktop";
 import { useRatingScale } from "@/hooks/use-rating-scale";
 import type { UserPlatform } from "@/lib/types";
 import { useDiaryLogs, useProfileStats } from "./profile-diary-sections";
@@ -106,8 +107,42 @@ function Consoles({ platforms }: { platforms: readonly UserPlatform[] }) {
   );
 }
 
+const DESKTOP_TASTES = 10;
+
+function TasteRow({ genres, platforms }: { genres: readonly ProfileGenre[]; platforms: readonly UserPlatform[] }) {
+  const [open, setOpen] = useState(false);
+  const items = [
+    ...genres.map((key) => ({ key, label: profileGenreLabel(key), platform: null })),
+    ...platforms.map((platform) => ({ key: String(platform.igdb_platform_id), label: platform.name, platform })),
+  ];
+  const { count, toggle } = collapsedTiles(items.length, open, DESKTOP_TASTES);
+  return (
+    <ul aria-label={profileLabels.tastes} className="mx-auto flex max-w-4xl flex-wrap justify-center gap-2">
+      {items.slice(0, count).map(({ key, label, platform }) => (
+        <li key={key} className="inline-flex h-9 items-center gap-2 rounded-button bg-fill-3 px-3.5 text-subhead text-label">
+          {platform && <ConsoleIcon platform={platform} className="size-4" />}
+          {label}
+        </li>
+      ))}
+      {toggle && (
+        <li>
+          <Chip
+            aria-label={toggle.kind === "more" ? showMoreLabel(toggle.rest) : SHOW_LESS}
+            aria-expanded={toggle.kind === "less"}
+            onClick={() => setOpen(toggle.kind === "more")}
+          >
+            {toggle.kind === "more" ? `+${toggle.rest}` : SHOW_LESS}
+          </Chip>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 export function ProfileTastes({ genres, platforms }: { genres: readonly ProfileGenre[]; platforms: readonly UserPlatform[] }) {
+  const desktop = useDesktop();
   if (!genres.length && !platforms.length) return null;
+  if (desktop) return <TasteRow genres={genres} platforms={platforms} />;
   return (
     <div className="flex flex-wrap gap-x-8 gap-y-6">
       <Chips title={profileLabels.genres} showLessLabel={profileLabels.genresShowLess} items={genres.map((key) => ({ key, label: profileGenreLabel(key) }))} />
