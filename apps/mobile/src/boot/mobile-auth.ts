@@ -5,10 +5,17 @@ import { authStorageKey, readStoredAuthUser } from './session-restore';
 
 let source: AuthSource | null | undefined;
 
+export function resetMobileAuthSourceForTests() {
+  source = undefined;
+}
+
 export function getMobileAuthSource(): AuthSource | null {
   if (source !== undefined) return source;
+  const config = getSupabaseConfig();
+  const storageKey = config ? authStorageKey(config.url) : null;
   const cf = getMobileCf();
   if (cf) {
+    if (storageKey) void secureSessionStorage.getItem(storageKey).catch(() => null);
     source = cloudflareAuthSource(cf.auth, AppState);
     return source;
   }
@@ -17,8 +24,6 @@ export function getMobileAuthSource(): AuthSource | null {
     source = null;
     return source;
   }
-  const config = getSupabaseConfig();
-  const storageKey = config ? authStorageKey(config.url) : null;
   source = supabaseAuthSource(client, {
     bindAppState: bindSupabaseAppState,
     storedUser: async () => (storageKey ? readStoredAuthUser(await secureSessionStorage.getItem(storageKey).catch(() => null)) : null),

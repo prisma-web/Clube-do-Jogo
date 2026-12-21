@@ -6,6 +6,7 @@ const keychain = new Map<string, { value: string; options: unknown }>();
 const legacyReads: string[] = [];
 let keychainWritesFail = false;
 let keychainDropsWrites = false;
+let keychainReadsFail = false;
 
 mock.module('react-native', {
   namedExports: { AppState: { currentState: 'background', addEventListener: () => ({ remove: () => undefined }) } },
@@ -32,6 +33,7 @@ mock.module('expo-secure-store', {
     AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'after-first-unlock-this-device-only',
     getItemAsync: async (key: string) => {
       assert.match(key, /^[A-Za-z0-9._-]+$/);
+      if (keychainReadsFail) throw new Error('keychain locked');
       return keychain.get(key)?.value ?? null;
     },
     setItemAsync: async (key: string, value: string, options: unknown) => {
@@ -53,6 +55,7 @@ const modules = (async () => ({
   cfBackend: await import('../../apps/mobile/src/platform/cf-backend'),
   cf: await import('../../apps/mobile/src/platform/cf'),
   supabase: await import('../../apps/mobile/src/platform/supabase'),
+  mobileAuth: await import('../../apps/mobile/src/boot/mobile-auth'),
 }))();
 
 function reset() {
@@ -61,6 +64,7 @@ function reset() {
   legacyReads.length = 0;
   keychainWritesFail = false;
   keychainDropsWrites = false;
+  keychainReadsFail = false;
 }
 
 function tokens(n: number, refreshToken: string) {
@@ -76,7 +80,7 @@ test('a member signed in on the old version keeps the session, now in the keycha
   assert.equal(legacy.has(CF_KEY), false);
   legacyReads.length = 0;
   assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-old');
-  assert.deepEqual(legacyReads, []);
+  assert.equal(legacyReads.includes(CF_KEY), false);
 });
 
 test('when the keychain refuses the migration the member stays signed in and the old copy waits for the next open', async () => {
@@ -109,6 +113,48 @@ test('a member whose keychain never works keeps the renewed token across restart
   assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-old');
   await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-renewed');
   assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-renewed');
+});
+
+test('after a half-finished migration a keychain write failure keeps the newest token, not the old one', async () => {
+  const { storage } = await modules;
+  reset();
+  await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-old');
+  legacy.set(CF_KEY, 'refresh-old');
+  keychainWritesFail = true;
+  await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-renewed');
+  assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-renewed');
+  keychainWritesFail = false;
+  assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-renewed');
+  assert.equal(keychain.get(CF_KEYCHAIN_KEY)?.value, 'refresh-renewed');
+  assert.equal(legacy.has(CF_KEY), false);
+});
+
+test('a member from the old version stays signed in while the keychain cannot be read', async () => {
+  const { storage } = await modules;
+  reset();
+  legacy.set(CF_KEY, 'refresh-old');
+  keychainReadsFail = true;
+  assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-old');
+  assert.equal(legacy.get(CF_KEY), 'refresh-old');
+});
+
+test('a failed keychain read of a migrated session is an error, not a sign-out', async () => {
+  const { storage } = await modules;
+  reset();
+  await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-1');
+  keychainReadsFail = true;
+  await assert.rejects(storage.secureSessionStorage.getItem(CF_KEY), /keychain locked/);
+  keychainReadsFail = false;
+  assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-1');
+});
+
+test('reinstalling the app does not bring back the session iOS keeps in the keychain', async () => {
+  const { storage } = await modules;
+  reset();
+  await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-1');
+  legacy.clear();
+  assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), null);
+  assert.equal(keychain.has(CF_KEYCHAIN_KEY), false);
 });
 
 test('a new sign-in never falls back to the plain store', async () => {
@@ -191,31 +237,97 @@ test('Cloudflare: the migrated refresh token renews the session, the rotated one
   }
 });
 
-test('Supabase: a session saved by the old version is restored from the plain store and moved to the keychain', async () => {
-  const { supabase } = await modules;
-  reset();
-  const key = 'sb-project-auth-token';
-  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+const SB_KEY = 'sb-project-auth-token';
+
+function supabaseSession(refreshToken: string, lifetime = 3600) {
+  const expiresAt = Math.floor(Date.now() / 1000) + lifetime;
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const accessToken = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: USER, aal: 'aal1', exp: expiresAt })}.signature`;
-  const session = { access_token: accessToken, refresh_token: 'sb-refresh', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, user: { id: USER, aud: 'authenticated', email: 'ana@example.com' } };
-  legacy.set(key, JSON.stringify(session));
+  return { access_token: accessToken, refresh_token: refreshToken, token_type: 'bearer', expires_in: lifetime, expires_at: expiresAt, user: { id: USER, aud: 'authenticated', email: 'ana@example.com', factors: [] } };
+}
+
+const keptRefreshToken = () => JSON.parse(keychain.get(SB_KEY)?.value ?? 'null')?.refresh_token;
+
+async function withSupabase(run: (calls: string[]) => Promise<void>, cloudflare = false) {
+  const { cf, supabase, mobileAuth } = await modules;
+  const resetClients = () => {
+    cf.resetMobileCfForTests();
+    supabase.resetMobileSupabaseClientForTests();
+    mobileAuth.resetMobileAuthSourceForTests();
+  };
+  reset();
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname === '/auth/v1/token') {
+      const grant = url.searchParams.get('grant_type');
+      calls.push(grant === 'refresh_token' ? `refresh:${JSON.parse(String(init?.body)).refresh_token}` : String(grant));
+      return Response.json(supabaseSession(grant === 'refresh_token' ? 'sb-renewed' : 'sb-signed-in'));
+    }
+    calls.push(url.pathname);
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
   process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://project.supabase.co';
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
-  supabase.resetMobileSupabaseClientForTests();
-  const client = supabase.getMobileSupabaseClient();
-  try {
-    assert.ok(client);
-    await client.auth.stopAutoRefresh();
-    const { data } = await client.auth.getSession();
-    assert.equal(data.session?.user.id, USER);
-    assert.equal(data.session?.refresh_token, 'sb-refresh');
-    assert.equal(JSON.parse(keychain.get(key)?.value ?? 'null')?.refresh_token, 'sb-refresh');
-    assert.equal(legacy.has(key), false);
-  } finally {
-    await client?.auth.stopAutoRefresh();
-    delete process.env.EXPO_PUBLIC_SUPABASE_URL;
-    delete process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    supabase.resetMobileSupabaseClientForTests();
+  if (cloudflare) {
+    process.env.EXPO_PUBLIC_CF_API_URL = 'https://api.clube.test';
+    process.env.EXPO_PUBLIC_NEON_DATA_API_URL = 'https://neon.test/rest/v1';
   }
-});
+  resetClients();
+  try {
+    await run(calls);
+  } finally {
+    if (!cloudflare) await supabase.getMobileSupabaseClient()?.auth.stopAutoRefresh();
+    cf.getMobileCf()?.auth.close();
+    globalThis.fetch = original;
+    for (const key of ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_CF_API_URL', 'EXPO_PUBLIC_NEON_DATA_API_URL']) delete process.env[key];
+    resetClients();
+  }
+}
+
+test('Supabase: a session saved by the old version is restored without a new login and moved to the keychain', () =>
+  withSupabase(async (calls) => {
+    const { supabase, mobileAuth } = await modules;
+    legacy.set(SB_KEY, JSON.stringify(supabaseSession('sb-old')));
+    assert.deepEqual(await mobileAuth.getMobileAuthSource()?.storedUser(), { userId: USER, assured: true });
+    const { data } = await supabase.getMobileSupabaseClient()!.auth.getSession();
+    assert.equal(data.session?.refresh_token, 'sb-old');
+    assert.deepEqual(calls, []);
+    assert.equal(keptRefreshToken(), 'sb-old');
+    assert.equal(legacy.has(SB_KEY), false);
+    assert.deepEqual(await mobileAuth.getMobileAuthSource()?.storedUser(), { userId: USER, assured: true });
+  }));
+
+test('Supabase: an expired session from the old version is renewed and the new token lands only in the keychain', () =>
+  withSupabase(async (calls) => {
+    const { supabase } = await modules;
+    legacy.set(SB_KEY, JSON.stringify(supabaseSession('sb-old', -60)));
+    const { data } = await supabase.getMobileSupabaseClient()!.auth.getSession();
+    assert.equal(data.session?.refresh_token, 'sb-renewed');
+    assert.deepEqual(calls, ['refresh:sb-old']);
+    assert.equal(keptRefreshToken(), 'sb-renewed');
+    assert.equal(legacy.has(SB_KEY), false);
+  }));
+
+test('Supabase: signing in keeps the tokens out of the plain store and signing out removes them', () =>
+  withSupabase(async () => {
+    const { supabase, mobileAuth } = await modules;
+    const { error } = await supabase.getMobileSupabaseClient()!.auth.signInWithPassword({ email: 'ana@example.com', password: 'test-password' });
+    assert.equal(error, null);
+    assert.equal(keptRefreshToken(), 'sb-signed-in');
+    assert.equal([...legacy.values()].some((value) => value.includes('sb-signed-in')), false);
+    await mobileAuth.getMobileAuthSource()?.signOut();
+    assert.equal(keychain.has(SB_KEY), false);
+    assert.deepEqual([...legacy.keys()], []);
+  }));
+
+test('a Cloudflare build also moves the Supabase session an old version left in the plain store', () =>
+  withSupabase(async () => {
+    const { storage, mobileAuth } = await modules;
+    legacy.set(SB_KEY, JSON.stringify(supabaseSession('sb-old')));
+    mobileAuth.getMobileAuthSource();
+    await storage.secureSessionStorage.getItem(SB_KEY);
+    assert.equal(keptRefreshToken(), 'sb-old');
+    assert.equal(legacy.has(SB_KEY), false);
+  }, true));
