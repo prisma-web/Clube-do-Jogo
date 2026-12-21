@@ -8,26 +8,29 @@ import {
   BRAND_SINK,
   brandSinkLook,
   DECK_CARD_GAP,
-  DECK_IMPACT,
   DECK_MARK,
   DECK_PERSPECTIVE,
+  DECK_SHOWS,
   deckBirthClip,
   deckBuildPose,
+  deckDark,
   deckFlash,
   deckFlipPose,
+  deckKick,
   deckMarkPose,
   deckOpeningMs,
   deckPalette,
-  impactKick,
+  deckShownSide,
   impactTime,
   mixPose,
   phase,
   QUICK_CARD_BUTTON_SPAN,
   QUICK_CARD_MARK_SPAN,
-  QUICK_DECK_ENTRANCE as T,
   quickCardSeed,
+  type DeckOpening,
+  type DeckShow,
 } from "@clube-do-jogo/domain";
-import { playDeckSound } from "@/lib/brand-sound";
+import { playOpening, type Playing } from "@/lib/brand-sound";
 import { CARD_BUBBLE, CARD_BUTTONS } from "./card-back-art";
 import { accentHex, deckLayer, openingEffects, runDeckClock } from "./deck-effects";
 import { QuickCardBack } from "./quick-card";
@@ -48,7 +51,8 @@ function each<T extends Element>(root: Element, selector: string) {
   return Array.from(root.querySelectorAll<T & HTMLElement>(selector));
 }
 
-function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly DeckPose[], dim: readonly number[]) {
+function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly DeckPose[], dim: readonly number[], show: DeckShow) {
+  const T = show.enter;
   const width = table.offsetWidth;
   const height = table.offsetHeight;
   const pile = table.querySelector<HTMLElement>(".qd-pile")!;
@@ -59,6 +63,7 @@ function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly De
     depth,
     behind: ids.length - 1 - depth,
     seed: quickCardSeed(ids[depth]),
+    cover: element.querySelector<HTMLElement>(".qd-cover"),
     back: element.querySelector<HTMLElement>(".qd-backside")!,
     glare: element.querySelector<HTMLElement>(".qd-glare")!,
     dimmer: element.querySelector<HTMLElement>(".qc-dimmer")!,
@@ -70,26 +75,28 @@ function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly De
     shade: element.querySelector<HTMLElement>(".qd-shade")!,
   }));
   return (t: number) => {
-    const kick = impactKick(t, T.burstAt, DECK_IMPACT.kickMs, DECK_IMPACT.kick);
+    const kick = deckKick(t, show);
     table.style.transform = `translate(${kick.x}px, ${kick.y}px)`;
-    const flip = deckFlipPose(phase(t, T.flipAt, T.flipDuration));
+    const flip = deckFlipPose(phase(t, T.flipAt, T.flipDuration), show);
+    const covered = deckShownSide(flip.angle).art === "back";
     pile.style.transform = `translate3d(0, ${-flip.lift}px, ${flip.z}px) rotateZ(${flip.tilt}deg) scale(${flip.grow}) rotateY(${flip.angle}deg)`;
     const spread = fan(phase(t, T.fanAt, T.fanDuration));
-    for (const { element, depth, behind, seed, back, glare, dimmer } of cards) {
-      const built = deckBuildPose(t, behind, seed, height);
+    for (const { element, depth, behind, seed, cover, back, glare, dimmer } of cards) {
+      const built = deckBuildPose(t, behind, seed, height, show);
       const place = stack[Math.min(depth, stack.length - 1)];
       const pose = mixPose(built, { x: place.x, y: place.y, r: place.rotate, s: place.scale }, spread);
       element.style.visibility = built.shown ? "visible" : "hidden";
       element.style.transform = `translate3d(${pose.x}px, ${pose.y}px, ${-depth * DECK_CARD_GAP}px) rotate(${pose.r}deg) scale(${pose.s})`;
       const clip = deckBirthClip(built.inset, width, height, width * CARD_RADIUS);
       back.style.clipPath = built.inset > 0 ? `inset(${clip.y}px ${clip.x}px round ${clip.radius}px)` : "";
+      if (cover) cover.style.visibility = covered ? "inherit" : "hidden";
       glare.style.opacity = String(built.glare);
       dimmer.style.opacity = String(depth ? dimming(phase(t, T.fanAt, T.fanDuration)) * dim[Math.min(depth, dim.length - 1)] : 0);
     }
-    const live = deckMarkPose(t);
+    const live = deckMarkPose(t, show);
     mark.style.visibility = live ? "visible" : "hidden";
     if (!live) return;
-    mark.style.transform = `translate(-50%, -50%) translateY(${live.lift * (DECK_MARK.top - 0.5) * height}px) scale(${live.scale / DECK_MARK.buildScale})`;
+    mark.style.transform = `translate(-50%, -50%) translate(${live.jitterX * width}px, ${live.lift * (DECK_MARK.top - 0.5) * height + live.jitterY * width}px) scale(${live.scale / DECK_MARK.buildScale})`;
     bubble.style.opacity = String(live.bubble);
     bubble.style.transform = `scale(${live.bubbleScale})`;
     const sink = brandSinkLook(live.sink);
@@ -106,6 +113,7 @@ export function QuickDeckOpening({
   renderFront,
   stack,
   dim,
+  opening,
   reduced,
   stackRef,
   headerRef,
@@ -116,6 +124,7 @@ export function QuickDeckOpening({
   renderFront: (id: string) => ReactNode;
   stack: readonly DeckPose[];
   dim: readonly number[];
+  opening: DeckOpening;
   reduced: boolean;
   stackRef: RefObject<HTMLElement | null>;
   headerRef: RefObject<HTMLElement | null>;
@@ -126,25 +135,28 @@ export function QuickDeckOpening({
   const underRef = useRef<HTMLCanvasElement>(null);
   const overRef = useRef<HTMLCanvasElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
+  const darkRef = useRef<HTMLDivElement>(null);
+  const show = DECK_SHOWS[opening];
   const done = useRef(onDone);
   useLayoutEffect(() => {
     done.current = onDone;
   });
 
   useLayoutEffect(() => {
+    const T = show.enter;
     const animations: Animation[] = [];
     const run = (element: Element | null, from: Keyframe, options: KeyframeAnimationOptions) => {
       if (element) animations.push(element.animate([{ opacity: 0, ...from }, { opacity: 1, ...(from.transform ? { transform: "none" } : null) }], { fill: "both", ...options }));
     };
     const buttons = Array.from(controlsRef.current?.querySelectorAll("[data-choice]") ?? []);
+    let sound: Playing | null = null;
     let stopClock = () => {};
-    let stopSound = () => {};
     const cleanUp = () => {
       window.removeEventListener("keydown", end, true);
       window.removeEventListener("pointerdown", end, true);
       animations.forEach((animation) => animation.cancel());
       stopClock();
-      stopSound();
+      sound?.stop();
     };
     const end = () => {
       cleanUp();
@@ -155,7 +167,7 @@ export function QuickDeckOpening({
     if (reduced) {
       const fade = { duration: T.reducedDuration, easing: "ease-out" };
       for (const element of [stackRef.current, headerRef.current, ...buttons]) run(element, {}, fade);
-      stopClock = runDeckClock(deckOpeningMs(true), () => {}, end);
+      stopClock = runDeckClock(deckOpeningMs(true, show), () => {}, end);
       return cleanUp;
     }
     const table = tableRef.current;
@@ -165,35 +177,35 @@ export function QuickDeckOpening({
       run(button, { transform: "translateY(16px)" }, { duration: T.buttonsDuration, delay: T.buttonsAt + index * T.buttonsStagger, easing: "cubic-bezier(.2,.8,.2,1)" }),
     );
     const accent = accentHex(table);
-    const effects = openingEffects(accent, table.offsetWidth, table.offsetHeight);
+    const effects = openingEffects(accent, table.offsetWidth, table.offsetHeight, show);
     const under = deckLayer(underRef.current);
     const over = deckLayer(overRef.current);
     const flash = flashRef.current;
     if (flash) flash.style.background = deckPalette(accent).flash;
-    const draw = drawDeck(table, ids, stack, dim);
-    let sounded = false;
+    const draw = drawDeck(table, ids, stack, dim, show);
+    const dark = darkRef.current;
+    const track = playOpening(opening);
+    sound = track;
     stopClock = runDeckClock(
-      deckOpeningMs(false),
+      deckOpeningMs(false, show),
       (clock) => {
-        const t = impactTime(clock, T.burstAt, DECK_IMPACT.hold);
+        const t = impactTime(clock, T.burstAt, show.impact.hold);
         draw(t);
         if (under) effects.under(under, t);
         if (over) effects.over(over, t);
-        if (flash) flash.style.opacity = String(deckFlash(t));
-        if (clock >= T.burstAt && !sounded) {
-          sounded = true;
-          stopSound = playDeckSound("impact");
-        }
+        if (flash) flash.style.opacity = String(deckFlash(t, show));
+        if (dark) dark.style.opacity = String(deckDark(t, show));
       },
       end,
+      track.position,
     );
-    stopSound = playDeckSound("build");
     return cleanUp;
-  }, [controlsRef, dim, headerRef, ids, reduced, stack, stackRef]);
+  }, [controlsRef, dim, headerRef, ids, opening, reduced, show, stack, stackRef]);
 
   if (reduced) return null;
   return (
     <>
+      {show.power && <div ref={darkRef} aria-hidden className="qd-flash qd-dark" />}
       <div ref={flashRef} aria-hidden className="qd-flash" />
       <div ref={tableRef} aria-hidden className="qd-table" style={{ perspective: DECK_PERSPECTIVE }} data-quick-deck-opening>
         <canvas ref={underRef} className="qd-effects" />
@@ -203,6 +215,11 @@ export function QuickDeckOpening({
               <div className="qd-side">
                 {renderFront(id)}
                 <div className="qc-dimmer" style={{ opacity: 0 }} />
+                {show.spin && (
+                  <div className="qd-cover">
+                    <QuickCardBack />
+                  </div>
+                )}
               </div>
               <div className="qd-side qd-backside">
                 <QuickCardBack />

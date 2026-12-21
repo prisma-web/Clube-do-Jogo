@@ -28,7 +28,7 @@ function wav(samples) {
 await mkdir(out, { recursive: true });
 const files = [
   ...Object.entries(BRAND_SOUND_CHARGE).map(([level, charge]) => [`plim-${level}.wav`, brandPlimRecipe(charge)]),
-  ...['build', 'impact', 'finale'].map((sound) => [`deck-${sound}.wav`, deckSoundRecipe(sound)]),
+  ...['quick', 'heavy', 'finale', 'pass'].map((sound) => [`deck-${sound}.wav`, deckSoundRecipe(sound)]),
 ];
 for (const [file, recipe] of files) {
   await writeFile(join(out, file), wav(renderSound(recipe, RATE)));

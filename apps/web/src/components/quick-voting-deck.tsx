@@ -51,7 +51,6 @@ import {
   roundForKey,
   saveQuickVotingRound,
   undoInRound,
-  voteChoiceLabels,
   votesHidden,
   votesLocked,
   releaseChoice,
@@ -62,6 +61,7 @@ import {
   votingProgressLabels,
   wouldPlayUsed,
   type QuickCardLayout,
+  type DeckOpening,
   type QuickDeckDirection,
 } from "@clube-do-jogo/domain";
 import { apiRoutes, voteLimitCap } from "@clube-do-jogo/data";
@@ -77,7 +77,7 @@ import {
   setQuickVotingOpen,
   setQuickVotingPreparing,
 } from "@/lib/quick-voting";
-import { warmDeckSounds } from "@/lib/brand-sound";
+import { playDeckSound, vibrate, warmDeckSounds } from "@/lib/brand-sound";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useApp } from "./app-provider";
@@ -89,6 +89,7 @@ import { keepOpenOnToast } from "./ui/toast-swipe";
 import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
+import { DeckTags } from "./quick-card/deck-tag";
 import { QuickDeckFinale } from "./quick-card/quick-deck-finale";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
 import { VoteButtons } from "@/components/vote-buttons";
@@ -100,6 +101,7 @@ const STACK = QUICK_DECK_STACK;
 const DIM = QUICK_DECK_DIM;
 const settle = { type: "spring", visualDuration: 0.36, bounce: 0.2 } as const;
 const flight = { type: "tween", duration: 0.42, ease: [0.3, 0.1, 0.7, 1] } as const;
+const DECIDED_MS = 18;
 const CARD_WIDTH = "min(calc(100vw - 56px), 360px, calc((100dvh - 236px) * 63 / 88))";
 
 type CardValues = {
@@ -111,7 +113,7 @@ type CardValues = {
   hoverY: MotionValue<number>;
 };
 type CardArt = ReturnType<typeof cardArt>;
-type Opening = { ids: readonly string[]; reduced: boolean };
+type Opening = { ids: readonly string[]; reduced: boolean; name: DeckOpening };
 type Flight = { item: RankingItem; values: CardValues };
 
 let generation = 0;
@@ -202,6 +204,7 @@ export function QuickVotingDeck() {
     [enabled, refetch],
   );
 
+  const [nextOpening, setNextOpening] = useState<DeckOpening>("quick");
   const roundLoaded = useRef<string | null>(null);
   const [chromeReady, setChromeReady] = useState(false);
   const [preparing, setPreparing] = useState<string | null>(null);
@@ -267,7 +270,8 @@ export function QuickVotingDeck() {
   );
   useEffect(() => {
     if (!enabled) return;
-    return onQuickVotingRequest(() => {
+    return onQuickVotingRequest((name) => {
+      setNextOpening(name);
       setArrival({ key: dismissedKey, open: true });
       setFinished(false);
       setResume(null);
@@ -425,9 +429,10 @@ export function QuickVotingDeck() {
     setWasVisible(visible);
     setOpening(
       visible && !resume
-        ? { ids: live.slice(0, quickDeckEntranceCards(live.length)).map((item) => item.game.id), reduced: prefersReducedMotion() }
+        ? { ids: live.slice(0, quickDeckEntranceCards(live.length)).map((item) => item.game.id), reduced: prefersReducedMotion(), name: nextOpening }
         : null,
     );
+    if (!visible) setNextOpening("quick");
   }
   const endOpening = useCallback(() => setOpening(null), []);
   const stackRef = useRef<HTMLDivElement>(null);
@@ -478,10 +483,12 @@ export function QuickVotingDeck() {
     cardValues.delete(id);
     setFlights((current) => [...current, { item, values }]);
     const landed = () => setFlights((current) => current.filter((entry) => entry.values !== values));
+    vibrate(DECIDED_MS);
     if (prefersReducedMotion()) {
       void animate(values.fade, 0, { duration: 0.18, ease: "easeOut" }).then(landed);
       return;
     }
+    playDeckSound("pass");
     const from = { x: values.x.get(), y: values.y.get() };
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     if (velocity && direction !== "left") {
@@ -516,6 +523,7 @@ export function QuickVotingDeck() {
   }
 
   function hold(gameId: string) {
+    vibrate(DECIDED_MS);
     setHeld(gameId);
     setEngaged(true);
     if (!topValues) return;
@@ -682,6 +690,7 @@ export function QuickVotingDeck() {
                               }}
                               stack={STACK}
                               dim={DIM}
+                              opening={opening.name}
                               reduced={opening.reduced}
                               stackRef={stackRef}
                               headerRef={headerRef}
@@ -729,23 +738,6 @@ export function QuickVotingDeck() {
   );
 }
 
-function Stamp({ label, tone, opacity, className }: { label: string; tone: string; opacity: MotionValue<number>; className: string }) {
-  return (
-    <motion.span
-      aria-hidden
-      style={{ opacity }}
-      className={cn(
-        "deck-stamp pointer-events-none absolute z-10 rounded-[10px] border-[3px] border-current bg-[color-mix(in_srgb,var(--bg)_55%,transparent)] px-3 py-1 font-display text-title2 font-black uppercase tracking-wider",
-        tone,
-        "tone-text",
-        className,
-      )}
-    >
-      {label}
-    </motion.span>
-  );
-}
-
 function DeckCard({
   item,
   art,
@@ -772,9 +764,6 @@ function DeckCard({
   const place = STACK[Math.max(0, Math.min(depth, STACK.length - 1))];
   const still = prefersReducedMotion();
   const rotate = useTransform(values.x, quickDeckCardRotation);
-  const leanNo = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_not_play", dx, dy));
-  const leanYes = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("would_play", dx, dy));
-  const leanDown = useTransform([values.x, values.y], ([dx, dy]: number[]) => quickVoteLean("neutral", dx, dy));
   const hoverX = useSpring(values.hoverX, { stiffness: 260, damping: 30 });
   const hoverY = useSpring(values.hoverY, { stiffness: 260, damping: 30 });
   const nx = useTransform([values.x, hoverX], ([x, hover]: number[]) => (still ? 0.22 : clampUnit(x / 180 + hover)));
@@ -839,6 +828,7 @@ function DeckCard({
             transition={motionTokens.fade}
             className="qc-dimmer"
           />
+          {promoted && <DeckTags x={values.x} y={values.y} />}
         </motion.div>
         <Link
           href={`/jogos/${game.id}`}
@@ -849,13 +839,6 @@ function DeckCard({
           style={{ borderRadius: "4.6% / 3.293%" }}
           className="absolute inset-0 z-[5] outline-none [-webkit-touch-callout:none] focus-visible:shadow-[inset_0_0_0_3px_var(--accent)]"
         />
-        {promoted && (
-          <>
-            <Stamp label={voteChoiceLabels.would_play} tone="tone-positive" opacity={leanYes} className="left-5 top-14 -rotate-[14deg]" />
-            <Stamp label={voteChoiceLabels.would_not_play} tone="tone-negative" opacity={leanNo} className="right-5 top-20 rotate-[14deg]" />
-            <Stamp label={voteChoiceLabels.neutral} tone="tone-neutral" opacity={leanDown} className="left-1/2 top-[38%] -translate-x-1/2 -rotate-[6deg]" />
-          </>
-        )}
       </motion.div>
     </motion.div>
   );

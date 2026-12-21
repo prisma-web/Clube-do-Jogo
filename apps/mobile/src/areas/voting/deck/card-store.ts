@@ -58,13 +58,11 @@ function loadFonts(): Promise<CardFonts> {
   fonts ??= Promise.all([assetData(geist800), assetData(geist900)])
     .then((all) => {
       const provider: SkTypefaceFontProvider = Skia.TypefaceFontProvider.Make();
-      for (const data of all) {
-        const face = Skia.Typeface.MakeFreeTypeFaceFromData(data);
-        if (face) provider.registerFont(face, CARD_FONT);
-      }
-      return { provider };
+      const faces = all.map((data) => Skia.Typeface.MakeFreeTypeFaceFromData(data));
+      for (const face of faces) if (face) provider.registerFont(face, CARD_FONT);
+      return { provider, black: faces[1] };
     })
-    .catch(() => ({ provider: null }));
+    .catch(() => ({ provider: null, black: null }));
   return fonts;
 }
 
@@ -271,6 +269,7 @@ async function pump() {
 }
 
 export const cardStore = {
+  typeface: () => loadFonts().then((face) => face.black),
   sprite(gameId: string, width: number): CardSprite | null {
     const key = spriteKey(gameId, width);
     const sprite = sprites.get(key) ?? null;

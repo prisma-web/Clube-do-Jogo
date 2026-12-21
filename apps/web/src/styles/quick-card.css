@@ -502,6 +502,11 @@
   backface-visibility: hidden;
 }
 .qd-backside { transform: rotateY(180deg); }
+.qd-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
 .qd-glare {
   position: absolute;
   inset: 0;
@@ -526,6 +531,7 @@
   opacity: 0;
   pointer-events: none;
 }
+.qd-dark { background: #040309; }
 .qd-mark {
   position: absolute;
   left: 50%;

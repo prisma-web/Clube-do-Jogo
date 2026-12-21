@@ -43,10 +43,11 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
   block?: boolean;
   loading?: boolean;
+  onFullCharge?: () => void;
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant, size, block, loading, className, disabled, children, type = "button", onClick, onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, onContextMenu, ...props },
+  { variant, size, block, loading, className, disabled, children, type = "button", onClick, onFullCharge, onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, onContextMenu, ...props },
   ref,
 ) {
   const look = disabled && !loading && variant !== "plain" ? "gray" : variant;
@@ -60,8 +61,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       data-brand-press={brand || undefined}
       className={buttonClass({ variant: look, size, block, className: cn(brand && "relative [-webkit-touch-callout:none]", className) })}
       onClick={(event) => {
-        if (brand) brandStrike(event.currentTarget);
-        onClick?.(event);
+        const full = brand && brandStrike(event.currentTarget);
+        if (full && onFullCharge) onFullCharge();
+        else onClick?.(event);
       }}
       onPointerDown={(event) => {
         if (brand) brandPressDown(event);

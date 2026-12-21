@@ -17,7 +17,7 @@ test('a mix shifts each part in time and keeps its own loudness', () => {
 });
 
 test('a render is the same every time, starts and ends in silence and never clips', () => {
-  const recipes = [...Object.values(BRAND_SOUND_CHARGE).map(brandPlimRecipe), ...(['build', 'impact', 'finale'] as const).map(deckSoundRecipe)];
+  const recipes = [...Object.values(BRAND_SOUND_CHARGE).map(brandPlimRecipe), ...(['quick', 'heavy', 'finale', 'pass'] as const).map(deckSoundRecipe)];
   for (const recipe of recipes) {
     const samples = renderSound(recipe, RATE);
     assert.equal(samples.length, Math.ceil(soundSeconds(recipe) * RATE));
@@ -31,4 +31,16 @@ test('a render is the same every time, starts and ends in silence and never clip
 test('a charged click is louder than a quick one, but only a little', () => {
   const louder = decibels(peak(plim(1)) / peak(plim(0)));
   assert.ok(louder > 1 && louder < 6, `${louder.toFixed(1)} dB`);
+});
+
+test('a shaped tone starts from its own level, fades in and trembles, and a loud mix is rounded instead of clipped', () => {
+  const tone = { at: 0, from: 440, to: 440, length: 1, amp: 0.5, wave: 'sine' as const, attack: 0.9 };
+  const early = (part: object, from = 0.05, to = 0.1) => peak(renderSound({ gain: 1, tones: [{ ...tone, ...part }], noises: [] }, RATE).slice(from * RATE, to * RATE));
+  assert.ok(early({}) < 0.001);
+  assert.ok(early({ shape: { start: 0.4 } }) > 0.15);
+  assert.ok(early({ shape: { start: 0.4, fade: 0.4 } }, 0, 0.05) < 0.02);
+  const trembling = { shape: { start: 1, pulse: { from: 10, to: 10, depth: 0.8 } } };
+  assert.ok(early(trembling, 0.045, 0.055) < 0.3 * early(trembling, 0.095, 0.105));
+  const loud = renderSound({ gain: 1, tones: [{ ...tone, amp: 3, attack: 0.01 }], noises: [] }, RATE);
+  assert.ok(peak(loud) > 0.9 && peak(loud) < 0.99);
 });

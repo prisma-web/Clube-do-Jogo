@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deckFlipPose, deckOpeningMs, QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
+import { DECK_SHOWS, deckOpeningMs, QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
-import { cardPose, cardTilt, frontShowing, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
+import { cardPose, cardTilt, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
 import { DECK_STYLE } from '../../apps/mobile/src/areas/voting/deck/style';
@@ -200,23 +200,18 @@ test('only the cards in play tilt; reduced motion keeps the foil lit but the car
 });
 
 test('at the end of the deal every pile card faces up at its stack place, so the live stack takes over without a jump', () => {
-  const t = deckOpeningMs(false);
-  const identity = (p: number) => p;
-  for (let depth = 0; depth < QUICK_DECK_ENTRANCE.maxCards; depth++) {
-    const pose = cardPose(t, depth, 12345, 420, identity);
-    const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
-    assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale, shown: true, inset: 0, glare: 0 });
-    const steps = pileSteps(t, depth, 'front', pose, 300, 420);
-    const flip = steps.find((step): step is { rotateY: number } => 'rotateY' in step);
-    near(flip?.rotateY ?? 1, 0);
+  for (const show of Object.values(DECK_SHOWS)) {
+    const t = deckOpeningMs(false, show);
+    const identity = (p: number) => p;
+    for (let depth = 0; depth < QUICK_DECK_ENTRANCE.maxCards; depth++) {
+      const pose = cardPose(t, depth, 12345, 420, show, identity);
+      const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
+      assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale, shown: true, inset: 0, glare: 0 });
+      const steps = pileSteps(t, depth, 'front', pose, 300, 420, show);
+      const flip = steps.find((step): step is { rotateY: number } => 'rotateY' in step);
+      near(flip?.rotateY ?? 1, 0);
+    }
   }
-});
-
-test('the pile shows its back until the flip passes the edge and its front after', () => {
-  assert.equal(frontShowing(deckFlipPose(0).angle), false);
-  assert.equal(frontShowing(deckFlipPose(0.4).angle), false);
-  assert.equal(frontShowing(deckFlipPose(0.5).angle), true);
-  assert.equal(frontShowing(deckFlipPose(1).angle), true);
 });
 
 test('a cover that takes too long gives way to the face without it, and a quick one is used', async () => {

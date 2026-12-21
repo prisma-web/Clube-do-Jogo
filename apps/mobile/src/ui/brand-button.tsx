@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Canvas, ClipOp, PaintStyle, Picture, Skia, type SkPaint, type SkPath } from '@shopify/react-native-skia';
-import { BRAND_BUTTON_HOLD, BRAND_BUTTON_PULSE, BRAND_SLOT_COLORS, brandButtonPop, brandButtonPopMs, brandButtonRings, brandCharge, brandChargeStep, brandHoldShake, brandRectWedges, brandReleaseShake, brandReleaseShakeMs, brandRingAt, brandRingsMs } from '@clube-do-jogo/domain';
+import { BRAND_BUTTON_HOLD, BRAND_BUTTON_PULSE, BRAND_SLOT_COLORS, brandButtonPop, brandButtonPopMs, brandButtonRings, brandCharge, brandChargeStep, brandHoldShake, brandRectWedges, brandReleaseShake, brandReleaseShakeMs, brandRingAt, brandRingsMs, brandSoundLevel } from '@clube-do-jogo/domain';
 import { brandStrike } from './brand-sound';
 import { useCalm } from './feedback';
 import { haptic } from './haptics';
@@ -139,12 +139,13 @@ export function useBrandButton(present: boolean, enabled: boolean, radius: numbe
   const strike = () => {
     const c = released.current;
     released.current = 0;
+    const full = brandSoundLevel(c) === 'strong';
     const wait = calm ? 0 : brandReleaseShakeMs(c);
     const current = run.current;
     strikeCharge.set(c);
     if (!wait) {
       land(c, current);
-      return;
+      return full;
     }
     press.set(1);
     shake.set(0);
@@ -153,6 +154,7 @@ export function useBrandButton(present: boolean, enabled: boolean, radius: numbe
       if (current === run.current) rise(c);
       land(c, current);
     }, wait);
+    return full;
   };
   const layer = present ? (
     <>
