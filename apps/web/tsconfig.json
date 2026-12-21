@@ -42,5 +42,5 @@
     ".next-data-supabase/types/**/*.ts",
     ".next-data-supabase/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", ".next*/dev/types"]
 }

@@ -248,7 +248,7 @@ export function QuickVotingDeck() {
         setEngaged(true);
       }
       roundLoaded.current = dismissedKey;
-      setArrival({ key: dismissedKey, open: Boolean(resumed) });
+      setArrival((current) => (current?.key === dismissedKey && current.open ? current : { key: dismissedKey, open: Boolean(resumed) }));
     });
   }, [dismissedKey, enabled, prepareAndOpen]);
 

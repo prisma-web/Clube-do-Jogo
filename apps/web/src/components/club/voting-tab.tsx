@@ -32,7 +32,7 @@ import {
 import { SecretVotingBanner } from "@/components/club/secret-voting";
 import { useVotePrivacy } from "@/hooks/use-vote-privacy";
 import { VoteParticipationSheet } from "@/components/club/vote-participation";
-import { isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
+import { dropQuickVotingRequest, isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
 import { useRanking, useVoteActions } from "@clube-do-jogo/client";
 import { readCustomGameIds } from "@clube-do-jogo/data";
 import { useApp } from "@/components/app-provider";
@@ -268,6 +268,8 @@ export function VotingTab() {
     duration: 220,
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
+
+  useEffect(() => dropQuickVotingRequest, []);
 
   useEffect(() => {
     if (!clubId || isDemo) return;
