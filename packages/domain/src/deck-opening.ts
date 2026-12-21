@@ -416,11 +416,18 @@ export function deckFlipPose(p: number, { spin }: DeckShow): { angle: number; li
 }
 
 export type DeckFace = 'front' | 'back';
+export type DeckArt = DeckFace | 'shadow';
 
-export function deckShownSide(angle: number): { side: DeckFace; art: DeckFace } {
+export const DECK_SHADOW = {
+  colors: ['rgba(7, 6, 12, 0.97)', 'rgba(7, 6, 12, 0.9)', 'rgba(42, 39, 64, 0.72)', 'rgba(7, 6, 12, 0.9)', 'rgba(7, 6, 12, 0.97)'],
+  stops: [0, 0.42, 0.52, 0.62, 1],
+} as const;
+
+export function deckShownSide(angle: number): { side: DeckFace; art: DeckArt } {
   'worklet';
   const side = Math.cos((angle * Math.PI) / 180) > 0 ? 'front' : 'back';
-  return { side, art: angle > -90 ? 'front' : 'back' };
+  if (side === 'back') return { side, art: 'back' };
+  return { side, art: angle > -90 ? 'front' : 'shadow' };
 }
 
 export function tossedCard(index: number, t: number, width: number, height: number, fromY: number, reach: number): { x: number; y: number; turn: number; shown: boolean } {

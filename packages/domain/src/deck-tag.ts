@@ -1,54 +1,125 @@
-import { easeOutCubic } from './brand-motion';
-import { phase } from './deck-opening';
+import { voteChoiceLabels } from './labels';
+import { SWIPE_X } from './quick-voting';
 import type { VoteChoice } from './types';
-
-const DESIGN_WIDTH = 186;
-const at = (px: number) => px / DESIGN_WIDTH;
 
 export const DECK_TAG = {
   popMs: 420,
-  ink: '#0c0b13',
-  calm: '#e4e6f0',
-  wash: '#8b8d99',
-  washAlpha: 0.95,
-  light: 0.4,
-  weight: 900,
-  size: at(41),
-  spacing: -0.02,
-  outline: at(7),
-  drop: at(4),
+  flashMs: 90,
+  shineMs: 300,
+  shineWidth: 4,
+  ink: '#0a0912',
   centre: 0.44,
-  skew: 9,
-  edgeAlpha: 0.6,
-  edgeReach: 0.6,
-  rayAlpha: 0.85,
-  lineWidth: at(150),
-  lineHeight: at(4),
-  lineEdge: at(3),
-  lineGap: at(27),
+  width: 0.75,
+  maxUnit: 5 / 220,
+  slide: 5,
+  formMs: 0.14,
+  lightRows: 3,
 } as const;
 
-export interface DeckTagRay {
-  readonly points: readonly (readonly [number, number])[];
-  readonly light: boolean;
+export const DECK_TAG_COLORS: Record<VoteChoice, { light: string; tone: string; drop: string; glow: string }> = {
+  would_play: { light: '#c4ffd4', tone: '#30d158', drop: '#0b6e30', glow: '#30d158' },
+  would_not_play: { light: '#ffd0c8', tone: '#ff453a', drop: '#96140d', glow: '#ff453a' },
+  neutral: { light: '#ffffff', tone: '#b9bdd0', drop: '#5d6178', glow: '#e4e6f0' },
+};
+
+const GLYPHS: Record<string, string> = {
+  A: '386cc6c6fec6c6',
+  E: 'fec0c0fcc0c0fe',
+  G: '3e60c0cec6663e',
+  I: '7e18181818187e',
+  J: '0606060606c67c',
+  N: 'c6e6f6decec6c6',
+  O: '7cc6c6c6c6c67c',
+  R: 'fcc6c6cef8dcce',
+  T: '7e181818181818',
+  U: 'c6c6c6c6c6c67c',
+};
+const TILDE = ['.###..#', '#..###.'];
+const GLYPH_ROWS = 7;
+const CELL = 8;
+const HAT = 4;
+
+export interface DeckTagPixel {
+  x: number;
+  y: number;
+  light: boolean;
+  along: number;
+  at: number;
 }
 
-export const DECK_TAG_RAYS: readonly DeckTagRay[] = Array.from({ length: 22 }, (_, i) => {
-  const angle = ((i + ((i * 0.57) % 1)) / 22) * Math.PI * 2;
-  const inner = at(52 + ((i * 0.75) % 1) * 26);
-  const outer = at(230);
-  const spike = (turn: number): [number, number] => [Math.cos(angle + turn) * outer, Math.sin(angle + turn) * outer];
-  return { points: [[Math.cos(angle) * inner, Math.sin(angle) * inner * 0.8], spike(-0.045), spike(0.045)], light: i % 3 === 0 };
-});
-
-export function deckTagScale(choice: VoteChoice, letters: number): number {
-  if (choice === 'neutral') return 0.8;
-  return letters <= 3 ? 1.2 : 0.62;
+export interface DeckTagArt {
+  choice: VoteChoice;
+  columns: number;
+  rows: number;
+  unit: number;
+  pixels: readonly DeckTagPixel[];
 }
 
-export function deckTagSkew(choice: VoteChoice): number {
-  if (choice === 'neutral') return 0;
-  return choice === 'would_play' ? -DECK_TAG.skew : DECK_TAG.skew;
+const scatter = (x: number, y: number) => {
+  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+export function deckTagGlyphs(word: string): { letter: string; tilde: boolean }[] {
+  return [...word.normalize('NFD').toUpperCase()].reduce<{ letter: string; tilde: boolean }[]>((letters, mark) => {
+    if (mark === '̃' && letters.length) letters[letters.length - 1].tilde = true;
+    else if (GLYPHS[mark]) letters.push({ letter: mark, tilde: false });
+    else throw new Error(`No pixel glyph for "${mark}" in "${word}"`);
+    return letters;
+  }, []);
+}
+
+export function deckTagArt(choice: VoteChoice): DeckTagArt {
+  const glyphs = deckTagGlyphs(voteChoiceLabels[choice]);
+  const hat = glyphs.some((glyph) => glyph.tilde) ? HAT : 0;
+  const columns = glyphs.length * CELL - 1;
+  const rows = GLYPH_ROWS + hat;
+  const spots: { x: number; y: number; light: boolean }[] = [];
+  glyphs.forEach(({ letter, tilde }, index) => {
+    for (let row = 0; row < GLYPH_ROWS; row++) {
+      const bits = parseInt(GLYPHS[letter].slice(row * 2, row * 2 + 2), 16);
+      for (let column = 0; column < CELL; column++) if ((bits >> (CELL - 1 - column)) & 1) spots.push({ x: index * CELL + column, y: row + hat, light: row < DECK_TAG.lightRows });
+    }
+    if (tilde) TILDE.forEach((line, row) => [...line].forEach((dot, column) => dot === '#' && spots.push({ x: index * CELL + column, y: row, light: true })));
+  });
+  const pixels = spots.map(({ x, y, light }) => {
+    const along = choice === 'neutral' ? rows - 1 - y : choice === 'would_not_play' ? columns - 1 - x : x;
+    const share = choice === 'neutral' ? along / (rows - 1) : along / (columns - 1);
+    return { x, y, light, along, at: (0.08 + 0.31 * share + 0.4 * scatter(x, y)) * 0.86 };
+  });
+  return { choice, columns, rows, unit: Math.min(DECK_TAG.width / columns, DECK_TAG.maxUnit), pixels };
+}
+
+export function deckTagPixel(pixel: DeckTagPixel, choice: VoteChoice, lean: number, still: boolean): { shown: boolean; dx: number; dy: number } {
+  'worklet';
+  if (still) return { shown: lean > 0, dx: 0, dy: 0 };
+  const formed = Math.max(0, Math.min(1, (lean - pixel.at) / DECK_TAG.formMs));
+  if (formed <= 0) return { shown: false, dx: 0, dy: 0 };
+  const away = Math.round((1 - formed) * DECK_TAG.slide);
+  if (choice === 'neutral') return { shown: true, dx: 0, dy: away };
+  return { shown: true, dx: choice === 'would_play' ? away : 0 - away, dy: 0 };
+}
+
+export function deckTagFormed(art: DeckTagArt, lean: number): boolean {
+  'worklet';
+  for (const pixel of art.pixels) if (lean < pixel.at + DECK_TAG.formMs) return false;
+  return true;
+}
+
+export function deckTagGlint(sinceArm: number): number | null {
+  'worklet';
+  const { flashMs, shineMs } = DECK_TAG;
+  if (sinceArm < 0 || sinceArm >= flashMs + shineMs) return null;
+  return sinceArm < flashMs ? Infinity : (sinceArm - flashMs) / shineMs;
+}
+
+export function deckTagLit(art: DeckTagArt, pixel: DeckTagPixel, glint: number | null): boolean {
+  'worklet';
+  if (glint === null) return false;
+  if (glint === Infinity) return true;
+  const sweep = Math.floor(glint * (art.columns + art.rows + DECK_TAG.shineWidth * 2));
+  const place = pixel.along + pixel.y - sweep;
+  return place <= 0 && place > -DECK_TAG.shineWidth;
 }
 
 export function deckTagShift(choice: VoteChoice, lean: number): number {
@@ -57,31 +128,29 @@ export function deckTagShift(choice: VoteChoice, lean: number): number {
   return (choice === 'would_play' ? -0.155 : 0.155) * lean;
 }
 
-export interface DeckTagLetter {
-  x: number;
-  y: number;
-  scale: number;
-  alpha: number;
-}
+export const DECK_GLOW = {
+  stops: [0, 0.16, 0.42, 0.7, 1],
+  alphas: [1, 0.69, 0.33, 0.09, 0],
+  side: { y: 0.42, rx: 0.42, ry: 0.74 },
+  bottom: { rx: 1, ry: 0.3 },
+  rise: 0.7,
+  decided: 0.24,
+  leave: 0.6,
+} as const;
 
-export function deckTagLetter(choice: VoteChoice, index: number, letters: number, lean: number, still: boolean): DeckTagLetter {
+export function deckEdgeGlow(lean: number): number {
   'worklet';
-  if (still) return { x: 0, y: 0, scale: 1, alpha: lean };
-  if (choice === 'neutral') return { x: ((index - (letters - 1) / 2) * (easeOutCubic(lean) * 9 - 7)) / DESIGN_WIDTH, y: 0, scale: 1, alpha: phase(lean, 0.15, 0.6) };
-  const order = choice === 'would_not_play' ? letters - 1 - index : index;
-  const landed = phase(lean, (order / letters) * 0.62, 0.38);
-  const away = 1 - easeOutCubic(landed);
-  return { x: 0, y: (-26 * away) / DESIGN_WIDTH, scale: 1 + 1.5 * away, alpha: landed > 0 ? 1 : 0 };
+  if (lean <= 0) return 0;
+  return DECK_GLOW.rise * lean * lean + (lean >= 1 ? DECK_GLOW.decided : 0);
 }
 
-export function deckTagRays(lean: number, still: boolean): { alpha: number; scale: number } {
+export function deckGlowLeaving(dx: number, dy: number, screenWidth: number): number {
   'worklet';
-  return { alpha: DECK_TAG.rayAlpha * lean, scale: still ? 1 : 1.35 - 0.35 * lean };
+  const travel = Math.max(Math.abs(dx), dy);
+  return 1 - Math.max(0, Math.min(1, (travel - SWIPE_X) / (screenWidth * DECK_GLOW.leave)));
 }
 
-export function deckTagLine(lean: number, still: boolean): { alpha: number; scale: number } {
-  'worklet';
-  return still ? { alpha: lean, scale: 1 } : { alpha: lean > 0 ? 1 : 0, scale: easeOutCubic(lean) };
+export function deckGlowSpot(choice: VoteChoice, width: number, height: number): { x: number; y: number; rx: number; ry: number } {
+  if (choice === 'neutral') return { x: width / 2, y: height, rx: width * DECK_GLOW.bottom.rx, ry: height * DECK_GLOW.bottom.ry };
+  return { x: choice === 'would_play' ? width : 0, y: height * DECK_GLOW.side.y, rx: width * DECK_GLOW.side.rx, ry: height * DECK_GLOW.side.ry };
 }
-
-export const DECK_TAG_POP = { letter: 0.16, rays: 0.12 } as const;

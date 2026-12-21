@@ -431,25 +431,29 @@ test('holding the button to the end opens the bigger opening, and a plain click 
   await expect(opening(page)).toHaveCount(0, { timeout: 500 });
 });
 
-test('dragging the card shows the sign of the vote it would cast, and letting it go back hides it', async ({ page }) => {
+test('dragging the card shows the sign of the vote it would cast and lights that edge of the screen, and letting it go back hides both', async ({ page }) => {
   await openDeck(page);
   await expect(opening(page)).toBeVisible();
   await page.keyboard.press('a');
   await expect(opening(page)).toHaveCount(0);
   const signs = page.locator('[data-deck-card="top"] .deck-tag');
-  const visible = () => signs.evaluateAll((all) => all.filter((sign) => getComputedStyle(sign).visibility === 'visible').map((sign) => sign.textContent));
+  const visible = () => signs.evaluateAll((all) => all.filter((sign) => getComputedStyle(sign).visibility === 'visible').map((sign) => sign.getAttribute('data-choice')));
+  const glowing = () => page.locator('.deck-glow i').evaluateAll((all) => all.filter((side) => Number(getComputedStyle(side).opacity) > 0.05).map((side) => side.getAttribute('data-choice')));
   const box = (await deck(page).locator('[data-deck-card="top"]').boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   expect(await visible()).toEqual([]);
+  expect(await glowing()).toEqual([]);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (const [dx, dy, word] of [[-80, 0, 'NÃO'], [80, 0, 'JOGARIA'], [0, 80, 'NEUTRO']] as const) {
+  for (const [dx, dy, choice] of [[-80, 0, 'would_not_play'], [80, 0, 'would_play'], [0, 80, 'neutral']] as const) {
     await page.mouse.move(x + dx, y + dy, { steps: 8 });
-    await expect.poll(visible).toEqual([word]);
+    await expect.poll(visible).toEqual([choice]);
+    await expect.poll(glowing).toEqual([choice]);
   }
   await page.mouse.move(x, y, { steps: 8 });
   await page.mouse.up();
   await expect.poll(visible).toEqual([]);
+  await expect.poll(glowing).toEqual([]);
 });
 
 test('with reduced motion the deck fades in without dealing or flipping cards', async ({ page }) => {

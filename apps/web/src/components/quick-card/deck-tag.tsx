@@ -1,106 +1,129 @@
 "use client";
 
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { quickVoteLean, DECK_TAG as T, DECK_TAG_POP, DECK_TAG_RAYS, deckTagLetter, deckTagLine, deckTagRays, deckTagScale, deckTagShift, deckTagSkew, voteChoiceLabels, type VoteChoice } from "@clube-do-jogo/domain";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { DECK_GLOW, DECK_TAG as T, DECK_TAG_COLORS, deckEdgeGlow, deckGlowLeaving, deckTagArt, deckTagGlint, deckTagLit, deckTagPixel, deckTagShift, quickVoteLean, type DeckTagArt, type VoteChoice } from "@clube-do-jogo/domain";
 import type { MotionValue } from "motion/react";
 import { prefersReducedMotion } from "@/lib/motion";
 
-const TONES: Record<VoteChoice, string> = { would_play: "var(--green)", would_not_play: "var(--red)", neutral: T.calm };
 const CHOICES: readonly VoteChoice[] = ["would_play", "would_not_play", "neutral"];
-const cq = (share: number) => `${share * 100}cqw`;
+const PAD = 2;
+const SCALE = 6;
 
-function pop(element: Element | null, amount: number) {
-  element?.animate([{ scale: String(1 + amount) }, { scale: "1" }], { duration: T.popMs, easing: "linear" });
+interface Motion {
+  x: MotionValue<number>;
+  y: MotionValue<number>;
 }
 
-function DeckTag({ choice, x, y }: { choice: VoteChoice; x: MotionValue<number>; y: MotionValue<number> }) {
+function paintSign(canvas: HTMLCanvasElement, art: DeckTagArt, lean: number, glint: number | null, still: boolean) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const colors = DECK_TAG_COLORS[art.choice];
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const placed = art.pixels.flatMap((pixel) => {
+    const pose = deckTagPixel(pixel, art.choice, lean, still);
+    return pose.shown ? [{ pixel, x: pixel.x + pose.dx + PAD, y: pixel.y + pose.dy + PAD }] : [];
+  });
+  const square = (x: number, y: number, width: number, height: number, color: string) => {
+    context.fillStyle = color;
+    context.fillRect(x * SCALE, y * SCALE, width * SCALE, height * SCALE);
+  };
+  for (const { x, y } of placed) square(x - 1, y - 1, 3, 4, T.ink);
+  for (const { x, y } of placed) square(x, y + 1, 1, 1, colors.drop);
+  for (const { pixel, x, y } of placed) square(x, y, 1, 1, deckTagLit(art, pixel, glint) ? "#ffffff" : pixel.light ? colors.light : colors.tone);
+}
+
+function DeckTag({ choice, x, y }: { choice: VoteChoice } & Motion) {
   const root = useRef<HTMLDivElement>(null);
-  const washRef = useRef<HTMLDivElement>(null);
-  const word = voteChoiceLabels[choice].toUpperCase();
-  const calm = choice === "neutral";
+  const sign = useRef<HTMLCanvasElement>(null);
+  const art = useMemo(() => deckTagArt(choice), [choice]);
   useLayoutEffect(() => {
     const element = root.current;
-    const wash = washRef.current;
-    if (!element || !wash) return;
+    const canvas = sign.current;
+    if (!element || !canvas) return;
     const still = prefersReducedMotion();
-    const letters = Array.from(element.querySelectorAll<HTMLElement>(".deck-tag-letter"));
-    const centre = element.querySelector<HTMLElement>(".deck-tag-centre")!;
-    const rays = element.querySelector<SVGElement>(".deck-tag-rays");
-    const lines = element.querySelectorAll<HTMLElement>(".deck-tag-line");
     let before = -1;
-    const draw = () => {
+    let armedAt = 0;
+    let frame = 0;
+    const draw = (force = false) => {
       const lean = quickVoteLean(choice, x.get(), y.get());
-      if (lean === before) return;
-      if (lean >= 1 && before >= 0 && !still && !calm) {
-        letters.forEach((letter) => pop(letter, DECK_TAG_POP.letter));
-        pop(rays, DECK_TAG_POP.rays);
+      if (lean === before && !force) return;
+      if (lean >= 1 && before < 1 && before >= 0 && !still) {
+        armedAt = performance.now();
+        cancelAnimationFrame(frame);
+        const glow = () => {
+          draw(true);
+          if (performance.now() - armedAt < T.popMs) frame = requestAnimationFrame(glow);
+        };
+        frame = requestAnimationFrame(glow);
       }
+      if (lean < 1) armedAt = 0;
       before = lean;
       element.style.visibility = lean > 0 ? "visible" : "hidden";
-      wash.style.visibility = element.style.visibility;
-      centre.style.left = `${(0.5 + deckTagShift(choice, lean)) * 100}%`;
-      wash.style.opacity = String((calm ? T.washAlpha : T.edgeAlpha) * lean);
-      letters.forEach((letter, i) => {
-        const pose = deckTagLetter(choice, i, letters.length, lean, still);
-        letter.style.opacity = String(pose.alpha);
-        letter.style.transform = `translate(${cq(pose.x)}, ${cq(pose.y)}) scale(${pose.scale})`;
-      });
-      if (rays) {
-        const look = deckTagRays(lean, still);
-        rays.style.opacity = String(look.alpha);
-        rays.style.transform = `scale(${look.scale})`;
-      }
-      const line = deckTagLine(lean, still);
-      lines.forEach((bar) => {
-        bar.style.opacity = String(line.alpha);
-        bar.style.transform = `translate(-50%, -50%) scaleX(${line.scale})`;
-      });
+      element.style.opacity = String(still ? lean : 1);
+      element.style.left = `${(0.5 + deckTagShift(choice, lean)) * 100}%`;
+      if (lean > 0) paintSign(canvas, art, lean, armedAt ? deckTagGlint(performance.now() - armedAt) : null, still);
     };
     draw();
-    const stops = [x.on("change", draw), y.on("change", draw)];
-    return () => stops.forEach((stop) => stop());
-  }, [calm, choice, x, y]);
+    const stops = [x.on("change", () => draw()), y.on("change", () => draw())];
+    return () => {
+      cancelAnimationFrame(frame);
+      stops.forEach((stop) => stop());
+    };
+  }, [art, choice, x, y]);
 
-  const side = choice === "would_play" ? "270deg" : "90deg";
-  const background = calm ? T.wash : `linear-gradient(${side}, color-mix(in srgb, var(--deck-tag) 80%, transparent), transparent ${T.edgeReach * 100}%)`;
+  const columns = art.columns + PAD * 2;
+  const rows = art.rows + PAD * 2 + 1;
   return (
-    <>
-      <div ref={washRef} aria-hidden className="deck-tag-wash" style={{ "--deck-tag": TONES[choice], background, mixBlendMode: calm ? "saturation" : undefined, visibility: "hidden" } as CSSProperties} />
-      <div ref={root} aria-hidden className="deck-tag" style={{ "--deck-tag": TONES[choice], visibility: "hidden" } as CSSProperties}>
-        <div className="deck-tag-centre" style={{ top: `${T.centre * 100}%` }}>
-          {calm ? (
-            [-1, 1].map((end) => (
-              <i key={end} className="deck-tag-line" style={{ top: cq(end * T.lineGap), width: cq(T.lineWidth), height: cq(T.lineHeight), boxShadow: `0 0 0 ${cq(T.lineEdge)} ${T.ink}` }} />
-            ))
-          ) : (
-            <svg className="deck-tag-rays" viewBox="-0.5 -0.5 1 1">
-              {DECK_TAG_RAYS.map(({ points, light }) => (
-                <path key={points.join()} d={`M${points.map((point) => point.join(" ")).join("L")}Z`} style={{ fill: light ? `color-mix(in srgb, var(--deck-tag) ${T.light * 100}%, #fff)` : "var(--deck-tag)" }} />
-              ))}
-            </svg>
-          )}
-          <div
-            className="deck-tag-word"
-            style={{
-              fontSize: cq(T.size),
-              fontWeight: T.weight,
-              letterSpacing: `${T.spacing}em`,
-              WebkitTextStroke: `${cq(T.outline)} ${T.ink}`,
-              transform: `translate(-50%, -50%) scale(${deckTagScale(choice, word.length)}) skewX(${deckTagSkew(choice)}deg)`,
-            }}
-          >
-            {[...word].map((letter, i) => (
-              <span key={i} className="deck-tag-letter" style={{ filter: `drop-shadow(0 ${cq(T.drop)} 0 ${T.ink})` }}>
-                {letter}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </>
+    <div ref={root} aria-hidden className="deck-tag" data-choice={choice} style={{ top: `${T.centre * 100}%`, width: `${columns * art.unit * 100}cqw`, visibility: "hidden" }}>
+      <canvas ref={sign} width={columns * SCALE} height={rows * SCALE} />
+    </div>
   );
 }
 
-export function DeckTags({ x, y }: { x: MotionValue<number>; y: MotionValue<number> }) {
-  return CHOICES.map((choice) => <DeckTag key={choice} choice={choice} x={x} y={y} />);
+export function DeckTags({ x, y }: Motion) {
+  return (
+    <div className="deck-tags">
+      {CHOICES.map((choice) => (
+        <DeckTag key={choice} choice={choice} x={x} y={y} />
+      ))}
+    </div>
+  );
+}
+
+function glowBackground(choice: VoteChoice) {
+  const color = DECK_TAG_COLORS[choice].glow;
+  const stops = DECK_GLOW.stops.map((at, i) => `color-mix(in srgb, ${color} ${DECK_GLOW.alphas[i] * 100}%, transparent) ${at * 100}%`).join(", ");
+  const shape = choice === "neutral" ? `${DECK_GLOW.bottom.rx * 100}% ${DECK_GLOW.bottom.ry * 100}% at 50% 100%` : `${DECK_GLOW.side.rx * 100}% ${DECK_GLOW.side.ry * 100}% at ${choice === "would_play" ? 100 : 0}% ${DECK_GLOW.side.y * 100}%`;
+  return `radial-gradient(ellipse ${shape}, ${stops})`;
+}
+
+export function DeckGlow({ top, leaving }: { top: Motion | null; leaving: readonly Motion[] }) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const sides = Array.from(element.children) as HTMLElement[];
+    const cards = [...(top ? [{ card: top, away: false }] : []), ...leaving.map((card) => ({ card, away: true }))];
+    const draw = () => {
+      const width = element.offsetWidth;
+      CHOICES.forEach((choice, i) => {
+        let strength = 0;
+        for (const { card, away } of cards) {
+          const [x, y] = [card.x.get(), card.y.get()];
+          strength = Math.max(strength, deckEdgeGlow(quickVoteLean(choice, x, y)) * (away ? deckGlowLeaving(x, y, width) : 1));
+        }
+        sides[i].style.opacity = String(Math.min(1, strength));
+      });
+    };
+    draw();
+    const stops = cards.flatMap(({ card }) => [card.x.on("change", draw), card.y.on("change", draw)]);
+    return () => stops.forEach((stop) => stop());
+  }, [leaving, top]);
+  return (
+    <div ref={root} aria-hidden className="deck-glow">
+      {CHOICES.map((choice) => (
+        <i key={choice} data-choice={choice} style={{ background: glowBackground(choice), opacity: 0 }} />
+      ))}
+    </div>
+  );
 }
