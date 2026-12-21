@@ -6,7 +6,7 @@ import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty'
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
 import type { ClubMemberRole, MeetingGame } from './meetings';
-import type { ClubTab } from './sections';
+import type { ClubDesktopTab } from './sections';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
@@ -463,12 +463,45 @@ export const monthClosingLabels = {
   noRatings: 'sem notas',
 } as const;
 
-export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
+export const clubTabLabels: Readonly<Record<ClubDesktopTab, string>> = {
   agora: 'Agora',
   votacao: 'Votação',
+  encontros: 'Encontros',
   membros: 'Membros',
   estante: 'Estante',
 };
+
+export const clubDesktopLabels = {
+  invite: 'Convidar',
+  note: 'Anotar',
+  moreActions: 'Mais opções',
+  registros: 'Seus registros',
+  voting: 'Votação do próximo jogo',
+  vote: 'Votar',
+  openVoting: 'Ver votação',
+  openResult: 'Ver resultado',
+  addGame: 'Adicionar jogo',
+  shelfAll: 'Ver tudo',
+  conversation: 'Conversa',
+  expandConversation: 'Abrir a conversa em tela cheia',
+  hideConversation: 'Esconder a conversa',
+  showConversation: 'Mostrar a conversa',
+} as const;
+
+export function clubStartCopy({ admin, started }: { admin: boolean; started: boolean }): { title: string; message: string } {
+  if (admin) {
+    return {
+      title: started ? 'Escolha o próximo jogo do clube' : 'Escolha o primeiro jogo do clube',
+      message: started
+        ? 'Abra um jogo no catálogo e defina-o como jogo do clube.'
+        : 'Abra um jogo no catálogo e defina-o como jogo do clube. A conversa e a votação abrem junto.',
+    };
+  }
+  return {
+    title: started ? 'O próximo jogo ainda não foi escolhido' : 'O clube ainda não começou',
+    message: `Quando um administrador escolher o ${started ? 'próximo' : 'primeiro'} jogo, ele aparece aqui.`,
+  };
+}
 
 export const CLUB_OPEN_FAILED = 'Não foi possível abrir o clube.';
 

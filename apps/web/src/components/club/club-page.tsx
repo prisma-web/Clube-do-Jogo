@@ -1,10 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
-import { useClubPicture } from "@/components/club/club-art";
-import { ClubMark } from "@/components/club/club-mark";
-import { ClubSettingsLink } from "@/components/club/club-settings-link";
+import { ClubDesk } from "@/components/club/club-desk";
 import { MembersTab } from "@/components/club/members-tab";
 import { NowTab } from "@/components/club/now-tab";
 import { ShelfTab } from "@/components/club/shelf-tab";
@@ -12,36 +11,28 @@ import { useClubTab } from "@/components/club/use-club-tab";
 import { VotingTab } from "@/components/club/voting-tab";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
-import { ZoomableImage } from "@/components/zoomable-image";
-import { CLUB_TABS, clubRoleLabels, clubTabLabels } from "@clube-do-jogo/domain";
+import { useDesktop } from "@/hooks/use-desktop";
+import { useNav } from "@/hooks/use-nav-target";
+import { useUrlParams } from "@/hooks/use-url-state";
+import { CLUB_TABS, clubMeetingsHref, clubTabLabels, type ClubDesktopTab } from "@clube-do-jogo/domain";
 
 const options = CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value] }));
+const MEETINGS_TAB: ClubDesktopTab = "encontros";
 
-export default function ClubPage() {
+function ClubPhone() {
   const { club } = useClub();
   const { activeCycle } = useAppPick("activeCycle");
-  const [tab, setTab] = useClubTab();
-  const picture = useClubPicture(club);
+  const [tab, setTab] = useClubTab(CLUB_TABS);
+  const nav = useNav();
+  const askedMeetings = useUrlParams().get("aba") === MEETINGS_TAB;
+  const slug = club!.slug;
+  useEffect(() => {
+    if (askedMeetings) nav.replace(clubMeetingsHref(slug));
+  }, [askedMeetings, nav, slug]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4 min-[900px]:space-y-5">
-      <h1 className="sr-only min-[900px]:hidden">{club!.name}</h1>
-      <header className="hidden items-center gap-3.5 min-[900px]:flex">
-        <ZoomableImage
-          source="club-picture"
-          src={picture?.url}
-          label={`Ampliar foto de ${club!.name}`}
-          title={`foto de ${club!.name}`}
-          className="flex rounded-[30%]"
-        >
-          <ClubMark club={club!} className="size-14 text-title3" />
-        </ZoomableImage>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display truncate text-large-title text-label">{club!.name}</h1>
-          <p className="mt-1 text-subhead text-label-2">{clubRoleLabels[club!.role]}</p>
-        </div>
-        <ClubSettingsLink slug={club!.slug} />
-      </header>
+    <div className="mx-auto w-full max-w-5xl space-y-4">
+      <h1 className="sr-only">{club!.name}</h1>
       <TabBar
         id="clube"
         label="Seções do clube"
@@ -65,4 +56,8 @@ export default function ClubPage() {
       </TabPanel>
     </div>
   );
+}
+
+export default function ClubPage() {
+  return useDesktop() ? <ClubDesk /> : <ClubPhone />;
 }

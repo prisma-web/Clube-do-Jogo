@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   appUpdateLabels,
+  clubStartCopy,
   rewardCelebrationLabels,
   rewardCelebrationReason,
   accountLabels,
@@ -647,4 +648,11 @@ test('pins the words of the meeting game choice', () => {
   assert.equal(meetingGameLabels.meetingOf('Chrono Trigger'), 'Encontro de Chrono Trigger');
   assert.equal(meetingGameLabels.confirmed, 'Encontro confirmado');
   assert.equal(meetingGameLabels.gameSet, 'Jogo definido');
+});
+
+test('club start copy speaks to admins and members, before and after the first game', () => {
+  assert.equal(clubStartCopy({ admin: true, started: false }).title, 'Escolha o primeiro jogo do clube');
+  assert.equal(clubStartCopy({ admin: true, started: true }).title, 'Escolha o próximo jogo do clube');
+  assert.equal(clubStartCopy({ admin: false, started: false }).title, 'O clube ainda não começou');
+  assert.equal(clubStartCopy({ admin: false, started: true }).message, 'Quando um administrador escolher o próximo jogo, ele aparece aqui.');
 });

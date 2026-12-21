@@ -14,6 +14,7 @@ export type {
 } from "@clube-do-jogo/domain/meetings";
 export {
   MEETING_MODE_LABELS,
+  meetingsAhead,
   nextMeeting,
   splitMeetings,
   withDetailRsvp,

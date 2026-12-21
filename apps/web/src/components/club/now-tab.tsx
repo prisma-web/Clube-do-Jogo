@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { useNav } from "@/hooks/use-nav-target";
-import { projectedProgress, withProjectedProgress, type GameStatus } from "@clube-do-jogo/domain";
+import { clubStartCopy } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
+import { useClubThreadId } from "@/components/club/club-chat";
+import { useCycleProgress } from "@/components/club/use-cycle-progress";
 import { useClub } from "@/components/club-provider";
 import { useThread } from "@/components/conversation/use-thread";
 import { MeetingCreateSheet } from "@/components/meetings/meeting-sheets";
 import { useMeetings } from "@/components/meetings/use-meetings";
-import { useClassProgress, type ClassProgressRow } from "@/components/progress-list";
 import { RetrospectiveBanner } from "@/components/retrospective/retrospective-banner";
 import { ButtonLink } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -18,41 +19,36 @@ import { createDataPort } from "@/lib/supabase/client";
 
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
-  const { user, activeCycle, isAdmin, isDemo } = useAppPick("user", "activeCycle", "isAdmin", "isDemo");
+  const { activeCycle, isAdmin } = useAppPick("activeCycle", "isAdmin");
   const nav = useNav();
   const toast = useToast();
   const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const base = `/c/${club!.slug}`;
   const game = activeCycle?.game || null;
-  const month = activeCycle?.month || null;
   const [createOpen, setCreateOpen] = useState(false);
-  const [diaryStatus, setDiaryStatus] = useState<{ gameId: string; status: GameStatus | null } | null>(null);
 
   const meetings = useMeetings();
-  const thread = useThread("cycle", activeCycle?.id || (isDemo && month ? `demo-${month}` : null));
-  const progress = useClassProgress(game?.id);
-  const mine = diaryStatus && diaryStatus.gameId === game?.id ? projectedProgress(diaryStatus.status) : null;
-  const rows: ClassProgressRow[] | undefined = progress.data && withProjectedProgress(progress.data, user?.id, mine);
+  const thread = useThread("cycle", useClubThreadId());
+  const { rows, onStatus } = useCycleProgress(game?.id);
+  const start = clubStartCopy({ admin: isAdmin, started: false });
 
   return (
-    <div className="space-y-4 min-[900px]:space-y-5">
+    <div className="space-y-4">
       {game && activeCycle ? (
         <CycleHero
           game={game}
           cycle={activeCycle}
           rows={rows}
           onOpenProgress={onOpenMembers}
-          actions={<CycleActions game={game} onStatus={(status) => setDiaryStatus({ gameId: game.id, status })} />}
+          actions={<CycleActions game={game} onStatus={onStatus} />}
         />
       ) : (
         <section aria-label="Jogo do ciclo" className="card flex min-h-[13rem] flex-col justify-center px-5 py-6">
           <p className="text-title3 font-display text-label">
-            {isAdmin ? "Escolha o primeiro jogo do clube" : "O clube ainda não começou"}
+            {start.title}
           </p>
           <p className="mt-1 max-w-md text-subhead text-label-2">
-            {isAdmin
-              ? "Abra um jogo no catálogo e defina-o como jogo do clube. A conversa e a votação abrem junto."
-              : "Quando um administrador escolher o primeiro jogo, ele aparece aqui."}
+            {start.message}
           </p>
           {isAdmin && (
             <ButtonLink href={`${base}/jogos`} variant="tinted" size="sm" className="mt-4 self-start">
@@ -64,8 +60,8 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
 
       <RetrospectiveBanner />
 
-      <div className="flex flex-col gap-4 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
-        <div className="order-2 min-w-0 min-[900px]:order-none">
+      <div className="flex flex-col gap-4">
+        <div className="order-2 min-w-0">
           <ConversationCard base={base} thread={thread} open={Boolean(activeCycle)} />
         </div>
         <NextMeetingCard base={base} meetings={meetings} onCreate={() => setCreateOpen(true)} />
