@@ -5,11 +5,12 @@ import {
   deckFlipPose,
   mixPose,
   phase,
-  QUICK_DECK_ENTRANCE as E,
   QUICK_DECK_TILT,
   quickDeckCardRotation,
   type DeckCardPose,
+  type DeckFace,
   type DeckPose,
+  type DeckShow,
 } from '@clube-do-jogo/domain';
 import { DECK_STYLE } from './style';
 
@@ -31,11 +32,6 @@ export function pileDepthOffset(depth: number, angle: number): { x: number; scal
   return { x: z * Math.sin(radians), scale: DECK_PERSPECTIVE / (DECK_PERSPECTIVE - z * Math.cos(radians)) };
 }
 
-export function frontShowing(angle: number): boolean {
-  'worklet';
-  return angle > -90;
-}
-
 export type Step =
   | { translateX: number }
   | { translateY: number }
@@ -48,15 +44,15 @@ export type Step =
 const RAD = Math.PI / 180;
 export const STACK_PERSPECTIVE = 900;
 
-export function cardPose(t: number, depth: number, seed: number, height: number, fan: (p: number) => number): DeckCardPose {
+export function cardPose(t: number, depth: number, seed: number, height: number, show: DeckShow, fan: (p: number) => number): DeckCardPose {
   'worklet';
-  const built = deckBuildPose(t, depth, seed, height);
-  return { ...built, ...mixPose(built, stackPose(depth), fan(phase(t, E.fanAt, E.fanDuration))) };
+  const built = deckBuildPose(t, depth, seed, height, show);
+  return { ...built, ...mixPose(built, stackPose(depth), fan(phase(t, show.enter.fanAt, show.enter.fanDuration))) };
 }
 
-export function pileSteps(t: number, depth: number, side: 'front' | 'back', pose: DeckPose, width: number, height: number): Step[] {
+export function pileSteps(t: number, depth: number, side: DeckFace, pose: DeckPose, width: number, height: number, show: DeckShow): Step[] {
   'worklet';
-  const flip = deckFlipPose(phase(t, E.flipAt, E.flipDuration));
+  const flip = deckFlipPose(phase(t, show.enter.flipAt, show.enter.flipDuration), show);
   const thick = pileDepthOffset(depth, flip.angle);
   const pivot = height / 2;
   return [
@@ -118,7 +114,7 @@ export function stackSteps(m: StackMotion, lively: boolean, reduced: boolean, wi
     { rotateX: reduced ? 0 : -tilt.ny * QUICK_DECK_TILT.y * RAD },
     { rotateY: reduced ? 0 : tilt.nx * QUICK_DECK_TILT.x * RAD },
     { translateY: -height / 2 },
-    { rotateX: (m.gy ?? 0) * DECK_STYLE.tilt.degrees * RAD },
+    { rotateX: -(m.gy ?? 0) * DECK_STYLE.tilt.degrees * RAD },
     { rotateY: -(m.gx ?? 0) * DECK_STYLE.tilt.degrees * RAD },
     { translateY: height / 2 },
     { translateX: -width / 2 },

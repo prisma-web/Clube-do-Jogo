@@ -92,6 +92,7 @@ export const QUICK_DECK_ENTRANCE = {
   buttonsAt: 1620,
   buttonsStagger: 50,
   buttonsDuration: 280,
+  endAt: 2000,
   reducedDuration: 250,
 } as const;
 

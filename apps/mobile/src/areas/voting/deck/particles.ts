@@ -1,28 +1,33 @@
-import { BlendMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRect, type SkRSXform } from '@shopify/react-native-skia';
+import { BlendMode, PaintStyle, Skia, TileMode, type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkPath, type SkRect, type SkRSXform } from '@shopify/react-native-skia';
 import {
   BRAND_BUTTONS,
   BRAND_SHAPE,
   BRAND_SLOT_COLORS,
-  DECK_BUILD,
   DECK_FINALE,
-  DECK_IMPACT,
   DECK_MARK,
   DECK_SPRITES,
-  DECK_STREAM_SPRITES,
-  deckBuildGlow,
   deckContactRing,
+  deckDark,
   deckDustSprite,
+  deckEmberSprite,
   deckFlash,
+  deckGlow,
+  deckImpactRings,
   deckLandRing,
+  deckOrbitSprite,
   deckPalette,
+  deckRayPose,
+  deckRays,
   deckShock,
   deckStreamColor,
+  deckStreamCount,
   PARTICLE_CELL as CELL,
-  phase,
   placeDust,
+  placeEmbers,
+  placeOrbit,
   placeStreaks,
   placeStreams,
-  QUICK_DECK_ENTRANCE as E,
+  type DeckShow,
   type DeckSprite,
 } from '@clube-do-jogo/domain';
 
@@ -34,15 +39,27 @@ export interface Swarm {
   colors: SkColor[];
 }
 
+interface Power {
+  orbit: Swarm;
+  sparks: Swarm;
+  debris: Swarm;
+  echo: Swarm;
+  embers: Swarm;
+  rays: { path: SkPath; paint: SkPaint }[];
+  dark: SkPaint;
+}
+
 export interface Burst {
   atlas: SkImage;
   streams: Swarm;
   streaks: Swarm;
   dust: Swarm;
+  power: Power | null;
   finale: { wisps: Swarm; streaks: Swarm; dust: Swarm };
   paint: SkPaint;
   glow: SkPaint;
   ring: SkPaint;
+  brightRing: SkPaint;
   slotGlow: SkPaint[];
   slotRing: SkPaint[];
   flash: SkPaint;
@@ -104,7 +121,19 @@ function strokePaint(color: string): SkPaint {
   return paint;
 }
 
-export function makeBurst(accent: string): Burst | null {
+function rayPaths(show: DeckShow, colors: readonly string[]): Power['rays'] {
+  const wedges = deckRays(show);
+  return colors.map((color, slot) => {
+    const builder = Skia.PathBuilder.Make();
+    wedges.forEach(({ from, to }, i) => {
+      if (i % colors.length !== slot) return;
+      builder.moveTo(0, 0).lineTo(Math.cos(from), Math.sin(from)).lineTo(Math.cos(to), Math.sin(to)).close();
+    });
+    return { path: builder.build(), paint: solid(color) };
+  });
+}
+
+export function makeBurst(accent: string, show: DeckShow): Burst | null {
   const atlas = atlasImage();
   if (!atlas) return null;
   const { club, bright, dusty, flash } = deckPalette(accent);
@@ -115,13 +144,23 @@ export function makeBurst(accent: string): Burst | null {
   paint.setAntiAlias(true);
   return {
     atlas,
-    streams: swarm(DECK_STREAM_SPRITES, () => 'wisp', deckStreamColor),
-    streaks: streaks(DECK_IMPACT.streaks),
-    dust: dust(DECK_IMPACT.dust),
+    streams: swarm(deckStreamCount(show), () => 'wisp', (i) => deckStreamColor(i, show)),
+    streaks: streaks(show.impact.streaks),
+    dust: dust(show.impact.dust),
+    power: show.power && {
+      orbit: swarm(show.power.orbit, deckOrbitSprite, (i) => (i % 3 ? club : bright)[i % club.length]),
+      sparks: streaks(show.power.sparks),
+      debris: dust(show.power.debris),
+      echo: streaks(show.power.echo),
+      embers: swarm(show.power.embers, deckEmberSprite, (i) => club[i % club.length]),
+      rays: rayPaths(show, bright),
+      dark: solid('#040309'),
+    },
     finale: { wisps: wisps(DECK_FINALE.wisps), streaks: streaks(DECK_FINALE.streaks), dust: dust(DECK_FINALE.dust) },
     paint,
     glow: glowPaint(accent),
     ring: strokePaint(accent),
+    brightRing: strokePaint(bright[0]),
     slotGlow: BRAND_SLOT_COLORS.map(glowPaint),
     slotRing: BRAND_SLOT_COLORS.map(strokePaint),
     flash: solid(flash),
@@ -176,36 +215,71 @@ export function drawFlash(canvas: SkCanvas, burst: Burst, alpha: number) {
   canvas.drawRect(burst.field, burst.flash);
 }
 
-export function drawUnder(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number) {
+function drawRays(canvas: SkCanvas, rays: Power['rays'], t: number, x: number, y: number, reach: number, show: DeckShow) {
   'worklet';
+  const pose = deckRayPose(t, show);
+  if (!pose) return;
+  canvas.save();
+  canvas.translate(x, y);
+  canvas.rotate((pose.turn * 180) / Math.PI, 0, 0);
+  canvas.scale(reach, reach);
+  for (const { path, paint } of rays) {
+    paint.setAlphaf(pose.alpha);
+    canvas.drawPath(path, paint);
+  }
+  canvas.restore();
+}
+
+export function drawUnder(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number, show: DeckShow) {
+  'worklet';
+  const { enter, build, impact, power } = show;
   const x = width / 2;
   const y = height / 2;
-  if (t < E.burstAt) {
-    const glow = deckBuildGlow(t);
-    drawGlow(canvas, burst, x, y, width * glow.radius, glow.alpha);
-    return;
+  if (burst.power) {
+    const dark = deckDark(t, show);
+    if (dark > 0) {
+      burst.power.dark.setAlphaf(dark);
+      canvas.drawRect(burst.field, burst.power.dark);
+    }
+    drawRays(canvas, burst.power.rays, t, x, y, width * 3, show);
   }
-  if (t >= E.burstAt + DECK_IMPACT.ms) return;
-  placeDust(burst.dust.xforms, t, E.burstAt, DECK_IMPACT.ms, x, y, width, height * DECK_IMPACT.fall, width * DECK_IMPACT.dustSize);
+  const glow = deckGlow(t, show);
+  drawGlow(canvas, burst, x, y, width * glow.radius, glow.alpha);
+  if (power && burst.power && t >= build.contactAt && t < build.contactAt + power.debrisMs) {
+    placeDust(burst.power.debris.xforms, t, build.contactAt, power.debrisMs, x, y, width * power.debrisSpread, width * power.debrisFall, width * power.debrisSize);
+    drawSwarm(canvas, burst, burst.power.debris);
+  }
+  if (t < enter.burstAt || t >= enter.burstAt + impact.ms) return;
+  placeDust(burst.dust.xforms, t, enter.burstAt, impact.ms, x, y, width * impact.spread, height * impact.fall, width * impact.dustSize);
   drawSwarm(canvas, burst, burst.dust);
 }
 
-function drawBuild(canvas: SkCanvas, burst: Burst, t: number, x: number, y: number, width: number) {
+function drawBuild(canvas: SkCanvas, burst: Burst, t: number, x: number, y: number, width: number, show: DeckShow) {
   'worklet';
-  if (t < DECK_BUILD.streamsEnd) {
-    placeStreams(burst.streams.xforms, t, x, y, width);
+  const { build, power } = show;
+  if (t < build.streamsEnd) {
+    placeStreams(burst.streams.xforms, t, x, y, width, show);
     drawSwarm(canvas, burst, burst.streams);
+  }
+  if (power && burst.power) {
+    if (t < build.contactAt) {
+      placeOrbit(burst.power.orbit.xforms, t, x, y, width, show);
+      drawSwarm(canvas, burst, burst.power.orbit);
+    } else if (t < build.contactAt + power.sparkMs) {
+      placeStreaks(burst.power.sparks.xforms, t, build.contactAt, power.sparkMs, x, y, width * power.sparkReach, width * power.sparkSize);
+      drawSwarm(canvas, burst, burst.power.sparks);
+    }
   }
   const home = BRAND_SHAPE.offset * DECK_MARK.unit * DECK_MARK.buildScale * width;
   for (let slot = 0; slot < BRAND_BUTTONS.length; slot++) {
-    const ring = deckLandRing(t, slot);
+    const ring = deckLandRing(t, slot, show);
     if (!ring) continue;
     const bx = x + BRAND_BUTTONS[slot].x * home;
     const by = y + BRAND_BUTTONS[slot].y * home;
-    glowAt(canvas, burst.slotGlow[slot], bx, by, width * 0.16, 1, ring.glow);
+    glowAt(canvas, burst.slotGlow[slot], bx, by, width * build.landGlow, 1, ring.glow);
     ringAt(canvas, burst.slotRing[slot], bx, by, width * ring.radius, ring.stroke, ring.alpha);
   }
-  const contact = deckContactRing(t);
+  const contact = deckContactRing(t, show);
   if (!contact) return;
   const radius = width * contact.radius;
   const oval = { x: x - radius, y: y - radius, width: radius * 2, height: radius * 2 };
@@ -217,17 +291,26 @@ function drawBuild(canvas: SkCanvas, burst: Burst, t: number, x: number, y: numb
   }
 }
 
-export function drawOver(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number) {
+export function drawOver(canvas: SkCanvas, burst: Burst, t: number, width: number, height: number, show: DeckShow) {
   'worklet';
+  const { enter, impact, power } = show;
   const x = width / 2;
   const y = height / 2;
-  drawFlash(canvas, burst, deckFlash(t));
-  if (t < E.burstAt) {
-    drawBuild(canvas, burst, t, x, y, width);
+  drawFlash(canvas, burst, deckFlash(t, show));
+  if (t < enter.burstAt) {
+    drawBuild(canvas, burst, t, x, y, width, show);
     return;
   }
-  if (t >= E.burstAt + DECK_IMPACT.ms) return;
-  drawShock(canvas, burst, x, y, width, phase(t, E.burstAt, DECK_IMPACT.ms), DECK_IMPACT.ring);
-  placeStreaks(burst.streaks.xforms, t, E.burstAt, DECK_IMPACT.ms, x, y, width * DECK_IMPACT.reach, width * DECK_IMPACT.streakSize);
-  drawSwarm(canvas, burst, burst.streaks);
+  for (const ring of deckImpactRings(t, show)) ringAt(canvas, ring.bright ? burst.brightRing : burst.ring, x, y, width * ring.radius, ring.stroke, ring.alpha);
+  if (t < enter.burstAt + impact.streakMs) {
+    placeStreaks(burst.streaks.xforms, t, enter.burstAt, impact.streakMs, x, y, width * impact.reach, width * impact.streakSize);
+    drawSwarm(canvas, burst, burst.streaks);
+  }
+  if (!power || !burst.power) return;
+  placeEmbers(burst.power.embers.xforms, t, x, y, width, show);
+  drawSwarm(canvas, burst, burst.power.embers);
+  const echoAt = enter.burstAt + power.echoAfter;
+  if (t < echoAt || t >= echoAt + power.echoMs) return;
+  placeStreaks(burst.power.echo.xforms, t, echoAt, power.echoMs, x, y, width * power.echoReach, width * power.echoSize);
+  drawSwarm(canvas, burst, burst.power.echo);
 }

@@ -1,27 +1,33 @@
 import {
   BRAND_BUTTONS,
   BRAND_SHAPE,
-  DECK_BUILD,
   DECK_FINALE as F,
-  DECK_IMPACT,
   DECK_MARK,
   DECK_SPRITES,
-  DECK_STREAM_SPRITES,
-  deckBuildGlow,
+  deckClockFix,
   deckContactRing,
   deckDustSprite,
+  deckEmberSprite,
+  deckGlow,
+  deckImpactRings,
   deckLandRing,
+  deckOrbitSprite,
   deckPalette,
+  deckRayPose,
+  deckRays,
   deckShock,
   deckStreamColor,
+  deckStreamCount,
   EFFECT_BUDGET,
   mixHex,
   phase,
   placeDust,
+  placeEmbers,
+  placeOrbit,
   placeStreaks,
   placeStreams,
   placeWisps,
-  QUICK_DECK_ENTRANCE as E,
+  type DeckShow,
   type DeckSprite,
   type Placed,
 } from "@clube-do-jogo/domain";
@@ -86,6 +92,7 @@ export interface DeckLayer {
   glow: (color: string, x: number, y: number, radius: number, alpha: number, stretch?: number) => void;
   ring: (color: string, x: number, y: number, radius: number, stroke: number, alpha: number, from?: number, to?: number) => void;
   swarm: (group: Swarm) => void;
+  rays: (wedges: readonly { from: number; to: number }[], colors: readonly string[], turn: number, reach: number, alpha: number) => void;
 }
 
 export function deckLayer(canvas: HTMLCanvasElement | null): DeckLayer | null {
@@ -134,6 +141,20 @@ export function deckLayer(canvas: HTMLCanvasElement | null): DeckLayer | null {
       context.stroke();
       context.globalAlpha = 1;
     },
+    rays: (wedges, colors, turn, reach, alpha) => {
+      drawn = true;
+      centre();
+      context.globalAlpha = alpha;
+      wedges.forEach(({ from, to }, i) => {
+        context.fillStyle = colors[i % colors.length];
+        context.beginPath();
+        context.moveTo(0, 0);
+        context.lineTo(Math.cos(from + turn) * reach, Math.sin(from + turn) * reach);
+        context.lineTo(Math.cos(to + turn) * reach, Math.sin(to + turn) * reach);
+        context.fill();
+      });
+      context.globalAlpha = 1;
+    },
     swarm: ({ spots, sprites, colors }) => {
       drawn = true;
       spots.forEach(({ scos, ssin, tx, ty }, i) => {
@@ -159,46 +180,82 @@ function shock(layer: DeckLayer, color: string, unit: number, p: number, alpha: 
 function swarmsFor(accent: string) {
   const { club, bright, dusty } = deckPalette(accent);
   return {
+    club,
+    bright,
     wisps: (size: number) => swarm(size, () => "wisp", (i) => club[i % club.length]),
     streaks: (size: number) => swarm(size, () => "streak", (i) => bright[i % bright.length]),
     dust: (size: number) => swarm(size, deckDustSprite, (i) => dusty[i % dusty.length]),
   };
 }
 
-export function openingEffects(accent: string, width: number, height: number) {
+export function openingEffects(accent: string, width: number, height: number, show: DeckShow) {
+  const { enter, build, impact, power } = show;
   const make = swarmsFor(accent);
-  const streams = swarm(DECK_STREAM_SPRITES, () => "wisp", deckStreamColor);
-  const streaks = make.streaks(DECK_IMPACT.streaks);
-  const dust = make.dust(DECK_IMPACT.dust);
+  const { club, bright } = make;
+  const streams = swarm(deckStreamCount(show), () => "wisp", (i) => deckStreamColor(i, show));
+  const streaks = make.streaks(impact.streaks);
+  const dust = make.dust(impact.dust);
+  const extra = power && {
+    ...power,
+    orbiting: swarm(power.orbit, deckOrbitSprite, (i) => (i % 3 ? club : bright)[i % club.length]),
+    sparking: make.streaks(power.sparks),
+    broken: make.dust(power.debris),
+    echoing: make.streaks(power.echo),
+    glowing: swarm(power.embers, deckEmberSprite, (i) => club[i % club.length]),
+    wedges: deckRays(show),
+  };
   const home = BRAND_SHAPE.offset * DECK_MARK.unit * DECK_MARK.buildScale * width;
-  const striking = (t: number) => t >= E.burstAt && t < E.burstAt + DECK_IMPACT.ms;
+  const during = (t: number, from: number, ms: number) => t >= from && t < from + ms;
+  const { burstAt } = enter;
+  const { contactAt } = build;
   return {
     under: (layer: DeckLayer, t: number) => {
       layer.clear();
-      const glow = deckBuildGlow(t);
-      if (t < E.burstAt) layer.glow(accent, 0, 0, width * glow.radius, glow.alpha, 1.15);
-      if (!striking(t)) return;
-      placeDust(dust.spots, t, E.burstAt, DECK_IMPACT.ms, 0, 0, width, height * DECK_IMPACT.fall, width * DECK_IMPACT.dustSize);
+      const rays = deckRayPose(t, show);
+      if (extra && rays) layer.rays(extra.wedges, bright, rays.turn, width * 3, rays.alpha);
+      const glow = deckGlow(t, show);
+      layer.glow(accent, 0, 0, width * glow.radius, glow.alpha, 1.15);
+      if (extra && during(t, contactAt, extra.debrisMs)) {
+        placeDust(extra.broken.spots, t, contactAt, extra.debrisMs, 0, 0, width * extra.debrisSpread, width * extra.debrisFall, width * extra.debrisSize);
+        layer.swarm(extra.broken);
+      }
+      if (!during(t, burstAt, impact.ms)) return;
+      placeDust(dust.spots, t, burstAt, impact.ms, 0, 0, width * impact.spread, height * impact.fall, width * impact.dustSize);
       layer.swarm(dust);
     },
     over: (layer: DeckLayer, t: number) => {
       layer.clear();
-      if (t < DECK_BUILD.streamsEnd) {
-        placeStreams(streams.spots, t, 0, 0, width);
+      if (t < build.streamsEnd) {
+        placeStreams(streams.spots, t, 0, 0, width, show);
         layer.swarm(streams);
       }
+      if (extra && t < contactAt) {
+        placeOrbit(extra.orbiting.spots, t, 0, 0, width, show);
+        layer.swarm(extra.orbiting);
+      }
+      if (extra && during(t, contactAt, extra.sparkMs)) {
+        placeStreaks(extra.sparking.spots, t, contactAt, extra.sparkMs, 0, 0, width * extra.sparkReach, width * extra.sparkSize);
+        layer.swarm(extra.sparking);
+      }
       BRAND_BUTTONS.forEach(({ x, y, color }, slot) => {
-        const ring = deckLandRing(t, slot);
+        const ring = deckLandRing(t, slot, show);
         if (!ring) return;
-        layer.glow(color, x * home, y * home, width * 0.16, ring.glow);
+        layer.glow(color, x * home, y * home, width * build.landGlow, ring.glow);
         layer.ring(color, x * home, y * home, width * ring.radius, ring.stroke, ring.alpha);
       });
-      const contact = deckContactRing(t);
+      const contact = deckContactRing(t, show);
       if (contact) BRAND_BUTTONS.forEach(({ color }, slot) => layer.ring(color, 0, 0, width * contact.radius, contact.stroke, contact.alpha, (slot - 1.5) * QUARTER, (slot - 0.5) * QUARTER));
-      if (!striking(t)) return;
-      shock(layer, accent, width, phase(t, E.burstAt, DECK_IMPACT.ms), DECK_IMPACT.ring);
-      placeStreaks(streaks.spots, t, E.burstAt, DECK_IMPACT.ms, 0, 0, width * DECK_IMPACT.reach, width * DECK_IMPACT.streakSize);
-      layer.swarm(streaks);
+      for (const ring of deckImpactRings(t, show)) layer.ring(ring.bright ? bright[0] : accent, 0, 0, width * ring.radius, ring.stroke, ring.alpha);
+      if (during(t, burstAt, impact.streakMs)) {
+        placeStreaks(streaks.spots, t, burstAt, impact.streakMs, 0, 0, width * impact.reach, width * impact.streakSize);
+        layer.swarm(streaks);
+      }
+      if (!extra || t < burstAt) return;
+      placeEmbers(extra.glowing.spots, t, 0, 0, width, show);
+      layer.swarm(extra.glowing);
+      if (!during(t, burstAt + extra.echoAfter, extra.echoMs)) return;
+      placeStreaks(extra.echoing.spots, t, burstAt + extra.echoAfter, extra.echoMs, 0, 0, width * extra.echoReach, width * extra.echoSize);
+      layer.swarm(extra.echoing);
     },
   };
 }
@@ -235,14 +292,16 @@ export function finaleEffects(accent: string, unit: number, fall: number) {
 const STEP_MAX_MS = 100;
 const LAG_MAX_MS = 400;
 
-export function runDeckClock(total: number, frame: (t: number) => void, done: () => void): () => void {
+export function runDeckClock(total: number, frame: (t: number) => void, done: () => void, heard: () => number | null = () => null): () => void {
   let handle = 0;
   let start: number | null = null;
   let last = 0;
   let t = 0;
   const step = (now: number) => {
     start ??= now;
-    const smooth = t + (now === start ? 0 : Math.min(STEP_MAX_MS, now - last));
+    const elapsed = now === start ? 0 : Math.min(STEP_MAX_MS, now - last);
+    const sound = heard();
+    const smooth = t + elapsed + (sound === null ? 0 : deckClockFix(elapsed, sound - t - elapsed));
     t = Math.min(total, Math.max(smooth, now - start - LAG_MAX_MS));
     last = now;
     frame(t);

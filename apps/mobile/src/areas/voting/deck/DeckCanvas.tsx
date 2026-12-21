@@ -2,13 +2,14 @@ import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { Canvas, ClipOp, Picture, processTransform, Skia, type SkCanvas, type SkColor } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { DECK_BUILD, DECK_IMPACT, DECK_MARK, deckBirthClip, deckFlipPose, deckMarkPose, impactKick, impactTime, phase, QUICK_DECK_ENTRANCE as E, type RankingItem } from '@clube-do-jogo/domain';
+import { DECK_MARK, DECK_SHOWS, deckBirthClip, deckFlipPose, deckKick, deckMarkPose, deckShownSide, impactTime, phase, type DeckShow, type RankingItem } from '@clube-do-jogo/domain';
 import { drawBackCard, drawCard, drawMark, type BackSprite, type CardSprite } from './card-ink';
 import { cardStore } from './card-store';
-import { cardPose, cardTilt, clampUnit, frontShowing, pileSteps, stackDim, stackSteps } from './entrance';
+import { cardPose, cardTilt, clampUnit, pileSteps, stackDim, stackSteps } from './entrance';
 import { cardRadius } from './geometry';
 import { drawOver, drawUnder, type Burst } from './particles';
 import { DECK_STYLE } from './style';
+import { drawTags, type DeckTags } from './tags';
 import type { Tilt } from './tilt';
 
 const WARM_STEP_MS = 150;
@@ -45,7 +46,7 @@ function clipBirth(canvas: SkCanvas, inset: number, width: number, height: numbe
   canvas.clipRRect({ rect: { x, y, width: width - x * 2, height: height - y * 2 }, rx: radius, ry: radius }, ClipOp.Intersect, true);
 }
 
-export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height, clock, slots, scene, entering, fading, reduced, total, shade, burst, tilt }: {
+export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height, clock, slots, scene, entering, fading, reduced, total, shade, burst, tilt, show, tags, tagPop }: {
   size: { width: number; height: number; top: number };
   origin: { x: number; y: number };
   width: number;
@@ -60,6 +61,9 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
   shade: string;
   burst: Burst | null;
   tilt: Tilt;
+  show: DeckShow;
+  tags: DeckTags | null;
+  tagPop: SharedValue<number>;
 }) {
   const shadeColor = useMemo<SkColor>(() => Skia.Color(shade), [shade]);
   const black = useMemo<SkColor>(() => Skia.Color('#000000'), []);
@@ -84,22 +88,24 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
     canvas.translate(ox, oy);
     const t = clock.get();
     if (entering.get() && t < total) {
-      const held = impactTime(t, E.burstAt, DECK_IMPACT.hold);
-      const showing = frontShowing(deckFlipPose(phase(held, E.flipAt, E.flipDuration)).angle);
-      const sweep = phase(held, E.burstAt, DECK_IMPACT.ms);
+      const { enter, impact } = show;
+      const held = impactTime(t, enter.burstAt, impact.hold);
+      const { side, art } = deckShownSide(deckFlipPose(phase(held, enter.flipAt, enter.flipDuration), show).angle);
+      const showing = art === 'front';
+      const sweep = phase(held, enter.burstAt, impact.ms);
       const shine = sweep > 0 && sweep < 1 ? Math.sin(sweep * Math.PI * 2) * 0.9 : 0;
-      const kick = impactKick(held, E.burstAt, DECK_IMPACT.kickMs, DECK_IMPACT.kick);
+      const kick = deckKick(held, show);
       canvas.save();
       canvas.translate(kick.x, kick.y);
-      if (burst) drawUnder(canvas, burst, held, width, height);
+      if (burst) drawUnder(canvas, burst, held, width, height, show);
       for (let depth = s.pile.length - 1; depth >= 0; depth--) {
         const card = s.pile[depth];
-        const pose = cardPose(held, depth, card.seed, height, fanEasing);
+        const pose = cardPose(held, depth, card.seed, height, show, fanEasing);
         if (!pose.shown) continue;
         const front = showing && !!card.sprite;
         canvas.save();
-        processTransform(canvas, pileSteps(held, depth, front ? 'front' : 'back', pose, width, height));
-        const dim = depth > 0 ? fadeEasing(phase(held, E.fanAt, E.fanDuration)) * stackDim(depth) : 0;
+        processTransform(canvas, pileSteps(held, depth, front ? 'front' : side, pose, width, height, show));
+        const dim = depth > 0 ? fadeEasing(phase(held, enter.fanAt, enter.fanDuration)) * stackDim(depth) : 0;
         if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: shine, ny: shine * -0.6, turnX: shine * 0.5, turnY: 0, foil: depth === 0, dim, shade: black });
         else if (s.back) {
           if (pose.inset > 0) clipBirth(canvas, pose.inset, width, height);
@@ -107,13 +113,13 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
         }
         canvas.restore();
       }
-      const mark = s.back?.mark ? deckMarkPose(held) : null;
-      if (mark && s.back?.mark) drawMark(canvas, s.back.mark, mark, width / 2, height * (0.5 - mark.lift * (0.5 - DECK_MARK.top)), width);
-      if (burst) drawOver(canvas, burst, held, width, height);
+      const mark = s.back?.mark ? deckMarkPose(held, show) : null;
+      if (mark && s.back?.mark) drawMark(canvas, s.back.mark, mark, width * (0.5 + mark.jitterX), height * (0.5 - mark.lift * (0.5 - DECK_MARK.top)) + width * mark.jitterY, width);
+      if (burst) drawOver(canvas, burst, held, width, height, show);
       canvas.restore();
       return recorder.finishRecordingAsPicture();
     }
-    const fade = fading.get() ? phase(t, 0, E.reducedDuration) : 1;
+    const fade = fading.get() ? phase(t, 0, show.enter.reducedDuration) : 1;
     for (const slot of s.order) {
       const m = slots[slot];
       const alpha = m.po.get() * m.fade.get() * fade;
@@ -133,10 +139,11 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       } else if (s.back) {
         drawBackCard(canvas, s.back, alpha, m.dim.get(), shadeColor, backInk);
       }
+      if (tags && lively) drawTags(canvas, tags, x, y, width, height, tagPop.get(), alpha, reduced);
       canvas.restore();
     }
     return recorder.finishRecordingAsPicture();
-  }, [tools, scene, ox, oy, clock, entering, fading, total, slots, width, height, reduced, shadeColor, black, white, burst, tilt]);
+  }, [tools, scene, ox, oy, clock, entering, fading, total, slots, width, height, reduced, shadeColor, black, white, burst, tilt, show, tags, tagPop]);
 
   return (
     <Canvas pointerEvents="none" style={[styles.canvas, { top: size.top, width: size.width, height: size.height }]}>
@@ -153,7 +160,7 @@ export function SpriteWarmer({ scene, width }: { scene: SharedValue<DeckScene>; 
     canvas.scale(1 / Math.max(1, width), 1 / Math.max(1, width));
     for (const sprite of warm) drawCard(canvas, sprite, { alpha: 1, nx: 0.4, ny: 0.3, turnX: 0.4, turnY: 0.3, foil: true, dim: 0.5, shade: tools.shade });
     if (back) drawBackCard(canvas, back, 1, 0, tools.shade, null);
-    const mark = back?.mark ? deckMarkPose(DECK_BUILD.pressAt) : null;
+    const mark = back?.mark ? deckMarkPose(DECK_SHOWS.quick.build.pressAt, DECK_SHOWS.quick) : null;
     if (mark && back?.mark) drawMark(canvas, back.mark, mark, width / 2, width / 2, width);
     return tools.recorder.finishRecordingAsPicture();
   }, [tools, scene, width]);

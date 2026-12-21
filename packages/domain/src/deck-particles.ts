@@ -1,5 +1,5 @@
 import { BRAND_BUTTONS, BRAND_SHAPE } from './brand-mark';
-import { deckLandAt, DECK_BUILD, DECK_MARK, phase } from './deck-opening';
+import { deckLandAt, DECK_MARK, phase, type DeckShow } from './deck-opening';
 import { mixHex, QUICK_CARD_BACK_DOTS } from './quick-card-back';
 
 export const PARTICLE_CELL = 128;
@@ -35,11 +35,19 @@ export function deckDustSprite(i: number): DeckSprite {
   return i % 3 === 2 ? 'shard' : 'puff';
 }
 
-export const DECK_STREAM_SPRITES = BRAND_BUTTONS.length * DECK_BUILD.streamSprites;
+export function deckOrbitSprite(i: number): DeckSprite {
+  return i % 5 ? 'wisp' : 'streak';
+}
 
-export function deckStreamColor(i: number): string {
-  const { color } = BRAND_BUTTONS[Math.floor(i / DECK_BUILD.streamSprites)];
-  return (i % DECK_BUILD.streamSprites) % 4 === 3 ? mixHex(color, '#ffffff', 0.6) : color;
+export function deckEmberSprite(i: number): DeckSprite {
+  return i % 3 ? 'wisp' : 'shard';
+}
+
+export const deckStreamCount = ({ build }: DeckShow) => BRAND_BUTTONS.length * build.streamSprites;
+
+export function deckStreamColor(i: number, { build }: DeckShow): string {
+  const { color } = BRAND_BUTTONS[Math.floor(i / build.streamSprites)];
+  return (i % build.streamSprites) % 4 === 3 ? mixHex(color, '#ffffff', 0.6) : color;
 }
 
 export interface Placed {
@@ -118,21 +126,21 @@ export function placeDust(xforms: readonly Placed[], t: number, at: number, life
   }
 }
 
-export function placeStreams(xforms: readonly Placed[], t: number, cx: number, cy: number, width: number) {
+export function placeStreams(xforms: readonly Placed[], t: number, cx: number, cy: number, width: number, show: DeckShow) {
   'worklet';
-  const b = DECK_BUILD;
+  const { build: b } = show;
   const home = BRAND_SHAPE.offset * DECK_MARK.unit * DECK_MARK.buildScale * width;
   for (let i = 0; i < xforms.length; i++) {
     const slot = Math.floor(i / b.streamSprites);
     const j = i % b.streamSprites;
-    const landing = deckLandAt(slot);
+    const landing = deckLandAt(slot, show);
     const start = j * b.streamStagger + slot * 10 - b.streamLead;
     const end = landing + (j * (b.streamsEnd - landing)) / b.streamSprites;
     const p = phase(t, start, end - start);
     const button = BRAND_BUTTONS[slot];
     const base = Math.atan2(button.y, button.x);
-    const swirl = 2.1 + (scatter(j, 0.618) - 0.5) * 0.5;
-    const reach = width * (0.5 + 0.3 * scatter(j, 0.57));
+    const swirl = b.streamSwirl + (scatter(j, 0.618) - 0.5) * 0.5;
+    const reach = width * (b.streamReach + b.streamSpread * scatter(j, 0.57));
     const q = Math.max(0, p - 0.03);
     const left = 1 - p * p;
     const before = 1 - q * q;
@@ -142,4 +150,60 @@ export function placeStreams(xforms: readonly Placed[], t: number, cx: number, c
     const grown = p > 0 && p < 1 ? Math.min(1, p * 3) * (1 - 0.5 * phase(p, 0.75, 0.25)) : 0;
     put(xforms[i], width * (j ? 0.16 + 0.105 * scatter(j, 0.75) : 0.355) * grown, heading, cx + x, cy + y);
   }
+}
+
+function orbitPoint(i: number, t: number, pull: number, width: number): { x: number; y: number } {
+  'worklet';
+  const seconds = t / 1000;
+  const angle = i * 2.4 + seconds * (1.2 + seconds * 1.9);
+  const r = width * (0.56 + 0.34 * scatter(i, 0.56984)) * (1 - pull * pull);
+  return { x: Math.cos(angle) * r, y: Math.sin(angle) * r * 1.12 };
+}
+
+export function placeOrbit(xforms: readonly Placed[], t: number, cx: number, cy: number, width: number, { build }: DeckShow) {
+  'worklet';
+  for (let i = 0; i < xforms.length; i++) {
+    const near = scatter(i, 0.754878);
+    const pullAt = build.streamsEnd - 20 + near * 70;
+    const pull = phase(t, pullAt, 190);
+    const born = phase(t, 120 + i * 17, 220);
+    const at = orbitPoint(i, t, pull, width);
+    const before = orbitPoint(i, t - 12, phase(t - 12, pullAt, 190), width);
+    const grown = pull < 1 ? born * (1 + pull * 0.5) : 0;
+    put(xforms[i], width * (0.1 + 0.13 * near) * grown, Math.atan2(at.y - before.y, at.x - before.x), cx + at.x, cy + at.y);
+  }
+}
+
+export function placeEmbers(xforms: readonly Placed[], t: number, cx: number, cy: number, width: number, { enter, power }: DeckShow) {
+  'worklet';
+  if (!power) return;
+  for (let i = 0; i < xforms.length; i++) {
+    const near = scatter(i, 0.754878);
+    const far = scatter(i, 0.56984);
+    const since = t - enter.burstAt - 30 * near;
+    const life = power.emberMs + power.emberMore * far;
+    const seconds = Math.max(0, since) / 1000;
+    const angle = ((i + near) / xforms.length) * TURN;
+    const speed = 1.1 + 1.5 * far;
+    const x = Math.cos(angle) * (0.27 + speed * seconds * (1 - seconds * 0.35));
+    const y = Math.sin(angle) * (0.41 + speed * seconds * 0.9) - 0.32 * seconds + 1.18 * seconds * seconds;
+    const heading = Math.atan2(Math.sin(angle) * speed * 0.9 - 0.32 + 2.36 * seconds, Math.cos(angle) * speed * (1 - 0.7 * seconds));
+    const left = since >= 0 && since < life ? 1 - (since / life) * (since / life) : 0;
+    put(xforms[i], width * (i % 3 ? 0.155 : 0.068) * left * (0.6 + 0.7 * near), heading, cx + x * width, cy + y * width);
+  }
+}
+
+export function deckRays({ power }: DeckShow): readonly { from: number; to: number }[] {
+  return Array.from({ length: power?.rays ?? 0 }, (_, i) => {
+    const middle = (i / (power?.rays ?? 1)) * TURN;
+    const half = 0.05 + 0.06 * scatter(i, 0.61);
+    return { from: middle - half, to: middle + half };
+  });
+}
+
+export function deckRayPose(t: number, { enter, power }: DeckShow): { turn: number; alpha: number } | null {
+  'worklet';
+  if (!power || t < enter.burstAt || t >= enter.burstAt + power.raysMs) return null;
+  const p = phase(t, enter.burstAt, power.raysMs);
+  return { turn: p * 0.5, alpha: power.rayAlpha * Math.pow(1 - p, 1.5) };
 }

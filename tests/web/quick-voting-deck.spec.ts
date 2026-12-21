@@ -412,6 +412,46 @@ test('a tap skips the opening without opening the game, and left alone it ends b
   await currentTitle(page);
 });
 
+test('holding the button to the end opens the bigger opening, and a plain click the usual one', async ({ page }) => {
+  await openDeck(page);
+  await expect(opening(page)).toBeVisible();
+  await expect(page.locator('.qd-dark')).toHaveCount(0);
+  await page.keyboard.press('a');
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+
+  const box = (await page.getByRole('button', { name: 'Votar rápido' }).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  await page.mouse.up();
+  await expect(opening(page)).toBeVisible();
+  await expect(page.locator('.qd-dark')).toHaveCount(1);
+  await page.keyboard.press('a');
+  await expect(opening(page)).toHaveCount(0, { timeout: 500 });
+});
+
+test('dragging the card shows the sign of the vote it would cast, and letting it go back hides it', async ({ page }) => {
+  await openDeck(page);
+  await expect(opening(page)).toBeVisible();
+  await page.keyboard.press('a');
+  await expect(opening(page)).toHaveCount(0);
+  const signs = page.locator('[data-deck-card="top"] .deck-tag');
+  const visible = () => signs.evaluateAll((all) => all.filter((sign) => getComputedStyle(sign).visibility === 'visible').map((sign) => sign.textContent));
+  const box = (await deck(page).locator('[data-deck-card="top"]').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  expect(await visible()).toEqual([]);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const [dx, dy, word] of [[-80, 0, 'NÃO'], [80, 0, 'JOGARIA'], [0, 80, 'NEUTRO']] as const) {
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await expect.poll(visible).toEqual([word]);
+  }
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(visible).toEqual([]);
+});
+
 test('with reduced motion the deck fades in without dealing or flipping cards', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => {

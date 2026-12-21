@@ -16,6 +16,7 @@ import {
   type SkParagraph,
   type SkRRect,
   type SkShader,
+  type SkTypeface,
   type SkTypefaceFontProvider,
 } from '@shopify/react-native-skia';
 import {
@@ -55,6 +56,7 @@ export function cardAccessibilityLabel(item: RankingItem): string {
 
 export interface CardFonts {
   provider: SkTypefaceFontProvider | null;
+  black: SkTypeface | null;
 }
 
 const color = (value: string) => Skia.Color(value);

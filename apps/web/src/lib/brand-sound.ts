@@ -1,4 +1,4 @@
-import { BRAND_SOUND_PREF, brandPlimRecipe, deckSoundRecipe, renderSound, type DeckSound, type SoundRecipe } from "@clube-do-jogo/domain";
+import { BRAND_SOUND_PREF, brandPlimRecipe, deckSoundRecipe, renderSound, type DeckOpening, type DeckSound, type SoundRecipe } from "@clube-do-jogo/domain";
 
 export const BRAND_SOUND_EVENT = "clube-do-jogo:sounds-change";
 
@@ -6,7 +6,7 @@ type WebkitWindow = Window & typeof globalThis & { webkitAudioContext?: typeof A
 
 const FADE_SECONDS = 0.05;
 const RATE = 44100;
-const DECK_SOUNDS: readonly DeckSound[] = ["build", "impact", "finale"];
+const DECK_SOUNDS: readonly DeckSound[] = ["quick", "heavy", "finale", "pass"];
 
 let context: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
@@ -41,19 +41,30 @@ function bufferFor(name: string, recipe: () => SoundRecipe) {
   return buffer;
 }
 
-function play(name: string, recipe: () => SoundRecipe): () => void {
+export interface Playing {
+  stop: () => void;
+  position: () => number | null;
+}
+
+const SILENT: Playing = { stop: () => {}, position: () => null };
+
+function play(name: string, recipe: () => SoundRecipe): Playing {
   const a = brandSoundsOn() ? audio() : null;
-  if (!a) return () => {};
+  if (!a) return SILENT;
   if (a.state === "suspended") void a.resume();
   const source = a.createBufferSource();
   const level = a.createGain();
   source.buffer = bufferFor(name, recipe);
   source.connect(level).connect(a.destination);
-  source.start(a.currentTime + 0.005);
-  return () => {
-    level.gain.setValueAtTime(1, a.currentTime);
-    level.gain.linearRampToValueAtTime(0, a.currentTime + FADE_SECONDS);
-    source.stop(a.currentTime + FADE_SECONDS);
+  const startAt = a.currentTime + 0.005;
+  source.start(startAt);
+  return {
+    stop: () => {
+      level.gain.setValueAtTime(1, a.currentTime);
+      level.gain.linearRampToValueAtTime(0, a.currentTime + FADE_SECONDS);
+      source.stop(a.currentTime + FADE_SECONDS);
+    },
+    position: () => (a.state === "running" ? (a.currentTime - startAt - (a.outputLatency || 0)) * 1000 : null),
   };
 }
 
@@ -69,10 +80,14 @@ export function warmDeckSounds() {
   DECK_SOUNDS.forEach((sound, index) => setTimeout(() => bufferFor(...deckBuffer(sound)), index * 60));
 }
 
-export function playDeckSound(sound: DeckSound): () => void {
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return () => {};
+function playDeck(sound: DeckSound): Playing {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return SILENT;
   return play(...deckBuffer(sound));
 }
+
+export const playDeckSound = (sound: Exclude<DeckSound, DeckOpening>) => playDeck(sound).stop;
+
+export const playOpening = (opening: DeckOpening) => playDeck(opening);
 
 export function vibrate(ms: number) {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);

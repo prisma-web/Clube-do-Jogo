@@ -112,6 +112,7 @@ export * from './sound';
 export * from './deck-opening';
 export * from './deck-particles';
 export * from './deck-sound';
+export * from './deck-tag';
 export * from './odometer';
 export * from './sparks';
 export * from './micro-interactions';

@@ -12,6 +12,7 @@ import {
   brandReleaseShake,
   brandReleaseShakeMs,
   brandRingAt,
+  brandSoundLevel,
   brandStrikeVibrationMs,
   type BrandRing,
   type BrandShake,
@@ -180,7 +181,7 @@ function expand(button: HTMLElement, spec: BrandRing) {
   requestAnimationFrame(frame);
 }
 
-export function brandStrike(button: HTMLElement) {
+export function brandStrike(button: HTMLElement): boolean {
   const charge = released.get(button) ?? 0;
   released.delete(button);
   const calm = prefersReducedMotion();
@@ -195,4 +196,5 @@ export function brandStrike(button: HTMLElement) {
   if (!calm) shakeThenPop(button, charge, shakeMs);
   if (shakeMs) setTimeout(land, shakeMs);
   else land();
+  return brandSoundLevel(charge) === "strong";
 }

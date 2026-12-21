@@ -40,3 +40,17 @@ test('no worklet takes a default parameter that reads a binding, which is missin
   }
   assert.deepEqual(offenders, []);
 });
+
+test('every worklet is declared after the worklets of its file that it calls, which it captures when declared', () => {
+  const offenders: string[] = [];
+  for (const file of roots.flatMap(sources)) {
+    const text = readFileSync(file, 'utf8');
+    const worklets = [...text.matchAll(/^(?:export )?function (\w+)[^]*?^}/gm)].filter(([body]) => /^ {2}['"]worklet['"]/m.test(body));
+    for (const [index, [body, name]] of worklets.entries()) {
+      for (const [, later] of worklets.slice(index + 1)) {
+        if (new RegExp(`\\b${later}\\(`).test(body)) offenders.push(`${file}: ${name} calls ${later}, declared later`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
