@@ -3,6 +3,7 @@ import type { Env } from "../env";
 import type { Fetcher } from "../push/message";
 import { purgePushHistory } from "../push/store";
 import { runPushCron, syncWithNeon } from "./neon-sync";
+import { checkExpoReceipts } from "./push-receipts";
 import { triggerTrending } from "./trending";
 
 export type CronJob = (env: Env, clock: () => number) => Promise<unknown>;
@@ -10,7 +11,8 @@ export type CronJob = (env: Env, clock: () => number) => Promise<unknown>;
 export function cronJobs(fetcher: Fetcher): Record<string, CronJob> {
   return {
     "*/5 * * * *": (env, clock) => runPushCron(env, { fetch: fetcher }, clock),
-    "17 * * * *": (env, clock) => Promise.all([purgeExpired(env.OPS_DB, clock()), purgePushHistory(env.OPS_DB, clock())]),
+    "17 * * * *": (env, clock) =>
+      Promise.all([purgeExpired(env.OPS_DB, clock()), purgePushHistory(env.OPS_DB, clock()), checkExpoReceipts(env, { fetch: fetcher }, clock)]),
     "0 6 * * *": async (env, clock) => {
       const neon = await syncWithNeon(env, fetcher, clock()).catch((error: unknown) => {
         console.error("daily Neon sync failed", error);
