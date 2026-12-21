@@ -346,8 +346,8 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    redirect URIs. The host sits one level below `prismasoft.net` so the free Cloudflare certificate covers it.
 2. Set the secrets with `npx wrangler secret put <NAME>`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
    `JWT_SIGNING_KEY` (the output of `npm run signing-key`; keep a copy in the password manager, because Cloudflare
-   never shows a secret again and the [web server's service token](#service-token-for-the-web-server) is signed with
-   it), and for push:
+   never shows a secret again), `JWT_WEB_SERVICE_PUBLIC_KEY` (see
+   [service token for the web server](#service-token-for-the-web-server)), and for push:
 
    | Secret | Value |
    | --- | --- |
@@ -371,39 +371,58 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    `authenticated`.
 
 To rotate the signing key, put the old key's public half (its JWK without `d`) in `JWT_PREVIOUS_PUBLIC_KEY` and set a
-new `JWT_SIGNING_KEY`. The Worker signs its own tokens with the new key at once. Then mint a new
-[service token for the web server](#service-token-for-the-web-server) with the new key and replace the one in Vercel.
-Remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes plus the JWKS cache hour) and
-the web server no longer uses the old service token, because removing it invalidates that token whatever its expiry.
+new `JWT_SIGNING_KEY`. The Worker signs its own tokens with the new key at once.
+Remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes plus the JWKS cache hour).
+The web server's token does not depend on this key, so a rotation does not touch it.
 
 ### Service token for the web server
 
-The web server does not hold `JWT_SIGNING_KEY`, so it needs a static token: the Vercel variable
-`POSTGREST_SERVICE_ROLE_KEY`, which the site reads in Cloudflare mode (`apps/web/src/lib/neon-server.ts`) for its
-route handlers. It has the claims of the Worker's own service role token and a
-long expiry. It bypasses RLS, so treat it like the database password. The Worker never reads it.
+The web server needs a static token: the Vercel variable `POSTGREST_SERVICE_ROLE_KEY`, which the site reads in
+Cloudflare mode (`apps/web/src/lib/neon-server.ts`) for its route handlers. It carries `role: "service_role"` and
+bypasses RLS, so treat it like the database password. The Worker never reads it.
 
-Mint it from the repository root with Node 22.18 or later and the signing key in a file outside the repository:
+The token is signed with a key of its own, the web service key, never with `JWT_SIGNING_KEY`. The Worker holds only the
+public half, in the secret `JWT_WEB_SERVICE_PUBLIC_KEY`, and publishes it in the JWKS beside its own keys, so the Data
+API accepts the token. The Worker never accepts that key for a member's access token. Its `kid` must differ from the
+Worker's keys, or the JWKS answers `500`.
+
+Create the web service key once, and again for each revocation, from `apps/cf-api`:
 
 ```sh
 umask 077
 dir=$(mktemp -d)
-# save JWT_SIGNING_KEY from the password manager as $dir/signing-key.json
-node apps/cf-api/scripts/mint-service-token.mjs --key "$dir/signing-key.json" --expires 2027-06-15 --out "$dir/service-token"
+npm run -s signing-key > "$dir/web-service-key.json"
+node -e 'const k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); delete k.d; process.stdout.write(JSON.stringify(k))' "$dir/web-service-key.json" \
+  | npx wrangler secret put JWT_WEB_SERVICE_PUBLIC_KEY --config wrangler.prod.jsonc
+# keep $dir/web-service-key.json in the password manager; Cloudflare holds only the public half
+```
+
+The Data API caches the JWKS for up to an hour, so wait that long after a new public key before the first token signed
+with it.
+
+Mint the token from the repository root with Node 22.18 or later, with the web service key in a file outside the repository:
+
+```sh
+umask 077
+dir=$(mktemp -d)
+# save the web service key from the password manager as $dir/web-service-key.json
+node apps/cf-api/scripts/mint-service-token.mjs --key "$dir/web-service-key.json" --expires 2027-03-15 --out "$dir/service-token"
 printf 'authorization: Bearer %s' "$(cat "$dir/service-token")" | curl -sS -H @- "<POSTGREST_URL>/profiles?select=id&limit=1"
 # the Data API must answer one row; save $dir/service-token in Vercel as POSTGREST_SERVICE_ROLE_KEY (Production, Sensitive)
 rm -r "$dir"
 ```
 
-`--key -` reads the key from stdin. `--expires` is required, in UTC (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`), at most 400 days away. `--out`
-must not exist yet and is created with mode `600`. `iss` and `aud` come from `wrangler.jsonc`, or from the file in
-`--config` when the Worker is deployed with another one. The script prints the issuer and the expiry, never the key or
-the token.
+`--key -` reads the key from stdin. `--expires` is required, in UTC (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`), at most 90
+days away. `--out` must not exist yet and is created with mode `600`. `iss` and `aud` come from `wrangler.jsonc`, or from
+the file in `--config` when the Worker is deployed with another one. The script prints the issuer and the expiry, never
+the key or the token.
 
 Renew the token before it expires: mint another with the same key and a later `--expires`, replace the variable in
-Vercel and redeploy the site. Both tokens work until the old one expires. Nothing warns before the expiry, so put the
-date in the calendar when you mint.
+Vercel and redeploy the site. Both tokens work until the old one expires. Nothing warns before the expiry, so put a
+reminder about ten days before the date when you mint.
 
-A leaked token cannot be revoked alone. Rotate the signing key without setting `JWT_PREVIOUS_PUBLIC_KEY`, mint a new
-token with the new key and replace it in Vercel. Members' access tokens are replaced on their next refresh, and the
-Data API may keep accepting the leaked token until its cached JWKS expires.
+To revoke a leaked token, create a new web service key as above (`wrangler secret put` replaces the public half), wait
+for the JWKS cache, mint a token with the new key and replace it in Vercel. To cut access at once and accept the site's
+service routes answering errors until the new token is in place, run `npx wrangler secret delete
+JWT_WEB_SERVICE_PUBLIC_KEY` first. Members stay signed in either way, and the Data API may accept the leaked token
+until its cached JWKS expires.

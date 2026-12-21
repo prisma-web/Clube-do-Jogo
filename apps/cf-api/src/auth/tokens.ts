@@ -23,20 +23,29 @@ function publicJwk(raw: unknown, name: string): PublicJwk {
   return { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, kid: jwk.kid, alg: "ES256", use: "sig" };
 }
 
-async function loadKeys(signingKey: string, previousPublicKey: string | undefined): Promise<SigningKeys> {
-  const privateJwk = JSON.parse(signingKey) as JWK;
+type KeySource = Pick<Env, "JWT_SIGNING_KEY" | "JWT_PREVIOUS_PUBLIC_KEY" | "JWT_WEB_SERVICE_PUBLIC_KEY">;
+
+async function loadKeys({ JWT_SIGNING_KEY, JWT_PREVIOUS_PUBLIC_KEY, JWT_WEB_SERVICE_PUBLIC_KEY }: KeySource): Promise<SigningKeys> {
+  const privateJwk = JSON.parse(JWT_SIGNING_KEY) as JWK;
   const current = publicJwk(privateJwk, "JWT_SIGNING_KEY");
   if (!privateJwk.d) throw new Error("JWT_SIGNING_KEY must be a private JWK");
-  const keys = previousPublicKey ? [current, publicJwk(JSON.parse(previousPublicKey), "JWT_PREVIOUS_PUBLIC_KEY")] : [current];
+  const memberKeys = JWT_PREVIOUS_PUBLIC_KEY ? [current, publicJwk(JSON.parse(JWT_PREVIOUS_PUBLIC_KEY), "JWT_PREVIOUS_PUBLIC_KEY")] : [current];
+  const webKey = JWT_WEB_SERVICE_PUBLIC_KEY ? publicJwk(JSON.parse(JWT_WEB_SERVICE_PUBLIC_KEY), "JWT_WEB_SERVICE_PUBLIC_KEY") : undefined;
+  if (webKey && memberKeys.some((key) => key.kid === webKey.kid)) throw new Error("JWT_WEB_SERVICE_PUBLIC_KEY must have a kid of its own");
   const privateKey = (await importJWK(privateJwk, "ES256")) as CryptoKey;
-  return { kid: current.kid, privateKey, jwks: { keys }, verifyKey: createLocalJWKSet({ keys }) };
+  return {
+    kid: current.kid,
+    privateKey,
+    jwks: { keys: webKey ? [...memberKeys, webKey] : memberKeys },
+    verifyKey: createLocalJWKSet({ keys: memberKeys }),
+  };
 }
 
 let cache: { source: string; keys: Promise<SigningKeys> } | undefined;
 
-export function signingKeys(env: Env): Promise<SigningKeys> {
-  const source = `${env.JWT_SIGNING_KEY}\n${env.JWT_PREVIOUS_PUBLIC_KEY ?? ""}`;
-  if (cache?.source !== source) cache = { source, keys: loadKeys(env.JWT_SIGNING_KEY, env.JWT_PREVIOUS_PUBLIC_KEY) };
+export function signingKeys(env: KeySource): Promise<SigningKeys> {
+  const source = JSON.stringify([env.JWT_SIGNING_KEY, env.JWT_PREVIOUS_PUBLIC_KEY, env.JWT_WEB_SERVICE_PUBLIC_KEY]);
+  if (cache?.source !== source) cache = { source, keys: loadKeys(env) };
   return cache.keys;
 }
 

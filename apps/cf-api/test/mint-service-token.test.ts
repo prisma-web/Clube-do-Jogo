@@ -12,8 +12,8 @@ const SCRIPT = fileURLToPath(new URL("../scripts/mint-service-token.mjs", import
 const ISSUER = "https://clubedojogo-api.prismasoft.net";
 const DAY_MS = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString();
-const EXPIRES = `${inDays(300).slice(0, 19)}Z`;
-const BARE_DAY = inDays(200).slice(0, 10);
+const EXPIRES = `${inDays(80).slice(0, 19)}Z`;
+const BARE_DAY = inDays(45).slice(0, 10);
 const { d: privateHalf, ...publicKey } = currentSigningKey;
 const signingKey = JSON.stringify(currentSigningKey);
 
@@ -80,8 +80,8 @@ describe("mint-service-token", () => {
     assert.equal(existsSync(out), false);
   });
 
-  it("refuses a missing, past, unreadable or more than 400 days away expiry", () => {
-    for (const expiry of [[], ["--expires", "2020-01-01"], ["--expires", "90d"], ["--expires", "2099-02-30"], ["--expires", "2099-06-15T12:30"], ["--expires", inDays(401).slice(0, 10)], ["--expires", "9999-12-31"]]) {
+  it("refuses a missing, past, unreadable or more than 90 days away expiry", () => {
+    for (const expiry of [[], ["--expires", "2020-01-01"], ["--expires", "90d"], ["--expires", "2099-02-30"], ["--expires", "2099-06-15T12:30"], ["--expires", inDays(92).slice(0, 10)], ["--expires", "9999-12-31"]]) {
       const { status, output } = mint(["--key", keyFile, "--out", out, ...expiry]);
       assert.equal(status, 1, expiry.join(" "));
       assert.match(output, /^mint-service-token: --expires /);
