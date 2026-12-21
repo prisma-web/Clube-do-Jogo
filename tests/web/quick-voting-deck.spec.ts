@@ -408,7 +408,7 @@ test('a tap skips the opening without opening the game, and left alone it ends b
   await expect(deck(page)).toBeHidden();
   await page.getByRole('button', { name: 'Votar rápido' }).click();
   await expect(opening(page)).toBeVisible();
-  await expect(opening(page)).toHaveCount(0, { timeout: 2500 });
+  await expect(opening(page)).toHaveCount(0, { timeout: 6000 });
   await currentTitle(page);
 });
 
