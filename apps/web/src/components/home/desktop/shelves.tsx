@@ -193,7 +193,7 @@ export function ListTiles({ lists, className }: { lists: readonly CommunityList[
         <li key={id} className="group relative min-w-0">
           <CoverRow
             covers={list.covers.map((cover) => ({ id: cover.game_id, title: cover.title, image_url: cover.image_url }))}
-            className="transition-shadow duration-150 group-focus-within:shadow-[0_0_0_2px_var(--label)] group-hover:shadow-[0_0_0_2px_var(--label)]"
+            className="transition-shadow duration-150 group-focus-within:shadow-[inset_0_0_0_2px_var(--label)] group-hover:shadow-[0_0_0_2px_var(--label)]"
           />
           <Link href={listPath(list.id)} className="mt-2.5 block outline-none after:absolute after:inset-0">
             <span className="block truncate text-callout font-semibold text-label">{list.title}</span>
