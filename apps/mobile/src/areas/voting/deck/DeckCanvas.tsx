@@ -1,15 +1,15 @@
 import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
-import { Canvas, ClipOp, Picture, processTransform, Skia, type SkCanvas, type SkColor } from '@shopify/react-native-skia';
+import { Canvas, ClipOp, Picture, processTransform, Skia, TileMode, type SkCanvas, type SkColor } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { DECK_MARK, DECK_SHOWS, deckBirthClip, deckFlipPose, deckKick, deckMarkPose, deckShownSide, impactTime, phase, type DeckShow, type RankingItem } from '@clube-do-jogo/domain';
+import { DECK_MARK, DECK_SHADOW, DECK_SHOWS, deckBirthClip, deckFlipPose, deckKick, deckMarkPose, deckShownSide, impactTime, phase, type DeckShow, type RankingItem, type VoteChoice } from '@clube-do-jogo/domain';
 import { drawBackCard, drawCard, drawMark, type BackSprite, type CardSprite } from './card-ink';
 import { cardStore } from './card-store';
-import { cardPose, cardTilt, clampUnit, pileSteps, stackDim, stackSteps } from './entrance';
+import { cardPose, cardTilt, clampUnit, pileSteps, stackDim, stackSteps, type Step } from './entrance';
 import { cardRadius } from './geometry';
 import { drawOver, drawUnder, type Burst } from './particles';
 import { DECK_STYLE } from './style';
-import { drawTags, type DeckTags } from './tags';
+import { drawGlows, drawTags, glowStrength, type DeckTags } from './tags';
 import type { Tilt } from './tilt';
 
 const WARM_STEP_MS = 150;
@@ -72,17 +72,21 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
     const dim = Skia.Paint();
     dim.setAntiAlias(true);
     const radius = cardRadius(width);
+    const shadow = Skia.Paint();
+    shadow.setAntiAlias(true);
+    shadow.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: width, y: height }, DECK_SHADOW.colors.map((color) => Skia.Color(color)), [...DECK_SHADOW.stops], TileMode.Clamp));
     return {
       recorder: Skia.PictureRecorder(),
       bounds: Skia.XYWHRect(0, 0, size.width, size.height),
       backInk: { outer: Skia.RRectXY(Skia.XYWHRect(0, 0, width, height), radius, radius), dim },
+      shadow,
     };
   }, [height, size.height, size.width, width]);
 
   const ox = origin.x;
   const oy = origin.y;
   const picture = useDerivedValue(() => {
-    const { recorder, bounds, backInk } = tools;
+    const { recorder, bounds, backInk, shadow } = tools;
     const s = scene.get();
     const canvas = recorder.beginRecording(bounds);
     canvas.translate(ox, oy);
@@ -103,11 +107,15 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
         const pose = cardPose(held, depth, card.seed, height, show, fanEasing);
         if (!pose.shown) continue;
         const front = showing && !!card.sprite;
+        const shaded = art === 'shadow' && !!card.sprite;
         canvas.save();
         processTransform(canvas, pileSteps(held, depth, front ? 'front' : side, pose, width, height, show));
         const dim = depth > 0 ? fadeEasing(phase(held, enter.fanAt, enter.fanDuration)) * stackDim(depth) : 0;
         if (front && card.sprite) drawCard(canvas, card.sprite, { alpha: 1, nx: shine, ny: shine * -0.6, turnX: shine * 0.5, turnY: 0, foil: depth === 0, dim, shade: black });
-        else if (s.back) {
+        else if (shaded && card.sprite) {
+          drawCard(canvas, card.sprite, { alpha: 1, nx: 0, ny: 0, turnX: 0, turnY: 0, foil: false, dim: 0, shade: black });
+          canvas.drawRRect(backInk.outer, shadow);
+        } else if (s.back) {
           if (pose.inset > 0) clipBirth(canvas, pose.inset, width, height);
           drawBackCard(canvas, s.back, 1, showing ? dim : pose.glare, showing ? black : white, backInk);
         }
@@ -120,6 +128,8 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       return recorder.finishRecordingAsPicture();
     }
     const fade = fading.get() ? phase(t, 0, show.enter.reducedDuration) : 1;
+    const signs: { steps: Step[]; x: number; y: number; alpha: number }[] = [];
+    const glow: Record<VoteChoice, number> = { would_play: 0, would_not_play: 0, neutral: 0 };
     for (const slot of s.order) {
       const m = slots[slot];
       const alpha = m.po.get() * m.fade.get() * fade;
@@ -130,8 +140,9 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       const isTop = slot === s.top;
       const gx = isTop && !reduced ? tilt.x.get() : 0;
       const gy = isTop && !reduced ? tilt.y.get() : 0;
+      const steps = stackSteps({ px: m.px.get(), py: m.py.get(), pr: m.pr.get(), ps: m.ps.get(), x, y, gx, gy }, lively, reduced, width, height);
       canvas.save();
-      processTransform(canvas, stackSteps({ px: m.px.get(), py: m.py.get(), pr: m.pr.get(), ps: m.ps.get(), x, y, gx, gy }, lively, reduced, width, height));
+      processTransform(canvas, steps);
       const sprite = s.sprites[slot];
       if (sprite) {
         const lean = cardTilt(x, y, lively && !reduced, false);
@@ -139,8 +150,23 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       } else if (s.back) {
         drawBackCard(canvas, s.back, alpha, m.dim.get(), shadeColor, backInk);
       }
-      if (tags && lively) drawTags(canvas, tags, x, y, width, height, tagPop.get(), alpha, reduced);
       canvas.restore();
+      if (tags && lively) {
+        signs.push({ steps, x, y, alpha });
+        glowStrength(tags, x, y, alpha, !isTop, glow);
+      }
+    }
+    if (tags && signs.length) {
+      canvas.save();
+      canvas.translate(-ox, -oy);
+      drawGlows(canvas, tags, glow);
+      canvas.restore();
+      for (const sign of signs) {
+        canvas.save();
+        processTransform(canvas, sign.steps);
+        drawTags(canvas, tags, sign.x, sign.y, width, height, ox + width / 2, tagPop.get(), sign.alpha, reduced);
+        canvas.restore();
+      }
     }
     return recorder.finishRecordingAsPicture();
   }, [tools, scene, ox, oy, clock, entering, fading, total, slots, width, height, reduced, shadeColor, black, white, burst, tilt, show, tags, tagPop]);

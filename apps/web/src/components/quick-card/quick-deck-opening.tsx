@@ -21,6 +21,7 @@ import {
   deckOpeningMs,
   deckPalette,
   deckShownSide,
+  DECK_SHADOW,
   impactTime,
   mixPose,
   phase,
@@ -78,7 +79,7 @@ function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly De
     const kick = deckKick(t, show);
     table.style.transform = `translate(${kick.x}px, ${kick.y}px)`;
     const flip = deckFlipPose(phase(t, T.flipAt, T.flipDuration), show);
-    const covered = deckShownSide(flip.angle).art === "back";
+    const covered = deckShownSide(flip.angle).art === "shadow";
     pile.style.transform = `translate3d(0, ${-flip.lift}px, ${flip.z}px) rotateZ(${flip.tilt}deg) scale(${flip.grow}) rotateY(${flip.angle}deg)`;
     const spread = fan(phase(t, T.fanAt, T.fanDuration));
     for (const { element, depth, behind, seed, cover, back, glare, dimmer } of cards) {
@@ -107,6 +108,8 @@ function drawDeck(table: HTMLElement, ids: readonly string[], stack: readonly De
     });
   };
 }
+
+const SHADOW = `linear-gradient(135deg, ${DECK_SHADOW.colors.map((color, i) => `${color} ${DECK_SHADOW.stops[i] * 100}%`).join(", ")})`;
 
 export function QuickDeckOpening({
   ids,
@@ -215,11 +218,7 @@ export function QuickDeckOpening({
               <div className="qd-side">
                 {renderFront(id)}
                 <div className="qc-dimmer" style={{ opacity: 0 }} />
-                {show.spin && (
-                  <div className="qd-cover">
-                    <QuickCardBack />
-                  </div>
-                )}
+                {show.spin && <div className="qd-cover" style={{ background: SHADOW }} />}
               </div>
               <div className="qd-side qd-backside">
                 <QuickCardBack />

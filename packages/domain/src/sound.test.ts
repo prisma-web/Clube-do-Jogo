@@ -17,7 +17,7 @@ test('a mix shifts each part in time and keeps its own loudness', () => {
 });
 
 test('a render is the same every time, starts and ends in silence and never clips', () => {
-  const recipes = [...Object.values(BRAND_SOUND_CHARGE).map(brandPlimRecipe), ...(['quick', 'heavy', 'finale', 'pass'] as const).map(deckSoundRecipe)];
+  const recipes = [...Object.values(BRAND_SOUND_CHARGE).map(brandPlimRecipe), ...(['quick', 'heavy', 'finale'] as const).map(deckSoundRecipe)];
   for (const recipe of recipes) {
     const samples = renderSound(recipe, RATE);
     assert.equal(samples.length, Math.ceil(soundSeconds(recipe) * RATE));

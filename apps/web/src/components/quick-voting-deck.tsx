@@ -89,7 +89,7 @@ import { keepOpenOnToast } from "./ui/toast-swipe";
 import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
-import { DeckTags } from "./quick-card/deck-tag";
+import { DeckGlow, DeckTags } from "./quick-card/deck-tag";
 import { QuickDeckFinale } from "./quick-card/quick-deck-finale";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
 import { VoteButtons } from "@/components/vote-buttons";
@@ -448,6 +448,7 @@ export function QuickVotingDeck() {
   const holding = Boolean(card && held === card.game.id);
   if (held && !holding) setHeld(null);
   const stack = card ? live.slice(0, QUICK_DECK_STACK_DEPTH) : [];
+  const leavingCards = useMemo(() => flights.map((entry) => entry.values), [flights]);
   const dealing = Boolean(opening && !opening.reduced);
 
   function commit(gameId: string, choice: VoteChoice, reason: VoteReason | null = null, reasonText: string | null = null) {
@@ -700,6 +701,7 @@ export function QuickVotingDeck() {
                           )}
                         </div>
                       </div>
+                      <DeckGlow top={stack[0] ? valuesFor(stack[0].game.id) : null} leaving={leavingCards} />
                       <motion.div ref={controlsRef} style={lean} inert={Boolean(opening)} className="w-full max-w-md shrink-0 px-4 pb-5">
                         <VoteButtons deck value={null} wouldPlayBlocked={wouldPlayBlocked} onChange={(choice) => cardId && choose(cardId, choice)} />
                       </motion.div>
