@@ -1,5 +1,5 @@
 import { RouteSkeleton } from "@/components/ui/skeleton";
-import { GameSkeleton } from "./skeleton";
+import { GameSkeleton } from "@/components/game/game-skeleton";
 
 export default function Loading() {
   return (

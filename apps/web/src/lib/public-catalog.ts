@@ -39,7 +39,7 @@ export function catalogRewrite(method: string, url: URL, visitor: boolean) {
   const target = new URL(url);
   target.searchParams.delete(VISITOR_COPY);
   if (shared) target.searchParams.set(VISITOR_COPY, "1");
-  return target;
+  return target.href === url.href ? null : target;
 }
 
 export function sharedCatalogVisitor(request: Request) {

@@ -1,9 +1,5 @@
-"use client";
+import ListPage from "@/components/diary/list-page";
 
-import { useParams } from "next/navigation";
-import { ListScreen } from "@/components/diary/list-screen";
-
-export default function ListPage() {
-  const params = useParams<{ id: string }>();
-  return <ListScreen listId={params.id} />;
+export default function Page() {
+  return <ListPage />;
 }
