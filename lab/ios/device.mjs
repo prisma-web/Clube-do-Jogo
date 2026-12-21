@@ -1,5 +1,6 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { currentLab } from "../lib/lab.mjs";
+import { stopDrivers } from "./driver.mjs";
 import { knownHosts, recordedHost, remote, tunnelDown, tunnelUp } from "./remote.mjs";
 
 const say = (message) => console.log(`[lab ${new Date().toISOString()}] ${message}`);
@@ -86,6 +87,7 @@ export async function simulatorDelete(lab = currentLab()) {
   for (const host of knownHosts(lab)) {
     const mac = remote(lab, host);
     for (const device of simulators(mac, lab.ios.simulator)) {
+      await stopDrivers(mac, device.udid);
       say(`Deleting simulator ${lab.ios.simulator} (${device.udid}) on ${mac.host}`);
       mac.run(`xcrun simctl shutdown ${device.udid} 2>/dev/null || true\nxcrun simctl delete ${device.udid}`);
     }

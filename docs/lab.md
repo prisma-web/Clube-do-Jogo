@@ -84,6 +84,13 @@ simulator may still be there. `lab:reset` goes on in that one case and stops for
 will not close included. Only what git tracks is mirrored to the Mac. The simulator build is unsigned and the build
 step fails if the app carries entitlements, so the associated domain in the app's config is never contacted.
 
+Maestro starts its iOS driver as an `xcodebuild test-without-building` on the Mac, and a failed hop 4 can leave it
+running with no parent. Hop 4 stops it when Maestro ends, and `lab:down` stops it before deleting the simulator. Both
+stop only an `xcodebuild` of Maestro's driver whose destination is this lab's simulator, so other simulators and
+projects on the Mac keep theirs. When hop 4 fails, it also samples `testmanagerd` twice, 20 s apart. When the same
+thread waits in `rc_sync_request` for ReportCrash in both, it says so: no XCTest driver can start until the Mac
+restarts, and running again only adds a stuck thread.
+
 The Worker step refuses to run while `apps/cf-api` holds a `.dev.vars*` or `.env*` file other than `.env.example`,
 because `wrangler dev` would load it. It starts the Worker with the lab's own address as `JWT_ISSUER` and the lab's
 web as `WEB_ORIGIN`, in place of the production values in `wrangler.jsonc`. A Worker left by an interrupted run is

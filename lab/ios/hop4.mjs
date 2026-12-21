@@ -4,6 +4,7 @@ import { PASSWORD } from "../lib/accounts.mjs";
 import { currentLab } from "../lib/lab.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
 import { assertBuiltAppInstalled, recordedSimulator } from "./device.mjs";
+import { crashReporterAdvice, crashReporterStuck, stopDrivers } from "./driver.mjs";
 import { quote, recordedTunnel, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
@@ -45,7 +46,12 @@ if (exit === 0) {
   mac.fetch(shot, join(flow, "hop4.png"));
 }
 mac.run(`rm -rf ${out}`);
-if (exit !== 0) process.exit(1);
+await stopDrivers(mac, device.udid);
+if (exit !== 0) {
+  const stuck = await crashReporterStuck(mac);
+  if (stuck) console.error(crashReporterAdvice(mac.host, stuck));
+  process.exit(1);
+}
 writeFileSync(
   join(flow, "hop4.json"),
   JSON.stringify(
