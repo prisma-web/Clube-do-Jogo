@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Image as RNImage, PixelRatio } from 'react-native';
 import { Skia, type SkData, type SkImage, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
 import type { RankingItem } from '@clube-do-jogo/domain';
+import { dataUrlBytes } from '@/components/image-encode';
 import { imageUrl } from '@/platform/config';
 import { useColor, useThemeId } from '@/theme';
 import cardBack from '../../../../assets/cards/quick-card-back.webp';
@@ -123,6 +124,8 @@ function evict(): boolean {
 }
 
 async function downloadCover(url: string): Promise<SkData> {
+  const stored = dataUrlBytes(url);
+  if (stored) return Skia.Data.fromBytes(stored);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), COVER_GIVE_UP_MS);
   try {
