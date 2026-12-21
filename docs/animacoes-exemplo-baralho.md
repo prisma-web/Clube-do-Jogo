@@ -8,10 +8,17 @@ guarda o raciocínio e os números para não repetir experimentos já feitos.
 
 ## Como funciona
 
-A linha do tempo é a mesma nos dois apps (`QUICK_DECK_ENTRANCE` em `packages/domain/src/quick-voting-card.ts`):
-até seis cartas caem de baixo, uma a cada 65 ms (340 ms cada); aos 720 ms o monte vira de costas para frente em
-520 ms, com elevação e inclinação; aos 1150 ms as cartas se abrem nas posições do monte e as de trás escurecem;
-cabeçalho e botões entram a partir de 1180 ms. Total: cerca de 1,5 s.
+A linha do tempo é a mesma nos dois apps (`QUICK_DECK_ENTRANCE` em `packages/domain/src/quick-voting-card.ts` e
+`DECK_BUILD` em `deck-opening.ts`). Desde a v4.4.0 ela é: quatro correntes de energia, uma por cor, acendem os quatro
+botões da logo (250 a 660 ms) enquanto o balão se fecha; os quatro afundam juntos e batem no fundo aos 670 ms; a carta
+nasce de costas em volta da logo (700 a 890 ms) e as outras cinco encaixam atrás; o monte vira aos 1040 ms, bate aos
+1450 ms e se abre aos 1500 ms; cabeçalho e botões entram a partir de 1560 ms. Total: 2 s. Até a v4.3 as cartas caíam de
+baixo, sem ligação com as partículas, e o impacto saía aos 1810 ms no app.
+
+A matemática é uma só, em `packages/domain/src`: poses e tempos em `deck-opening.ts`, partículas em
+`deck-particles.ts` e sons em `deck-sound.ts` (receitas que `sound.ts` transforma em amostras: o site as gera na
+hora, o app toca os WAV de `npm run sounds:generate`). O final, depois do último voto, usa os mesmos arquivos. Com
+movimento reduzido não há abertura, final nem esses sons; o ajuste "Sons" também os desliga.
 
 - **Aba Votação** (`VotingTab.tsx`): com cartas pendentes, já carrega o verso e as capas das cartas da abertura
   (`warmQuickDeck`), captura o verso e as frentes em imagem e as envia à GPU (`CardStudio`), antes de qualquer
@@ -24,10 +31,10 @@ cabeçalho e botões entram a partir de 1180 ms. Total: cerca de 1,5 s.
   Skia: a cada mudança desses valores, grava na thread de UI uma `Picture` com a abertura (pose de cada carta
   derivada do relógio, `entrance.ts`) ou com o monte (pose derivada do dedo). Cada carta são duas imagens e o
   brilho entre elas (`card-ink.ts`: shaders montados uma vez a partir do mesmo plano de brilho, `foil.ts`).
-- **Web** (`apps/web/src/components/quick-card/quick-deck-opening.tsx`): Web Animations API em `transform` e
-  `opacity`, um monte com `preserve-3d` e `backface-visibility`, cartas estáticas durante o voo. Já seguia estas
-  regras: o compositor anima sem depender da thread principal, e a animação só ganha horário de início quando o
-  primeiro quadro fica pronto, então nada é pulado. Não foi medida nesta rodada.
+- **Web** (`apps/web/src/components/quick-card/`): um relógio em `requestAnimationFrame` move as cartas do DOM
+  (`preserve-3d` e `backface-visibility`, estáticas durante o voo) e a logo viva, e dois canvas 2D do tamanho do
+  efeito (DPR até 2) desenham as partículas atrás e na frente do monte (`deck-effects.ts`). Visto de costas, o monte
+  mostra a última carta, então é ela que nasce primeiro. Cabeçalho e botões seguem na Web Animations API.
 
 ## O que travava no app
 
@@ -50,7 +57,7 @@ abertura pelo monte de verdade a tela ficava sem cartas por alguns quadros.
 - Preparo nos bastidores: com o relógio em −1 as cartas ficavam na pose inicial com opacidade 0,01, cada frente
   avisava quando terminava de medir a janela da capa, e o relógio começava dois quadros depois da última (ou depois
   de 600 ms). A rodada 2 removeu esse preparo.
-- Relógio de passo limitado (`advanceDealClock`, testado em `tests/mobile/deck-entrance.test.ts`) no lugar de
+- Relógio de passo limitado (`advanceDeckClock`, testado em `packages/domain/src/deck-opening.test.ts`) no lugar de
   `withTiming`.
 - A arte de todas as cartas da abertura é congelada no preparo, então nada muda nas cartas durante o voo.
 - Reanimated com `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` (em `apps/mobile/package.json`): `transform` e `opacity`

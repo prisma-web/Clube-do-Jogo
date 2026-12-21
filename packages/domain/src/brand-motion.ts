@@ -1,24 +1,33 @@
 import { BRAND_BUTTONS } from './brand-mark';
+import type { SoundRecipe, SoundTone } from './sound';
 
 export type BrandSlot = 0 | 1 | 2 | 3;
 
 export const BRAND_SLOT_COLORS = BRAND_BUTTONS.map((button) => button.color);
 
-export const BRAND_PRESS = { downMs: 70, depth: 0.55, squashX: 1.05, squashY: 0.93, upMs: 320, chargedUpMs: 120, chargedDepth: 0.12 } as const;
+export const BRAND_SINK = { drop: 10, shrink: 0.2, shade: 0.3, hole: 43, holeRate: 2.2, body: 5, bodyShrink: 0.012 } as const;
+
+export function brandSinkLook(sink: number): { y: number; scale: number; shade: number; hole: number } {
+  'worklet';
+  const depth = Math.max(0, Math.min(1, sink));
+  return { y: BRAND_SINK.drop * sink, scale: 1 - BRAND_SINK.shrink * sink, shade: BRAND_SINK.shade * depth, hole: Math.min(1, depth * BRAND_SINK.holeRate) };
+}
+
+export const BRAND_PRESS = { downMs: 55, restMs: 60, upMs: 240, chargedUpMs: 120, bottom: 0.08, flash: 0.9 } as const;
 
 export const BRAND_PULSE = { from: 1.04, reach: 1.55, ms: 650, alpha: 0.9 } as const;
 
-export const BRAND_FINISH = { downMs: 80, depth: 0.6, flash: 0.8, reach: 1.4, pulseMs: 520, alpha: 0.7, upMs: 220, restMs: 60, gatherMs: 210, gatherScale: 0.45, fadeMs: 180, fadeScale: 0.6 } as const;
+export const BRAND_FINISH = { downMs: 60, holdMs: 50, flash: 0.8, reach: 1.4, pulseMs: 520, alpha: 0.7, upMs: 200, restMs: 50, gatherMs: 210, gatherScale: 0.45, fadeMs: 180, fadeScale: 0.6 } as const;
 
 export const BRAND_MINI_PULSE = { ms: 420, from: 1.05, to: 1.9, alpha: 0.9 } as const;
 
 export const BRAND_SWAP_SCALE = { over: 0.2, under: 0.28 } as const;
 
-export const BRAND_CHARGE = { startMs: 150, fullMs: 1000, steps: 4, trembleFrom: 0.6 } as const;
+export const BRAND_CHARGE = { startMs: 150, fullMs: 1000, steps: 4 } as const;
 
 export const BRAND_BUTTON_PULSE = { reachPx: 18, chargeReachPx: 26, ms: 600, chargeMs: 250, width: 3, chargeWidth: 3, alpha: 0.95, echoFrom: 0.5, echoDelayMs: 90, echoReachPx: 12, echoChargeReachPx: 18, echoMs: 550, echoChargeMs: 200, echoAlpha: 0.55, previewAlpha: 0.55 } as const;
 
-export const BRAND_SOUND = { volume: 0.5, gain: 0.35, chargeGain: 0.6 } as const;
+export const BRAND_SOUND = { volume: 0.5, gain: 0.245, chargeGain: 0.26 } as const;
 
 export type BrandSoundLevel = 'normal' | 'medium' | 'strong';
 export type BrandStrikeHaptic = 'light' | 'lift' | 'strong';
@@ -76,9 +85,19 @@ export function brandRingsMs(rings: readonly BrandRing[]): number {
   return Math.max(...rings.map((ring) => ring.delayMs + ring.ms));
 }
 
+export function easeInQuad(t: number): number {
+  'worklet';
+  return t * t;
+}
+
 export function easeInCubic(t: number): number {
   'worklet';
   return t * t * t;
+}
+
+export function easeOutCubic(t: number): number {
+  'worklet';
+  return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
 export function easeOutQuad(t: number): number {
@@ -91,9 +110,8 @@ export function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-export function easeBack(t: number): number {
+export function easeBack(t: number, c = 1.9): number {
   'worklet';
-  const c = 1.9;
   return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
 }
 
@@ -116,10 +134,10 @@ export function brandPerimeterBand(fraction: number): BrandSlot {
 }
 
 type Key = 'u' | 'r' | 'd' | 'l';
-type Step = readonly [keys: string, gapMs: number, options?: { down?: number; up?: number; hold?: number; depth?: number }];
+type Step = readonly [keys: string, gapMs: number, options?: { down?: number; up?: number; hold?: number }];
 
 const KEY_SLOT: Record<Key, BrandSlot> = { u: 0, r: 1, d: 2, l: 3 };
-const MASH = { down: 28, up: 70 } as const;
+const MASH = { down: 45, hold: 35, up: 95 } as const;
 
 export const BRAND_COMBOS: readonly { name: string; steps: readonly Step[] }[] = [
   { name: 'Pulo duplo', steps: [['d', 70], ['d', 0]] },
@@ -127,12 +145,12 @@ export const BRAND_COMBOS: readonly { name: string; steps: readonly Step[] }[] =
   { name: 'Sequência leve', steps: [['l', 30], ['l', 30], ['l', 0]] },
   { name: 'Leve, leve, pesado', steps: [['l', 25], ['l', 110], ['r', 0]] },
   { name: 'Pulo + pesado', steps: [['d', 120], ['r', 0]] },
-  { name: 'Golpe carregado', steps: [['r', 0, { hold: 520, depth: 0.62 }]] },
+  { name: 'Golpe carregado', steps: [['r', 0, { hold: 460 }]] },
   { name: 'Usar item e atacar', steps: [['u', 200], ['l', 20], ['l', 0]] },
-  { name: 'Martelar', steps: Array.from({ length: 7 }, () => ['l', 0, MASH] as const) },
+  { name: 'Martelar', steps: Array.from({ length: 5 }, () => ['l', 0, MASH] as const) },
   { name: 'Pulo, ar, ar', steps: [['d', 80], ['l', 20], ['l', 0]] },
-  { name: 'Agarrar', steps: [['lr', 0, { depth: 0.6 }]] },
-  { name: 'Especial', steps: [['dr', 0, { depth: 0.6, hold: 220 }]] },
+  { name: 'Agarrar', steps: [['lr', 0]] },
+  { name: 'Especial', steps: [['dr', 0, { hold: 220 }]] },
   { name: 'Corre e pula', steps: [['l', 20], ['l', 120], ['d', 0]] },
   { name: 'Combo longo', steps: [['l', 20], ['l', 20], ['l', 90], ['d', 60], ['l', 20], ['l', 140], ['r', 0]] },
   { name: 'Esquiva e contra-ataque', steps: [['d', 40], ['d', 160], ['r', 0]] },
@@ -151,7 +169,7 @@ export const BRAND_MOVES: readonly BrandMove[] = [
   { kind: 'spin', dir: -1, ms: 460 },
 ];
 
-export const BRAND_PLAY = { leadMs: 120, comboTempoMin: 0.6, comboTempoSpan: 0.7, jitter: 0.45, gapJitter: 0.6, holdJitter: 0.3, afterComboMs: 240, afterMoveMs: 280, baseDown: 45, baseUp: 120, baseDepth: 0.66, upShare: 0.35, holdSink: 0.06, minPlanMs: 16000 } as const;
+export const BRAND_PLAY = { leadMs: 120, tempoMin: 0.9, tempoSpan: 0.25, jitter: 0.12, gapShare: 0.8, gapExtraMs: 15, gapJitter: 0.25, pauseJitter: 0.3, afterComboMs: 300, afterMoveMs: 280, down: 60, hold: 65, up: 150, minPlanMs: 16000 } as const;
 
 export interface BrandPress {
   at: number;
@@ -159,7 +177,6 @@ export interface BrandPress {
   down: number;
   hold: number;
   up: number;
-  depth: number;
 }
 
 export interface BrandTimedMove {
@@ -196,21 +213,20 @@ export function planBrandPlay(random: () => number = Math.random, minMs: number 
     const combo = pickOther(BRAND_COMBOS, lastCombo, random);
     lastCombo = combo;
     combos.push(combo.name);
-    const tempo = p.comboTempoMin + random() * p.comboTempoSpan;
+    const tempo = p.tempoMin + random() * p.tempoSpan;
     for (const [keys, gap, options] of combo.steps) {
-      const down = jit((options?.down ?? p.baseDown) * tempo);
-      const up = jit((options?.up ?? p.baseUp) * tempo);
-      const hold = options?.hold ? jit(options.hold, p.holdJitter) : 0;
-      const depth = options?.depth ?? p.baseDepth;
-      for (const key of keys) presses.push({ at: t, slot: KEY_SLOT[key as Key], down, hold, up, depth });
-      t += down + hold + up * p.upShare;
-      if (gap) t += jit(gap * tempo, p.gapJitter);
+      const down = jit((options?.down ?? p.down) * tempo);
+      const hold = jit((options?.hold ?? p.hold) * tempo);
+      const up = jit((options?.up ?? p.up) * tempo);
+      for (const key of keys) presses.push({ at: t, slot: KEY_SLOT[key as Key], down, hold, up });
+      t += down + hold + up;
+      if (gap) t += jit((gap * p.gapShare + p.gapExtraMs) * tempo, p.gapJitter);
     }
-    t += jit(p.afterComboMs);
+    t += jit(p.afterComboMs, p.pauseJitter);
     const move = pickOther(BRAND_MOVES, lastMove, random);
     lastMove = move;
     moves.push(move.kind === 'swap' ? { at: t, ms: move.ms, kind: 'swap', a: move.a, b: move.b, dir: 1 } : { at: t, ms: move.ms, kind: 'spin', a: 0, b: 0, dir: move.dir });
-    t += move.ms + jit(p.afterMoveMs);
+    t += move.ms + jit(p.afterMoveMs, p.pauseJitter);
   }
   return { presses, moves, durationMs: t, combos };
 }
@@ -238,28 +254,23 @@ function slotsAt(plan: BrandPlan, loops: number, time: number): number[] {
   return slots;
 }
 
-function pressScale(press: BrandPress, t: number): { scale: number; flash: number } | null {
+export function brandSinkAt(elapsedMs: number, down: number, hold: number, up: number): { sink: number; flash: number } | null {
   'worklet';
-  const local = t - press.at;
-  if (local < 0) return null;
-  if (local < press.down) {
-    const e = easeInCubic(local / press.down);
-    return { scale: 1 + (press.depth - 1) * e, flash: 0.8 * e };
+  if (elapsedMs < 0) return null;
+  if (elapsedMs < down) return { sink: easeInQuad(elapsedMs / down), flash: 0 };
+  if (elapsedMs < down + hold) {
+    const h = (elapsedMs - down) / hold;
+    return { sink: 1 + BRAND_PRESS.bottom * Math.sin(Math.PI * h), flash: BRAND_PRESS.flash * (1 - Math.min(1, ((elapsedMs - down) / BRAND_PRESS.restMs))) };
   }
-  if (local < press.down + press.hold) {
-    const h = (local - press.down) / press.hold;
-    return { scale: press.depth - BRAND_PLAY.holdSink * h, flash: 0.8 + 0.2 * h };
-  }
-  const u = (local - press.down - press.hold) / press.up;
-  if (u >= 1) return null;
-  const from = press.depth - (press.hold ? BRAND_PLAY.holdSink : 0);
-  return { scale: from + (1 - from) * easeBack(u), flash: 0.8 * (1 - u) };
+  const u = (elapsedMs - down - hold) / up;
+  return u >= 1 ? null : { sink: 1 - easeBack(u, 2.2), flash: 0 };
 }
 
 export interface BrandPose {
   x: number[];
   y: number[];
   scale: number[];
+  sink: number[];
   flash: number[];
   over: number;
   settled: number[];
@@ -276,6 +287,7 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
   const x = [0, 0, 0, 0];
   const y = [0, 0, 0, 0];
   const scale = [1, 1, 1, 1];
+  const sink = [0, 0, 0, 0];
   const flash = [0, 0, 0, 0];
   let over = -1;
   for (let i = 0; i < 4; i++) {
@@ -311,9 +323,9 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
     if (press.at > t) break;
     if (t - press.at > press.down + press.hold + Math.max(press.up, BRAND_MINI_PULSE.ms)) continue;
     const owner = slotsAt(plan, loopsMod, press.at).indexOf(press.slot);
-    const state = pressScale(press, t);
+    const state = brandSinkAt(t - press.at, press.down, press.hold, press.up);
     if (state) {
-      scale[owner] = Math.min(scale[owner], state.scale);
+      sink[owner] = state.sink;
       flash[owner] = Math.max(flash[owner], state.flash);
     }
     const ring = (t - press.at - press.down) / BRAND_MINI_PULSE.ms;
@@ -322,92 +334,90 @@ export function brandPlayPose(plan: BrandPlan, timeMs: number, loopCap = 12): Br
       rings.push({ x: BRAND_HOME[press.slot][0], y: BRAND_HOME[press.slot][1], progress: e, alpha: BRAND_MINI_PULSE.alpha * (1 - e), button: owner });
     }
   }
-  return { x, y, scale, flash, over, rings, settled };
+  return { x, y, scale, sink, flash, over, rings, settled };
 }
 
-export function brandFinishPose(elapsedMs: number): { buttonScale: number; flash: number; gather: number; markScale: number; opacity: number; done: boolean } {
+export function brandFinishPose(elapsedMs: number): { sink: number; flash: number; gather: number; buttonScale: number; markScale: number; opacity: number; done: boolean } {
   'worklet';
   const f = BRAND_FINISH;
-  let t = elapsedMs;
-  if (t < f.downMs) {
-    const e = easeInCubic(t / f.downMs);
-    return { buttonScale: 1 + (f.depth - 1) * e, flash: f.flash * e, gather: 0, markScale: 1, opacity: 1, done: false };
-  }
-  t -= f.downMs;
-  if (t < f.upMs) {
-    const u = t / f.upMs;
-    return { buttonScale: f.depth + (1 - f.depth) * easeBack(u), flash: f.flash * (1 - u), gather: 0, markScale: 1, opacity: 1, done: false };
-  }
-  t -= f.upMs + f.restMs;
-  if (t < 0) return { buttonScale: 1, flash: 0, gather: 0, markScale: 1, opacity: 1, done: false };
+  const press = brandSinkAt(elapsedMs, f.downMs, f.holdMs, f.upMs);
+  if (press) return { sink: press.sink, flash: press.flash * f.flash, gather: 0, buttonScale: 1, markScale: 1, opacity: 1, done: false };
+  let t = elapsedMs - f.downMs - f.holdMs - f.upMs - f.restMs;
+  if (t < 0) return { sink: 0, flash: 0, gather: 0, buttonScale: 1, markScale: 1, opacity: 1, done: false };
   if (t < f.gatherMs) {
     const e = easeInCubic(t / f.gatherMs);
-    return { buttonScale: 1 + (f.gatherScale - 1) * e, flash: 0, gather: e, markScale: 1, opacity: 1, done: false };
+    return { sink: 0, flash: 0, gather: e, buttonScale: 1 + (f.gatherScale - 1) * e, markScale: 1, opacity: 1, done: false };
   }
   t -= f.gatherMs;
   const e = easeInCubic(Math.min(1, t / f.fadeMs));
-  return { buttonScale: f.gatherScale, flash: 0, gather: 1, markScale: 1 + (f.fadeScale - 1) * e, opacity: 1 - e, done: t >= f.fadeMs };
+  return { sink: 0, flash: 0, gather: 1, buttonScale: f.gatherScale, markScale: 1 + (f.fadeScale - 1) * e, opacity: 1 - e, done: t >= f.fadeMs };
 }
 
-export const BRAND_FINISH_MS = BRAND_FINISH.downMs + BRAND_FINISH.upMs + BRAND_FINISH.restMs + BRAND_FINISH.gatherMs + BRAND_FINISH.fadeMs;
+export const BRAND_FINISH_MS = BRAND_FINISH.downMs + BRAND_FINISH.holdMs + BRAND_FINISH.upMs + BRAND_FINISH.restMs + BRAND_FINISH.gatherMs + BRAND_FINISH.fadeMs;
 export const BRAND_FINISH_PULSE_AT = BRAND_FINISH.downMs;
 
-export function brandPressPose(elapsedMs: number, charge = 0, from?: { scale: number; squashX: number; squashY: number }): { scale: number; flash: number; squashX: number; squashY: number } {
+export function brandPressMs(charge: number): number {
+  return BRAND_PRESS.downMs + BRAND_PRESS.restMs + BRAND_PRESS.upMs + BRAND_PRESS.chargedUpMs * charge;
+}
+
+export function brandPressPose(elapsedMs: number, charge = 0): { sink: number; flash: number } {
   'worklet';
   const p = BRAND_PRESS;
-  const upMs = p.upMs + p.chargedUpMs * charge;
-  let t = elapsedMs;
-  if (!from) {
-    if (t < p.downMs) {
-      const e = easeInCubic(t / p.downMs);
-      return { scale: 1 + (p.depth - 1) * e, flash: e, squashX: 1 + (p.squashX - 1) * e, squashY: 1 + (p.squashY - 1) * e };
-    }
-    t -= p.downMs;
-  }
-  const start = from ?? { scale: p.depth, squashX: p.squashX, squashY: p.squashY };
-  const u = Math.min(1, t / upMs);
-  const e = easeBack(u);
-  return { scale: start.scale + (1 - start.scale) * e, flash: 1 - u, squashX: start.squashX + (1 - start.squashX) * e, squashY: start.squashY + (1 - start.squashY) * e };
+  return brandSinkAt(elapsedMs, p.downMs, p.restMs, p.upMs + p.chargedUpMs * charge) ?? { sink: 0, flash: 0 };
 }
 
-export function brandHoldPose(heldMs: number): { scale: number; squashX: number; squashY: number; charge: number } {
+export const BRAND_BUTTON_HOLD = { brighten: 0.12, pressMs: 60, pressScale: 0.96, popMs: 260, popChargeMs: 80, popBack: 2.2 } as const;
+
+export function brandButtonPop(t: number): number {
   'worklet';
+  return easeBack(t, BRAND_BUTTON_HOLD.popBack);
+}
+
+export function brandButtonPopMs(charge: number): number {
+  return BRAND_BUTTON_HOLD.popMs + BRAND_BUTTON_HOLD.popChargeMs * charge;
+}
+
+export const BRAND_SHAKE = { from: 0.12, px: 0.35, chargePx: 1.35, hz: 9, chargeHz: 5, tilt: 0.28, releaseFrom: 0.25, releasePx: 2.2, releaseChargePx: 2.8, releaseMs: 135, swings: 2 } as const;
+
+export interface BrandShake {
+  x: number;
+  degrees: number;
+}
+
+export function brandHoldShake(heldMs: number): BrandShake {
+  'worklet';
+  const s = BRAND_SHAKE;
   const charge = brandCharge(heldMs);
-  const e = Math.min(1, heldMs / BRAND_PRESS.downMs);
-  return {
-    charge,
-    scale: 1 + (BRAND_PRESS.depth - BRAND_PRESS.chargedDepth * charge - 1) * e,
-    squashX: 1 + (BRAND_PRESS.squashX + 0.03 * charge - 1) * e,
-    squashY: 1 + (BRAND_PRESS.squashY - 0.04 * charge - 1) * e,
-  };
+  if (charge <= s.from) return { x: 0, degrees: 0 };
+  const k = (charge - s.from) / (1 - s.from);
+  const amp = s.px + s.chargePx * k;
+  const turn = (heldMs / 1000) * 2 * Math.PI * (s.hz + s.chargeHz * k);
+  return { x: Math.sin(turn) * amp, degrees: Math.sin(turn * 0.83 + 1) * amp * s.tilt };
 }
 
-export const BRAND_BUTTON_HOLD = { sinkPx: 1.5, chargeSinkPx: 1.5, shrink: 0.03, brighten: 0.12, tremblePx: 0.8, pressMs: 60 } as const;
-
-export interface BrandTone {
-  at: number;
-  from: number;
-  to: number;
-  length: number;
-  amp: number;
-  wave: 'sine' | 'triangle';
+export function brandReleaseShakeMs(charge: number): number {
+  'worklet';
+  return charge > BRAND_SHAKE.releaseFrom ? BRAND_SHAKE.releaseMs : 0;
 }
 
-export interface BrandPlimRecipe {
-  gain: number;
-  noise: { at: number; length: number; frequency: number; q: number; gain: number };
-  tones: BrandTone[];
+export function brandReleaseShake(progress: number, charge: number): BrandShake {
+  'worklet';
+  const s = BRAND_SHAKE;
+  if (progress >= 1 || charge <= s.releaseFrom) return { x: 0, degrees: 0 };
+  const x = Math.sin(progress * 2 * Math.PI * s.swings) * (s.releasePx + s.releaseChargePx * charge) * (1 - 0.25 * progress);
+  return { x, degrees: x * s.tilt };
 }
 
-export function brandPlimRecipe(charge = 0): BrandPlimRecipe {
-  const tones: BrandTone[] = [];
+export function brandPlimRecipe(charge = 0): SoundRecipe {
+  const tones: SoundTone[] = [];
+  const click = 3200 - 1400 * charge;
   if (charge > 0.05) tones.push({ at: 0.002, from: 590, to: 520, length: 0.1 + 0.14 * charge, amp: 0.32 * charge, wave: 'triangle' });
   tones.push({ at: 0.004, from: 1180, to: 1140, length: 0.09, amp: 0.35, wave: 'triangle' });
   tones.push({ at: 0.065, from: 1575, to: 1560, length: 0.16 + 0.22 * charge, amp: 0.28, wave: 'sine' });
   if (charge > 0.95) tones.push({ at: 0.13, from: 2360, to: 2350, length: 0.22, amp: 0.12, wave: 'sine' });
   return {
     gain: BRAND_SOUND.volume * BRAND_SOUND.gain * (1 + BRAND_SOUND.chargeGain * charge),
-    noise: { at: 0, length: 0.018, frequency: 3200 - 1400 * charge, q: 1.4, gain: 0.9 + 0.5 * charge },
+    noises: [{ at: 0, length: 0.018, from: click, to: click, amp: 0.9 + 0.5 * charge, q: 1.4, filter: 'bandpass', attack: 'tick' }],
     tones,
   };
 }
@@ -458,4 +468,4 @@ export function brandRectWedges(width: number, height: number, radius: number, f
 
 export const BRAND_SPLASH = { background: '#0a0a0e', size: 140, revealAfterMs: 350, revealMs: 380 } as const;
 
-export const BRAND_SOUND_COPY = { title: 'Sons', subtitle: 'O plim dos cliques principais' } as const;
+export const BRAND_SOUND_COPY = { title: 'Sons', subtitle: 'O plim dos cliques principais e os sons da votação rápida' } as const;

@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK_CARD_GLARE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
+import { deckFlipPose, deckOpeningMs, QUICK_CARD_GLARE, QUICK_DECK_ENTRANCE, QUICK_DECK_TILT, quickCardFoilRecipe, quickCardStyle, type QuickCardFoilLayer } from '@clube-do-jogo/domain';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from '../../apps/mobile/src/areas/voting/deck/capture';
 import { coverCrop, coverWindow, flowRows, letteringPlan, rowCount } from '../../apps/mobile/src/areas/voting/deck/card-layout';
-import { cardPose, cardTilt, entranceTotal, impactTime, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
-import { tossedCard } from '../../apps/mobile/src/areas/voting/deck/finale-motion';
-import { placeDust, placeStreaks, placeWisps } from '../../apps/mobile/src/areas/voting/deck/particle-motion';
+import { cardPose, cardTilt, frontShowing, pileSteps, STACK_PERSPECTIVE, stackSteps, type Step } from '../../apps/mobile/src/areas/voting/deck/entrance';
 import { bandPeriod, cardFoilPlan, cssGradientLine, foilMotion, foilPlan, motionAmount, motionStrength, HOT_DAMPING, paintShapes } from '../../apps/mobile/src/areas/voting/deck/foil';
 import { CARD_RATIO, cardEdge } from '../../apps/mobile/src/areas/voting/deck/geometry';
-import { DECK_FINALE, DECK_STYLE, DECK_TIMELINE as QUICK_DECK_ENTRANCE } from '../../apps/mobile/src/areas/voting/deck/style';
+import { DECK_STYLE } from '../../apps/mobile/src/areas/voting/deck/style';
 
 const near = (actual: number, expected: number, message?: string) => assert.ok(Math.abs(actual - expected) < 1e-6, message ?? `${actual} ≠ ${expected}`);
 const box = { x: 0, y: 0, width: 200, height: 100 };
@@ -202,71 +200,23 @@ test('only the cards in play tilt; reduced motion keeps the foil lit but the car
 });
 
 test('at the end of the deal every pile card faces up at its stack place, so the live stack takes over without a jump', () => {
-  const t = entranceTotal(false);
+  const t = deckOpeningMs(false);
   const identity = (p: number) => p;
   for (let depth = 0; depth < QUICK_DECK_ENTRANCE.maxCards; depth++) {
-    const pose = cardPose(t, depth, 12345, identity, identity);
+    const pose = cardPose(t, depth, 12345, 420, identity);
     const place = DECK_STYLE.stack[Math.min(depth, DECK_STYLE.stack.length - 1)];
-    assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale });
+    assert.deepEqual(pose, { x: place.x, y: place.y, r: place.rotate, s: place.scale, shown: true, inset: 0, glare: 0 });
     const steps = pileSteps(t, depth, 'front', pose, 300, 420);
     const flip = steps.find((step): step is { rotateY: number } => 'rotateY' in step);
     near(flip?.rotateY ?? 1, 0);
   }
 });
 
-function recorder(count: number) {
-  const sizes: number[] = [];
-  const xforms = Array.from({ length: count }, () => ({ set: (scos: number, ssin: number) => void sizes.push(Math.hypot(scos, ssin)) }));
-  const drawn = (place: () => void) => {
-    sizes.length = 0;
-    place();
-    assert.equal(sizes.length, count);
-    return sizes.filter((size) => size > 0).length;
-  };
-  return { xforms, drawn };
-}
-
-test('wisps only show while the charge gathers', () => {
-  const { xforms, drawn } = recorder(12);
-  const at = (t: number) => drawn(() => placeWisps(xforms, t, 100, 700, 0, 0, 300, 80));
-  assert.equal(at(99), 0);
-  assert.equal(at(700), 0);
-  assert.ok(at(500) > 0);
-});
-
-test('streaks and dust start at the impact and are gone when their life ends', () => {
-  const { xforms, drawn } = recorder(12);
-  for (const place of [(t: number) => placeStreaks(xforms, t, 1000, 400, 0, 0, 300, 120), (t: number) => placeDust(xforms, t, 1000, 400, 0, 0, 300, 100, 70)]) {
-    assert.equal(drawn(() => place(999)), 0);
-    assert.ok(drawn(() => place(1100)) === 12);
-    assert.equal(drawn(() => place(1400)), 0);
-  }
-});
-
-test('the hit pause holds the impact pose and then carries on late by its length', () => {
-  assert.equal(impactTime(1799, 1800, 50), 1799);
-  assert.equal(impactTime(1800, 1800, 50), 1800);
-  assert.equal(impactTime(1840, 1800, 50), 1800);
-  assert.equal(impactTime(1900, 1800, 50), 1850);
-});
-
-test('the entrance impact finishes inside the entrance, so no effect is cut off', () => {
-  assert.ok(QUICK_DECK_ENTRANCE.burstAt + DECK_STYLE.burst.hold + DECK_STYLE.burst.life <= entranceTotal(false));
-});
-
-test('every thrown card stays drawn until it has left the screen, within the finale', () => {
-  const [width, height, reach] = [400, 900, 60];
-  for (const fromY of [height * 0.25, height * 0.45, height * 0.65]) {
-    for (let i = 0; i < DECK_FINALE.cards; i++) {
-      let last: { y: number } | null = null;
-      for (let t = 0; t <= DECK_FINALE.life; t += 8) {
-        const card = tossedCard(i, t, width, height, fromY, reach);
-        if (card.shown) last = card;
-      }
-      assert.ok(last && last.y - reach > height - 40, `card ${i} stops at ${last?.y}`);
-      assert.equal(tossedCard(i, DECK_FINALE.life - DECK_FINALE.hold, width, height, fromY, reach).shown, false);
-    }
-  }
+test('the pile shows its back until the flip passes the edge and its front after', () => {
+  assert.equal(frontShowing(deckFlipPose(0).angle), false);
+  assert.equal(frontShowing(deckFlipPose(0.4).angle), false);
+  assert.equal(frontShowing(deckFlipPose(0.5).angle), true);
+  assert.equal(frontShowing(deckFlipPose(1).angle), true);
 });
 
 test('a cover that takes too long gives way to the face without it, and a quick one is used', async () => {

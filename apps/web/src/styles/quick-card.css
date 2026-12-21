@@ -483,7 +483,6 @@
 .qd-table {
   position: absolute;
   inset: 0;
-  perspective: 1100px;
 }
 .qd-pile {
   position: absolute;
@@ -503,3 +502,74 @@
   backface-visibility: hidden;
 }
 .qd-backside { transform: rotateY(180deg); }
+.qd-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.6% / 3.293%;
+  background: #fff;
+  opacity: 0;
+}
+.qd-effects {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(340%, 100vw);
+  height: min(244%, 100dvh);
+  max-width: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.qd-flash {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 100vw;
+  opacity: 0;
+  pointer-events: none;
+}
+.qd-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.qd-bubble,
+.qd-cap {
+  position: absolute;
+  inset: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+.qd-button {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.qd-hole,
+.qd-shade {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #000;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.qd-finale {
+  position: absolute;
+  pointer-events: none;
+}
+.qd-stage {
+  position: fixed;
+  width: 0;
+  height: 0;
+}
+.qd-stage .qd-effects {
+  width: min(1180px, 100vw);
+  height: min(1180px, 130dvh);
+}
+.qd-tossed {
+  position: absolute;
+  aspect-ratio: 63 / 88;
+}

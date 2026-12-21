@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Canvas, ClipOp, PaintStyle, Picture, Skia, type SkPaint, type SkPath } from '@shopify/react-native-skia';
-import { BRAND_BUTTON_HOLD, BRAND_BUTTON_PULSE, BRAND_CHARGE, BRAND_SLOT_COLORS, brandButtonRings, brandChargeStep, brandRectWedges, brandRingAt, brandRingsMs } from '@clube-do-jogo/domain';
+import { BRAND_BUTTON_HOLD, BRAND_BUTTON_PULSE, BRAND_SLOT_COLORS, brandButtonPop, brandButtonPopMs, brandButtonRings, brandCharge, brandChargeStep, brandHoldShake, brandRectWedges, brandReleaseShake, brandReleaseShakeMs, brandRingAt, brandRingsMs } from '@clube-do-jogo/domain';
 import { brandStrike } from './brand-sound';
 import { useCalm } from './feedback';
 import { haptic } from './haptics';
 
 const MARGIN = BRAND_BUTTON_PULSE.reachPx + BRAND_BUTTON_PULSE.chargeReachPx + BRAND_BUTTON_PULSE.width + BRAND_BUTTON_PULSE.chargeWidth;
-const CHARGE_MS = BRAND_CHARGE.fullMs - BRAND_CHARGE.startMs;
+const HOLD_MS = 60000;
 
 interface Box {
   width: number;
@@ -70,17 +70,22 @@ function RingCanvas({ box, charge, strikeAt, strikeCharge }: { box: Box; charge:
 
 export function useBrandButton(present: boolean, enabled: boolean, radius: number) {
   const calm = useCalm();
-  const charge = useSharedValue(0);
+  const held = useSharedValue(0);
+  const fading = useSharedValue(0);
+  const press = useSharedValue(0);
+  const shake = useSharedValue(1);
+  const charge = useDerivedValue(() => Math.max(brandCharge(held.get()), fading.get()));
   const strikeAt = useSharedValue(-1);
   const strikeCharge = useSharedValue(0);
   const released = useRef(0);
+  const run = useRef(0);
   const [box, setBox] = useState<Box | null>(null);
   const [live, setLive] = useState(false);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(idle.current), []);
 
   useAnimatedReaction(
-    () => brandChargeStep(charge.get()),
+    () => brandChargeStep(brandCharge(held.get())),
     (step, before) => {
       if (before !== null && step > before) scheduleOnRN(haptic.tick);
     },
@@ -88,35 +93,66 @@ export function useBrandButton(present: boolean, enabled: boolean, radius: numbe
 
   const shine = useAnimatedStyle(() => ({ opacity: BRAND_BUTTON_HOLD.brighten * charge.get() }));
 
+  const motion = useAnimatedStyle(() => {
+    const wobble = held.get() > 0 ? brandHoldShake(calm ? 0 : held.get()) : brandReleaseShake(shake.get(), strikeCharge.get());
+    return { transform: [{ translateX: wobble.x }, { rotate: `${wobble.degrees}deg` }, { scale: 1 - (1 - BRAND_BUTTON_HOLD.pressScale) * press.get() }] };
+  });
+
+  const rise = (after: number) => {
+    press.set(withTiming(0, { duration: brandButtonPopMs(after), easing: brandButtonPop }));
+  };
   const onPressIn = () => {
+    run.current += 1;
     clearTimeout(idle.current);
-    cancelAnimation(strikeAt);
+    for (const value of [strikeAt, shake, fading]) cancelAnimation(value);
     strikeAt.set(-1);
-    charge.set(0);
-    charge.set(withDelay(BRAND_CHARGE.startMs, withTiming(1, { duration: CHARGE_MS, easing: Easing.linear })));
+    shake.set(1);
+    fading.set(0);
+    held.set(0);
+    held.set(withTiming(HOLD_MS, { duration: HOLD_MS, easing: Easing.linear }));
+    press.set(withTiming(1, { duration: BRAND_BUTTON_HOLD.pressMs }));
     setLive(!calm);
   };
   const onPressOut = () => {
-    released.current = charge.get();
-    cancelAnimation(charge);
-    charge.set(withTiming(0, { duration: BRAND_BUTTON_HOLD.pressMs * 2 }));
+    released.current = brandCharge(held.get());
+    cancelAnimation(held);
+    held.set(0);
+    fading.set(released.current);
+    fading.set(withTiming(0, { duration: BRAND_BUTTON_HOLD.pressMs * 2 }));
+    rise(0);
     clearTimeout(idle.current);
     idle.current = setTimeout(() => setLive(false), 400);
   };
-  const strike = () => {
-    const c = released.current;
+  const land = (c: number, current: number) => {
     brandStrike(c);
-    if (calm) return;
+    if (calm || current !== run.current) return;
     const total = brandRingsMs(brandButtonRings(c));
     clearTimeout(idle.current);
     setLive(true);
-    strikeCharge.set(c);
     strikeAt.set(0);
     strikeAt.set(withTiming(total, { duration: total, easing: Easing.linear }));
     idle.current = setTimeout(() => {
       strikeAt.set(-1);
       setLive(false);
     }, total + 50);
+  };
+  const strike = () => {
+    const c = released.current;
+    released.current = 0;
+    const wait = calm ? 0 : brandReleaseShakeMs(c);
+    const current = run.current;
+    strikeCharge.set(c);
+    if (!wait) {
+      land(c, current);
+      return;
+    }
+    press.set(1);
+    shake.set(0);
+    shake.set(withTiming(1, { duration: wait, easing: Easing.linear }));
+    setTimeout(() => {
+      if (current === run.current) rise(c);
+      land(c, current);
+    }, wait);
   };
   const layer = present ? (
     <>
@@ -127,6 +163,7 @@ export function useBrandButton(present: boolean, enabled: boolean, radius: numbe
   return {
     enabled: present && enabled,
     layer,
+    motion,
     onPressIn,
     onPressOut,
     strike,

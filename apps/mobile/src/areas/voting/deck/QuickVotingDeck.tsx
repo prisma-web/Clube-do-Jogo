@@ -25,10 +25,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { keys, useClientSession, useRanking, useVoteActions, useVoteLedger, useVoteLimit, useVotePrivacy } from '@clube-do-jogo/client';
 import { voteLimitCap } from '@clube-do-jogo/data';
 import {
+  advanceDeckClock,
   answerInRound,
   claimQuickDeckOpened,
   clubErrorMessage,
+  DECK_BEATS,
+  DECK_FINALE,
+  deckOpeningMs,
   initialQuickDeckState,
+  phase,
+  QUICK_DECK_ENTRANCE,
   QUICK_DECK_HOLD_X,
   QUICK_DECK_PRELOAD,
   QUICK_DECK_TILT,
@@ -68,6 +74,7 @@ import { useReduceMotion } from '@/lib/motion';
 import { go, goBack } from '@/lib/nav';
 import { useColor } from '@/theme';
 import { haptic, Icon, Press, Text } from '@/ui/base';
+import { playDeckSound, warmDeckSounds } from '@/ui/brand-sound';
 import { Button, IconButton } from '@/ui/button';
 import { toast } from '@/ui/overlayStore';
 import { useClubCycle } from '../../club/use-club-cycle';
@@ -77,11 +84,11 @@ import { VoteReasonSheet } from '../VoteReasonSheet';
 import { cardAccessibilityLabel } from './card-paint';
 import { cardStore, useCardLook } from './card-store';
 import { DeckCanvas, EMPTY_SCENE, SpriteWarmer, type CardMotion, type DeckScene } from './DeckCanvas';
-import { advanceDealClock, cardTilt, entranceTotal, phase, STACK_PERSPECTIVE } from './entrance';
+import { cardTilt, STACK_PERSPECTIVE } from './entrance';
 import { CARD_RATIO, deckCardWidth } from './geometry';
 import { makeBurst } from './particles';
 import { Finale } from './Finale';
-import { DECK_BEATS, DECK_FINALE, DECK_STYLE, DECK_TIMELINE } from './style';
+import { DECK_STYLE } from './style';
 import { TiltSensor, useTiltValues } from './tilt';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -137,6 +144,7 @@ function resetMotion(m: CardMotion, depth: number, from: { x: number; y: number 
 const QUICK_DECK_VEIL = 0.84;
 const BLOCKED_OPACITY = 0.42;
 const DONE_WIDTH = 384;
+const MARK_SEED = 0.2;
 const MARK_SPRING = { duration: 700, dampingRatio: 0.42 } as const;
 
 const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
@@ -375,12 +383,12 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   );
 }
 
-function ChoiceDisc({ option, index, blocked, clock, dealing, reduced, leanX, leanY, onPress }: {
+function ChoiceDisc({ option, index, blocked, clock, veiled, reduced, leanX, leanY, onPress }: {
   option: (typeof VOTE_CHOICE_OPTIONS)[number];
   index: number;
   blocked: boolean;
   clock: SharedValue<number>;
-  dealing: boolean;
+  veiled: boolean;
   reduced: boolean;
   leanX: SharedValue<number>;
   leanY: SharedValue<number>;
@@ -392,12 +400,12 @@ function ChoiceDisc({ option, index, blocked, clock, dealing, reduced, leanX, le
   const lit = useSharedValue(0);
   const enter = useAnimatedStyle(() => {
     const rest = blocked ? BLOCKED_OPACITY : 1;
-    if (!dealing) return { opacity: rest, transform: [{ translateY: 0 }] };
+    if (!veiled) return { opacity: rest, transform: [{ translateY: 0 }] };
     const t = clock.get();
-    if (reduced) return { opacity: rest * phase(t, 0, DECK_TIMELINE.reducedDuration), transform: [{ translateY: 0 }] };
-    const p = buttonEasing(phase(t, DECK_TIMELINE.buttonsAt + index * DECK_TIMELINE.buttonsStagger, DECK_TIMELINE.buttonsDuration));
+    if (reduced) return { opacity: rest * phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
+    const p = buttonEasing(phase(t, QUICK_DECK_ENTRANCE.buttonsAt + index * QUICK_DECK_ENTRANCE.buttonsStagger, QUICK_DECK_ENTRANCE.buttonsDuration));
     return { opacity: rest * p, transform: [{ translateY: 16 * (1 - p) }] };
-  }, [blocked, dealing, reduced, index]);
+  }, [blocked, veiled, reduced, index]);
   const lean = useDerivedValue(() => (blocked ? 0 : Math.max(lit.get(), quickVoteLean(option.value, leanX.get(), leanY.get()))));
   const glow = useAnimatedStyle(() => ({ opacity: lean.get() }));
   return (
@@ -568,29 +576,38 @@ export function QuickVotingDeck() {
   }, [live, showing]);
 
   const dealing = deck.entrance === 'dealing';
-  const totalMs = entranceTotal(reduced);
+  const veiled = dealing || (showing && deck.entrance === 'waiting');
+  const totalMs = deckOpeningMs(reduced);
   const endOpening = useCallback(() => {
     setOpening(null);
     dispatchRef.current({ type: 'dealt' });
   }, []);
   const playing = useSharedValue(false);
+  const stopSound = useRef<(() => void) | null>(null);
+  const strikeImpact = useCallback(() => {
+    if (stopSound.current) stopSound.current = playDeckSound('impact');
+  }, []);
+  useEffect(() => {
+    if (!reduced) warmDeckSounds();
+  }, [reduced]);
   const advance = useCallback(
     (frame: FrameInfo) => {
       'worklet';
       if (!playing.get()) return;
       const before = clock.get();
-      const next = advanceDealClock(before, frame.timeSincePreviousFrame, totalMs);
+      const next = advanceDeckClock(before, frame.timeSincePreviousFrame, totalMs);
       clock.set(next);
       if (!reduced) {
         for (const beat of DECK_BEATS) {
           if (before < beat.at && next >= beat.at) scheduleOnRN(beatHaptic, beat.haptic);
         }
+        if (before < QUICK_DECK_ENTRANCE.burstAt && next >= QUICK_DECK_ENTRANCE.burstAt) scheduleOnRN(strikeImpact);
       }
       if (next < totalMs) return;
       playing.set(false);
       scheduleOnRN(endOpening);
     },
-    [clock, endOpening, playing, reduced, totalMs],
+    [clock, endOpening, playing, reduced, strikeImpact, totalMs],
   );
   const driver = useFrameCallback(advance, false);
   useEffect(() => {
@@ -598,11 +615,14 @@ export function QuickVotingDeck() {
     clock.set(0);
     playing.set(true);
     driver.setActive(true);
+    stopSound.current = reduced ? null : playDeckSound('build');
     return () => {
+      stopSound.current?.();
+      stopSound.current = null;
       playing.set(false);
       driver.setActive(false);
     };
-  }, [clock, dealing, driver, playing]);
+  }, [clock, dealing, driver, playing, reduced]);
 
   function skipOpening() {
     playing.set(false);
@@ -715,18 +735,18 @@ export function QuickVotingDeck() {
   const tilting = focused && foreground && !reduced && showing && !dealing && !deck.held && !finished;
   const [doneBox, setDoneBox] = useState<number | null>(null);
   const [markBox, setMarkBox] = useState<{ x: number; y: number } | null>(null);
-  const mark = useSharedValue(1);
-  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: mark.get() }] }));
+  const mark = useSharedValue(MARK_SEED);
+  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : mark.get() }] }));
   useEffect(() => {
     if (!finished) return;
     if (reduced) haptic.done();
-    if (!reduced) mark.set(withSequence(withTiming(0.2, { duration: 0 }), withDelay(DECK_FINALE.impactAt, withSpring(1, MARK_SPRING))));
+    if (!reduced) mark.set(withSequence(withTiming(MARK_SEED, { duration: 0 }), withDelay(DECK_FINALE.impactAt, withSpring(1, MARK_SPRING))));
   }, [finished, mark, reduced]);
   const headerStyle = useAnimatedStyle(() => {
-    if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };
+    if (!veiled) return { opacity: 1, transform: [{ translateY: 0 }] };
     const t = clock.get();
-    if (reduced) return { opacity: phase(t, 0, DECK_TIMELINE.reducedDuration), transform: [{ translateY: 0 }] };
-    const p = topEasing(phase(t, DECK_TIMELINE.topAt, DECK_TIMELINE.topDuration));
+    if (reduced) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
+    const p = topEasing(phase(t, QUICK_DECK_ENTRANCE.topAt, QUICK_DECK_ENTRANCE.topDuration));
     return { opacity: p, transform: [{ translateY: -8 * (1 - p) }] };
   });
 
@@ -820,7 +840,7 @@ export function QuickVotingDeck() {
               </View>
             </View>
           </View>
-          <View style={styles.controls} pointerEvents={dealing ? 'none' : 'auto'}>
+          <View style={styles.controls} pointerEvents={veiled ? 'none' : 'auto'}>
             {VOTE_CHOICE_OPTIONS.map((option, index) => (
               <ChoiceDisc
                 key={option.value}
@@ -828,7 +848,7 @@ export function QuickVotingDeck() {
                 index={index}
                 blocked={option.value === 'would_play' && wouldPlayBlocked}
                 clock={clock}
-                dealing={dealing}
+                veiled={veiled}
                 reduced={reduced}
                 leanX={leanX}
                 leanY={leanY}

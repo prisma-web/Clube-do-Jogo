@@ -133,6 +133,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
               }
             : onPress
       }
+      motion={variant === 'filled' ? brand.motion : undefined}
       onTapAt={look === 'filled' ? emitSparks : undefined}
       menu={menu}
       menuOnTap={menuOnTap}
@@ -141,6 +142,7 @@ export function Button({ title, children, icon, iconAfter, variant = 'filled', s
       className={`flex-row items-center justify-center rounded-button ${face.fill ? '' : box[look]} ${grow && size !== 'sm' ? 'gap-1.5 px-3' : s.box} ${wrap ? s.wrapped : s.height} ${block ? 'self-stretch' : ''} ${disabled ? 'opacity-70' : ''} ${className}`}
       style={[face.style, grow ? { flexGrow: grow, flexShrink: 1, flexBasis: 'auto' } : null]}
       {...press}
+      {...(brand.enabled ? { activeScale: 1 } : null)}
     >
       <ButtonFace fill={face.fill} inner={face.inner} radius={radius} />
       {brand.layer}

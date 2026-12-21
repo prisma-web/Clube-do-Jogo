@@ -284,7 +284,7 @@ test('two quick answers vote two different cards', async ({ page }) => {
   await expect(cardTitle(page)).not.toHaveText(second);
 });
 
-test('closing while the last card flies away keeps the deck closed', async ({ page }) => {
+async function reachLastCard(page: Page) {
   await openDeck(page);
   await currentTitle(page);
   const position = deck(page).getByLabel(/^Jogo \d+ de \d+$/);
@@ -296,6 +296,25 @@ test('closing while the last card flies away keeps the deck closed', async ({ pa
     await neutral.click();
     await expect(cardTitle(page)).not.toHaveText(shown);
   }
+  return neutral;
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the last vote ends on the finished screen, ${reducedMotion === 'reduce' ? 'still' : 'with a finale that clears itself'}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    const neutral = await reachLastCard(page);
+    await neutral.click();
+    await expect(deck(page).getByText('Você votou em todos os jogos')).toBeVisible();
+    const finale = page.locator('[data-quick-deck-finale]');
+    await expect(finale).toHaveCount(reducedMotion === 'reduce' ? 0 : 1, { timeout: 1500 });
+    await expect(finale).toHaveCount(0, { timeout: 6000 });
+    await deck(page).getByRole('button', { name: 'Fechar' }).last().click();
+    await expect(deck(page)).toBeHidden();
+  });
+}
+
+test('closing while the last card flies away keeps the deck closed', async ({ page }) => {
+  const neutral = await reachLastCard(page);
   await neutral.click();
   await page.keyboard.press('Escape');
   await expect(deck(page)).toBeHidden();
