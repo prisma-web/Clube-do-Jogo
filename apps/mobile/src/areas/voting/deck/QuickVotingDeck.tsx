@@ -144,6 +144,7 @@ function resetMotion(m: CardMotion, depth: number, from: { x: number; y: number 
 const QUICK_DECK_VEIL = 0.84;
 const BLOCKED_OPACITY = 0.42;
 const DONE_WIDTH = 384;
+const MARK_SEED = 0.2;
 const MARK_SPRING = { duration: 700, dampingRatio: 0.42 } as const;
 
 const beatHaptic = (kind: 'tick' | 'light' | 'lift') => haptic[kind]();
@@ -382,12 +383,12 @@ function DeckCard({ item, motion, depth, role, flight, held, shake, interactive,
   );
 }
 
-function ChoiceDisc({ option, index, blocked, clock, dealing, reduced, leanX, leanY, onPress }: {
+function ChoiceDisc({ option, index, blocked, clock, veiled, reduced, leanX, leanY, onPress }: {
   option: (typeof VOTE_CHOICE_OPTIONS)[number];
   index: number;
   blocked: boolean;
   clock: SharedValue<number>;
-  dealing: boolean;
+  veiled: boolean;
   reduced: boolean;
   leanX: SharedValue<number>;
   leanY: SharedValue<number>;
@@ -399,12 +400,12 @@ function ChoiceDisc({ option, index, blocked, clock, dealing, reduced, leanX, le
   const lit = useSharedValue(0);
   const enter = useAnimatedStyle(() => {
     const rest = blocked ? BLOCKED_OPACITY : 1;
-    if (!dealing) return { opacity: rest, transform: [{ translateY: 0 }] };
+    if (!veiled) return { opacity: rest, transform: [{ translateY: 0 }] };
     const t = clock.get();
     if (reduced) return { opacity: rest * phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
     const p = buttonEasing(phase(t, QUICK_DECK_ENTRANCE.buttonsAt + index * QUICK_DECK_ENTRANCE.buttonsStagger, QUICK_DECK_ENTRANCE.buttonsDuration));
     return { opacity: rest * p, transform: [{ translateY: 16 * (1 - p) }] };
-  }, [blocked, dealing, reduced, index]);
+  }, [blocked, veiled, reduced, index]);
   const lean = useDerivedValue(() => (blocked ? 0 : Math.max(lit.get(), quickVoteLean(option.value, leanX.get(), leanY.get()))));
   const glow = useAnimatedStyle(() => ({ opacity: lean.get() }));
   return (
@@ -575,6 +576,7 @@ export function QuickVotingDeck() {
   }, [live, showing]);
 
   const dealing = deck.entrance === 'dealing';
+  const veiled = dealing || (showing && deck.entrance === 'waiting');
   const totalMs = deckOpeningMs(reduced);
   const endOpening = useCallback(() => {
     setOpening(null);
@@ -733,15 +735,15 @@ export function QuickVotingDeck() {
   const tilting = focused && foreground && !reduced && showing && !dealing && !deck.held && !finished;
   const [doneBox, setDoneBox] = useState<number | null>(null);
   const [markBox, setMarkBox] = useState<{ x: number; y: number } | null>(null);
-  const mark = useSharedValue(1);
-  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: mark.get() }] }));
+  const mark = useSharedValue(MARK_SEED);
+  const markStyle = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : mark.get() }] }));
   useEffect(() => {
     if (!finished) return;
     if (reduced) haptic.done();
-    if (!reduced) mark.set(withSequence(withTiming(0.2, { duration: 0 }), withDelay(DECK_FINALE.impactAt, withSpring(1, MARK_SPRING))));
+    if (!reduced) mark.set(withSequence(withTiming(MARK_SEED, { duration: 0 }), withDelay(DECK_FINALE.impactAt, withSpring(1, MARK_SPRING))));
   }, [finished, mark, reduced]);
   const headerStyle = useAnimatedStyle(() => {
-    if (!dealing) return { opacity: 1, transform: [{ translateY: 0 }] };
+    if (!veiled) return { opacity: 1, transform: [{ translateY: 0 }] };
     const t = clock.get();
     if (reduced) return { opacity: phase(t, 0, QUICK_DECK_ENTRANCE.reducedDuration), transform: [{ translateY: 0 }] };
     const p = topEasing(phase(t, QUICK_DECK_ENTRANCE.topAt, QUICK_DECK_ENTRANCE.topDuration));
@@ -838,7 +840,7 @@ export function QuickVotingDeck() {
               </View>
             </View>
           </View>
-          <View style={styles.controls} pointerEvents={dealing ? 'none' : 'auto'}>
+          <View style={styles.controls} pointerEvents={veiled ? 'none' : 'auto'}>
             {VOTE_CHOICE_OPTIONS.map((option, index) => (
               <ChoiceDisc
                 key={option.value}
@@ -846,7 +848,7 @@ export function QuickVotingDeck() {
                 index={index}
                 blocked={option.value === 'would_play' && wouldPlayBlocked}
                 clock={clock}
-                dealing={dealing}
+                veiled={veiled}
                 reduced={reduced}
                 leanX={leanX}
                 leanY={leanY}
