@@ -3976,6 +3976,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      public_club_card: {
+        Args: { club_slug: string; with_picture?: boolean }
+        Returns: Json
+      }
       public_profile: { Args: { target_user: string }; Returns: Json }
       readable_library_user_ids: { Args: never; Returns: string[] }
       record_native_push_receipt: {

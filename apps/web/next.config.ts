@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { catalogEdge } from "./src/lib/catalog-edge";
 import { cfBackend, cfConnectSources } from "./src/lib/cf-backend";
+import { publicImageOrigins } from "./src/lib/image-hosts";
 import { localPreviewRefusal } from "./src/lib/local-preview";
 import { mediaConfig, mediaOrigins, mediaPrivateConfig, privateMediaOrigins } from "./src/lib/media-config";
 
@@ -15,29 +16,11 @@ const authOrigin = new URL(
 ).origin;
 const authSocket = authOrigin.replace(/^http/, "ws");
 
-function originOf(value: string | undefined) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
-
 const imageSources = [
   "'self'",
   "data:",
   "blob:",
-  "https://images.igdb.com",
-  "https://images.unsplash.com",
-  "https://lh3.googleusercontent.com",
-  "https://cdn.discordapp.com",
-  "https://avatars.githubusercontent.com",
-  "https://i.ytimg.com",
-  "https://raw.githubusercontent.com",
-  originOf(process.env.CATALOG_MEDIA_PUBLIC_URL),
-  ...mediaOrigins(),
+  ...publicImageOrigins(),
   ...privateMediaOrigins(),
   ...(localPreview ? [authOrigin] : []),
   ...(process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -71,6 +54,9 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),
+  },
+  outputFileTracingIncludes: {
+    "/api/og/**": ["./src/fonts/Geist-600.ttf"],
   },
   experimental: {
     staleTimes: { dynamic: 180 },

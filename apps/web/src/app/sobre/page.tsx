@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { Library, Palette, UsersRound } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { sitePageMetadata } from "@/lib/share-preview/pages";
 
 const questions: [string, string][] = [
   [
@@ -44,7 +44,7 @@ const features = [
   },
 ];
 
-export const metadata: Metadata = { title: "Sobre" };
+export const generateMetadata = () => sitePageMetadata("sobre", "/sobre", "Sobre");
 
 export default function AboutPage() {
   return (

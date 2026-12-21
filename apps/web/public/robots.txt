@@ -3,3 +3,14 @@ Disallow: /perfil
 Disallow: /listas
 Disallow: /convite
 Disallow: /novidades
+
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+User-agent: Discordbot
+User-agent: Slackbot
+User-agent: TelegramBot
+Allow: /perfil/
+Allow: /listas/
+Allow: /convite/
+Disallow: /novidades
