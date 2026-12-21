@@ -61,9 +61,9 @@ export async function checkExpoReceipts(env: Env, deps: { fetch: Fetcher; limit?
         `UPDATE native_push_installations AS n SET disabled_at = ?2, updated_at = ?2, version = version + 1
          FROM json_each(?1) v
          WHERE n.id = v.value ->> 'target_id' AND n.user_id = v.value ->> 'user_id'
-           AND n.expo_push_token = v.value ->> 'expo_push_token' AND n.disabled_at IS NULL`,
+           AND n.expo_push_token = v.value ->> 'expo_push_token' AND n.updated_at <= v.value ->> 'sent_at' AND n.disabled_at IS NULL`,
       )
-      .bind(JSON.stringify(gone.map(({ target_id, user_id, expo_push_token }) => ({ target_id, user_id, expo_push_token }))), now),
+      .bind(JSON.stringify(gone.map(({ target_id, user_id, expo_push_token, sent_at }) => ({ target_id, user_id, expo_push_token, sent_at }))), now),
     db
       .prepare(
         `UPDATE push_outbox SET status = v.value ->> 'status', last_error = v.value ->> 'error',
@@ -71,7 +71,7 @@ export async function checkExpoReceipts(env: Env, deps: { fetch: Fetcher; limit?
            expo_ticket_id = CASE WHEN v.value ->> 'clear' THEN NULL ELSE expo_ticket_id END, updated_at = ?2
          FROM json_each(?1) v
          WHERE push_outbox.id = v.value ->> 'id' AND push_outbox.expo_ticket_id = v.value ->> 'ticket'
-           AND push_outbox.status = 'sent' AND push_outbox.delivered_at IS NULL`,
+           AND +push_outbox.status = 'sent' AND push_outbox.delivered_at IS NULL`,
       )
       .bind(JSON.stringify(verdicts), now),
   ]);

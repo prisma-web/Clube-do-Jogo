@@ -149,12 +149,15 @@ tick stores each Expo ticket and the token it went to (`expo_ticket_id`, `expo_p
 | Receipt | `push_outbox` | Device |
 | --- | --- | --- |
 | `ok` | `delivered_at` set, stays `sent` | |
-| `DeviceNotRegistered` | `dead`, `last_error` | disabled, unless it registered another token since the send |
+| `DeviceNotRegistered` | `dead`, `last_error` | disabled, unless it registered again after the send (a reinstall that kept the token, or the app opening), which proves it alive |
 | any other error (`InvalidCredentials`, `MismatchSenderId`, …) | `failed`, `last_error` | |
 | none after 24 hours (Expo keeps receipts a day) | stays `sent`, `last_error = receipt_unavailable`, ticket cleared | |
 
-With nothing waiting, the job is one indexed D1 query and no request. A failed `getReceipts` changes nothing, and the
-next hour asks again.
+With nothing waiting, the job is one indexed D1 query (`push_outbox_receipts_due`) and no request. The verdict update
+names `+push_outbox.status` so SQLite drives it from the JSON list by primary key instead of scanning every `sent` row
+per verdict, which took seconds of CPU on 10,000 rows. A failed `getReceipts` changes nothing, and the next hour asks
+again. A `MessageRateExceeded` receipt ends as `failed`: the message was already handed to FCM or APNs, so a retry
+would repeat it on the devices that got it.
 
 Meeting notices (`urgent` in `push_outbox`) leave before everything else in the queue, chat included. The limit counts
 requests, because the Free plan allows 50 subrequests and 50 D1 queries per invocation. The busiest tick spends 33,
@@ -379,7 +382,8 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    `wrangler.jsonc` is public and holds neither the domain nor the D1 id, so the deploy uses a generated, git-ignored
    `wrangler.prod.jsonc` (runbook section 8 has the command); `d1` and `secret` commands find the Worker and the D1 by
    name. The code needs its tables even while a feature is off: without
-   `0005_expo_receipts.sql` every tick that sends through Expo fails to record its outcome; without
+   `0005_expo_receipts.sql` every tick that sends anything, web included, fails to record it, so the push is leased and
+   sent again up to five times; without
    `0004_neon_wakes.sql` every five-minute tick fails, so no push goes out; without
    `0003_email_codes.sql` the hourly cleanup fails whole, so expired sessions and states pile up too, and the email code
    routes answer `500` once their secrets are set.

@@ -116,6 +116,18 @@ describe("Expo push receipts", () => {
     assert.deepEqual(disabled(h), [{ user_id: ANA }]);
   });
 
+  it("keeps a device that registered again after the push, even with the same token", async () => {
+    const h = createHarness();
+    expo(h, { [`ticket-${tokenOf(ANA)}`]: { status: "error", details: { error: "DeviceNotRegistered" } } });
+    await sendTo(h, ANA);
+    h.advance(60_000);
+    await registerInstallation(h.env.OPS_DB, { userId: ANA, installationId: "reinstalled-ana", expoPushToken: tokenOf(ANA), platform: "android", appVersion: null }, h.now());
+    h.advance(RECEIPT_DELAY_MS);
+
+    assert.deepEqual(await check(h), { checked: 1, delivered: 0, failed: 0, gone: 1, expired: 0 });
+    assert.deepEqual(rows(h, "SELECT installation_id FROM native_push_installations WHERE disabled_at IS NULL"), [{ installation_id: "reinstalled-ana" }]);
+  });
+
   it("waits for a receipt Expo has not produced yet, and gives up on it after a day", async () => {
     const h = createHarness();
     expo(h, {});
