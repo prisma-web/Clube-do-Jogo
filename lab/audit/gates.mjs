@@ -65,7 +65,7 @@ export const CATALOG_COMMANDS = [
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
 export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
-export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
+export const STARTUP = { count: 10, warmup: 5, unit: "ms", attempts: 5 };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -227,6 +227,25 @@ function sampleProblems(name, measured, expected, machine) {
   return problems.map((problem) => `${name}: ${problem}`);
 }
 
+function throttleProblems(name, measured, expected) {
+  const problems = [];
+  const throttle = measured.thermalThrottle;
+  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
+  if (!counters.every((value) => Number.isInteger(value) && value >= 0)) problems.push("the machine's thermal throttle counters before and after are not recorded");
+  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
+    problems.push("a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(throttle.before, throttle.after))
+    problems.push(
+      `the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
+    );
+  const discarded = measured.discardedAttempts;
+  if (!Array.isArray(discarded) || discarded.length >= expected.attempts)
+    problems.push(`discarded attempts are not recorded, or there are ${expected.attempts} or more`);
+  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
+    problems.push("an attempt was discarded although the throttle counters it recorded did not move");
+  return problems.map((problem) => `${name}: ${problem}`);
+}
+
 export function gateMeasurements(files) {
   const latency = json(files, "latency.json");
   const startup = json(files, "android/startup.json");
@@ -234,29 +253,12 @@ export function gateMeasurements(files) {
   const machine = json(files, "machine.json");
   const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
-  const throttle = latency.thermalThrottle;
-  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
-  if (!counters.every((value) => Number.isInteger(value) && value >= 0))
-    problems.push("latency: thermal throttle counters before and after are not recorded");
-  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
-    problems.push("latency: a thermal throttle counter went down during the measurement");
-  else if (throttledBetween(throttle.before, throttle.after))
-    problems.push(
-      `latency: the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
-    );
-  const discarded = latency.discardedAttempts;
-  if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
-    problems.push(`latency: discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
-  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
-    problems.push("latency: an attempt was discarded although the throttle counters it recorded did not move");
+  problems.push(...throttleProblems("latency", latency, LATENCY), ...throttleProblems("startup", startup, STARTUP));
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);
   if (typeof startup.target !== "string" || !startup.target.includes("emulator") || !startup.target.includes("not a phone"))
     problems.push("startup: does not say it measures an emulator and not a phone");
-  const thermal = startup.thermalStatus;
-  if (![thermal?.before, thermal?.after].every(Number.isInteger)) problems.push("startup: the device's thermal status before and after is not recorded");
-  else if (thermal.before !== 0 || thermal.after !== 0) problems.push(`startup: the device reported thermal status ${thermal.before} before and ${thermal.after} after`);
   if (!SHA256.test(startup.apk?.sha256 ?? "") || startup.apk.sha256 !== build.apk?.sha256) problems.push("startup: measured another APK than the one this run built");
   if (startup.installed?.sha256 !== build.apk?.sha256) problems.push("startup: the APK installed on the emulator when it was measured is not the one this run built");
   const device = json(files, "android/device.json");

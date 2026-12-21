@@ -7,7 +7,7 @@ import { LATENCY, latencyStats } from "./audit/gates.mjs";
 import { accessToken, createAccount, supabaseKeys } from "./lib/accounts.mjs";
 import { currentLab, webUrl } from "./lib/lab.mjs";
 import { assertOwnStack } from "./lib/ownership.mjs";
-import { COOLDOWN, settled, throttleCounts, throttledBetween } from "./lib/thermal.mjs";
+import { measureCool, throttledBetween } from "./lib/thermal.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
 if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run through npm run lab:verify");
@@ -29,28 +29,15 @@ async function sample() {
 }
 
 async function attempt() {
-  const cooldown = { ...COOLDOWN, waitedMs: await settled() };
-  const thermalThrottle = { before: throttleCounts() };
   const before = loadavg();
   const warmup = [];
   for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample());
   const samples = [];
   for (let i = 0; i < LATENCY.count; i++) samples.push(await sample());
-  const after = loadavg();
-  thermalThrottle.after = throttleCounts();
-  return { cooldown, thermalThrottle, before, after, warmup, samples };
+  return { before, after: loadavg(), warmup, samples };
 }
 
-const discardedAttempts = [];
-let measured = await attempt();
-while (throttledBetween(measured.thermalThrottle.before, measured.thermalThrottle.after)) {
-  discardedAttempts.push(measured.thermalThrottle);
-  console.log(`Attempt ${discardedAttempts.length} was throttled: ${JSON.stringify(measured.thermalThrottle)}`);
-  if (discardedAttempts.length === LATENCY.attempts)
-    throw Error(`The machine throttled during each of ${LATENCY.attempts} attempts. Measure when it is cooler.`);
-  measured = await attempt();
-}
-const { cooldown, thermalThrottle, before, after, warmup, samples } = measured;
+const { cooldown, thermalThrottle, discardedAttempts, before, after, warmup, samples } = await measureCool(attempt, LATENCY.attempts);
 const result = {
   route: "accountExport",
   method: route.method,

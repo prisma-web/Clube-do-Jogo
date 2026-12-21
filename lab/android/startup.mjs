@@ -3,6 +3,7 @@ import { cpus, loadavg } from "node:os";
 import { join } from "node:path";
 import { STARTUP, latencyStats } from "../audit/gates.mjs";
 import { currentLab } from "../lib/lab.mjs";
+import { measureCool, throttledBetween } from "../lib/thermal.mjs";
 import { assertBuiltApkInstalled, assertOwnEmulator } from "./device.mjs";
 import { device } from "./ui.mjs";
 
@@ -22,20 +23,16 @@ function sample() {
   return Number(time);
 }
 
-function thermalStatus() {
-  const status = /^Thermal Status: (\d+)$/m.exec(app.shell("dumpsys", "thermalservice"))?.[1];
-  if (status === undefined) throw Error("dumpsys thermalservice reported no thermal status");
-  return Number(status);
+async function attempt() {
+  const before = loadavg();
+  const warmup = [];
+  for (let i = 0; i < STARTUP.warmup; i++) warmup.push(sample());
+  const samples = [];
+  for (let i = 0; i < STARTUP.count; i++) samples.push(sample());
+  return { before, after: loadavg(), warmup, samples };
 }
 
-const thermal = { before: thermalStatus() };
-const before = loadavg();
-const warmup = [];
-for (let i = 0; i < STARTUP.warmup; i++) warmup.push(sample());
-const samples = [];
-for (let i = 0; i < STARTUP.count; i++) samples.push(sample());
-const after = loadavg();
-thermal.after = thermalStatus();
+const { cooldown, thermalThrottle, discardedAttempts, before, after, warmup, samples } = await measureCool(attempt, STARTUP.attempts);
 app.shell("am", "force-stop", appId);
 const result = {
   metric: "cold start to first frame, TotalTime reported by am start -W",
@@ -47,8 +44,10 @@ const result = {
   stats: latencyStats(samples),
   loadAverage: { before, after },
   cores: cpus().length,
-  thermalStatus: thermal,
-  throttled: thermal.before !== 0 || thermal.after !== 0,
+  cooldown,
+  discardedAttempts,
+  thermalThrottle,
+  throttled: throttledBetween(thermalThrottle.before, thermalThrottle.after),
   device: { serial, avd },
   ...identity,
   target: "release build on a headless x86_64 emulator, not a phone: these numbers compare lab runs, not devices",

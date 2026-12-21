@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { settled, throttleCounts } from "../lib/thermal.mjs";
+import { measureCool, settled, throttleCounts } from "../lib/thermal.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "lab-thermal-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -54,4 +54,24 @@ test("thermal: a machine that never stops throttling fails with the counters it 
   const fake = clock([]);
   fake.read = () => ({ core: 0, package: count++ });
   await assert.rejects(settled({ ...fake, quietMs: 3000, limitMs: 10000, intervalMs: 1000 }), /still throttling after 10 s.*package 0→10/s);
+});
+
+function counters(...packages) {
+  let index = 0;
+  return () => ({ core: 0, package: packages[Math.min(index++, packages.length - 1)] });
+}
+
+test("thermal: measures again when the counters moved and keeps the first still attempt with the ones it discarded", async () => {
+  let runs = 0;
+  const result = await measureCool(async () => ({ run: ++runs }), 5, { read: counters(0, 1, 1, 1), settle: async () => 0, log: () => {} });
+  assert.equal(result.run, 2);
+  assert.deepEqual(result.discardedAttempts, [{ before: { core: 0, package: 0 }, after: { core: 0, package: 1 } }]);
+  assert.deepEqual(result.thermalThrottle, { before: { core: 0, package: 1 }, after: { core: 0, package: 1 } });
+});
+
+test("thermal: gives up after the last allowed attempt throttled", async () => {
+  let runs = 0;
+  const read = counters(...Array.from({ length: 10 }, (_, i) => i));
+  await assert.rejects(measureCool(async () => ++runs, 3, { read, settle: async () => 0, log: () => {} }), /throttled during each of 3 attempts/);
+  assert.equal(runs, 3);
 });

@@ -36,3 +36,17 @@ export async function settled({ read = throttleCounts, sleep = delay, now = Date
   }
   return now() - started;
 }
+
+export async function measureCool(measure, attempts, { read = throttleCounts, settle = settled, log = console.log } = {}) {
+  const discardedAttempts = [];
+  for (;;) {
+    const cooldown = { ...COOLDOWN, waitedMs: await settle() };
+    const thermalThrottle = { before: read() };
+    const measured = await measure();
+    thermalThrottle.after = read();
+    if (!throttledBetween(thermalThrottle.before, thermalThrottle.after)) return { ...measured, cooldown, thermalThrottle, discardedAttempts };
+    discardedAttempts.push(thermalThrottle);
+    log(`Attempt ${discardedAttempts.length} was throttled: ${JSON.stringify(thermalThrottle)}`);
+    if (discardedAttempts.length === attempts) throw Error(`The machine throttled during each of ${attempts} attempts. Measure when it is cooler.`);
+  }
+}

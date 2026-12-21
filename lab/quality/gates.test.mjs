@@ -126,8 +126,9 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.warmup = 0))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.target = "a phone"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalStatus.after = 2))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalStatus)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalThrottle.after.core += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalThrottle)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.discardedAttempts)), ["measurements"]);
   assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
 });
 
@@ -313,10 +314,10 @@ test("flow: ports that are not the lab's, an app pointed elsewhere, or a screen 
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });
 
-test("measurements: a cold start on another device, a negative thermal status or no warm-up samples", () => {
+test("measurements: a cold start on another device, a throttle counter that went down or no warm-up samples", () => {
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.device.serial = "emulator-5554"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.device)), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalStatus.after = -1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalThrottle.after.package -= 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.warmupSamples)), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.cores = 4))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.measuredAt = "2020-01-01T00:00:00.000Z"))), ["measurements"]);

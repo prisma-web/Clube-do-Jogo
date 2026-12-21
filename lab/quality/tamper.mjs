@@ -309,6 +309,19 @@ const cases = [
     },
   },
   {
+    name: "cold start throttled",
+    gate: "measurements",
+    change: (dir) => {
+      let note = "";
+      editJson(dir, "android/startup.json", (value) => {
+        const { after } = value.thermalThrottle;
+        note = `startup thermalThrottle.after.core ${after.core}→${after.core + 1}, throttled left false`;
+        after.core += 1;
+      });
+      return note;
+    },
+  },
+  {
     name: "report gutted",
     gate: "verdict",
     change: (dir) => {

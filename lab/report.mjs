@@ -92,6 +92,7 @@ const out = [
     return [
       `APK \`${build.apk.sha256}\` (${build.apk.bytes} bytes) built from \`${build.revision}\` in ${build.seconds} s, native project generation ${build.prebuild}. ${build.variant}.`,
       `Cold start, ${startup.count} samples after ${startup.warmup} warm-up, in ${startup.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
+      `Thermal throttle events on this machine during the samples: core ${startup.thermalThrottle.after.core - startup.thermalThrottle.before.core}, package ${startup.thermalThrottle.after.package - startup.thermalThrottle.before.package}${startup.throttled ? ", THROTTLED" : ""}. Attempts discarded for throttling: ${startup.discardedAttempts.length}.`,
       `This measures a ${startup.target}.`,
     ];
   }),
