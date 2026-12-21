@@ -68,7 +68,7 @@ const gameIcons: Record<Exclude<GameMenuKey, "favorite">, React.ReactNode> = {
   vote: icon(CircleCheck),
 };
 
-const gameIcon = (key: GameMenuKey, favorite: boolean) => (key === "favorite" ? icon(Heart, { fill: favorite }) : gameIcons[key]);
+export const gameIcon = (key: GameMenuKey, favorite: boolean) => (key === "favorite" ? icon(Heart, { fill: favorite }) : gameIcons[key]);
 
 function Hub({ game }: { game: DiaryGame }) {
   return game.image_url ? (

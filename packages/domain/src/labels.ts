@@ -1,6 +1,7 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
 import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
+import type { GameLog, GameStatus } from './diary';
 import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
@@ -1249,3 +1250,23 @@ export const revealPackLabels = {
   open: 'Abrir o pacote',
   close: 'Guardar as cartas',
 } as const;
+
+const friendActions: Record<GameStatus, string> = {
+  want: 'quer jogar',
+  playing: 'começou a jogar',
+  paused: 'pausou',
+  finished: 'terminou',
+  completed: 'fez 100%',
+  abandoned: 'largou',
+};
+
+export function friendActionLabel(name: string, log: Pick<GameLog, 'status_after' | 'replay' | 'rating' | 'review'>): string {
+  if (log.status_after === 'playing' && log.replay) return `${name} voltou a jogar`;
+  if (log.status_after) return `${name} ${friendActions[log.status_after]}`;
+  if (log.review) return `${name} resenhou`;
+  return `${name} ${log.rating ? 'deu nota' : 'registrou'}`;
+}
+
+export function clubNewsLabel(count: number): string {
+  return `${count > 99 ? '99+' : count} ${count === 1 ? 'novidade' : 'novidades'}`;
+}

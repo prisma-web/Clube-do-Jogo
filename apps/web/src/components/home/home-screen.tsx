@@ -4,7 +4,9 @@ import { useAppPick } from "@/components/app-provider";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
+import { useDesktop } from "@/hooks/use-desktop";
 import { ClubStrip } from "./club-strip";
+import { DesktopHome } from "./desktop/desktop-home";
 import { EveryoneFeed } from "./everyone-feed";
 import { FriendsFeed } from "./friends-feed";
 import { PendingVotesCard } from "./pending-votes-card";
@@ -14,6 +16,8 @@ const TABS = ["todos", "amigos"] as const;
 export function HomeScreen() {
   const { user } = useAppPick("user");
   const [tab, setTab] = useTabParam("ver", TABS, "todos");
+  const desktop = useDesktop();
+  if (desktop) return <DesktopHome tab={tab} onTab={setTab} />;
   if (!user)
     return (
       <div className="mx-auto w-full max-w-5xl">

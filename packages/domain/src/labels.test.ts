@@ -97,6 +97,8 @@ import {
   sortLabels,
   trailerLabels,
   meetingGameLabels,
+  clubNewsLabel,
+  friendActionLabel,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -655,4 +657,17 @@ test('club start copy speaks to admins and members, before and after the first g
   assert.equal(clubStartCopy({ admin: true, started: true }).title, 'Escolha o próximo jogo do clube');
   assert.equal(clubStartCopy({ admin: false, started: false }).title, 'O clube ainda não começou');
   assert.equal(clubStartCopy({ admin: false, started: true }).message, 'Quando um administrador escolher o próximo jogo, ele aparece aqui.');
+});
+
+test('a friend action names what the log did', () => {
+  const log = { status_after: null, replay: false, rating: null, review: null } as const;
+  assert.equal(friendActionLabel('Ana', { ...log, status_after: 'playing', replay: true }), 'Ana voltou a jogar');
+  assert.equal(friendActionLabel('Ana', { ...log, status_after: 'finished' }), 'Ana terminou');
+  assert.equal(friendActionLabel('Ana', { ...log, review: 'boa' }), 'Ana resenhou');
+  assert.equal(friendActionLabel('Ana', { ...log, rating: 4 }), 'Ana deu nota');
+  assert.equal(friendActionLabel('Ana', log), 'Ana registrou');
+});
+
+test('club news counts in singular, plural and capped', () => {
+  assert.deepEqual([clubNewsLabel(1), clubNewsLabel(3), clubNewsLabel(150)], ['1 novidade', '3 novidades', '99+ novidades']);
 });
