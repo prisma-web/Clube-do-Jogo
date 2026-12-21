@@ -128,6 +128,45 @@ describe("Expo push receipts", () => {
     assert.deepEqual(rows(h, "SELECT installation_id FROM native_push_installations WHERE disabled_at IS NULL"), [{ installation_id: "reinstalled-ana" }]);
   });
 
+  it("keeps a device that registered again while the push was on its way to Expo", async () => {
+    const h = createHarness();
+    expo(h, { [`ticket-${tokenOf(ANA)}`]: { status: "error", details: { error: "DeviceNotRegistered" } } });
+    const answer = h.outbound.respond;
+    h.outbound.respond = async (call) => {
+      if (call.url === EXPO_PUSH_URL) {
+        h.advance(1000);
+        await registerInstallation(h.env.OPS_DB, { userId: ANA, installationId: `installation-${ANA}`, expoPushToken: tokenOf(ANA), platform: "android", appVersion: null }, h.now());
+        h.advance(2000);
+      }
+      return answer(call);
+    };
+    await sendTo(h, ANA);
+    h.advance(RECEIPT_DELAY_MS);
+    assert.deepEqual(await check(h), { checked: 1, delivered: 0, failed: 0, gone: 1, expired: 0 });
+    assert.deepEqual(disabled(h), []);
+  });
+
+  it("finds due receipts by their index and writes verdicts by primary key, whatever the table sizes", async () => {
+    const h = createHarness();
+    expo(h, { [`ticket-${tokenOf(ANA)}`]: { status: "error", details: { error: "DeviceNotRegistered" } } });
+    await sendTo(h, ANA);
+    h.advance(RECEIPT_DELAY_MS);
+    const statements = new Set<string>();
+    const prepare = h.sqlite.prepare.bind(h.sqlite);
+    h.sqlite.prepare = (sql: string) => {
+      statements.add(sql);
+      return prepare(sql);
+    };
+    await check(h);
+    h.sqlite.prepare = prepare;
+    const plans = [...statements].map((sql) => prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((step) => String(step.detail)).join("\n"));
+    const planOf = (pattern: RegExp) => plans.filter((plan) => pattern.test(plan)).length;
+    assert.equal(plans.length, 3);
+    assert.equal(planOf(/SEARCH push_outbox USING INDEX push_outbox_receipts_due \(status=\? AND sent_at<\?\)$/), 1, plans.join("\n\n"));
+    assert.equal(planOf(/SCAN v .*\nSEARCH push_outbox USING INDEX sqlite_autoindex_push_outbox_1 \(id=\?\)/), 1, plans.join("\n\n"));
+    assert.equal(planOf(/SCAN v .*\nSEARCH n USING INDEX sqlite_autoindex_native_push_installations_1 \(id=\?\)/), 1, plans.join("\n\n"));
+  });
+
   it("waits for a receipt Expo has not produced yet, and gives up on it after a day", async () => {
     const h = createHarness();
     expo(h, {});

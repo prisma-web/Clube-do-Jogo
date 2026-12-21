@@ -771,8 +771,8 @@ segredos de login estão em `apps/cf-api/README.md` (Production).
       colunas anuláveis e um índice parcial em `push_outbox`. Aplique até a última com
       `npx wrangler d1 migrations apply OPS_DB --remote` antes de publicar o Worker, mesmo sem ligar o código por
       e-mail: sem a `0003`, a limpeza de hora em hora falha inteira, sem a `0004` nenhum tick funciona e nenhum push
-      sai, e sem a `0005` todo tick que envia algo (web incluído) falha ao gravar o resultado e reenvia a mesma
-      notificação até cinco vezes. Aplique a `0005` antes do deploy, nunca depois.
+      sai, e sem a `0005` todo tick que envia algo (web incluído) falha ao gravar o resultado e a mesma
+      notificação sai cinco vezes no total. Aplique a `0005` antes do deploy, nunca depois.
 - [ ] Cadastre os segredos com `npx wrangler secret put <NOME>`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e
       `VAPID_SUBJECT` de um par **novo**, guardado no gerenciador de senhas. A chave privada da Vercel é `Sensitive` e não
       se lê de volta. As assinaturas de hoje estão presas à chave pública antiga: no corte, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
