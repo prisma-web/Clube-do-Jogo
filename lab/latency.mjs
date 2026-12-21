@@ -14,12 +14,10 @@ if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run t
 const lab = currentLab();
 console.log(assertOwnStack(lab));
 const keys = supabaseKeys(lab);
-const account = await createAccount(keys, runId, "latencia");
-const token = await accessToken(keys, account.email);
 const route = apiRoutes.accountExport;
 const url = `${webUrl(lab)}${route.path}`;
 
-async function sample() {
+async function sample(token) {
   const started = performance.now();
   const response = await fetch(url, { method: route.method, headers: { authorization: `Bearer ${token}` } });
   await response.arrayBuffer();
@@ -28,12 +26,15 @@ async function sample() {
   return Math.round(elapsed * 1000) / 1000;
 }
 
+let attempts = 0;
 async function attempt() {
+  const account = await createAccount(keys, runId, `latencia${++attempts}`);
+  const token = await accessToken(keys, account.email);
   const before = loadavg();
   const warmup = [];
-  for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample());
+  for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample(token));
   const samples = [];
-  for (let i = 0; i < LATENCY.count; i++) samples.push(await sample());
+  for (let i = 0; i < LATENCY.count; i++) samples.push(await sample(token));
   return { before, after: loadavg(), warmup, samples };
 }
 

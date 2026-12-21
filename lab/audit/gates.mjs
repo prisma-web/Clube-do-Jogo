@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { declaration } from "../contract/typecheck.mjs";
-import { throttledBetween } from "../lib/thermal.mjs";
+import { COOLDOWN, throttledBetween } from "../lib/thermal.mjs";
 import { decodePng } from "./png.mjs";
 
 export const SUITES = [
@@ -227,11 +227,21 @@ function sampleProblems(name, measured, expected, machine) {
   return problems.map((problem) => `${name}: ${problem}`);
 }
 
-function throttleProblems(name, measured, expected) {
+const counts = (pair) =>
+  [pair?.before?.core, pair?.before?.package, pair?.after?.core, pair?.after?.package].every((value) => Number.isInteger(value) && value >= 0);
+
+function lastJson(raw) {
+  try {
+    return JSON.parse(lines(raw).at(-1));
+  } catch {
+    return null;
+  }
+}
+
+function throttleProblems(name, measured, expected, log) {
   const problems = [];
   const throttle = measured.thermalThrottle;
-  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
-  if (!counters.every((value) => Number.isInteger(value) && value >= 0)) problems.push("the machine's thermal throttle counters before and after are not recorded");
+  if (!counts(throttle)) problems.push("the machine's thermal throttle counters before and after are not recorded");
   else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
     problems.push("a thermal throttle counter went down during the measurement");
   else if (throttledBetween(throttle.before, throttle.after))
@@ -241,8 +251,17 @@ function throttleProblems(name, measured, expected) {
   const discarded = measured.discardedAttempts;
   if (!Array.isArray(discarded) || discarded.length >= expected.attempts)
     problems.push(`discarded attempts are not recorded, or there are ${expected.attempts} or more`);
-  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
+  else if (!discarded.every((attempt) => counts(attempt) && throttledBetween(attempt.before, attempt.after)))
     problems.push("an attempt was discarded although the throttle counters it recorded did not move");
+  else if (lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line)).length !== discarded.length)
+    problems.push(`its log reports another number of throttled attempts than the ${discarded.length} recorded`);
+  if (JSON.stringify(lastJson(log)?.thermalThrottle) !== JSON.stringify(throttle))
+    problems.push("its log ends with other thermal throttle counters than the ones recorded");
+  const cooldown = measured.cooldown;
+  if (!["quietMs", "limitMs", "intervalMs"].every((key) => cooldown?.[key] === COOLDOWN[key]))
+    problems.push(`did not wait with the lab's cooldown ${JSON.stringify(COOLDOWN)}`);
+  else if (!(cooldown.waitedMs >= cooldown.quietMs && cooldown.waitedMs <= cooldown.limitMs + cooldown.intervalMs))
+    problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, outside ${cooldown.quietMs} to ${cooldown.limitMs} ms`);
   return problems.map((problem) => `${name}: ${problem}`);
 }
 
@@ -253,7 +272,10 @@ export function gateMeasurements(files) {
   const machine = json(files, "machine.json");
   const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
-  problems.push(...throttleProblems("latency", latency, LATENCY), ...throttleProblems("startup", startup, STARTUP));
+  problems.push(
+    ...throttleProblems("latency", latency, LATENCY, text(files, "latency.log")),
+    ...throttleProblems("startup", startup, STARTUP, text(files, "startup.log")),
+  );
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);

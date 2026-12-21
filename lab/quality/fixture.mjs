@@ -67,6 +67,10 @@ export function suiteLog({ label = "test", tests = 10, pass = 9, fail = 0, skipp
   ].join("\n");
 }
 
+export const THROTTLE = { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } };
+const COOLED = { quietMs: 10000, limitMs: 180000, intervalMs: 1000, waitedMs: 12000 };
+const measuredLog = (label) => stepLog(label, `stack is ours\n${JSON.stringify({ stats: {}, thermalThrottle: THROTTLE, throttled: false })}`);
+
 export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
   return JSON.stringify({
     route: "accountExport",
@@ -81,8 +85,9 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
     stats: latencyStats(samples),
     loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
     cores: 32,
+    cooldown: COOLED,
     discardedAttempts: [],
-    thermalThrottle: { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } },
+    thermalThrottle: THROTTLE,
     throttled: false,
     target: "next dev on the lab stack, not a production build",
     measuredAt: "2026-12-19T09:59:30.000Z",
@@ -157,8 +162,9 @@ export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i *
       loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
       cores: 32,
       measuredAt: "2026-12-19T10:03:00.000Z",
+      cooldown: COOLED,
       discardedAttempts: [],
-      thermalThrottle: { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } },
+      thermalThrottle: THROTTLE,
       throttled: false,
       device: DEVICE,
       apk: APK,
@@ -320,6 +326,7 @@ export function goodEvidence() {
     ...services(),
   };
   for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
+  for (const label of ["latency", "startup"]) files[`${label}.log`] = measuredLog(label);
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }

@@ -309,6 +309,22 @@ const cases = [
     },
   },
   {
+    name: "cooldown skipped",
+    gate: "measurements",
+    change: (dir) => {
+      editJson(dir, "latency.json", (value) => delete value.cooldown);
+      return "latency.json without its cooldown";
+    },
+  },
+  {
+    name: "throttled attempt hidden",
+    gate: "measurements",
+    change: (dir) => {
+      editText(dir, "latency.log", (text) => text.replace("\n", '\nAttempt 1 was throttled: {"before":{"core":0,"package":0},"after":{"core":0,"package":1}}\n'));
+      return "latency.log reports a throttled attempt that latency.json does not list";
+    },
+  },
+  {
     name: "cold start throttled",
     gate: "measurements",
     change: (dir) => {

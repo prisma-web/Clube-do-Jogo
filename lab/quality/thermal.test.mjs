@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { measureCool, settled, throttleCounts } from "../lib/thermal.mjs";
+import { COOLDOWN, measureCool, settled, throttleCounts, throttledBetween } from "../lib/thermal.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "lab-thermal-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -24,7 +24,7 @@ test("thermal: adds each counter across every cpu and skips folders that are not
     cpu1: { core_throttle_count: 4, package_throttle_count: 10 },
     cpufreq: {},
   });
-  assert.deepEqual(throttleCounts(root), { core: 7, package: 20 });
+  assert.deepEqual(throttleCounts(root), { core: 7, package: 20, cpus: 2 });
 });
 
 test("thermal: a machine without throttle counters fails and says what is missing", () => {
@@ -74,4 +74,22 @@ test("thermal: gives up after the last allowed attempt throttled", async () => {
   const read = counters(...Array.from({ length: 10 }, (_, i) => i));
   await assert.rejects(measureCool(async () => ++runs, 3, { read, settle: async () => 0, log: () => {} }), /throttled during each of 3 attempts/);
   assert.equal(runs, 3);
+});
+
+test("thermal: a counter that is not a count fails instead of reading as a number", () => {
+  const root = cpuTree("text", { cpu0: { core_throttle_count: "", package_throttle_count: 1 } });
+  assert.throws(() => throttleCounts(root), /core_throttle_count reads "", not a count/);
+});
+
+test("thermal: a move of either counter is a throttle, and a cpu that went offline cannot be compared", () => {
+  const still = { core: 1, package: 1, cpus: 2 };
+  assert.equal(throttledBetween(still, { ...still }), false);
+  assert.equal(throttledBetween(still, { ...still, core: 2 }), true);
+  assert.equal(throttledBetween(still, { ...still, package: 2 }), true);
+  assert.throws(() => throttledBetween(still, { ...still, cpus: 1 }), /2 cpus before and 1 after/);
+});
+
+test("thermal: options given in part keep the lab's quiet window", async () => {
+  const fake = clock([{ core: 0, package: 0 }]);
+  assert.equal(await settled({ read: fake.read, sleep: fake.sleep, now: fake.now }), COOLDOWN.quietMs);
 });
