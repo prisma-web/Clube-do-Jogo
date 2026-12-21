@@ -437,8 +437,8 @@ test('dragging the card shows the sign of the vote it would cast and lights that
   await page.keyboard.press('a');
   await expect(opening(page)).toHaveCount(0);
   const signs = page.locator('[data-deck-card="top"] .deck-tag');
-  const visible = () => signs.evaluateAll((all) => all.filter((sign) => getComputedStyle(sign).visibility === 'visible').map((sign) => sign.getAttribute('data-choice')));
-  const glowing = () => page.locator('.deck-glow i').evaluateAll((all) => all.filter((side) => Number(getComputedStyle(side).opacity) > 0.05).map((side) => side.getAttribute('data-choice')));
+  const visible = () => signs.evaluateAll((all) => all.filter((sign) => getComputedStyle(sign).visibility === 'visible').map((sign) => sign.getAttribute('data-sign')));
+  const glowing = () => page.locator('.deck-glow i').evaluateAll((all) => all.filter((side) => Number(getComputedStyle(side).opacity) > 0.05).map((side) => side.getAttribute('data-sign')));
   const box = (await deck(page).locator('[data-deck-card="top"]').boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   expect(await visible()).toEqual([]);

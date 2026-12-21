@@ -14,6 +14,8 @@ export const DECK_TAG = {
   slide: 5,
   formMs: 0.14,
   lightRows: 3,
+  margin: 32,
+  maxShift: 0.3,
 } as const;
 
 export const DECK_TAG_COLORS: Record<VoteChoice, { light: string; tone: string; drop: string; glow: string }> = {
@@ -122,10 +124,16 @@ export function deckTagLit(art: DeckTagArt, pixel: DeckTagPixel, glint: number |
   return place <= 0 && place > -DECK_TAG.shineWidth;
 }
 
-export function deckTagShift(choice: VoteChoice, lean: number): number {
+export function deckTagHalf(art: DeckTagArt): number {
+  return (art.columns / 2 + 1) * art.unit;
+}
+
+export function deckTagShift(choice: VoteChoice, dx: number, half: number, place: { centre: number; screen: number; card: number }): number {
   'worklet';
   if (choice === 'neutral') return 0;
-  return (choice === 'would_play' ? -0.155 : 0.155) * lean;
+  const reach = place.card * DECK_TAG.maxShift;
+  if (choice === 'would_play') return 0 - Math.min(reach, Math.max(0, place.centre + dx + half - (place.screen - DECK_TAG.margin)));
+  return Math.min(reach, Math.max(0, DECK_TAG.margin - (place.centre + dx - half)));
 }
 
 export const DECK_GLOW = {

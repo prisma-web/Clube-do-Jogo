@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { DECK_GLOW, DECK_TAG as T, DECK_TAG_COLORS, deckEdgeGlow, deckGlowLeaving, deckTagArt, deckTagGlint, deckTagLit, deckTagPixel, deckTagShift, quickVoteLean, type DeckTagArt, type VoteChoice } from "@clube-do-jogo/domain";
+import { DECK_GLOW, DECK_TAG as T, DECK_TAG_COLORS, deckEdgeGlow, deckGlowLeaving, deckTagArt, deckTagGlint, deckTagHalf, deckTagLit, deckTagPixel, deckTagShift, quickVoteLean, type DeckTagArt, type VoteChoice } from "@clube-do-jogo/domain";
 import type { MotionValue } from "motion/react";
 import { prefersReducedMotion } from "@/lib/motion";
 
@@ -60,7 +60,12 @@ function DeckTag({ choice, x, y }: { choice: VoteChoice } & Motion) {
       before = lean;
       element.style.visibility = lean > 0 ? "visible" : "hidden";
       element.style.opacity = String(still ? lean : 1);
-      element.style.left = `${(0.5 + deckTagShift(choice, lean)) * 100}%`;
+      if (lean > 0) {
+        const card = element.parentElement!;
+        const box = card.getBoundingClientRect();
+        const place = { centre: box.left + box.width / 2 - x.get(), screen: window.innerWidth, card: card.offsetWidth };
+        element.style.left = `calc(50% + ${deckTagShift(choice, x.get(), deckTagHalf(art) * card.offsetWidth, place)}px)`;
+      }
       if (lean > 0) paintSign(canvas, art, lean, armedAt ? deckTagGlint(performance.now() - armedAt) : null, still);
     };
     draw();
@@ -74,7 +79,7 @@ function DeckTag({ choice, x, y }: { choice: VoteChoice } & Motion) {
   const columns = art.columns + PAD * 2;
   const rows = art.rows + PAD * 2 + 1;
   return (
-    <div ref={root} aria-hidden className="deck-tag" data-choice={choice} style={{ top: `${T.centre * 100}%`, width: `${columns * art.unit * 100}cqw`, visibility: "hidden" }}>
+    <div ref={root} aria-hidden className="deck-tag" data-sign={choice} style={{ top: `${T.centre * 100}%`, width: `${columns * art.unit * 100}cqw`, visibility: "hidden" }}>
       <canvas ref={sign} width={columns * SCALE} height={rows * SCALE} />
     </div>
   );
@@ -122,7 +127,7 @@ export function DeckGlow({ top, leaving }: { top: Motion | null; leaving: readon
   return (
     <div ref={root} aria-hidden className="deck-glow">
       {CHOICES.map((choice) => (
-        <i key={choice} data-choice={choice} style={{ background: glowBackground(choice), opacity: 0 }} />
+        <i key={choice} data-sign={choice} style={{ background: glowBackground(choice), opacity: 0 }} />
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import { PaintStyle, PointMode, Skia, StrokeCap, TileMode, type SkCanvas, type SkPaint, type SkPoint } from '@shopify/react-native-skia';
-import { DECK_GLOW, DECK_TAG as T, DECK_TAG_COLORS, deckEdgeGlow, deckGlowLeaving, deckGlowSpot, deckTagArt, deckTagFormed, deckTagGlint, deckTagLit, deckTagPixel, deckTagShift, quickVoteLean, type DeckTagArt, type VoteChoice } from '@clube-do-jogo/domain';
+import { DECK_GLOW, DECK_TAG as T, DECK_TAG_COLORS, deckEdgeGlow, deckGlowLeaving, deckGlowSpot, deckTagArt, deckTagFormed, deckTagGlint, deckTagLit, deckTagHalf, deckTagPixel, deckTagShift, quickVoteLean, type DeckTagArt, type VoteChoice } from '@clube-do-jogo/domain';
 
 const SEAM = 1.04;
 const CHOICES: readonly VoteChoice[] = ['would_play', 'would_not_play', 'neutral'];
@@ -16,6 +16,7 @@ interface TagWord {
   choice: VoteChoice;
   art: DeckTagArt;
   unit: number;
+  half: number;
   left: number;
   top: number;
   ink: SkPaint;
@@ -64,6 +65,7 @@ function makeWord(choice: VoteChoice, width: number): TagWord {
     choice,
     art,
     unit,
+    half: deckTagHalf(art) * width,
     left: (-art.columns / 2) * unit,
     top: (-(art.rows + 1) / 2) * unit,
     ink: dots(T.ink, unit * 3),
@@ -130,13 +132,13 @@ function drawWord(canvas: SkCanvas, word: TagWord, lean: number, popping: number
   drawLayers(canvas, word, layers, opacity);
 }
 
-export function drawTags(canvas: SkCanvas, tags: DeckTags, x: number, y: number, width: number, height: number, popping: number, opacity: number, still: boolean) {
+export function drawTags(canvas: SkCanvas, tags: DeckTags, x: number, y: number, width: number, height: number, centre: number, popping: number, opacity: number, still: boolean) {
   'worklet';
   for (const word of tags.words) {
     const lean = quickVoteLean(word.choice, x, y);
     if (lean <= 0) continue;
     canvas.save();
-    canvas.translate(width * (0.5 + deckTagShift(word.choice, lean)), height * T.centre);
+    canvas.translate(width / 2 + deckTagShift(word.choice, x, word.half, { centre, screen: tags.screen.width, card: width }), height * T.centre);
     drawWord(canvas, word, lean, popping, opacity, still);
     canvas.restore();
   }

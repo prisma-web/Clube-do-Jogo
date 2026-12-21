@@ -41,7 +41,7 @@ const drag: Record<VoteChoice, [number, number]> = { would_play: [SWIPE_X, 0], w
 test('at the vote point the whole pixel word is drawn in its own colours, never with an empty batch of pixels', () => {
   for (const choice of ['would_play', 'would_not_play', 'neutral'] as const) {
     const [x, y] = drag[choice];
-    const shot = paint((canvas) => drawTags(canvas, tags, x, y, CARD.width, CARD.height, 0, 1, false));
+    const shot = paint((canvas) => drawTags(canvas, tags, x, y, CARD.width, CARD.height, SCREEN.width / 2, 0, 1, false));
     assert.ok(shot.points.length >= 3 && shot.points.every((count) => count > 0));
     const want = hex(DECK_TAG_COLORS[choice].tone);
     let found = false;
@@ -55,7 +55,7 @@ test('at the vote point the whole pixel word is drawn in its own colours, never 
 });
 
 test('while the pixels are still arriving only part of the word is drawn, and nothing before the drag', () => {
-  const count = (x: number) => paint((canvas) => drawTags(canvas, tags, x, 0, CARD.width, CARD.height, 0, 1, false)).points.reduce((sum, n) => sum + n, 0);
+  const count = (x: number) => paint((canvas) => drawTags(canvas, tags, x, 0, CARD.width, CARD.height, SCREEN.width / 2, 0, 1, false)).points.reduce((sum, n) => sum + n, 0);
   assert.equal(count(0), 0);
   assert.ok(count(SWIPE_X * 0.35) < count(SWIPE_X));
   assert.ok(count(SWIPE_X * 0.35) > 0);
@@ -63,13 +63,23 @@ test('while the pixels are still arriving only part of the word is drawn, and no
 
 test('the blink at the vote point paints the word white for a moment', () => {
   const white = (popping: number) => {
-    const shot = paint((canvas) => drawTags(canvas, tags, SWIPE_X, 0, CARD.width, CARD.height, popping, 1, false));
+    const shot = paint((canvas) => drawTags(canvas, tags, SWIPE_X, 0, CARD.width, CARD.height, SCREEN.width / 2, popping, 1, false));
     let n = 0;
     for (let i = 0; i < shot.all.length; i += 4) if (shot.all[i + 3] === 255 && shot.all[i] === 255 && shot.all[i + 1] === 255 && shot.all[i + 2] === 255) n++;
     return n;
   };
   assert.ok(white(1) > 0);
   assert.equal(white(0), 0);
+});
+
+test('dragged to the side, the word moves back over the card so it ends inside the screen', () => {
+  const shot = paint((canvas) => {
+    canvas.translate((SCREEN.width - CARD.width) / 2 + SWIPE_X * 1.5, 100);
+    drawTags(canvas, tags, SWIPE_X * 1.5, 0, CARD.width, CARD.height, SCREEN.width / 2, 0, 1, false);
+  });
+  let right = 0;
+  for (let i = 0; i < shot.all.length; i += 4) if (shot.all[i + 3] > 0) right = Math.max(right, (i / 4) % SCREEN.width);
+  assert.ok(right > SCREEN.width * 0.7 && right <= SCREEN.width - 20, `the word ends at ${right}`);
 });
 
 test('the screen edge on the side of the vote lights up, the other edge stays dark', () => {

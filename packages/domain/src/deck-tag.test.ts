@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DECK_TAG, deckEdgeGlow, deckGlowLeaving, deckGlowSpot, deckTagArt, deckTagFormed, deckTagGlint, deckTagGlyphs, deckTagLit, deckTagPixel, deckTagShift } from './deck-tag';
+import { DECK_TAG, deckEdgeGlow, deckGlowLeaving, deckGlowSpot, deckTagArt, deckTagFormed, deckTagGlint, deckTagGlyphs, deckTagLit, deckTagPixel, deckTagHalf, deckTagShift } from './deck-tag';
 import { voteChoiceLabels } from './labels';
 import type { VoteChoice } from './types';
 
@@ -61,9 +61,16 @@ test('with reduced motion the whole word only fades in, without moving', () => {
   for (const pixel of art.pixels) assert.deepEqual(deckTagPixel(pixel, 'neutral', 0.05, true), { shown: true, dx: 0, dy: 0 });
 });
 
-test('the word slides against the drag, so it stays on the part of the card still on screen', () => {
-  assert.ok(deckTagShift('would_play', 1) < 0 && deckTagShift('would_not_play', 1) > 0);
-  assert.equal(deckTagShift('neutral', 1), 0);
+test('the word slides back over the card only as far as it takes to stay on screen, and leaves with the card when it flies', () => {
+  const place = { centre: 200, screen: 400, card: 300 };
+  const half = 120;
+  assert.equal(deckTagShift('would_play', 20, half, place), 0);
+  const pushed = deckTagShift('would_play', 100, half, place);
+  assert.equal(200 + 100 + pushed + half, 400 - DECK_TAG.margin);
+  assert.equal(deckTagShift('would_not_play', -100, half, place), -pushed);
+  assert.equal(deckTagShift('would_play', 900, half, place), -300 * DECK_TAG.maxShift);
+  assert.equal(deckTagShift('neutral', 0, half, place), 0);
+  assert.ok(Math.abs(deckTagHalf(deckTagArt('would_play')) - (deckTagArt('would_play').columns / 2 + 1) * deckTagArt('would_play').unit) < 1e-12);
 });
 
 test('the screen edge on the side of the vote glows stronger as the card nears the vote point and fades as it flies away', () => {

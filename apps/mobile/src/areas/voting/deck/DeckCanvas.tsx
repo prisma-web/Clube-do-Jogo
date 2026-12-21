@@ -164,7 +164,7 @@ export const DeckCanvas = memo(function DeckCanvas({ size, origin, width, height
       for (const sign of signs) {
         canvas.save();
         processTransform(canvas, sign.steps);
-        drawTags(canvas, tags, sign.x, sign.y, width, height, tagPop.get(), sign.alpha, reduced);
+        drawTags(canvas, tags, sign.x, sign.y, width, height, ox + width / 2, tagPop.get(), sign.alpha, reduced);
         canvas.restore();
       }
     }
