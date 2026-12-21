@@ -8,7 +8,7 @@ import { localCatalogDirectory, localCatalogEnabled, readLocalCatalog } from "@/
 import { readBodyCapped } from "@/lib/media";
 
 export const SHARE_IMAGE_MAX_BYTES = 4_000_000;
-const MAX_SIDE = 6_000;
+const MAX_SIDE = 4_096;
 const TIMEOUT_MS = 4_000;
 const VARIANTS_ON = process.env.NEXT_PUBLIC_CATALOG_VARIANTS === "1";
 const LOCAL_SCREENSHOT = /^\/api\/local-catalog\/([0-9a-f-]{36})\/screenshots\/([0-9a-f]{64})$/;

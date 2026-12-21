@@ -9,7 +9,7 @@ export const SHARE_JPEG_MAX_BYTES = 290_000;
 const QUALITIES = [86, 78, 68, 56] as const;
 const FONT = resolve(/*turbopackIgnore: true*/ process.cwd(), "src/fonts/Geist-600.ttf");
 const DRAWABLE = /[^\p{Script=Latin}\p{Script=Common}]|\p{Extended_Pictographic}/gu;
-const MAX_PIXELS = 40_000_000;
+const MAX_PIXELS = 10_000_000;
 
 const open = (image: SourceImage) => sharp(image.bytes, { limitInputPixels: MAX_PIXELS });
 

@@ -16,7 +16,7 @@ import {
 import { renderClub, renderGame, renderList, renderProfile, renderWall } from "./render";
 
 const CATALOG = "public, max-age=86400, s-maxage=2592000";
-const PERSONAL = "public, max-age=3600, s-maxage=3600";
+const PERSONAL = "public, max-age=300, s-maxage=300";
 const NEUTRAL = "public, max-age=60, s-maxage=60";
 
 interface ShareImage {
