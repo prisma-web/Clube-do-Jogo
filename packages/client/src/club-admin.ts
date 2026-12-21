@@ -167,13 +167,19 @@ function useRsvpCaches() {
   return rsvpActions(useQueryClient(), useClientSession());
 }
 
+function meetingsQuery(session: ReturnType<typeof useClientSession>, clubId: string) {
+  return {
+    queryKey: keys.meetings(session, clubId),
+    queryFn: (): Promise<ClubMeetingSummary[]> => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId)),
+  };
+}
+
 export function useMeetings(clubId: string | null | undefined, options: { staleTime?: number } = {}) {
   const session = useClientSession();
   const rsvp = useRsvpCaches();
   const query = useQuery<ClubMeetingSummary[], Error>({
-    queryKey: keys.meetings(session, clubId ?? ''),
+    ...meetingsQuery(session, clubId ?? ''),
     enabled: memberOrDemo(session) && !!clubId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     ...staleTimeOf(options),
   });
   const applyRsvp = (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) =>
@@ -191,12 +197,11 @@ export function useClubsMeetings(clubIds: readonly string[], options: { staleTim
   const session = useClientSession();
   return useQueries({
     queries: clubIds.map((clubId) => ({
-      queryKey: keys.meetings(session, clubId),
+      ...meetingsQuery(session, clubId),
       enabled: memberOrDemo(session),
-      queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId)),
       ...staleTimeOf(options),
     })),
-    combine: (results) => results.flatMap(({ data }, index) => (data ? [{ clubId: clubIds[index]!, meetings: data as ClubMeetingSummary[] }] : [])),
+    combine: (results) => results.flatMap(({ data }, index) => (data ? [{ clubId: clubIds[index]!, meetings: data }] : [])),
   });
 }
 

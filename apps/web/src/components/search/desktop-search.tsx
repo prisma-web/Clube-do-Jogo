@@ -4,6 +4,7 @@ import { useEffect, type RefObject } from "react";
 import { searchKindLabels } from "@clube-do-jogo/domain";
 import type { SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { SearchField } from "@/components/ui/search-field";
+import { isSearchShortcut } from "@/lib/search-shortcut";
 import { TabBar } from "@/components/ui/segmented";
 import { tabIds } from "@/components/ui/tab-swipe";
 import { AllResults } from "./all-results";
@@ -13,14 +14,10 @@ import { PeopleResults } from "./people-results";
 import { KIND_OPTIONS, ViewToggle } from "./search-controls";
 import { useGameFilters } from "./use-game-filters";
 
-const TYPING = "input, textarea, select, [contenteditable='true'], [role='dialog'], [role='alertdialog']";
-
 function useSlashFocus(field: RefObject<HTMLInputElement | null>) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target instanceof Element && event.target.closest(TYPING)) return;
-      if (document.querySelector("[role='dialog'][data-state='open']")) return;
+      if (!isSearchShortcut(event)) return;
       event.preventDefault();
       field.current?.focus();
       field.current?.select();

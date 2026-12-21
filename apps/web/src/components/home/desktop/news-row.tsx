@@ -7,6 +7,7 @@ import {
   GOTY_PATH,
   gotyCardSummary,
   gotyCopy,
+  gotyGamePageId,
   gotyPhase,
   gotyTiming,
   type StaffPostCard,
@@ -15,7 +16,8 @@ import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { GameCover } from "@/components/game-cover";
 import { buttonClass } from "@/components/ui/button";
-import { CoverRow } from "@/components/ui/cover-card";
+import { COVER_ROW, EdgeCover } from "@/components/ui/cover-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 const cardClass = "card group relative flex min-h-[7.5rem] overflow-hidden p-0 transition-colors duration-150 hover:bg-bg-3";
@@ -24,7 +26,16 @@ const linkClass = "text-headline text-label after:absolute after:inset-0 after:r
 function MemberGoty() {
   const event = useGotyEdition().data;
   const card = useGotyCard(event?.edition_year).data;
-  if (!event) return null;
+  if (!event)
+    return (
+      <div className={cardClass} aria-hidden>
+        <Skeleton className="w-80 shrink-0 self-stretch rounded-none" />
+        <div className="flex-1 space-y-2 self-center px-5">
+          <Skeleton className="h-5 w-1/3" />
+          <Skeleton className="h-4 w-1/2" />
+        </div>
+      </div>
+    );
   const summary = gotyCardSummary(gotyPhase(event), card?.answered, GOTY_2026_OFFICIAL_CATEGORIES.length);
   return (
     <GotyCard
@@ -51,11 +62,24 @@ function GotyCard({
   detail?: string;
   action: string;
   primary: boolean;
-  covers?: ReadonlyArray<{ id: string; title: string; image_url: string | null }>;
+  covers?: ReadonlyArray<{ id: string; title: string; image_url: string | null; game_id?: string | null }>;
 }) {
   return (
     <div className={cardClass}>
-      {covers.length > 0 && <CoverRow covers={covers} className="w-80 shrink-0 self-stretch rounded-none" />}
+      {covers.length > 0 && (
+        <span className="cover-row relative z-[1] w-80 shrink-0 self-stretch rounded-none">
+          {covers.slice(0, COVER_ROW).map((cover) => {
+            const gameId = gotyGamePageId(cover.game_id);
+            return gameId ? (
+              <Link key={cover.id} href={`/jogos/${gameId}`} aria-label={cover.title} className="relative">
+                <EdgeCover game={cover} className="size-full" />
+              </Link>
+            ) : (
+              <EdgeCover key={cover.id} game={cover} />
+            );
+          })}
+        </span>
+      )}
       <div className="flex min-w-0 flex-1 items-center gap-4 px-5 py-4">
         <div className="min-w-0 flex-1">
           <Link href={GOTY_PATH} className={linkClass}>

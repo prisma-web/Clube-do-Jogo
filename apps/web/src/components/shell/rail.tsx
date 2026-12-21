@@ -20,6 +20,7 @@ import { UserMenu } from "@/components/user-menu";
 import { useNav } from "@/hooks/use-nav-target";
 import { setRailWide, useRailWide } from "@/hooks/use-rail";
 import { clubHomeHref, sectionOf, type Section } from "@/lib/sections";
+import { isSearchShortcut } from "@/lib/search-shortcut";
 import { cn } from "@/lib/utils";
 
 const itemClass =
@@ -175,10 +176,7 @@ function useSearchShortcut() {
   const nav = useNav();
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog'], [role='alertdialog']")) return;
-      if (document.querySelector("[role='dialog'][data-state='open']")) return;
+      if (!isSearchShortcut(event)) return;
       event.preventDefault();
       nav.push("/jogos?buscar=1");
     };

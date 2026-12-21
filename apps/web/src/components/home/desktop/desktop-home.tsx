@@ -28,7 +28,7 @@ const TAB_OPTIONS = [
   { value: "amigos", label: "Amigos" },
 ] as const;
 
-const ORDER: ReadonlyArray<HomeSection["key"]> = ["recent", "upcoming", "announced", "reviews", "lists", "people"];
+const ORDER: ReadonlyArray<HomeSection["key"]> = ["trending", "recent", "upcoming", "announced", "reviews", "lists", "people"];
 
 function FriendsShelf({ onAll }: { onAll: () => void }) {
   const friends = useExploreFriends().data;
@@ -80,7 +80,11 @@ function Everyone({ home, onFriends }: { home: ExploreHome; onFriends: () => voi
   const { user } = useAppPick("user");
   const highlight = homeHighlight(home);
   const aside = highlight.ranked.length ? [] : home.announced.slice(0, HOME_RANKED - 1);
-  const rest = everyoneSections({ ...home, announced: home.announced.slice(aside.length) }, Boolean(user));
+  const shownTrending = highlight.ranked.length + (highlight.trending ? 1 : 0);
+  const rest = everyoneSections(
+    { ...home, trending: home.trending.slice(shownTrending), announced: home.announced.slice(aside.length) },
+    Boolean(user),
+  );
   const sections = ORDER.flatMap((key) => rest.filter((section) => section.key === key));
   return (
     <div className="space-y-12">
