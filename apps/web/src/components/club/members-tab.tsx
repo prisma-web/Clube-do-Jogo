@@ -86,7 +86,7 @@ function MembersSkeleton() {
   );
 }
 
-export function MembersTab({ gameId }: { gameId?: string }) {
+export function MembersTab({ gameId, wide = false, inviteElsewhere = false }: { gameId?: string; wide?: boolean; inviteElsewhere?: boolean }) {
   const { club, refresh } = useClub();
   const { user, showError } = useAppPick("user", "showError");
   const warm = usePersonWarmup();
@@ -165,7 +165,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
   const me = members.find((member) => member.user_id === user?.id);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4">
+    <div className={cn("mx-auto w-full space-y-4", !wide && "max-w-2xl")}>
       <div className="flex min-h-11 items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="tabular text-headline text-label">
@@ -173,10 +173,12 @@ export function MembersTab({ gameId }: { gameId?: string }) {
           </h2>
           {gameId && <ProgressSummary rows={progress.data} className="mt-1" />}
         </div>
-        <ButtonLink href={`/c/${club.slug}/convites`} size="sm" className="h-9 px-4">
-          <UserPlus aria-hidden />
-          Convidar
-        </ButtonLink>
+        {!inviteElsewhere && (
+          <ButtonLink href={`/c/${club.slug}/convites`} size="sm" className="h-9 px-4">
+            <UserPlus aria-hidden />
+            Convidar
+          </ButtonLink>
+        )}
       </div>
 
       <div className="min-h-[40svh] space-y-6">
@@ -192,8 +194,8 @@ export function MembersTab({ gameId }: { gameId?: string }) {
           />
         ) : (
           <DelayedSkeleton loading={(query.data === undefined && !query.error) || (Boolean(gameId) && progress.data === undefined && !progress.error)} fallback={<MembersSkeleton />}>
-            <div className="card overflow-hidden">
-              <ul className="divide-y divide-separator">
+            <div className={wide ? undefined : "card overflow-hidden"}>
+              <ul className={wide ? "members-grid" : "divide-y divide-separator"}>
                 {members.map((member) => {
                   const self = member.user_id === user?.id;
                   const canPromote = club.role === "owner" && member.role !== "owner";
@@ -204,7 +206,7 @@ export function MembersTab({ gameId }: { gameId?: string }) {
                     !self;
                   const row = progressByMember.get(member.user_id);
                   return (
-                    <li key={member.user_id} className="flex min-h-[3.75rem] items-center">
+                    <li key={member.user_id} className={cn("flex min-h-[3.75rem] items-center", wide && "card overflow-hidden")}>
                       <Link
                         href={profilePath(member.user_id, user?.id)}
                         onPointerDown={() => warm({ ...member, id: member.user_id })}
