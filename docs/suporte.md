@@ -1,6 +1,7 @@
 # Suporte: proposta de arquitetura
 
-Status: proposta para decisão (tarefa da reunião dos sócios de 15/12/2026). Nada aqui está implementado.
+Status: proposta (tarefa da reunião dos sócios de 15/12/2026), com a fase inicial decidida: os chamados vão por
+e-mail para `suporte@prismasoft.net`, e o processo formal fica para depois (seção 5). Nada aqui está implementado.
 
 Escopo: como um membro pede ajuda (chamado geral, relato de bug, problema de conta) e como os três sócios
 recebem, tratam e respondem, com custo zero ou quase, sem acordar o Neon à toa.
@@ -40,8 +41,9 @@ Google Play. O que muda entre as opções é o canal.
 
 ### Opção A: e-mail de suporte (Cloudflare Email Routing)
 
-- `suporte@prismasoft.net` recebe pelo Cloudflare Email Routing (grátis, só entrada) e encaminha para os três
-  sócios (ou para um grupo).
+- `suporte@prismasoft.net` recebe e redireciona para uma caixa interna. O endereço já existe; o destino do
+  redirecionamento não fica documentado no repositório. Se precisar de outro redirecionamento sem custo, o
+  Cloudflare Email Routing (grátis, só entrada) serve.
 - No app e no site, "Falar com o suporte" e "Relatar um problema" abrem um `mailto:` com assunto e corpo
   pré-preenchidos, incluindo o bloco técnico (ver seção 3).
 - A resposta sai por e-mail. Para responder como `suporte@` e não pelo e-mail pessoal, usar o SMTP da Resend
@@ -178,15 +180,18 @@ procedimento manual recorrente.
 Pendência antiga: pode haver linhas em `account_deletion_requests` do modo legado esperando processamento. Vale uma
 consulta de leitura (não feita aqui, por não mexer em produção).
 
-## 5. Recomendação
+## 5. Recomendação e decisão
+
+Decisão do Matheus (21/12/2026): por enquanto os chamados vão por e-mail para `suporte@prismasoft.net`. O processo
+formal (quem atende, triagem, fila) fica para depois. O prazo de resposta está **a definir**.
 
 Fazer em duas etapas:
 
-1. **Agora (antes de abrir ao público): opção A + página `/suporte`.** Página pública com perguntas frequentes,
+1. **Fase inicial, agora (antes de abrir ao público): opção A + página `/suporte`.** Página pública com perguntas frequentes,
    passo a passo de exclusão de conta e `suporte@prismasoft.net`; link em Ajustes no app e no site e na tela de
    entrada ("Não recebeu o código?"); `mailto:` com o bloco técnico. Resolve as exigências da Apple e do Google Play,
    cobre quem não consegue entrar e custa um PR pequeno. Atualizar os textos de `legal.ts` com o canal.
-2. **Depois, se o volume pedir (mais de alguns pedidos por semana ou casos repetidos): opção B** para relato de bug e
+2. **Processo formal, depois. Se o volume pedir (mais de alguns pedidos por semana ou casos repetidos): opção B** para relato de bug e
    conta, mantendo o e-mail como porta de entrada para quem não entra. A troca de e-mail pelo próprio membro entra
    como funcionalidade separada.
 
@@ -194,10 +199,10 @@ Descarto a opção C: põe dado de membro em terceiro, pesa no app e o plano gr�
 
 ## 6. Perguntas para o Matheus
 
-1. O DNS de `prismasoft.net` está na Cloudflare? O domínio já recebe e-mail em algum lugar (MX)? Isso decide se o
-   endereço é `suporte@prismasoft.net` ou um subdomínio.
-2. Para onde o suporte encaminha: os três e-mails pessoais, um grupo do Google, ou uma caixa só?
-3. Quem responde e em quanto tempo (por exemplo, rodízio semanal e resposta em até 2 dias úteis)? Isso vai na página.
+1. Respondida: o canal é `suporte@prismasoft.net`, que já recebe e redireciona para uma caixa interna.
+2. Respondida: o redirecionamento já existe; o destino não fica no repositório.
+3. Quem responde: fica para o processo formal, depois. Prazo de resposta: **a definir** (vai na página `/suporte`
+   quando for decidido).
 4. Qual plano da Resend estamos usando e quanto da cota os códigos de login já gastam?
 5. Quem é o responsável pelo tratamento e qual o canal LGPD (`legal.ts` ainda tem isso em aberto)? Pode ser o mesmo
    `suporte@`?
