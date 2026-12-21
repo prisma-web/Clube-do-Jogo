@@ -291,7 +291,8 @@ as contagens a partir dos votos existentes na mesma transação. Não apagam nad
 
 Só acrescenta: a tabela `private.registro_undos` e novas versões de `private.game_answer` e `undo_registro` (mesmas
 assinaturas). O botão Desfazer passa a receber um id e o banco restaura o retrato que ele mesmo guardou, em vez do
-que o pedido manda. Nenhuma linha existente muda, e o app e o site não precisam de versão nova.
+que o pedido manda. Um gatilho novo em `game_logs` também grava a hora do servidor em `created_at` quando o próprio
+membro insere a linha. Nenhuma linha existente muda, e o app e o site não precisam de versão nova.
 
 - [ ] Com o `db-migrations.yml` desligado, aplique à mão no Neon `clube-app`, com a conexão do `neondb_owner`
       (direta, sem `-pooler`), pelo caminho de `infra/neon-app/README.md`:
