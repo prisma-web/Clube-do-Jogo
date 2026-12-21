@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createList, DIARY_PAGE_SIZE, fetchCyclePeriods, fetchDiaryPage, fetchFavorites, fetchListDetail, fetchLists, fetchShelves, insertListItem, isListPositionTaken, reorderList } from './diary';
+import { createList, DIARY_GAME_COLUMNS, DIARY_PAGE_SIZE, GAME_DESCRIPTIONS_BATCH, fetchCyclePeriods, fetchDiaryPage, fetchFavorites, fetchGameDescriptions, fetchListDetail, fetchLists, fetchShelves, insertListItem, isListPositionTaken, reorderList } from './diary';
 import type { DataSupabaseClient } from './supabase';
 
 type Answer = { data?: unknown; error?: { code: string; message?: string } | null };
@@ -84,6 +84,35 @@ test('a malformed list id is a missing list, other errors are thrown', async () 
   assert.equal(await fetchListDetail(fake({ game_lists: [{ data: null }] }).supabase, 'x'), null);
   const error = { code: '500' };
   await assert.rejects(fetchListDetail(fake({ game_lists: [{ error }] }).supabase, 'x'), (thrown) => thrown === error);
+});
+
+test('a list opens with the lean game columns and no synopsis', async () => {
+  const list = { id: 'l', owner_id: 'u', title: 'Lista' };
+  const { supabase, calls } = fake({ game_lists: [{ data: { ...list, items: [{ position: 2, note: null, game: game('g2') }, { position: 1, note: 'n', game: game('g1') }] } }] });
+  const detail = await fetchListDetail(supabase, 'l');
+  const select = calls.find((call) => call[0] === 'game_lists' && call[1] === 'select');
+  assert.deepEqual(select, ['game_lists', 'select', `*, items:game_list_items(position,note,game:games(${DIARY_GAME_COLUMNS}))`]);
+  assert.doesNotMatch(String(select?.[2]), /description/);
+  assert.deepEqual(detail?.items.map((item) => item.game.id), ['g1', 'g2']);
+});
+
+test('synopses are read by game id in bounded batches and only the ones that exist are kept', async () => {
+  const ids = Array.from({ length: GAME_DESCRIPTIONS_BATCH + 1 }, (_, index) => `g${index}`);
+  const { supabase, calls } = fake({
+    games: [
+      { data: [{ id: 'g0', description: 'Primeiro' }, { id: 'g1', description: null }] },
+      { data: [{ id: `g${GAME_DESCRIPTIONS_BATCH}`, description: 'Último' }] },
+    ],
+  });
+  const descriptions = await fetchGameDescriptions(supabase, [...ids, 'g0']);
+  assert.deepEqual(descriptions, { g0: 'Primeiro', [`g${GAME_DESCRIPTIONS_BATCH}`]: 'Último' });
+  assert.deepEqual(calls.filter((call) => call[1] === 'select'), [['games', 'select', 'id,description'], ['games', 'select', 'id,description']]);
+  const batches = calls.filter((call) => call[1] === 'in');
+  assert.deepEqual(batches.map((call) => (call[3] as string[]).length), [GAME_DESCRIPTIONS_BATCH, 1]);
+  assert.deepEqual(calls.filter((call) => call[1] === 'limit').map((call) => call[2]), [GAME_DESCRIPTIONS_BATCH, 1]);
+  assert.deepEqual(await fetchGameDescriptions(fake({}).supabase, []), {});
+  const error = { code: '42501' };
+  await assert.rejects(fetchGameDescriptions(fake({ games: [{ error }] }).supabase, ['g']), (thrown) => thrown === error);
 });
 
 test('cycle periods read every club and skip a club that fails', async () => {

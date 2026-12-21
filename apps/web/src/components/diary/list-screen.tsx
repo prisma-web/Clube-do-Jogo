@@ -23,7 +23,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
-import { useClientSession, useListActions, useListDetail } from "@clube-do-jogo/client";
+import { useClientSession, useGameDescriptions, useListActions, useListDetail } from "@clube-do-jogo/client";
 import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
 import { countGames, libraryHref, listPath } from "@clube-do-jogo/domain";
 import { useDesktop } from "@/hooks/use-desktop";
@@ -188,8 +188,11 @@ function Detail({ detail }: { detail: ListDetail }) {
   const rows = pending ? pending.flatMap((id) => byId.get(id) ?? []) : items;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
   const editMode = own && ordering;
+  const [view] = useGameView();
+  const gameIds = useMemo(() => items.map((item) => item.game.id), [items]);
+  const descriptions = useGameDescriptions(gameIds, desktop && view === "list" && !editMode).data;
   const entries = rows.map<GameEntry>((entry, index) => ({
-    game: entry.game,
+    game: descriptions?.[entry.game.id] ? { ...entry.game, description: descriptions[entry.game.id] } : entry.game,
     note: entry.note,
     rank: list.ranked ? index + 1 : undefined,
     actions: own
@@ -302,17 +305,19 @@ function Detail({ detail }: { detail: ListDetail }) {
           <div className={cn("mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-subhead", soft)}>{byline}</div>
           <div className="mt-6 flex min-h-11 flex-wrap items-center gap-2.5">
             {own ? (
-              <>
-                <Button onClick={() => adding.show()}>
-                  <Plus aria-hidden />
-                  {listLabels.addGame}
-                </Button>
-                {items.length > 0 && !editMode && (
-                  <Button variant="gray" className={glass} onClick={() => setOrdering(true)}>
-                    {listLabels.reorder}
+              !editMode && (
+                <>
+                  <Button onClick={() => adding.show()}>
+                    <Plus aria-hidden />
+                    {listLabels.addGame}
                   </Button>
-                )}
-              </>
+                  {items.length > 0 && (
+                    <Button variant="gray" className={glass} onClick={() => setOrdering(true)}>
+                      {listLabels.reorder}
+                    </Button>
+                  )}
+                </>
+              )
             ) : (
               owner && <FollowButton userId={owner.id} name={owner.name} />
             )}

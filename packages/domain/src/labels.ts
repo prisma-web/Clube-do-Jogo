@@ -130,6 +130,7 @@ export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; 
 
 export const profileTotalLabels = {
   finished: { one: 'finalizado', many: 'finalizados' },
+  finishedGames: { one: 'jogo finalizado', many: 'jogos finalizados' },
   average: 'média',
 } as const;
 

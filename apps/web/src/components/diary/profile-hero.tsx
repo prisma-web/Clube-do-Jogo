@@ -44,6 +44,7 @@ function ProfileFrame({
   actions,
   identity,
   linked,
+  totals,
   children,
 }: {
   profileId: string;
@@ -52,6 +53,7 @@ function ProfileFrame({
   actions: React.ReactNode;
   identity: React.ReactNode;
   linked: boolean;
+  totals?: boolean;
   children: React.ReactNode;
 }) {
   const goBack = useAppBack(backHref);
@@ -66,11 +68,14 @@ function ProfileFrame({
           </button>
           <div className="flex gap-3">{!desktop && actions}</div>
         </div>
+        <button type="button" aria-label="Voltar" title="Voltar" onClick={goBack} className="scene-glass absolute left-[var(--page-x)] top-5 z-30 hidden size-9 place-items-center rounded-full transition-colors press:scale-[0.94] min-[900px]:grid">
+          <ChevronLeft aria-hidden className="size-[1.15rem]" strokeWidth={2.4} />
+        </button>
       </div>
       <div className={cn("relative", IDENTITY_OVER_BAND)}>
         {identity}
         <div data-reveal>
-          <ProfileNumbers profileId={profileId} linked={linked} />
+          <ProfileNumbers profileId={profileId} linked={linked} totals={totals} />
         </div>
         {desktop && actions && <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">{actions}</div>}
       </div>
@@ -129,7 +134,15 @@ export const ClosedProfileHero = personal(function ClosedProfileHero({
       backdrop={
         <ProfileBackdrop panels={[]} seed={profileId} className={BACKDROP_BOX} />
       }
-      actions={userId && profileId !== userId && <ProfileMenu profileId={profileId} name={name} onShare={desktop ? undefined : () => void shareProfile()} />}
+      actions={
+        userId &&
+        profileId !== userId && (
+          <>
+            {desktop && <CopyProfileLink profileId={profileId} />}
+            <ProfileMenu profileId={profileId} name={name} onShare={desktop ? undefined : () => void shareProfile()} />
+          </>
+        )
+      }
       identity={identity}
       linked={false}
     >
@@ -298,6 +311,7 @@ export const ProfileHero = personal(function ProfileHero({
       }
       identity={identity}
       linked={!audience}
+      totals
     >
       <div className="mt-3 space-y-4 sm:mt-5 min-[900px]:mt-9!">
         {loading ? <FavoritesShowcaseSkeleton /> : <FavoritesShowcase games={shown} />}

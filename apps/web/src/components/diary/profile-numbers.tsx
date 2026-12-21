@@ -19,7 +19,7 @@ function Count({ value, label }: { value: string; label: string }) {
   );
 }
 
-export const ProfileNumbers = personal(function ProfileNumbers({ profileId, linked }: { profileId: string; linked: boolean }) {
+export const ProfileNumbers = personal(function ProfileNumbers({ profileId, linked, totals }: { profileId: string; linked: boolean; totals?: boolean }) {
   const stats = useProfileStats(profileId);
   const [scale] = useRatingScale();
   if (stats.isLoading) return <div aria-hidden className={row} />;
@@ -41,7 +41,7 @@ export const ProfileNumbers = personal(function ProfileNumbers({ profileId, link
           </li>
         );
       })}
-      {profileTotals(stats.data, average === null ? null : formatAverageRating(average, scale)).map(({ key, value, label }) => (
+      {totals && profileTotals(stats.data, average === null ? null : formatAverageRating(average, scale)).map(({ key, value, label }) => (
         <li key={key} className={`${cell} max-[899px]:hidden`}>
           <Count value={value} label={label} />
         </li>

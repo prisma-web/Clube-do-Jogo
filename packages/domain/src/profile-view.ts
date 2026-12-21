@@ -19,17 +19,21 @@ export function profileNumbers(stats: Pick<VisibleProfileStats, ProfileNumber>) 
   }));
 }
 
+function finishedCount(finished: number, labels: { one: string; many: string }) {
+  return finished > 0 ? { value: format(finished), label: labels[finished === 1 ? 'one' : 'many'] } : null;
+}
+
 export function profileTotals(stats: Pick<VisibleProfileStats, 'finished'>, average: string | null) {
-  const totals: Array<{ key: 'finished' | 'average'; value: string; label: string }> = [];
-  if (stats.finished > 0)
-    totals.push({ key: 'finished', value: format(stats.finished), label: profileTotalLabels.finished[stats.finished === 1 ? 'one' : 'many'] });
-  if (average !== null) totals.push({ key: 'average', value: average, label: profileTotalLabels.average });
-  return totals;
+  const finished = finishedCount(stats.finished, profileTotalLabels.finished);
+  return [
+    ...(finished ? [{ key: 'finished' as const, ...finished }] : []),
+    ...(average === null ? [] : [{ key: 'average' as const, value: average, label: profileTotalLabels.average }]),
+  ];
 }
 
 export function profileHighlights(stats: Pick<VisibleProfileStats, 'finished' | 'average_rating'>) {
   return {
-    finished: stats.finished > 0 ? { value: format(stats.finished), label: stats.finished === 1 ? 'jogo finalizado' : 'jogos finalizados' } : null,
+    finished: finishedCount(stats.finished, profileTotalLabels.finishedGames),
     averageStars: stats.average_rating === null
       ? null
       : (stats.average_rating / 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 }),

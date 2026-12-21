@@ -59,6 +59,7 @@ export const keys = {
   stats: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'stats', userId] as const,
   lists: (s: Scope, ownerId: string) => ['diary', ...scopeOf(s), 'lists', ownerId] as const,
   list: (s: Scope, listId: string) => ['diary', ...scopeOf(s), 'list', listId] as const,
+  gameDescriptions: (s: Scope, gameIds: readonly string[]) => ['game-descriptions', ...scopeOf(s), [...gameIds].sort().join(',')] as const,
   listMemberships: (s: Scope, gameId: string) => ['diary', ...scopeOf(s), 'list-memberships', gameId] as const,
   follows: (s: Scope) => ['diary', ...scopeOf(s), 'follows'] as const,
   publicProfile: (s: Scope, userId: string) => ['diary', ...scopeOf(s), 'public-profile', userId] as const,
