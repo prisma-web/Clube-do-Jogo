@@ -207,6 +207,7 @@ export const ROUTE_CASES: RouteCase[] = [
     onCloudflare: ['worker club-memberships join', ...uses('member', 'GET clubs')],
   },
   { route: 'api/local-catalog/[[...path]]', as: 'visitor', params: {}, status: 404 },
+  { route: 'api/og/[...path]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/local-catalog/[[...path]]', method: 'POST', as: 'visitor', params: {}, body: {}, status: 404 },
   { route: 'api/media/avatar', method: 'POST', as: 'member', body: picture, status: 200 },
   { route: 'api/media/note', method: 'POST', as: 'member', body: picture, status: 200 },
