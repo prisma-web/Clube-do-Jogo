@@ -38,6 +38,7 @@ const build: Record<Name, Build> = {
   gameClubs: (s) => keys.gameClubs(s, 'g'),
   gameReviews: (s) => keys.gameReviews(s, 'g'),
   gameLists: (s) => keys.gameLists(s, 'g'),
+  gameDescriptions: (s) => keys.gameDescriptions(s, ['g']),
   similarGames: (s) => keys.similarGames(s, 'g', '12'),
   mugshots: (s) => keys.mugshots(s, 'g'),
   rewards: (s) => keys.rewards(s),
