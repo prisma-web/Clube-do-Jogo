@@ -64,6 +64,15 @@ BEGIN
  RETURN private.game_answer(me, game);
 END $$;
 
+CREATE OR REPLACE FUNCTION public.stamp_member_log() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+ IF current_user = 'authenticated' THEN NEW.created_at := now(); END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER stamp_member_log BEFORE INSERT ON public.game_logs FOR EACH ROW EXECUTE FUNCTION public.stamp_member_log();
+
+REVOKE ALL ON FUNCTION public.stamp_member_log() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.game_answer(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.undo_registro(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.undo_registro(jsonb) TO authenticated;

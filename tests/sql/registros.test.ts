@@ -290,6 +290,15 @@ step('a visibility nobody chose is marked until somebody chooses one', async () 
   assert.equal(await marked(), false);
 });
 
+step('a member inserting a log directly cannot choose when it was created', async () => {
+  await signIn('C');
+  const id = (await rows<{ id: string }>(`INSERT INTO game_logs(id, user_id, game_id, created_at, played_on, status_after)
+     VALUES (gen_random_uuid(), auth.uid(), $1, '2099-01-01', $2, 'finished') RETURNING id`, [G3, await today()]))[0].id;
+  const [{ created }] = await inspect(() => rows<{ created: boolean }>('SELECT created_at > now() - interval \'1 minute\' AND created_at <= now() AS created FROM game_logs WHERE id = $1', [id]));
+  assert.equal(created, true);
+  await call('delete_registro($1, $2)', [G3, id]);
+});
+
 step('installed apps inserting a log complete the current registro instead of doubling it', async () => {
   await signIn('C');
   await start(G1);
