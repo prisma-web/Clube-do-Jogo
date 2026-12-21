@@ -96,6 +96,8 @@ import {
   sortLabels,
   trailerLabels,
   meetingGameLabels,
+  clubNewsLabel,
+  friendActionLabel,
 } from './labels';
 import type { ClubBadge } from './badges';
 import { DIARY_VISIBILITY_LABELS } from './diary';
@@ -647,4 +649,17 @@ test('pins the words of the meeting game choice', () => {
   assert.equal(meetingGameLabels.meetingOf('Chrono Trigger'), 'Encontro de Chrono Trigger');
   assert.equal(meetingGameLabels.confirmed, 'Encontro confirmado');
   assert.equal(meetingGameLabels.gameSet, 'Jogo definido');
+});
+
+test('a friend action names what the log did', () => {
+  const log = { status_after: null, replay: false, rating: null, review: null } as const;
+  assert.equal(friendActionLabel('Ana', { ...log, status_after: 'playing', replay: true }), 'Ana voltou a jogar');
+  assert.equal(friendActionLabel('Ana', { ...log, status_after: 'finished' }), 'Ana terminou');
+  assert.equal(friendActionLabel('Ana', { ...log, review: 'boa' }), 'Ana resenhou');
+  assert.equal(friendActionLabel('Ana', { ...log, rating: 4 }), 'Ana deu nota');
+  assert.equal(friendActionLabel('Ana', log), 'Ana registrou');
+});
+
+test('club news counts in singular, plural and capped', () => {
+  assert.deepEqual([clubNewsLabel(1), clubNewsLabel(3), clubNewsLabel(150)], ['1 novidade', '3 novidades', '99+ novidades']);
 });

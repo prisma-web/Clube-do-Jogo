@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   errorText,
   fetchMeeting,
@@ -27,6 +27,7 @@ import {
   type ClubInviteListItem,
   type ClubInvitePreview,
   type ClubMeetingDetail,
+  type ClubMeetings,
   type ClubMeetingSummary,
   type ClubModerationData,
   type ClubPlan,
@@ -184,6 +185,19 @@ export function useMeetings(clubId: string | null | undefined, options: { staleT
       session.notify.show({ message: rsvpAnsweredMessage(status), undo: () => void applyRsvp(meeting.id, previous, status) });
   };
   return { ...query, answer };
+}
+
+export function useClubsMeetings(clubIds: readonly string[], options: { staleTime?: number } = {}): ClubMeetings[] {
+  const session = useClientSession();
+  return useQueries({
+    queries: clubIds.map((clubId) => ({
+      queryKey: keys.meetings(session, clubId),
+      enabled: memberOrDemo(session),
+      queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId)),
+      ...staleTimeOf(options),
+    })),
+    combine: (results) => results.flatMap(({ data }, index) => (data ? [{ clubId: clubIds[index]!, meetings: data as ClubMeetingSummary[] }] : [])),
+  });
 }
 
 export function useMeeting(meetingId: string, enabled = true) {

@@ -11,12 +11,25 @@ let claims: { sub: string } | null = null;
 let rpc: Record<string, { data: unknown; error: unknown }> = {};
 let searches: Array<{ query: string; sort?: string; limit?: number }> = [];
 let catalogDown = false;
+let rankedDown = false;
 let sessions: string[] = [];
 
 const client = (session: string) => ({
   rpc: async (name: string) => {
     sessions.push(`${session}:${name}`);
     return rpc[name] ?? { data: null, error: { message: `no ${name}` } };
+  },
+  from: (table: string) => {
+    sessions.push(`${session}:${table}`);
+    let ids: string[] = [];
+    const query = {
+      select: () => query,
+      in: (_column: string, values: string[]) => ((ids = values), query),
+      is: () => query,
+      then: (resolve: (value: unknown) => void) =>
+        resolve(rankedDown ? { data: null, error: { message: 'down' } } : { data: ids.map((id) => ({ ...game(id), description: `About ${id}.`, screenshot_urls: [`https://img.test/${id}.jpg`] })), error: null }),
+    };
+    return query;
   },
 });
 
@@ -63,6 +76,7 @@ beforeEach(() => {
   rpc = {};
   searches = [];
   catalogDown = false;
+  rankedDown = false;
   sessions = [];
 });
 
@@ -114,7 +128,7 @@ test('/api/explore reads a shared visitor home without any member session', asyn
   rpc.explore_home = { data: community(4), error: null };
   const response = await (await home).GET(explore('?anonymous=1'));
   assert.equal(response.headers.get('cache-control'), SHARED);
-  assert.deepEqual(sessions, ['visitor:explore_home'], 'the shared copy comes from a client with no cookies and no token');
+  assert.deepEqual(sessions, ['visitor:explore_home', 'visitor:games'], 'the shared copy comes from a client with no cookies and no token');
   assert.ok(!JSON.stringify((await response.json()).recent).includes('created_by'), 'the shared copy carries the public columns only');
 });
 
@@ -125,8 +139,21 @@ test('/api/explore never shares a request that carries a session, even when the 
     sessions = [];
     const response = await (await home).GET(explore('?anonymous=1', headers));
     assert.equal(response.headers.get('cache-control'), 'private, no-store', JSON.stringify(headers));
-    assert.deepEqual(sessions, ['request:explore_home'], JSON.stringify(headers));
+    assert.deepEqual(sessions, ['request:explore_home', 'request:games'], JSON.stringify(headers));
   }
+});
+
+test('/api/explore features the top trending game in full and keeps the rest of the home when that read fails', async () => {
+  rpc.explore_home = { data: community(4), error: null };
+  let body = await (await (await home).GET(explore())).json();
+  assert.equal(body.featured.id, 'community0');
+  assert.deepEqual(body.featured.screenshot_urls, ['https://img.test/community0.jpg']);
+  assert.ok(!JSON.stringify(body.featured).includes('created_by'), 'the featured game carries the public columns only');
+  rankedDown = true;
+  const response = await (await home).GET(explore('?anonymous=1'));
+  body = await response.json();
+  assert.deepEqual([response.status, body.trending.length, body.recent.length], [200, 4, 12]);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store', 'a home without its featured read is not shared');
 });
 
 test('/api/search/all brings a few games, lists and people, each saying if there is more', async () => {
