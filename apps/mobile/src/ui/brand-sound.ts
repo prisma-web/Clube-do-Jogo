@@ -1,33 +1,59 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { BRAND_SOUND_PREF, brandSoundLevel, brandStrikeHaptic, type BrandSoundLevel } from '@clube-do-jogo/domain';
+import { BRAND_SOUND_PREF, brandSoundLevel, brandStrikeHaptic, type BrandSoundLevel, type DeckSound } from '@clube-do-jogo/domain';
 import { getPref, usePref } from '@/lib/prefs';
 import normal from '../../assets/sounds/plim-normal.wav';
 import medium from '../../assets/sounds/plim-medium.wav';
 import strong from '../../assets/sounds/plim-strong.wav';
+import deckBuild from '../../assets/sounds/deck-build.wav';
+import deckFinale from '../../assets/sounds/deck-finale.wav';
+import deckImpact from '../../assets/sounds/deck-impact.wav';
 import { haptic } from './haptics';
 
-const SOURCES: Record<BrandSoundLevel, number> = { normal, medium, strong };
-let players: Record<BrandSoundLevel, AudioPlayer> | null = null;
+type Sound = BrandSoundLevel | DeckSound;
 
-function loaded() {
-  if (!players) {
+const SOURCES: Record<Sound, number> = { normal, medium, strong, build: deckBuild, impact: deckImpact, finale: deckFinale };
+const CLICKS: readonly Sound[] = ['normal', 'medium', 'strong'];
+const DECK: readonly Sound[] = ['build', 'impact', 'finale'];
+const players = new Map<Sound, AudioPlayer>();
+let ready = false;
+
+function loaded(sound: Sound): AudioPlayer {
+  if (!ready) {
+    ready = true;
     void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
-    players = { normal: createAudioPlayer(SOURCES.normal), medium: createAudioPlayer(SOURCES.medium), strong: createAudioPlayer(SOURCES.strong) };
   }
-  return players;
+  const player = players.get(sound) ?? createAudioPlayer(SOURCES[sound]);
+  players.set(sound, player);
+  return player;
+}
+
+const soundsOn = () => getPref(BRAND_SOUND_PREF, true);
+
+function play(sound: Sound): AudioPlayer | null {
+  if (!soundsOn()) return null;
+  const player = loaded(sound);
+  void player.seekTo(0).catch(() => undefined);
+  player.play();
+  return player;
 }
 
 export const useBrandSounds = () => usePref<boolean>(BRAND_SOUND_PREF, true);
 
 export function warmBrandSound() {
-  if (getPref(BRAND_SOUND_PREF, true)) loaded();
+  if (soundsOn()) CLICKS.forEach(loaded);
+}
+
+export function warmDeckSounds() {
+  if (soundsOn()) DECK.forEach(loaded);
 }
 
 export function playPlim(charge = 0) {
-  if (!getPref(BRAND_SOUND_PREF, true)) return;
-  const player = loaded()[brandSoundLevel(charge)];
-  void player.seekTo(0).catch(() => undefined);
-  player.play();
+  play(brandSoundLevel(charge));
+}
+
+export function playDeckSound(sound: DeckSound): () => void {
+  const player = play(sound);
+  return () => player?.pause();
 }
 
 export function brandStrike(charge = 0) {

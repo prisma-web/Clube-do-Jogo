@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { QUICK_CARD_BACK_DOTS, quickCardBackArtSvg, quickCardBackMarkSvg } from './quick-card-back';
+import { QUICK_CARD_BACK_DOTS, quickCardBackArtSvg, quickCardBackMarkSvg, quickCardBubbleSvg, quickCardButtonSvg } from './quick-card-back';
 
 test('the card back art is one deterministic SVG sized like the card, with the four console colours', () => {
   const art = quickCardBackArtSvg();
@@ -15,4 +15,17 @@ test('the card back mark is the logo bubble with one dome per console colour', (
   assert.match(mark, /^<svg [^>]*viewBox="-250 -250 500 500"/);
   assert.equal(mark.match(/<radialGradient /g)?.length, QUICK_CARD_BACK_DOTS.length);
   assert.ok(mark.trim().endsWith('</svg>'));
+});
+
+test('the opening draws the same mark in parts: the bubble without domes and one dome per button', () => {
+  const mark = quickCardBackMarkSvg();
+  const bubble = quickCardBubbleSvg();
+  assert.match(bubble, /viewBox="-250 -250 500 500"/);
+  assert.equal(bubble.match(/<radialGradient /g), null);
+  QUICK_CARD_BACK_DOTS.forEach((_, slot) => {
+    const button = quickCardButtonSvg(slot);
+    assert.match(button, /viewBox="-50 -50 100 100"/);
+    const gradient = /<radialGradient [\s\S]*?<\/radialGradient>/.exec(button)![0];
+    assert.ok(mark.includes(gradient));
+  });
 });

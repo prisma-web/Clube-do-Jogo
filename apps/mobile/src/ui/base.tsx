@@ -1,6 +1,7 @@
 import { createElement, useRef } from 'react';
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from 'react-native';
+import { Text as RNText, type TextProps as RNTextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { Touchable, type TouchableProps } from 'react-native-gesture-handler';
+import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { withUniwind } from 'uniwind';
 import { useColor, useTint } from '@/theme';
 import { fontFamily, useThemeTokens } from '@/theme/surfaces';
@@ -59,6 +60,7 @@ export function Icon({ name, size = 20, color = 'label', strokeWidth = 2, fill }
 }
 
 const StyledTouchable = withUniwind(Touchable);
+const MovingTouchable = withUniwind(Animated.createAnimatedComponent(Touchable)) as typeof StyledTouchable;
 
 export interface PressProps extends Omit<TouchableProps, 'onPress' | 'onLongPress'> {
   className?: string;
@@ -71,14 +73,17 @@ export interface PressProps extends Omit<TouchableProps, 'onPress' | 'onLongPres
   onMenuOpen?: (id: number | null) => void;
   feedback?: 'scale' | 'row' | 'none';
   label?: string;
+  motion?: AnimatedStyle<ViewStyle>;
 }
 
-export function Press({ feedback = 'scale', label, onPress, onTapAt, onLongPress, menu, menuOnTap, menuAlign, onMenuOpen, onLayout, ...props }: PressProps) {
+export function Press({ feedback = 'scale', label, motion, style, onPress, onTapAt, onLongPress, menu, menuOnTap, menuAlign, onMenuOpen, onLayout, ...props }: PressProps) {
   const ink = useColor('label');
   const size = useRef({ width: 0, height: 0 });
   const tap = !!menu && !!menuOnTap;
+  const Surface = motion ? MovingTouchable : StyledTouchable;
   return (
-    <StyledTouchable
+    <Surface
+      style={motion ? [style, motion as ViewStyle] : style}
       accessibilityRole="button"
       accessibilityLabel={label}
       delayLongPress={350}

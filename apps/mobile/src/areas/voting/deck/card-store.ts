@@ -5,10 +5,12 @@ import type { RankingItem } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor, useThemeId } from '@/theme';
 import cardBack from '../../../../assets/cards/quick-card-back.webp';
+import cardBubble from '../../../../assets/cards/quick-card-bubble.webp';
+import cardButtons from '../../../../assets/cards/quick-card-buttons.webp';
 import cardMark from '../../../../assets/cards/quick-card-mark.webp';
 import geist800 from '../../../../assets/fonts/Geist-800.ttf';
 import geist900 from '../../../../assets/fonts/Geist-900.ttf';
-import { disposeSprite, makeBackSprite, type BackSprite, type CardSprite } from './card-ink';
+import { disposeSprite, makeBackSprite, makeMarkSprite, type MarkSprite, type BackSprite, type CardSprite } from './card-ink';
 import { CARD_FONT, cardSprite, paintCardBack, paintCardBase, paintCardOver, type CardFonts } from './card-paint';
 import type { FrameLook } from './frame-paint';
 import { composeOrder, nextRetry, spriteKey, spritesToEvict, within } from './capture';
@@ -38,7 +40,7 @@ const fetches = new Map<string, { data: Promise<SkData>; since: number }>();
 const listeners = new Set<() => void>();
 let gate: () => boolean = () => true;
 let fonts: Promise<CardFonts> | null = null;
-let chrome: Promise<{ art: SkImage | null; mark: SkImage | null }> | null = null;
+let chrome: Promise<{ art: SkImage | null; mark: SkImage | null; live: MarkSprite | null }> | null = null;
 let look: FrameLook = { theme: 'original', accent: '#f5f5f7' };
 let pumping = false;
 let wake: (() => void) | null = null;
@@ -66,9 +68,9 @@ function loadFonts(): Promise<CardFonts> {
 }
 
 function loadChrome() {
-  chrome ??= Promise.all([assetData(cardBack), assetData(cardMark)])
-    .then(([art, mark]) => ({ art: Skia.Image.MakeImageFromEncoded(art), mark: Skia.Image.MakeImageFromEncoded(mark) }))
-    .catch(() => ({ art: null, mark: null }));
+  chrome ??= Promise.all([cardBack, cardMark, cardBubble, cardButtons].map(async (asset) => Skia.Image.MakeImageFromEncoded(await assetData(asset))))
+    .then(([art, mark, bubble, buttons]) => ({ art, mark, live: bubble && buttons ? makeMarkSprite({ bubble, buttons }) : null }))
+    .catch(() => ({ art: null, mark: null, live: null }));
   return chrome;
 }
 
@@ -223,7 +225,7 @@ async function compose(item: RankingItem, width: number, key: string) {
 async function composeBack(width: number) {
   const [face, art] = await Promise.all([loadFonts(), loadChrome()]);
   await open();
-  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS, look), width, width * CARD_RATIO));
+  backs.set(backKey(width), makeBackSprite(paintCardBack(face, art.art, art.mark, width, PIXELS, look), width, width * CARD_RATIO, art.live));
 }
 
 async function pump() {

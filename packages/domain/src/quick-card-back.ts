@@ -1,40 +1,55 @@
+import { BRAND_BUBBLE as BUBBLE, BRAND_BUTTONS, BRAND_SHAPE } from './brand-mark';
+
 export const QUICK_CARD_BACK_DOTS = ['#9b87ff', '#23aaa1', '#fa6b5d', '#fbb23f'] as const;
 
-const BUBBLE = "M-165.8 111.8A200 200 0 1 1-78.1 184.1C-100 175-138 203-170 203C-184 203-190 191-184 179C-176 163-153.5 130-165.8 111.8Z";
-const BUTTONS = [
-  [0, -87, "#9b87ff"],
-  [87, 0, "#23aaa1"],
-  [0, 87, "#fa6b5d"],
-  [-87, 0, "#fbb23f"],
-] as const;
-
-function mix(hex: string, to: string, t: number): string {
-  const a = hex.match(/\w\w/g)!.map((x) => parseInt(x, 16));
-  const b = to.match(/\w\w/g)!.map((x) => parseInt(x, 16));
+export function mixHex(hex: string, to: string, t: number): string {
+  if (!/^#[0-9a-f]{6}/i.test(hex)) return hex;
+  const channels = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const a = channels(hex);
+  const b = channels(to);
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
 
-export function quickCardBackMarkSvg(): string {
-  const grads = BUTTONS.map(
-    ([, , c], i) =>
-      `<radialGradient id="b${i}" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="${mix(c, "#ffffff", 0.55)}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${mix(c, "#000000", 0.42)}"/></radialGradient>`,
-  ).join("");
-  const domes = BUTTONS.map(
-    ([x, y], i) =>
-      `<circle cx="${x}" cy="${y + 7}" r="41" fill="#05040a" opacity=".55"/><circle cx="${x}" cy="${y}" r="40" fill="url(#b${i})"/><circle cx="${x}" cy="${y}" r="38.5" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/><ellipse cx="${x - 12}" cy="${y - 16}" rx="14" ry="8" transform="rotate(-28 ${x - 12} ${y - 16})" fill="#fff" opacity=".62"/>`,
-  ).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-250 -250 500 500"><defs>
+const SVG = 'xmlns="http://www.w3.org/2000/svg"';
+export const QUICK_CARD_MARK_SPAN = 500;
+export const QUICK_CARD_BUTTON_SPAN = 100;
+
+function domeGradient(slot: number): string {
+  const { color } = BRAND_BUTTONS[slot];
+  return `<radialGradient id="b${slot}" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="${mixHex(color, "#ffffff", 0.55)}"/><stop offset=".5" stop-color="${color}"/><stop offset="1" stop-color="${mixHex(color, "#000000", 0.42)}"/></radialGradient>`;
+}
+
+function dome(slot: number, x: number, y: number): string {
+  return `<circle cx="${x}" cy="${y + 7}" r="41" fill="#05040a" opacity=".55"/><circle cx="${x}" cy="${y}" r="40" fill="url(#b${slot})"/><circle cx="${x}" cy="${y}" r="38.5" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/><ellipse cx="${x - 12}" cy="${y - 16}" rx="14" ry="8" transform="rotate(-28 ${x - 12} ${y - 16})" fill="#fff" opacity=".62"/>`;
+}
+
+function markSvg(slots: readonly number[]): string {
+  const half = QUICK_CARD_MARK_SPAN / 2;
+  return `<svg ${SVG} viewBox="${-half} ${-half} ${QUICK_CARD_MARK_SPAN} ${QUICK_CARD_MARK_SPAN}"><defs>
     <linearGradient id="ink" x1="0" y1="-200" x2="0" y2="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3f3d5c"/><stop offset="1" stop-color="#16151f"/></linearGradient>
     <linearGradient id="rim" x1="-210" y1="-210" x2="210" y2="210" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#cfd3e2"/><stop offset=".58" stop-color="#ffffff"/><stop offset="1" stop-color="#a9afc2"/></linearGradient>
     <linearGradient id="gl" x1="0" y1="-205" x2="0" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#05040c" flood-opacity=".6"/></filter>${grads}</defs>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#05040c" flood-opacity=".6"/></filter>${slots.map(domeGradient).join("")}</defs>
     <g filter="url(#sh)">
       <path d="${BUBBLE}" fill="url(#rim)" stroke="url(#rim)" stroke-width="50" stroke-linejoin="round"/>
       <path d="${BUBBLE}" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="10" stroke-linejoin="round"/>
       <path d="${BUBBLE}" fill="url(#ink)"/>
       <path d="${BUBBLE}" fill="url(#gl)"/>
-      ${domes}
+      ${slots.map((slot) => dome(slot, BRAND_BUTTONS[slot].x * BRAND_SHAPE.offset, BRAND_BUTTONS[slot].y * BRAND_SHAPE.offset)).join("")}
     </g></svg>`;
+}
+
+export function quickCardBackMarkSvg(): string {
+  return markSvg([0, 1, 2, 3]);
+}
+
+export function quickCardBubbleSvg(): string {
+  return markSvg([]);
+}
+
+export function quickCardButtonSvg(slot: number): string {
+  const half = QUICK_CARD_BUTTON_SPAN / 2;
+  return `<svg ${SVG} viewBox="${-half} ${-half} ${QUICK_CARD_BUTTON_SPAN} ${QUICK_CARD_BUTTON_SPAN}"><defs>${domeGradient(slot)}</defs>${dome(slot, 0, 0)}</svg>`;
 }
 
 export function quickCardBackArtSvg(): string {

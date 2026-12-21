@@ -77,6 +77,7 @@ import {
   setQuickVotingOpen,
   setQuickVotingPreparing,
 } from "@/lib/quick-voting";
+import { warmDeckSounds } from "@/lib/brand-sound";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useApp } from "./app-provider";
@@ -88,6 +89,7 @@ import { keepOpenOnToast } from "./ui/toast-swipe";
 import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
+import { QuickDeckFinale } from "./quick-card/quick-deck-finale";
 import { QuickDeckOpening } from "./quick-card/quick-deck-opening";
 import { VoteButtons } from "@/components/vote-buttons";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
@@ -208,6 +210,7 @@ export function QuickVotingDeck() {
     const known = preparation.current;
     if (known && quickDeckPreparationFresh(known, dismissedKey, Date.now())) return known.done;
     const done = Promise.all([refreshRanking(), preloadDeckChrome()]);
+    if (!prefersReducedMotion()) warmDeckSounds();
     preparation.current = { key: dismissedKey, at: Date.now(), done };
     return done;
   }, [dismissedKey, refreshRanking]);
@@ -430,6 +433,7 @@ export function QuickVotingDeck() {
   const stackRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
+  const doneMark = useRef<HTMLSpanElement>(null);
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
   const [shown, setShown] = useState(card);
   if (visible && card && card !== shown) setShown(card);
@@ -693,7 +697,10 @@ export function QuickVotingDeck() {
                     </>
                   ) : (
                     <div role="status" className="flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-                      <CircleCheck aria-hidden className="tone-positive tone-text size-16" strokeWidth={1.5} />
+                      <span ref={doneMark}>
+                        <CircleCheck aria-hidden className="tone-positive tone-text size-16" strokeWidth={1.5} />
+                      </span>
+                      {done && !prefersReducedMotion() && <QuickDeckFinale markRef={doneMark} />}
                       <p className="text-title2 font-semibold">{votingProgressLabels.allVotedTitle}</p>
                       <p className="text-subhead text-label-2">{votingProgressLabels.allVotedMessage}</p>
                       <DialogPrimitive.Close asChild>
