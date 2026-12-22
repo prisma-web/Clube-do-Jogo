@@ -25,8 +25,10 @@ export interface ClubCycle {
   ends_at?: string | null;
   closed_at?: string | null;
   selected_by?: string | null;
-  game?: Game | null;
+  game?: CycleGame | null;
 }
+
+export type CycleGame = Pick<Game, 'id' | 'title' | 'image_url' | 'release_year' | 'duration_hours' | 'platforms' | 'custom_club_id'> & Partial<Pick<Game, 'description' | 'screenshot_urls'>>;
 
 import type { GameAnnouncement } from './announcement';
 

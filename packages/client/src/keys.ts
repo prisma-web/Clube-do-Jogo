@@ -30,6 +30,7 @@ export const keys = {
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
   club: (s: ClubScope) => clubOf(s),
   cycles: (s: ClubScope) => [...clubOf(s), 'cycles'] as const,
+  cycleArt: (s: ClubScope, month: string) => [...clubOf(s), 'cycle-art', month] as const,
   rankings: (s: ClubScope) => [...clubOf(s), 'ranking'] as const,
   ranking: (s: ClubScope, month: string, historical: boolean) => [...clubOf(s), 'ranking', month, historical] as const,
   customGameIds: (s: ClubScope) => [...clubOf(s), 'custom-game-ids'] as const,

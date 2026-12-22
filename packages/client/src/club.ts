@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ClubMember, ClubPicture, CycleState } from '@clube-do-jogo/data';
+import type { ClubMember, ClubPicture, CycleArt, CycleState } from '@clube-do-jogo/data';
 import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
@@ -16,6 +16,15 @@ export function useCycles() {
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
     queryFn: () => session.dataClient.readCycles(session.isDemo),
     staleTime: 60_000,
+  });
+}
+
+export function useCycleArt(month: string, enabled = true) {
+  const session = useClientSession();
+  return useQuery<CycleArt | null, Error>({
+    queryKey: keys.cycleArt(session, month),
+    enabled: enabled && signedIn(session) && !!month,
+    queryFn: () => session.dataClient.readCycleArt(month, session.isDemo),
   });
 }
 

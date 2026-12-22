@@ -10,7 +10,7 @@ import {
   previewCycleUndo,
   readAccountProfile,
   readClubVoteLimit,
-  readScopedCycles,
+  readClubCycles,
   redoCycleChange,
   setScopedClubGame,
   undoCycleChange,
@@ -829,7 +829,7 @@ function ClubStateProvider({
       return;
     }
     const [nextCycles, nextLimit] = await Promise.all([
-      readScopedCycles(port.database),
+      readClubCycles(port.database, clubId),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
     applyCycles(nextCycles);
