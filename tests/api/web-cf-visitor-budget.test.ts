@@ -35,6 +35,7 @@ const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: 
 
 const gameOf = (listId: string) => listId.replace(/^\d+/, '00000001');
 let closed: string[] = [];
+let trending: string[] = [];
 let community: { people: ReturnType<typeof person>[]; lists: ReturnType<typeof list>[] };
 let now = START;
 
@@ -43,7 +44,7 @@ const pageOf = <T>(items: T[], { page_offset = 0, page_size = 24 }: { page_offse
   has_more: items.length > page_offset + page_size,
 });
 web.state.rpcs = {
-  explore_home: () => ({ posts: [], trending: [], reviews: [], lists: community.lists.slice(0, 8), people: community.people.slice(0, 12) }),
+  explore_home: () => ({ posts: [], trending: trending.map((game) => ({ game: { id: game, title: game, image_url: null, release_year: null }, people: 3 })), reviews: [], lists: community.lists.slice(0, 8), people: community.people.slice(0, 12) }),
   public_game_lists: (body) => pageOf(community.lists.filter((row) => gameOf(row.id) === body.target_game), body),
   search_people: (body) => pageOf(community.people, body),
   project_catalog_games: ({ payloads }) =>
@@ -75,6 +76,7 @@ beforeEach(async () => {
   community = { people: many(3, (n) => person(n)), lists: many(3, (n) => list(n)) };
   Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false, refuseTokenless: true });
   closed = [];
+  trending = [];
 });
 
 const visit = async (route: string, entry: Partial<RouteCase> = {}) => {
@@ -170,6 +172,17 @@ test('a visitor gets the ids and fields a member gets, linked games included', a
   for (const games of [search, all.games.items, home.recent]) assert.deepEqual(games, visitor.items.map(({ game }) => game));
   for (const { game } of visitor.items) assert.deepEqual(await read('api/catalog/games/[id]', { params: { id: String(game.id) } }), game);
   for (const gone of [linked.catalog_id, id(1, 9)]) assert.equal((await visit('api/catalog/games/[id]', { params: { id: gone } })).status, 404, gone);
+});
+
+test('the trending games of a signed-out home are the same games their pages show, linked games included', async () => {
+  const linked = { catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: 113112, platform_ids: [6, 130] };
+  Object.assign(web.state, { links: [linked] });
+  trending = [linked.game_id, linked.catalog_id, id(1, 3), id(1, 4), id(1, 99)];
+  type Trends = { featured: unknown; trending: Array<{ game: { id: string }; genres?: string[] }> };
+  const home = await read<Trends>('api/explore', { query: 'anonymous=1' });
+  assert.deepEqual(home.trending.map(({ game }) => game.id), trending);
+  assert.deepEqual(home.trending.filter(({ genres }) => genres).map(({ game }) => game.id), [linked.game_id, id(1, 3), id(1, 4)]);
+  assert.deepEqual(home.featured, await read('api/catalog/games/[id]', { params: { id: linked.game_id } }));
 });
 
 test('a visitor gets announced games with their announcement, linked games included, without the club database', async () => {
