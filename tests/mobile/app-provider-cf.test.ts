@@ -92,7 +92,7 @@ const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token
 const online: Reply = async () => tokens('access-online', 'rotated-refresh');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (url: URL) => unknown[]; Child?: React.ComponentType } = {}) {
+async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (url: URL) => unknown[] | Promise<Response>; Child?: React.ComponentType } = {}) {
   const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
   cache.clear();
   saved.clear();
@@ -111,7 +111,8 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
         if (path === '/v1/auth/refresh') return refresh();
         if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
         if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
-        return Response.json(rest?.(url) ?? []);
+        const rows = rest?.(url) ?? [];
+        return rows instanceof Promise ? rows : Response.json(rows);
       },
     },
   );
@@ -188,6 +189,7 @@ test('opening the app reads the club cycles once and the club screen reuses them
   const clubId = '33333333-3333-4333-8333-333333333333';
   const lists: string[] = [];
   const shown: (string | undefined)[] = [];
+  let reply: (() => Promise<Response>) | null = null;
   const Months = () => {
     shown.push(useCycles().data?.activeMonth);
     return null;
@@ -203,7 +205,7 @@ test('opening the app reads the club cycles once and the club screen reuses them
       if (url.pathname.endsWith('/club_memberships')) return [{ role: 'member', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
       if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
       lists.push(url.searchParams.get('club_id') ?? '');
-      return [{ id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }];
+      return reply?.() ?? [{ id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }];
     },
   });
   t.after(app.close);
@@ -211,6 +213,14 @@ test('opening the app reads the club cycles once and the club screen reuses them
   assert.equal(app.current().activeMonth, '2026-12');
   for (let attempt = 0; attempt < 10; attempt += 1) await act(tick);
   assert.deepEqual(lists, [`eq.${clubId}`]);
+
+  reply = async () => Response.json({ message: 'boom' }, { status: 500 });
+  lists.length = 0;
+  await act(async () => {
+    await assert.rejects(app.current().refresh());
+  });
+  assert.equal(lists.length, 1);
+  assert.equal(shown.at(-1), '2026-12');
 });
 
 test('the Cloudflare app opened offline signs in once the API answers', async () => {

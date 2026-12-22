@@ -9,23 +9,20 @@ import { voteLedger } from './votes';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (!!session.userId || session.isDemo);
 
-const cyclesQuery = (scope: ClubScope) =>
-  queryOptions<CycleState, Error>({
-    queryKey: keys.cycles(scope),
-    queryFn: () => scope.dataClient.readCycles(scope.isDemo),
-    staleTime: 60_000,
-  });
-
 export function useCycles() {
   const session = useClientSession();
   return useQuery<CycleState, Error>({
-    ...cyclesQuery(session),
+    queryKey: keys.cycles(session),
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
+    queryFn: () => session.dataClient.readCycles(session.isDemo),
+    staleTime: 60_000,
   });
 }
 
-export function fetchCycles(queryClient: QueryClient, scope: ClubScope): Promise<CycleState> {
-  return queryClient.fetchQuery({ ...cyclesQuery(scope), staleTime: 0, networkMode: 'always' });
+export async function readSharedCycles(queryClient: QueryClient, scope: ClubScope, isCurrent: () => boolean): Promise<CycleState> {
+  const state = await scope.dataClient.readCycles(scope.isDemo);
+  if (isCurrent()) queryClient.setQueryData(keys.cycles(scope), state);
+  return state;
 }
 
 export function useCycleArt(month: string, enabled = true) {

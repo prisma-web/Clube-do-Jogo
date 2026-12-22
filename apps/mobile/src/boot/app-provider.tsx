@@ -15,7 +15,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryCacheKeeper, createQueryClient, fetchCycles, keys, resetDemoSession } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient, keys, readSharedCycles, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   getMobileApiTransport,
@@ -163,11 +163,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, []);
 
   const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
+    const epoch = sessionEpochRef.current;
     const readScope = (clubId: string | null) => {
       const client = dataClientFor(clubId);
       return Promise.all([
         client.readSessionProfile(userId, false),
-        clubId ? fetchCycles(queryClient, { sessionEpoch: sessionEpochRef.current, userId, isDemo: false, dataClient: client }) : Promise.resolve(NO_CYCLES),
+        clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES),
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
@@ -641,7 +642,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const generation = generationRef.current;
     const refreshedUserId = session.userId;
     const currentClubId = stateRef.current.clubId;
-    await queryClient.cancelQueries({ queryKey: keys.cycles({ sessionEpoch: sessionEpochRef.current, userId: refreshedUserId, isDemo: false, dataClient: dataClientFor(currentClubId) }) });
     const loaded = await loadClubSession(
       refreshedUserId,
       currentClubId,
@@ -657,7 +657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       error: null,
       ...loaded,
     }));
-  }, [authSource, bumpSessionEpoch, dataClientFor, dropClubQueries, forgetStoredQueries, loadClubSession, queryClient, rememberSession, resetSessionBoundary]);
+  }, [authSource, bumpSessionEpoch, dataClientFor, dropClubQueries, forgetStoredQueries, loadClubSession, rememberSession, resetSessionBoundary]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
   const recheckSession = useCallback(() => recheckRef.current(), []);

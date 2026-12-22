@@ -806,6 +806,14 @@ function ClubStateProvider({
     [clubId],
   );
 
+  const currentSession = useRef<typeof session | null>(null);
+  useEffect(() => {
+    currentSession.current = session;
+    return () => {
+      currentSession.current = null;
+    };
+  }, [session]);
+
   const fetchClubState = useCallback(async () => {
     if (!clubId) return;
     if (isDemo) {
@@ -817,6 +825,7 @@ function ClubStateProvider({
       dataClient.readCycles(false),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
+    if (currentSession.current !== session) return;
     const nextCycles = cycleState.cycles;
     queryClient.setQueryData(keys.cycles(session), cycleState);
     applyCycles(nextCycles);

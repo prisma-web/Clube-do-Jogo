@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import { useQuery, type QueryClient } from '@tanstack/react-query';
-import { fetchCycles, keys, type ClubScope as CycleScope } from '@clube-do-jogo/client';
+import { useQuery } from '@tanstack/react-query';
+import type { DataClient } from '@clube-do-jogo/data';
+import { readSharedCycles } from '@clube-do-jogo/client';
 import { GameMenuScope } from '@/components/game-menu';
 import { nativeStorage } from '@/platform';
 import { clubScopeTarget, resolveCycleSelection, scopedClubSession, selectedMonthStorageKey, type ClubScopeLoad } from '@/state/club-session';
 import { AppValueProvider, useAppInternal, type AppContextValue } from './app-provider';
 import { ClientSessionBridge } from './AppData';
 
-async function readClubScope(queryClient: QueryClient, scope: CycleScope & { userId: string }, clubId: string): Promise<ClubScopeLoad> {
-  await queryClient.cancelQueries({ queryKey: keys.cycles(scope) });
+async function readClubScope({ queryClient, sessionEpoch, isSessionCurrent }: AppContextValue, dataClient: DataClient, userId: string, clubId: string): Promise<ClubScopeLoad> {
   const [account, cycles, stored] = await Promise.all([
-    scope.dataClient.readSessionProfile(scope.userId, false),
-    fetchCycles(queryClient, scope),
+    dataClient.readSessionProfile(userId, false),
+    readSharedCycles(queryClient, { sessionEpoch, userId, isDemo: false, dataClient }, () => isSessionCurrent(sessionEpoch)),
     nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
   ]);
   return { clubRole: account.clubRole, isAdmin: account.isAdmin, ...resolveCycleSelection(cycles, stored) };
@@ -27,7 +27,7 @@ export function ClubScope({ slug, children }: { slug: string; children: ReactNod
   const query = useQuery({
     queryKey: ['club-scope', root.sessionEpoch, userId ?? '', clubId ?? ''],
     enabled: !!clubId && !!userId && root.ready && !root.isDemo,
-    queryFn: () => readClubScope(root.queryClient, { sessionEpoch: root.sessionEpoch, userId: userId ?? '', isDemo: false, dataClient: client }, clubId ?? ''),
+    queryFn: () => readClubScope(root, client, userId ?? '', clubId ?? ''),
     staleTime: 60_000,
   });
   const [month, setMonth] = useState<string | null>(null);

@@ -127,11 +127,11 @@ const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@c
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function seedCaches() {
+function seedCaches(clubs: unknown[]) {
   session.items.clear();
   local.items.clear();
   const saved = { savedAt: Date.now(), accountId: USER };
-  local.setItem(CLUBS_KEY, JSON.stringify({ ...saved, value: [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }] }));
+  local.setItem(CLUBS_KEY, JSON.stringify({ ...saved, value: clubs }));
   session.setItem(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: `${PERSISTED_CACHE.version}:local`, clientState: { queries: [], mutations: [] } }));
   local.setItem(CLUB_STATE_KEY, JSON.stringify({ ...saved, value: { cycles: [], voteLimit: null } }));
 }
@@ -145,8 +145,8 @@ afterEach(async () => {
   for (const close of [...open]) await close();
 });
 
-async function openWeb(boot: Reply) {
-  seedCaches();
+async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }]) {
+  seedCaches(clubs);
   toasts.length = 0;
   net.refresh = boot;
   net.refreshes = 0;
@@ -233,6 +233,13 @@ test('a new tab opens a club this browser knows while the membership list is sti
   assert.equal(left.club().club, null);
   assert.equal(left.club().loading, false);
   await left.close();
+
+  harness.path = '/ranking';
+  net.memberships = () => new Promise(() => {});
+  const firstClub = await openWeb(signedIn, []);
+  assert.deepEqual(firstClub.club().clubs, []);
+  assert.equal(firstClub.club().loading, true);
+  await firstClub.close();
 });
 
 for (const [label, failure, message] of [

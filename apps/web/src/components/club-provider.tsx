@@ -135,7 +135,7 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
     failed && !known ? "Não foi possível carregar seus clubes. Tente novamente." : null;
   const club = (slug ? clubs.find((c) => c.slug === slug) : null) || null;
   const confirmed = fetched?.accountId === accountId;
-  const answered = slug && !club ? confirmed : Boolean(known);
+  const answered = confirmed || (slug ? Boolean(club) : clubs.length > 0);
   const loading = !demo && !answered && !failed && (session ? Boolean(session.accountId) : true);
   const value = useMemo(
     () => ({
