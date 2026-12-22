@@ -108,6 +108,19 @@ test('fan-out nativo preserva destinatários e deduplica evento por instalação
   );
 });
 
+test('fan-out nativo usa o ID do projeto Expo normalizado', async () => {
+  process.env.EXPO_PROJECT_ID = ' PROJECT-1\n';
+  const projects: unknown[] = [];
+  const client = supabaseRpc(async (_name, params) => {
+    projects.push(params.target_project_id);
+    return { data: 1, error: null };
+  });
+  const message = { title: 'Comentario', body: 'Novo', url: '/jogo-do-mes', tag: 'comment:month' };
+
+  assert.deepEqual(await enqueueNativePushNotification(client, 'comment:one', message, ['user-a']), { queued: 1, configured: true });
+  assert.deepEqual(projects, ['project-1']);
+});
+
 test('registro troca conta, rotaciona token e logout antigo não remove vínculo novo', async () => {
   type State = { userId: string; token: string; projectId: string; platform: 'android' | 'ios'; linkedAt: string };
   let state: State | null = null;
