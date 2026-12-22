@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
+import { COVER_THUMB_MAX, avatarImageWidth, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
@@ -153,4 +153,12 @@ test('a fixed width downloads the smallest file that covers the screen pixels, a
   assert.equal(smallestCatalogImage(COVER), catalogVariantUrl(COVER, 200));
   assert.equal(smallestCatalogImage(SHOT), catalogVariantUrl(SHOT, 640));
   assert.equal(catalogImageFor('https://media.example.net/avatars/a.webp', 40, 3), 'https://media.example.net/avatars/a.webp');
+});
+
+test('an avatar asks for the pixels its zoom and square crop really show', () => {
+  assert.equal(avatarImageWidth(COVER, 40, null), 40);
+  assert.equal(avatarImageWidth(COVER, 40, { x: 50, y: 50, zoom: 2.5 }), 100);
+  assert.equal(avatarImageWidth(SHOT, 90, null), 160);
+  assert.equal(avatarImageWidth(SHOT, 90, { x: 50, y: 50, zoom: 2 }), 320);
+  assert.equal(avatarImageWidth(null, 40, null), 40);
 });

@@ -22,7 +22,7 @@ type GameCoverProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "srcSet"> & {
   phoneGrid?: boolean;
 };
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
-export const HERO_COVER_SIZES = "(min-width: 900px) 225px, (min-width: 640px) 144px, 117px";
+export const HERO_COVER_SIZES = "(min-width: 1800px) 338px, (min-width: 1200px) 293px, (min-width: 900px) 225px, (min-width: 640px) 144px, 117px";
 type AspectStyle = CSSProperties & { "--cover-aspect"?: number };
 
 export function GameCover({

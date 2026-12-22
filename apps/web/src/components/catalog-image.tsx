@@ -20,8 +20,8 @@ export function useCatalogImage(src: ImgProps["src"], sizes: string, loading?: I
   return { source, fallBack };
 }
 
-export function CatalogImage({ src, alt, sizes, loading, onError, ...props }: Omit<ImgProps, "srcSet" | "sizes"> & { sizes: string }) {
-  const { source, fallBack } = useCatalogImage(src, sizes, loading);
+export function CatalogImage({ src, alt, sizes, exactSizes, loading, onError, ...props }: Omit<ImgProps, "srcSet" | "sizes"> & { sizes: string; exactSizes?: boolean }) {
+  const { source, fallBack } = useCatalogImage(src, sizes, exactSizes ? undefined : loading);
   return (
     <img
       {...props}

@@ -128,7 +128,7 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
 
 const GLOW_PX = 32;
 const GLOW_BOX = 1024;
-const ART_SIZES = "(min-width: 720px) 42vw, 100vw";
+const ART_SIZES = "(min-width: 720px) max(42vw, 640px), 100vw";
 const POSTER_SIZES = "(min-width: 640px) 144px, 112px";
 
 function ArtGlow({ src, sizes }: { src: string; sizes: string }) {

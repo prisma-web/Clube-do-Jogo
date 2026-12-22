@@ -1,3 +1,6 @@
+import { normalizeAvatarCrop } from './avatar';
+import type { AvatarCrop } from './types';
+
 export const MIN_EDITIONS = 2;
 export const MAX_EDITIONS = 5;
 
@@ -106,6 +109,11 @@ export function catalogImageFor(url: string, cssWidth: number | null | undefined
     ? Number(cssWidth) > 0 && Number(cssWidth) * pixelRatio <= SCREENSHOT_VARIANT_WIDTH ? SCREENSHOT_VARIANT_WIDTH : null
     : coverVariantWidth(cssWidth, pixelRatio);
   return width ? catalogVariantUrl(url, width) : url;
+}
+
+export function avatarImageWidth(url: string | null | undefined, cssSize: number, crop: Partial<AvatarCrop> | null | undefined): number {
+  const wide = url && isScreenshot(url) ? 16 / 9 : 1;
+  return Math.ceil(cssSize * normalizeAvatarCrop(crop).zoom * wide);
 }
 
 const LOCAL_COVER = /^\/api\/local-catalog\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/cover(?:\?([^#]*))?$/i;

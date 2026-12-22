@@ -217,7 +217,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
             crop={person.avatar_crop}
             name={person.name}
             onImageError={setBrokenPhoto}
-            sizes="400px"
+            width={176}
             className={profileAvatarClass}
           />
         </ZoomableImage>

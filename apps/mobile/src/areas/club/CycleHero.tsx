@@ -71,14 +71,14 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
   const [broken, setBroken] = useState<string | null>(null);
   const screenshot = imageUrl(game.screenshot_urls?.[0]);
   const art = screenshot === broken ? null : screenshot;
-  const { source: poster } = useCatalogSource(game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null, POSTER_WIDTH);
+  const { source: poster, fallBack } = useCatalogSource(game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null, POSTER_WIDTH);
   const glow = art || poster;
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
   const open = () => go(`/jogos/${game.id}`);
   return (
     <Card className="min-w-0">
-      {glow ? <ArtGlow src={glow} /> : null}
+      {glow ? <ArtGlow src={glow} onError={art ? undefined : fallBack} /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
           <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
@@ -109,7 +109,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
 const GLOW_SOURCE = 64;
 const GLOW_SCALE = 16;
 
-function ArtGlow({ src }: { src: string }) {
+function ArtGlow({ src, onError }: { src: string; onError?: () => void }) {
   const card = useColor('surface-card');
   const dark = useDark();
   const veil = dark ? alpha(card, 0) : alpha(card, 0.55);
@@ -118,6 +118,7 @@ function ArtGlow({ src }: { src: string }) {
       <View style={styles.glowArt}>
         <Image
           source={src}
+          onError={onError}
           cachePolicy="memory-disk"
           blurRadius={6}
           contentFit="cover"

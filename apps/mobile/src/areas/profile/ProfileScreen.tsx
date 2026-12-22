@@ -23,6 +23,7 @@ import {
   coverStyle,
   followLabels,
   isFavoriteHidden,
+  avatarImageWidth,
   largestImageUrl,
   lockedProfileLabels,
   profileClosed,
@@ -63,6 +64,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { ProfileSections, ProfileSectionsSkeleton } from './ProfileSections';
 import { OwnSheets, type OwnSheet } from './OwnSheets';
 import { shareProfile } from './share';
+import { catalogSource } from '@/ui/catalog-image';
 import { PhotoViewer } from '../games/ImageViewer';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
@@ -94,26 +96,29 @@ function Numbers({ profileId, stats, linked }: { profileId: string; stats: Profi
   );
 }
 
-function useLoadablePhoto(src: string | null): string | null {
+function useLoadablePhoto(src: string | null, crop: PublicProfile['avatar_crop']): string | null {
   const url = imageUrl(src);
+  const shown = url && catalogSource(url, avatarImageWidth(url, PORTRAIT, crop));
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    if (!url) return;
+    if (!url || !shown) return;
     let alive = true;
-    void Image.prefetch(url).then(
-      (ok) => alive && !ok && setFailed(url),
-      () => alive && setFailed(url),
-    );
+    void Image.prefetch(shown)
+      .then((ok) => ok || (shown !== url && Image.prefetch(url)))
+      .then(
+        (ok) => alive && !ok && setFailed(url),
+        () => alive && setFailed(url),
+      );
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [url, shown]);
   return src && url !== failed ? src : null;
 }
 
 function Identity({ person, name }: { person: { avatar_url: string | null; avatar_crop: PublicProfile['avatar_crop']; bio: string | null }; name: string }) {
   const bg = useColor('bg');
-  const photo = useLoadablePhoto(person.avatar_url);
+  const photo = useLoadablePhoto(person.avatar_url, person.avatar_crop);
   return (
     <View className="items-center">
       <PhotoViewer src={photo} largeSrc={photo && largestImageUrl(photo)} label={zoomPhotoLabel(name)} title={photoTitle(name)}>

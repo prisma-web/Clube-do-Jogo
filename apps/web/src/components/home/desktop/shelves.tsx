@@ -108,8 +108,8 @@ function SceneCard({ game, meta }: { game: Game; meta: string | null }) {
           <CatalogImage src={scene} sizes="400px" alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
         ) : (
           <>
-            <CoverTint src={game.image_url} />
-            <EdgeCover game={game} className="absolute bottom-3.5 right-4 top-3.5 z-[2] aspect-[2/3] rounded-[8px] shadow-[0_10px_26px_rgb(0_0_0/0.6)]" />
+            <CoverTint src={game.image_url} sizes="120px" />
+            <EdgeCover game={game} sizes="120px" className="absolute bottom-3.5 right-4 top-3.5 z-[2] aspect-[2/3] rounded-[8px] shadow-[0_10px_26px_rgb(0_0_0/0.6)]" />
           </>
         )}
         <span className={cn("scene-text absolute bottom-3.5 left-[1.125rem] z-[2]", scene ? "right-[1.125rem]" : "right-[44%]")}>
