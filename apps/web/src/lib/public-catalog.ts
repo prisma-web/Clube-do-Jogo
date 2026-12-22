@@ -9,6 +9,10 @@ export function publicCatalogGame<T extends Game>(game: T): Game {
   return out as unknown as Game;
 }
 
+export function sharedCatalogGame(game: Game): Game {
+  return { ...publicCatalogGame(game), release_date: game.release_date ?? null };
+}
+
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
   `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/(?:mugshots|reviews|lists))?|catalog/games/${UUID})$`,
@@ -22,7 +26,11 @@ export function isPublicCatalogApi(method: string, pathname: string) {
 const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
 const sharedCatalogGameApi = new RegExp(`^/api/(?:catalog/games/${UUID}|games/${UUID}/(?:reviews|lists))$`, "i");
 const VISITOR_COPY = "anonymous";
-const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
+const SHARED_FRESH_SECONDS = 120;
+const SHARED_STALE_SECONDS = 600;
+export const SHARED_CATALOG = { freshSeconds: SHARED_FRESH_SECONDS, oldestSeconds: SHARED_FRESH_SECONDS + SHARED_STALE_SECONDS };
+export const SHARED_CATALOG_GAMES = { freshSeconds: 60 * 60, oldestSeconds: 7 * 24 * 60 * 60 };
+const SHARED = `public, s-maxage=${SHARED_FRESH_SECONDS}, stale-while-revalidate=${SHARED_STALE_SECONDS}`;
 const PRIVATE = "private, no-store";
 export const SHARED_GAME_CACHE_CONTROL = "public, s-maxage=900, stale-while-revalidate=1800";
 
