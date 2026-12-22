@@ -58,3 +58,11 @@ test('the legal texts name the support address and no longer promise it for late
   assert.ok(JSON.stringify(LEGAL_DOCUMENTS.termos).includes(SUPPORT_EMAIL));
   assert.ok(JSON.stringify(LEGAL_DOCUMENTS.privacidade).includes('canal LGPD'), 'the LGPD channel is still open');
 });
+
+test('the deletion section tells what outlives the account instead of promising it is unlinked', () => {
+  const deletion = JSON.stringify(SUPPORT_SECTIONS.find((section) => section.id === ACCOUNT_DELETION_ANCHOR));
+  assert.ok(!deletion.includes('sem ligação com a sua conta'), 'audit payloads and ranking snapshots keep the account id');
+  for (const kept of ['votações encerradas', 'identificador interno', 'mencionaram você', 'desfazer', 'cópias de segurança', 'no seu aparelho']) {
+    assert.ok(deletion.includes(kept), kept);
+  }
+});

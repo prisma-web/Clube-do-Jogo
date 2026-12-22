@@ -98,14 +98,17 @@ export const SUPPORT_SECTIONS: readonly SupportSection[] = [
       },
       {
         title: 'O que é apagado',
-        text: 'Seu perfil, biblioteca, votos, comentários e anotações, além do acesso à conta em todos os aparelhos.',
+        text: 'Seu perfil, biblioteca, comentários, anotações e votos em votações abertas, além do acesso à conta em todos os aparelhos.',
       },
       {
         title: 'O que pode continuar guardado',
-        text: 'Os jogos, encontros e compras que você registrou em um clube e o histórico do que você fez como administrador, sem ligação com a sua conta. Seu nome ainda pode aparecer em avisos que outras pessoas já receberam.',
+        text: 'Os jogos, encontros e compras que você registrou em um clube, o resultado das votações encerradas, com quem votou e quem terminou cada jogo, e o histórico de administração do clube. Alguns desses registros guardam o identificador interno da sua conta.',
       },
       {
-        text: 'Também ficam os arquivos das imagens que você enviou e, até serem substituídas, as cópias de segurança do banco de dados. Anotações que ainda estão só no seu aparelho continuam nele.',
+        text: 'Seu nome ainda pode aparecer em mensagens de pessoas que mencionaram você e em avisos que outras pessoas já receberam.',
+      },
+      {
+        text: 'Também ficam os arquivos das imagens que você enviou e, até serem limpas ou substituídas, as cópias usadas para desfazer mudanças na biblioteca e as cópias de segurança do banco de dados. Anotações salvas no seu aparelho podem continuar nele.',
       },
     ],
   },
