@@ -5,11 +5,11 @@ import { cn } from "@/lib/utils";
 
 type CoverGame = { id?: string; title: string; image_url?: string | null };
 
-export function EdgeCover({ game, className, eager, sizes = "170px" }: { game: CoverGame; className?: string; eager?: boolean; sizes?: string }) {
+export function EdgeCover({ game, className, eager, phoneGrid, sizes = "170px" }: { game: CoverGame; className?: string; eager?: boolean; phoneGrid?: boolean; sizes?: string }) {
   const src = game.image_url?.trim() || undefined;
   return (
     <span className={cn("relative block shrink-0 overflow-hidden bg-fill-3", className)}>
-      <GameCover src={src} alt={`Capa de ${game.title}`} loading={eager ? "eager" : "lazy"} sizes={sizes} className="absolute inset-0 size-full object-cover" />
+      <GameCover src={src} alt={`Capa de ${game.title}`} loading={eager ? "eager" : "lazy"} phoneGrid={phoneGrid} sizes={sizes} className="absolute inset-0 size-full object-cover" />
     </span>
   );
 }
@@ -29,7 +29,7 @@ export function CoverCard({
 }) {
   return (
     <div className={cn("card group relative flex overflow-hidden p-0 transition-colors duration-150 hover:bg-bg-3", className)}>
-      <EdgeCover game={game} sizes="136px" className={cn("aspect-[2/3] self-stretch", coverClassName)} />
+      <EdgeCover game={game} phoneGrid sizes="136px" className={cn("aspect-[2/3] self-stretch", coverClassName)} />
       <div className={cn("flex min-w-0 flex-1 flex-col px-[1.125rem] pb-3.5 pt-4", bodyClassName)}>{children}</div>
     </div>
   );
