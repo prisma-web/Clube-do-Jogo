@@ -1,6 +1,5 @@
 import {
   buildRetrospectiveYear,
-  createDemoRetrospectiveInput,
   DEMO_RETROSPECTIVE_YEAR,
   GOTY_2026_EDITION_YEAR,
   GOTY_2026_PERSONAL_CATEGORIES,
@@ -17,6 +16,7 @@ import {
   type RetrospectiveYearData,
   type VoteReason,
 } from '@clube-do-jogo/domain';
+import { createDemoRetrospectiveInput } from '@clube-do-jogo/domain/demo';
 import type { DemoStore } from './demo';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';

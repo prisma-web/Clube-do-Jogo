@@ -5,10 +5,8 @@ import { rpcArgsAcceptingNull, type DataSupabaseClient } from './supabase';
 import {
   gotyCopy,
   UserFacingError,
-  createDemoGotyState,
   GOTY_2026_DEFAULT_EVENT,
   GOTY_2026_EDITION_YEAR,
-  GOTY_2026_OFFICIAL_CATEGORIES,
   GOTY_2026_PERSONAL_CATEGORIES,
   GOTY_MAIN_CATEGORY,
   isBolaoVotingOpen,
@@ -27,6 +25,7 @@ import {
   type GotySearchGameResult,
   type Profile,
 } from '@clube-do-jogo/domain';
+import { createDemoGotyState } from '@clube-do-jogo/domain/demo';
 import type { DemoStore } from './demo';
 import { DataError, toDataError, withDataErrors } from './errors';
 
@@ -297,7 +296,7 @@ export class GotyDataClient {
             ...category,
             nominees: (nomineesByCategory.get(category.id) || []).sort((a, b) => a.display_order - b.display_order),
           }))
-        : GOTY_2026_OFFICIAL_CATEGORIES;
+        : (await import('@clube-do-jogo/domain/goty-categories-2026')).GOTY_2026_OFFICIAL_CATEGORIES;
 
       const personalCategories: GotyPersonalCategory[] = (personalCategoriesRes.data && personalCategoriesRes.data.length > 0)
         ? (personalCategoriesRes.data as GotyPersonalCategory[])

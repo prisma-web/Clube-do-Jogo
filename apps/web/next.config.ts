@@ -49,7 +49,12 @@ const nextConfig: NextConfig = {
   agentRules: false,
   productionBrowserSourceMaps: process.env.PERF_MAPS === "1",
   turbopack: {
-    resolveAlias: cfBackend ? { "@/lib/supabase/legacy-port": "./src/lib/supabase/legacy-port.cloudflare.ts" } : {},
+    resolveAlias: cfBackend
+      ? {
+          "@/lib/supabase/legacy-port": "./src/lib/supabase/legacy-port.cloudflare.ts",
+          "@clube-do-jogo/domain/demo": "./src/lib/demo-kit.cloudflare.ts",
+        }
+      : {},
   },
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
   env: {

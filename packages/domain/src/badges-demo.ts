@@ -1,5 +1,6 @@
 import type { ClubBadgeInput, ClubBadgeReactionRow } from './badges';
-import { createDemoRetrospectiveInput, DEMO_RETROSPECTIVE_YEAR } from './retrospective-demo';
+import { createDemoRetrospectiveInput } from './retrospective-demo';
+import { DEMO_RETROSPECTIVE_YEAR } from './retrospective-feature';
 
 const DEMO_SELF_ID = 'demo-user';
 

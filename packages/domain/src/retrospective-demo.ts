@@ -1,5 +1,6 @@
 import { demoGames, demoProfiles } from './demo';
 import { GOTY_2026_PERSONAL_CATEGORIES } from './goty-data-2026';
+import { DEMO_RETROSPECTIVE_YEAR } from './retrospective-feature';
 import type {
   RetrospectiveCommentRow,
   RetrospectiveDatasetInput,
@@ -9,8 +10,6 @@ import type {
   RetrospectiveVoteRow,
 } from './retrospective';
 import type { ProgressStatus, RatingDetails, VoteChoice, VoteReason } from './types';
-
-export const DEMO_RETROSPECTIVE_YEAR = 2026;
 
 const DEMO_SELF_ID = 'demo-user';
 const members = ['self', 'bia', 'caio', 'luiza', 'leo'] as const;

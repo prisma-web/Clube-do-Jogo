@@ -25,7 +25,7 @@ import {
   gotyEventStatusLabels,
   type GotyBallotFilter,
 } from './labels';
-import { GOTY_2026_CURATED_CATALOG } from './goty-data-2026';
+import { GOTY_2026_CURATED_CATALOG } from './goty-catalog-2026';
 import type { Profile } from './types';
 
 export const GOTY_PATH = '/goty-2026';

@@ -12,12 +12,9 @@ import {
   isBolaoVotingOpen,
   withGotyPerson,
 } from './goty';
-import {
-  createDemoGotyState,
-  GOTY_2026_DEFAULT_EVENT,
-  GOTY_2026_OFFICIAL_CATEGORIES,
-  GOTY_2026_PERSONAL_CATEGORIES,
-} from './goty-data-2026';
+import { GOTY_2026_OFFICIAL_CATEGORIES } from './goty-categories-2026';
+import { GOTY_2026_CATEGORY_COUNT, GOTY_2026_DEFAULT_EVENT, GOTY_2026_PERSONAL_CATEGORIES } from './goty-data-2026';
+import { createDemoGotyState } from './goty-demo';
 
 const NOW_NOV_23_2026 = Date.UTC(2026, 10, 23, 18, 0, 0);
 
@@ -229,4 +226,8 @@ test('only catalog games of a GOTY pick or nominee open a game page', () => {
   assert.equal(gotyGamePageId(null), null);
   assert.equal(gotyGamePageId(undefined), null);
   assert.equal(gotyGamePageId(''), null);
+});
+
+test('the category count shown on cards matches the official list', () => {
+  assert.equal(GOTY_2026_OFFICIAL_CATEGORIES.length, GOTY_2026_CATEGORY_COUNT);
 });

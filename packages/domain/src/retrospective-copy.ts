@@ -1,5 +1,4 @@
 import { CLUB_OPEN_FAILED } from './labels';
-import { DEMO_RETROSPECTIVE_YEAR } from './retrospective-demo';
 import {
   retrospectiveViewParams,
   formatRetrospectiveCount,
@@ -9,7 +8,7 @@ import {
   type RetrospectiveView,
   type RetrospectiveYearData,
 } from './retrospective';
-import { retrospectiveHref, type RetrospectiveAvailability } from './retrospective-feature';
+import { DEMO_RETROSPECTIVE_YEAR, retrospectiveHref, type RetrospectiveAvailability } from './retrospective-feature';
 
 export const RETROSPECTIVE_JOURNEY_STEP_MS = 4_500;
 export const RETROSPECTIVE_ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';

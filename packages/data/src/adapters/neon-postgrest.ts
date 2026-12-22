@@ -215,5 +215,6 @@ export function createNeonDatabasePort(options: NeonDatabaseOptions): DatabasePo
   const postgrestUrl = options.postgrestUrl.replace(/\/+$/, '');
   if (!postgrestUrl.endsWith(REST_SUFFIX)) throw new Error(`createNeonDatabasePort: postgrestUrl must end with ${REST_SUFFIX}`);
   const neonFetch = createNeonFetch({ ...options, postgrestUrl });
-  return new PostgrestClient<Database>(postgrestUrl, { schema: 'public', fetch: scopedFetch(options.clubId ?? null, neonFetch) });
+  const client: Pick<PostgrestClient<Database>, keyof DatabasePort> = new PostgrestClient<Database>(postgrestUrl, { schema: 'public', fetch: scopedFetch(options.clubId ?? null, neonFetch) });
+  return client as unknown as DatabasePort;
 }
