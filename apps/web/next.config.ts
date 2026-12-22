@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
     remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),
   },
   outputFileTracingIncludes: {
-    "/api/og/**": ["./src/fonts/Geist-600.ttf"],
+    "/api/og/**": ["./src/fonts/Geist-600.ttf", "./src/fonts/Unbounded-800.ttf"],
   },
   experimental: {
     staleTimes: { dynamic: 180 },

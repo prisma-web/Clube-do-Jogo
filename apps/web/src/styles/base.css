@@ -365,7 +365,7 @@ img[data-arrival="late"],
   animation: none;
 }
 @supports (overflow-clip-margin: 2rem) {
-  main :is(ul, ol):not(.overflow-x-auto, .flex:not(.flex-col), [data-from-end], [data-hs-scroller] > *) > li {
+  main :is(ul, ol):not(.overflow-x-auto, .flex:not(.flex-col), [data-from-end], [data-hs-scroller] > *, .lp *) > li {
     contain-intrinsic-block-size: auto 10rem;
     :root:not([data-restoring-scroll]) &:not(:focus-within) {
       content-visibility: auto;

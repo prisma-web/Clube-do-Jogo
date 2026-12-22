@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { AppBannerClose } from "./app-banner";
 import { HeroTalk } from "./hero-talk";
 import { InviteMessage } from "./invite-message";
+import { landingFonts } from "./landing-fonts";
 import { LandingCta } from "./landing-cta";
 import {
   band,
@@ -153,7 +154,7 @@ function HeroPhone() {
       </div>
       <div className="font-semibold text-(--lp-muted)">Jogo do mês · dezembro</div>
       <div className="flex h-[168px] items-end rounded-[18px] p-3.5" style={{ background: covers.ow }}>
-        <span className="text-[24px] font-extrabold tracking-tight text-white">Outer Wilds</span>
+        <span className="lp-display text-[22px] font-bold text-white">Outer Wilds</span>
       </div>
       <div className="lp-tile flex flex-col gap-2">
         <div className="flex justify-between">
@@ -175,7 +176,7 @@ function HeroPhone() {
         <div className="font-bold text-(--lp-amber)">Encontro marcado</div>
         <div>Quinta, 21h · call no Discord · 5 vão</div>
       </div>
-      <div className="max-w-[220px] self-start rounded-[16px_16px_16px_4px] bg-(--lp-raised) px-3 py-2.5">
+      <div className="max-w-[244px] self-start rounded-[16px_16px_16px_4px] bg-(--lp-raised) px-3 py-2.5">
         <div className="text-[13px] font-bold text-(--lp-violet)">Bia</div>
         chegaram no observatório? sem spoiler!
       </div>
@@ -241,7 +242,7 @@ function Conversation() {
           </h2>
           <p className="m-0 max-w-[24em] text-[20px]">A vontade existe. Falta alguém decidir, um prazo e um lembrete. O clube cuida disso.</p>
         </div>
-        <div className="lp-card lp-rise lp-stack flex-[1_1_400px] gap-2.5 rounded-[24px] bg-[#efe3cf] p-[22px] text-base" aria-label="Conversa de exemplo de um grupo">
+        <div className="lp-card lp-rise lp-stack flex-[1_1_450px] gap-2.5 rounded-[24px] bg-[#efe3cf] p-[22px] text-base" aria-label="Conversa de exemplo de um grupo">
           {chat.map((line, index) =>
             line.kind === "gap" ? (
               <div key={index} className="self-center rounded-full bg-(--lp-ink) px-3.5 py-1 text-sm font-bold text-(--lp-amber)">
@@ -250,7 +251,7 @@ function Conversation() {
             ) : (
               <div
                 key={index}
-                className={cn("max-w-[80%] rounded-[16px] px-3.5 py-2 shadow-[0_1px_0_rgb(0_0_0/0.08)]", line.mine ? "self-end bg-[#d9fdd3]" : "self-start bg-white")}
+                className={cn("max-w-[calc(80%+28px)] rounded-[16px] px-3.5 py-2 shadow-[0_1px_0_rgb(0_0_0/0.08)]", line.mine ? "self-end bg-[#d9fdd3]" : "self-start bg-white")}
               >
                 <div className="text-[13px] font-bold" style={{ color: line.color }}>
                   {line.name}
@@ -268,8 +269,8 @@ function Conversation() {
 function StepHead({ title, number }: { title: string; number: number }) {
   return (
     <div className="lp-step-head">
-      <h3 className="m-0 text-[26px]">{title}</h3>
-      <span aria-hidden className="text-[34px] opacity-35">
+      <h3 className="lp-display text-[26px]">{title}</h3>
+      <span aria-hidden className="lp-display text-[34px] opacity-35">
         {number}
       </span>
     </div>
@@ -345,7 +346,7 @@ function Steps() {
             </div>
           </li>
         </ol>
-        <p className="lp-rise m-0 flex items-center gap-3 text-[clamp(18px,1.8cqi,24px)] font-bold tracking-tight text-(--lp-text-3)">
+        <p className="lp-display lp-rise flex items-center gap-3 text-[clamp(18px,1.8cqi,24px)] font-bold text-(--lp-text-3)">
           <Repeat aria-hidden className="size-[30px] flex-none text-(--lp-amber)" strokeWidth={2.4} />
           …e no mês seguinte, um jogo novo.
         </p>
@@ -372,7 +373,7 @@ function Monthly() {
     <section aria-labelledby="lp-motivo" className="lp-section bg-(--lp-violet) px-0 text-(--lp-ink)">
       <Bubble size={460} fill="#a896ff" dots="#8b75f5" className="lp-drift" style={{ right: -80, top: -120 }} />
       <div className="lp-wrap lp-wrap-inset lp-rise lp-stack gap-5">
-        <h2 id="lp-motivo" className="lp-display max-w-[11em] text-[clamp(38px,6cqi,92px)] leading-none">
+        <h2 id="lp-motivo" className="lp-display max-w-[11em] text-[clamp(38px,6cqi,92px)] leading-none tracking-[-0.02em]">
           Todo mês, um motivo para conversar.
         </h2>
         <p className="m-0 max-w-[30em] text-[clamp(18px,1.6cqi,22px)]">Mesmo com a correria, o grupo sempre tem assunto. Sem cobrança: quem atrasou alcança depois.</p>
@@ -402,15 +403,15 @@ function Year() {
             Cada jogo do mês vai para a estante. Em dezembro, o grupo elege o jogo do ano e ganha uma retrospectiva.
           </p>
         </div>
-        <div className="lp-card lp-rise lp-stack flex-[1_1_520px] gap-5 rounded-[28px] bg-(--lp-raised) p-[26px]" aria-label="Retrospectiva de exemplo">
+        <div className="lp-card lp-rise lp-stack flex-[1_1_578px] gap-5 rounded-[28px] bg-(--lp-raised) p-[26px]" aria-label="Retrospectiva de exemplo">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <strong className="text-[22px] tracking-tight">Noite de Sexta · 2026</strong>
+            <strong className="lp-display text-[22px] font-bold">Noite de Sexta · 2026</strong>
             <span className="text-sm text-(--lp-muted)">Retrospectiva de exemplo</span>
           </div>
           <div className="grid grid-cols-3 gap-3">
             {yearStats.map(([value, label, color]) => (
               <div key={label}>
-                <div className="text-[42px] font-extrabold leading-tight tracking-tight" style={{ color }}>
+                <div className="lp-display text-[42px]" style={{ color }}>
                   {value}
                 </div>
                 <div className="text-(--lp-text-3)">{label}</div>
@@ -445,7 +446,7 @@ function Diary() {
       <Pad size={180} colors={["#2bbab0", "#1f978f"]} className="lp-drift" style={{ left: "38%", bottom: -60 }} />
       <div className="lp-wrap lp-row flex-wrap-reverse">
         <div aria-hidden className="lp-rise lp-diary-art relative flex-[1_1_540px] pb-[60px]">
-          <div className="lp-card max-w-[560px] overflow-hidden rounded-[26px] bg-(--lp-ink) text-(--lp-text)">
+          <div className="lp-card max-w-[566px] overflow-hidden rounded-[26px] bg-(--lp-ink) text-(--lp-text)">
             <div className="relative h-[170px] overflow-hidden bg-(--lp-screen)">
               {band.map((piece) => (
                 <span
@@ -456,7 +457,7 @@ function Diary() {
               ))}
             </div>
             <div className="flex flex-col items-center gap-1 px-[22px] pb-[22px] text-center">
-              <span className="relative -mt-[52px] grid size-[92px] place-items-center rounded-full border-[6px] border-(--lp-ink) bg-(--lp-violet) text-[34px] font-extrabold text-(--lp-ink)">
+              <span className="relative -mt-[52px] grid size-[104px] place-items-center rounded-full border-[6px] border-(--lp-ink) bg-(--lp-violet) lp-display text-[34px] text-(--lp-ink)">
                 B
               </span>
               <strong className="mt-1 text-[22px]">Bia Moraes</strong>
@@ -478,12 +479,12 @@ function Diary() {
               </div>
             </div>
           </div>
-          <div className="lp-card lp-wide absolute bottom-0 right-0 flex w-[270px] rotate-2 flex-col gap-2 rounded-[20px] bg-(--lp-text) p-3.5 text-(--lp-ink)">
+          <div className="lp-card lp-wide absolute bottom-0 right-0 flex w-[304px] rotate-2 flex-col gap-2 rounded-[20px] bg-(--lp-text) p-3.5 text-(--lp-ink)">
             <span className="text-[15px] font-extrabold">Diário</span>
             {diary.map((entry) => (
               <div key={entry.title} className="grid grid-cols-[32px_minmax(0,1fr)] items-center gap-2.5">
                 <span className="h-[42px] w-8 rounded-[5px]" style={{ background: entry.cover }} />
-                <span className="text-sm leading-tight">
+                <span className="text-sm leading-[1.3]">
                   <strong>{entry.title}</strong>
                   <br />
                   <span className="text-[#5b5470]">{entry.status}</span> <span className="text-[#b8741c]">{entry.stars}</span>
@@ -635,9 +636,9 @@ function Pricing() {
               Clube, votação, encontros e diário são grátis, e vão continuar assim. Pago será só o opcional: visuais e recursos caros de manter, como clubes muito grandes.
             </p>
           </div>
-          <div className="lp-card lp-stack flex-[0_1_300px] gap-1 rounded-[22px] bg-(--lp-ink) p-5">
+          <div className="lp-card lp-stack flex-[0_1_346px] gap-1 rounded-[22px] bg-(--lp-ink) p-5">
             <span className="text-(--lp-muted)">Temas a partir de</span>
-            <span className="text-[46px] font-extrabold leading-tight tracking-tight text-(--lp-amber)">{themePrice}</span>
+            <span className="lp-display text-[46px] text-(--lp-amber)">{themePrice}</span>
             <span className="text-(--lp-text-3)">Pagamento único. O tema fica com o clube.</span>
           </div>
         </div>
@@ -737,7 +738,7 @@ function Footer() {
 
 export function Landing({ home = false }: { home?: boolean }) {
   return (
-    <div className="lp" style={palette}>
+    <div className={cn("lp", landingFonts)} style={palette}>
       <script dangerouslySetInnerHTML={{ __html: appBannerScript }} />
       {home && <MemberRedirect />}
       <AppBanner />

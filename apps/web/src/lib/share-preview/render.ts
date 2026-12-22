@@ -8,8 +8,6 @@ import {
   backdropPanelOutline,
   backdropToneColor,
   backdropWholeRect,
-  BRAND_INK,
-  BRAND_SLOT_COLORS,
   BACKDROP_GAPS_BLUR,
   BACKDROP_GAPS_DIM,
   clubArtSvg,
@@ -24,9 +22,9 @@ import {
   SHARE_IMAGE_SIZE,
 } from "@clube-do-jogo/domain";
 import type { PublicClubCard } from "@clube-do-jogo/data";
-import { LANDING_HEADLINE, LANDING_INK } from "@/lib/landing";
 import { SHARE_WALL_COVERS, shareFan, sharePortrait, sharePortraitFan, shareWall } from "./composition";
 import { loadShareImage, type SourceImage } from "./images";
+import { LANDING_CARD } from "./landing-card";
 import { coverArt, cropped, drawText, fill, grayTone, lightOf, toJpeg, whole } from "./raster";
 import type { ShareCover, ShareGame, ShareList, ShareProfile } from "./read";
 import { blur, box, brandMark, canvas, coverDefs, coverTile, fanDefs, fanOfCovers, linear, picture, posed, radial, type EmbeddedImage } from "./svg";
@@ -97,21 +95,18 @@ async function searchWall(ground: string, defs: string) {
 }
 
 export async function renderLanding(): Promise<Buffer> {
-  const size = 68;
-  const lines = await Promise.all([drawText(LANDING_HEADLINE[0], size, LANDING_INK), drawText(LANDING_HEADLINE[1], size, BRAND_SLOT_COLORS[3])]);
-  const [first, second] = lines.filter((line): line is EmbeddedImage => line !== null);
-  const mark = 240;
-  const left = 96 + mark + 56;
-  const gap = 6;
-  const top = (H - first.height - second.height - gap) / 2;
+  const { ground, circles, mark, face, size, lineGap, lines } = LANDING_CARD;
+  const drawn = await Promise.all(lines.map((line) => drawText(line.text, size, line.color, undefined, face)));
+  const [first, second] = drawn.filter((line): line is EmbeddedImage => line !== null);
+  const left = mark.inset + mark.size + mark.gap;
+  const top = (H - first.height - second.height - lineGap) / 2;
   return toJpeg(
     canvas(
-      box(W, H, `fill="${BRAND_INK}"`) +
-        `<circle cx="1166" cy="34" r="131" fill="${BRAND_SLOT_COLORS[0]}"/>` +
-        `<circle cx="949" cy="642" r="101" fill="${BRAND_SLOT_COLORS[2]}"/>` +
-        brandMark(mark, 96 + mark / 2, H / 2) +
+      box(W, H, `fill="${ground}"`) +
+        circles.map((circle) => `<circle cx="${circle.cx}" cy="${circle.cy}" r="${circle.r}" fill="${circle.fill}"/>`).join("") +
+        brandMark(mark.size, mark.inset + mark.size / 2, H / 2) +
         picture(first, left, top, first.width, first.height) +
-        picture(second, left, top + first.height + gap, second.width, second.height),
+        picture(second, left, top + first.height + lineGap, second.width, second.height),
       blur("lift", 18),
     ),
   );

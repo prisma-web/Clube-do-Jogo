@@ -35,6 +35,7 @@ import { anonymousGate } from "@/lib/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createVisitorClient } from "@/lib/supabase/server";
 import { SHARE_FAN_MAX, SHARE_WALL_COVERS } from "./composition";
+import { LANDING_CARD } from "./landing-card";
 import { shareImagePath } from "./path";
 
 const DESIGN = "1";
@@ -88,7 +89,7 @@ export function shareVersion(value: unknown): string {
 }
 
 export const SITE_VERSION = shareVersion("site");
-export const LANDING_VERSION = shareVersion("landing");
+export const LANDING_VERSION = shareVersion(LANDING_CARD);
 export const NEUTRAL_IMAGE = shareImagePath({ kind: "site", id: "inicio" }, SITE_VERSION);
 
 const coverOf = (game: { title: string; image_url?: string | null }): ShareCover => ({ title: game.title, url: game.image_url?.trim() || null });

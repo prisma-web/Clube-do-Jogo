@@ -2,12 +2,15 @@ import "server-only";
 import { resolve } from "node:path";
 import sharp, { type Sharp } from "sharp";
 import { coverAspectParam, coverFit, croppedImageArea, SHARE_IMAGE_SIZE, type AvatarCrop, type FrameSize } from "@clube-do-jogo/domain";
+import { SHARE_FONTS, type ShareFace } from "./fonts";
 import type { SourceImage } from "./images";
 import type { CoverArt, EmbeddedImage } from "./svg";
 
 export const SHARE_JPEG_MAX_BYTES = 290_000;
 const QUALITIES = [86, 78, 68, 56] as const;
-const FONT = resolve(/*turbopackIgnore: true*/ process.cwd(), "src/fonts/Geist-600.ttf");
+const FONTS = Object.fromEntries(
+  Object.entries(SHARE_FONTS).map(([face, font]) => [face, { name: font.name, file: resolve(/*turbopackIgnore: true*/ process.cwd(), "src/fonts", font.file) }]),
+) as Record<ShareFace, { name: string; file: string }>;
 const DRAWABLE = /[^\p{Script=Latin}\p{Script=Common}]|\p{Extended_Pictographic}/gu;
 const MAX_PIXELS = 10_000_000;
 
@@ -49,14 +52,14 @@ export async function grayTone(image: SourceImage, size: FrameSize): Promise<Buf
 
 const escapeMarkup = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export async function drawText(value: string, size: number, color: string, width?: number): Promise<EmbeddedImage | null> {
+export async function drawText(value: string, size: number, color: string, width?: number, face: ShareFace = "text"): Promise<EmbeddedImage | null> {
   const text = value.normalize("NFC").replace(DRAWABLE, "").trim();
   if (!text) return null;
   const { data, info } = await sharp({
     text: {
       text: `<span foreground="${color}">${escapeMarkup(text)}</span>`,
-      font: `Geist SemiBold ${size}`,
-      fontfile: FONT,
+      font: `${FONTS[face].name} ${size}`,
+      fontfile: FONTS[face].file,
       rgba: true,
       dpi: 72,
       align: "centre",
