@@ -57,6 +57,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
+import { keepLoading } from "@/lib/keep-loading";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
@@ -67,8 +68,8 @@ import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
-const RewardCelebration = dynamic(() => import("./reward-celebration").then((module) => module.RewardCelebration), { ssr: false });
-const ProductUpdateDialog = dynamic(() => import("./product-update-dialog").then((module) => module.ProductUpdateDialog), { ssr: false });
+const RewardCelebration = dynamic(keepLoading(() => import("./reward-celebration").then((module) => module.RewardCelebration)), { ssr: false });
+const ProductUpdateDialog = dynamic(keepLoading(() => import("./product-update-dialog").then((module) => module.ProductUpdateDialog)), { ssr: false });
 
 interface AccountContextValue {
   user: { id: string; email?: string } | null;

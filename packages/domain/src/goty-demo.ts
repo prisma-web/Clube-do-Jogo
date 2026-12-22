@@ -1,5 +1,5 @@
 import { demoProfiles } from './demo';
-import type { GotyBolaoSubmission, GotyBolaoVote, GotyFullState, GotyPersonalPick } from './goty';
+import type { GotyBolaoSubmission, GotyBolaoVote, GotyFullState, GotyPersonalPick, GotySearchGameResult } from './goty';
 import { GOTY_2026_CURATED_CATALOG } from './goty-catalog-2026';
 import { GOTY_2026_OFFICIAL_CATEGORIES } from './goty-categories-2026';
 import { GOTY_2026_DEFAULT_EVENT, GOTY_2026_EDITION_YEAR, GOTY_2026_PERSONAL_CATEGORIES } from './goty-data-2026';
@@ -107,4 +107,11 @@ export function createDemoGotyState(): GotyFullState {
     circle: { clubs: demoMembers.map(member => member.id), following: demoMembers.slice(0, 2).map(member => member.id) },
     canManage: true,
   };
+}
+
+const foldTitle = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+
+export function searchGotyCuratedCatalog(query: string, limit = 18): GotySearchGameResult[] {
+  const needle = foldTitle(query);
+  return GOTY_2026_CURATED_CATALOG.filter(game => !needle || foldTitle(game.title).includes(needle)).slice(0, limit);
 }

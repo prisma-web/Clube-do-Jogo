@@ -1,5 +1,4 @@
 import {
-  buildRetrospectiveYear,
   DEMO_RETROSPECTIVE_YEAR,
   GOTY_2026_EDITION_YEAR,
   GOTY_2026_PERSONAL_CATEGORIES,
@@ -119,6 +118,7 @@ export class RetrospectiveDataClient {
   }
 
   async readYear({ userId, year, isDemo }: RetrospectiveYearQuery): Promise<RetrospectiveYearData> {
+    const { buildRetrospectiveYear } = await import('@clube-do-jogo/domain/retrospective');
     if (isDemo) return buildRetrospectiveYear(this.demoInput(year, userId));
     return withDataErrors('carregar retrospectiva', 'Não foi possível carregar a retrospectiva do clube.', async () => (
       buildRetrospectiveYear(await this.liveInput(year, userId))

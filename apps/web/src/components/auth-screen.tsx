@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
 import { useEmailCodeSignIn } from "@clube-do-jogo/client";
 import { authLinkProblem, cfGoogleStartUrl, EMAIL_CODE_SIGN_IN, GOOGLE_SIGN_IN } from "@clube-do-jogo/domain";
+import { keepLoading } from "@/lib/keep-loading";
 import { webCf, type WebCfPorts } from "@/lib/cf-ports";
 import { loginReturnPath } from "@/lib/redirects";
 import { LegalFooter } from "./auth-legal-footer";
@@ -13,7 +14,7 @@ import { AuthFrame, BrandMark } from "./ui/auth-frame";
 import { Button } from "./ui/button";
 import { Notice } from "./ui/form";
 
-const PasswordAuthScreen = dynamic(() => import("./password-auth-screen").then((module) => module.PasswordAuthScreen));
+const PasswordAuthScreen = dynamic(keepLoading(() => import("./password-auth-screen").then((module) => module.PasswordAuthScreen)));
 
 export function AuthScreen({ loading = false }: { loading?: boolean }) {
   if (loading) {

@@ -11,7 +11,6 @@ import {
   GOTY_MAIN_CATEGORY,
   isBolaoVotingOpen,
   resolveCoversInBatches,
-  searchGotyCuratedCatalog,
   type GotyBolaoSubmission,
   type GotyBolaoVote,
   type GotyCategory,
@@ -25,7 +24,7 @@ import {
   type GotySearchGameResult,
   type Profile,
 } from '@clube-do-jogo/domain';
-import { createDemoGotyState } from '@clube-do-jogo/domain/demo';
+import { createDemoGotyState, searchGotyCuratedCatalog } from '@clube-do-jogo/domain/demo';
 import type { DemoStore } from './demo';
 import { DataError, toDataError, withDataErrors } from './errors';
 

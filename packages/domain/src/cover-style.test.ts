@@ -3,6 +3,7 @@ import test from 'node:test';
 import { backdropLevel } from './backdrop-layout';
 import { DEFAULT_BACKDROP_INTENSITY, DEFAULT_BACKDROP_TONE, DEFAULT_FRAMING, backdropFraming, backdropTone, type SavedCover } from './backdrop-tones';
 import { coverToSave } from './cover-editor';
+import { coverPalette } from './cover-palette';
 import {
   COVER_CONTRAST_DEFAULT,
   COVER_LIFT,
@@ -16,7 +17,6 @@ import {
   coverItemLook,
   coverLevel,
   coverLights,
-  coverPalette,
   coverRestyle,
   coverStyle,
   coverToneOfPixels,

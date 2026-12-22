@@ -15,6 +15,7 @@
     "./ratings": "./src/ratings.ts",
     "./demo": "./src/demo-data.ts",
     "./goty-categories-2026": "./src/goty-categories-2026.ts",
+    "./retrospective": "./src/retrospective.ts",
     "./themes": "./src/themes.ts",
     "./rewards": "./src/rewards.ts",
     "./product-updates": "./src/product-updates.ts",

@@ -17,3 +17,4 @@ export const demoMonths: typeof demo.demoMonths = [];
 export const demoProfiles: typeof demo.demoProfiles = [];
 export const demoProgress: typeof demo.demoProgress = [];
 export const demoRanking: typeof demo.demoRanking = unavailable;
+export const searchGotyCuratedCatalog: typeof demo.searchGotyCuratedCatalog = unavailable;

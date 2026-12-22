@@ -18,11 +18,12 @@ import {
 import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
 import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
-import { AccountLink } from "./user-menu";
+import { AccountLink } from "./account-link";
 import { Rail } from "./shell/rail";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery, useClientSession, useNotificationBadges } from "@clube-do-jogo/client";
+import { keepLoading } from "@/lib/keep-loading";
 import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
@@ -36,9 +37,9 @@ import { QuestMarker } from "./quest-marker";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
-const HoldLayers = dynamic(() => import("./ui/hold-layers").then((module) => module.HoldLayers), { ssr: false });
-const GameSheetsLayer = dynamic(() => import("./game/game-sheets-layer").then((module) => module.GameSheetsLayer), { ssr: false });
-const ClubSwitcherSheet = dynamic(() => import("./club-switcher").then((module) => module.ClubSwitcherSheet), { ssr: false });
+const HoldLayers = dynamic(keepLoading(() => import("./ui/hold-layers").then((module) => module.HoldLayers)), { ssr: false });
+const GameSheetsLayer = dynamic(keepLoading(() => import("./game/game-sheets-layer").then((module) => module.GameSheetsLayer)), { ssr: false });
+const ClubSwitcherSheet = dynamic(keepLoading(() => import("./club-switcher").then((module) => module.ClubSwitcherSheet)), { ssr: false });
 const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
 const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
 const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
