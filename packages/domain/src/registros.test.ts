@@ -5,7 +5,7 @@ import { groupEntriesByMonth } from './diary-view';
 import { formatAverageRating, formatRating, spokenRating } from './ratings';
 import {
   actionForm, activityGroupLabel, applyChange, canWant, chooseDate, choosesResult, currentRating, dateChoice, editForm, formChange, formatPartialDate,
-  alreadyPlayedLabel, gameActions, instantChange, latestRegistro, notesOfRegistro, notesTimeline, registroDateLabel, registroEnd, registroStart, shelfMove, sortRegistros, startLostNotice, type PartialDate,
+  alreadyPlayedLabel, gameActions, instantChange, latestRegistro, notesOfRegistro, notesTimeline, registroDateLabel, registroEnd, registroStart, shelfMove, sortRegistros, startLostNotice, statusChoices, type PartialDate,
 } from './registros';
 
 const today = '2026-12-04';
@@ -162,4 +162,17 @@ test('shelfMove picks how a game lands on a shelf', () => {
 
 test('alreadyPlayedLabel names the game', () => {
   assert.equal(alreadyPlayedLabel('Celeste'), 'Você já jogou Celeste');
+});
+
+test('one status control reaches only what the actions of the current status allow', () => {
+  const shown = (status: Parameters<typeof statusChoices>[0], rating: number | null = null) => {
+    const { choices, others } = statusChoices(status, { rating });
+    return [choices.map(({ label, selected, action }) => `${label}${selected ? '*' : ''}${action ? `:${action.id}` : ''}`).join(' '), others.map(({ id }) => id).join(' ')];
+  };
+  assert.deepEqual(shown('playing'), ['Jogando* Terminei:finish Pausei:pause Larguei:drop', '']);
+  assert.deepEqual(shown('paused'), ['Jogando:resume Terminei:finish Pausei* Larguei:drop', '']);
+  assert.deepEqual(shown('finished'), ['Jogando:replay Terminei* Pausei Larguei', 'complete rate']);
+  assert.deepEqual(shown('finished', 8), ['Jogando:replay Terminei* Pausei Larguei', 'complete']);
+  assert.deepEqual(shown('completed', 10), ['Jogando:replay Fiz 100%* Pausei Larguei', '']);
+  assert.deepEqual(shown('abandoned'), ['Jogando:resume Terminei Pausei Larguei*', 'restart']);
 });

@@ -17,7 +17,7 @@ test("the production service worker keeps only public assets and serves a neutra
   page,
   context,
 }) => {
-  await page.goto("/");
+  await page.goto("/sobre");
   await page.evaluate(async () => {
     for (const registration of await navigator.serviceWorker.getRegistrations())
       await registration.unregister();
@@ -47,7 +47,7 @@ test("the production service worker keeps only public assets and serves a neutra
   });
   expect(cached).not.toContain("/entrar");
   expect(cached).not.toContain("/api/health");
-  expect(cached).not.toContain("/");
+  expect(cached).not.toContain("/sobre");
   await context.setOffline(true);
   await page.goto("/meus-jogos");
   await expect(page.getByRole("heading")).toContainText(/conexão|offline/i);

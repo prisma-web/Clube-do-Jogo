@@ -11,7 +11,6 @@ const AuthenticatedApp = dynamic(() =>
 
 function isPublicPath(pathname: string) {
   return (
-    pathname === "/" ||
     pathname === "/recuperar-senha" ||
     pathname.startsWith("/legal/") ||
     pathname.startsWith("/auth/")

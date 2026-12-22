@@ -1,6 +1,6 @@
 import { normalizeAvatarCrop, type AvatarCrop, type ClubCardSummary, type ClubMeetingSummary } from '@clube-do-jogo/domain';
 import type { DatabasePort } from './port';
-import { DataError, withDataErrors } from './errors';
+import { DataError, isAbsentFunction, withDataErrors } from './errors';
 
 export type ClubRole = 'owner' | 'admin' | 'member';
 
@@ -129,4 +129,19 @@ export function readClubMeetings(supabase: DatabasePort, clubId: string): Promis
     if (error) throw error;
     return (data || []) as unknown as ClubMeetingSummary[];
   });
+}
+
+export interface PublicClubCard {
+  name: string;
+  art: number;
+  version: string;
+  picture: ClubPicture | null;
+}
+
+export async function readPublicClubCard(client: DatabasePort, slug: string, withPicture = false): Promise<PublicClubCard | null> {
+  const { data, error } = await client.rpc('public_club_card', { club_slug: slug, with_picture: withPicture });
+  if (isAbsentFunction(error)) return null;
+  if (error) throw error;
+  const card = data as { name: string; art: number; version: string; picture: { url: string; crop: Partial<AvatarCrop> | null } | null } | null;
+  return card && { ...card, picture: card.picture && { url: card.picture.url, crop: card.picture.crop ? normalizeAvatarCrop(card.picture.crop) : null } };
 }

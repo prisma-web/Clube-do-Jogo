@@ -26,6 +26,7 @@ export interface DiaryGame {
   title: string;
   image_url: string | null;
   release_year?: number | null;
+  description?: string | null;
   platforms?: string[] | null;
   custom_club_id?: string | null;
   genres?: string[] | null;
@@ -212,6 +213,21 @@ export async function fetchListDetail(supabase: DatabasePort, listId: string): P
       .sort((a, b) => a.position - b.position)
       .map((item) => ({ game: item.game!, position: item.position, note: item.note })),
   };
+}
+
+export const GAME_DESCRIPTIONS_BATCH = 100;
+
+export async function fetchGameDescriptions(supabase: DatabasePort, gameIds: readonly string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(gameIds)];
+  const batches = Array.from({ length: Math.ceil(ids.length / GAME_DESCRIPTIONS_BATCH) }, (_, index) => ids.slice(index * GAME_DESCRIPTIONS_BATCH, (index + 1) * GAME_DESCRIPTIONS_BATCH));
+  const pages = await Promise.all(
+    batches.map(async (batch) => {
+      const { data, error } = await supabase.from("games").select("id,description").in("id", batch).limit(batch.length);
+      if (error) fail(error);
+      return data;
+    }),
+  );
+  return Object.fromEntries(pages.flat().flatMap((row) => (row.description ? [[row.id, row.description]] : [])));
 }
 
 export async function fetchProfileStats(supabase: DatabasePort, userId: string, audience?: ProfileAudience | null): Promise<ProfileStats> {

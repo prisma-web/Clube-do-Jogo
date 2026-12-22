@@ -18,7 +18,7 @@ export function publicMediaUrl(config: Pick<MediaConfig, "publicUrl">, key: stri
   return `${config.publicUrl}/${key}`;
 }
 
-export async function readBodyCapped(request: Request, max: number): Promise<Uint8Array | null> {
+export async function readBodyCapped(request: Pick<Request, "headers" | "body">, max: number): Promise<Uint8Array | null> {
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > max) return null;
   if (!request.body) return new Uint8Array();

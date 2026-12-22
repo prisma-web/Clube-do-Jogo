@@ -139,7 +139,7 @@ async function migrate(values, dir) {
   return report;
 }
 
-const ESTIMATED_USD_PER_GAME = { "claude-sonnet-5-5": 0.006, "claude-opus-5-5": 0.012, "claude-haiku-5-5": 0.002 };
+const ESTIMATED_USD_PER_GAME = { "claude-sonnet-5-6": 0.006, "claude-opus-5-6": 0.012, "claude-haiku-5-5": 0.002 };
 
 export function selectForGeneration(games, { languages, limit, ids, includeRejected = false, readyOnly = true, failed = {} }) {
   const selected = [];

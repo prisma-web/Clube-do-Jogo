@@ -287,6 +287,23 @@ as contagens a partir dos votos existentes na mesma transação. Não apagam nad
       `select t.club_id, t.vote_month, t.game_id from private.club_vote_tallies t full join (select club_id, vote_month, game_id, count(*) filter (where choice='would_play') y, count(*) filter (where choice='neutral') n, count(*) filter (where choice='would_not_play') x from votes group by 1,2,3) v using (club_id, vote_month, game_id) where coalesce(t.would_play,0) <> coalesce(v.y,0) or coalesce(t.neutral,0) <> coalesce(v.n,0) or coalesce(t.would_not_play,0) <> coalesce(v.x,0);`
 - [ ] O Explorar (Início) e o feed de amigos passam a mudar no máximo a cada 5 minutos; é esperado.
 
+### Desfazer guardado no servidor (`20261222120000_server_side_registro_undo.sql`)
+
+Só acrescenta: a tabela `private.registro_undos` e novas versões de `private.game_answer` e `undo_registro` (mesmas
+assinaturas). O botão Desfazer passa a receber um id e o banco restaura o retrato que ele mesmo guardou, em vez do
+que o pedido manda. Um gatilho novo em `game_logs` também grava a hora do servidor em `created_at` quando o próprio
+membro insere a linha. Nenhuma linha existente muda, e o app e o site não precisam de versão nova.
+
+- [ ] Com o `db-migrations.yml` desligado, aplique à mão no Neon `clube-app`, com a conexão do `neondb_owner`
+      (direta, sem `-pooler`), pelo caminho de `infra/neon-app/README.md`:
+      `perl -p infra/neon-app/rewrite.pl < supabase/migrations/20261222120000_server_side_registro_undo.sql | psql "$NEON_OWNER_URL" -X -v ON_ERROR_STOP=1`.
+      O arquivo é uma transação só: se algo falhar, nada fica. A reescrita não muda nada neste arquivo, e ele não
+      cria tabela em `public` nem função que leia `auth.uid()`, então não pede reaplicar o `003`.
+- [ ] Logo depois, confira: `select to_regclass('private.registro_undos');` não volta nulo, e
+      `select count(*) from private.registro_undos;` cresce quando alguém registra um jogo.
+- [ ] Um Desfazer tocado nos segundos da aplicação responde "Este jogo mudou em outro lugar" (o aviso antigo não
+      tem id). É esperado e só acontece uma vez.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
@@ -715,8 +732,8 @@ sem data no fim).
       do clube como data URL. A site key do captcha vai na variable `EXPO_PUBLIC_TURNSTILE_SITE_KEY`. Os
       workflows de release repassam as duas ao bundle.
 - [ ] **Não** definir `EXPO_PUBLIC_CF_API_URL` nem `EXPO_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
-      **Login só com Google**). Com as duas, o app entra só pelo Google no `cf-api` e guarda o refresh token em
-      `clube-do-jogo:cf-refresh-token`; com uma vazia ou inválida, segue no Supabase (ou no modo demonstração sem
+      **Login só com Google**). Com as duas, o app entra só pelo Google no `cf-api` e guarda o refresh token no
+      Keychain/Keystore (`clube-do-jogo:cf-refresh-token`); com uma vazia ou inválida, segue no Supabase (ou no modo demonstração sem
       Supabase). Build de desenvolvimento só aceita endereços desta máquina ou da rede local, como no Supabase.
 - [ ] 🌐 Associated domains / App Links para o domínio definitivo, quando ele existir.
 - [ ] Novidades da V2.0: as notas `updates/notes/clubes-para-cada-grupo`, `diario-na-sua-conta`,
@@ -907,7 +924,10 @@ vêm antes das variáveis que ligam o login.
       Responde `{"verdict":"ok","retryAfterSeconds":0}`.
 - [ ] Vercel, só no servidor, também antes das variáveis públicas: `POSTGREST_SERVICE_ROLE_KEY` com o token estático
       gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a passo e teste com `curl` em
-      `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao trocar a `JWT_SIGNING_KEY`.
+      `apps/cf-api/README.md`), como Sensitive. O token é assinado pela chave própria do site (o Worker publica a metade
+      pública em `JWT_WEB_SERVICE_PUBLIC_KEY`), vale no máximo 90 dias e não muda quando a `JWT_SIGNING_KEY` troca.
+      Anote a validade e gere outro antes dela.
+      Um token antigo, assinado com a `JWT_SIGNING_KEY`, para de valer quando a chave antiga sai do JWKS.
       No modo Cloudflare ele sustenta o catálogo, convites, exportação de dados, compras, o
       webhook de pagamento e o push. Sem ele, essas rotas respondem `503`, e o log cita a variável.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`

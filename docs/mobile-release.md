@@ -72,6 +72,19 @@ Arquive cada APK ou `.app` com commit, hash do arquivo, fingerprint, sistema, di
 
 O bundle muda pela instalação do binário. Não há canal de OTA, publicação EAS ou rollback remoto neste fluxo. Uma reversão de binário não desfaz dados ou migrações. Preserve a compatibilidade com o schema existente e com notas já armazenadas.
 
+## Checklist antes de criar a tag
+
+A tag publica o APK e envia o build ao TestFlight, então confira estes itens antes dela.
+
+- [ ] **Sessão no Keychain/Keystore (obrigatório na primeira versão com o [PR #167](https://github.com/prisma-web/Clube-do-Jogo/pull/167)).** Os testes simulam o armazenamento seguro, então faça em aparelho real, um iPhone e um Android:
+  1. Instale a versão publicada hoje e entre com uma conta de verdade.
+  2. Instale o candidato por cima, sem desinstalar, com o mesmo identificador e a mesma assinatura. Abra o app: a conta continua conectada.
+  3. Feche o app por completo e abra de novo: a conta continua conectada.
+  4. Saia, entre de novo, feche e abra: a conta continua conectada.
+  5. No iPhone, desinstale e reinstale o candidato: o app pede login.
+
+  Se a conta cair em algum passo de 2 a 4, não crie a tag. Voltar para uma versão anterior desconecta quem já migrou.
+
 ## Release do APK Android
 
 Membros instalam o APK de produção a partir do GitHub Release mais recente de `prisma-web/Clube-do-Jogo`. A cada abertura, o app Android de produção consulta esse release. Se a versão for mais nova que a instalada, ele mostra um modal com "Atualizar" e "Depois". "Atualizar" baixa o APK e abre o instalador do Android. "Depois" esconde o modal até a próxima abertura. Development, preview e iOS não fazem essa consulta.

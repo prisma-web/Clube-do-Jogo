@@ -94,7 +94,7 @@ test('a game page opens at the tap with its own skeleton or its cached data', as
   await navigate(page, href!);
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.getByRole('tablist', { name: 'Seções do clube' })).toHaveCount(0);
-  await expect(page.getByLabel('Carregando o jogo').or(page.locator('main h1').first())).toBeVisible();
+  await expect(page.getByLabel('Carregando o jogo').or(page.locator('main h1')).filter({ visible: true }).first()).toBeVisible();
   expect(hold.held()).toBe(1);
   await hold.release();
 });

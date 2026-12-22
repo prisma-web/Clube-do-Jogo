@@ -1,10 +1,13 @@
 import type {
+  CommunityList,
   DiscoverItem,
   DiscoverSource,
   ExploreHome,
+  ExplorePage,
   ExploreSearch,
   Game,
   GameMugshot,
+  GameReview,
   GotySearchGameResult,
   PremiumOffer,
   ProductUpdate,
@@ -52,6 +55,13 @@ export interface PlatformSearchResult {
 export interface GameMugshotsResponse {
   mugshots: GameMugshot[];
 }
+
+export interface GameCommunityRequestQuery {
+  offset?: string;
+}
+
+export const GAME_COMMUNITY_PAGE_SIZE = 6;
+export const GAME_COMMUNITY_MAX_OFFSET = 600;
 
 export interface GotyResolveCoversRequest {
   limit?: number;
@@ -292,6 +302,8 @@ export interface ApiContracts {
   catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;
   gameMedia: RouteTypes<never, never, Game, 401 | 404>;
   gameMugshots: RouteTypes<never, never, GameMugshotsResponse, 401 | 404>;
+  gameReviews: RouteTypes<GameCommunityRequestQuery, never, ExplorePage<GameReview>, 400 | 503>;
+  gameLists: RouteTypes<GameCommunityRequestQuery, never, ExplorePage<CommunityList>, 400 | 503>;
   mediaAvatar: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, MediaPictureResponse, 400 | 401 | 404 | 413 | 502>;
   clubPicture: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, ClubPictureResponse, 400 | 401 | 403 | 404 | 413 | 429 | 502>;
   mediaNote: RouteTypes<never, Blob | Uint8Array<ArrayBuffer>, NoteImageResponse, 400 | 401 | 404 | 413 | 502>;
@@ -357,7 +369,7 @@ function withQuery(path: string, query: object): string {
   return `${path}?${params.toString()}`;
 }
 
-function gamePath(gameId: string, leaf: 'media' | 'mugshots') {
+function gamePath(gameId: string, leaf: 'media' | 'mugshots' | 'reviews' | 'lists') {
   return `/api/games/${encodeURIComponent(gameId)}/${leaf}`;
 }
 
@@ -372,6 +384,8 @@ export const apiRoutes = {
   catalogGame: { method: 'GET', path: (gameId: string) => `/api/catalog/games/${encodeURIComponent(gameId)}` },
   gameMedia: { method: 'POST', path: (gameId: string) => gamePath(gameId, 'media') },
   gameMugshots: { method: 'GET', path: (gameId: string) => gamePath(gameId, 'mugshots') },
+  gameReviews: { method: 'GET', path: (gameId: string, query: GameCommunityRequestQuery) => withQuery(gamePath(gameId, 'reviews'), query) },
+  gameLists: { method: 'GET', path: (gameId: string, query: GameCommunityRequestQuery) => withQuery(gamePath(gameId, 'lists'), query) },
   mediaAvatar: { method: 'POST', path: '/api/media/avatar' },
   clubPicture: { method: 'POST', path: (clubId: string) => `/api/clubs/${encodeURIComponent(clubId)}/picture` },
   mediaNote: { method: 'POST', path: '/api/media/note' },

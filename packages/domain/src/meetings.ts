@@ -353,14 +353,17 @@ export function splitMeetings<T extends Pick<ClubMeeting, 'status' | 'starts_at'
   return { upcoming, planning, past };
 }
 
-export function nextMeeting<T extends Pick<ClubMeeting, 'status' | 'starts_at' | 'updated_at'>>(meetings: readonly T[], now: number = Date.now()): T | null {
+export function meetingsAhead<T extends Pick<ClubMeeting, 'status' | 'starts_at' | 'updated_at'>>(meetings: readonly T[], now: number = Date.now()): T[] {
   const { upcoming, planning } = splitMeetings(meetings);
-  return (
-    upcoming.find(meeting => Date.parse(meeting.starts_at || '') > now - 6 * HOUR) ||
-    planning.find(meeting => meeting.status === 'planning') ||
-    planning[0] ||
-    null
-  );
+  return [
+    ...upcoming.filter(meeting => Date.parse(meeting.starts_at || '') > now - 6 * HOUR),
+    ...planning.filter(meeting => meeting.status === 'planning'),
+    ...planning.filter(meeting => meeting.status === 'proposed'),
+  ];
+}
+
+export function nextMeeting<T extends Pick<ClubMeeting, 'status' | 'starts_at' | 'updated_at'>>(meetings: readonly T[], now: number = Date.now()): T | null {
+  return meetingsAhead(meetings, now)[0] ?? null;
 }
 
 export type MeetingPlanningCue = { kind: 'proposed' } | { kind: 'suggest' } | { kind: 'vote' } | { kind: 'options'; count: number };

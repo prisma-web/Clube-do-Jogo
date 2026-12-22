@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   errorText,
   fetchMeeting,
@@ -27,6 +27,7 @@ import {
   type ClubInviteListItem,
   type ClubInvitePreview,
   type ClubMeetingDetail,
+  type ClubMeetings,
   type ClubMeetingSummary,
   type ClubModerationData,
   type ClubPlan,
@@ -166,13 +167,19 @@ function useRsvpCaches() {
   return rsvpActions(useQueryClient(), useClientSession());
 }
 
+function meetingsQuery(session: ReturnType<typeof useClientSession>, clubId: string) {
+  return {
+    queryKey: keys.meetings(session, clubId),
+    queryFn: (): Promise<ClubMeetingSummary[]> => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId)),
+  };
+}
+
 export function useMeetings(clubId: string | null | undefined, options: { staleTime?: number } = {}) {
   const session = useClientSession();
   const rsvp = useRsvpCaches();
   const query = useQuery<ClubMeetingSummary[], Error>({
-    queryKey: keys.meetings(session, clubId ?? ''),
+    ...meetingsQuery(session, clubId ?? ''),
     enabled: memberOrDemo(session) && !!clubId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : readClubMeetings(account(session), clubId!)),
     ...staleTimeOf(options),
   });
   const applyRsvp = (meetingId: string, status: RsvpStatus | null, previous: RsvpStatus | null) =>
@@ -184,6 +191,18 @@ export function useMeetings(clubId: string | null | undefined, options: { staleT
       session.notify.show({ message: rsvpAnsweredMessage(status), undo: () => void applyRsvp(meeting.id, previous, status) });
   };
   return { ...query, answer };
+}
+
+export function useClubsMeetings(clubIds: readonly string[], options: { staleTime?: number } = {}): ClubMeetings[] {
+  const session = useClientSession();
+  return useQueries({
+    queries: clubIds.map((clubId) => ({
+      ...meetingsQuery(session, clubId),
+      enabled: memberOrDemo(session),
+      ...staleTimeOf(options),
+    })),
+    combine: (results) => results.flatMap(({ data }, index) => (data ? [{ clubId: clubIds[index]!, meetings: data }] : [])),
+  });
 }
 
 export function useMeeting(meetingId: string, enabled = true) {

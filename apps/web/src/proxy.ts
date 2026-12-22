@@ -8,6 +8,7 @@ import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/l
 import { cfBackend } from "@/lib/cf-backend";
 import { maintenanceResponse } from "@/lib/maintenance";
 import { requestDatabase } from "@/lib/neon-server";
+import { isShareImageApi } from "@/lib/share-preview/path";
 import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
 
 function catalogResponse(request: NextRequest, response: NextResponse, visitor: boolean) {
@@ -120,6 +121,7 @@ export async function proxy(request: NextRequest) {
     path !== "/api/billing/webhook" &&
     path !== "/api/push/worker" &&
     path !== "/api/explore/trending" &&
+    !isShareImageApi(request.method, path) &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
     const unauthorized = () =>

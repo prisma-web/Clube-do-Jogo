@@ -36,6 +36,10 @@ const build: Record<Name, Build> = {
   cyclePeriods: (s, clubId) => keys.cyclePeriods(s, 'g', [clubId]),
   noteSnapshots: (s) => keys.noteSnapshots(s, 'g', '2026-12'),
   gameClubs: (s) => keys.gameClubs(s, 'g'),
+  gameReviews: (s) => keys.gameReviews(s, 'g'),
+  gameLists: (s) => keys.gameLists(s, 'g'),
+  gameDescriptions: (s) => keys.gameDescriptions(s, ['g']),
+  similarGames: (s) => keys.similarGames(s, 'g', '12'),
   mugshots: (s) => keys.mugshots(s, 'g'),
   rewards: (s) => keys.rewards(s),
   club: (s) => keys.club(s),
@@ -100,7 +104,7 @@ const build: Record<Name, Build> = {
 };
 
 const byActiveClub: ReadonlySet<Name> = new Set<Name>([
-  'discovery', 'catalog', 'noteSnapshots', 'club', 'cycles', 'rankings', 'ranking', 'customGameIds', 'voteLimit', 'votePrivacy',
+  'discovery', 'catalog', 'similarGames', 'noteSnapshots', 'club', 'cycles', 'rankings', 'ranking', 'customGameIds', 'voteLimit', 'votePrivacy',
   'voteParticipation', 'classProgress', 'monthClosing', 'thread', 'members',
 ]);
 

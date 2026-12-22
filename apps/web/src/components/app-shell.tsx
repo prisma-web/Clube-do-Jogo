@@ -11,7 +11,6 @@ import {
   Bell,
   House,
   LibraryBig,
-  Plus,
   Search,
   Telescope,
   UsersRound,
@@ -19,7 +18,8 @@ import {
 import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
 import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
-import { AccountLink, UserMenu } from "./user-menu";
+import { AccountLink } from "./user-menu";
+import { Rail } from "./shell/rail";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { rankingQuery, useClientSession, useNotificationBadges } from "@clube-do-jogo/client";
@@ -27,13 +27,11 @@ import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
-import { ClubMark, ClubSwitcherSheet } from "./club-switcher";
+import { ClubSwitcherSheet } from "./club-switcher";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
-import { BrandMark } from "./ui/auth-frame";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
-import { Skeleton } from "./ui/skeleton";
 import { holdTriggerClass } from "./ui/hold-press";
 import { HoldListLayer } from "./ui/hold-list";
 import { HoldWheelLayer } from "./ui/hold-wheel";
@@ -74,10 +72,10 @@ function NotificationsLink({ count, known }: { count: number; known: boolean }) 
 const SHOW_COSMIC_BACKGROUND_VIEW =
   process.env.NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW === "true";
 
-const BARE_ROUTES = ["/", "/entrar", "/recuperar-senha", "/verificar"];
+const BARE_ROUTES = ["/entrar", "/recuperar-senha", "/verificar"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { clubId, club, clubs, loading: clubsLoading, accountId } = useClub();
+  const { clubId, club, clubs } = useClub();
   const pathname = usePathname();
   const router = useAppRouter();
   const {
@@ -216,32 +214,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const sideLink = (item: (typeof links)[number]) => {
-    const active = section === item.id;
-    const Icon = item.icon;
-    return (
-      <NextLink
-        key={item.id}
-        href={item.href}
-        scroll={false}
-        {...sideMenus[item.id]}
-        onClick={(event) => retap(event, item.href)}
-        draggable={false}
-        aria-keyshortcuts="Shift+F10"
-        aria-current={active ? "page" : undefined}
-        data-nav-active={active}
-        className={cn(
-          holdTriggerClass,
-          "relative flex h-11 items-center gap-3 rounded-control px-2.5 text-subhead transition-colors hover:bg-fill-4",
-          active ? "font-semibold text-accent-text" : "text-label-2",
-        )}
-      >
-        <Icon className="size-5" />
-        <span className="flex-1">{item.label}</span>
-      </NextLink>
-    );
-  };
-
   return (
     <div className="theme-shell relative isolate min-h-svh text-label" data-section={section} data-phone-tabbar={phoneTabBar}>
       {theme === "cosmic-campfire" && (
@@ -256,82 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="theme-ambient pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
       {(theme === "luminous-grove" || theme === "cosmic-campfire") && <ThemeScene />}
 
-      <aside className="shell-sidebar glass fixed bottom-3 left-3 top-3 z-50 hidden w-[var(--sidebar-w)] flex-col overflow-hidden rounded-[calc(var(--r-control)+12px)] min-[900px]:flex">
-        <div className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">
-          <NextLink href="/inicio" scroll={false} className="flex min-w-0 flex-1 items-center gap-2.5">
-            <BrandMark className="size-8" />
-            <strong className="font-display truncate text-headline">Clube do Jogo</strong>
-          </NextLink>
-          <NotificationsLink count={badges.total} known={badges.known} />
-        </div>
-        <nav aria-label="Navegação principal" className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-          <div className="relative">
-            <SlidingIndicator
-              watch={pathname}
-              find={(root) => root.querySelector<HTMLElement>("[data-nav-active='true']")}
-              className="shell-nav-indicator rounded-control bg-accent-soft"
-            />
-            {sideLink(links[0])}
-            <div className="relative flex items-center justify-between px-2 pb-1 pt-3">
-              <span className="text-footnote font-semibold text-label-2">Clubes</span>
-              <NextLink
-                href="/clubes"
-                aria-label="Criar ou entrar em um clube"
-                title="Criar ou entrar em um clube"
-                className="hit grid size-7 place-items-center rounded-full text-label-2 transition-colors hover:bg-fill-3 hover:text-label"
-              >
-                <Plus className="size-4" />
-              </NextLink>
-            </div>
-            {clubsLoading && clubs.length === 0 ? (
-              <div className="space-y-1 py-0.5" aria-label="Carregando clubes">
-                {[0, 1].map((index) => (
-                  <div key={index} className="flex h-11 items-center gap-3 px-2">
-                    <Skeleton className="size-7 rounded-[30%]" />
-                    <Skeleton className="h-3.5 flex-1" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              clubs.map((item) => {
-                const current = item.id === club?.id && section === "clube";
-                return (
-                  <NextLink
-                    key={item.id}
-                    href={clubHomeHref(item.slug)}
-                    scroll={false}
-                    onClick={(event) => retap(event, clubHomeHref(item.slug))}
-                    aria-current={current ? "page" : undefined}
-                    data-nav-active={current}
-                    className={cn(
-                      "relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead transition-colors hover:bg-fill-4",
-                      current ? "font-semibold text-label" : "text-label-2",
-                    )}
-                  >
-                    <ClubMark club={item} className="size-7 text-caption2" />
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    <Badge count={badges.byClub[item.id]} label={`${badges.byClub[item.id] || 0} não lidas`} />
-                  </NextLink>
-                );
-              })
-            )}
-            {!clubsLoading && clubs.length === 0 && (
-              <NextLink
-                href="/clubes"
-                data-nav-active={pathname === "/clubes"}
-                className="relative flex h-11 items-center gap-3 rounded-control px-2 text-subhead text-label-2 hover:bg-fill-4"
-              >
-                <UsersRound className="size-5" /> Encontrar um clube
-              </NextLink>
-            )}
-            <div className="my-3 h-px bg-separator" />
-            {links.slice(2).map(sideLink)}
-          </div>
-        </nav>
-        <div className="shrink-0 p-2 hairline-t">
-          <UserMenu />
-        </div>
-      </aside>
+      <Rail member menus={sideMenus} />
 
       {mainScreen && (
         <header className="shell-topbar sticky top-0 z-40 pt-[env(safe-area-inset-top)] min-[900px]:hidden">
@@ -360,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main
         className={cn(
-          "shell-main relative z-10 mx-auto w-full max-w-5xl px-4 pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] sm:px-8 min-[900px]:ml-[calc(var(--sidebar-w)+0.75rem)] min-[900px]:w-[calc(100%-var(--sidebar-w)-0.75rem)] min-[900px]:max-w-none min-[900px]:px-10 min-[900px]:pb-12 min-[900px]:pt-8 min-[1400px]:px-14",
+          "shell-main relative z-10 mx-auto w-full max-w-5xl px-[var(--page-x)] pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+2rem)] min-[900px]:ml-[var(--sidebar-w)] min-[900px]:w-[calc(100%-var(--sidebar-w))] min-[900px]:max-w-none min-[900px]:pb-16 min-[900px]:pt-[var(--page-top)]",
           mainScreen
             ? "pt-3"
             : "pt-[calc(env(safe-area-inset-top)+0.75rem)] [--page-header-safe:env(safe-area-inset-top)]",

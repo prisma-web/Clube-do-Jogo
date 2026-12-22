@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import type { DataClient } from '@clube-do-jogo/data';
-import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type AnnouncedGame, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch, type Game } from '@clube-do-jogo/domain';
+import { ACTIVE_PEOPLE, PEOPLE_SUGGESTIONS, type AnnouncedGame, type CatalogDiscoverSource, type CommunityList, type CommunityPerson, type ExplorePage, type ExploreSearch, type Game, type GameReview } from '@clube-do-jogo/domain';
+import { gameGenreFilter, similarGames } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { keys } from './keys';
 import { useClientSession, type ClientSession } from './session';
 
@@ -147,6 +148,34 @@ export function useCommunityLists(filters: ListFilters) {
           offset,
         }),
   );
+}
+
+export function useGameReviews(gameId: string, enabled = true) {
+  const session = useClientSession();
+  return usePaged<GameReview>(keys.gameReviews(session, gameId), enabled && session.ready && !session.isDemo && !!gameId, (offset) => session.dataClient.explore.readGameReviews(gameId, offset));
+}
+
+export function useGameLists(gameId: string, enabled = true) {
+  const session = useClientSession();
+  return usePaged<CommunityList>(keys.gameLists(session, gameId), enabled && session.ready && !session.isDemo && !!gameId, (offset) => session.dataClient.explore.readGameLists(gameId, offset));
+}
+
+const SIMILAR_CANDIDATES = 40;
+export const SIMILAR_GAMES = 9;
+
+export function useSimilarGames(game: Pick<Game, 'id' | 'genres'>, enabled = true) {
+  const session = useClientSession();
+  const genre = gameGenreFilter(game.genres);
+  const query = useQuery<Game[], Error>({
+    queryKey: keys.similarGames(session, game.id, genre),
+    enabled: enabled && session.ready && !!genre,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const page = await readCatalogPage(session.dataClient, session, { search: '', source: 'rated', genre, platform: '', year: '' }, 0, SIMILAR_CANDIDATES);
+      return similarGames(game, page.items, SIMILAR_GAMES);
+    },
+  });
+  return { ...query, genre };
 }
 
 export function usePeopleSearch(search: string) {

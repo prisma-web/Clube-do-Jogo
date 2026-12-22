@@ -52,7 +52,7 @@ export const LibraryPage = personal(function LibraryPage() {
     if (to) nav.push(to);
   };
   return (
-    <Page width="lg" className="space-y-4">
+    <Page width="lg" className="space-y-4 min-[900px]:max-w-[var(--page-max)] min-[900px]:space-y-6">
       <PageHeader
         title={libraryLabels.title}
         className="max-[899px]:sr-only"

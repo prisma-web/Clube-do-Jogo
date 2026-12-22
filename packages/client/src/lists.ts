@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createLatestSave, createList, deleteList, deleteListItem, fetchListDetail, fetchListMemberships, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type LatestSaveOutcome, type ListDetail, type ListEntry, type ListInput, type ListMembership, type ListSummary } from '@clube-do-jogo/data';
+import { createLatestSave, createList, deleteList, deleteListItem, fetchGameDescriptions, fetchListDetail, fetchListMemberships, fetchLists, fetchPersonCard, insertListItem, reorderList, saveListItemNote, updateList, type DiaryGame, type LatestSaveOutcome, type ListDetail, type ListEntry, type ListInput, type ListMembership, type ListSummary } from '@clube-do-jogo/data';
 import { diaryErrorMessage, listCoverSummary, listItemAddedLabel, listItemRemovedLabel, listLabels, renumberListEntries, sameListOrder, withListEntry, withoutListEntry, type GameList, type PersonCard } from '@clube-do-jogo/domain';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
@@ -32,6 +32,16 @@ export function useListDetail(listId: string) {
       if (session.isDemo) return Promise.resolve(queryClient.getQueryData<ListDetail | null>(queryKey) ?? null);
       return fetchListDetail(reader(session, 'Entre na sua conta para continuar.'), listId);
     },
+  });
+}
+
+export function useGameDescriptions(gameIds: readonly string[], enabled: boolean) {
+  const session = useClientSession();
+  return useQuery<Record<string, string>, Error>({
+    queryKey: keys.gameDescriptions(session, gameIds),
+    enabled: enabled && session.ready && !session.isDemo && gameIds.length > 0,
+    staleTime: Infinity,
+    queryFn: () => fetchGameDescriptions(reader(session, 'Entre na sua conta para continuar.'), gameIds),
   });
 }
 

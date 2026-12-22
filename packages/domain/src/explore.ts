@@ -1,7 +1,9 @@
 import { GAME_STATUS_LABELS, type FriendActivityItem, type PersonCard } from './diary';
 import { formatShortDay } from './diary-view';
 import type { FollowPersonState } from './follow';
-import { gamesOrderLabels } from './labels';
+import { friendActionLabel, gamesOrderLabels } from './labels';
+import { gameGalleryImages } from './game-page';
+import { nextMeeting, type ClubMeetingSummary } from './meetings';
 import type { GameAnnouncement } from './announcement';
 import { daysBetween, dayKey, SHORT_MONTHS } from './dates';
 import type { Game } from './types';
@@ -27,6 +29,7 @@ export interface CommunityPerson extends PersonCard, FollowPersonState {
 export interface TrendingGame {
   game: GameCardData;
   people: number | null;
+  genres?: string[] | null;
 }
 
 export interface PlayingNow {
@@ -52,6 +55,15 @@ export interface ExplorePage<T> {
   hasMore: boolean;
 }
 
+export interface GameReview {
+  id: string;
+  created_at: string;
+  user: PersonCard;
+  rating: number | null;
+  review: string;
+  spoiler: boolean;
+}
+
 export interface ExploreSearch {
   games: ExplorePage<Game>;
   lists: ExplorePage<CommunityList>;
@@ -75,7 +87,10 @@ export interface ExploreHome extends CommunityHome {
   recent: Game[];
   upcoming: Game[];
   announced: AnnouncedGame[];
+  featured?: Game | null;
 }
+
+export type HomeShelfKey = Exclude<keyof ExploreHome, 'featured'>;
 
 export interface ExploreFriends {
   friends: number;
@@ -101,7 +116,7 @@ export function personDetail({ reason, bio, follows_me }: Pick<CommunityPerson, 
   return bio || (follows_me ? suggestionReasonLabel({ kind: 'follows_me' }) : null);
 }
 
-export const HOME_SECTION_MINIMUM: Record<keyof ExploreHome, number> = {
+export const HOME_SECTION_MINIMUM: Record<HomeShelfKey, number> = {
   posts: 1,
   recent: 4,
   upcoming: 4,
@@ -112,7 +127,7 @@ export const HOME_SECTION_MINIMUM: Record<keyof ExploreHome, number> = {
   people: 2,
 };
 
-export function isWorthShowing(section: keyof ExploreHome, items: readonly unknown[]): boolean {
+export function isWorthShowing(section: HomeShelfKey, items: readonly unknown[]): boolean {
   return items.length >= HOME_SECTION_MINIMUM[section];
 }
 
@@ -124,8 +139,152 @@ export function trendingFromCatalog(popular: readonly Game[]): TrendingGame[] {
 }
 
 export function withoutThinSections(home: ExploreHome): ExploreHome {
-  const sections = Object.entries(home) as Array<[keyof ExploreHome, unknown[]]>;
-  return Object.fromEntries(sections.map(([section, items]) => [section, isWorthShowing(section, items) ? items : []])) as unknown as ExploreHome;
+  const { featured, ...shelves } = home;
+  const sections = Object.entries(shelves) as Array<[HomeShelfKey, unknown[]]>;
+  const worthy = Object.fromEntries(sections.map(([section, items]) => [section, isWorthShowing(section, items) ? items : []]));
+  return { ...worthy, ...(featured !== undefined && { featured }) } as unknown as ExploreHome;
+}
+
+export const HOME_RANKED = 6;
+
+export function gameScene(game: Pick<Game, 'screenshot_urls' | 'image_url'>): string | null {
+  return gameGalleryImages(game)[0]?.trim() || null;
+}
+
+function firstWithScene(home: Pick<ExploreHome, 'recent' | 'upcoming'>): Game | null {
+  return [...home.recent, ...home.upcoming].find((game) => gameScene(game)) ?? null;
+}
+
+export function withFeatured(home: ExploreHome, ranked: readonly Game[]): ExploreHome {
+  const known = new Map(ranked.map((game) => [game.id, game]));
+  return {
+    ...home,
+    trending: home.trending.map((entry) => {
+      const game = known.get(entry.game.id);
+      return game ? { ...entry, genres: game.genres ?? null } : entry;
+    }),
+    featured: known.get(home.trending[0]?.game.id ?? '') ?? firstWithScene(home),
+  };
+}
+
+export interface HomeHighlight {
+  game: Game | null;
+  trending: boolean;
+  ranked: Array<TrendingGame & { rank: number }>;
+}
+
+export function homeHighlight(home: ExploreHome): HomeHighlight {
+  const game = home.featured ?? firstWithScene(home);
+  const ranks = home.trending.map((entry, index) => ({ ...entry, rank: index + 1 }));
+  const trending = Boolean(game) && ranks[0]?.game.id === game?.id;
+  return { game, trending, ranked: (trending ? ranks.slice(1) : ranks).slice(0, HOME_RANKED - 1) };
+}
+
+const SENTENCE_END = /[.!?…](?=\s+["“'(]?\p{Lu})/gu;
+const SENTENCE_MINIMUM = 40;
+
+export function firstSentence(text: string | null | undefined): string {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  for (const { index } of clean.matchAll(SENTENCE_END)) if (index >= SENTENCE_MINIMUM) return clean.slice(0, index + 1);
+  return clean;
+}
+
+export interface ClubMeetings {
+  clubId: string;
+  meetings: readonly ClubMeetingSummary[];
+}
+
+export function soonestMeeting(clubs: readonly ClubMeetings[], now: number = Date.now()): { clubId: string; meeting: ClubMeetingSummary } | null {
+  const next = clubs.flatMap(({ clubId, meetings }) => {
+    const meeting = nextMeeting(meetings, now);
+    return meeting ? [{ clubId, meeting }] : [];
+  });
+  const at = ({ meeting }: { meeting: ClubMeetingSummary }) => (meeting.starts_at ? Date.parse(meeting.starts_at) : Number.POSITIVE_INFINITY);
+  return next.reduce<(typeof next)[number] | null>((first, item) => (first && at(first) <= at(item) ? first : item), null);
+}
+
+export interface FriendMoment {
+  key: string;
+  at: string;
+  user: PersonCard;
+  game: GameCardData;
+  action: string;
+  rating: number | null;
+  review: string | null;
+  spoiler: boolean;
+  more: number;
+}
+
+export const FRIEND_GROUP_SPREAD = 4;
+
+const firstName = (name: string | null | undefined) => name?.trim().split(' ')[0] || 'Alguém';
+
+export function friendMoments(activity: readonly CommunityLog[]): FriendMoment[] {
+  return activity.flatMap((item) => {
+    const group = item.group ? item.group.items.slice(0, FRIEND_GROUP_SPREAD) : [];
+    const entries = group.length ? group : [item];
+    const more = item.group ? Math.max(0, item.group.count - entries.length) : 0;
+    return entries.map(({ id, created_at, game, log }, index) => ({
+      key: id,
+      at: created_at,
+      user: item.user,
+      game,
+      action: friendActionLabel(firstName(item.user.name), log),
+      rating: log.rating,
+      review: log.review,
+      spoiler: log.spoiler,
+      more: index === entries.length - 1 ? more : 0,
+    }));
+  });
+}
+
+export function friendShelf({ activity, playing }: Pick<ExploreFriends, 'activity' | 'playing'>): FriendMoment[] {
+  const seen = new Set<string>();
+  const now = playing.map(({ user, game, since }): FriendMoment => ({
+    key: `${user.id}:${game.id}`,
+    at: since,
+    user,
+    game,
+    action: friendActionLabel(firstName(user.name), { status_after: 'playing', replay: false, rating: null, review: null }),
+    rating: null,
+    review: null,
+    spoiler: false,
+    more: 0,
+  }));
+  return [...friendMoments(activity), ...now]
+    .filter(({ user, game }) => {
+      const key = `${user.id}:${game.id}`;
+      return !seen.has(key) && Boolean(seen.add(key));
+    })
+    .slice(0, HOME_ROWS_MAX);
+}
+
+export function playingPeople(playing: readonly PlayingNow[]): Array<{ user: PersonCard; game: GameCardData; more: number }> {
+  const people = new Map<string, { user: PersonCard; game: GameCardData; more: number }>();
+  for (const { user, game } of playing) {
+    const known = people.get(user.id);
+    if (known) known.more += 1;
+    else people.set(user.id, { user, game, more: 0 });
+  }
+  return [...people.values()];
+}
+
+export interface FriendPeriod {
+  key: 'recent' | 'week' | 'earlier';
+  title: string;
+  reviews: FriendMoment[];
+  games: FriendMoment[];
+}
+
+export function friendPeriods(moments: readonly FriendMoment[], now: Date = new Date()): FriendPeriod[] {
+  const today = dayKey(now);
+  const periods = (['recent', 'week', 'earlier'] as const).map((key): FriendPeriod => ({ key, title: friendPeriodTitles[key], reviews: [], games: [] }));
+  for (const moment of moments) {
+    const days = daysBetween(dayKey(new Date(moment.at)), today);
+    const period = periods[days <= 1 ? 0 : days < 7 ? 1 : 2];
+    period[moment.review ? 'reviews' : 'games'].push(moment);
+  }
+  return periods.filter(({ reviews, games }) => reviews.length || games.length);
 }
 
 export interface HomeGame {
@@ -163,7 +322,14 @@ export const homeSectionTitles = {
   people: 'Pessoas para seguir',
   activity: 'Notas e resenhas',
   newLists: 'Listas novas',
+  trendingNow: 'Em alta esta semana',
+  highlight: 'Destaque',
+  friends: 'Entre amigos',
+  friendLists: 'Listas de amigos',
+  playingNow: 'Jogando agora',
 } as const;
+
+const friendPeriodTitles = { recent: 'Hoje e ontem', week: 'Esta semana', earlier: 'Antes' } as const;
 
 export const homeSectionLinks = {
   recent: '/jogos',
@@ -214,7 +380,7 @@ export function playingEntries(playing: readonly PlayingNow[]): HomeShelfEntry[]
   const games = new Map<string, { game: PlayingNow['game']; names: string[] }>();
   for (const { game, user } of playing) {
     const group = games.get(game.id) ?? { game, names: [] };
-    group.names.push(user.name?.split(' ')[0] || 'Alguém');
+    group.names.push(firstName(user.name));
     games.set(game.id, group);
   }
   return [...games.values()].map(({ game, names }) => ({ key: game.id, game, meta: names.join(', ') }));

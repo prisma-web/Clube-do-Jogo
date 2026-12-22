@@ -3,17 +3,19 @@
 import { Search } from "lucide-react";
 import { useSearchAll } from "@clube-do-jogo/client";
 import type { ExploreSearch } from "@clube-do-jogo/domain";
-import { GameCollectionSkeleton } from "@/components/game/game-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/page";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
+import { useDesktop } from "@/hooks/use-desktop";
 import { CatalogGames } from "./catalog-games";
 import { CommunityLists, CommunityPeople } from "./community-results";
 import type { SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { GamesSkeleton } from "./games-skeleton";
 import { LoadFailure } from "./paged-results";
 
 const GAMES = 4;
+const DESKTOP_GAMES = 6;
 
 function Section({ title, kind, onKind, children }: { title: string; kind: SearchKind; onKind: (kind: SearchKind) => void; children: React.ReactNode }) {
   const all = kind === "jogos" ? "Ver todos" : "Ver todas";
@@ -51,17 +53,18 @@ export function CommunityMatches({ found, onKind }: { found: Pick<ExploreSearch,
 
 export function AllResults({ search, onKind }: { search: string; onKind: (kind: SearchKind) => void }) {
   const query = useSearchAll(search);
+  const games = useDesktop() ? DESKTOP_GAMES : GAMES;
   const found = query.data;
   if (!found && query.error)
     return <LoadFailure title="Não foi possível buscar" error={query.error} busy={query.isFetching} retry={query.refetch} />;
-  if (!found) return <DelayedSkeleton loading fallback={<GameCollectionSkeleton count={GAMES} />} />;
+  if (!found) return <DelayedSkeleton loading fallback={<GamesSkeleton count={games} />} />;
   if (!found.games.items.length && !found.lists.items.length && !found.people.items.length)
     return <EmptyState icon={<Search />} title="Nada encontrado" message="Confira o nome ou busque por outra palavra." />;
   return (
     <div aria-busy={query.isPlaceholderData} className={query.isPlaceholderData ? "space-y-8 opacity-50" : "space-y-8"}>
       {found.games.items.length > 0 && (
         <Section title="Jogos" kind="jogos" onKind={onKind}>
-          <CatalogGames games={found.games.items.slice(0, GAMES)} />
+          <CatalogGames games={found.games.items.slice(0, games)} />
         </Section>
       )}
       <CommunityMatches found={found} onKind={onKind} />

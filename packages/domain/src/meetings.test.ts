@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   attendanceRows, canMeetingAction, canRemoveMeetingOption, canTransitionMeeting, DECIDE_LATER, DECIDE_OTHER, isLeadingOption, isMeetingChanged, MEETING_CHANGED_LABEL, MEETING_DATE_UNKNOWN_LABEL,
   defaultMeetingGame, isMeetingOpen, leadingMeetingOption, meetingGameChoices, meetingGameOf, meetingActions, meetingCreatedMessage, meetingTabOf, MEETING_TAB_VALUES, meetingDecision, meetingEditChanges, meetingLabel, meetingOptionVotesLabel,
-  meetingPlanningCue, meetingReminderSchedule, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
+  meetingPlanningCue, meetingReminderSchedule, meetingsAhead, meetingTransitions, nextMeeting, nextMeetingPrompt, nextMeetingReminder, rsvpAnsweredMessage, rsvpReasonPrompt,
   rsvpReasonSuggested, showsAttendance, sortMeetingOptions, splitMeetings, withDetailRsvp, withOptionVote, withSummaryRsvp,
   type ClubMeetingDetail, type ClubMeetingSummary, type MeetingStatus,
 } from './meetings';
@@ -119,6 +119,8 @@ test('meetings list: upcoming by date, planning as given, past newest first; nex
   assert.equal(nextMeeting(list, now.getTime())?.id, 'soon');
   assert.equal(nextMeeting([row('past', 'scheduled', at(0, -7)), row('idea', 'proposed', null)], now.getTime())?.id, 'idea', 'six hours after the start a meeting stops being next');
   assert.equal(nextMeeting([], now.getTime()), null);
+  assert.deepEqual(meetingsAhead(list, now.getTime()).map(m => m.id), ['soon', 'later', 'poll', 'idea'], 'dated first, then polls, then proposals; closed meetings never');
+  assert.deepEqual(meetingsAhead([row('idea', 'proposed', null), row('poll', 'planning', null), row('past', 'scheduled', at(0, -7))], now.getTime()).map(m => m.id), ['poll', 'idea']);
 });
 
 test('planning cue and copy', () => {

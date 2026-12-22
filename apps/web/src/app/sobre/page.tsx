@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { Library, Palette, UsersRound } from "lucide-react";
-import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { sitePageMetadata } from "@/lib/share-preview/pages";
 
 const questions: [string, string][] = [
   [
@@ -45,20 +44,12 @@ const features = [
   },
 ];
 
-export default function Home() {
-  return (
-    <main className="relative isolate mx-auto min-h-svh max-w-5xl overflow-x-clip px-5 pb-10 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8">
-      <nav aria-label="Clube do Jogo" className="flex h-14 items-center justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <BrandMark className="size-8" />
-          <strong className="font-display truncate text-headline">Clube do Jogo</strong>
-        </span>
-        <ButtonLink href="/entrar" variant="gray" size="sm" className="h-9 px-4">
-          Entrar
-        </ButtonLink>
-      </nav>
+export const generateMetadata = () => sitePageMetadata("sobre", "/sobre", "Sobre");
 
-      <section className="max-w-3xl pb-14 pt-14 sm:pb-20 sm:pt-24">
+export default function AboutPage() {
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <section className="max-w-3xl pb-14 pt-8 sm:pb-20 sm:pt-16">
         <h1 className="font-display text-[2.5rem] font-bold leading-[1.08] tracking-tight text-label sm:text-[4rem]">
           Escolham juntos.
           <br />
@@ -106,19 +97,6 @@ export default function Home() {
           ))}
         </div>
       </section>
-
-      <footer className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-5 text-footnote text-label-2 hairline-t">
-        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/privacidade">
-          Privacidade
-        </Link>
-        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/termos">
-          Termos
-        </Link>
-        <Link scroll={false} className="inline-flex min-h-11 items-center hover:text-label" href="/legal/comunidade">
-          Comunidade
-        </Link>
-        <span className="text-label-3 sm:ml-auto">Versão em preparação para beta</span>
-      </footer>
-    </main>
+    </div>
   );
 }

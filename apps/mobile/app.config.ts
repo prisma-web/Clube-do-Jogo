@@ -74,6 +74,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: applicationId,
+    allowBackup: false,
     versionCode,
     adaptiveIcon: {
       foregroundImage: './assets/brand/adaptive-foreground.png',
@@ -101,6 +102,7 @@ const config: ExpoConfig = {
     ['expo-navigation-bar', { enforceContrast: false }],
     'expo-web-browser',
     ['expo-splash-screen', { backgroundColor: '#0a0a0e', image: './assets/brand/logo.png', imageWidth: 140 }],
+    ['expo-secure-store', { faceIDPermission: false }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   ...((apkUpdates || productUpdates || eas) && {
