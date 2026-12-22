@@ -63,15 +63,20 @@ original não muda. `catalogVariantUrl` (`packages/domain/src/catalog-cover.ts`)
 `.../catalog/(covers|screenshots)/<64 hex minúsculos>.webp`, preservando `?ar=` e o fragmento; qualquer outra
 URL passa intacta, e aplicar duas vezes não muda o resultado.
 
-O site (`game-cover.tsx`, `srcset` 200w/400w, sem `next/image`) e o app (`ui/game-cover.tsx`, miniatura 200,
-cartão 400) só usam as variantes com `NEXT_PUBLIC_CATALOG_VARIANTS=1` (site) e
-`EXPO_PUBLIC_CATALOG_VARIANTS=1` (app); o herói segue com o original. Se a variante falhar ao carregar, a
-imagem volta ao original uma vez. Sem a variável, nada muda.
+O site e o app usam as variantes por padrão, em toda capa e captura de tela do catálogo, inclusive no herói:
 
-Ordem de entrada: 1) publicar o código (a partir daí `catalog:publish-media --execute` já grava as variantes);
-2) `npm run media:catalog-variants` (simulação: contagens e as primeiras chaves, não grava); 3) o mesmo com
-`-- --execute` (`--limit N`, `--concurrency`, padrão 4; é seguro repetir, só cria o que falta); 4) ligar as
-variáveis no site (Vercel, exige novo build) e no build do app.
+- Site: `CatalogImage` (`components/catalog-image.tsx`) e `GameCover` escrevem um `srcset` (200w, 400w e o original;
+  capturas, 640w e o original). Quem usa informa em `sizes` a largura real na tela. Imagem `lazy` ganha `auto` na
+  frente, e o navegador que não conhece `auto` usa a largura informada. Imagem `eager` depende só dela.
+- App: `useCatalogSource(url, largura)` (`ui/catalog-image.ts`) escolhe pela largura em dp e pela densidade. Um
+  prefetch usa `catalogSource` com a mesma largura da tela, senão a imagem é baixada duas vezes.
+- Em telefone com densidade de 2,5 ou mais, uma capa de até 200 px de largura usa a de 400, no máximo 2 pixels por
+  ponto (`phoneGrid` no `Poster` do site; `coverVariantWidth` no app).
+- Se a variante falhar ao carregar, a imagem volta ao original uma vez.
+
+`NEXT_PUBLIC_CATALOG_VARIANTS=0` (site) e `EXPO_PUBLIC_CATALOG_VARIANTS=0` (app) desligam tudo no próximo build.
+`catalog:publish-media --execute` grava as variantes de cada imagem nova; `npm run media:catalog-variants` conta as
+que faltam sem gravar, e com `-- --execute` cria só essas (`--limit N`, `--concurrency`, padrão 4).
 
 ## Código
 

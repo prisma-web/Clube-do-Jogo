@@ -975,16 +975,20 @@ mostra, porque a comparação é exata.
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 
 Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e
-banco não mudam. Nada disso pode ser feito antes de o código estar publicado.
+banco não mudam. O site e o app usam as variantes por padrão: nenhuma variável precisa ser criada.
 
-- [ ] Depois do merge, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação) e
-      confira `pendingObjects` e as chaves de exemplo.
-- [ ] `npm run media:catalog-variants -- --execute` (opcional `--limit 200` primeiro). Rode de novo até
-      `pendingObjects` ser 0 e `failed` 0.
-- [ ] Abra no navegador uma `<sha256>.w200.webp` e uma `.w400.webp` da mídia pública (`image/webp`, bem menores que o original).
-- [ ] Só então: `NEXT_PUBLIC_CATALOG_VARIANTS=1` na Vercel (Production) e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=1`
-      no próximo build do app.
-- [ ] Reverter: remover a variável e refazer o deploy/build; as variantes ficam no bucket sem custo de uso.
+- [ ] Antes do merge que liga o padrão, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants`
+      (simulação, não grava) e confira `pendingObjects` 0. Se faltar alguma, `npm run media:catalog-variants -- --execute`
+      (opcional `--limit 200` primeiro) até `pendingObjects` e `failed` serem 0. Uma variante ausente não quebra a
+      tela, mas custa um pedido 404 antes do original.
+- [ ] Na Vercel (Production), confira que `NEXT_PUBLIC_CATALOG_VARIANTS` não existe ou não vale `0`.
+- [ ] Depois do deploy, abra `/jogos` e confira no navegador que as capas vêm de `.w200.webp` ou `.w400.webp`.
+- [ ] Reverter: `NEXT_PUBLIC_CATALOG_VARIANTS=0` na Vercel e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=0` no
+      próximo build do app. As variantes ficam no bucket sem custo de uso.
+- [ ] Opcional: a mídia pública responde `cf-cache-status: DYNAMIC` (medido em 22/12/2026), ou seja, a Cloudflare
+      busca no R2 a cada pedido. No painel da Cloudflare, zona do domínio de mídia, Caching, Cache Rules: hostname
+      igual ao da mídia, "Eligible for cache", Edge TTL "Use cache-control header". Confira `cf-cache-status: HIT` no
+      segundo pedido da mesma imagem.
 
 ## 10. Ensaio no Neon `clube-app` (N4a)
 
