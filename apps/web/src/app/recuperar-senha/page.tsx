@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/browser";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Captcha } from "@/components/captcha";
 import { useHydrated } from "@/hooks/use-hydrated";

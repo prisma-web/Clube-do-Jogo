@@ -2,7 +2,7 @@ import { posix } from "node:path";
 
 const SOURCES = [
   { module: /^@supabase\//, allowed: () => false },
-  { module: /\/apps\/web\/src\/lib\/supabase\/client$/, allowed: (name) => name === "createDataPort" },
+  { module: /\/apps\/web\/src\/lib\/supabase\/(client|browser|legacy-port)$/, allowed: (name) => name === "createDataPort" },
   { module: /\/apps\/web\/src\/lib\/supabase\/bearer$/, allowed: (name) => name === "bearerToken" },
   { module: /\/apps\/mobile\/src\/platform(\/supabase)?$/, allowed: (name) => !/^(\*|default|getMobile\w*SupabaseClient)$/.test(name) },
   { module: /^@clube-do-jogo\/data(\/(port|club-scope))?$/, allowed: (name) => !/^(\*|createSupabase\w+Port|createClubScopedClient)$/.test(name) },
@@ -73,13 +73,13 @@ const noSupabaseClient = {
 export const supabaseClientPlugin = { rules: { "no-supabase-client": noSupabaseClient } };
 
 export const SUPABASE_CLIENT_ALLOWED = {
-  adapters: ["apps/web/src/lib/supabase/{client,server,admin,bearer}.ts", "apps/web/src/lib/web-session.ts", "apps/mobile/src/platform/{index,supabase,api-transport}.ts"],
+  adapters: ["apps/web/src/lib/supabase/{client,browser,legacy-port,server,admin,bearer}.ts", "apps/web/src/lib/web-session.ts", "apps/mobile/src/platform/{index,supabase,api-transport}.ts"],
   server: ["apps/web/src/proxy.ts", "apps/web/src/lib/{neon-server,rate-limit}.ts"],
   legacyAuth: [
     "apps/web/src/app/conta/seguranca/page.tsx",
     "apps/web/src/app/recuperar-senha/page.tsx",
     "apps/web/src/app/verificar/page.tsx",
-    "apps/web/src/components/auth-screen.tsx",
+    "apps/web/src/components/password-auth-screen.tsx",
     "apps/mobile/src/areas/account/SecurityScreen.tsx",
     "apps/mobile/src/areas/auth/{AuthCallbackScreen,EntrarScreen,RecoveryScreen,VerifyScreen}.tsx",
     "apps/mobile/src/areas/auth/oauth.ts",

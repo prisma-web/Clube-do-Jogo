@@ -78,8 +78,8 @@ rule that only tool directives may be comments.
   views). No Supabase, React, Next, Expo or Node built-ins outside `*.test.ts`.
 - `packages/data` (`@clube-do-jogo/data`): club-scoped `DataClient` (`src/client.ts`) and its
   modules, API route contracts (`src/api-contracts.ts`), database types
-  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain` and
-  `@supabase/supabase-js`.
+  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain`,
+  `@supabase/supabase-js` and `@supabase/postgrest-js`.
   `src/port.ts` is the transport boundary: `DataPort` bundles `auth`, `realtime` and the PostgREST
   `database`, and `createSupabaseDataPort` is today's adapter (the web gets one from
   `createDataPort(clubId)`, the app from `getMobileDataPort(clubId)`). Screens, hooks and

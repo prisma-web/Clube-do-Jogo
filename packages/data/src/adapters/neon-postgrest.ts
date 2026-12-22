@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { PostgrestClient } from '@supabase/postgrest-js';
 import { scopedFetch } from '../club-scope';
 import type { DatabasePort } from '../port';
 import type { Database } from '../supabase';
@@ -20,7 +20,6 @@ type Args = Record<string, unknown>;
 type RpcRoute = (args: Args) => RealtimeWrite | null;
 
 const REST_SUFFIX = '/rest/v1';
-const CLIENT_KEY = 'neon-data-api';
 const MESSAGE_PATHS: Readonly<Record<string, string>> = { cycle: 'cycle-comments', meeting: 'club-messages' };
 const REACTION_PATHS: Readonly<Record<string, string>> = { cycle: 'comment-reactions', meeting: 'club-message-reactions' };
 const SIMPLE_SELECT = /^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$/;
@@ -216,8 +215,5 @@ export function createNeonDatabasePort(options: NeonDatabaseOptions): DatabasePo
   const postgrestUrl = options.postgrestUrl.replace(/\/+$/, '');
   if (!postgrestUrl.endsWith(REST_SUFFIX)) throw new Error(`createNeonDatabasePort: postgrestUrl must end with ${REST_SUFFIX}`);
   const neonFetch = createNeonFetch({ ...options, postgrestUrl });
-  return createClient<Database>(postgrestUrl.slice(0, -REST_SUFFIX.length), options.apikey ?? CLIENT_KEY, {
-    accessToken: async () => null,
-    global: { fetch: scopedFetch(options.clubId ?? null, neonFetch) },
-  });
+  return new PostgrestClient<Database>(postgrestUrl, { schema: 'public', fetch: scopedFetch(options.clubId ?? null, neonFetch) });
 }

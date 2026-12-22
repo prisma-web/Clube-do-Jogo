@@ -47,6 +47,10 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  productionBrowserSourceMaps: process.env.PERF_MAPS === "1",
+  turbopack: {
+    resolveAlias: cfBackend ? { "@/lib/supabase/legacy-port": "./src/lib/supabase/legacy-port.cloudflare.ts" } : {},
+  },
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
   env: {
     NEXT_PUBLIC_MEDIA_UPLOADS: mediaConfig() ? "1" : "",
