@@ -1,7 +1,11 @@
 import { untypedClient } from "@clube-do-jogo/data";
 import { identityRoute } from "@/lib/api-route";
+import { eachAtOnce } from "@/lib/at-once";
 import { createClient, getRequestClaims } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+const TABLES_AT_ONCE = 6;
+
 export const GET = identityRoute(async function GET() {
   const claims = await getRequestClaims(await createClient());
   if (!claims)
@@ -48,32 +52,40 @@ export const GET = identityRoute(async function GET() {
     ["account_deletion_requests", "user_id", "user_id"],
   ];
   let size = 0;
-  for (const [table, column, sort] of tables) {
+  let refusal = null as Response | null;
+  for (const [table] of tables) result[table] = [];
+  await eachAtOnce(tables, TABLES_AT_ONCE, async ([table, column, sort]) => {
     const rows: unknown[] = [];
-    for (let from = 0; ; from += 10) {
-      const owner = column.split(".").slice(0, -1);
+    const owner = column.split(".").slice(0, -1);
+    for (let from = 0; !refusal; from += 10) {
       let query = untypedClient(db)
         .from(table)
         .select(["*", ...owner.map((parent) => `${parent}!inner()`)].join())
         .eq(column, user.id);
       for (const key of sort.split(",")) query = query.order(key);
       const { data, error } = await query.range(from, from + 9);
-      if (error)
-        return Response.json(
+      if (error) {
+        refusal ??= Response.json(
           { error: "Não foi possível completar a exportação." },
           { status: 503 },
         );
+        return "stop";
+      }
       size += Buffer.byteLength(JSON.stringify(data));
-      if (size > 20_000_000 || from >= 100000)
-        return Response.json(
+      if (size > 20_000_000 || from >= 100000) {
+        refusal ??= Response.json(
           { error: "Exportação extensa: solicite uma exportação assistida." },
           { status: 413 },
         );
+        return "stop";
+      }
       rows.push(...data);
       if (data.length < 10) break;
     }
     result[table] = rows;
-  }
+    return "next";
+  });
+  if (refusal) return refusal;
   return Response.json(result, {
     headers: {
       "Content-Disposition": 'attachment; filename="meus-dados.json"',
