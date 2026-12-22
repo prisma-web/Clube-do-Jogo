@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { rankingVoters } from '@clube-do-jogo/domain';
 import { scopedFetch } from '@clube-do-jogo/data/club-scope';
 import { localEnvironment } from '../../infra/local-supabase/environment.mjs';
 import { fetchRankingFromRpc, fetchRankingFromTables } from '../../apps/web/src/lib/data';
@@ -67,8 +68,7 @@ function normalize(items: RankingItem[]) {
     ...item,
     game: Object.fromEntries([['description', ''], ...CARD_COLUMNS.map(key => [key, (item.game as unknown as Record<string, unknown>)[key] ?? null])]),
     choiceProfiles: { would_play: byId(item.choiceProfiles.would_play), would_not_play: byId(item.choiceProfiles.would_not_play) },
-    voters: byId(item.voters),
-    completedBy: byId(item.completedBy),
+    voters: byId(rankingVoters(item)),
   }));
 }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];

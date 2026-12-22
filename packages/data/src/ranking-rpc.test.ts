@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { rankingVoters } from '@clube-do-jogo/domain';
 import type { DataSupabaseClient } from './supabase';
 import { createDataClient } from './index';
 
@@ -48,7 +49,7 @@ test('ranking usa club_ranking com o mês de voto e converte o resultado compact
   }]);
   assert.equal(items[0]?.game.description, '');
   assert.equal(items[0]?.myReasonText, 'Quero jogar');
-  assert.deepEqual(items[0]?.voters, [{ id: userId, name: 'Ana', avatar_url: null }]);
+  assert.deepEqual(rankingVoters(items[0]!).map(person => person.name), ['Ana']);
   assert.equal(items[0]?.inBacklog, true);
 });
 

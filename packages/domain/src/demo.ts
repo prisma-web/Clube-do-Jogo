@@ -109,7 +109,7 @@ export function demoRanking(formula: RankingFormula = 'preference'): RankingItem
     const legacyTotalPoints = rankingScore('legacy', game, choiceCounts, completedBy.length);
     const myChoice = (Object.entries(choiceProfiles).find(([, people]) => people.some(person => person.id === 'demo-user'))?.[0] || null) as RankingItem['myChoice'];
     const myParticipant = myChoice === 'would_not_play' ? choiceProfiles.would_not_play.find(person => person.id === 'demo-user') : null;
-    return { game, addedAt: new Date(Date.now() - index * 7_200_000).toISOString(), choiceCounts, choiceProfiles, myChoice, myReason: myParticipant?.reason || null, myReasonText: myParticipant?.reasonText || null, votesCount: allVoters.length, completedCount: completedBy.length, voters: allVoters, completedBy, playtimePoints, ratingMultiplier: (game.average_rating ?? 50) / 100, totalPoints: rankingScore(formula, game, choiceCounts, completedBy.length), legacyTotalPoints, votedByMe: myChoice !== null, completedByMe: completedBy.some(item => item.id === 'demo-user'), inBacklog: demoGames.slice(1, 6).some(item => item.id === game.id) };
+    return { game, addedAt: new Date(Date.now() - index * 7_200_000).toISOString(), choiceCounts, choiceProfiles, myChoice, myReason: myParticipant?.reason || null, myReasonText: myParticipant?.reasonText || null, votesCount: allVoters.length, completedCount: completedBy.length, playtimePoints, ratingMultiplier: (game.average_rating ?? 50) / 100, totalPoints: rankingScore(formula, game, choiceCounts, completedBy.length), legacyTotalPoints, votedByMe: myChoice !== null, completedByMe: completedBy.some(item => item.id === 'demo-user'), inBacklog: demoGames.slice(1, 6).some(item => item.id === game.id) };
   }).sort(compareRankingItems);
 }
 
