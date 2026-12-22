@@ -19,6 +19,7 @@ const LEGACY = { EXPO_PUBLIC_SUPABASE_URL: 'https://project.supabase.co', EXPO_P
 type Call = { host: string; method: string; path: string; token: string | null };
 
 const saved = new Map<string, string>();
+const keychain = new Map<string, string>();
 const storage = {
   getItem: async (key: string) => saved.get(key) ?? null,
   setItem: async (key: string, value: string) => void saved.set(key, value),
@@ -36,6 +37,14 @@ mock.module('expo-crypto', {
   },
 });
 mock.module('@react-native-async-storage/async-storage', { defaultExport: storage });
+mock.module('expo-secure-store', {
+  namedExports: {
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
+    getItemAsync: async (key: string) => keychain.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => void keychain.set(key, value),
+    deleteItemAsync: async (key: string) => void keychain.delete(key),
+  },
+});
 mock.module('../../apps/mobile/src/boot/app-provider.tsx', { namedExports: { useAppInternal: () => app.context } });
 const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
 Object.assign(globalThis, { __DEV__: false, IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
@@ -84,6 +93,7 @@ for (const [mode, env, hosts, token, redeem] of [
     platform.resetMobileCfForTests();
     platform.resetMobileSupabaseClientForTests();
     saved.clear();
+    keychain.clear();
     saved.set(platform.CF_REFRESH_TOKEN_KEY, 'stored-refresh');
     saved.set('sb-project-auth-token', JSON.stringify({ access_token: LEGACY_TOKEN, refresh_token: 'legacy-refresh', token_type: 'bearer', expires_in: 3600, expires_at: 4_000_000_000, user: { id: USER } }));
     const calls = network();
