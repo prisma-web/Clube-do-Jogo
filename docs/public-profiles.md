@@ -80,16 +80,18 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   `project_catalog_games`. A leitura sem conta não cria linha em `games`. A linha nasce quando alguém com conta vê o
   jogo, com o mesmo id.
 - **Cópia da comunidade** (`lib/visitor-community.ts`). Na primeira leitura sem conta de cada hora cheia o site lê
-  `explore_home`, até 200 listas e até 200 pessoas como `anon`, em no máximo 11 consultas seguidas, e guarda no cache de
+  `explore_home` e até 200 pessoas (`search_people`) com o `POSTGREST_SERVICE_ROLE_KEY`, em no máximo 6 consultas, e guarda no cache de
   dados do Next e na memória de cada instância. Com rastreador o mês inteiro isso acorda o banco 24 vezes por dia, cerca de 15,5
-  CU-horas por mês. `REFRESH_SECONDS` troca gasto por atraso: 2 horas gastam metade.
+  CU-horas por mês. `REFRESH_SECONDS` troca gasto por atraso: 2 horas gastam metade. Essas duas funções dão ao service role o mesmo que dão a `anon`, e `tests/parity/visitor-reads.test.ts` confere.
+  `search_lists` não: ela conta com o RLS para esconder perfis trancados e contas excluídas, então o site nunca a chama com esse
+  token. As listas da busca sem conta saem da cópia das páginas de jogo.
 - **Cópia das páginas de jogo** (`lib/visitor-game-community.ts`). A Data API do Neon recusa com `401` toda chamada sem
   token, e o único token que o site tem sem uma pessoa conectada é o `POSTGREST_SERVICE_ROLE_KEY`. Com ele o site
   descobre quais jogos têm resenha ou lista pública e chama `public_game_reviews` e `public_game_lists` para cada um. Só o que
   essas funções devolvem entra na cópia. O token não passa pelo RLS, que é onde o Neon esconde contas excluídas, então o
   site tira da cópia quem não está em `profiles` com `deleted_at` vazio. `tests/parity/visitor-reads.test.ts` confere que
-  essa é a única diferença para `anon`. A cópia lê as 1000 resenhas mais novas (até 200 jogos), as 200 listas mais novas e
-  até 120 itens por jogo. Ela começa junto com a cópia da comunidade, para acordar o banco uma vez só, e o Início não espera por ela.
+  essa é a única diferença para `anon` nas duas funções. A cópia lê as 1000 resenhas mais novas (até 200 jogos), as 200 listas mais novas e
+  até 120 itens por jogo. Ela começa junto com a cópia da comunidade, para acordar o banco uma vez só, e o Início não espera por ela. A busca espera.
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
   o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
@@ -99,10 +101,11 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   Worker (`/v1/catalog/*`, 45 na ficha nas duas). O Worker lê da CDN, então os dois prazos podem se somar. As páginas de
   perfil e de lista leem o banco na hora.
 - **Banco dormindo, suspenso ou fora do ar.** O catálogo, a busca de jogos e as fichas respondem. O Início fica sem as
-  seções da comunidade, a busca sem listas e pessoas e a página do jogo sem resenhas e listas, até a próxima hora cheia. Cada hora tenta duas vezes.
+  seções da comunidade, a busca sem listas e pessoas e a página do jogo sem resenhas e listas, por 10 minutos. A falha não vai para o cache: cada
+  instância tenta duas vezes, espera 10 minutos (`RETRY_MS`) e lê de novo no pedido seguinte. Uma espera menor manteria o banco acordado durante uma falha longa.
 - **Diferença na busca.** Sem conta, um perfil trancado não aparece na busca por nome. Com conta ele aparece. A busca
-  sem conta procura só nas 200 primeiras listas e nas 200 primeiras pessoas que `search_lists` e `search_people`
-  devolvem sem texto. Quem está além delas só aparece para quem entrou.
+  sem conta procura só nas listas da cópia (saem das 200 públicas mais novas, menos as que a cópia descarta) e nas 200 primeiras pessoas que `search_people`
+  devolve sem texto. Quem está além delas só aparece para quem entrou.
 - **No navegador e no app**, a página do jogo sem conta lê `/api/catalog/games/<id>` e só vai ao banco do clube quando
   o jogo não tem ficha. Perfis, listas, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
   API por quem abre essas páginas.
