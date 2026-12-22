@@ -20,12 +20,11 @@ import {
   UsersRound,
 } from "lucide-react";
 import { ClubMark } from "./club/club-mark";
-import { clubHref } from "./club-switcher";
 import type { Club } from "./club-provider";
 import { openRegistroSheet } from "./registros/registro-store";
 import type { QuickItem, QuickMenu } from "./ui/hold-press";
 import { useQuickMenu } from "./ui/quick-menu";
-import { clubHomeHref, libraryHref, type Section } from "@/lib/sections";
+import { clubHomeHref, clubHref, libraryHref, type Section } from "@/lib/sections";
 import { prefersReducedMotion } from "@/lib/motion";
 import { returnToPage, scrollToPageTop } from "@/lib/scroll-restoration";
 

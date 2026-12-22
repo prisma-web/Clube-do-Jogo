@@ -6,7 +6,7 @@ import { ACHIEVEMENT_TOAST_MS, SWIPE_DISMISS_SLOP, WEB_VIBRATION_MS } from "@clu
 import { Trophy } from "lucide-react";
 import { GameCover } from "@/components/game-cover";
 import { cn } from "@/lib/utils";
-import { useSheetOpen } from "./sheet";
+import { useSheetOpen } from "./sheet-count";
 
 export interface ToastOptions {
   message: string;

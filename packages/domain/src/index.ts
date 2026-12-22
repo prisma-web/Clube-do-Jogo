@@ -38,6 +38,7 @@ export * from './gates';
 export * from './custom-games';
 export * from './spoilers';
 export * from './retrospective';
+export * from './retrospective-feature';
 export * from './retrospective-copy';
 export * from './retrospective-demo';
 export * from './month-closing';

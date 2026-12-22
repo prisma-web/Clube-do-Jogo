@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Ban, Check, CircleCheck, CircleSlash, Lock, TriangleAlert } from "lucide-react";
-import { addToChosenClubs, useAddToVote as useSharedAddToVote, useAddToVoteActions, voteLedger, type AddToVoteDeps } from "@clube-do-jogo/client";
+import { addToChosenClubs, useAddToVoteActions } from "@clube-do-jogo/client";
 import {
   addToVoteConfirmLabel,
   addToVoteLabels,
@@ -13,45 +12,13 @@ import {
   type AddToVoteOutcome,
   type AddToVoteTarget,
 } from "@clube-do-jogo/domain";
-import { useAppPick } from "@/components/app-provider";
 import { ClubMark } from "@/components/club/club-mark";
 import { useClub } from "@/components/club-context";
-import { clubSlugFromPath } from "@/components/club-provider";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiFetch } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-
-export type VoteGame = { id: string; title: string };
-
-type Request = { game: VoteGame; open: boolean; clubId: string | null };
-let request: Request | null = null;
-let generation = 0;
-const listeners = new Set<() => void>();
-const setRequest = (next: Request | null) => {
-  request = next;
-  listeners.forEach((listener) => listener());
-};
-const subscribe = (callback: () => void) => {
-  listeners.add(callback);
-  return () => void listeners.delete(callback);
-};
-const getRequest = () => request;
-const openAddToVote = (game: VoteGame, clubId: string | null) => {
-  generation += 1;
-  setRequest({ game, open: true, clubId });
-};
-
-const deps: AddToVoteDeps = { ledger: voteLedger, request: apiFetch };
-
-export function useAddToVote() {
-  const { showError } = useAppPick("showError");
-  const { clubs } = useClub();
-  const slug = clubSlugFromPath(usePathname());
-  const clubId = clubs.find((club) => club.slug === slug)?.id ?? null;
-  return useSharedAddToVote(deps, { clubs, currentClubId: clubId, openPicker: openAddToVote, showError });
-}
+import { addToVoteDeps, closeAddToVote, useAddToVoteRequest, type AddToVoteRequest } from "./add-to-vote";
 
 type Row = { status: "loading" } | { status: "error" } | { status: "ready"; target: AddToVoteTarget };
 
@@ -75,14 +42,15 @@ function OutcomeBadge({ outcome }: { outcome: AddToVoteOutcome }) {
 }
 
 export function AddToVoteLayer() {
-  const current = useSyncExternalStore(subscribe, getRequest, getRequest);
+  const current = useAddToVoteRequest();
   if (!current) return null;
-  return <AddToVoteSheet key={`${current.game.id}:${generation}`} request={current} />;
+  return <AddToVoteSheet key={`${current.game.id}:${current.seq}`} request={current} />;
 }
 
-function AddToVoteSheet({ request: { game, open, clubId } }: { request: Request }) {
+function AddToVoteSheet({ request }: { request: AddToVoteRequest }) {
+  const { game, open, clubId } = request;
   const { clubs } = useClub();
-  const actions = useAddToVoteActions(deps);
+  const actions = useAddToVoteActions(addToVoteDeps);
   const [rows, setRows] = useState<Record<string, Row>>(() => Object.fromEntries(clubs.map((club) => [club.id, { status: "loading" }])));
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [results, setResults] = useState<Record<string, AddToVoteOutcome> | null>(null);
@@ -142,7 +110,7 @@ function AddToVoteSheet({ request: { game, open, clubId } }: { request: Request 
   }
 
   const close = (next: boolean) => {
-    if (!next) setRequest({ game, open: false, clubId });
+    if (!next) closeAddToVote(request);
   };
 
   const footer = results ? (

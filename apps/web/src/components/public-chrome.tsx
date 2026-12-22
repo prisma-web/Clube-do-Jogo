@@ -1,10 +1,10 @@
 "use client";
 
 import NextLink from "next/link";
-import { usePathname } from "next/navigation";
 import { Rail } from "@/components/shell/rail";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
+import { useSignInHref } from "@/hooks/use-sign-in-href";
 
 export function isPublicBrowsePath(pathname: string) {
   return (
@@ -15,14 +15,6 @@ export function isPublicBrowsePath(pathname: string) {
     pathname === "/jogos" ||
     /^\/jogos\/[^/]+$/.test(pathname)
   );
-}
-
-export function signInHref(path: string) {
-  return `/entrar?next=${encodeURIComponent(path)}`;
-}
-
-export function useSignInHref() {
-  return signInHref(usePathname());
 }
 
 const publicLinks = [

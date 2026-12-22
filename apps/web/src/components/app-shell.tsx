@@ -1,6 +1,6 @@
 "use client";
 
-import { LibraryAddButton } from "@/components/library/library-page";
+import { LibraryAddButton } from "@/components/library/library-add-button";
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
@@ -27,19 +27,18 @@ import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
-import { ClubSwitcherSheet } from "./club-switcher";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { holdTriggerClass } from "./ui/hold-press";
-import { HoldListLayer } from "./ui/hold-list";
-import { HoldWheelLayer } from "./ui/hold-wheel";
 import { QuestMarker } from "./quest-marker";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
-const GameSheetsLayer = dynamic(() => import("./game/game-wheel").then((module) => module.GameSheetsLayer), { ssr: false });
+const HoldLayers = dynamic(() => import("./ui/hold-layers").then((module) => module.HoldLayers), { ssr: false });
+const GameSheetsLayer = dynamic(() => import("./game/game-sheets-layer").then((module) => module.GameSheetsLayer), { ssr: false });
+const ClubSwitcherSheet = dynamic(() => import("./club-switcher").then((module) => module.ClubSwitcherSheet), { ssr: false });
 const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
 const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
 const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
@@ -349,8 +348,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
-      <HoldWheelLayer />
-      <HoldListLayer />
+      <HoldLayers />
       <GameSheetsLayer />
     </div>
   );

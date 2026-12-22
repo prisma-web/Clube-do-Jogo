@@ -32,7 +32,7 @@ import { copyText } from "@/lib/invites";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
-import { ListEditorSheet } from "./lists";
+import { ListEditorSheet } from "./list-editor-sheet";
 import { VisibilityTag } from "./parts";
 import { PersonalScope } from "./scope";
 

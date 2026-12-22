@@ -1,43 +1,20 @@
 "use client";
 
 import { useRef } from "react";
-import { Plus } from "lucide-react";
 import { LIBRARY_TABS, libraryHref, libraryLabels, libraryListOf, libraryListTitle, listPath } from "@clube-do-jogo/domain";
-import { ListEditorSheet } from "@/components/diary/lists";
+import { ListEditorSheet } from "@/components/diary/list-editor-sheet";
 import { personal } from "@/components/diary/scope";
-import { openRegistroSheet } from "@/components/registros/registro-store";
-import { IconButton } from "@/components/ui/button";
 import { BackLink, Page, PageHeader } from "@/components/ui/page";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
-import { useTabParam } from "@/components/ui/use-tab-param";
 import { useNav } from "@/hooks/use-nav-target";
 import { useUrlDialog, useUrlParams } from "@/hooks/use-url-state";
+import { LibraryAddButton, useLibraryTab } from "./library-add-button";
 import { LibraryDiary } from "./library-diary";
 import { LibraryFullList, LibraryShelves } from "./library-games";
 import { LibraryLists } from "./library-lists";
 
 const TAB_OPTIONS = LIBRARY_TABS.map((value) => ({ value, label: libraryLabels.tab[value] }));
-
-function useLibraryTab() {
-  return useTabParam("aba", LIBRARY_TABS, "jogos");
-}
-
-export function LibraryAddButton() {
-  const [tab] = useLibraryTab();
-  const addingGame = useUrlDialog("adicionar-jogo");
-  const creatingList = useUrlDialog("nova-lista");
-  const add = () => {
-    if (tab === "jogos") addingGame.show();
-    else if (tab === "diario") openRegistroSheet({ kind: "pick" });
-    else creatingList.show();
-  };
-  return (
-    <IconButton label={libraryLabels.add[tab]} variant="tinted" onClick={add}>
-      <Plus />
-    </IconButton>
-  );
-}
 
 export const LibraryPage = personal(function LibraryPage() {
   const nav = useNav();

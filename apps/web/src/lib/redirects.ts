@@ -11,3 +11,7 @@ export function loginReturnPath(
     return "/inicio";
   return safeNext(location.pathname + location.search + location.hash);
 }
+
+export function signInHref(path: string) {
+  return `/entrar?next=${encodeURIComponent(path)}`;
+}

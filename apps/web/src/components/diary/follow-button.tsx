@@ -6,7 +6,7 @@ import { Check, Clock, Lock, Plus } from "lucide-react";
 import Link from "@/components/app-link";
 import { overMediaPill } from "@/components/game-hero";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { useSignInHref } from "@/components/public-chrome";
+import { useSignInHref } from "@/hooks/use-sign-in-href";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { personal } from "./scope";

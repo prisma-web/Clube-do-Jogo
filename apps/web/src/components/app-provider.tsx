@@ -29,6 +29,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -58,14 +59,15 @@ import {
 } from "@/lib/themes";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
-import { RewardCelebration } from "./reward-celebration";
-import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
 import { authMessage, demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
 import { clientLocalDevelopment } from "@/lib/local-preview";
+
+const RewardCelebration = dynamic(() => import("./reward-celebration").then((module) => module.RewardCelebration), { ssr: false });
+const ProductUpdateDialog = dynamic(() => import("./product-update-dialog").then((module) => module.ProductUpdateDialog), { ssr: false });
 
 interface AccountContextValue {
   user: { id: string; email?: string } | null;

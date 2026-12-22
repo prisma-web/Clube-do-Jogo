@@ -4,21 +4,17 @@ import {
   retrospectiveViewParams,
   formatRetrospectiveCount,
   retrospectiveMemberName,
-  type RetrospectiveAvailability,
   type RetrospectivePersonalSummary,
   type RetrospectiveStage,
   type RetrospectiveView,
   type RetrospectiveYearData,
 } from './retrospective';
+import { retrospectiveHref, type RetrospectiveAvailability } from './retrospective-feature';
 
 export const RETROSPECTIVE_JOURNEY_STEP_MS = 4_500;
 export const RETROSPECTIVE_ONBOARDING_SEEN_KEY = 'clube-do-jogo:retrospective-onboarding-seen:2026';
 export const RETROSPECTIVE_BANNER_DISMISSED_KEY = 'clube-do-jogo:retrospective-banner-dismissed:2026';
 export const RETROSPECTIVE_STILL_CLOSE_PERCENT = 85;
-
-export function retrospectiveHref(slug: string | null | undefined, year: number): string {
-  return slug ? `/c/${slug}/retrospectiva/${year}` : `/retrospectiva/${year}`;
-}
 
 export interface RetrospectiveShareState {
   view: RetrospectiveView;

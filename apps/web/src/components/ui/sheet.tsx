@@ -20,34 +20,8 @@ import { holdPageScroll } from "@/lib/scroll-restoration";
 import { cn } from "@/lib/utils";
 import { Button, IconButton } from "./button";
 import { Confirm } from "./confirm";
+import { useOpenSheetCount } from "./sheet-count";
 import { keepOpenOnToast } from "./toast-swipe";
-
-let openSheets = 0;
-const sheetListeners = new Set<() => void>();
-const subscribeSheets = (listener: () => void) => {
-  sheetListeners.add(listener);
-  return () => void sheetListeners.delete(listener);
-};
-
-export function useSheetOpen() {
-  return useSyncExternalStore(
-    subscribeSheets,
-    () => openSheets > 0,
-    () => false,
-  );
-}
-
-export function useOpenSheetCount(open: boolean) {
-  useEffect(() => {
-    if (!open) return;
-    openSheets += 1;
-    sheetListeners.forEach((listener) => listener());
-    return () => {
-      openSheets -= 1;
-      sheetListeners.forEach((listener) => listener());
-    };
-  }, [open]);
-}
 
 const DirtyContext = createContext<((key: object, dirty: boolean) => void) | null>(null);
 

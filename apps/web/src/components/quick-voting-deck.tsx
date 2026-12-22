@@ -77,7 +77,8 @@ import {
   setQuickVotingOpen,
   setQuickVotingPreparing,
 } from "@/lib/quick-voting";
-import { playDeckSound, vibrate, warmDeckSounds } from "@/lib/brand-sound";
+import { vibrate } from "@/lib/brand-sound";
+import { playDeckSound, warmDeckSounds } from "@/lib/deck-sound";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
 import { useApp } from "./app-provider";
@@ -86,7 +87,8 @@ import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 import { useToast } from "./ui/toast";
 import { keepOpenOnToast } from "./ui/toast-swipe";
-import { SheetHost, useOpenSheetCount, useSheetOpen } from "./ui/sheet";
+import { SheetHost } from "./ui/sheet";
+import { useOpenSheetCount, useSheetOpen } from "./ui/sheet-count";
 import { Button, IconButton } from "./ui/button";
 import { QuickCardFront, type CardTilt } from "./quick-card/quick-card";
 import { DeckGlow, DeckTags } from "./quick-card/deck-tag";
