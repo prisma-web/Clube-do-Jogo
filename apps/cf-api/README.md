@@ -373,7 +373,8 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
 To rotate the signing key, put the old key's public half (its JWK without `d`) in `JWT_PREVIOUS_PUBLIC_KEY` and set a
 new `JWT_SIGNING_KEY`. The Worker signs its own tokens with the new key at once.
 Remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes plus the JWKS cache hour).
-The web server's token does not depend on this key, so a rotation does not touch it.
+Once Vercel holds a token minted with the web service key (below), a rotation does not touch it. A token minted with
+`JWT_SIGNING_KEY` before that stops working when `JWT_PREVIOUS_PUBLIC_KEY` goes.
 
 ### Service token for the web server
 
@@ -383,22 +384,25 @@ bypasses RLS, so treat it like the database password. The Worker never reads it.
 
 The token is signed with a key of its own, the web service key, never with `JWT_SIGNING_KEY`. The Worker holds only the
 public half, in the secret `JWT_WEB_SERVICE_PUBLIC_KEY`, and publishes it in the JWKS beside its own keys, so the Data
-API accepts the token. The Worker never accepts that key for a member's access token. Its `kid` must differ from the
-Worker's keys, or the JWKS answers `500`.
+API accepts the token. Its `kid` starts with `web-`, and neither the Worker nor the site accepts a `web-` key for a
+member's access token. The Data API does accept any role and `sub` it signs, so keep the private half as close as
+`JWT_SIGNING_KEY`. A secret that is not a public JWK with a `web-` kid is left out of the JWKS and logged; members keep
+signing in, and the site's service routes fail until it is fixed.
 
 Create the web service key once, and again for each revocation, from `apps/cf-api`:
 
 ```sh
 umask 077
 dir=$(mktemp -d)
-npm run -s signing-key > "$dir/web-service-key.json"
+npm run -s signing-key -- --web > "$dir/web-service-key.json"
 node -e 'const k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); delete k.d; process.stdout.write(JSON.stringify(k))' "$dir/web-service-key.json" \
   | npx wrangler secret put JWT_WEB_SERVICE_PUBLIC_KEY --config wrangler.prod.jsonc
-# keep $dir/web-service-key.json in the password manager; Cloudflare holds only the public half
+# save $dir/web-service-key.json in the password manager; Cloudflare holds only the public half
+rm -r "$dir"
 ```
 
-The Data API caches the JWKS for up to an hour, so wait that long after a new public key before the first token signed
-with it.
+Check that `curl -sS https://clubedojogo-api.prismasoft.net/.well-known/jwks.json` lists the new `web-` kid. The Data
+API caches the JWKS for up to an hour, so wait that long before the first token signed with a new key.
 
 Mint the token from the repository root with Node 22.18 or later, with the web service key in a file outside the repository:
 

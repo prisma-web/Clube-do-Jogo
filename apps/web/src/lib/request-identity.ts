@@ -1,4 +1,5 @@
 import type { DataSupabaseClient } from "@clube-do-jogo/data";
+import { isWebServiceKeyId } from "@clube-do-jogo/domain/auth";
 import { createRemoteJWKSet, customFetch, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { cfBackend } from "./cf-backend";
 import { bearerToken } from "./supabase/bearer";
@@ -37,6 +38,7 @@ function workerKeys(apiUrl: string): JWTVerifyGetKey {
     },
   });
   return async (header, token) => {
+    if (isWebServiceKeyId(header.kid)) throw new errors.JWKSNoMatchingKey();
     try {
       return await published(header, token);
     } catch (error) {

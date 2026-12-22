@@ -113,9 +113,25 @@ describe("the web server's service key", () => {
     assert.equal((await h.request("/v1/auth/me", { headers: { authorization: `Bearer ${access_token}` } })).status, 200);
   });
 
-  it("is refused when it reuses a kid of the Worker's keys", async () => {
-    const h = createHarness();
-    h.env.JWT_WEB_SERVICE_PUBLIC_KEY = JSON.stringify({ ...(await signingJwk("current")), d: undefined });
-    assert.equal((await h.request("/.well-known/jwks.json")).status, 500);
+  it("is left out of the JWKS when it is not a public JWK whose kid starts with web-, and members keep signing in", async (t) => {
+    const errors = t.mock.method(console, "error", () => {});
+    const broken = [
+      "not json",
+      JSON.stringify({ kty: "EC", crv: "P-256" }),
+      JSON.stringify({ ...(await signingJwk("current")), d: undefined }),
+      JSON.stringify({ ...(await signingJwk("site-key")), d: undefined }),
+      JSON.stringify({ ...(await signingJwk("web-off-the-curve")), d: undefined, x: "AAAA" }),
+    ];
+    for (const value of broken) {
+      const h = createHarness();
+      h.env.JWT_WEB_SERVICE_PUBLIC_KEY = value;
+      const jwks = await h.request("/.well-known/jwks.json");
+      assert.equal(jwks.status, 200, value);
+      assert.deepEqual(((await jwks.json()) as JSONWebKeySet).keys.map((key) => key.kid), ["current", "previous"], value);
+      const { refreshToken } = await h.signInWeb(ana);
+      assert.equal((await h.post("/v1/auth/refresh", { refresh_token: refreshToken })).status, 200, value);
+    }
+    assert.ok(errors.mock.calls.length >= broken.length);
+    assert.ok(errors.mock.calls.every((call) => !JSON.stringify(call.arguments).includes("not json")), "the secret reached the log");
   });
 });

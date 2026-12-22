@@ -1,3 +1,4 @@
+import { isWebServiceKeyId, WEB_SERVICE_KEY_ID_PREFIX } from "@clube-do-jogo/domain/auth";
 import { createLocalJWKSet, importJWK, jwtVerify, SignJWT, type JWK, type JWTPayload } from "jose";
 import type { Env } from "../env";
 import type { SessionUser } from "./store";
@@ -23,6 +24,17 @@ function publicJwk(raw: unknown, name: string): PublicJwk {
   return { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, kid: jwk.kid, alg: "ES256", use: "sig" };
 }
 
+async function webServiceKey(raw: string | undefined): Promise<PublicJwk | undefined> {
+  if (!raw) return undefined;
+  try {
+    const key = publicJwk(JSON.parse(raw), "JWT_WEB_SERVICE_PUBLIC_KEY");
+    await importJWK(key, "ES256");
+    if (isWebServiceKeyId(key.kid)) return key;
+  } catch {}
+  console.error(`JWT_WEB_SERVICE_PUBLIC_KEY is left out of the JWKS: it must be a public P-256 JWK with a kid starting with ${WEB_SERVICE_KEY_ID_PREFIX}`);
+  return undefined;
+}
+
 type KeySource = Pick<Env, "JWT_SIGNING_KEY" | "JWT_PREVIOUS_PUBLIC_KEY" | "JWT_WEB_SERVICE_PUBLIC_KEY">;
 
 async function loadKeys({ JWT_SIGNING_KEY, JWT_PREVIOUS_PUBLIC_KEY, JWT_WEB_SERVICE_PUBLIC_KEY }: KeySource): Promise<SigningKeys> {
@@ -30,8 +42,8 @@ async function loadKeys({ JWT_SIGNING_KEY, JWT_PREVIOUS_PUBLIC_KEY, JWT_WEB_SERV
   const current = publicJwk(privateJwk, "JWT_SIGNING_KEY");
   if (!privateJwk.d) throw new Error("JWT_SIGNING_KEY must be a private JWK");
   const memberKeys = JWT_PREVIOUS_PUBLIC_KEY ? [current, publicJwk(JSON.parse(JWT_PREVIOUS_PUBLIC_KEY), "JWT_PREVIOUS_PUBLIC_KEY")] : [current];
-  const webKey = JWT_WEB_SERVICE_PUBLIC_KEY ? publicJwk(JSON.parse(JWT_WEB_SERVICE_PUBLIC_KEY), "JWT_WEB_SERVICE_PUBLIC_KEY") : undefined;
-  if (webKey && memberKeys.some((key) => key.kid === webKey.kid)) throw new Error("JWT_WEB_SERVICE_PUBLIC_KEY must have a kid of its own");
+  if (memberKeys.some((key) => isWebServiceKeyId(key.kid))) throw new Error(`Member signing keys must not have a kid starting with ${WEB_SERVICE_KEY_ID_PREFIX}`);
+  const webKey = await webServiceKey(JWT_WEB_SERVICE_PUBLIC_KEY);
   const privateKey = (await importJWK(privateJwk, "ES256")) as CryptoKey;
   return {
     kid: current.kid,
@@ -49,15 +61,29 @@ export function signingKeys(env: KeySource): Promise<SigningKeys> {
   return cache.keys;
 }
 
-async function sign(env: Env, claims: JWTPayload, issuedAt: number, expiresAt: number): Promise<string> {
-  const { kid, privateKey } = await signingKeys(env);
+type Audience = Pick<Env, "JWT_ISSUER" | "JWT_AUDIENCE">;
+
+function signWith(kid: string, privateKey: CryptoKey, { JWT_ISSUER, JWT_AUDIENCE }: Audience, claims: JWTPayload, issuedAt: number, expiresAt: number) {
   return new SignJWT(claims)
     .setProtectedHeader({ alg: "ES256", typ: "JWT", kid })
-    .setIssuer(env.JWT_ISSUER)
-    .setAudience(env.JWT_AUDIENCE)
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
     .setIssuedAt(issuedAt)
     .setExpirationTime(expiresAt)
     .sign(privateKey);
+}
+
+async function sign(env: Env, claims: JWTPayload, issuedAt: number, expiresAt: number): Promise<string> {
+  const { kid, privateKey } = await signingKeys(env);
+  return signWith(kid, privateKey, env, claims, issuedAt, expiresAt);
+}
+
+export async function issueWebServiceToken(webServiceKey: string, audience: Audience, nowSeconds: number, expiresAtSeconds: number): Promise<string> {
+  const privateJwk = JSON.parse(webServiceKey) as JWK;
+  const { kid } = publicJwk(privateJwk, "the web service key");
+  if (!privateJwk.d || !isWebServiceKeyId(kid)) throw new Error(`The web service key must be a private JWK with a kid starting with ${WEB_SERVICE_KEY_ID_PREFIX}`);
+  const privateKey = (await importJWK(privateJwk, "ES256")) as CryptoKey;
+  return signWith(kid, privateKey, audience, { role: "service_role" }, nowSeconds, expiresAtSeconds);
 }
 
 export function issueAccessToken(env: Env, claims: SessionUser, nowSeconds: number): Promise<string> {
