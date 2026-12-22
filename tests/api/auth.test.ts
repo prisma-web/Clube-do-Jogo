@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+
+mock.module('expo-secure-store', { namedExports: { AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0 } });
 
 const publicEnvironment = [
   'EXPO_PUBLIC_SUPABASE_URL',
