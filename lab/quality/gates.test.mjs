@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONTRACT_CASES, EXPECTED_STEPS, GATES, audit, latencyStats } from "../audit/gates.mjs";
+import { CONTRACT_CASES, EXPECTED_STEPS, GATES, audit, gateMeasurements, latencyStats } from "../audit/gates.mjs";
 import { declaration } from "../contract/typecheck.mjs";
 import { HEAD, REPORT, context, finished, goodEvidence, latency, png, stepLog, suiteLog } from "./fixture.mjs";
 
@@ -116,16 +116,19 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].thermalThrottle)), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].discardedAttempts)), ["measurements"]);
   const throttledAttempt = { before: { core: 1, package: 1 }, after: { core: 1, package: 2 } };
-  const withDiscarded = (attempts, logged = attempts.length) => {
+  const withDiscarded = (attempts, logged = attempts.length, inLog = attempts) => {
     const files = editJson("latency.json", (value) => (value.batches[2].discardedAttempts = attempts));
     const lines = files["latency.log"].split("\n");
-    lines.splice(1, 0, ...Array.from({ length: logged }, (_, i) => `Attempt ${i + 1} was throttled: ${JSON.stringify(attempts[i] ?? throttledAttempt)}`));
+    lines.splice(1, 0, ...Array.from({ length: logged }, (_, i) => `Attempt ${i + 1} was throttled: ${JSON.stringify(inLog[i] ?? throttledAttempt)}`));
     files["latency.log"] = lines.join("\n");
     return files;
   };
   assert.deepEqual(failed(withDiscarded([throttledAttempt])), []);
   assert.deepEqual(failed(withDiscarded([throttledAttempt], 0)), ["measurements"]);
   assert.deepEqual(failed(withDiscarded([], 1)), ["measurements"]);
+  assert.deepEqual(failed(withDiscarded([throttledAttempt], 1, [{ before: { core: 1, package: 7 }, after: { core: 1, package: 9 } }])), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].cooldown.waitedMs = 1e9))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[0].loadAverage.before = [9, 9, 9]))), ["measurements"]);
   assert.deepEqual(failed(withDiscarded([{ before: {}, after: { core: "x" } }])), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].thermalThrottle.after.core += 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].cooldown)), ["measurements"]);
@@ -155,6 +158,27 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalThrottle)), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.discardedAttempts)), ["measurements"]);
   assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
+});
+
+function withThrottle(path, log, change) {
+  const files = goodEvidence();
+  const value = JSON.parse(files[path]);
+  const guards = value.batches ?? [value];
+  change(guards.at(-1).thermalThrottle);
+  files[path] = JSON.stringify(value);
+  const rows = files[log].trimEnd().split("\n");
+  rows[rows.length - 1] = JSON.stringify({ thermalThrottle: guards.map((guard) => guard.thermalThrottle) });
+  files[log] = rows.join("\n");
+  return gateMeasurements(files);
+}
+
+test("measurements: a throttle that the log and the record agree on is still refused", () => {
+  for (const [path, log] of [["latency.json", "latency.log"], ["android/startup.json", "startup.log"]]) {
+    assert.equal(withThrottle(path, log, () => {}).status, "pass");
+    assert.match(withThrottle(path, log, ({ after }) => (after.core += 1)).reason, /the machine throttled during the measurement: core 40→41/);
+    assert.match(withThrottle(path, log, ({ after }) => (after.package += 1)).reason, /the machine throttled during the measurement.*package 90→91/);
+    assert.match(withThrottle(path, log, ({ after }) => (after.core -= 1)).reason, /counter went down/);
+  }
 });
 
 test("measurements: another route, signed out, missing warm-up samples, other machine or measured before the run", () => {

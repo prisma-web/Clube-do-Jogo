@@ -85,9 +85,10 @@ will not close included. Only what git tracks is mirrored to the Mac. The simula
 step fails if the app carries entitlements, so the associated domain in the app's config is never contacted.
 
 Maestro starts its iOS driver as an `xcodebuild test-without-building` on the Mac, and a failed hop 4 can leave it
-running with no parent. Hop 4 stops it when Maestro ends, and `lab:down` stops it before deleting the simulator. Both
+running with no parent. Hop 4 stops it when Maestro ends or runs out of time, and `lab:down` stops it before deleting the simulator. Both
 stop only an `xcodebuild` of Maestro's driver whose destination is this lab's simulator, so other simulators and
-projects on the Mac keep theirs. When hop 4 fails, it also samples `testmanagerd` twice, 20 s apart. When the same
+projects on the Mac keep theirs. `.local/lab/ios-udid` records that simulator, so `lab:down` finds its driver even when
+the simulator is already gone. When hop 4 fails, it also samples the Mac's own `testmanagerd` twice, 20 s apart. When the same
 thread waits in `rc_sync_request` for ReportCrash in both, it says so: no XCTest driver can start until the Mac
 restarts, and running again only adds a stuck thread.
 
@@ -148,8 +149,9 @@ projects' bursts change how fast the CPU runs the same request without moving a 
 machine at load 22 to 35, the median of 20 consecutive samples ranged from 49 to 166 ms within a few minutes on
 unchanged code. The step therefore spreads its samples over five batches. Compare runs by `p25`, the fastest quarter:
 contention only adds time, while slower code slows the fastest samples too. A slowdown that hits only some requests
-shows in the median and p95 instead. Even `p25` moved by up to 1.7 times in that test, so a smaller difference between
-two runs proves nothing, and the audit sets no latency limit. Each latency batch and
+shows in the median and p95 instead. In the same test, pools of five consecutive batches still gave a `p25` between 53
+and 88 ms. So one run against another does not prove a small regression, and the audit sets no latency limit: to
+compare two revisions, alternate several runs of each. Each latency batch and
 the cold start wait up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds,
 read them before and after their samples, and discard the attempt when they moved, up to five attempts in all. Each
 latency attempt signs in a new account, because the route allows one account 60 requests a minute. The audit

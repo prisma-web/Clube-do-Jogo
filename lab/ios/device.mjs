@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { currentLab } from "../lib/lab.mjs";
 import { stopDrivers } from "./driver.mjs";
 import { knownHosts, recordedHost, remote, tunnelDown, tunnelUp } from "./remote.mjs";
@@ -66,6 +66,7 @@ export async function simulatorUp(lab = currentLab()) {
     say(`Created simulator ${simulator} (${udid}) on ${mac.host}`);
     device = recordedSimulator(lab, mac);
   }
+  writeFileSync(lab.ios.udidFile, `${device.udid}\n`);
   mac.run(
     `
 if [[ ${device.state} != Booted ]]; then xcrun simctl boot ${device.udid}; fi
@@ -83,17 +84,26 @@ xcrun simctl get_app_container ${device.udid} ${appId} >/dev/null
   return { host: mac.host, simulator, udid: device.udid, runtime: device.runtime, deviceType, appId, installed, tunnelProcess: tunnel, forwardedPorts: [lab.ports.api, lab.ports.web] };
 }
 
-export async function simulatorDelete(lab = currentLab()) {
+export function driverUdids(lab, devices) {
+  const recorded = existsSync(lab.ios.udidFile) ? readFileSync(lab.ios.udidFile, "utf8").trim() : "";
+  return [...new Set([...devices.map((device) => device.udid), recorded])].filter((udid) => UDID.test(udid));
+}
+
+export async function simulatorDelete(lab = currentLab(), connect = remote) {
+  const failures = [];
   for (const host of knownHosts(lab)) {
-    const mac = remote(lab, host);
-    for (const device of simulators(mac, lab.ios.simulator)) {
-      await stopDrivers(mac, device.udid);
+    const mac = connect(lab, host);
+    const devices = simulators(mac, lab.ios.simulator);
+    for (const udid of driverUdids(lab, devices)) await stopDrivers(mac, udid).catch((error) => failures.push(error.message));
+    for (const device of devices) {
       say(`Deleting simulator ${lab.ios.simulator} (${device.udid}) on ${mac.host}`);
       mac.run(`xcrun simctl shutdown ${device.udid} 2>/dev/null || true\nxcrun simctl delete ${device.udid}`);
     }
     if (simulators(mac, lab.ios.simulator).length) throw Error(`${lab.ios.simulator} is still on ${mac.host}`);
   }
+  if (failures.length) throw Error(failures.join("; "));
   rmSync(lab.ios.hostFile, { force: true });
+  rmSync(lab.ios.udidFile, { force: true });
 }
 
 export async function simulatorDown(lab = currentLab()) {

@@ -257,15 +257,16 @@ function guardProblems(guard, expected) {
   const cooldown = guard?.cooldown;
   if (!["quietMs", "limitMs", "intervalMs"].every((key) => cooldown?.[key] === COOLDOWN[key]))
     problems.push(`did not wait with the lab's cooldown ${JSON.stringify(COOLDOWN)}`);
-  else if (!(cooldown.waitedMs >= cooldown.quietMs)) problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, less than ${cooldown.quietMs} ms`);
+  else if (!(cooldown.waitedMs >= cooldown.quietMs && cooldown.waitedMs <= cooldown.limitMs + cooldown.quietMs))
+    problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, outside ${cooldown.quietMs} to ${cooldown.limitMs + cooldown.quietMs} ms`);
   return problems;
 }
 
 function throttleProblems(name, guards, expected, log) {
   const problems = guards.flatMap((guard) => guardProblems(guard, expected));
-  const discarded = guards.reduce((sum, guard) => sum + (guard?.discardedAttempts?.length ?? 0), 0);
-  if (lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line)).length !== discarded)
-    problems.push(`its log reports another number of throttled attempts than the ${discarded} recorded`);
+  const recorded = guards.flatMap((guard) => (guard?.discardedAttempts ?? []).map((attempt, index) => `Attempt ${index + 1} was throttled: ${JSON.stringify(attempt)}`));
+  if (JSON.stringify(lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line))) !== JSON.stringify(recorded))
+    problems.push("its log reports other throttled attempts than the ones recorded");
   if (JSON.stringify(lastJson(log)?.thermalThrottle) !== JSON.stringify(guards.map((guard) => guard?.thermalThrottle)))
     problems.push("its log ends with other thermal throttle counters than the ones recorded");
   return problems.map((problem) => `${name}: ${problem}`);
@@ -277,6 +278,8 @@ function batchProblems(latency) {
   if (!Array.isArray(batches) || batches.length !== LATENCY.batches) return [`latency: ${batches?.length ?? 0} batches, expected ${LATENCY.batches}`];
   if (!batches.every((batch) => batch?.samples?.length === LATENCY.count / LATENCY.batches && batch.warmupSamples?.length === LATENCY.warmup / LATENCY.batches))
     problems.push("latency: a batch has another number of samples or warm-up samples");
+  if (JSON.stringify([batches[0]?.loadAverage?.before, batches.at(-1)?.loadAverage?.after]) !== JSON.stringify([latency.loadAverage?.before, latency.loadAverage?.after]))
+    problems.push("latency: the load average is not the one of its first and last batches");
   for (const key of ["samples", "warmupSamples"])
     if (JSON.stringify(batches.flatMap((batch) => batch?.[key])) !== JSON.stringify(latency[key])) problems.push(`latency: ${key} are not the ones of its batches`);
   return problems;

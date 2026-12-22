@@ -15,6 +15,12 @@ const out = join(dirname(source), "tamper", basename(source));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+const logThrottle = (dir, log, guards) =>
+  editText(dir, log, (text) => {
+    const rows = text.trimEnd().split("\n");
+    const last = { ...JSON.parse(rows.pop()), thermalThrottle: guards.map((guard) => guard.thermalThrottle) };
+    return [...rows, JSON.stringify(last), ""].join("\n");
+  });
 const editText = (dir, path, change) => writeFileSync(join(dir, path), change(readFileSync(join(dir, path), "utf8")));
 const editJson = (dir, path, change) =>
   editText(dir, path, (raw) => {
@@ -302,8 +308,9 @@ const cases = [
       let note = "";
       editJson(dir, "latency.json", (value) => {
         const { after } = value.batches[0].thermalThrottle;
-        note = `batch 1 thermalThrottle.after.package ${after.package}→${after.package + 1}, throttled left false`;
+        note = `batch 1 thermalThrottle.after.package ${after.package}→${after.package + 1} in the record and the log, throttled left false`;
         after.package += 1;
+        logThrottle(dir, "latency.log", value.batches);
       });
       return note;
     },
@@ -331,8 +338,9 @@ const cases = [
       let note = "";
       editJson(dir, "android/startup.json", (value) => {
         const { after } = value.thermalThrottle;
-        note = `startup thermalThrottle.after.core ${after.core}→${after.core + 1}, throttled left false`;
+        note = `startup thermalThrottle.after.core ${after.core}→${after.core + 1} in the record and the log, throttled left false`;
         after.core += 1;
+        logThrottle(dir, "startup.log", [value]);
       });
       return note;
     },

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { crashReporterStuck, isDriverOf, stopDrivers, threadsInCrashSync } from "../ios/driver.mjs";
+import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { simulatorDelete } from "../ios/device.mjs";
+import { closeHop, crashReporterStuck, isDriverOf, stopDrivers, threadsInCrashSync } from "../ios/driver.mjs";
 
 const OURS = "47ED9C53-1111-4222-8333-944455556666";
 const OTHER = "47ED9C53-1111-4222-8333-944455556667";
@@ -12,20 +16,37 @@ test("ios driver: only Maestro's xcodebuild for this simulator is ours", () => {
   assert.equal(isDriverOf(OURS, driver(OTHER)), false);
   assert.equal(isDriverOf(OURS, `xcodebuild test -destination id=${OURS}`), false);
   assert.equal(isDriverOf(OURS, `xcodebuild test-without-building -xctestrun other.xctestrun -destination id=${OURS}`), false);
+  assert.equal(isDriverOf(OURS, `tail -f ${driver(OURS)}`), false);
   assert.equal(isDriverOf("not-a-udid", driver("not-a-udid")), false);
 });
 
-function fakeMac(processes) {
-  const killed = [];
+const FAST = { graceMs: 2, intervalMs: 1, pause: 0 };
+
+function fakeMac(processes, { survives = [], simulators = [], psFails = false, sample = "" } = {}) {
+  const signals = [];
+  const scripts = [];
   let alive = [...processes];
+  let devices = [...simulators];
   return {
     host: "mac",
-    killed,
-    read: (script) => (script.startsWith("ps ") ? alive.map(([pid, command]) => `${pid} 501 ${command}`).join("\n") : ""),
+    signals,
+    scripts,
+    read: (script) => {
+      if (script.startsWith("ps ")) {
+        if (psFails) throw Error("a command on mac exited 1");
+        return alive.map(([pid, command]) => `${pid} 501 ${command}`).join("\n");
+      }
+      if (script.startsWith("xcrun simctl list")) return JSON.stringify({ devices: { "a.iOS-27": devices } });
+      return script.startsWith("pgrep") ? "777" : sample;
+    },
     run: (script) => {
-      const pids = (/^kill -[A-Z]+ ((?:\d+ )*\d+)(?= |$)/.exec(script)?.[1] ?? "").split(" ").filter(Boolean).map(Number);
-      killed.push(...pids);
-      alive = alive.filter(([pid]) => !pids.includes(pid));
+      scripts.push(script);
+      if (script.includes("simctl delete")) devices = [];
+      const [, signal, list] = /^kill -([A-Z]+) ((?:\d+ )*\d+) /.exec(script) ?? [];
+      if (!signal) return;
+      const pids = list.split(" ").map(Number);
+      signals.push([signal, ...pids]);
+      alive = alive.filter(([pid]) => !pids.includes(pid) || survives.includes(signal));
     },
   };
 }
@@ -36,14 +57,14 @@ test("ios driver: stopping leaves other simulators' drivers and other processes 
     [102, driver(OTHER)],
     [103, "/usr/libexec/testmanagerd"],
   ]);
-  await stopDrivers(mac, OURS);
-  assert.deepEqual(mac.killed, [101]);
+  await stopDrivers(mac, OURS, FAST);
+  assert.deepEqual(mac.signals, [["TERM", 101]]);
 });
 
 test("ios driver: nothing to stop sends no signal", async () => {
   const mac = fakeMac([[102, driver(OTHER)]]);
-  await stopDrivers(mac, OURS);
-  assert.deepEqual(mac.killed, []);
+  await stopDrivers(mac, OURS, FAST);
+  assert.deepEqual(mac.signals, []);
 });
 
 const SAMPLE = `Call graph:
@@ -73,4 +94,53 @@ test("ios driver: testmanagerd is stuck only when the same thread waits in both 
   assert.equal(await crashReporterStuck(sampledMac(SAMPLE, SAMPLE.replace("Thread_4022790", "Thread_9")), { pause: 0 }), null);
   assert.equal(await crashReporterStuck(sampledMac(SAMPLE.replace("rc_sync_request", "x")), { pause: 0 }), null);
   assert.equal(await crashReporterStuck(sampledMac("sample failed"), { pause: 0 }), null);
+});
+
+test("ios driver: one that ignores TERM is killed, and one that survives both or cannot be listed fails", async () => {
+  const stubborn = fakeMac([[101, driver(OURS)]], { survives: ["TERM"] });
+  await stopDrivers(stubborn, OURS, FAST);
+  assert.deepEqual(stubborn.signals, [["TERM", 101], ["KILL", 101]]);
+  await assert.rejects(stopDrivers(fakeMac([[101, driver(OURS)]], { survives: ["TERM", "KILL"] }), OURS, FAST), /still running on mac \(process 101\)/);
+  await assert.rejects(stopDrivers(fakeMac([], { psFails: true }), OURS, FAST), /exited 1/);
+});
+
+test("ios driver: a sample's summary after the call graph names no thread", () => {
+  assert.deepEqual([...threadsInCrashSync(`${SAMPLE.replace("rc_sync_request", "x")}\nTotal number in stack (recursive counted multiple, when >=5):\n        5       rc_sync_request\n`)], []);
+});
+
+test("ios hop 4: a failed run names the stuck crash reporter and stops the driver, and a cleanup failure does not replace it", async (t) => {
+  const errors = t.mock.method(console, "error", () => {});
+  const mac = fakeMac([[101, driver(OURS)]], { sample: SAMPLE });
+  await closeHop(mac, OURS, "cache/maestro-1", false, FAST);
+  assert.deepEqual(mac.signals, [["TERM", 101]]);
+  assert.match(errors.mock.calls[0].arguments[0], /Restart mac, then run again/);
+  const immortal = () => fakeMac([[101, driver(OURS)]], { survives: ["TERM", "KILL"], sample: SAMPLE });
+  await closeHop(immortal(), OURS, "cache/maestro-1", false, FAST);
+  assert.match(errors.mock.calls.at(-1).arguments[0], /Cleaning up after the failed hop 4 also failed/);
+  await assert.rejects(closeHop(immortal(), OURS, "cache/maestro-1", true, FAST), /still running/);
+});
+
+function iosLab(t) {
+  const home = mkdtempSync(join(tmpdir(), "lab-ios-test-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const lab = { ios: { simulator: "clube-lab-test-ios", hostFile: join(home, "ios-host"), udidFile: join(home, "ios-udid") } };
+  writeFileSync(lab.ios.hostFile, "mac\n");
+  return lab;
+}
+
+test("ios lab:down: stops the driver of a recorded simulator that is already gone", async (t) => {
+  const lab = iosLab(t);
+  writeFileSync(lab.ios.udidFile, `${OURS}\n`);
+  const mac = fakeMac([[101, driver(OURS)], [102, driver(OTHER)]]);
+  await simulatorDelete(lab, () => mac);
+  assert.deepEqual(mac.signals, [["TERM", 101]]);
+  assert.equal(existsSync(lab.ios.udidFile), false);
+});
+
+test("ios lab:down: deletes the simulator even when its driver cannot be stopped, then fails", async (t) => {
+  const lab = iosLab(t);
+  const mac = fakeMac([[101, driver(OURS)]], { survives: ["TERM", "KILL"], simulators: [{ name: lab.ios.simulator, udid: OURS, state: "Booted" }] });
+  await assert.rejects(simulatorDelete(lab, () => mac), /still running/);
+  assert.ok(mac.scripts.some((script) => script.includes(`simctl delete ${OURS}`)));
+  assert.equal(existsSync(lab.ios.hostFile), true);
 });
