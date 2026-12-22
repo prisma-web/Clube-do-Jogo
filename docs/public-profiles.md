@@ -66,7 +66,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 ### Sem conta no modo Cloudflare
 
 O banco do clube dorme depois de 5 minutos parado e tem 100 CU-horas por mês no Neon. Por isso a resposta sem conta
-do catálogo não consulta esse banco. Um token inválido conta como sem conta. Quem entrou continua lendo como antes.
+do catálogo não consulta esse banco. Um token inválido conta como sem conta. Quem entrou lê o catálogo como em "Com conta", abaixo.
 
 | Rota | De onde sai a resposta sem conta |
 |---|---|
@@ -101,6 +101,8 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   `clube-cgdb` some na leitura seguinte. As cópias guardadas somem em até 12 minutos na CDN da Vercel e em até 15 no
   Worker (`/v1/catalog/*`, 45 na ficha nas duas). O Worker lê da CDN, então os dois prazos podem se somar. As páginas de
   perfil e de lista leem o banco na hora.
+- **Jogos da busca sem conta.** A busca lê o `clube-cgdb` a cada pedido que chega ao servidor. Só as ligações de cada
+  ficha com o jogo do clube ficam no cache de dados do Next, pelo id e pela revisão da ficha.
 - **Banco dormindo, suspenso ou fora do ar.** O catálogo, a busca de jogos e as fichas respondem. O Início fica sem as
   seções da comunidade, a busca sem listas e pessoas e a página do jogo sem resenhas e listas, por 10 minutos. A falha não vai para o cache: cada
   instância tenta duas vezes, espera 10 minutos (`RETRY_MS`) e lê de novo no pedido seguinte. Uma espera menor manteria o banco acordado durante uma falha longa.
@@ -116,6 +118,27 @@ banco do clube no navegador, e um rastreador que roda JavaScript o acordaria a c
 normalmente. O catálogo continua aberto: `/jogos` e a API em que essas páginas se apoiam não ficam bloqueados, para o
 buscador conseguir montar a ficha. Uma ficha de jogo sem registro no catálogo (jogo antigo do clube) ainda lê o banco
 do clube quando o rastreador a abre. `tests/api/robots.test.ts` confere a regra.
+
+### Com conta
+
+A resposta de quem entrou sai sempre com `private, no-store` e passa pelo `api_gate`. O que o site guarda no cache de
+dados do Next (`lib/catalog-cache.ts`) e divide entre os membros é só o catálogo, sem nada de quem pediu:
+
+| Cópia | Chave | Nova por | No máximo |
+|---|---|---|---|
+| `catalog-search`: fichas de uma página da busca | texto, ordem, página e filtros | 2 min | 12 min |
+| `catalog-member-games`: linhas de `games` dessas fichas | id e revisão de cada ficha | 1 h | 7 dias |
+| `ranked-games`: jogos de "Em alta" do Início | ids | 2 min | 12 min |
+
+- Toda chave leva também o endereço do banco do clube, então trocar de banco não reaproveita cópia do anterior.
+- Um jogo que falta na cópia das linhas é lido de novo a cada pedido, fora do cache.
+- Passado o primeiro prazo, a próxima leitura recebe a cópia e a renova em segundo plano. Passado o segundo, ela espera o banco.
+- As linhas levam só as colunas de `publicCatalogGame` e `release_date`. Quem adicionou o jogo e o mês em que venceu ficam de fora.
+- Um jogo retirado do `clube-cgdb` some para quem entrou em até 12 minutos. Uma ficha com revisão nova troca a linha junto com a busca.
+- A linha em `games` é criada antes de o jogo aparecer para qualquer membro, então votar e guardar funcionam na hora.
+- `friends`, `ranking`, listas, pessoas e a votação do clube não entram em cópia nenhuma.
+- Quem muda `games` ou as ligações sem subir a revisão da ficha precisa limpar a etiqueta `catalog`
+  (`docs/deploy-runbook.md`, "Cache do catálogo com conta").
 
 ## No app
 

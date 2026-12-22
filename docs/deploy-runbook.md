@@ -721,6 +721,11 @@ sem data no fim).
         cookie.
       Se o membro receber `HIT` ou `cache-control` com `public`, reverta o deploy: ele estaria lendo ou gravando
       a cópia de visitante.
+- [ ] Cache do catálogo com conta. O site guarda a busca e as linhas de `games` do catálogo no cache de dados da Vercel, com a
+      etiqueta `catalog`, e o deploy não o limpa. Depois de `catalog:link-production` (com ou sem `--revert`), de
+      `catalog:release-dates --execute` ou de restaurar o banco do clube ou o `clube-cgdb`, rode
+      `npx vercel cache dangerously-delete --tag catalog` no projeto do site. Sem isso, um membro pode ver a linha antiga por
+      até 7 dias, e o voto num jogo que não existe mais no banco falha.
 - [ ] `/api/health` responde, e os logs da Vercel não mostram erros 5xx.
 - [ ] Compare as contagens do passo 1.
 
