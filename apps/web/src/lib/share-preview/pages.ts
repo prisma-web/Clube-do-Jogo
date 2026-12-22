@@ -26,7 +26,17 @@ const LIMIT_MS = 2500;
 
 async function metadataOf(read: () => Promise<SharePage>): Promise<Metadata> {
   const page = await withinTime(read, LIMIT_MS);
-  return page ? shareMetadata(getServerSiteUrl(), page) : {};
+  const site = page && siteUrl();
+  return page && site ? shareMetadata(site, page) : {};
+}
+
+function siteUrl() {
+  try {
+    return getServerSiteUrl();
+  } catch (error) {
+    console.warn("Prévia de link sem endereço do site:", error);
+    return null;
+  }
 }
 
 function entity<T>(kind: ShareKind, raw: string, path: (id: string) => string, read: (id: string) => Promise<T | null>, page: (found: T, path: string, id: string) => SharePage) {
