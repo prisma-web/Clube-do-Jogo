@@ -5,7 +5,7 @@ import { createDataClient } from '@clube-do-jogo/data';
 import type { DataSupabaseClient } from '../../packages/data/src/supabase';
 import { connect, helpers, setup, teardown, world, type UserKey } from './phase2-helpers';
 
-const w = world('b4d2');
+const w = world(9631);
 const db = connect();
 const { as, asRoot, attempt, call, step } = helpers(db, w);
 const MEMBERS = ['A', 'B', 'C', 'D'] as const;

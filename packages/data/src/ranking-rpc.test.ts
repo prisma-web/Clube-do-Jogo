@@ -63,7 +63,7 @@ test('um servidor sem o formato compacto responde por club_ranking, com o mês d
   const supabase = {
     rpc: async (name: string, args?: Record<string, unknown>) => {
       calls.push({ name, args });
-      if (name === 'club_ranking_compact') return { data: null, error: { code: 'PGRST202', message: 'Function not found' } };
+      if (name === 'club_ranking_compact') return { data: null, error: { code: '42883', message: 'Function not found' } };
       return {
         data: {
           mode: 'live',

@@ -73,7 +73,7 @@ import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPa
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
-import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
+import { CONSTRAINT_MESSAGES, DataError, isAbsentFunction, requireValue, withDataErrors } from './errors';
 import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
 import {
@@ -613,7 +613,7 @@ async function rankingFromRpc(
     target_club: clubId,
     vote_month: shiftMonth(month, 1),
   });
-  if (error?.code === 'PGRST202') return null;
+  if (isAbsentFunction(error)) return null;
   if (error) throw error;
 
   const result = format.read(data);
@@ -1009,7 +1009,7 @@ export class DataClient {
       for (let format = rankingFormat; format < RANKING_FORMATS.length; format += 1) {
         const ranking = await rankingFromRpc(client, RANKING_FORMATS[format], clubId, input.month, this.rankingFormula);
         if (ranking) return ranking;
-        rankingFormat = Math.max(rankingFormat, format + 1);
+        rankingFormat = 1;
       }
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')
