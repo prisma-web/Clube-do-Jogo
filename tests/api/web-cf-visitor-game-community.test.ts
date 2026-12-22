@@ -3,6 +3,7 @@ import { beforeEach, mock, test } from 'node:test';
 import { distinct, openWebRoutes } from '../fixtures/web-routes';
 
 const HOUR = 60 * 60_000;
+const PAUSE = 10 * 60_000;
 const SHARED = 'public, s-maxage=120, stale-while-revalidate=600';
 const PRIVATE = 'private, no-store';
 
@@ -110,8 +111,9 @@ test('pages do not repeat and say when there is more', async () => {
 
 test('one read an hour serves every game, and what became private is gone at the next', async () => {
   await visit('reviews');
-  assert.deepEqual(distinct(web.state.data.filter((call) => call.startsWith('service'))), [
-    'service GET game_lists', 'service GET game_logs', 'service GET profiles', 'service POST rpc/public_game_lists', 'service POST rpc/public_game_reviews',
+  assert.deepEqual(distinct(web.state.data), [
+    'service GET game_lists', 'service GET game_logs', 'service GET profiles', 'service POST rpc/explore_home', 'service POST rpc/public_game_lists',
+    'service POST rpc/public_game_reviews', 'service POST rpc/search_people',
   ]);
   reviews = [];
   for (const game of [GAME, QUIET, CROWDED, ...many(50, (n) => id(1, 100 + n))])
@@ -124,14 +126,14 @@ test('one read an hour serves every game, and what became private is gone at the
   assert.deepEqual((await visit('reviews')).ids, []);
 });
 
-test('with the club database down the sections stay empty, uncached, and are asked again next hour', async () => {
+test('with the club database down the sections stay empty, uncached, and are asked again after a pause', async () => {
   web.state.databaseDown = true;
   const down = await visit('reviews');
   assert.deepEqual([down.ids, down.cache], [[], PRIVATE]);
   web.state.databaseDown = false;
   assert.deepEqual((await visit('reviews')).ids, []);
   assert.deepEqual(web.state.data, []);
-  mock.timers.setTime((now += HOUR));
+  mock.timers.setTime((now += PAUSE));
   assert.deepEqual((await visit('reviews')).ids, [id(3, 1)]);
 });
 
