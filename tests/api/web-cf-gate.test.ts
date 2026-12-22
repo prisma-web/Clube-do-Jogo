@@ -311,7 +311,9 @@ test('a visitor is served whenever the Worker does not answer with a verdict, an
 test('a silent Worker holds back one visitor, not every one after, and only one asks when the pause ends', async (t) => {
   const { lines, recover } = workerOutage(t);
   limiter = () => new Promise<Reply>(() => {});
+  const asked = performance.now();
   assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  assert.ok(performance.now() - asked < 8_000, 'the first visitor waits a few seconds at most');
   for (let i = 0; i < 5; i += 1) assert.equal((await call(GAME_PATH, visitor())).status, 200);
   assert.equal(limitCalls().length, 1);
   assert.equal(lines().length, 1);

@@ -1260,8 +1260,8 @@ o workflow de novo.
       `curl -sI https://clube-do-jogo-coral.vercel.app` responde `308` com o domínio principal em `location`.
 - [ ] O dono entra no site e confere os dados. No app do rascunho, abre o Início, a busca, o Explorar e envia uma imagem. No
       site, testa o mesmo, um convite, uma mensagem com dois aparelhos abertos e uma notificação. Uma conta Google nova cria
-      um perfil. Numa janela anônima, uma busca sem conta traz resultados, e o log da Vercel não cita o
-      `VISITOR_LIMIT_SECRET`: se citar, o limite de visitantes não está passando pelo Worker.
+      um perfil. Numa janela anônima, uma busca sem conta traz resultados, e o log da Vercel não traz
+      `counts visitors in memory`: se trouxer, o limite de visitantes não está passando pelo Worker, e a linha diz por quê.
 - [ ] Feche os terminais que têm `TARGET_DATABASE_URL`. **Nunca mais rode `--truncate-target` contra o branch principal:**
       apagaria o que os membros gravaram.
 - [ ] **Sem volta a partir daqui,** então só com todos os testes do dono aprovados: publique o release do Android
