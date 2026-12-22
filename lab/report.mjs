@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SUITES, parseSuiteCounts } from "./audit/gates.mjs";
+import { SUITES, latencyStats, parseSuiteCounts } from "./audit/gates.mjs";
 
 const folder = process.argv[2];
 if (!folder) throw Error("Usage: node lab/report.mjs <evidence folder>");
@@ -65,8 +65,8 @@ const out = [
     if (!latency) throw Error("latency.json is missing");
     const { stats } = latency;
     return [
-      `Signed-in \`${latency.method} ${latency.path}\` (${latency.route}), ${latency.count} sequential samples after ${latency.warmup} warm-up, in ${latency.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
-      `Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores. Thermal throttle events during the samples: core ${latency.thermalThrottle.after.core - latency.thermalThrottle.before.core}, package ${latency.thermalThrottle.after.package - latency.thermalThrottle.before.package}${latency.throttled ? ", THROTTLED" : ""}. Attempts discarded for throttling: ${latency.discardedAttempts.length}.`,
+      `Signed-in \`${latency.method} ${latency.path}\` (${latency.route}), ${latency.count} sequential samples in ${latency.batches.length} batches, ${latency.warmup} warm-up, in ${latency.unit}: min ${stats.min}, p25 ${stats.p25}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}. Compare runs by p25.`,
+      `Batch medians: ${latency.batches.map((batch) => latencyStats(batch.samples).median).join(", ")}. Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores${latency.throttled ? ", THROTTLED" : ""}. Attempts discarded for throttling: ${latency.batches.reduce((sum, batch) => sum + batch.discardedAttempts.length, 0)}.`,
       `This measures ${latency.target}.`,
     ];
   }),

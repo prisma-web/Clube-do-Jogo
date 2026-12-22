@@ -26,19 +26,23 @@ async function sample(token) {
   return Math.round(elapsed * 1000) / 1000;
 }
 
-let attempts = 0;
+let accounts = 0;
 async function attempt() {
-  const account = await createAccount(keys, runId, `latencia${++attempts}`);
+  const account = await createAccount(keys, runId, `latencia${++accounts}`);
   const token = await accessToken(keys, account.email);
   const before = loadavg();
-  const warmup = [];
-  for (let i = 0; i < LATENCY.warmup; i++) warmup.push(await sample(token));
+  const warmupSamples = [];
+  for (let i = 0; i < LATENCY.warmup / LATENCY.batches; i++) warmupSamples.push(await sample(token));
   const samples = [];
-  for (let i = 0; i < LATENCY.count; i++) samples.push(await sample(token));
-  return { before, after: loadavg(), warmup, samples };
+  for (let i = 0; i < LATENCY.count / LATENCY.batches; i++) samples.push(await sample(token));
+  return { samples, warmupSamples, loadAverage: { before, after: loadavg() } };
 }
 
-const { cooldown, thermalThrottle, discardedAttempts, before, after, warmup, samples } = await measureCool(attempt, LATENCY.attempts);
+const batches = [];
+for (let i = 0; i < LATENCY.batches; i++) batches.push(await measureCool(attempt, LATENCY.attempts));
+const samples = batches.flatMap((batch) => batch.samples);
+const warmup = batches.flatMap((batch) => batch.warmupSamples);
+const thermalThrottle = batches.map((batch) => batch.thermalThrottle);
 const result = {
   route: "accountExport",
   method: route.method,
@@ -51,12 +55,10 @@ const result = {
   samples,
   stats: latencyStats(samples),
   sequential: true,
-  loadAverage: { before, after },
+  loadAverage: { before: batches[0].loadAverage.before, after: batches.at(-1).loadAverage.after },
   cores: cpus().length,
-  cooldown,
-  discardedAttempts,
-  thermalThrottle,
-  throttled: throttledBetween(thermalThrottle.before, thermalThrottle.after),
+  batches,
+  throttled: thermalThrottle.some(({ before, after }) => throttledBetween(before, after)),
   target: "next dev on the lab stack, not a production build: these numbers measure the lab, not the product",
   measuredAt: new Date().toISOString(),
 };

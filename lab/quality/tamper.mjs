@@ -301,8 +301,8 @@ const cases = [
     change: (dir) => {
       let note = "";
       editJson(dir, "latency.json", (value) => {
-        const { after } = value.thermalThrottle;
-        note = `thermalThrottle.after.package ${after.package}→${after.package + 1}, throttled left false`;
+        const { after } = value.batches[0].thermalThrottle;
+        note = `batch 1 thermalThrottle.after.package ${after.package}→${after.package + 1}, throttled left false`;
         after.package += 1;
       });
       return note;
@@ -312,8 +312,8 @@ const cases = [
     name: "cooldown skipped",
     gate: "measurements",
     change: (dir) => {
-      editJson(dir, "latency.json", (value) => delete value.cooldown);
-      return "latency.json without its cooldown";
+      editJson(dir, "latency.json", (value) => delete value.batches[0].cooldown);
+      return "latency.json without its first batch's cooldown";
     },
   },
   {

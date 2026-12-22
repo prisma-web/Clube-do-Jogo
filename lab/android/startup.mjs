@@ -54,4 +54,4 @@ const result = {
   measuredAt: new Date().toISOString(),
 };
 writeFileSync(join(evidence, "android/startup.json"), JSON.stringify(result, null, 2) + "\n");
-console.log(JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, thermalThrottle, throttled: result.throttled }));
+console.log(JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, thermalThrottle: [thermalThrottle], throttled: result.throttled }));

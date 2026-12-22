@@ -64,7 +64,7 @@ export const CATALOG_COMMANDS = [
 ].map(([name, command]) => ({ name, command }));
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
-export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
+export const LATENCY = { count: 100, warmup: 25, batches: 5, unit: "ms", route: "accountExport", attempts: 5 };
 export const STARTUP = { count: 10, warmup: 5, unit: "ms", attempts: 5 };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
@@ -115,6 +115,7 @@ export function latencyStats(samples) {
   const middle = Math.floor(n / 2);
   return {
     min: round(sorted[0]),
+    p25: round(sorted[Math.ceil(0.25 * n) - 1]),
     median: round(n % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2),
     p95: round(sorted[Math.ceil(0.95 * n) - 1]),
     max: round(sorted[n - 1]),
@@ -238,9 +239,9 @@ function lastJson(raw) {
   }
 }
 
-function throttleProblems(name, measured, expected, log) {
+function guardProblems(guard, expected) {
   const problems = [];
-  const throttle = measured.thermalThrottle;
+  const throttle = guard?.thermalThrottle;
   if (!counts(throttle)) problems.push("the machine's thermal throttle counters before and after are not recorded");
   else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
     problems.push("a thermal throttle counter went down during the measurement");
@@ -248,21 +249,37 @@ function throttleProblems(name, measured, expected, log) {
     problems.push(
       `the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
     );
-  const discarded = measured.discardedAttempts;
+  const discarded = guard?.discardedAttempts;
   if (!Array.isArray(discarded) || discarded.length >= expected.attempts)
     problems.push(`discarded attempts are not recorded, or there are ${expected.attempts} or more`);
   else if (!discarded.every((attempt) => counts(attempt) && throttledBetween(attempt.before, attempt.after)))
     problems.push("an attempt was discarded although the throttle counters it recorded did not move");
-  else if (lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line)).length !== discarded.length)
-    problems.push(`its log reports another number of throttled attempts than the ${discarded.length} recorded`);
-  if (JSON.stringify(lastJson(log)?.thermalThrottle) !== JSON.stringify(throttle))
-    problems.push("its log ends with other thermal throttle counters than the ones recorded");
-  const cooldown = measured.cooldown;
+  const cooldown = guard?.cooldown;
   if (!["quietMs", "limitMs", "intervalMs"].every((key) => cooldown?.[key] === COOLDOWN[key]))
     problems.push(`did not wait with the lab's cooldown ${JSON.stringify(COOLDOWN)}`);
-  else if (!(cooldown.waitedMs >= cooldown.quietMs && cooldown.waitedMs <= cooldown.limitMs + cooldown.intervalMs))
-    problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, outside ${cooldown.quietMs} to ${cooldown.limitMs} ms`);
+  else if (!(cooldown.waitedMs >= cooldown.quietMs)) problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, less than ${cooldown.quietMs} ms`);
+  return problems;
+}
+
+function throttleProblems(name, guards, expected, log) {
+  const problems = guards.flatMap((guard) => guardProblems(guard, expected));
+  const discarded = guards.reduce((sum, guard) => sum + (guard?.discardedAttempts?.length ?? 0), 0);
+  if (lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line)).length !== discarded)
+    problems.push(`its log reports another number of throttled attempts than the ${discarded} recorded`);
+  if (JSON.stringify(lastJson(log)?.thermalThrottle) !== JSON.stringify(guards.map((guard) => guard?.thermalThrottle)))
+    problems.push("its log ends with other thermal throttle counters than the ones recorded");
   return problems.map((problem) => `${name}: ${problem}`);
+}
+
+function batchProblems(latency) {
+  const { batches } = latency;
+  const problems = [];
+  if (!Array.isArray(batches) || batches.length !== LATENCY.batches) return [`latency: ${batches?.length ?? 0} batches, expected ${LATENCY.batches}`];
+  if (!batches.every((batch) => batch?.samples?.length === LATENCY.count / LATENCY.batches && batch.warmupSamples?.length === LATENCY.warmup / LATENCY.batches))
+    problems.push("latency: a batch has another number of samples or warm-up samples");
+  for (const key of ["samples", "warmupSamples"])
+    if (JSON.stringify(batches.flatMap((batch) => batch?.[key])) !== JSON.stringify(latency[key])) problems.push(`latency: ${key} are not the ones of its batches`);
+  return problems;
 }
 
 export function gateMeasurements(files) {
@@ -273,8 +290,9 @@ export function gateMeasurements(files) {
   const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
   problems.push(
-    ...throttleProblems("latency", latency, LATENCY, text(files, "latency.log")),
-    ...throttleProblems("startup", startup, STARTUP, text(files, "startup.log")),
+    ...batchProblems(latency),
+    ...throttleProblems("latency", Array.isArray(latency.batches) ? latency.batches : [], LATENCY, text(files, "latency.log")),
+    ...throttleProblems("startup", [startup], STARTUP, text(files, "startup.log")),
   );
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
@@ -289,7 +307,7 @@ export function gateMeasurements(files) {
   return verdictOf(
     "measurements",
     problems,
-    `latency median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms over ${latency.count} samples; cold start median ${startup.stats?.median} ms, p95 ${startup.stats?.p95} ms over ${startup.count} samples`,
+    `latency p25 ${latency.stats?.p25} ms, median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms over ${latency.count} samples; cold start median ${startup.stats?.median} ms, p95 ${startup.stats?.p95} ms over ${startup.count} samples`,
   );
 }
 

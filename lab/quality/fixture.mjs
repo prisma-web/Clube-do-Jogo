@@ -69,9 +69,13 @@ export function suiteLog({ label = "test", tests = 10, pass = 9, fail = 0, skipp
 
 export const THROTTLE = { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } };
 const COOLED = { quietMs: 10000, limitMs: 180000, intervalMs: 1000, waitedMs: 12000 };
-const measuredLog = (label) => stepLog(label, `stack is ours\n${JSON.stringify({ stats: {}, thermalThrottle: THROTTLE, throttled: false })}`);
+const measuredLog = (label, guards) => stepLog(label, `stack is ours\n${JSON.stringify({ stats: {}, thermalThrottle: Array(guards).fill(THROTTLE), throttled: false })}`);
 
-export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
+export function latency(batchSamples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
+  const loadAverage = { before: [1, 1, 1], after: [1, 1, 1] };
+  const batch = { samples: batchSamples, warmupSamples: [30, 12, 11, 10.5, 10.2], loadAverage, cooldown: COOLED, thermalThrottle: THROTTLE, discardedAttempts: [] };
+  const batches = Array(5).fill(batch);
+  const samples = batches.flatMap((item) => item.samples);
   return JSON.stringify({
     route: "accountExport",
     method: "GET",
@@ -79,15 +83,13 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
     signedIn: true,
     unit: "ms",
     count: samples.length,
-    warmup: 5,
-    warmupSamples: [30, 12, 11, 10.5, 10.2],
+    warmup: 25,
+    warmupSamples: batches.flatMap((item) => item.warmupSamples),
     samples,
     stats: latencyStats(samples),
-    loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+    loadAverage,
     cores: 32,
-    cooldown: COOLED,
-    discardedAttempts: [],
-    thermalThrottle: THROTTLE,
+    batches,
     throttled: false,
     target: "next dev on the lab stack, not a production build",
     measuredAt: "2026-12-19T09:59:30.000Z",
@@ -326,7 +328,8 @@ export function goodEvidence() {
     ...services(),
   };
   for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
-  for (const label of ["latency", "startup"]) files[`${label}.log`] = measuredLog(label);
+  files["latency.log"] = measuredLog("latency", 5);
+  files["startup.log"] = measuredLog("startup", 1);
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }
