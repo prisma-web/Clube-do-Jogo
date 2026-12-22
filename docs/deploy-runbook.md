@@ -287,6 +287,23 @@ as contagens a partir dos votos existentes na mesma transação. Não apagam nad
       `select t.club_id, t.vote_month, t.game_id from private.club_vote_tallies t full join (select club_id, vote_month, game_id, count(*) filter (where choice='would_play') y, count(*) filter (where choice='neutral') n, count(*) filter (where choice='would_not_play') x from votes group by 1,2,3) v using (club_id, vote_month, game_id) where coalesce(t.would_play,0) <> coalesce(v.y,0) or coalesce(t.neutral,0) <> coalesce(v.n,0) or coalesce(t.would_not_play,0) <> coalesce(v.x,0);`
 - [ ] O Explorar (Início) e o feed de amigos passam a mudar no máximo a cada 5 minutos; é esperado.
 
+### Desfazer guardado no servidor (`20261222120000_server_side_registro_undo.sql`)
+
+Só acrescenta: a tabela `private.registro_undos` e novas versões de `private.game_answer` e `undo_registro` (mesmas
+assinaturas). O botão Desfazer passa a receber um id e o banco restaura o retrato que ele mesmo guardou, em vez do
+que o pedido manda. Um gatilho novo em `game_logs` também grava a hora do servidor em `created_at` quando o próprio
+membro insere a linha. Nenhuma linha existente muda, e o app e o site não precisam de versão nova.
+
+- [ ] Com o `db-migrations.yml` desligado, aplique à mão no Neon `clube-app`, com a conexão do `neondb_owner`
+      (direta, sem `-pooler`), pelo caminho de `infra/neon-app/README.md`:
+      `perl -p infra/neon-app/rewrite.pl < supabase/migrations/20261222120000_server_side_registro_undo.sql | psql "$NEON_OWNER_URL" -X -v ON_ERROR_STOP=1`.
+      O arquivo é uma transação só: se algo falhar, nada fica. A reescrita não muda nada neste arquivo, e ele não
+      cria tabela em `public` nem função que leia `auth.uid()`, então não pede reaplicar o `003`.
+- [ ] Logo depois, confira: `select to_regclass('private.registro_undos');` não volta nulo, e
+      `select count(*) from private.registro_undos;` cresce quando alguém registra um jogo.
+- [ ] Um Desfazer tocado nos segundos da aplicação responde "Este jogo mudou em outro lugar" (o aviso antigo não
+      tem id). É esperado e só acontece uma vez.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
