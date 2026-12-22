@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { after, beforeEach, mock, test } from 'node:test';
+import { after, beforeEach, mock, test, type TestContext } from 'node:test';
 import { exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
 import { NextRequest } from 'next/server';
 import { issueAccessToken, signingKeys } from '../../apps/cf-api/src/auth/tokens';
@@ -11,7 +11,7 @@ import type { Env } from '../../apps/cf-api/src/env';
 type Hit = { method: string; path: string; authorization: string | null; body: unknown };
 type Reply = { status: number; body: unknown };
 
-async function fake(reply: (path: string, body: unknown) => Reply) {
+async function fake(reply: (path: string, body: unknown) => Reply | Promise<Reply>) {
   const hits: Hit[] = [];
   const read = async (request: IncomingMessage) => {
     let text = '';
@@ -22,7 +22,7 @@ async function fake(reply: (path: string, body: unknown) => Reply) {
     const path = request.url ?? '/';
     const sent = await read(request);
     hits.push({ method: request.method ?? '', path, authorization: request.headers.authorization ?? null, body: sent });
-    const { status, body } = reply(path, sent);
+    const { status, body } = await reply(path, sent);
     response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -52,7 +52,7 @@ const countedByWorker = (body: unknown): Reply => {
   visitors = state;
   return { status: 200, body: answer };
 };
-let limiter: (body: unknown) => Reply = countedByWorker;
+let limiter: (body: unknown) => Reply | Promise<Reply> = countedByWorker;
 const worker = await fake((path, body) => (path === LIMIT_PATH ? limiter(body) : jwks));
 const neon = await fake((path) => rpc[path.replace('/neondb/rest/v1/rpc/', '')] ?? { status: 404, body: { code: 'PGRST202', message: 'missing' } });
 const supabase = await fake(() => ({ status: 500, body: {} }));
@@ -224,77 +224,134 @@ test('when visitors together used the minute, nobody signed out asks the Worker 
   assert.equal((await call(GAME_PATH, visitor())).status, 200);
 });
 
-test('without VISITOR_LIMIT_SECRET visitors get 503, the log names it once and members carry on', async (t) => {
-  delete process.env.VISITOR_LIMIT_SECRET;
+const WORKER_PAUSE_MS = 30_000;
+const UNAUTHORIZED: Reply = { status: 401, body: { error: 'unauthorized' } };
+let nextStart = Date.now();
+
+function workerOutage(t: TestContext) {
   const log = t.mock.method(console, 'error', () => {});
-  assert.equal((await call(GAME_PATH, visitor())).status, 503);
-  assert.equal((await call(GAME_PATH, visitor())).status, 503);
-  assert.equal(log.mock.callCount(), 1);
-  assert.match(String(log.mock.calls[0].arguments[0]), /VISITOR_LIMIT_SECRET is not set/);
-  assert.deepEqual(limitCalls(), []);
-  assert.equal((await call(GAME_PATH, { token: await workerToken() })).status, 200, 'members do not depend on it');
+  t.mock.timers.enable({ apis: ['Date'], now: nextStart });
+  nextStart += 600_000;
+  return {
+    lines: () => log.mock.calls.map((entry) => entry.arguments.map(String).join(' ')),
+    async recover() {
+      limiter = () => answers('ok');
+      t.mock.timers.tick(WORKER_PAUSE_MS);
+      const before = limitCalls().length;
+      assert.equal((await call(GAME_PATH, visitor())).status, 200);
+      assert.equal(limitCalls().length, before + 1, 'the Worker counts again');
+    },
+  };
+}
+
+async function assertCountedHere(eager: string, others: string) {
+  for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, visitor(eager))).status, 200, `read ${i + 1}`);
+  assert.equal((await call(GAME_PATH, visitor(eager))).status, 429, 'the 61st read of a visitor');
+  for (let i = 0; i < 540; i += 1) assert.equal((await call(GAME_PATH, visitor(`${others}.${i % 200}`))).status, 200, `visitor ${i + 1}`);
+  assert.equal((await call(GAME_PATH, visitor(`${others}.201`))).status, 429, 'the 601st read of everyone');
+  assert.equal((await call(GAME_PATH, { token: await workerToken() })).status, 200, 'a member');
+}
+
+for (const [reason, secret, logged] of [
+  ['missing', undefined, /VISITOR_LIMIT_SECRET is not set/],
+  ['not sendable', 'broken\nvisitor-secret', /VISITOR_LIMIT_SECRET is not a value a header can carry/],
+] as const)
+  test(`with the secret ${reason}, this server counts visitors itself, never asks the Worker and says so once`, async (t) => {
+    const { lines, recover } = workerOutage(t);
+    if (secret === undefined) delete process.env.VISITOR_LIMIT_SECRET;
+    else process.env.VISITOR_LIMIT_SECRET = secret;
+    await assertCountedHere('203.0.113.50', '192.0.2');
+    assert.deepEqual(limitCalls(), []);
+    assert.equal(lines().length, 1);
+    assert.match(lines()[0], logged);
+    assert.ok(!/visitor-secret|203\.0\.113|192\.0\.2|503/.test(lines()[0]));
+    process.env.VISITOR_LIMIT_SECRET = LIMIT_SECRET;
+    await recover();
+  });
+
+test('while the Worker refuses the secret, this server counts visitors itself and asks again only after a pause', async (t) => {
+  const { lines, recover } = workerOutage(t);
+  limiter = () => UNAUTHORIZED;
+  await assertCountedHere('203.0.113.60', '192.0.2');
+  assert.equal(limitCalls().length, 1);
+  t.mock.timers.tick(WORKER_PAUSE_MS - 1);
+  await call(GAME_PATH, visitor());
+  assert.equal(limitCalls().length, 1);
+  t.mock.timers.tick(1);
+  await call(GAME_PATH, visitor());
+  assert.equal(limitCalls().length, 2);
+  assert.equal(lines().length, 1);
+  await recover();
 });
 
-test('a visitor gets 503 whenever the Worker does not answer with a verdict, and the log says why once per reason', async (t) => {
-  const log = t.mock.method(console, 'error', () => {});
-  const lines = () => log.mock.calls.map((entry) => entry.arguments.map(String).join(' '));
+test('a visitor is served whenever the Worker does not answer with a verdict, and the log says why once per reason', async (t) => {
+  const { lines, recover } = workerOutage(t);
   const failures: [Reply, RegExp][] = [
-    [{ status: 401, body: { error: 'unauthorized' } }, /unauthorized.*VISITOR_LIMIT_SECRET/],
+    [UNAUTHORIZED, /unauthorized.*VISITOR_LIMIT_SECRET/],
     [{ status: 503, body: { error: 'not_configured' } }, /not_configured.*VISITOR_LIMIT_SECRET/],
     [{ status: 500, body: { error: 'internal' } }, /internal/],
     [{ status: 429, body: 'error code: 1027' }, /HTTP 429/],
     [{ status: 200, body: { verdict: 'maybe' } }, /HTTP 200/],
     [{ status: 200, body: null }, /HTTP 200/],
   ];
-  for (const [reply] of failures) {
+  for (const [index, [reply]] of failures.entries()) {
     limiter = () => reply;
-    assert.equal((await call(GAME_PATH, visitor())).status, 503);
-    assert.equal((await call(GAME_PATH, visitor())).status, 503);
+    assert.equal((await call(GAME_PATH, visitor())).status, 200);
+    assert.equal((await call(GAME_PATH, visitor())).status, 200);
+    assert.equal(limitCalls().length, index + 1);
+    t.mock.timers.tick(WORKER_PAUSE_MS);
   }
   assert.equal(lines().length, 5);
   for (const [index, [, expected]] of failures.slice(0, 5).entries()) assert.match(lines()[index], expected);
   assert.ok(!lines().some((line) => line.includes(LIMIT_SECRET)));
   assert.deepEqual(neon.hits, []);
+  await recover();
 });
 
-test('a visitor gets 503 when the Worker is out of reach or the secret cannot be sent, and the log never prints it', async (t) => {
-  const log = t.mock.method(console, 'error', () => {});
-  process.env.VISITOR_LIMIT_SECRET = 'broken\nvisitor-secret';
-  assert.equal((await call(GAME_PATH, visitor())).status, 503);
-  process.env.VISITOR_LIMIT_SECRET = LIMIT_SECRET;
-  const realFetch = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = realFetch;
-  });
-  globalThis.fetch = (async () => {
-    throw new TypeError('fetch failed');
-  }) as typeof fetch;
-  assert.equal((await call(GAME_PATH, visitor())).status, 503);
-  const lines = log.mock.calls.map((entry) => String(entry.arguments[0]));
-  assert.equal(lines.length, 2);
-  assert.match(lines[0], /VISITOR_LIMIT_SECRET is not a value a header can carry/);
-  assert.match(lines[1], /no answer/);
-  assert.ok(!lines[1].includes('VISITOR_LIMIT_SECRET'));
-  assert.ok(!lines.some((line) => /visitor-secret|visitor-limit-secret/.test(line)));
+test('a silent Worker holds back one visitor, not every one after, and only one asks when the pause ends', async (t) => {
+  const { lines, recover } = workerOutage(t);
+  limiter = () => new Promise<Reply>(() => {});
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  for (let i = 0; i < 5; i += 1) assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  assert.equal(limitCalls().length, 1);
+  assert.equal(lines().length, 1);
+  assert.match(lines()[0], /no answer/);
+  assert.ok(!lines()[0].includes('VISITOR_LIMIT_SECRET'));
+  t.mock.timers.tick(WORKER_PAUSE_MS);
+  limiter = () => UNAUTHORIZED;
+  const together = await Promise.all(Array.from({ length: 5 }, () => call(GAME_PATH, visitor())));
+  assert.deepEqual(together.map(({ status }) => status), [200, 200, 200, 200, 200]);
+  assert.equal(limitCalls().length, 2);
+  await recover();
+  await call(GAME_PATH, visitor());
+  assert.equal(limitCalls().length, 4, 'every read after the recovery');
+});
+
+test('a visitor the Worker refused stays refused when the Worker stops answering', async (t) => {
+  const { recover } = workerOutage(t);
+  limiter = () => answers('client', 60);
+  const eager = visitor('203.0.113.70');
+  assert.equal((await call(GAME_PATH, eager)).status, 429);
+  limiter = () => UNAUTHORIZED;
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  assert.equal((await call(GAME_PATH, eager)).status, 429);
+  await recover();
 });
 
 test('a failure that comes back after a working answer is logged again', async (t) => {
-  const log = t.mock.method(console, 'error', () => {});
-  for (const [reply, status, logged] of [
-    [answers('ok'), 200, 0],
-    [{ status: 401, body: { error: 'unauthorized' } }, 503, 1],
-    [answers('ok'), 200, 1],
-    [{ status: 401, body: { error: 'unauthorized' } }, 503, 2],
-  ] as const) {
+  const { lines, recover } = workerOutage(t);
+  for (const [reply, logged] of [[answers('ok'), 0], [UNAUTHORIZED, 1], [answers('ok'), 1], [UNAUTHORIZED, 2]] as const) {
     limiter = () => reply;
-    assert.equal((await call(GAME_PATH, visitor())).status, status);
-    assert.equal(log.mock.callCount(), logged);
+    assert.equal((await call(GAME_PATH, visitor())).status, 200);
+    assert.equal(lines().length, logged);
+    t.mock.timers.tick(WORKER_PAUSE_MS);
   }
+  await recover();
 });
 
 test('when visitors used the day of the Worker, this server counts them itself until it ends and says so once', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
-  const start = Date.now();
+  const start = nextStart;
   t.mock.timers.enable({ apis: ['Date'], now: start });
   limiter = () => answers('day', 3600);
   const eager = visitor('203.0.113.40');
@@ -317,7 +374,7 @@ test('when visitors used the day of the Worker, this server counts them itself u
 
 test('visitors counted here never push out the count of a member', async (t) => {
   t.mock.method(console, 'error', () => {});
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2 * 3_600_000 });
+  t.mock.timers.enable({ apis: ['Date'], now: nextStart + 2 * 3_600_000 });
   limiter = () => answers('day', 3600);
   const token = await workerToken();
   for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, { token })).status, 200, `read ${i + 1}`);
