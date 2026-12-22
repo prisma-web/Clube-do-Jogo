@@ -103,6 +103,26 @@ test('a reward already marked as sent is never handed over again', async (t) => 
   assert.deepEqual(enqueued(), []);
 });
 
+test('several rewards are handed over at the same time, each once and with its own key', async (t) => {
+  const reach = globalThis.fetch;
+  t.after(() => void (globalThis.fetch = reach));
+  let open = 0;
+  let mostOpen = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    mostOpen = Math.max(mostOpen, ++open);
+    await new Promise((resolve) => setImmediate(resolve));
+    open -= 1;
+    return reach(input, init);
+  }) as typeof fetch;
+  const grants = Array.from({ length: 20 }, (_, n) => ({ id: `grant-${n}`, user_id: `user-${n}` }));
+  const response = await web.call({ ...entryFor('api/push/rewards'), rows: { user_reward_grants: grants } });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).native.queued, 20);
+  assert.deepEqual(new Set(enqueued().map(({ eventKey }) => eventKey.split(':reward:')[1])), new Set(grants.map(({ id }) => id)));
+  assert.equal(enqueued().length, 20);
+  assert.ok(mostOpen > 1 && mostOpen <= 8, `${mostOpen} calls at once`);
+});
+
 test('the old worker route says who does the work and opens no connection', async () => {
   for (const entry of ROUTE_CASES.filter(({ route }) => route === 'api/push/worker')) {
     const response = await web.call(entry);

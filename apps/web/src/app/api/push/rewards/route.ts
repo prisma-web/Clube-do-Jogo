@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { identityRoute } from "@/lib/api-route";
+import { eachAtOnce } from "@/lib/at-once";
 import { cfBackend } from "@/lib/cf-backend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -14,6 +15,8 @@ import {
 import { databaseErrorResponse, requestUserId } from "@/lib/request-user";
 
 type RequestBody = { clubId?: unknown; clubMonth?: unknown };
+
+const REWARDS_AT_ONCE = 8;
 
 export const POST = identityRoute(async function POST(request: Request) {
   const supabase = await createClient();
@@ -63,7 +66,8 @@ export const POST = identityRoute(async function POST(request: Request) {
   let sent = 0;
   let queued = 0;
   let nativeError = false;
-  for (const grant of grants || []) {
+  let refusal = null as Response | null;
+  await eachAtOnce(grants || [], REWARDS_AT_ONCE, async (grant) => {
     const eventKey = `reward:${grant.id}`;
     const notification = {
       clubId: club.id,
@@ -86,12 +90,14 @@ export const POST = identityRoute(async function POST(request: Request) {
         .select("user_id")
         .match(delivery)
         .maybeSingle();
-      if (sentBefore.error)
-        return databaseErrorResponse(
+      if (sentBefore.error) {
+        refusal ??= databaseErrorResponse(
           sentBefore.error,
           "Não foi possível registrar a notificação.",
         );
-      if (sentBefore.data) continue;
+        return "stop";
+      }
+      if (sentBefore.data) return "next";
     }
     let sendWeb = !cfBackend && isPushConfigured();
     if (sendWeb) {
@@ -102,10 +108,11 @@ export const POST = identityRoute(async function POST(request: Request) {
           ...notification,
           sendWeb: false,
         });
-        return NextResponse.json(
+        refusal ??= NextResponse.json(
           { error: "Não foi possível registrar a notificação." },
           { status: 500 },
         );
+        return "stop";
       }
     }
     const result = await dispatchClubPushNotification(admin, {
@@ -117,7 +124,9 @@ export const POST = identityRoute(async function POST(request: Request) {
     if ("error" in result.native) nativeError = true;
     else if (cfBackend && result.native.configured)
       await admin.from("push_notification_deliveries").insert(delivery);
-  }
+    return "next";
+  });
+  if (refusal) return refusal;
   return NextResponse.json({
     sent,
     configured: isPushConfigured(),
