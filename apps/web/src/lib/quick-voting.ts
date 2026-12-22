@@ -3,17 +3,32 @@ import type { DeckOpening, QuickVotingStore } from "@clube-do-jogo/domain";
 
 export { QUICK_VOTING_PARAM, QUICK_VOTING_START } from "@clube-do-jogo/domain";
 
-const QUICK_VOTING_EVENT = "clube:quick-voting";
 const QUICK_VOTING_PREPARE_EVENT = "clube:quick-voting-prepare";
 
+const requestListeners = new Set<(opening: DeckOpening) => void>();
+let waitingRequest: DeckOpening | null = null;
+
 export function requestQuickVoting(opening: DeckOpening = "quick") {
-  window.dispatchEvent(new CustomEvent<DeckOpening>(QUICK_VOTING_EVENT, { detail: opening }));
+  if (requestListeners.size > 0) {
+    requestListeners.forEach((listener) => listener(opening));
+    return;
+  }
+  waitingRequest = opening;
+  setQuickVotingPreparing(true);
+}
+
+export function dropQuickVotingRequest() {
+  if (waitingRequest === null) return;
+  waitingRequest = null;
+  setQuickVotingPreparing(false);
 }
 
 export function onQuickVotingRequest(listener: (opening: DeckOpening) => void) {
-  const heard = (event: Event) => listener((event as CustomEvent<DeckOpening>).detail);
-  window.addEventListener(QUICK_VOTING_EVENT, heard);
-  return () => window.removeEventListener(QUICK_VOTING_EVENT, heard);
+  requestListeners.add(listener);
+  const waiting = waitingRequest;
+  waitingRequest = null;
+  if (waiting) listener(waiting);
+  return () => void requestListeners.delete(listener);
 }
 
 let quickVotingOpen = false;

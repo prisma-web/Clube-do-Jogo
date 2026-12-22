@@ -248,7 +248,7 @@ export function QuickVotingDeck() {
         setEngaged(true);
       }
       roundLoaded.current = dismissedKey;
-      setArrival({ key: dismissedKey, open: Boolean(resumed) });
+      setArrival((current) => (current?.key === dismissedKey && current.open ? current : { key: dismissedKey, open: Boolean(resumed) }));
     });
   }, [dismissedKey, enabled, prepareAndOpen]);
 
@@ -256,6 +256,7 @@ export function QuickVotingDeck() {
     if (enabled && roundLoaded.current === round.key) saveQuickVotingRound(sessionQuickVotingStore, round);
   }, [enabled, round]);
 
+  if (arrival && arrival.key !== dismissedKey) setArrival(null);
   const arrived = arrival?.key === dismissedKey ? arrival : null;
   const [finished, setFinished] = useState(false);
   const [held, setHeld] = useState<string | null>(null);

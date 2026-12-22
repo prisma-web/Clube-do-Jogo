@@ -19,7 +19,7 @@ const legacy = (n, patch = {}) => ({ id: id(n), qid: `Q${n}`, title: `Game ${n}`
   image_url: "/cover", screenshot_urls: [], trailer_url: null, readiness: "ready", revision: 3,
   provenance: { synopsis: { source: "https://en.wikipedia.org/wiki/Quake", method: "Extrato introdutório da Wikipédia; sem reescrita",
     license: "CC BY-SA 4.0", attribution: "Wikipedia contributors" } }, ...patch });
-const execution = { provider: "claude_code", model: "claude-sonnet-5-5", effort: "medium", runId: "run/batch-001-pt-BR" };
+const execution = { provider: "claude_code", model: "claude-sonnet-5-6", effort: "medium", runId: "run/batch-001-pt-BR" };
 const draftFor = (game, text = PT, item = { confidence: "high", notes: "" }) =>
   generatedEntry({ text, language: "pt-BR", reference: referenceFor(game, "pt-BR"), referenceLanguage: "en", execution, item, at: "2026-11-23T00:00:00.000Z" });
 
@@ -94,7 +94,7 @@ test("generated drafts carry provenance and quality flags; stale or present targ
   const copied = draftFor(game, EN, { confidence: "low", notes: "weak" });
   assert.deepEqual(copied.llm.flags.sort(), ["high_overlap", "language_mismatch", "low_confidence"]);
   assert.deepEqual([copied.kind, copied.status, copied.basedOn.language, copied.source.license, copied.llm.model],
-    ["original_rewrite", "draft", "en", "CC BY-SA 4.0", "claude-sonnet-5-5"]);
+    ["original_rewrite", "draft", "en", "CC BY-SA 4.0", "claude-sonnet-5-6"]);
   const entry = draftFor(game);
   game.synopses.languages.en.text = "Other reference text about the game and the player.";
   assert.deepEqual(applyGeneratedDraft(game, entry), { ok: false, reason: "reference_changed" });
@@ -165,7 +165,7 @@ test("generate: dry run by default, drafts only, budget cap, resumable, failures
     const before = await readFile(join(dir, "catalog.json"), "utf8");
     const result = await quiet(() => main(["generate", "--dir", dir, "--execute", "--provider", "claude", "--model", "sonnet", "--budget-usd", "0.015"], { execute }));
     assert.equal(calls.length, 2, "second batch still within budget");
-    assert.deepEqual(calls.map((call) => [call.options.tools, call.options.model, call.options.images]), [[[], "claude-sonnet-5-5", []], [[], "claude-sonnet-5-5", []]]);
+    assert.deepEqual(calls.map((call) => [call.options.tools, call.options.model, call.options.images]), [[[], "claude-sonnet-5-6", []], [[], "claude-sonnet-5-6", []]]);
     assert.equal(calls[1].options.budgetUsd, 0.005);
     assert.deepEqual([result.written, result.spentUsd], [2, 0.02]);
     const after = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"));

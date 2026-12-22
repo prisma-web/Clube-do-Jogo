@@ -130,7 +130,7 @@ O runner só chama um modelo com `--execute`. `--provider` (ou `CATALOG_LLM_PROV
   ou passando um modelo Claude em `--model`. `execution.json` registra o provedor que de fato
   respondeu, `fallbackFrom` e `fallbackReason`.
 - `claude` roda só o Claude Code. `--model` aceita o ID completo ou os apelidos `fable`, `opus`,
-  `sonnet`, `haiku` (`claude-fable-5-2`, `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`).
+  `sonnet`, `haiku` (`claude-fable-5-2`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`).
 - `anthropic-api` é API paga por chave: só roda quando escolhido pelo nome, nunca pelo `auto`.
 
 Um nome de modelo Claude nunca é enviado ao Codex, nem o contrário (`model_provider_mismatch`).
