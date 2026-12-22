@@ -1,7 +1,8 @@
 # Suporte: proposta de arquitetura
 
 Status: proposta (tarefa da reunião dos sócios de 15/12/2026), com a fase inicial decidida: os chamados vão por
-e-mail para `suporte@prismasoft.net`, e o processo formal fica para depois (seção 5). Nada aqui está implementado.
+e-mail para `suporte@prismasoft.net`, e o processo formal fica para depois (seção 5). A etapa 1 da seção 5 está
+implementada (página `/suporte` no site e no app, textos em `packages/domain/src/support.ts`); o resto é proposta.
 
 Escopo: como um membro pede ajuda (chamado geral, relato de bug, problema de conta) e como os três sócios
 recebem, tratam e respondem, com custo zero ou quase, sem acordar o Neon à toa.

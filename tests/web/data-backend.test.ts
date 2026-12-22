@@ -259,6 +259,13 @@ test.describe('the email code sign-in', () => {
     await expect(page.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
   });
 
+  test('the code step offers support without losing the step', async ({ page, context }) => {
+    await askForCode(page, '/entrar');
+    const [support] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Não recebeu o código?' }).click()]);
+    await expect(support.getByRole('heading', { name: 'O código não chega' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible();
+  });
+
   test('shows all eight digits on the narrowest phone', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await askForCode(page, '/entrar');

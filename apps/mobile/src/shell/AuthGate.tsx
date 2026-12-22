@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useApp } from '@/boot/app-provider';
 import { SPLASH_DEADLINE_MS } from '@/boot/session-restore';
 
-const PUBLIC = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/legal\//, /^\/convite\//, ...(__DEV__ ? [/^\/dev\//] : [])];
+const PUBLIC = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/legal\//, /^\/suporte$/, /^\/convite\//, ...(__DEV__ ? [/^\/dev\//] : [])];
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 

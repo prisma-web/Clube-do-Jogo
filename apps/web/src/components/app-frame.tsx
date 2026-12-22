@@ -13,6 +13,7 @@ function isPublicPath(pathname: string) {
   return (
     pathname === "/" ||
     pathname === "/recuperar-senha" ||
+    pathname === "/suporte" ||
     pathname.startsWith("/legal/") ||
     pathname.startsWith("/auth/")
   );

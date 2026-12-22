@@ -13,6 +13,8 @@ import {
   OAUTH_PROVIDERS,
   PASSWORD_MIN_LENGTH,
   signupName,
+  SUPPORT_PATH,
+  supportLabels,
 } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
@@ -37,17 +39,22 @@ const MODES = [
 
 function LegalFooter() {
   return (
-    <Text className="text-center text-footnote text-label-3">
-      Ao continuar você aceita os{' '}
-      <Text className="text-footnote text-label-2 underline" accessibilityRole="link" onPress={() => go('/legal/termos')}>
-        Termos
-      </Text>{' '}
-      e a{' '}
-      <Text className="text-footnote text-label-2 underline" accessibilityRole="link" onPress={() => go('/legal/privacidade')}>
-        Privacidade
+    <>
+      <Press feedback="none" label={supportLabels.signInHelp} onPress={() => go(SUPPORT_PATH)} className="min-h-11 justify-center px-4">
+        <Text className="text-footnote font-medium text-accent-text">{supportLabels.signInHelp}</Text>
+      </Press>
+      <Text className="text-center text-footnote text-label-3">
+        Ao continuar você aceita os{' '}
+        <Text className="text-footnote text-label-2 underline" accessibilityRole="link" onPress={() => go('/legal/termos')}>
+          Termos
+        </Text>{' '}
+        e a{' '}
+        <Text className="text-footnote text-label-2 underline" accessibilityRole="link" onPress={() => go('/legal/privacidade')}>
+          Privacidade
+        </Text>
+        .
       </Text>
-      .
-    </Text>
+    </>
   );
 }
 

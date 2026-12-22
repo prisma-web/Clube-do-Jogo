@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useSelectableThemes } from '@clube-do-jogo/client';
-import { accountLabels, productUpdateTitle } from '@clube-do-jogo/domain';
+import { accountLabels, productUpdateTitle, SUPPORT_PATH } from '@clube-do-jogo/domain';
 import { PRODUCT_UPDATES_PATH } from '@/areas/home/ProductUpdatesPage';
 import { useProductUpdateDigest } from '@/areas/home/product-updates';
 import { useApp } from '@/boot/app-provider';
@@ -49,6 +49,7 @@ export function AccountScreen() {
 
       <ListSection>
         {digest ? <ListRow leading={lead('megaphone')} title={productUpdateTitle(digest.pages[0])} onPress={() => go(PRODUCT_UPDATES_PATH)} /> : null}
+        <ListRow leading={lead('life-buoy')} title={accountLabels.support} onPress={() => go(SUPPORT_PATH)} />
         <ListRow leading={lead('heart-handshake')} title={accountLabels.community} onPress={() => go('/legal/comunidade')} />
         <ListRow leading={lead('scroll-text')} title={accountLabels.terms} onPress={() => go('/legal/termos')} />
         <ListRow leading={lead('file-text')} title={accountLabels.privacyPolicy} onPress={() => go('/legal/privacidade')} />

@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from './support';
+
 export interface LegalDocument {
   title: string;
   sections: readonly (readonly [string, string])[];
@@ -42,7 +44,7 @@ export const LEGAL_DOCUMENTS = {
       ],
       [
         'Imagens dos jogos',
-        'Capas, screenshots e logotipos de jogos pertencem aos seus estúdios e editoras e aparecem só para identificar cada jogo. Elas vêm de fontes públicas, como lojas digitais, a Wikipédia e a IGDB. Quem detém os direitos de uma imagem pode pedir a remoção ou a troca pelo canal de suporte; a imagem sai do ar assim que o pedido for confirmado.',
+        `Capas, screenshots e logotipos de jogos pertencem aos seus estúdios e editoras e aparecem só para identificar cada jogo. Elas vêm de fontes públicas, como lojas digitais, a Wikipédia e a IGDB. Quem detém os direitos de uma imagem pode pedir a remoção ou a troca pelo e-mail ${SUPPORT_EMAIL}; a imagem sai do ar assim que o pedido for confirmado.`,
       ],
       [
         'Compras para clubes',
@@ -54,7 +56,7 @@ export const LEGAL_DOCUMENTS = {
       ],
       [
         'Antes do lançamento',
-        'Preço do premium, períodos, tolerância, reembolso, disputas, identificação do fornecedor e canal de suporte aguardam aprovação. Nenhuma compra real é oferecida enquanto esses pontos não estiverem configurados.',
+        'Preço do premium, períodos, tolerância, reembolso, disputas e identificação do fornecedor aguardam aprovação. Nenhuma compra real é oferecida enquanto esses pontos não estiverem configurados.',
       ],
     ],
   },
@@ -75,7 +77,7 @@ export const LEGAL_DOCUMENTS = {
       ],
       [
         'Relatos',
-        'Use os controles de denúncia para registrar violações. O canal externo de suporte será informado após sua definição pelo responsável pelo produto.',
+        `Use os controles de denúncia para registrar violações. Para falar com o suporte do Clube do Jogo, escreva para ${SUPPORT_EMAIL}.`,
       ],
     ],
   },
