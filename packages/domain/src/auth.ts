@@ -317,3 +317,9 @@ export function cfGoogleStartUrl(start: CfGoogleStart): string {
   }
   return url.toString();
 }
+
+export const WEB_SERVICE_KEY_ID_PREFIX = 'web-';
+
+export function isWebServiceKeyId(kid: unknown): boolean {
+  return typeof kid === 'string' && kid.startsWith(WEB_SERVICE_KEY_ID_PREFIX);
+}

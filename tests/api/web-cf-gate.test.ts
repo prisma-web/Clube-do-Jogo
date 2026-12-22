@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, beforeEach, mock, test } from 'node:test';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
 import { NextRequest } from 'next/server';
 import { issueAccessToken, signingKeys } from '../../apps/cf-api/src/auth/tokens';
 import { countVisitor, type VisitorState } from '../../apps/cf-api/src/durable-objects/visitor-window';
@@ -70,7 +70,13 @@ const { proxy } = await import('../../apps/web/src/proxy');
 const { requestUserId } = await import('../../apps/web/src/lib/request-user');
 const { createClient, getRequestClaims } = await import('../../apps/web/src/lib/supabase/server');
 
-const env = { JWT_SIGNING_KEY: await signingKey('worker-key'), JWT_ISSUER: worker.url, JWT_AUDIENCE: 'authenticated' } as Env;
+const webServiceKey = await signingKey('web-site');
+const env = {
+  JWT_SIGNING_KEY: await signingKey('worker-key'),
+  JWT_WEB_SERVICE_PUBLIC_KEY: JSON.stringify({ ...JSON.parse(webServiceKey), d: undefined }),
+  JWT_ISSUER: worker.url,
+  JWT_AUDIENCE: 'authenticated',
+} as Env;
 const published = { status: 200, body: (await signingKeys(env)).jwks };
 const seconds = () => Math.floor(Date.now() / 1000);
 const workerToken = (overrides: Partial<Env> = {}, issuedAt = seconds()) => issueAccessToken({ ...env, ...overrides }, PERSON, issuedAt);
@@ -130,6 +136,12 @@ test('anything but a live token of this Worker gets 401 and never reaches Neon',
     expired: await workerToken({}, seconds() - 3600),
     'same kid, other key': await workerToken({ JWT_SIGNING_KEY: await signingKey('worker-key') }),
     'unknown kid': await workerToken({ JWT_SIGNING_KEY: await signingKey('stranger') }),
+    "the web server's published key": await new SignJWT({ role: 'authenticated', sub: PERSON.userId, sid: PERSON.sessionId, email: PERSON.email })
+      .setProtectedHeader({ alg: 'ES256', kid: 'web-site' })
+      .setIssuer(env.JWT_ISSUER)
+      .setAudience(env.JWT_AUDIENCE)
+      .setExpirationTime('5m')
+      .sign(await importJWK(JSON.parse(webServiceKey), 'ES256')),
     'service role': await signed({ role: 'service_role' }),
     'no session': await signed({ sid: undefined }),
     'two sessions': await signed({ session_id: 'another' }),

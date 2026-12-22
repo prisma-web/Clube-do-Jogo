@@ -10,7 +10,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createClubScopedClient, createSupabaseDataPort, REALTIME_OPTIONS, scopedFetch, type Database, type DataPort, type DataSupabaseClient } from '@clube-do-jogo/data';
 import { getMobileCf } from './cf';
 import { getSupabaseConfig } from './config';
-import { nativeStorage } from './storage';
+import { secureSessionStorage } from './storage';
 
 let mobileClient: DataSupabaseClient | null | undefined;
 const clubClients = new Map<string, DataSupabaseClient>();
@@ -24,7 +24,7 @@ export function getMobileSupabaseClient(): DataSupabaseClient | null {
   }
   mobileClient = createClient<Database>(config.url, config.publishableKey, {
     auth: {
-      storage: nativeStorage,
+      storage: secureSessionStorage,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: false,
