@@ -150,7 +150,7 @@ export const ROUTE_CASES: RouteCase[] = [
     calls: uses('service', 'GET checkout_orders', 'POST billing_manual_reviews'),
   },
   { route: 'api/catalog/games/[id]', as: 'visitor', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games'), onCloudflare: [] },
-  { route: 'api/catalog/games/[id]', as: 'member', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games') },
+  { route: 'api/catalog/games/[id]', as: 'member', params: { id: GAME }, status: 200, calls: uses('visitor', 'GET games'), onCloudflare: uses('member', 'GET games') },
   { route: 'api/catalog/requests', as: 'visitor', query: 'q=hades', status: 200 },
   { route: 'api/catalog/requests', method: 'POST', as: 'member', body: { id: GAME }, status: 200 },
   {
