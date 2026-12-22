@@ -47,7 +47,6 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  productionBrowserSourceMaps: process.env.PERF_MAPS === "1",
   turbopack: {
     resolveAlias: cfBackend
       ? {

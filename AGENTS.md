@@ -107,6 +107,11 @@ rule that only tool directives may be comments.
   those by hand (`npm run test:domain` fails when they are stale). Web-only theme art (scenes, keyframes) stays in
   `apps/web/src/styles/themes/<id>.css` and reads tokens.
 
+- JavaScript a page downloads: `apps/web/js-budget.json` holds the limit in brotli KB, and CI fails above it.
+  Load code the first screen does not need with `dynamic(keepLoading(…))` or a layer inside `WhenEngaged`. To raise
+  a limit, build with the env of the `npm run build` step in `workspaces.yml`, run `npm run js-budget -- --update`
+  and say why in the PR.
+
 ### Generated files
 
 - `apps/web/src/styles/themes.generated.css` and `apps/mobile/src/theme/*.generated.*`:
