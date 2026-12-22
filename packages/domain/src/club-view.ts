@@ -103,6 +103,47 @@ export function clubProgressAccessibleLabel(rows: ReadonlyArray<{ status: Progre
     .join('; ')}`;
 }
 
+export interface ProgressSentencePart {
+  text: string;
+  name?: true;
+}
+
+const COUNT_WORDS = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
+
+function countWord(count: number): string {
+  return COUNT_WORDS[count] ?? String(count);
+}
+
+export function clubProgressSentence(
+  rows: ReadonlyArray<{ user_id: string; status: ProgressStatus; profile: { name: string | null } }>,
+  viewerId?: string | null,
+): ProgressSentencePart[] {
+  if (!rows.length) return [];
+  const fullName = (row: (typeof rows)[number]) => row.profile.name?.trim() || 'Membro';
+  const firstName = (row: (typeof rows)[number]) => fullName(row).split(/\s+/)[0];
+  const called = (row: (typeof rows)[number]): ProgressSentencePart => {
+    if (row.user_id === viewerId) return { text: 'Você', name: true };
+    const shared = rows.some(other => other.user_id !== row.user_id && firstName(other) === firstName(row));
+    return { text: shared ? fullName(row) : firstName(row), name: true };
+  };
+  const say = (status: ProgressStatus, one: string, many: string): ProgressSentencePart[] => {
+    const people = rows
+      .filter(row => row.status === status)
+      .sort((left, right) => Number(right.user_id === viewerId) - Number(left.user_id === viewerId));
+    if (!people.length) return [];
+    if (people.length === rows.length && people.length > 2) return [{ text: `Todo mundo ${one}` }];
+    const othersFinished = status === 'started' && rows.every(row => row.status !== 'not_started');
+    if (othersFinished && people.length > 2) return [{ text: `Os outros ${countWord(people.length)} ${many}` }];
+    if (people.length === 1) return [called(people[0]), { text: ` ${one}` }];
+    if (people.length === 2) return [called(people[0]), { text: ' e ' }, called(people[1]), { text: ` ${many}` }];
+    return [called(people[0]), { text: ` e mais ${countWord(people.length - 1)} ${many}` }];
+  };
+  const finished = say('finished', 'já terminou.', 'já terminaram.');
+  const playing = say('started', 'está jogando.', 'estão jogando.');
+  if (!finished.length && !playing.length) return [{ text: `${CLUB_PROGRESS_EMPTY}.` }];
+  return finished.length && playing.length ? [...finished, { text: ' ' }, ...playing] : [...finished, ...playing];
+}
+
 export function withProjectedProgress<T extends { user_id: string; status: ProgressStatus }>(
   rows: readonly T[],
   userId: string | null | undefined,

@@ -34,7 +34,7 @@ function Tile({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function GameTiles({ game, status, onAddToList, className }: { game: DiaryGame; status: GameStatus | null; onAddToList: () => void; className?: string }) {
+export function GameTiles({ game, status, onAddToList, hideWant, className }: { game: DiaryGame; status: GameStatus | null; onAddToList: () => void; hideWant?: boolean; className?: string }) {
   const favorite = useFavorite(game.id);
   const { setFavorite } = useFavoriteActions();
   const { want } = useGameActions();
@@ -44,7 +44,7 @@ export function GameTiles({ game, status, onAddToList, className }: { game: Diar
   return (
     <ul className={cn("card @container flex overflow-hidden", className)}>
       <AnimatePresence initial={false} mode="popLayout">
-        {canWant(status) && (
+        {canWant(status) && !hideWant && (
           <Tile key="want">
             <button type="button" aria-label={GAME_STATUS_LABELS.want} aria-pressed={wanted} onClick={() => void want(game, !wanted)} className={tileClass}>
               <Bookmark aria-hidden className={cn("size-[1.375rem]", wanted ? "fill-current text-accent-text" : "text-label")} />

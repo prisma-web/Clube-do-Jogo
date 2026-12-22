@@ -1,5 +1,5 @@
 import { dayKey, formatMonth, lastDayOfMonth, shiftDay } from './dates';
-import { isUndated, UNDATED_DAY, type DatePrecision, type DiaryVisibility, type GameLog, type GameStatus } from './diary';
+import { GAME_STATUS_LABELS, isUndated, UNDATED_DAY, type DatePrecision, type DiaryVisibility, type GameLog, type GameStatus } from './diary';
 import { countGames, gameActionLabels, registroLabels } from './labels';
 import type { LocalNote, RatingDetails } from './types';
 
@@ -61,6 +61,33 @@ export function gameActions(status: GameStatus | null | undefined, latest?: Pick
     const shown = { label: gameActionLabels[id], primary: place === ids.length - 1 };
     return isInstant(id) ? { ...shown, id, opensForm: false } : { ...shown, id, opensForm: true };
   });
+}
+
+export interface StatusChoice {
+  status: PlayedStatus;
+  label: string;
+  selected: boolean;
+  action: GameAction | null;
+}
+
+const STATUS_CHOICES: ReadonlyArray<{ status: PlayedStatus; label: string; reachedBy: readonly GameActionId[] }> = [
+  { status: 'playing', label: GAME_STATUS_LABELS.playing, reachedBy: ['resume', 'replay'] },
+  { status: 'finished', label: gameActionLabels.finish, reachedBy: ['finish'] },
+  { status: 'paused', label: gameActionLabels.pause, reachedBy: ['pause'] },
+  { status: 'abandoned', label: gameActionLabels.drop, reachedBy: ['drop'] },
+];
+
+export function statusChoices(status: PlayedStatus, latest?: Pick<GameLog, 'rating'> | null): { choices: StatusChoice[]; others: GameAction[] } {
+  const actions = gameActions(status, latest);
+  const taken = new Set<GameActionId>();
+  const choices = STATUS_CHOICES.map(choice => {
+    const completed = choice.status === 'finished' && status === 'completed';
+    const selected = completed || choice.status === status;
+    const action = selected ? null : actions.find(({ id }) => choice.reachedBy.includes(id)) ?? null;
+    if (action) taken.add(action.id);
+    return { status: choice.status, label: completed ? gameActionLabels.complete : choice.label, selected, action };
+  });
+  return { choices, others: actions.filter(({ id }) => !taken.has(id)) };
 }
 
 export function canWant(status: GameStatus | null | undefined): boolean {

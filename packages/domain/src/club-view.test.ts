@@ -6,6 +6,7 @@ import {
   canContinueUndoChain,
   CLUB_PROGRESS_EMPTY,
   clubProgressAccessibleLabel,
+  clubProgressSentence,
   cycleNextStep,
   cycleTiming,
   dayDistance,
@@ -79,6 +80,38 @@ test('club progress counts, its empty line and the screen-reader summary', () =>
   assert.deepEqual(progressCountItems(1, 0), [{ value: 1, label: 'finalizou' }, { value: 0, label: 'jogando' }]);
   assert.deepEqual(progressCountItems(2, 3), [{ value: 2, label: 'finalizaram' }, { value: 3, label: 'jogando' }]);
   assert.equal(clubProgressAccessibleLabel(classRows.slice(0, 3)), 'Progresso do clube: Ana, finalizou; Membro, jogando; Caio, não começou');
+});
+
+const people = (finished: string[], started: string[], waiting: string[] = []) => [
+  ...finished.map(name => ({ user_id: name, status: 'finished' as const, profile: { name } })),
+  ...started.map(name => ({ user_id: name, status: 'started' as const, profile: { name } })),
+  ...waiting.map(name => ({ user_id: name, status: 'not_started' as const, profile: { name } })),
+];
+const said = (rows: ReturnType<typeof people>, viewer?: string) => clubProgressSentence(rows, viewer).map(part => part.text).join('');
+
+test('the club sentence says who finished and who is playing', () => {
+  assert.equal(said([]), '');
+  assert.equal(said(people([], [], ['Ana', 'Bruno'])), 'Ninguém começou ainda.');
+  assert.equal(said(people(['Ana'], [])), 'Ana já terminou.');
+  assert.equal(said(people([], ['Ana'], ['Bruno'])), 'Ana está jogando.');
+  assert.equal(said(people(['Ana', 'Bruno'], [])), 'Ana e Bruno já terminaram.');
+  assert.equal(said(people(['Carla'], ['Ana', 'Bruno', 'Diego', 'Elisa'])), 'Carla já terminou. Os outros quatro estão jogando.');
+  assert.equal(said(people(['Carla'], ['Ana'])), 'Carla já terminou. Ana está jogando.');
+  assert.equal(said(people(['Carla'], ['Ana', 'Bruno'])), 'Carla já terminou. Ana e Bruno estão jogando.');
+  assert.equal(said(people(['Ana', 'Bruno', 'Carla'], ['Diego'])), 'Ana e mais dois já terminaram. Diego está jogando.');
+  assert.equal(said(people(['Carla'], ['Ana', 'Bruno', 'Diego'], ['Elisa'])), 'Carla já terminou. Ana e mais dois estão jogando.');
+  assert.equal(said(people(['Ana', 'Bruno', 'Carla'], [])), 'Todo mundo já terminou.');
+  assert.equal(said(people([], ['Ana', 'Bruno', 'Carla'])), 'Todo mundo está jogando.');
+  const crowd = Array.from({ length: 13 }, (_, index) => `P${index}`);
+  assert.equal(said(people(['Ana'], crowd)), 'Ana já terminou. Os outros 13 estão jogando.');
+});
+
+test('the club sentence calls the viewer você, marks names and tells namesakes apart', () => {
+  assert.equal(said(people(['Carla', 'Ana'], ['Bruno']), 'Ana'), 'Você e Carla já terminaram. Bruno está jogando.');
+  assert.equal(said(people([], ['Bruno', 'Ana', 'Caio'], ['Duda']), 'Ana'), 'Você e mais dois estão jogando.');
+  assert.deepEqual(clubProgressSentence(people(['Carla Mendes'], [])), [{ text: 'Carla', name: true }, { text: ' já terminou.' }]);
+  assert.equal(said(people(['Ana Ribeiro'], ['Ana Souza'])), 'Ana Ribeiro já terminou. Ana Souza está jogando.');
+  assert.equal(clubProgressSentence([{ user_id: 'x', status: 'started', profile: { name: null } }])[0].text, 'Membro');
 });
 
 test('members sort finished, then playing, then not started', () => {

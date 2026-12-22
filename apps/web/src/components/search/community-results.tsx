@@ -5,9 +5,12 @@ import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { FollowButton } from "@/components/diary/follow-button";
 import { ListCard, ListCardSkeleton, ListGrid } from "@/components/diary/lists";
+import { PeopleGrid } from "@/components/home/desktop/friends";
+import { ListTiles, ListTilesSkeleton } from "@/components/home/desktop/shelves";
 import { useProfileLink } from "@/components/person-link";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDesktop } from "@/hooks/use-desktop";
 import type { ListSummary } from "@clube-do-jogo/data";
 
 function listSummary({ list, user, created_at }: CommunityList): ListSummary {
@@ -21,6 +24,8 @@ function listSummary({ list, user, created_at }: CommunityList): ListSummary {
 }
 
 export function CommunityLists({ lists }: { lists: readonly CommunityList[] }) {
+  const desktop = useDesktop();
+  if (desktop) return <ListTiles lists={lists} />;
   return (
     <ListGrid>
       {lists.map((item) => (
@@ -31,6 +36,8 @@ export function CommunityLists({ lists }: { lists: readonly CommunityList[] }) {
 }
 
 export function CommunityListsSkeleton({ count = 6 }: { count?: number }) {
+  const desktop = useDesktop();
+  if (desktop) return <ListTilesSkeleton />;
   return (
     <ListGrid>
       {Array.from({ length: count }, (_, index) => (
@@ -59,6 +66,8 @@ function PersonRow({ person }: { person: CommunityPerson }) {
 }
 
 export function CommunityPeople({ people }: { people: readonly CommunityPerson[] }) {
+  const desktop = useDesktop();
+  if (desktop) return <PeopleGrid people={people} />;
   return (
     <ul className="card divide-y divide-separator overflow-hidden">
       {people.map((person) => (
@@ -70,7 +79,7 @@ export function CommunityPeople({ people }: { people: readonly CommunityPerson[]
 
 export function CommunityPeopleSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <ul aria-hidden className="card divide-y divide-separator overflow-hidden">
+    <ul aria-hidden className="card divide-y divide-separator overflow-hidden min-[900px]:grid min-[900px]:grid-cols-[repeat(auto-fill,minmax(19rem,1fr))] min-[900px]:gap-x-10 min-[900px]:divide-y-0 min-[900px]:bg-transparent min-[900px]:shadow-none">
       {Array.from({ length: count }, (_, index) => (
         <li key={index} className="flex min-h-16 items-center gap-3 px-4 py-2">
           <Skeleton className="size-11 rounded-full" />

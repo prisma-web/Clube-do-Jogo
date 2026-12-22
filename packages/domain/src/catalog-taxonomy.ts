@@ -1,4 +1,6 @@
 import { gamesOrderLabels, listSortLabels, type GamesOrder, type ListSortOrder } from "./labels";
+import { genreLabels } from "./game-facts";
+import type { Game } from "./types";
 
 export const LOCAL_PLATFORM_ID_BASE = 1_000_000;
 export const platformCatalog = [
@@ -316,6 +318,27 @@ export const SEARCH_LIST_ORDERS: readonly FilterOption<ListOrder>[] = [
   { value: "recent", label: listSortLabels.recent },
   { value: "size", label: listSortLabels.size },
 ];
+
+const BROAD_GENRES: ReadonlySet<string> = new Set(["31", "32"]);
+
+export function gameGenreFilter(genres: readonly string[] | null | undefined): string {
+  const names = (genres ?? []).map((genre) => genre.toLocaleLowerCase("en-US"));
+  const matches = names.flatMap((name) =>
+    SEARCH_GENRES.filter(({ value }) => genreFilters[Number(value)].some((pattern) => name.includes(pattern))).map(({ value }) => value),
+  );
+  return matches.find((value) => !BROAD_GENRES.has(value)) ?? matches[0] ?? "";
+}
+
+export function similarGames<T extends Pick<Game, "id" | "genres">>(game: Pick<Game, "id" | "genres">, candidates: readonly T[], limit: number): T[] {
+  const wanted = new Set(genreLabels(game.genres));
+  const shared = (candidate: T) => genreLabels(candidate.genres).filter((label) => wanted.has(label)).length;
+  return candidates
+    .filter(({ id }) => id !== game.id)
+    .map((candidate, place) => ({ candidate, place, shared: shared(candidate) }))
+    .sort((a, b) => b.shared - a.shared || a.place - b.place)
+    .slice(0, limit)
+    .map(({ candidate }) => candidate);
+}
 
 export function knownFilterValue(options: readonly FilterOption[], value: string | null): string {
   return options.some((option) => option.value === value) ? value! : "";

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  gameGenreFilter,
   knownFilterValue,
   SEARCH_GAME_ORDERS,
   SEARCH_GENRES,
@@ -8,6 +9,7 @@ import {
   SEARCH_LIST_ORDERS,
   SEARCH_YEARS,
   searchYearOptions,
+  similarGames,
   type FilterOption,
 } from './catalog-taxonomy';
 
@@ -53,4 +55,24 @@ test('knownFilterValue keeps listed values and blanks everything else', () => {
   assert.equal(knownFilterValue(SEARCH_GENRES, null), '');
   assert.equal(knownFilterValue(SEARCH_YEARS, '1980'), '1980');
   assert.equal(knownFilterValue(SEARCH_YEARS, '1979'), '');
+});
+
+test('gameGenreFilter picks the most telling genre of a game, as a search filter', () => {
+  const label = (genres: string[] | null | undefined) => SEARCH_GENRES.find(({ value }) => value === gameGenreFilter(genres))?.label;
+  assert.equal(label(['Role-playing (RPG)']), 'RPG');
+  assert.equal(label(['Adventure', 'Puzzle']), 'Puzzle', 'a broad genre gives way');
+  assert.equal(label(['Indie', 'Adventure']), 'Indie', 'and is used when there is nothing else');
+  for (const none of [null, undefined, [], ['genre nobody knows']]) assert.equal(gameGenreFilter(none), '');
+});
+
+test('similarGames leaves the game out and puts the ones that share more genres first', () => {
+  const game = { id: 'me', genres: ['Platform', 'Puzzle'] };
+  const candidates = [
+    { id: 'one', genres: ['Puzzle'] },
+    { id: 'me', genres: ['Platform', 'Puzzle'] },
+    { id: 'both', genres: ['Puzzle', 'Platform'] },
+    { id: 'two', genres: ['Platform'] },
+  ];
+  assert.deepEqual(similarGames(game, candidates, 3).map(({ id }) => id), ['both', 'one', 'two']);
+  assert.deepEqual(similarGames(game, candidates, 1).map(({ id }) => id), ['both']);
 });

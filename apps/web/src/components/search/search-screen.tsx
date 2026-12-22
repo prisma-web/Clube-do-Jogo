@@ -1,36 +1,25 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { LayoutGrid, List } from "lucide-react";
-import { IconButton } from "@/components/ui/button";
 import { Page } from "@/components/ui/page";
 import { SearchField } from "@/components/ui/search-field";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
-import { useGameView } from "@/hooks/use-game-view";
+import { useDesktop } from "@/hooks/use-desktop";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { AllResults } from "./all-results";
 import { SEARCH_KINDS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { searchKindLabels } from "@clube-do-jogo/domain";
+import { DesktopSearch } from "./desktop-search";
 import { GamesResults } from "./games-results";
 import { ListsResults } from "./lists-results";
 import { PeopleResults } from "./people-results";
+import { KIND_OPTIONS, ViewToggle } from "./search-controls";
 import { useSearchText } from "./use-search-text";
 import { scrollToPageTop } from "@/lib/scroll-restoration";
 
 const KINDS = searchKindLabels;
-const KIND_OPTIONS = SEARCH_KINDS.map((value) => ({ value, label: KINDS[value].label }));
-
-function ViewToggle() {
-  const [view, setView] = useGameView();
-  const grid = view === "grid";
-  return (
-    <IconButton label={grid ? "Ver em lista" : "Ver em grade"} onClick={() => setView(grid ? "list" : "grid")}>
-      {grid ? <List /> : <LayoutGrid />}
-    </IconButton>
-  );
-}
 
 export function SearchScreen() {
   const [kind] = useTabParam("em", SEARCH_KINDS, "jogos");
@@ -53,6 +42,9 @@ export function SearchScreen() {
     scrollToPageTop();
   };
   const { field: label, placeholder } = KINDS[kind];
+  const desktop = useDesktop();
+  if (desktop)
+    return <DesktopSearch field={field} kind={kind} text={text} search={search} onText={setText} onKind={changeKind} openKind={openKind} />;
 
   return (
     <Page width="lg" className="space-y-4">

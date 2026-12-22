@@ -90,6 +90,8 @@ const crawl = (round: number): RouteCase[] =>
       { route: 'api/explore', as: 'visitor', status: 200, query: `volta=${key}`, headers: { authorization: `Bearer falso-${key}` } },
       { route: 'api/catalog/games/[id]', as: 'visitor', status: key < 5 ? 200 : 404, params },
       { route: 'api/games/[id]/mugshots', as: 'visitor', status: key < 5 ? 200 : 404, params },
+      { route: 'api/games/[id]/reviews', as: 'visitor', status: 200, query: `anonymous=1&offset=${n * 6}`, params },
+      { route: 'api/games/[id]/lists', as: 'visitor', status: 200, query: `offset=${n * 6}`, params },
       { route: 'api/invites/[token]', as: 'visitor', status: 401, params: { token: INVITE.slice(String(key).length) + key } },
     ];
   }).flat();

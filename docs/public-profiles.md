@@ -27,6 +27,11 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   segue e para colegas de clube. Bloqueios escondem cada lado do outro. As seções do Início (`explore_home`,
   `explore_friends`) contam só o que o leitor lê e nunca mostram jogo personalizado de clube
   (`supabase/migrations/20261203220000_explore_community.sql`).
+- A página do jogo mostra as resenhas e as listas públicas que o contêm (`public_game_reviews` e `public_game_lists`,
+  `supabase/migrations/20261221120000_public_game_community.sql`, por `/api/games/<id>/reviews` e `/lists`). As duas
+  funções rodam como quem lê, com o RLS de cada tabela: só registro e lista `public`, nunca de perfil trancado, de quem
+  bloqueou ou foi bloqueado, de conta apagada ou de jogo personalizado de clube. Spoiler vem marcado e a tela esconde o
+  texto. Anotações e comentários de clube não entram. Páginas de 6, até 24 por página e deslocamento até 1000.
 - "Em alta" (`trending_games`) é a mesma lista para todos, calculada uma vez por dia (04:00 de Brasília) a partir
   dos últimos 30 dias, com meia-vida de 7 dias e cada pessoa contada uma vez por jogo. Só contam sinais que a pessoa
   mostra no perfil: registros públicos ou para seguidores (status, nota, resenha, curtida), favoritos visíveis e
@@ -45,10 +50,11 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
 - A prévia "Ver como os outros veem" usa `profile_preview_*`, que leem só as próprias linhas e aplicam a mesma
   regra do RLS para a audiência escolhida (Qualquer pessoa ou Um seguidor).
 - Testes: `tests/sql/profile-audience.test.ts` (sem conta, estranho, seguidor, membro e dono) e
-  `tests/sql/explore-community.test.ts` (busca, Início, amigos, bloqueios e textos da equipe). Rodam em um
+  `tests/sql/explore-community.test.ts` (busca, Início, amigos, bloqueios e textos da equipe) e
+  `tests/sql/public-game-community.test.ts` (resenhas e listas da página do jogo). Rodam em um
   Postgres descartável com `npm run test:sql -- <arquivo>`.
 - O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
-  ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>` e os personagens). O proxy
+  ordens do catálogo, `/api/explore`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
   as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
   por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
   `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). No modo Cloudflare quem conta é o Worker
@@ -65,6 +71,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 |---|---|
 | `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
 | `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
+| `/api/games/<id>/reviews`, `/api/games/<id>/lists` | nada: resposta vazia sem consulta, e a página esconde as seções |
 | `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
 
 - **Ids.** Um jogo tem o id da ficha, menos os jogos antigos ligados a uma ficha, que mantêm o id do clube. Essas

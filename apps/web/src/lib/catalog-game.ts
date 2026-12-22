@@ -1,7 +1,9 @@
 import type { CatalogGame } from "@clube/catalog-contracts";
+import { CATALOG_GAME_COLUMNS } from "@clube-do-jogo/data";
 import { catalog, productionLinks } from "./catalog";
 import { projectCatalogGames } from "./catalog-projection";
 import { publicCatalogGame } from "./public-catalog";
+import { createVisitorClient } from "./supabase/server";
 import type { Game } from "./types";
 import { visitorGames } from "./visitor-catalog";
 
@@ -34,4 +36,15 @@ export async function projectCatalogRecord(gameId: string): Promise<Game | null>
   const record = await catalogRecord(gameId);
   const game = record && (await projectCatalogGames([record.entry])).find(({ id }) => id === gameId);
   return game ? publicCatalogGame(game) : null;
+}
+
+export async function publicClubGame(id: string) {
+  const { data, error } = await createVisitorClient()
+    .from("games")
+    .select(CATALOG_GAME_COLUMNS)
+    .eq("id", id)
+    .is("custom_club_id", null)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
 }

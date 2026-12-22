@@ -6,13 +6,16 @@ import { anonymousClientKey, clientAddress, limitAddress } from '../../apps/web/
 const GAME = '0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11';
 
 test('signed out, only GET reads of the catalog reach the API', () => {
-  for (const path of ['/api/discover', '/api/explore', '/api/search', '/api/search/all', '/api/platforms/search', `/api/games/${GAME}`, `/api/games/${GAME}/mugshots`, `/api/catalog/games/${GAME}`]) {
+  for (const path of ['/api/discover', '/api/explore', '/api/search', '/api/search/all', '/api/platforms/search', `/api/games/${GAME}`, `/api/games/${GAME}/mugshots`, `/api/games/${GAME}/reviews`, `/api/games/${GAME}/lists`, `/api/catalog/games/${GAME}`]) {
     assert.equal(isPublicCatalogApi('GET', path), true, path);
     assert.equal(isPublicCatalogApi('HEAD', path), true, path);
     assert.equal(isPublicCatalogApi('POST', path), false, `POST ${path}`);
   }
   for (const path of [
     `/api/games/${GAME}/media`,
+    `/api/games/${GAME}/notes`,
+    `/api/games/${GAME}/reviews/1`,
+    '/api/games/not-a-uuid/reviews',
     '/api/games/not-a-uuid',
     '/api/catalog/requests',
     '/api/catalog/games/not-a-uuid',

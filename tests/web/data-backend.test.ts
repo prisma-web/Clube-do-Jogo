@@ -239,7 +239,7 @@ test.describe('the email code sign-in', () => {
     await code(page).pressSequentially('0425 1783');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/clubes');
-    await expect(page.getByText('Clube da Ana').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
     expect(net.sent('POST', VERIFY).map((call) => call.body)).toEqual([
       { email: 'caio@hotmail.com', code: '00000000', platform: 'web' },
       { email: 'caio@hotmail.com', code: '04251783', platform: 'web' },

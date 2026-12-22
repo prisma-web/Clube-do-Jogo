@@ -233,7 +233,7 @@ export function LibraryShelves() {
           rows.length === 0 ? (
             <EmptyState icon={<Gamepad2 />} title="Nenhum jogo ainda" action={<AddGameButton onClick={() => sheet.setOpen(true)} />} />
           ) : (
-            <div className="space-y-3">
+            <div className="cover-shelf space-y-3 min-[900px]:space-y-8">
               <ListLink
                 list="all"
                 className="tabular inline-flex min-h-9 items-center gap-0.5 rounded-button bg-fill-4 pl-3 pr-2 text-subhead text-label-2 transition-colors hover:bg-fill-3"
@@ -291,7 +291,7 @@ export function LibraryFullList({ list }: { list: LibraryList }) {
           onBlur={keepText}
           label="Buscar nos meus jogos"
           placeholder="Buscar"
-          containerClassName="flex-1"
+          containerClassName="flex-1 min-[900px]:max-w-md"
         />
         <IconButton label={active ? `Filtros (${active})` : "Filtros"} variant={active ? "tinted" : "gray"} onClick={() => setFiltering(true)}>
           <ListFilter />
