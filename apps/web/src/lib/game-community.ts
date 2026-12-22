@@ -16,14 +16,21 @@ function pageOffset(params: ApiSearchParams<Section>): number | null {
   return Number.isInteger(offset) && offset >= 0 && offset <= GAME_COMMUNITY_MAX_OFFSET ? offset : null;
 }
 
-export function gameCommunityRoute<T>(read: (db: DatabasePort, gameId: string, offset: number) => Promise<ExplorePage<T>>, failure: string) {
+export function gameCommunityRoute<T>(
+  read: (db: DatabasePort, gameId: string, offset: number) => Promise<ExplorePage<T>>,
+  readVisitorCopy: (gameId: string, offset: number) => Promise<ExplorePage<T> | null>,
+  failure: string,
+) {
   const json = contractJson<Section>();
   return identityRoute(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params;
     const offset = pageOffset(new URL(request.url).searchParams);
     if (!uuidPattern.test(id) || offset === null) return json({ error: "Pedido inválido." }, { status: 400 });
     const visitor = sharedCatalogVisitor(request);
-    if (await visitorOnCloudflare()) return json(NOTHING, { headers: { "Cache-Control": catalogCacheControl(visitor) } });
+    if (await visitorOnCloudflare()) {
+      const copy = await readVisitorCopy(id.toLowerCase(), offset);
+      return json((copy ?? NOTHING) as ExplorePage<never>, { headers: { "Cache-Control": catalogCacheControl(visitor && copy !== null) } });
+    }
     try {
       const page = await read(visitor ? createVisitorClient() : await createClient(), id, offset);
       return json(page as ExplorePage<never>, { headers: { "Cache-Control": catalogCacheControl(visitor) } });
