@@ -141,6 +141,7 @@ function RankingRow({
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
             <Poster
               thumb
+              exactSizes
               src={item.game.image_url}
               title={item.game.title}
               gameId={item.game.id}

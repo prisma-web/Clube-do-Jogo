@@ -65,6 +65,7 @@ const COVER_ORIGINAL_WIDTH = 600;
 const SCREENSHOT_ORIGINAL_WIDTH = 1280;
 const DENSE_RATIO = 2.5;
 const DENSE_COVER_MAX = 200;
+const DENSE_THUMB_PIXELS = 220;
 export const DENSE_PHONE_MEDIA = `(max-width: 440px) and (min-resolution: ${DENSE_RATIO}dppx)`;
 
 const CATALOG_ORIGINAL = /(^|\/)(catalog\/(?:covers|screenshots)\/[0-9a-f]{64})\.webp(?=[?#]|$)/;
@@ -83,8 +84,9 @@ export function coverVariantWidth(cssWidth: number | null | undefined, pixelRati
   const ratio = Number(pixelRatio) > 0 ? Number(pixelRatio) : 1;
   const need = width * ratio;
   if (!(need > 0)) return null;
-  if (need <= 200) return 200;
-  return need <= 400 || (ratio >= DENSE_RATIO && width <= DENSE_COVER_MAX) ? 400 : null;
+  const dense = ratio >= DENSE_RATIO;
+  if (need <= (dense ? DENSE_THUMB_PIXELS : 200)) return 200;
+  return need <= 400 || (dense && width <= DENSE_COVER_MAX) ? 400 : null;
 }
 
 const isScreenshot = (url: string) => /(^|\/)catalog\/screenshots\//.test(url);

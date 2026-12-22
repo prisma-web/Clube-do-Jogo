@@ -122,7 +122,8 @@ test('a dense phone screen shows a grid cover at twice its size, not at every pi
   assert.equal(coverVariantWidth(200, 3), 400);
   assert.equal(coverVariantWidth(201, 3), null);
   assert.equal(coverVariantWidth(66, 3), 200);
-  assert.equal(coverVariantWidth(68, 3), 400);
+  assert.equal(coverVariantWidth(72, 3), 200);
+  assert.equal(coverVariantWidth(74, 3), 400);
 });
 
 test('the browser can choose between every width of a catalog image', () => {

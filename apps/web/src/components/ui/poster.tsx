@@ -41,6 +41,7 @@ export function Poster({
   className,
   eager,
   phoneGrid,
+  exactSizes,
   sizes = thumb ? "64px" : phoneGrid ? GRID_COVER_SIZES : "130px",
   gameId,
   hiddenLink,
@@ -53,6 +54,7 @@ export function Poster({
   eager?: boolean;
   sizes?: string;
   phoneGrid?: boolean;
+  exactSizes?: boolean;
   gameId?: string | null;
   hiddenLink?: boolean;
   linkProps?: Omit<CoverLinkProps, "gameId" | "title" | "hidden" | "className" | "children">;
@@ -75,7 +77,7 @@ export function Poster({
       </span>
     )
   ) : (
-    <GameCover src={cover} alt={`Capa de ${title}`} loading={eager ? "eager" : "lazy"} sizes={sizes} phoneGrid={phoneGrid} className="size-full object-cover" />
+    <GameCover src={cover} alt={`Capa de ${title}`} loading={eager ? "eager" : "lazy"} sizes={sizes} phoneGrid={phoneGrid} exactSizes={exactSizes} className="size-full object-cover" />
   );
   if (gameId)
     return (

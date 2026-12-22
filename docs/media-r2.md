@@ -71,7 +71,7 @@ O site e o app usam as variantes por padrão, em toda capa e captura de tela do 
 - App: `useCatalogSource(url, largura)` (`ui/catalog-image.ts`) escolhe pela largura em dp e pela densidade. Um
   prefetch usa `catalogSource` com a mesma largura da tela, senão a imagem é baixada duas vezes.
 - Em telefone com densidade de 2,5 ou mais, uma capa de até 200 px de largura usa a de 400, no máximo 2 pixels por
-  ponto (`phoneGrid` no `Poster` do site; `coverVariantWidth` no app).
+  ponto (`phoneGrid` no `Poster` do site; `coverVariantWidth` no app). A miniatura de 72 px da votação usa a de 200.
 - Se a variante falhar ao carregar, a imagem volta ao original uma vez.
 
 `NEXT_PUBLIC_CATALOG_VARIANTS=0` (site) e `EXPO_PUBLIC_CATALOG_VARIANTS=0` (app) desligam tudo no próximo build.

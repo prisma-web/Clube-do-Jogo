@@ -20,6 +20,7 @@ type GameCoverProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "srcSet"> & {
   editions?: readonly GameCoverEdition[] | null;
   hero?: boolean;
   phoneGrid?: boolean;
+  exactSizes?: boolean;
 };
 type Source = ImgHTMLAttributes<HTMLImageElement>["src"];
 export const HERO_COVER_SIZES = "(min-width: 1800px) 338px, (min-width: 1200px) 293px, (min-width: 900px) 225px, (min-width: 640px) 144px, 117px";
@@ -35,6 +36,7 @@ export function GameCover({
   editions,
   hero,
   phoneGrid,
+  exactSizes,
   sizes = hero ? HERO_COVER_SIZES : "200px",
   loading = "lazy",
   ...props
@@ -42,7 +44,7 @@ export function GameCover({
   const [failedSource, setFailedSource] = useState<Source>();
   const [measured, setMeasured] = useState<{ src: Source; aspect: number }>();
   const [failedPack, setFailedPack] = useState<string>();
-  const { source, fallBack } = useCatalogImage(src, sizes, loading);
+  const { source, fallBack } = useCatalogImage(src, sizes, exactSizes ? undefined : loading);
   const title = (alt || "Jogo").replace(/^Capa de /, "");
   const hue = [...title].reduce(
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 360,
