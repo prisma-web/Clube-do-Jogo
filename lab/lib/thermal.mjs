@@ -55,8 +55,9 @@ export async function measureCool(measure, attempts, { read = throttleCounts, se
     const measured = await measure();
     thermalThrottle.after = read();
     if (!throttledBetween(thermalThrottle.before, thermalThrottle.after)) return { ...measured, cooldown, thermalThrottle, discardedAttempts };
-    discardedAttempts.push(thermalThrottle);
-    log(`Attempt ${discardedAttempts.length} was throttled: ${JSON.stringify(thermalThrottle)}`);
+    const discarded = { ...thermalThrottle, samples: measured.samples };
+    discardedAttempts.push(discarded);
+    log(`Attempt ${discardedAttempts.length} was throttled: ${JSON.stringify(discarded)}`);
     if (discardedAttempts.length === attempts) throw Error(`The machine throttled during each of ${attempts} attempts. Measure when it is cooler.`);
   }
 }

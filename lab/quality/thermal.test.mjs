@@ -63,9 +63,9 @@ function counters(...packages) {
 
 test("thermal: measures again when the counters moved and keeps the first still attempt with the ones it discarded", async () => {
   let runs = 0;
-  const result = await measureCool(async () => ({ run: ++runs }), 5, { read: counters(0, 1, 1, 1), settle: async () => 0, log: () => {} });
+  const result = await measureCool(async () => ({ run: ++runs, samples: [runs] }), 5, { read: counters(0, 1, 1, 1), settle: async () => 0, log: () => {} });
   assert.equal(result.run, 2);
-  assert.deepEqual(result.discardedAttempts, [{ before: { core: 0, package: 0 }, after: { core: 0, package: 1 } }]);
+  assert.deepEqual(result.discardedAttempts, [{ before: { core: 0, package: 0 }, after: { core: 0, package: 1 }, samples: [1] }]);
   assert.deepEqual(result.thermalThrottle, { before: { core: 0, package: 1 }, after: { core: 0, package: 1 } });
 });
 

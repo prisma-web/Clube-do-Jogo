@@ -267,6 +267,8 @@ function guardProblems(guard, expected) {
     problems.push(`discarded attempts are not recorded, or there are ${expected.attempts} or more`);
   else if (!discarded.every((attempt) => counts(attempt) && throttledBetween(attempt.before, attempt.after)))
     problems.push("an attempt was discarded although the throttle counters it recorded did not move");
+  else if (!discarded.every(({ samples }) => samples?.length === expected.count / expected.batches && samples.every((value) => Number.isFinite(value) && value > 0)))
+    problems.push("a discarded attempt does not record its samples");
   const cooldown = guard?.cooldown;
   if (!["quietMs", "limitMs", "intervalMs"].every((key) => cooldown?.[key] === COOLDOWN[key]))
     problems.push(`did not wait with the lab's cooldown ${JSON.stringify(COOLDOWN)}`);
