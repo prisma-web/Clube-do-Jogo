@@ -57,12 +57,20 @@ test('an archived or missing club gives the neutral card', async () => {
   assert.equal(openGraph?.title, 'Clube do Jogo');
 });
 
-test('a visitor over the limit, or a limit that does not answer, never reaches the club database', async () => {
-  for (const verdict of ['client', null]) {
-    web.state.visitorVerdict = verdict;
-    assert.deepEqual(await preview('clube-indie'), {});
-  }
+test('a visitor over the limit never reaches the club database', async () => {
+  web.state.visitorVerdict = 'client';
+  assert.deepEqual(await preview('clube-indie'), {});
   assert.deepEqual(web.state.data, []);
   web.state.visitorVerdict = 'ok';
   assert.equal((await preview('clube-indie')).title, 'Clube Indie', 'a refusal is not kept');
+});
+
+test('when the Worker cannot count visitors, the club link still has its card until this server reaches the limit', async () => {
+  web.state.visitorVerdict = null;
+  for (let read = 0; read < 60; read += 1) {
+    cards[`clube-${read}`] = CARD;
+    assert.equal((await preview(`clube-${read}`)).title, 'Clube Indie', `read ${read + 1}`);
+  }
+  assert.deepEqual(await preview('clube-indie'), {});
+  assert.equal(web.state.data.length, 60);
 });

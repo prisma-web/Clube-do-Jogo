@@ -91,7 +91,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   essa é a única diferença para `anon`. A cópia lê as 1000 resenhas mais novas (até 200 jogos), as 200 listas mais novas e
   até 120 itens por jogo. Ela começa junto com a cópia da comunidade, para acordar o banco uma vez só, e o Início não espera por ela.
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
-  o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado ou sem resposta, a página sai sem a prévia. Nome, imagem e arquivamento do clube
+  o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
 - **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos, e das páginas de jogo em até 72, pela soma com a CDN. No Início o limite
   é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
