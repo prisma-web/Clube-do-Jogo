@@ -34,3 +34,9 @@ export function keepLoading<Module>(
     });
   return attempt;
 }
+
+export function whenIdle(run: () => void) {
+  const start = () => ("requestIdleCallback" in window ? requestIdleCallback(run, { timeout: 5_000 }) : setTimeout(run, 2_000));
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
+}

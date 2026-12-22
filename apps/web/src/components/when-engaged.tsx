@@ -1,6 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { Suspense, useEffect, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { whenIdle } from "@/lib/keep-loading";
 
 const SIGNS = ["pointerdown", "keydown", "focusin", "click"] as const;
 
@@ -19,11 +21,35 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-export function WhenEngaged({ now = false, children }: { now?: boolean; children: React.ReactNode }) {
+function CancelWhileLoading({ cancel }: { cancel: () => void }) {
+  const pathname = usePathname();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && cancel();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (window.location.pathname !== pathname) cancel();
+    };
+  }, [pathname, cancel]);
+  return null;
+}
+
+interface WhenEngagedProps {
+  now?: boolean;
+  ahead?: ReadonlyArray<() => Promise<unknown>>;
+  cancel?: () => void;
+  children: React.ReactNode;
+}
+
+export function WhenEngaged({ now = false, ahead, cancel, children }: WhenEngagedProps) {
   const used = useSyncExternalStore(
     subscribe,
     () => engaged,
     () => false,
   );
-  return used || now ? children : null;
+  useEffect(() => {
+    if (ahead) whenIdle(() => ahead.forEach((load) => void load()));
+  }, [ahead]);
+  if (!used && !now) return null;
+  return <Suspense fallback={cancel && <CancelWhileLoading cancel={cancel} />}>{children}</Suspense>;
 }

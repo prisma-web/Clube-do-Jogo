@@ -1,7 +1,7 @@
 "use client";
 
 import { LibraryAddButton } from "@/components/library/library-add-button";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
@@ -33,14 +33,23 @@ import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { holdTriggerClass } from "./ui/hold-press";
+import { holdList } from "./ui/hold-list";
+import { holdWheel } from "./ui/hold-wheel";
+import { cancelAddToVote } from "./game/add-to-vote";
+import { closeAddToList } from "./game/add-to-list-store";
+import { closeRegistroSheet } from "./registros/registro-store";
 import { QuestMarker } from "./quest-marker";
 import { WhenEngaged } from "./when-engaged";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
-const HoldLayers = dynamic(keepLoading(() => import("./ui/hold-layers").then((module) => module.HoldLayers)), { ssr: false });
-const GameSheetsLayer = dynamic(keepLoading(() => import("./game/game-sheets-layer").then((module) => module.GameSheetsLayer)), { ssr: false });
-const ClubSwitcherSheet = dynamic(keepLoading(() => import("./club-switcher").then((module) => module.ClubSwitcherSheet)), { ssr: false });
+const loadHoldLayers = keepLoading(() => import("./ui/hold-layers").then((module) => ({ default: module.HoldLayers })));
+const loadGameSheets = keepLoading(() => import("./game/game-sheets-layer").then((module) => ({ default: module.GameSheetsLayer })));
+const loadClubSwitcher = keepLoading(() => import("./club-switcher").then((module) => ({ default: module.ClubSwitcherSheet })));
+const MEMBER_LAYERS = [loadHoldLayers, loadGameSheets, loadClubSwitcher];
+const HoldLayers = lazy(loadHoldLayers);
+const GameSheetsLayer = lazy(loadGameSheets);
+const ClubSwitcherSheet = lazy(loadClubSwitcher);
 const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
 const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
 const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
@@ -95,6 +104,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const cancelLayers = useCallback(() => {
+    setSwitcherOpen(false);
+    holdList.cancel();
+    holdWheel.cancel();
+    closeRegistroSheet();
+    closeAddToList();
+    cancelAddToVote();
+  }, []);
   const lastClub = useLastClub(club, clubs);
   const badges = useNotificationBadges();
   const section = sectionOf(pathname);
@@ -349,7 +366,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </>
       )}
 
-      <WhenEngaged>
+      <WhenEngaged ahead={MEMBER_LAYERS} cancel={cancelLayers}>
         <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
         <HoldLayers />
         <GameSheetsLayer />

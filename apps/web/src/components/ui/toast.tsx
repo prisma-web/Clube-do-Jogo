@@ -1,7 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { WhenEngaged } from "@/components/when-engaged";
 import { keepLoading } from "@/lib/keep-loading";
 
@@ -20,7 +19,9 @@ interface ToastOutlet {
   dismiss(id?: number): void;
 }
 
-const ToastLayer = dynamic(keepLoading(() => import("./toast-layer").then((module) => module.ToastLayer)), { ssr: false });
+const loadToastLayer = keepLoading(() => import("./toast-layer").then((module) => ({ default: module.ToastLayer })));
+const AHEAD = [loadToastLayer];
+const ToastLayer = lazy(loadToastLayer);
 
 let lastId = 0;
 let outlet: ToastOutlet | null = null;
@@ -69,7 +70,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <WhenEngaged now={wanted}>
+      <WhenEngaged now={wanted} ahead={AHEAD}>
         <ToastLayer />
       </WhenEngaged>
     </>

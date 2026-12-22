@@ -26,6 +26,10 @@ const openAddToVote = (game: VoteGame, clubId: string | null) => setRequest({ ga
 
 export const closeAddToVote = (closing: AddToVoteRequest) => setRequest({ ...closing, open: false });
 
+export const cancelAddToVote = () => {
+  if (request?.open) closeAddToVote(request);
+};
+
 export const useAddToVoteRequest = () => useSyncExternalStore(subscribe, getRequest, getRequest);
 
 export const addToVoteDeps: AddToVoteDeps = { ledger: voteLedger, request: apiFetch };

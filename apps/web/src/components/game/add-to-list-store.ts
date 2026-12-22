@@ -17,5 +17,7 @@ const subscribe = (callback: () => void) => {
 const getRequest = () => request;
 
 export const openAddToList = (game: DiaryGame) => setRequest({ game, open: true });
-export const closeAddToList = () => setRequest({ ...request, open: false });
+export const closeAddToList = () => {
+  if (request.open) setRequest({ ...request, open: false });
+};
 export const useAddToListRequest = () => useSyncExternalStore(subscribe, getRequest, getRequest);
