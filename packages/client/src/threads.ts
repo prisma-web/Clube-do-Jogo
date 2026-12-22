@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { demoThread, THREAD_READ_LIMIT } from '@clube-do-jogo/data';
 import {
   appendMessage,
@@ -41,6 +41,10 @@ export async function readLatest(
   const chunks = Array.from({ length: Math.ceil(asked.length / THREAD_READ_LIMIT) }, (_, index) => asked.slice(index * THREAD_READ_LIMIT, (index + 1) * THREAD_READ_LIMIT));
   const items = await Promise.all(chunks.map(readMessages));
   return mergeLatestPage(loaded(), page, { asked, items: items.flat() });
+}
+
+export function rereadThreads(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === 'club' && queryKey.includes('thread') });
 }
 
 export interface ThreadAuthor {
@@ -116,7 +120,7 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
     const spoilerChanged = !sameSpoiler(message, spoiler);
     if (body === message.body && !spoilerChanged) return true;
     mutate((current) =>
-      patchMessage(current, message.id, (item) => ({
+      patchMessage(current, message.id, (item) => item.deleted_at ? item : ({
         ...item,
         body,
         mentioned_user_ids: mentionIds,
@@ -134,7 +138,14 @@ export function useThread(kind: ThreadKind, threadId: string | null, author: Thr
       }
       return true;
     } catch (error) {
-      mutate((current) => patchMessage(current, message.id, () => message));
+      mutate((current) =>
+        patchMessage(current, message.id, (item) =>
+          item.deleted_at
+            ? item
+            : { ...item, body: message.body, mentioned_user_ids: message.mentioned_user_ids, edited_at: message.edited_at, spoiler: message.spoiler, spoiler_hint: message.spoiler_hint },
+        ),
+      );
+      sync.current?.reconcile();
       fail(error, 'Não foi possível editar a mensagem. Tente novamente.');
       return false;
     }

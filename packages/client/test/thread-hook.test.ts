@@ -102,7 +102,7 @@ async function mount(t: TestContext, firstPage?: () => Promise<void>) {
 const posted = (id: string): ThreadChange => ({ eventType: 'INSERT', table: 'club_comments', new: { id }, old: {} });
 const lost = async () => { throw new Error('Failed to fetch'); };
 
-test('a sent message costs its sender no read, whichever of the answer and the event comes first', async (t) => {
+test('a sent message costs its sender no read, even when the event comes just before the answer', async (t) => {
   const view = await mount(t);
   await view.run(() => view.thread.send('resposta antes', [], null));
   view.emit(posted('s2'));
@@ -153,6 +153,21 @@ test('an edit keeps showing the saved text and a refused one goes back', async (
   view.answerWith(lost);
   await view.run(() => view.thread.edit(view.thread.state!.messages[1], 'recusada', []));
   assert.equal(view.bodies()[1], 'texto m2');
+});
+
+test('a refused edit keeps what others did to the message while the editor was open', async (t) => {
+  const view = await mount(t);
+  const [first, second] = view.thread.state!.messages;
+  view.rows[0] = { ...view.rows[0], body: '', deleted_at: '2026-12-22T12:05:00.000Z' };
+  view.rows[1] = { ...view.rows[1], reactions: [{ emoji: '🔥', count: 1, mine: false, user_ids: ['bia'] }] };
+  for (const id of ['m1', 'm2']) view.emit({ eventType: 'UPDATE', table: 'club_messages', new: { id }, old: {} });
+  await view.wait(50);
+  view.answerWith(lost);
+  await view.run(() => view.thread.edit(first, 'tarde demais', []));
+  await view.run(() => view.thread.edit(second, 'recusada', []));
+  const [deleted, kept] = view.thread.state!.messages;
+  assert.deepEqual([deleted.body, deleted.deleted_at], ['', '2026-12-22T12:05:00.000Z']);
+  assert.deepEqual([kept.body, kept.reactions.length], ['texto m2', 1]);
 });
 
 test('reacting keeps the same function across renders and leaves other messages untouched', async (t) => {

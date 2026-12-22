@@ -4,6 +4,8 @@ import { dropMessage, isPendingMessage, mergeMessages, removeMessage, type Threa
 import { queryRetryDelay, shouldRetryQuery } from './query-cache';
 
 export const THREAD_SYNC_GAP_MS = 500;
+const SLOW_CONNECT_MS = 2_000;
+const OVERLOAD_PAUSE = 8;
 
 export interface ThreadSyncInput {
   queryClient: QueryClient;
@@ -27,8 +29,10 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   const writing = new Map<string, number>();
   const writes = new Map<string, number>();
   let whole = false;
+  let wholeReads = 0;
   let paused = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timerAt = Infinity;
   let running = false;
   let failures = 0;
   let lastRun = -Infinity;
@@ -39,20 +43,24 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   const patch = (update: (state: ThreadState) => ThreadState) => {
     queryClient.setQueryData<ThreadState>(queryKey, (current) => current && update(current));
   };
-  const wholeIsDue = () => whole && writing.size === 0;
-  const due = () => wholeIsDue() || [...queue.keys()].some((id) => !writing.has(id));
+  const due = () => whole || [...queue.keys()].some((id) => !writing.has(id));
   const ask = (id: string, reason: keyof Reasons) => queue.set(id, { ...queue.get(id), [reason]: true });
 
   const awaitsOwnMessage = () => Boolean(loaded()?.messages.some(isPendingMessage));
-  const nextDelay = () => (wholeIsDue() || awaitsOwnMessage() ? THREAD_SYNC_GAP_MS : Math.max(0, lastRun + THREAD_SYNC_GAP_MS - Date.now()));
+  const nextDelay = () => (whole || awaitsOwnMessage() ? THREAD_SYNC_GAP_MS : Math.max(0, lastRun + THREAD_SYNC_GAP_MS - Date.now()));
 
   const schedule = (delay = nextDelay()) => {
     if (stopped || running || paused || !due() || !focusManager.isFocused()) return;
-    timer ??= setTimeout(() => void run(), delay);
+    const at = Date.now() + delay;
+    if (at >= timerAt) return;
+    clearTimeout(timer);
+    timerAt = at;
+    timer = setTimeout(() => void run(), delay);
   };
 
   const readWhole = async () => {
     whole = false;
+    wholeReads += 1;
     const joinsOlderRead = reading() && !loaded();
     try {
       await queryClient.refetchQueries(exact, { throwOnError: true });
@@ -90,6 +98,10 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
       throw error;
     });
     if (stopped) return;
+    if (whole) {
+      for (const id of ids) ask(id, 'changed');
+      return;
+    }
     const settled = new Set(ids.filter((id) => !writing.has(id) && writes.get(id) === before.get(id)));
     for (const id of ids) if (!settled.has(id)) ask(id, 'changed');
     const returned = new Set(items.map((item) => item.id));
@@ -99,16 +111,16 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   };
 
   const run = async () => {
-    timer = undefined;
+    timerAt = Infinity;
     running = true;
     let retry: number | undefined;
     try {
-      await (wholeIsDue() ? readWhole() : readQueued());
+      await (whole ? readWhole() : readQueued());
       failures = 0;
       retry = THREAD_SYNC_GAP_MS;
     } catch (error) {
       if (error instanceof CancelledError) retry = THREAD_SYNC_GAP_MS;
-      else if (shouldRetryQuery(failures++, error)) retry = queryRetryDelay();
+      else retry = queryRetryDelay() * (shouldRetryQuery(failures++, error) ? 1 : OVERLOAD_PAUSE);
     } finally {
       running = false;
       lastRun = Date.now();
@@ -128,7 +140,12 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
     else {
       const cascades = change.table === 'club_comments';
       queue.delete(effect.id);
-      if (!loaded() || !cascades) whole = true;
+      const messages = loaded()?.messages;
+      if (!messages || !cascades) whole = true;
+      else if (!messages.some((message) => message.id === effect.id)) {
+        const shown = new Set(messages.map((message) => message.id));
+        for (const reply of messages) if (reply.parent_id && reply.parent_id !== effect.id && !shown.has(reply.parent_id)) ask(reply.id, 'changed');
+      }
       patch((state) => (cascades ? removeMessage(state, 'cycle', effect.id) : dropMessage(state, effect.id)));
     }
     schedule();
@@ -137,11 +154,12 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   let subscribing = true;
   let connected = false;
   let connectedOnce = false;
+  const startedAt = Date.now();
   const unsubscribe = subscribe(onChange, (status) => {
     const connects = status === 'SUBSCRIBED' && !connected;
     connected = status === 'SUBSCRIBED';
     if (!connects) return;
-    if (connectedOnce) reconcile();
+    if (connectedOnce || Date.now() - startedAt > SLOW_CONNECT_MS) reconcile();
     else if (!subscribing) whole = true;
     connectedOnce = true;
   });
@@ -153,12 +171,14 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
     async whileWriting(id, write) {
       writing.set(id, (writing.get(id) ?? 0) + 1);
       writes.set(id, (writes.get(id) ?? 0) + 1);
+      const readsBefore = wholeReads;
       try {
         return await write();
       } finally {
         const left = (writing.get(id) ?? 1) - 1;
         if (left) writing.set(id, left);
         else writing.delete(id);
+        if (wholeReads !== readsBefore) ask(id, 'changed');
         schedule();
       }
     },

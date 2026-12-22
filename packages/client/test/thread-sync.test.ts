@@ -14,7 +14,7 @@ import {
 } from '@clube-do-jogo/domain';
 import { createQueryClient, writeQuery } from '../src/query-cache';
 import { createThreadSync, shareThreadSync, THREAD_SYNC_GAP_MS } from '../src/thread-sync';
-import { readLatest, THREAD_QUERY } from '../src/threads';
+import { readLatest, rereadThreads, THREAD_QUERY } from '../src/threads';
 
 const threadKey = ['club', 1, 'ana', 'k1', 'thread', 'cycle', 't1'] as const;
 const at = (second: number) => new Date(Date.UTC(2026, 11, 22, 12, 0, second)).toISOString();
@@ -309,7 +309,7 @@ test('after missing more than a page, history without the hole is what stays', a
   assert.equal(live.read()?.nextBefore, at(120));
 });
 
-test('events after a return from the background are not lost while the app is hidden', async (t) => {
+test('events that arrive while the app is hidden wait and are read together on return', async (t) => {
   t.after(() => focusManager.setFocused(undefined));
   const live = await open(t);
   focusManager.setFocused(false);
@@ -359,13 +359,13 @@ test('a read that started before a write already saved is thrown away and made a
   assert.equal(live.server.idReads.length, 2);
 });
 
-test('a failed read keeps what it owed for the next event, and an overloaded server is not retried', async (t) => {
+test('a failed read keeps what it owed for the next event, and an overloaded server gets a long pause', async (t) => {
   const live = await open(t);
   live.server.rows.push(message('n1', 10), message('n2', 11));
   live.server.fail = new Error('503 overloaded');
   live.emit(posted('n1'));
   await live.tick();
-  await live.tick(60_000);
+  await live.tick(20_000);
   assert.equal(live.server.idReads.length, 1);
   live.server.fail = null;
   live.emit(posted('n2'));
@@ -435,6 +435,82 @@ test('a stream that connects after the page costs nothing until the next event, 
   assert.deepEqual([live.server.pageReads.length, live.server.idReads.length], [2, 0]);
   assert.deepEqual(live.shown(), ['m1', 'm2', 'm3', 'missed', 'new']);
   await live.settled();
+});
+
+test('a stream that takes long to connect brings what was missed without waiting for an event', async (t) => {
+  const live = await open(t, 3, false, false);
+  live.status('CHANNEL_ERROR');
+  await live.tick(10_000);
+  live.server.rows.push(message('missed', 10));
+  live.status('SUBSCRIBED');
+  await live.settled();
+  assert.deepEqual(live.shown(), ['m1', 'm2', 'm3', 'missed']);
+});
+
+test('reconnecting after more than a page leaves no hole, even with a write still being sent', async (t) => {
+  const live = await open(t, 60);
+  let save: () => void = () => undefined;
+  const saving = live.sync.whileWriting('m60', () => new Promise<void>((resolve) => { save = resolve; }));
+  live.status('CLOSED');
+  for (let index = 0; index < 70; index += 1) live.server.rows.push(message(`gap${index}`, 100 + index));
+  live.status('SUBSCRIBED');
+  live.server.rows.push(message('new', 300));
+  live.emit(posted('new'));
+  await live.tick();
+  await live.tick();
+  save();
+  await saving;
+  await live.settled();
+  const oldest = live.shown()[0];
+  assert.deepEqual(live.shown(), live.server.rows.map(row => row.id).slice(live.server.rows.findIndex(row => row.id === oldest)));
+});
+
+test('a page read while a write is being sent never leaves the older version behind', async (t) => {
+  const live = await open(t);
+  let save: () => void = () => undefined;
+  writeQuery<ThreadState>(live.queryClient, threadKey, state => patchMessage(state!, 'm1', item => withReaction(item, '🔥', 'ana', true)));
+  const saving = live.sync.whileWriting('m1', () => new Promise<void>((resolve) => { save = resolve; }));
+  live.sync.reconcile();
+  await live.tick();
+  live.server.change('m1', { reactions: [{ emoji: '🔥', count: 1, mine: true, user_ids: ['ana'] }] });
+  save();
+  await saving;
+  await live.settled();
+});
+
+test('a reconnection whose read fails tries again by itself', async (t) => {
+  const live = await open(t);
+  live.status('CLOSED');
+  live.server.rows.push(message('missed', 10));
+  live.server.fail = new Error('Failed to fetch: network');
+  live.status('SUBSCRIBED');
+  await live.tick();
+  live.server.fail = null;
+  await live.tick(70_000);
+  assert.deepEqual(live.shown(), ['m1', 'm2', 'm3', 'missed']);
+});
+
+test('a deletion that reaches a loaded reply through one that is not loaded removes it', async (t) => {
+  const live = await open(t, 60);
+  live.server.change('m5', { parent_id: 'm2' });
+  live.server.rows.push(message('leaf', 100, { parent_id: 'm5' }));
+  live.emit(posted('leaf'));
+  await live.tick();
+  live.server.rows = live.server.rows.filter(row => !['m2', 'm5', 'leaf'].includes(row.id));
+  live.emit(removed('m2'));
+  await live.settled();
+  assert.equal(live.shown().includes('leaf'), false);
+});
+
+test('blocking someone reads the open thread again', async (t) => {
+  const live = await open(t);
+  live.server.rows.push(message('caio', 10, { user_id: 'caio' }));
+  live.emit(posted('caio'));
+  await live.tick();
+  live.server.blocked.add('caio');
+  rereadThreads(live.queryClient);
+  await flush();
+  assert.deepEqual(live.shown(), ['m1', 'm2', 'm3']);
 });
 
 test('two screens showing one thread share a single stream', () => {
