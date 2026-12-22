@@ -25,9 +25,11 @@ export function builtApp(lab, mac) {
 cd ${mac.dir}/build/Build/Products/Release-iphonesimulator
 app=$(ls -d *.app | head -1)
 binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+nested=$(find "$app" -mindepth 1 -type d \\( -name '*.appex' -o -name '*.app' \\))
+if [[ -n $nested ]]; then echo "The lab reads the entitlements of one app only, and this one embeds $nested" >&2; exit 1; fi
 plist=$(mktemp)
 as_json() { if [[ -s $plist ]]; then plutil -convert json -o - $plist; else echo '{}'; fi; }
-codesign -d --entitlements - --xml "$app" > $plist 2>/dev/null || true
+codesign -d --entitlements - --xml "$app" > $plist
 signed=$(as_json)
 : > $plist
 sections=$(otool -l "$app/$binary")
@@ -39,6 +41,8 @@ printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","sig
   "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" "$signed" "$linked"
 `),
   );
+  for (const name of Object.keys(signed))
+    if (name in linked && JSON.stringify(signed[name]) !== JSON.stringify(linked[name])) throw Error(`${app.app} is signed with one ${name} and linked with another`);
   return { ...app, entitlements: { ...signed, ...linked } };
 }
 

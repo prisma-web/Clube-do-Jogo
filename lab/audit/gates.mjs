@@ -115,8 +115,10 @@ export function entitlementProblem(entitlements, appId) {
   const names = Object.keys(entitlements ?? {});
   const others = names.filter((name) => !ENTITLEMENTS.includes(name));
   if (others.length) return `carries ${others.join(", ")}; the lab's build may hold only its Keychain group, so that it reaches no associated domain`;
+  const own = (value) => typeof value === "string" && value.replace(/^[A-Z0-9]{10}\./, "") === appId;
+  if (names.includes("application-identifier") && !own(entitlements["application-identifier"])) return "names another application-identifier than the lab's app";
   const groups = entitlements?.["keychain-access-groups"];
-  if (!Array.isArray(groups) || groups.length !== 1 || !String(groups[0]).endsWith(appId)) return "has no Keychain group of its own, so it cannot keep a session";
+  if (!Array.isArray(groups) || groups.length !== 1 || !own(groups[0])) return "has no Keychain group of its own, so it cannot keep a session";
   return null;
 }
 

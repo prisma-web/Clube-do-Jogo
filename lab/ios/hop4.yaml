@@ -19,9 +19,9 @@ appId: com.clubedojogo.mobile.next
     timeout: 60000
 - runFlow:
     when:
-      visible: Agora Não|Not Now
+      visible: (?-i)Agora Não|Not Now
     commands:
-      - tapOn: Agora Não|Not Now
+      - tapOn: (?-i)Agora Não|Not Now
 - extendedWaitUntil:
     visible: ${CLUB_NAME}
     timeout: 60000

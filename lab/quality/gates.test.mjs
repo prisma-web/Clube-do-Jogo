@@ -337,6 +337,8 @@ test("flow: hop 4 on another simulator or app, without the home tab or the scree
     editJson("ios/build.json", (value) => delete value.settings),
     editJson("ios/build.json", (value) => (value.entitlements["com.apple.developer.associated-domains"] = ["webcredentials:clubedojogo.prismasoft.net"])),
     editJson("ios/build.json", (value) => (value.entitlements["keychain-access-groups"] = ["com.other.app"])),
+    editJson("ios/build.json", (value) => (value.entitlements["keychain-access-groups"] = [`evil${value.bundleId}`])),
+    editJson("ios/build.json", (value) => (value.entitlements["application-identifier"] = "F8U78ZN84J.com.other.app")),
     editJson("ios/build.json", (value) => (value.entitlements = {})),
     editJson("ios/build.json", (value) => delete value.entitlements),
   ];

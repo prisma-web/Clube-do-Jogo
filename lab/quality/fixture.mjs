@@ -187,7 +187,7 @@ export function ios() {
       bundleId: IOS_DEVICE.appId,
       seconds: 240,
       ...IOS,
-      entitlements: { "keychain-access-groups": [IOS_DEVICE.appId] },
+      entitlements: { "application-identifier": `F8U78ZN84J.${IOS_DEVICE.appId}`, "keychain-access-groups": [`F8U78ZN84J.${IOS_DEVICE.appId}`] },
       settings: {
         APP_VARIANT: "development",
         EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTS.api}`,
