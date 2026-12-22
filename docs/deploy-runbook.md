@@ -326,6 +326,21 @@ membro insere a linha. Nenhuma linha existente muda, e o app e o site não preci
 - [ ] Um Desfazer tocado nos segundos da aplicação responde "Este jogo mudou em outro lugar" (o aviso antigo não
       tem id). É esperado e só acontece uma vez.
 
+### Ranking compacto (`20261222190000_club_ranking_compact.sql`)
+
+Só acrescenta a função `club_ranking_compact`, que devolve o mesmo ranking com cada pessoa escrita uma vez. A
+`club_ranking` fica como está para os apps já instalados. Sem a função, o site e o app novos recebem `PGRST202` uma vez
+por sessão e seguem na `club_ranking`; por isso a ordem entre a migração e o deploy não importa.
+
+- [ ] Com o `db-migrations.yml` desligado, aplique à mão no Neon `clube-app`, com a conexão do `neondb_owner`
+      (direta, sem `-pooler`), e reaplique o `003` em seguida:
+      `perl -p infra/neon-app/rewrite.pl < supabase/migrations/20261222190000_club_ranking_compact.sql | psql "$NEON_OWNER_URL" -X -v ON_ERROR_STOP=1`
+      e `psql "$NEON_OWNER_URL" -X -v ON_ERROR_STOP=1 < infra/neon-app/003_neon_profile_lifecycle.sql`.
+      A função lê `auth.uid()`, e é o `003` que a faz recusar uma sessão encerrada.
+- [ ] Confira que o `003` a alcançou: `select prosrc like '%assured_uid%' from pg_proc where proname = 'club_ranking_compact';`
+      volta `t`.
+- [ ] Recarregue o cache de esquema da Data API para ela enxergar a função nova.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**

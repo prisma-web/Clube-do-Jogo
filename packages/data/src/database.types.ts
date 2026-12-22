@@ -3537,6 +3537,10 @@ export type Database = {
         Args: { target_club: string; vote_month: string }
         Returns: Json
       }
+      club_ranking_compact: {
+        Args: { target_club: string; vote_month: string }
+        Returns: Json
+      }
       club_role: { Args: { target_club: string }; Returns: string }
       club_vote_participation: { Args: { target_club: string }; Returns: Json }
       club_vote_privacy: { Args: { target_club: string }; Returns: Json }

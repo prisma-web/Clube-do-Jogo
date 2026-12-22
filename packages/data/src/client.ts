@@ -67,6 +67,7 @@ import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
 import { readClubCycles, readCycleArt, readCyclesFrom, type CycleArt } from './club-cycles';
+import { expandRanking, type CompactRanking, type RankingRpcResult } from './ranking-compact';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
 import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
@@ -306,30 +307,6 @@ type RawSnapshot = {
   games: Game | null;
 };
 
-type RankingRpcItem = {
-  game: Omit<Game, 'description'>;
-  added_at: string;
-  would_play: VoteParticipant[];
-  neutral?: VoteParticipant[];
-  would_not_play: VoteParticipant[];
-  would_play_count: number;
-  neutral_count?: number;
-  would_not_play_count: number;
-  points: number;
-  completed_by: Profile[];
-  completed_count: number;
-  completed_by_me: boolean;
-  my_choice: VoteChoice | null;
-  in_backlog: boolean;
-  my_reason?: VoteReason | null;
-  my_reason_text?: string | null;
-  voters?: Profile[];
-  vote_count?: number;
-  playtime_points?: number;
-  rating_multiplier?: number;
-  legacy_total_points?: number;
-};
-
 type RawProgress = {
   id: string;
   user_id: string;
@@ -347,7 +324,11 @@ function fallbackProfile(id: string): Profile {
   return { id, name: 'Membro', avatar_url: null };
 }
 
-let clubRankingRpcAvailable = true;
+const RANKING_FORMATS = [
+  { rpc: 'club_ranking_compact', read: (data: unknown) => expandRanking(data as CompactRanking) },
+  { rpc: 'club_ranking', read: (data: unknown) => data as RankingRpcResult },
+] as const;
+let rankingFormat = 0;
 
 function profileMap(profiles: Profile[]) {
   return new Map(profiles.map(profile => [profile.id, profile]));
@@ -623,18 +604,19 @@ function snapshotRanking(
 
 async function rankingFromRpc(
   client: DatabasePort,
+  format: (typeof RANKING_FORMATS)[number],
   clubId: string,
   month: string,
   formula: RankingFormula,
 ): Promise<RankingItem[] | null> {
-  const { data, error } = await client.rpc('club_ranking', {
+  const { data, error } = await client.rpc(format.rpc, {
     target_club: clubId,
     vote_month: shiftMonth(month, 1),
   });
   if (error?.code === 'PGRST202') return null;
   if (error) throw error;
 
-  const result = data as unknown as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
+  const result = format.read(data);
   return (result.items || []).map(row => {
     const game = { description: '', ...row.game } as Game;
     const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
@@ -1024,10 +1006,10 @@ export class DataClient {
     return withDataErrors('ler ranking', 'Não foi possível carregar o ranking.', async () => {
       const client = this.client('ler ranking');
       const clubId = this.requireClub('ler ranking');
-      if (clubRankingRpcAvailable) {
-        const ranking = await rankingFromRpc(client, clubId, input.month, this.rankingFormula);
+      for (let format = rankingFormat; format < RANKING_FORMATS.length; format += 1) {
+        const ranking = await rankingFromRpc(client, RANKING_FORMATS[format], clubId, input.month, this.rankingFormula);
         if (ranking) return ranking;
-        clubRankingRpcAvailable = false;
+        rankingFormat = Math.max(rankingFormat, format + 1);
       }
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')
