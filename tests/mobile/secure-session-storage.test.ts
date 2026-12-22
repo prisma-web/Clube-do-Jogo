@@ -324,10 +324,10 @@ test('Supabase: signing in keeps the tokens out of the plain store and signing o
 
 test('a Cloudflare build also moves the Supabase session an old version left in the plain store', () =>
   withSupabase(async () => {
-    const { storage, mobileAuth } = await modules;
+    const { mobileAuth } = await modules;
     legacy.set(SB_KEY, JSON.stringify(supabaseSession('sb-old')));
     mobileAuth.getMobileAuthSource();
-    await storage.secureSessionStorage.getItem(SB_KEY);
+    for (let turn = 0; turn < 50 && legacy.has(SB_KEY); turn += 1) await new Promise((resolve) => setImmediate(resolve));
     assert.equal(keptRefreshToken(), 'sb-old');
     assert.equal(legacy.has(SB_KEY), false);
   }, true));
