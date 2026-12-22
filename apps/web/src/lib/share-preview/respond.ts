@@ -5,7 +5,6 @@ import { parseShareImage, shareImagePath, type ShareTarget } from "./path";
 import {
   NEUTRAL_IMAGE,
   readShareClub,
-  readShareClubPicture,
   readShareGame,
   readShareList,
   readShareProfile,
@@ -45,7 +44,7 @@ async function shareImage({ kind, id }: ShareTarget): Promise<ShareImage | null>
     club && {
       version: shareVersion(club),
       cache: PERSONAL,
-      render: async () => renderClub((await readShareClubPicture(id)) ?? club),
+      render: () => renderClub(club),
     }
   );
 }
