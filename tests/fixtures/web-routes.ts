@@ -333,7 +333,11 @@ export async function openWebRoutes(backend: Backend) {
     enqueueStatuses: [] as number[],
     rows: {} as Record<string, unknown[]>,
     rpcs: {} as Record<string, (body: Record<string, unknown>) => unknown>,
+    tables: {} as Record<string, (filters: URLSearchParams) => unknown[]>,
     databaseDown: false,
+    refuseTokenless: false,
+    visitorVerdict: null as string | null,
+    visitorsCounted: 0,
     catalog: CATALOG,
     links: [] as LinkRow[],
     catalogQueries: 0,
@@ -354,6 +358,7 @@ export async function openWebRoutes(backend: Backend) {
       return Response.json(VAULT[name]);
     }
     state.data.push(`${who(request.headers.get('authorization'))} ${request.method} ${target}`);
+    if (state.refuseTokenless && !request.headers.has('authorization')) return Response.json({ code: 'PGRST302', message: 'missing authentication credentials' }, { status: 401 });
     if (state.databaseDown) return Response.json({ message: 'compute time quota exceeded' }, { status: 503 });
     if (target.startsWith('rpc/')) {
       const name = target.slice('rpc/'.length);
@@ -361,7 +366,7 @@ export async function openWebRoutes(backend: Backend) {
       return name in RPCS ? Response.json(RPCS[name]) : Response.json({ code: 'PGRST202', message: `no ${name}` }, { status: 404 });
     }
     if (request.method === 'HEAD') return new Response(null, { headers: { 'content-range': '0-1/2' } });
-    const rows = state.rows[target] ?? TABLES[target] ?? [];
+    const rows = state.rows[target] ?? state.tables[target]?.(new URL(request.url).searchParams) ?? TABLES[target] ?? [];
     const found = request.method === 'POST' && !rows.length ? [{ id: ROW }] : rows.filter((row, n) => n === 0 || !new URL(request.url).searchParams.has('user_id'));
     if (!request.headers.get('accept')?.includes('vnd.pgrst.object')) return Response.json(found);
     return found.length ? Response.json(found[0]) : Response.json({ code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' }, { status: 406 });
@@ -392,6 +397,10 @@ export async function openWebRoutes(backend: Backend) {
       state.enqueued.push(json());
       const status = state.enqueueStatuses.shift() ?? 200;
       return Response.json(status === 200 ? { queued: 1, duplicate: 0 } : { error: 'down' }, { status });
+    }
+    if (address === `${CF_API}/v1/limits/visitor` && state.visitorVerdict) {
+      state.visitorsCounted += 1;
+      return Response.json({ verdict: state.visitorVerdict, retryAfterSeconds: 0 });
     }
     state.outside.push(`${request.method} ${url.host}`);
     if (url.host === 'api.stripe.com') return stripe(request);

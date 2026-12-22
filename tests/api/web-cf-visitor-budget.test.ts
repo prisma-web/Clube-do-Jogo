@@ -4,7 +4,7 @@ import { distinct, GAME, INVITE, openWebRoutes, type CatalogRow, type RouteCase 
 
 const HOUR = 60 * 60_000;
 const START = Date.UTC(2026, 11, 20, 12);
-const MOST_READS_AN_HOUR = 11;
+const COMMUNITY_READS = 11;
 
 const log = mock.method(console, 'error', () => undefined);
 mock.method(console, 'warn', () => undefined);
@@ -111,8 +111,8 @@ test('a crawler on hundreds of distinct addresses reads the club database once a
       if (web.state.data.length) awake.add(n);
     }
     assert.equal(awake.size, 1, 'one address an hour reaches the club database');
-    assert.equal(reads.length, MOST_READS_AN_HOUR);
-    assert.deepEqual(distinct(reads), ['visitor POST rpc/explore_home', 'visitor POST rpc/search_lists', 'visitor POST rpc/search_people']);
+    assert.equal(reads.length, COMMUNITY_READS + 2);
+    assert.deepEqual(distinct(reads), ['service GET game_lists', 'service GET game_logs', 'visitor POST rpc/explore_home', 'visitor POST rpc/search_lists', 'visitor POST rpc/search_people']);
     passTime(HOUR);
   }
 });
@@ -120,7 +120,7 @@ test('a crawler on hundreds of distinct addresses reads the club database once a
 test('visitors who arrive together share one read', async () => {
   const reads: string[] = [];
   await Promise.all(many(20, (n) => visit('api/search/all', { query: `q=pessoa+${n}` }).then(() => reads.push(...web.state.data))));
-  assert.equal(web.state.data.length, 3);
+  assert.equal(web.state.data.length, 5);
 });
 
 test('another server of the site uses the copy already read this hour', async () => {
@@ -251,8 +251,8 @@ test('with the club database asleep or suspended the catalog still answers, and 
   assert.equal(home.headers.get('cache-control'), 'private, no-store');
   const body = (await home.json()) as Home;
   assert.deepEqual([body.recent.length, body.people, body.lists], [5, [], []]);
-  assert.equal(web.state.data.length, 6, 'two tries');
-  assert.equal(log.mock.callCount(), 1);
+  assert.equal(web.state.data.length, 10, 'two tries');
+  assert.equal(log.mock.callCount(), 2);
   web.state.databaseDown = false;
   const { games, lists, people } = await read<Everything>('api/search/all', { query: 'q=lista' });
   assert.deepEqual([games.items.length, lists.items, people.items], [5, [], []]);
