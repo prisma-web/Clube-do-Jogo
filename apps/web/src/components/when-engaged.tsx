@@ -34,14 +34,17 @@ function CancelWhileLoading({ cancel }: { cancel: () => void }) {
   return null;
 }
 
+export function LateLayer({ cancel, children }: { cancel?: () => void; children: React.ReactNode }) {
+  return <Suspense fallback={cancel && <CancelWhileLoading cancel={cancel} />}>{children}</Suspense>;
+}
+
 interface WhenEngagedProps {
   now?: boolean;
   ahead?: ReadonlyArray<() => Promise<unknown>>;
-  cancel?: () => void;
   children: React.ReactNode;
 }
 
-export function WhenEngaged({ now = false, ahead, cancel, children }: WhenEngagedProps) {
+export function WhenEngaged({ now = false, ahead, children }: WhenEngagedProps) {
   const used = useSyncExternalStore(
     subscribe,
     () => engaged,
@@ -50,6 +53,5 @@ export function WhenEngaged({ now = false, ahead, cancel, children }: WhenEngage
   useEffect(() => {
     if (ahead) whenIdle(() => ahead.forEach((load) => void load()));
   }, [ahead]);
-  if (!used && !now) return null;
-  return <Suspense fallback={cancel && <CancelWhileLoading cancel={cancel} />}>{children}</Suspense>;
+  return used || now ? children : null;
 }

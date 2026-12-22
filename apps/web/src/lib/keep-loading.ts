@@ -2,11 +2,16 @@ const RETRY_MS = 4_000;
 const RELOAD_GAP_MS = 10 * 60_000;
 const LAST_RELOAD = "clube-do-jogo:chunk-reload-at";
 
+const TYPED = ["textarea", "input:not([type])", ...["text", "search", "email", "password", "url", "tel", "number", "date"].map((type) => `input[type=${type}]`)].join();
+
 const isLostChunk = (error: unknown): error is Error => error instanceof Error && error.name === "ChunkLoadError";
 
 const browser = {
   now: () => Date.now(),
   status: (url: string) => fetch(url, { method: "HEAD", cache: "no-store" }).then((response) => response.status, () => null),
+  busy: () =>
+    Boolean(document.activeElement?.matches(`${TYPED}, [contenteditable=true]`) || document.querySelector("[role=dialog], dialog[open]")) ||
+    [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(TYPED)].some((field) => field.value),
   lastReload: () => Number(sessionStorage.getItem(LAST_RELOAD)),
   reload: () => {
     sessionStorage.setItem(LAST_RELOAD, String(Date.now()));
@@ -17,7 +22,7 @@ const browser = {
 export async function reloadWhenGone(error: Error, page: typeof browser = browser) {
   const chunk = /\/_next\/static\/[^\s"']+/.exec(error.message)?.[0];
   if (!chunk || (await page.status(chunk)) !== 404) return;
-  if (page.now() - page.lastReload() > RELOAD_GAP_MS) page.reload();
+  if (!page.busy() && page.now() - page.lastReload() > RELOAD_GAP_MS) page.reload();
 }
 
 export function keepLoading<Module>(

@@ -39,7 +39,7 @@ import { cancelAddToVote } from "./game/add-to-vote";
 import { closeAddToList } from "./game/add-to-list-store";
 import { closeRegistroSheet } from "./registros/registro-store";
 import { QuestMarker } from "./quest-marker";
-import { WhenEngaged } from "./when-engaged";
+import { LateLayer, WhenEngaged } from "./when-engaged";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
@@ -50,6 +50,18 @@ const MEMBER_LAYERS = [loadHoldLayers, loadGameSheets, loadClubSwitcher];
 const HoldLayers = lazy(loadHoldLayers);
 const GameSheetsLayer = lazy(loadGameSheets);
 const ClubSwitcherSheet = lazy(loadClubSwitcher);
+
+function cancelHolds() {
+  holdList.cancel();
+  holdWheel.cancel();
+}
+
+function cancelGameSheets() {
+  closeRegistroSheet();
+  closeAddToList();
+  cancelAddToVote();
+}
+
 const QuickVotingDeck = dynamic(() => import("./quick-voting-deck-entry").then((module) => module.QuickVotingDeck), { ssr: false });
 const ThemeScene = dynamic(() => import("./theme-scene").then((module) => module.ThemeScene), { ssr: false });
 const CosmicHearthScene = dynamic(() => import("./cosmic-hearth-scene").then((module) => module.CosmicHearthScene), { ssr: false });
@@ -104,14 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const cancelLayers = useCallback(() => {
-    setSwitcherOpen(false);
-    holdList.cancel();
-    holdWheel.cancel();
-    closeRegistroSheet();
-    closeAddToList();
-    cancelAddToVote();
-  }, []);
+  const cancelSwitcher = useCallback(() => setSwitcherOpen(false), []);
   const lastClub = useLastClub(club, clubs);
   const badges = useNotificationBadges();
   const section = sectionOf(pathname);
@@ -366,10 +371,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </>
       )}
 
-      <WhenEngaged ahead={MEMBER_LAYERS} cancel={cancelLayers}>
-        <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
-        <HoldLayers />
-        <GameSheetsLayer />
+      <WhenEngaged ahead={MEMBER_LAYERS}>
+        <LateLayer cancel={cancelSwitcher}>
+          <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
+        </LateLayer>
+        <LateLayer cancel={cancelHolds}>
+          <HoldLayers />
+        </LateLayer>
+        <LateLayer cancel={cancelGameSheets}>
+          <GameSheetsLayer />
+        </LateLayer>
       </WhenEngaged>
     </div>
   );

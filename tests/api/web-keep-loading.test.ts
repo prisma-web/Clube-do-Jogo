@@ -39,10 +39,11 @@ test('each lost try checks whether the chunk still exists', async () => {
 
 function page(status: number | null) {
   let last = 0;
-  const seen = { asked: [] as string[], reloads: 0, now: 1_000_000_000 };
+  const seen = { asked: [] as string[], reloads: 0, now: 1_000_000_000, busy: false };
   const browser = {
     now: () => seen.now,
     status: async (url: string) => (seen.asked.push(url), status),
+    busy: () => seen.busy,
     lastReload: () => last,
     reload: () => {
       last = seen.now;
@@ -73,4 +74,14 @@ test('a chunk that still exists, or a server out of reach, never reloads the pag
     await reloadWhenGone(gone('/_next/static/chunks/a1.js'), browser);
     assert.equal(seen.reloads, 0);
   }
+});
+
+test('the reload waits while the person has something in hand', async () => {
+  const { browser, seen } = page(404);
+  seen.busy = true;
+  await reloadWhenGone(gone('/_next/static/chunks/a1.js'), browser);
+  assert.equal(seen.reloads, 0);
+  seen.busy = false;
+  await reloadWhenGone(gone('/_next/static/chunks/a1.js'), browser);
+  assert.equal(seen.reloads, 1);
 });

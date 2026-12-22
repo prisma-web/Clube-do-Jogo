@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, useEffect, useState } from "react";
-import { WhenEngaged } from "@/components/when-engaged";
+import { LateLayer, WhenEngaged } from "@/components/when-engaged";
 import { keepLoading } from "@/lib/keep-loading";
 
 export interface ToastOptions {
@@ -71,7 +71,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <>
       {children}
       <WhenEngaged now={wanted} ahead={AHEAD}>
-        <ToastLayer />
+        <LateLayer>
+          <ToastLayer />
+        </LateLayer>
       </WhenEngaged>
     </>
   );
