@@ -57,6 +57,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
+import { linksToProductUpdate } from "@/lib/product-update-request";
 import { keepLoading } from "@/lib/keep-loading";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
@@ -66,6 +67,7 @@ import { demoClubCycles } from "@clube-do-jogo/domain/demo";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
+import { WhenEngaged } from "./when-engaged";
 import { clientLocalDevelopment } from "@/lib/local-preview";
 
 const RewardCelebration = dynamic(keepLoading(() => import("./reward-celebration").then((module) => module.RewardCelebration)), { ssr: false });
@@ -745,7 +747,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {children}
       </ClubStateProvider>
       {user && sessionKnown && productUpdate && pathname !== "/verificar" && (
-        <ProductUpdateDialog digest={productUpdate} />
+        <WhenEngaged now={productUpdate.pending || linksToProductUpdate()}>
+          <ProductUpdateDialog digest={productUpdate} />
+        </WhenEngaged>
       )}
       {clubId && pendingReward && (
         <RewardCelebration

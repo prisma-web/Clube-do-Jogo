@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { whenIdle } from "@/lib/idle";
+import { WhenEngaged } from "@/components/when-engaged";
 import { keepLoading } from "@/lib/keep-loading";
 
 export interface ToastOptions {
@@ -62,16 +62,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     summon = () => setWanted(true);
     if (waiting) summon();
-    const cancel = whenIdle(summon);
     return () => {
-      cancel();
       summon = null;
     };
   }, []);
   return (
     <>
       {children}
-      {wanted && <ToastLayer />}
+      <WhenEngaged now={wanted}>
+        <ToastLayer />
+      </WhenEngaged>
     </>
   );
 }

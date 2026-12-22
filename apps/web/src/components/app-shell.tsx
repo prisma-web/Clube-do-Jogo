@@ -34,6 +34,7 @@ import { Badge } from "./ui/badge";
 import { TitleMenu } from "./ui/title-menu";
 import { holdTriggerClass } from "./ui/hold-press";
 import { QuestMarker } from "./quest-marker";
+import { WhenEngaged } from "./when-engaged";
 import { useTabMenuSpecs, useTabMenus, useTabRetap } from "./tab-menus";
 import { useTabPress } from "./use-tab-press";
 
@@ -348,9 +349,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </>
       )}
 
-      <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
-      <HoldLayers />
-      <GameSheetsLayer />
+      <WhenEngaged>
+        <ClubSwitcherSheet open={switcherOpen} onOpenChange={setSwitcherOpen} badges={badges.byClub} />
+        <HoldLayers />
+        <GameSheetsLayer />
+      </WhenEngaged>
     </div>
   );
 }
