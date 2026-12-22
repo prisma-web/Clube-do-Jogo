@@ -13,9 +13,18 @@ import { useNav } from "@/hooks/use-nav-target";
 import { keepLoading } from "@/lib/keep-loading";
 import { sectionOf, type Section } from "@/lib/sections";
 import { isSearchShortcut } from "@/lib/search-shortcut";
+import { RailClubsSkeleton, RailDivider } from "./rail-clubs-skeleton";
 import { RailLink } from "./rail-link";
 
-const RailClubs = dynamic(keepLoading(() => import("./rail-member").then((module) => module.RailClubs)), { ssr: false });
+const RailClubs = dynamic(keepLoading(() => import("./rail-member").then((module) => module.RailClubs)), {
+  ssr: false,
+  loading: () => (
+    <>
+      <RailDivider />
+      <RailClubsSkeleton />
+    </>
+  ),
+});
 const RailAccount = dynamic(keepLoading(() => import("./rail-member").then((module) => module.RailAccount)), { ssr: false });
 
 function useSearchShortcut() {

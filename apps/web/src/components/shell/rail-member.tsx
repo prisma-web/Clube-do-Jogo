@@ -10,12 +10,12 @@ import { ClubMark } from "@/components/club/club-mark";
 import { QuestMarker } from "@/components/quest-marker";
 import { useTabRetap } from "@/components/tab-menus";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { SideTooltip, TooltipGroup } from "@/components/ui/tooltip";
 import { UserMenu } from "@/components/user-menu";
 import { setRailWide, useRailWide } from "@/hooks/use-rail";
 import { clubHomeHref, sectionOf } from "@/lib/sections";
 import { cn } from "@/lib/utils";
+import { RailClubsSkeleton, RailDivider } from "./rail-clubs-skeleton";
 import { RailLink } from "./rail-link";
 
 const TOOLTIP_TIMING = { delayDuration: 150, skipDelayDuration: 300 } as const;
@@ -71,9 +71,9 @@ export function RailClubs() {
   const inClub = sectionOf(pathname) === "clube";
   return (
     <TooltipGroup {...TOOLTIP_TIMING}>
-      <span aria-hidden className="my-1.5 h-0.5 w-[34px] shrink-0 rounded-full bg-fill-2 rail-wide:mx-3 rail-wide:my-2.5 rail-wide:h-px rail-wide:w-auto rail-wide:self-stretch" />
+      <RailDivider />
       {loading && clubs.length === 0
-        ? [0, 1].map((index) => <Skeleton key={index} className="my-[3px] size-[46px] shrink-0 rounded-[15px] rail-wide:ml-2.5 rail-wide:self-start" />)
+        ? <RailClubsSkeleton />
         : clubs.map((item) => (
             <RailClub key={item.id} club={item} active={inClub && item.id === club?.id} unread={badges.byClub[item.id] || 0} detail={detail(item)} />
           ))}
