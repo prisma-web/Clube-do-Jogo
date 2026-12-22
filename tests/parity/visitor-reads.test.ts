@@ -78,6 +78,8 @@ test('the service role gets from explore_home and search_people exactly what ano
   const club = (await db.query("INSERT INTO clubs(name, slug) VALUES ('Clube Fechado', 'clube-fechado') RETURNING id")).rows[0].id;
   await db.query("SELECT set_config('clube.custom_game_write', 'on', true)");
   await db.query("INSERT INTO games(id, title, custom_club_id) VALUES ($1, 'Jogo do clube', $2)", [CUSTOM, club]);
+  await db.query("INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, 'member', 'active')", [club, OPEN.id]);
+  await db.query('INSERT INTO favorite_games(user_id, game_id) VALUES ($1, $2)', [OPEN.id, CUSTOM]);
   await db.query("SELECT set_config('clube.custom_game_write', '', true)");
   await db.query("INSERT INTO staff_posts(title, published_at) VALUES ('Publicado', now() - interval '1 day'), ('Agendado', now() + interval '1 day'), ('Rascunho', NULL)");
   await db.query('INSERT INTO private.trending_snapshot(entries) VALUES ($1) ON CONFLICT (id) DO UPDATE SET entries = excluded.entries, computed_at = now()', [
@@ -97,7 +99,7 @@ test('the service role gets from explore_home and search_people exactly what ano
   assert.deepEqual(found.service.items.map((who) => [who.id, who.favorites.map(({ game_id }) => game_id)]), [[OPEN.id, [GAME]]]);
 });
 
-test('the lists the site keeps for the visitor search are the ones search_lists gives anon', async () => {
+test('public_game_lists without the deleted accounts gives the service role the lists search_lists gives anon', async () => {
   await s.asAnon();
   const visitor = (await s.call<{ items: Card[] }>('search_lists()')).items;
   assert.deepEqual(visitor.map(({ user, list }) => [user.id, list?.visibility]), [[OPEN.id, 'public']]);

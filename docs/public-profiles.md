@@ -104,7 +104,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   seções da comunidade, a busca sem listas e pessoas e a página do jogo sem resenhas e listas, por 10 minutos. A falha não vai para o cache: cada
   instância tenta duas vezes, espera 10 minutos (`RETRY_MS`) e lê de novo no pedido seguinte. Uma espera menor manteria o banco acordado durante uma falha longa.
 - **Diferença na busca.** Sem conta, um perfil trancado não aparece na busca por nome. Com conta ele aparece. A busca
-  sem conta procura só nas listas da cópia (as 200 mais novas) e nas 200 primeiras pessoas que `search_people`
+  sem conta procura só nas listas da cópia (saem das 200 públicas mais novas, menos as que a cópia descarta) e nas 200 primeiras pessoas que `search_people`
   devolve sem texto. Quem está além delas só aparece para quem entrou.
 - **No navegador e no app**, a página do jogo sem conta lê `/api/catalog/games/<id>` e só vai ao banco do clube quando
   o jogo não tem ficha. Perfis, listas, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
