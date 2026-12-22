@@ -8,7 +8,7 @@ import { GotyClubCard } from "@/components/goty/goty-club-card";
 import { buttonClass } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-function GotyCardSkeleton() {
+export function GotyCardSkeleton() {
   return (
     <div className="card p-4" aria-hidden>
       <Skeleton className="h-[1.375rem] w-1/3" />
@@ -30,7 +30,7 @@ export function GotyCard() {
       <div className="max-w-xl">{edition.data || edition.error ? <GotyClubCard /> : <GotyCardSkeleton />}</div>
     );
   return (
-    <Link href={GOTY_PATH} className="card flex max-w-xl items-center gap-4 p-4 transition-colors hover:bg-fill-4">
+    <Link href={GOTY_PATH} className="boot-visitor card flex max-w-xl items-center gap-4 p-4 transition-colors hover:bg-fill-4">
       <span className="min-w-0 flex-1">
         <span className="block text-headline text-label">{GOTY_2026_DEFAULT_EVENT.title}</span>
         <span className="block text-subhead text-label-2">{gotyCopy.cardInvite}</span>

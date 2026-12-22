@@ -369,6 +369,17 @@
   animation: ui-fade-out 150ms ease-out forwards;
 }
 
+html:not([data-boot-member]) .boot-member,
+html[data-boot-member] .boot-visitor {
+  display: none !important;
+}
+html[data-boot-wait] .boot-content {
+  visibility: hidden;
+}
+html[data-boot-member] .boot-content :is(input, button) {
+  pointer-events: none;
+}
+
 img[data-arrival="pending"] {
   opacity: 0;
 }

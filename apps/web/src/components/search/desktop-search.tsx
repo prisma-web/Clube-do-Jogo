@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
-import { searchKindLabels } from "@clube-do-jogo/domain";
+import { searchKindLabels, type Game } from "@clube-do-jogo/domain";
 import type { SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
 import { SearchField } from "@/components/ui/search-field";
 import { isSearchShortcut } from "@/lib/search-shortcut";
@@ -35,6 +35,7 @@ export function DesktopSearch({
   onText,
   onKind,
   openKind,
+  seed,
 }: {
   field: RefObject<HTMLInputElement | null>;
   kind: SearchKind;
@@ -43,6 +44,7 @@ export function DesktopSearch({
   onText: (text: string) => void;
   onKind: (kind: SearchKind) => void;
   openKind: (kind: SearchKind) => void;
+  seed: readonly Game[] | null;
 }) {
   useSlashFocus(field);
   const { announced } = useGameFilters(search);
@@ -81,7 +83,7 @@ export function DesktopSearch({
       <div className={filters ? "dh-search" : undefined}>
         {filters}
         <div key={kind} id={ids.panel} role="tabpanel" aria-labelledby={ids.tab} className="min-h-[60svh] min-w-0">
-          {kind === "jogos" && <DesktopGames search={search} onKind={openKind} />}
+          {kind === "jogos" && <DesktopGames search={search} onKind={openKind} seed={seed} />}
           {kind === "tudo" && <AllResults search={search} onKind={openKind} />}
           {kind === "listas" && <ListsFound search={search} />}
           {kind === "pessoas" && <PeopleResults search={search} />}

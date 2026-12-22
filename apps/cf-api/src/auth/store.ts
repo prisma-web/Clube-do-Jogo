@@ -1,7 +1,7 @@
+import { SESSION_TTL_MS } from "@clube-do-jogo/domain/auth";
 import { isoAt, randomToken, sha256 } from "../crypto";
 import type { GoogleProfile } from "./google";
 
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const REFRESH_REUSE_GRACE_MS = 10_000;
 const GOOGLE_MAIL_DOMAINS = ["gmail.com", "googlemail.com"];
 

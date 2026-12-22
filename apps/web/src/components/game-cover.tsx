@@ -42,7 +42,7 @@ export function GameCover({
   ...props
 }: GameCoverProps) {
   const [failedSource, setFailedSource] = useState<Source>();
-  const [measured, setMeasured] = useState<{ src: Source; aspect: number }>();
+  const [measured, setMeasured] = useState<{ src: Source; aspect: number; late: boolean }>();
   const [failedPack, setFailedPack] = useState<string>();
   const { source, fallBack } = useCatalogImage(src, sizes, exactSizes ? undefined : loading);
   const title = (alt || "Jogo").replace(/^Capa de /, "");
@@ -103,10 +103,10 @@ export function GameCover({
   const hinted = coverAspect(src);
   const aspect = hinted ?? (measured?.src === src ? measured.aspect : null);
   const fit = bare ? "bare" : (coverFit(aspect) ?? "pending");
-  const late = fit === "contain" && hinted === null;
-  const measure = (image: HTMLImageElement) => {
+  const late = fit === "contain" && hinted === null && measured?.late;
+  const measure = (image: HTMLImageElement, late: boolean) => {
     if (aspect === null && image.naturalWidth && image.naturalHeight)
-      setMeasured({ src, aspect: image.naturalWidth / image.naturalHeight });
+      setMeasured({ src, aspect: image.naturalWidth / image.naturalHeight, late });
   };
   const frameStyle: AspectStyle | undefined =
     fit === "contain" && aspect ? { ...style, "--cover-aspect": aspect } : style;
@@ -115,7 +115,7 @@ export function GameCover({
       {...props}
       ref={(node) => {
         markImageArrival(node);
-        if (node?.complete) measure(node);
+        if (node?.complete) measure(node, false);
       }}
       loading={loading}
       {...source}
@@ -124,7 +124,7 @@ export function GameCover({
       decoding={props.decoding || "async"}
       onLoad={(event) => {
         settleImageArrival(event.currentTarget);
-        measure(event.currentTarget);
+        measure(event.currentTarget, true);
         onLoad?.(event);
       }}
       onError={(event) => {
@@ -136,6 +136,7 @@ export function GameCover({
   );
   return (
     <span
+      suppressHydrationWarning
       data-cover={fit}
       className={`ui-cover ${late ? "ui-arrive" : ""} ${className || ""}`}
       style={frameStyle}

@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, useDeferredValue } from "react";
+import type { ExploreHome } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
@@ -10,6 +11,7 @@ import { keepLoading } from "@/lib/keep-loading";
 import { ClubStrip } from "./club-strip";
 import { EveryoneFeed } from "./everyone-feed";
 import { FriendsFeed } from "./friends-feed";
+import { MemberBoot } from "./member-boot";
 import { PendingVotesCard } from "./pending-votes-card";
 
 const loadDesktopHome = keepLoading(() => import("./desktop/desktop-home").then((module) => ({ default: module.DesktopHome })));
@@ -18,16 +20,17 @@ if (typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches) v
 
 const TABS = ["todos", "amigos"] as const;
 
-export function HomeScreen() {
-  const { user } = useAppPick("user");
+export function HomeScreen({ seed }: { seed: ExploreHome | null }) {
+  const { user, sessionKnown } = useAppPick("user", "sessionKnown");
   const [tab, setTab] = useTabParam("ver", TABS, "todos");
   const desktop = useDeferredValue(useDesktop());
-  if (desktop) return <DesktopHome tab={tab} onTab={setTab} />;
+  if (desktop) return <DesktopHome tab={tab} onTab={setTab} seed={seed} />;
   if (!user)
     return (
-      <div className="mx-auto w-full max-w-5xl">
+      <div className="mx-auto w-full max-w-5xl min-[900px]:invisible">
         <h1 className="sr-only">Início</h1>
-        <EveryoneFeed />
+        {!sessionKnown && <MemberBoot />}
+        <EveryoneFeed seed={seed} />
       </div>
     );
   return (
@@ -50,7 +53,7 @@ export function HomeScreen() {
             <div className="space-y-4">
               <ClubStrip />
               <PendingVotesCard />
-              <EveryoneFeed />
+              <EveryoneFeed seed={seed} />
             </div>
           ) : (
             <FriendsFeed />

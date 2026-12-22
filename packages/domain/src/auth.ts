@@ -1,3 +1,5 @@
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const AUTH_MESSAGES = {
   invalidCredentials: 'E-mail ou senha incorretos.',
   emailNotConfirmed: 'Confirme seu e-mail pelo link que enviamos antes de entrar.',

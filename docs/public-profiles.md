@@ -103,6 +103,12 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   perfil e de lista leem o banco na hora.
 - **Jogos da busca sem conta.** A busca lê o `clube-cgdb` a cada pedido que chega ao servidor. Só as ligações de cada
   ficha com o jogo do clube ficam no cache de dados do Next, pelo id e pela revisão da ficha.
+- **Jogos no HTML de `/inicio` e `/jogos`** (`lib/page-seed.ts`). As duas páginas são estáticas e levam os jogos no próprio HTML, igual
+  para todos. O Next refaz cada uma no máximo uma vez por hora, quando alguém a abre, e lê o mesmo catálogo e a mesma cópia da comunidade
+  acima. Sem visita, o HTML antigo continua guardado sem prazo curto. Por isso ele leva só jogos, "Em alta" e textos da equipe, nunca resenha, lista
+  ou pessoa: quem tranca o perfil ou apaga a conta não fica preso ali. O navegador busca essas seções em `/api/explore`, com os prazos acima.
+  Lançamentos e "Vêm aí" são obrigatórios: se o catálogo falhar na hora de refazer, a página anterior continua no ar. Se só o banco do clube falhar,
+  a página sai sem "Em alta" e sem textos da equipe até a próxima hora. `tests/api/page-seed.test.ts` confere o conteúdo.
 - **Banco dormindo, suspenso ou fora do ar.** O catálogo, a busca de jogos e as fichas respondem. O Início fica sem as
   seções da comunidade, a busca sem listas e pessoas e a página do jogo sem resenhas e listas, por 10 minutos. A falha não vai para o cache: cada
   instância tenta duas vezes, espera 10 minutos (`RETRY_MS`) e lê de novo no pedido seguinte. Uma espera menor manteria o banco acordado durante uma falha longa.

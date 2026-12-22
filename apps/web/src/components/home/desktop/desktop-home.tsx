@@ -107,18 +107,19 @@ function Everyone({ home, onFriends }: { home: ExploreHome; onFriends: () => voi
   );
 }
 
-export function DesktopHome({ tab, onTab }: { tab: HomeTab; onTab: (tab: HomeTab) => void }) {
+export function DesktopHome({ tab, onTab, seed }: { tab: HomeTab; onTab: (tab: HomeTab) => void; seed: ExploreHome | null }) {
   const { user } = useAppPick("user");
-  const home = useExploreHome();
+  const { data: live, error, refetch } = useExploreHome();
+  const data = live ?? (user && error ? undefined : (seed ?? undefined));
   const shown = user ? tab : "todos";
   const ids = tabIds("inicio", shown);
-  if (!user && home.error && home.data === undefined) return <AboutContent />;
+  if (!user && error && data === undefined) return <AboutContent />;
   const body =
     shown === "amigos" ? (
       <DesktopFriends />
     ) : (
       <QueryState
-        query={home}
+        query={{ data, error, refetch }}
         skeleton={
           <div className="space-y-12">
             <HighlightSkeleton />
@@ -127,7 +128,7 @@ export function DesktopHome({ tab, onTab }: { tab: HomeTab; onTab: (tab: HomeTab
           </div>
         }
       >
-        {(data) => <Everyone home={data} onFriends={() => onTab("amigos")} />}
+        {(home) => <Everyone home={home} onFriends={() => onTab("amigos")} />}
       </QueryState>
     );
   return (

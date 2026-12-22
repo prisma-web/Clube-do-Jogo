@@ -48,6 +48,7 @@ type ItemProps = {
   favorite: boolean;
   showStatus: boolean;
   menu: ((subject: GameMenuSubject) => QuickMenu) | null;
+  eager: boolean;
 };
 
 function useItem({ entry, status, favorite, menu }: ItemProps) {
@@ -119,6 +120,7 @@ const GameCard = memo(function GameCard(props: ItemProps) {
     <Poster
       src={game.image_url}
       title={game.title}
+      eager={props.eager}
       gameId={entry.coverOpensGame ? game.id : undefined}
       linkProps={coverHold}
       phoneGrid
@@ -270,6 +272,7 @@ export const GameCollection = personal(function GameCollection({
   showStatus = true,
   ordered,
   synopsis,
+  eagerCovers = 0,
   className,
 }: {
   entries: readonly GameEntry[];
@@ -277,6 +280,7 @@ export const GameCollection = personal(function GameCollection({
   showStatus?: boolean;
   ordered?: boolean;
   synopsis?: boolean;
+  eagerCovers?: number;
   className?: string;
 }) {
   const { userId } = useDiary();
@@ -290,7 +294,7 @@ export const GameCollection = personal(function GameCollection({
   const List = ordered ? "ol" : "ul";
   return (
     <List className={cn(cards ? "synopsis-grid" : view === "list" ? rowsClass : gridClass, className)}>
-      {shown.map((entry) => (
+      {shown.map((entry, index) => (
         <Item
           key={entry.listKey ?? entry.game.id}
           entry={entry}
@@ -298,6 +302,7 @@ export const GameCollection = personal(function GameCollection({
           favorite={marks.favorites.has(entry.game.id)}
           showStatus={showStatus}
           menu={userId ? menu : null}
+          eager={index < eagerCovers}
         />
       ))}
     </List>
