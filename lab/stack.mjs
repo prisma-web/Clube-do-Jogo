@@ -191,7 +191,7 @@ async function teardown() {
   ]);
   for (const { name, message } of failures) console.error(`[lab] stopping ${name} failed: ${message}`);
   if (failures.some(({ name }) => name === "simulator"))
-    console.error(`[lab] The simulator ${lab.ios.simulator} may still exist on the Mac. Run npm run lab:down again when it is reachable.`);
+    console.error(`[lab] The simulator ${lab.ios.simulator} or its Maestro driver may still be on the Mac. Run npm run lab:down again when it is reachable.`);
   return failures;
 }
 

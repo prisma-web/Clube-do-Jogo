@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import pg from 'pg';
+import { issuer, session, URLS, type Person } from './neon-session';
+
+const id = (n: number) => `00000000-0000-4000-d0d0-${String(n).padStart(12, '0')}`;
+const person = (n: number): Person => ({ id: id(n), email: `leitura${n}@gmail.com`, sessionId: randomUUID() });
+const [OPEN, LOCKED, GONE] = [person(1), person(2), person(3)];
+const GAME = id(101);
+const GAMES = [GAME, id(102), id(103)];
+const CUSTOM = id(104);
+const REVIEW = 'Uma resenha com texto suficiente para aparecer na página do jogo.';
+
+const db = new pg.Client({ connectionString: URLS.app });
+const s = session(db, await issuer());
+type Page = { items: Array<{ user: { id: string } }> };
+const people = async (name: string) => (await s.call<Page>(`${name}($1)`, [GAME])).items.map(({ user }) => user.id).sort();
+
+before(async () => {
+  await db.connect();
+  await s.begin();
+  await s.asService();
+  for (const who of [OPEN, LOCKED, GONE]) await s.call('ensure_profile($1, $2)', [who.id, 'Pessoa']);
+  await s.asOwner();
+  for (const game of GAMES) await db.query("INSERT INTO games(id, title) VALUES ($1, 'Jogo')", [game]);
+  for (const who of [OPEN, LOCKED, GONE]) {
+    await s.asUser(who);
+    for (const visibility of ['public', 'followers', 'private']) {
+      await db.query('INSERT INTO game_logs(game_id, visibility, rating, review) VALUES ($1, $2, 8, $3)', [GAME, visibility, REVIEW]);
+      const { rows } = await db.query('INSERT INTO game_lists(title, visibility) VALUES ($1, $2) RETURNING id', [visibility, visibility]);
+      for (const game of GAMES) await db.query('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2)', [rows[0].id, game]);
+    }
+    await db.query('INSERT INTO favorite_games(user_id, game_id, hidden) VALUES ($1, $2, false), ($1, $3, true)', [who.id, GAME, GAMES[1]]);
+  }
+  await s.asOwner();
+  await db.query(
+    "INSERT INTO account_preferences(user_id, library_visibility, profile_locked) VALUES ($1, 'private', true) ON CONFLICT (user_id) DO UPDATE SET library_visibility = 'private', profile_locked = true",
+    [LOCKED.id],
+  );
+  await db.query('UPDATE profiles SET deleted_at = now() WHERE id = $1', [GONE.id]);
+});
+
+after(async () => {
+  await db.query('ROLLBACK').catch(() => undefined);
+  await db.end();
+});
+
+test('the service role gets from the public functions what anon gets, plus only the accounts marked as deleted', async () => {
+  for (const name of ['public_game_reviews', 'public_game_lists']) {
+    await s.asAnon();
+    assert.deepEqual(await people(name), [OPEN.id], `${name} as anon`);
+    await s.asService();
+    const seen = await people(name);
+    assert.deepEqual(seen, [OPEN.id, GONE.id], `${name} as service_role`);
+    const live = (await db.query('SELECT id::text AS id FROM profiles WHERE id = ANY ($1) AND deleted_at IS NULL', [seen])).rows.map((row) => row.id);
+    assert.deepEqual(live, [OPEN.id], 'the filter the site applies');
+  }
+});
+
+type Card = { id: string; user: { id: string }; list?: { visibility: string }; log?: { visibility: string } };
+type Home = { posts: Array<{ title: string }>; trending: Array<{ game: { id: string } }>; reviews: Card[]; lists: Card[]; people: Array<{ id: string }> };
+type People = { items: Array<{ id: string; favorites: Array<{ game_id: string }> }> };
+
+async function eachRole<T>(read: () => Promise<T>): Promise<{ anon: T; service: T }> {
+  const answers: T[] = [];
+  for (const role of [s.asAnon, s.asService]) {
+    await s.asOwner();
+    await db.query('DELETE FROM private.explore_cache');
+    await role();
+    answers.push(await read());
+  }
+  return { anon: answers[0], service: answers[1] };
+}
+
+test('the service role gets from explore_home and search_people exactly what anon gets', async () => {
+  await s.asOwner();
+  const club = (await db.query("INSERT INTO clubs(name, slug) VALUES ('Clube Fechado', 'clube-fechado') RETURNING id")).rows[0].id;
+  await db.query("SELECT set_config('clube.custom_game_write', 'on', true)");
+  await db.query("INSERT INTO games(id, title, custom_club_id) VALUES ($1, 'Jogo do clube', $2)", [CUSTOM, club]);
+  await db.query("INSERT INTO club_memberships(club_id, user_id, role, status) VALUES ($1, $2, 'member', 'active')", [club, OPEN.id]);
+  await db.query('INSERT INTO favorite_games(user_id, game_id) VALUES ($1, $2)', [OPEN.id, CUSTOM]);
+  await db.query("SELECT set_config('clube.custom_game_write', '', true)");
+  await db.query("INSERT INTO staff_posts(title, published_at) VALUES ('Publicado', now() - interval '1 day'), ('Agendado', now() + interval '1 day'), ('Rascunho', NULL)");
+  await db.query('INSERT INTO private.trending_snapshot(entries) VALUES ($1) ON CONFLICT (id) DO UPDATE SET entries = excluded.entries, computed_at = now()', [
+    JSON.stringify([CUSTOM, GAME].map((game_id) => ({ game_id, people: 3 }))),
+  ]);
+
+  const home = await eachRole(() => s.call<Home>('explore_home()'));
+  assert.deepEqual(home.service, home.anon);
+  assert.deepEqual(home.service.posts.map(({ title }) => title), ['Publicado']);
+  assert.deepEqual(home.service.trending.map(({ game }) => game.id), [GAME]);
+  assert.deepEqual(home.service.reviews.map(({ user, log }) => [user.id, log?.visibility]), [[OPEN.id, 'public']]);
+  assert.deepEqual(home.service.lists.map(({ user, list }) => [user.id, list?.visibility]), [[OPEN.id, 'public']]);
+  assert.deepEqual(home.service.people.map((who) => who.id), [OPEN.id]);
+
+  const found = await eachRole(() => s.call<People>('search_people()'));
+  assert.deepEqual(found.service, found.anon);
+  assert.deepEqual(found.service.items.map((who) => [who.id, who.favorites.map(({ game_id }) => game_id)]), [[OPEN.id, [GAME]]]);
+});
+
+test('public_game_lists without the deleted accounts gives the service role the lists search_lists gives anon', async () => {
+  await s.asAnon();
+  const visitor = (await s.call<{ items: Card[] }>('search_lists()')).items;
+  assert.deepEqual(visitor.map(({ user, list }) => [user.id, list?.visibility]), [[OPEN.id, 'public']]);
+  await s.asService();
+  const cards = (await s.call<{ items: Card[] }>('public_game_lists($1)', [GAME])).items;
+  const live = (await db.query('SELECT id::text AS id FROM profiles WHERE id = ANY ($1) AND deleted_at IS NULL', [cards.map(({ user }) => user.id)])).rows.map((row) => row.id);
+  assert.deepEqual(cards.filter(({ user }) => live.includes(user.id)), visitor);
+});
+
+test('the club card is the same for anon and the service role, and an archived club has none', async () => {
+  await s.asUser(OPEN);
+  const club = await s.call<string>('(create_club($1, $2)).id', ['Clube Leitura', 'clube-leitura']);
+  const card = () => s.call('public_club_card($1, true)', ['clube-leitura']);
+  await s.asAnon();
+  const visitor = await card();
+  assert.ok(visitor);
+  await s.asService();
+  assert.deepEqual(await card(), visitor);
+  await s.asOwner();
+  await db.query('UPDATE clubs SET archived_at = now() WHERE id = $1', [club]);
+  await s.asService();
+  assert.equal(await card(), null);
+});

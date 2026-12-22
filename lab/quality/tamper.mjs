@@ -15,6 +15,12 @@ const out = join(dirname(source), "tamper", basename(source));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+const logThrottle = (dir, log, guards) =>
+  editText(dir, log, (text) => {
+    const rows = text.trimEnd().split("\n");
+    const last = { ...JSON.parse(rows.pop()), thermalThrottle: guards.map((guard) => guard.thermalThrottle) };
+    return [...rows, JSON.stringify(last), ""].join("\n");
+  });
 const editText = (dir, path, change) => writeFileSync(join(dir, path), change(readFileSync(join(dir, path), "utf8")));
 const editJson = (dir, path, change) =>
   editText(dir, path, (raw) => {
@@ -301,11 +307,50 @@ const cases = [
     change: (dir) => {
       let note = "";
       editJson(dir, "latency.json", (value) => {
-        const { after } = value.thermalThrottle;
-        note = `thermalThrottle.after.package ${after.package}→${after.package + 1}, throttled left false`;
+        const { after } = value.batches[0].thermalThrottle;
+        note = `batch 1 thermalThrottle.after.package ${after.package}→${after.package + 1} in the record and the log, throttled left false`;
         after.package += 1;
+        logThrottle(dir, "latency.log", value.batches);
       });
       return note;
+    },
+  },
+  {
+    name: "cooldown skipped",
+    gate: "measurements",
+    change: (dir) => {
+      editJson(dir, "latency.json", (value) => delete value.batches[0].cooldown);
+      return "latency.json without its first batch's cooldown";
+    },
+  },
+  {
+    name: "throttled attempt hidden",
+    gate: "measurements",
+    change: (dir) => {
+      editText(dir, "latency.log", (text) => text.replace("\n", '\nAttempt 1 was throttled: {"before":{"core":0,"package":0},"after":{"core":0,"package":1}}\n'));
+      return "latency.log reports a throttled attempt that latency.json does not list";
+    },
+  },
+  {
+    name: "cold start throttled",
+    gate: "measurements",
+    change: (dir) => {
+      let note = "";
+      editJson(dir, "android/startup.json", (value) => {
+        const { after } = value.batches[0].thermalThrottle;
+        note = `startup batch 1 thermalThrottle.after.core ${after.core}→${after.core + 1} in the record and the log, throttled left false`;
+        after.core += 1;
+        logThrottle(dir, "startup.log", value.batches);
+      });
+      return note;
+    },
+  },
+  {
+    name: "iOS app with an associated domain",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "ios/build.json", (value) => (value.entitlements["com.apple.developer.associated-domains"] = ["webcredentials:clubedojogo.prismasoft.net"]));
+      return "ios/build.json carries associated-domains";
     },
   },
   {

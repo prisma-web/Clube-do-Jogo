@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { entitlementProblem } from "../audit/gates.mjs";
 import { supabaseKeys } from "../lib/accounts.mjs";
 import { currentLab, webUrl } from "../lib/lab.mjs";
 import { prebuildInputs } from "../lib/native.mjs";
@@ -67,17 +68,24 @@ else
   echo "expo prebuild and pod install skipped: the native project is the one generated from these tracked files, lock file and settings."
 fi
 echo "native project $(tree)"
+cat > ../lab.entitlements <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>keychain-access-groups</key><array><string>$(AppIdentifierPrefix)${lab.ios.appId}</string></array></dict></plist>
+PLIST
+entitlements=$(cd .. && pwd)/lab.entitlements
 cd apps/mobile/ios
 workspace=$(ls -d *.xcworkspace | head -1)
 xcodebuild -workspace "$workspace" -scheme "\${workspace%.xcworkspace}" -configuration Release -sdk iphonesimulator \\
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath ../../../../build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tail -30
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath ../../../../build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \\
+  CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS="$entitlements" build | tail -30
 `,
   { timeout: 120 * 60 * 1000 },
 );
 
 const identity = { ...builtApp(lab, mac), xcode: mac.read("xcodebuild -version | head -1") };
-if (identity.entitlements !== "none")
-  throw Error(`${identity.app} carries entitlements. The lab's simulator build must be unsigned, so that it reaches no associated domain.`);
+const refused = entitlementProblem(identity.entitlements, lab.ios.appId);
+if (refused) throw Error(`${identity.app} ${refused}`);
 const record = {
   revision: execFileSync("git", ["-C", lab.root, "rev-parse", "--verify", "HEAD"], { encoding: "utf8" }).trim(),
   host: mac.host,

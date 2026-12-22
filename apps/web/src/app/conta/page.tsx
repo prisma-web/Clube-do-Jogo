@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { accountLabels, productUpdateTitle } from "@clube-do-jogo/domain";
-import { Bell, FileText, Gamepad2, HeartHandshake, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { accountLabels, productUpdateTitle, SUPPORT_PATH } from "@clube-do-jogo/domain";
+import { Bell, FileText, Gamepad2, HeartHandshake, LifeBuoy, Lock, LogOut, Megaphone, Palette, ScrollText, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { PlatformsSheet } from "@/components/diary/platforms-sheet";
@@ -47,6 +47,7 @@ export default function AccountSettings() {
             onClick={openProductUpdate}
           />
         ) : null}
+        <ListRow leading={<LifeBuoy className="size-5" />} title={accountLabels.support} href={SUPPORT_PATH} />
         <ListRow leading={<HeartHandshake className="size-5" />} title={accountLabels.community} href="/legal/comunidade" />
         <ListRow leading={<ScrollText className="size-5" />} title={accountLabels.terms} href="/legal/termos" />
         <ListRow leading={<FileText className="size-5" />} title={accountLabels.privacyPolicy} href="/legal/privacidade" />

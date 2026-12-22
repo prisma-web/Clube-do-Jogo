@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { declaration } from "../contract/typecheck.mjs";
-import { throttledBetween } from "../lib/thermal.mjs";
+import { COOLDOWN, throttledBetween } from "../lib/thermal.mjs";
 import { decodePng } from "./png.mjs";
 
 export const SUITES = [
@@ -64,8 +64,8 @@ export const CATALOG_COMMANDS = [
 ].map(([name, command]) => ({ name, command }));
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
-export const LATENCY = { count: 20, warmup: 5, unit: "ms", route: "accountExport", attempts: 5 };
-export const STARTUP = { count: 10, warmup: 5, unit: "ms" };
+export const LATENCY = { count: 100, warmup: 25, batches: 5, unit: "ms", route: "accountExport", attempts: 5 };
+export const STARTUP = { count: 10, warmup: 5, batches: 5, unit: "ms", attempts: 5 };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -109,12 +109,26 @@ function guarded(gate, check) {
   }
 }
 
+const ENTITLEMENTS = ["application-identifier", "keychain-access-groups"];
+
+export function entitlementProblem(entitlements, appId) {
+  const names = Object.keys(entitlements ?? {});
+  const others = names.filter((name) => !ENTITLEMENTS.includes(name));
+  if (others.length) return `carries ${others.join(", ")}; the lab's build may hold only its Keychain group, so that it reaches no associated domain`;
+  const own = (value) => typeof value === "string" && value.replace(/^[A-Z0-9]{10}\./, "") === appId;
+  if (names.includes("application-identifier") && !own(entitlements["application-identifier"])) return "names another application-identifier than the lab's app";
+  const groups = entitlements?.["keychain-access-groups"];
+  if (!Array.isArray(groups) || groups.length !== 1 || !own(groups[0])) return "has no Keychain group of its own, so it cannot keep a session";
+  return null;
+}
+
 export function latencyStats(samples) {
   const sorted = [...samples].sort((a, b) => a - b);
   const n = sorted.length;
   const middle = Math.floor(n / 2);
   return {
     min: round(sorted[0]),
+    p25: round(sorted[Math.ceil(0.25 * n) - 1]),
     median: round(n % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2),
     p95: round(sorted[Math.ceil(0.95 * n) - 1]),
     max: round(sorted[n - 1]),
@@ -227,36 +241,84 @@ function sampleProblems(name, measured, expected, machine) {
   return problems.map((problem) => `${name}: ${problem}`);
 }
 
+const counts = (pair) =>
+  [pair?.before?.core, pair?.before?.package, pair?.after?.core, pair?.after?.package].every((value) => Number.isInteger(value) && value >= 0);
+
+function lastJson(raw) {
+  try {
+    return JSON.parse(lines(raw).at(-1));
+  } catch {
+    return null;
+  }
+}
+
+function guardProblems(guard, expected) {
+  const problems = [];
+  const throttle = guard?.thermalThrottle;
+  if (!counts(throttle)) problems.push("the machine's thermal throttle counters before and after are not recorded");
+  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
+    problems.push("a thermal throttle counter went down during the measurement");
+  else if (throttledBetween(throttle.before, throttle.after))
+    problems.push(
+      `the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
+    );
+  const discarded = guard?.discardedAttempts;
+  if (!Array.isArray(discarded) || discarded.length >= expected.attempts)
+    problems.push(`discarded attempts are not recorded, or there are ${expected.attempts} or more`);
+  else if (!discarded.every((attempt) => counts(attempt) && throttledBetween(attempt.before, attempt.after)))
+    problems.push("an attempt was discarded although the throttle counters it recorded did not move");
+  else if (!discarded.every(({ samples }) => samples?.length === expected.count / expected.batches && samples.every((value) => Number.isFinite(value) && value > 0)))
+    problems.push("a discarded attempt does not record its samples");
+  const cooldown = guard?.cooldown;
+  if (!["quietMs", "limitMs", "intervalMs"].every((key) => cooldown?.[key] === COOLDOWN[key]))
+    problems.push(`did not wait with the lab's cooldown ${JSON.stringify(COOLDOWN)}`);
+  else if (!(cooldown.waitedMs >= cooldown.quietMs && cooldown.waitedMs <= cooldown.limitMs + cooldown.quietMs))
+    problems.push(`waited ${cooldown.waitedMs} ms for the machine to settle, outside ${cooldown.quietMs} to ${cooldown.limitMs + cooldown.quietMs} ms`);
+  return problems;
+}
+
+function throttleProblems(name, guards, expected, log) {
+  const problems = guards.flatMap((guard) => guardProblems(guard, expected));
+  const recorded = guards.flatMap((guard) => (guard?.discardedAttempts ?? []).map((attempt, index) => `Attempt ${index + 1} was throttled: ${JSON.stringify(attempt)}`));
+  if (JSON.stringify(lines(log).filter((line) => /^Attempt \d+ was throttled: /.test(line))) !== JSON.stringify(recorded))
+    problems.push("its log reports other throttled attempts than the ones recorded");
+  if (JSON.stringify(lastJson(log)?.thermalThrottle) !== JSON.stringify(guards.map((guard) => guard?.thermalThrottle)))
+    problems.push("its log ends with other thermal throttle counters than the ones recorded");
+  return problems.map((problem) => `${name}: ${problem}`);
+}
+
+function batchProblems(measured, expected) {
+  const { batches } = measured;
+  const problems = [];
+  if (!Array.isArray(batches) || batches.length !== expected.batches) return [`${batches?.length ?? 0} batches, expected ${expected.batches}`];
+  if (!batches.every((batch) => batch?.samples?.length === expected.count / expected.batches && batch.warmupSamples?.length === expected.warmup / expected.batches))
+    problems.push("a batch has another number of samples or warm-up samples");
+  if (!batches.every((batch) => [batch?.loadAverage?.before, batch?.loadAverage?.after].every((load) => load?.length === 3 && load.every(Number.isFinite))))
+    problems.push("a batch does not record its load average");
+  if (JSON.stringify([batches[0]?.loadAverage?.before, batches.at(-1)?.loadAverage?.after]) !== JSON.stringify([measured.loadAverage?.before, measured.loadAverage?.after]))
+    problems.push("the load average is not the one of its first and last batches");
+  for (const key of ["samples", "warmupSamples"])
+    if (JSON.stringify(batches.flatMap((batch) => batch?.[key])) !== JSON.stringify(measured[key])) problems.push(`${key} are not the ones of its batches`);
+  return problems;
+}
+
 export function gateMeasurements(files) {
   const latency = json(files, "latency.json");
   const startup = json(files, "android/startup.json");
   const build = json(files, "android/build.json");
   const machine = json(files, "machine.json");
-  const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
+  const measured = { latency: [latency, LATENCY], startup: [startup, STARTUP] };
+  const problems = Object.entries(measured).flatMap(([name, [value, expected]]) => [
+    ...sampleProblems(name, value, expected, machine),
+    ...batchProblems(value, expected).map((problem) => `${name}: ${problem}`),
+    ...throttleProblems(name, Array.isArray(value.batches) ? value.batches : [], expected, text(files, `${name}.log`)),
+  ]);
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
-  const throttle = latency.thermalThrottle;
-  const counters = [throttle?.before?.core, throttle?.before?.package, throttle?.after?.core, throttle?.after?.package];
-  if (!counters.every((value) => Number.isInteger(value) && value >= 0))
-    problems.push("latency: thermal throttle counters before and after are not recorded");
-  else if (throttle.after.core < throttle.before.core || throttle.after.package < throttle.before.package)
-    problems.push("latency: a thermal throttle counter went down during the measurement");
-  else if (throttledBetween(throttle.before, throttle.after))
-    problems.push(
-      `latency: the machine throttled during the measurement: core ${throttle.before.core}→${throttle.after.core}, package ${throttle.before.package}→${throttle.after.package}`,
-    );
-  const discarded = latency.discardedAttempts;
-  if (!Array.isArray(discarded) || discarded.length >= LATENCY.attempts)
-    problems.push(`latency: discarded attempts are not recorded, or there are ${LATENCY.attempts} or more`);
-  else if (!discarded.every((attempt) => attempt?.before && attempt.after && throttledBetween(attempt.before, attempt.after)))
-    problems.push("latency: an attempt was discarded although the throttle counters it recorded did not move");
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);
   if (typeof startup.target !== "string" || !startup.target.includes("emulator") || !startup.target.includes("not a phone"))
     problems.push("startup: does not say it measures an emulator and not a phone");
-  const thermal = startup.thermalStatus;
-  if (![thermal?.before, thermal?.after].every(Number.isInteger)) problems.push("startup: the device's thermal status before and after is not recorded");
-  else if (thermal.before !== 0 || thermal.after !== 0) problems.push(`startup: the device reported thermal status ${thermal.before} before and ${thermal.after} after`);
   if (!SHA256.test(startup.apk?.sha256 ?? "") || startup.apk.sha256 !== build.apk?.sha256) problems.push("startup: measured another APK than the one this run built");
   if (startup.installed?.sha256 !== build.apk?.sha256) problems.push("startup: the APK installed on the emulator when it was measured is not the one this run built");
   const device = json(files, "android/device.json");
@@ -265,7 +327,7 @@ export function gateMeasurements(files) {
   return verdictOf(
     "measurements",
     problems,
-    `latency median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms over ${latency.count} samples; cold start median ${startup.stats?.median} ms, p95 ${startup.stats?.p95} ms over ${startup.count} samples`,
+    `latency p25 ${latency.stats?.p25} ms, median ${latency.stats?.median} ms, p95 ${latency.stats?.p95} ms over ${latency.count} samples; cold start median ${startup.stats?.median} ms, p95 ${startup.stats?.p95} ms over ${startup.count} samples`,
   );
 }
 
@@ -365,7 +427,8 @@ export function gateFlow(files, { dbContainer, typecheck }) {
     iosSettings.EXPO_PUBLIC_SUPABASE_URL === local(ports.api) && iosSettings.EXPO_PUBLIC_API_BASE_URL === local(ports.web) && iosSettings.EXPO_PUBLIC_SITE_URL === local(ports.web),
     "the iOS app was not built against this lab's stack",
   );
-  expect(iosBuild.entitlements === "none", `the iOS build carries entitlements (${iosBuild.entitlements}), so it may reach the associated domain`);
+  const refused = entitlementProblem(iosBuild.entitlements, iosDevice.appId);
+  expect(!refused, `the iOS build ${refused}`);
   expect(iosBuild.revision === revision, `the iOS app was built from ${iosBuild.revision}, the run names ${revision}`);
   expect(SHA256.test(iosBuild.bundleSha256 ?? "") && SHA256.test(iosBuild.binarySha256 ?? ""), "the iOS build recorded no app");
   expect(hop4.build?.bundleSha256 === iosBuild.bundleSha256 && hop4.build?.binarySha256 === iosBuild.binarySha256, "hop 4 ran another iOS build than this run's");

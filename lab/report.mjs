@@ -1,6 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SUITES, parseSuiteCounts } from "./audit/gates.mjs";
+import { SUITES, latencyStats, parseSuiteCounts } from "./audit/gates.mjs";
+
+function discards({ batches }) {
+  const medians = batches.flatMap((batch) => batch.discardedAttempts.map(({ samples }) => latencyStats(samples).median));
+  return `Attempts discarded for throttling: ${medians.length}${medians.length ? `, with medians ${medians.join(", ")}` : ""}.`;
+}
 
 const folder = process.argv[2];
 if (!folder) throw Error("Usage: node lab/report.mjs <evidence folder>");
@@ -65,8 +70,8 @@ const out = [
     if (!latency) throw Error("latency.json is missing");
     const { stats } = latency;
     return [
-      `Signed-in \`${latency.method} ${latency.path}\` (${latency.route}), ${latency.count} sequential samples after ${latency.warmup} warm-up, in ${latency.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
-      `Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores. Thermal throttle events during the samples: core ${latency.thermalThrottle.after.core - latency.thermalThrottle.before.core}, package ${latency.thermalThrottle.after.package - latency.thermalThrottle.before.package}${latency.throttled ? ", THROTTLED" : ""}. Attempts discarded for throttling: ${latency.discardedAttempts.length}.`,
+      `Signed-in \`${latency.method} ${latency.path}\` (${latency.route}), ${latency.count} sequential samples in ${latency.batches.length} batches, ${latency.warmup} warm-up, in ${latency.unit}: min ${stats.min}, p25 ${stats.p25}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}. Compare runs by p25.`,
+      `Batch medians: ${latency.batches.map((batch) => latencyStats(batch.samples).median).join(", ")}. Load average ${latency.loadAverage.before.join(" ")} before and ${latency.loadAverage.after.join(" ")} after, ${latency.cores} cores${latency.throttled ? ", THROTTLED" : ""}. ${discards(latency)}`,
       `This measures ${latency.target}.`,
     ];
   }),
@@ -91,7 +96,8 @@ const out = [
     const { stats } = startup;
     return [
       `APK \`${build.apk.sha256}\` (${build.apk.bytes} bytes) built from \`${build.revision}\` in ${build.seconds} s, native project generation ${build.prebuild}. ${build.variant}.`,
-      `Cold start, ${startup.count} samples after ${startup.warmup} warm-up, in ${startup.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
+      `Cold start, ${startup.count} samples in ${startup.batches.length} batches, ${startup.warmup} warm-up, in ${startup.unit}: min ${stats.min}, median ${stats.median}, p95 ${stats.p95}, max ${stats.max}, mean ${stats.mean}.`,
+      `Batch medians: ${startup.batches.map((batch) => latencyStats(batch.samples).median).join(", ")}${startup.throttled ? ", THROTTLED" : ""}. ${discards(startup)}`,
       `This measures a ${startup.target}.`,
     ];
   }),

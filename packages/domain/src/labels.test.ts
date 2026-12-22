@@ -452,6 +452,7 @@ test('pins the account settings wording', () => {
     community: 'Regras da comunidade',
     terms: 'Termos de uso',
     privacyPolicy: 'Política de privacidade',
+    support: 'Suporte',
     signOut: 'Sair da conta',
   });
 });

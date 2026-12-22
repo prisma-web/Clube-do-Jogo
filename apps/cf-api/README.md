@@ -193,8 +193,9 @@ One `RateLimitDO` object (`visitor:catalog`) holds every count in one row. The s
 `retryAfterSeconds` runs out, so a refused visitor costs no more calls from that instance. After a `day` it logs once and
 counts visitors in memory until 00:00 UTC, 60 reads a minute each and 600 together on each instance: spending the day's
 calls on purpose loosens the limit but does not close the catalog to everyone else. Without the secret, without an
-answer in 3 s or with any other answer, the site refuses visitors with `503` and logs the reason once. Members never
-depend on this route.
+answer in 3 s or with any other answer, each instance counts visitors in memory with the same limits and logs the reason
+once. After a failed call it leaves the Worker alone for 30 s, then one read asks again. Members never depend on this
+route.
 
 ## Realtime
 
@@ -356,7 +357,7 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    | `EXPO_PROJECT_ID` | The expo.dev project ID, the same UUID as the GitHub variable the app build reads (`docs/mobile-release.md`, "Push nos celulares"); native registration answers `503` without it |
    | `EXPO_ACCESS_TOKEN` | Only with Expo enhanced push security |
    | `PUSH_ENQUEUE_SECRET`, `PUSH_WORKER_SECRET` | Two separate random secrets (`openssl rand -base64 32`). The web server needs the same `PUSH_ENQUEUE_SECRET` |
-   | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, signed-out visitors get `503` on the catalog |
+   | `VISITOR_LIMIT_SECRET` | A random secret (`openssl rand -hex 32`), the same value as the Vercel variable of that name. Without it on either side, each instance of the site counts signed-out visitors in memory, a looser limit |
    | `TRENDING_CRON_URL`, `TRENDING_CRON_SECRET` | `https://clubedojogo.prismasoft.net/api/explore/trending` and the Vercel `CRON_SECRET`, set in the same step that disables the GitHub workflow (runbook section 8) |
 
 3. `npx wrangler d1 migrations list OPS_DB --remote` to see what is pending, then

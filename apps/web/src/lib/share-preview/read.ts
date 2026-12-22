@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
+import { headers } from "next/headers";
 import {
   ClubRpcError,
   fetchFavorites,
@@ -30,12 +31,14 @@ import { isInviteToken } from "@clube-do-jogo/domain/invites";
 import { catalog } from "@/lib/catalog";
 import { publicClubGame, visitorCatalogGame } from "@/lib/catalog-game";
 import { cfBackend } from "@/lib/cf-backend";
+import { anonymousGate } from "@/lib/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createVisitorClient } from "@/lib/supabase/server";
 import { SHARE_FAN_MAX, SHARE_WALL_COVERS } from "./composition";
 import { shareImagePath } from "./path";
 
 const DESIGN = "1";
-const FRESH = { game: 900, person: 60, wall: 86_400 } as const;
+const FRESH = { game: 900, person: 60, club: cfBackend ? 3600 : 60, wall: 86_400 } as const;
 const PROFILE_FAVORITES = 4;
 const WALL_PAGE = 40;
 const WALL_SPARE = 8;
@@ -91,7 +94,7 @@ const coverOf = (game: { title: string; image_url?: string | null }): ShareCover
 
 export function readShareGame(id: string): Promise<ShareGame | null> {
   return fresh(FRESH.game, ["game", id], async () => {
-    const game = cfBackend ? await visitorCatalogGame(id) : await publicClubGame(id);
+    const game = cfBackend ? await visitorCatalogGame(id) : await publicClubGame(createVisitorClient(), id);
     return (
       game && {
         title: game.title,
@@ -144,12 +147,18 @@ export function readShareProfile(id: string): Promise<ShareProfile | null> {
   });
 }
 
-export function readShareClub(slug: string) {
-  return fresh(FRESH.person, ["club", slug], () => readPublicClubCard(createVisitorClient(), slug));
+async function clubCardDatabase(caller: Headers) {
+  if (!cfBackend) return createVisitorClient();
+  const gate = await anonymousGate(caller);
+  if (gate !== "ok") throw new Error(`The visitor limit answered ${gate}`);
+  const db = createAdminClient();
+  if (!db) throw new Error("The server has no token for the Neon Data API");
+  return db;
 }
 
-export function readShareClubPicture(slug: string) {
-  return readPublicClubCard(createVisitorClient(), slug, true);
+export async function readShareClub(slug: string) {
+  const caller = await headers();
+  return fresh(FRESH.club, ["club", slug], async () => readPublicClubCard(await clubCardDatabase(caller), slug, true));
 }
 
 export async function readShareInvite(token: string) {

@@ -51,13 +51,13 @@ only after the audit passes.
 | worker | Runs `apps/cf-api` in `workerd` through `wrangler dev --local` on 43187 with a signing key made for the run and D1 migrated on disk, requests five routes, checks the JWKS is that key's public half, and stops it |
 | catalog | Against the lab's own catalog database: migrate, import the pilot snapshot, then the catalog worker's recovery and portability suites |
 | contract | Requests against the stack for health and the invite routes; each body is type-checked by `tsc` against its entry in `packages/data/src/api-contracts.ts` |
-| latency | 20 signed-in `GET /api/account/export` samples after 5 warm-up, raw samples kept |
+| latency | 100 signed-in `GET /api/account/export` samples in 5 batches, each after its own cooldown and 5 warm-up, raw samples kept |
 | clean | Rebuilds the stack again so the flow starts from known state |
 | android-build | Generates the native project again when a tracked file of `apps/mobile` outside `src`, the lock file or a setting changed, or when the project on disk is no longer the one it generated, and builds the release APK (development application id, JavaScript embedded, x86_64) pointed at the lab stack |
-| ios-build | Mirrors the tracked files to the Mac named by `LAB_IOS_HOST`, runs the dependency check there, generates the native project and installs pods again under the same rule as Android, and builds the app for the simulator (Release, JavaScript embedded, unsigned) |
+| ios-build | Mirrors the tracked files to the Mac named by `LAB_IOS_HOST`, runs the dependency check there, generates the native project and installs pods again under the same rule as Android, and builds the app for the simulator (Release, JavaScript embedded, signed locally for the Keychain only) |
 | android-up | Boots the `clube-a16` virtual device read-only and headless on port 5584, installs the APK, reads back the hash of the APK the device has installed and reverses the stack's ports into it |
 | ios-up | Creates and boots this lab's own simulator on the Mac, installs the app, reads back the hashes of the app the simulator has installed, and opens an SSH tunnel so the Mac's 54381 and 43122 reach this stack |
-| startup | 10 cold starts after 5 warm-up, `TotalTime` from `am start -W`, raw samples kept, with the device's thermal status read before and after |
+| startup | 10 cold starts in 5 batches, each after its own cooldown and 1 warm-up, `TotalTime` from `am start -W`, raw samples kept, under the same thermal guard as latency: this machine's throttle counters, not the emulator's thermal status, which a virtual device always reports as 0 |
 | flow | Hops 1 and 2 in Playwright (`lab/playwright.config.mjs`, headless, one worker, no retries), hop 3 in the Android app through `adb`, hop 4 in the iOS app through Maestro (`lab/ios/hop4.yaml`) |
 | state | Reads the club's invites and memberships through `docker exec` in this lab's database container |
 
@@ -81,8 +81,18 @@ and says so. On the Mac the lab keeps a mirror of the tracked files, `node_modul
 `LAB_IOS_HOST` is no longer set; the cache stays for the next build. `lab:down` runs every stage even when one fails
 and exits non-zero naming the ones that did; when the Mac is unreachable it stops everything local and says the
 simulator may still be there. `lab:reset` goes on in that one case and stops for any other failure, a tunnel that
-will not close included. Only what git tracks is mirrored to the Mac. The simulator build is unsigned and the build
-step fails if the app carries entitlements, so the associated domain in the app's config is never contacted.
+will not close included. Only what git tracks is mirrored to the Mac. The simulator build is signed locally
+with the app's identifier and Keychain group and nothing else, because the app keeps its session in the Keychain and iOS refuses an
+unsigned app there. The build step and the audit refuse any other entitlement, so the associated domain in the app's
+config is never contacted.
+
+Maestro starts its iOS driver as an `xcodebuild test-without-building` on the Mac, and a failed hop 4 can leave it
+running with no parent. Hop 4 stops it when Maestro ends or runs out of time, and `lab:down` stops it before deleting the simulator. Both
+stop only an `xcodebuild` of Maestro's driver whose destination is this lab's simulator, so other simulators and
+projects on the Mac keep theirs. `.local/lab/ios-udid` records that simulator, so `lab:down` finds its driver even when
+the simulator is already gone. When hop 4 fails, it also samples the Mac's own `testmanagerd` twice, 20 s apart. When the same
+thread waits in `rc_sync_request` for ReportCrash in both, it says so: no XCTest driver can start until the Mac
+restarts, and running again only adds a stuck thread.
 
 The Worker step refuses to run while `apps/cf-api` holds a `.dev.vars*` or `.env*` file other than `.env.example`,
 because `wrangler dev` would load it. It starts the Worker with the lab's own address as `JWT_ISSUER` and the lab's
@@ -111,10 +121,10 @@ The audit's gates are pure functions in `lab/audit/gates.mjs`, and each recomput
 | revisions | The recorded revision is not the checkout's `HEAD`, or the checkout has changes |
 | steps | Any step is missing, failed, skipped, repeated or out of order, a step's log is missing, empty or does not start with the command `lab/steps.sh` has for it, or `timings.txt` skips a step |
 | tests | A suite log (the lab's own suite included) has no single summary, any failure, cancellation or todo, counts below `lab/audit/floors.json`, or more skipped tests than its floors allow |
-| measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples; unit, count, warm-up samples, load, the run's core count, a time inside the run or the caveat is missing; the latency step's thermal throttle counters moved or are missing; the latency is of another route or signed out; the emulator reported a thermal status other than 0; or the cold start measured another APK than the one this run built and the emulator had installed |
+| measurements | The statistics in `latency.json` or `android/startup.json` do not recompute from their samples; unit, count, warm-up samples, load, the run's core count, a time inside the run or the caveat is missing; a batch's thermal throttle counters moved or are missing, its log disagrees with them, it did not wait with the lab's cooldown, or it discarded five attempts, one whose counters did not move or one without its samples; the latency is of another route or signed out, or either one's samples are not those of its five batches; or the cold start measured another APK than the one this run built and the emulator had installed |
 | contract | `tsc`, run again by the audit on the recorded bodies, refuses one; a problem was recorded; the requests or statuses are not the expected eight; health is not ready; or the invite responses do not carry the created token, this run's club and one member |
 | services | The Worker did not answer its five routes as expected, its JWKS is not this run's key, it ran with another issuer, origin or address than the lab's, its log is missing, it was left running, or the catalog commands are not the expected ones, failed, ran elsewhere, imported fewer than the pilot's 100 games or left databases behind |
-| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, a time is older than the run, hop 3 did not run on the Android app, or the APK built from this revision is not the one the emulator reported as installed when it was set up and when hop 3 ran, the APK was built against another stack, the emulator's ports are not this lab's, or hop 4 did not see the club in the iOS build of this revision: Maestro's log must show the lab's simulator, the launch of the lab's app, the club, the home tab and the screenshot, and the simulator must report the built app as installed |
+| flow | Hop 1's token and code do not map to one invite of hop 1's club and exactly one new active membership of hop 2's account in `state.json` from this lab's container, the club name differs across hops, hop 2's body fails `tsc` or counts another number of members, a time is older than the run, hop 3 did not run on the Android app, or the APK built from this revision is not the one the emulator reported as installed when it was set up and when hop 3 ran, the APK was built against another stack, the emulator's ports are not this lab's, or hop 4 did not see the club in the iOS build of this revision: Maestro's log must show the lab's simulator, the launch of the lab's app, the club, the home tab and the screenshot, the simulator must report the built app as installed, and that build must hold its own Keychain group and no entitlement besides that and its application identifier |
 | artifacts | A screenshot is missing, the same image as another, not a valid PNG, implausibly sized, has fewer than 64 colours or is more than 90% one colour |
 | verdict | `PASS` without an audit that passed every gate, or a report that says otherwise or is not this run's |
 
@@ -136,10 +146,25 @@ checks the audit rejects it under the right gate. Its copies and table go to `ev
 
 The catalog studio, sign-in through the Worker (it needs Google or a mail provider), the existing
 `test:e2e` suite (it needs a catalog snapshot the repository does not carry), `test:web`, and the production build.
-Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. The step waits
-up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds, reads them before and after
-its samples, and measures again, up to five times, when they moved. The audit refuses a run whose kept samples
-saw a counter move. The
+Latency measures `next dev` on a shared machine, so compare numbers only within one machine and load. Other
+projects' bursts change how fast the CPU runs the same request without moving a throttle counter: on a 32-thread
+machine at load 22 to 35, the median of 20 consecutive samples ranged from 49 to 166 ms within a few minutes on
+unchanged code. The step therefore spreads its samples over five batches. Compare runs by `p25`, the fastest quarter:
+contention only adds time, while slower code slows the fastest samples too. A slowdown that hits only some requests
+shows in the median and p95 instead. In the same test, pools of five consecutive batches still gave a `p25` between 53
+and 88 ms. So one run against another does not prove a small regression, and the audit sets no latency limit: to
+compare two revisions, alternate several runs of each. Each batch of
+latency and of cold starts waits up to three minutes for the CPU's thermal throttle counters to stay still for ten seconds,
+reads them before and after its samples, and discards the attempt when they moved, up to five attempts a batch. The
+batches are short because the work itself heats the CPU: on an idle machine about one cold start in five moved the
+counters, so 15 in a row almost never stayed still. Discarding favours cool,
+fast attempts, so code that heats the CPU more can look better than it is: the record keeps the samples of every
+discarded attempt and the report shows their number and medians. Compare those between runs too. Each
+latency attempt signs in a new account, because the route allows one account 60 requests a minute. The audit
+refuses a run whose kept samples saw a counter move, whose step log disagrees with the counters or discarded attempts
+it recorded, or that did not wait with the lab's cooldown. The counters exist only on Intel CPUs under Linux, so
+elsewhere both steps fail on purpose. They count thermal events, not power-limit slowdowns, and a throttle that
+lasts through a whole attempt moves them only when it starts or ends. The
 screenshots show the flow ran; nothing compares them with a design.
 
 The audit catches evidence that contradicts itself or the committed code. It does not catch a folder forged whole by

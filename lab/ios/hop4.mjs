@@ -4,6 +4,7 @@ import { PASSWORD } from "../lib/accounts.mjs";
 import { currentLab } from "../lib/lab.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
 import { assertBuiltAppInstalled, recordedSimulator } from "./device.mjs";
+import { closeHop, maestroArguments } from "./driver.mjs";
 import { quote, recordedTunnel, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
@@ -24,28 +25,36 @@ const steps = readFileSync(join(lab.root, "lab/ios/hop4.yaml"), "utf8");
 if (!steps.includes("${CLUB_NAME}") || /[\r\n"\\]/.test(clubName)) throw Error(`cannot put the club name ${JSON.stringify(clubName)} into lab/ios/hop4.yaml`);
 const resolved = steps.replaceAll("${CLUB_NAME}", `"${clubName}"`);
 
-const log = mac.read(
-  `
+function runMaestro() {
+  const log = mac.read(
+    `
 rm -rf ${out} && mkdir -p ${out}
 print -r -- ${quote(resolved)} > ${out}/hop4.yaml
 export MAESTRO_CLI_NO_ANALYTICS=1
 set +e
-maestro --device ${device.udid} test --test-output-dir ${out} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} ${out}/hop4.yaml 2>&1
+maestro ${maestroArguments(device.udid, out)} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} ${out}/hop4.yaml 2>&1
 echo "maestro exit $?"
 `,
-  { timeout: 15 * 60 * 1000 },
-);
-const outcomes = log.split("\n").filter((line) => /\.\.\. ?(COMPLETED|FAILED)$|^maestro exit /.test(line.trim()) || / (COMPLETED|FAILED)$/.test(line));
-writeFileSync(join(flow, "hop4.log"), log.replaceAll(PASSWORD, "[lab password]") + "\n");
-console.log(outcomes.join("\n"));
-const exit = Number(/^maestro exit (\d+)$/m.exec(log)?.[1] ?? 1);
-if (exit === 0) {
+    { timeout: 15 * 60 * 1000 },
+  );
+  const outcomes = log.split("\n").filter((line) => /\.\.\. ?(COMPLETED|FAILED)$|^maestro exit /.test(line.trim()) || / (COMPLETED|FAILED)$/.test(line));
+  writeFileSync(join(flow, "hop4.log"), log.replaceAll(PASSWORD, "[lab password]") + "\n");
+  console.log(outcomes.join("\n"));
+  const exit = /^maestro exit (\d+)$/m.exec(log)?.[1];
+  if (exit !== "0") throw Error(`Maestro exited ${exit ?? "without a status"}`);
   const shot = mac.read(`find ${out} -name hop4.png | head -1`);
   if (!shot) throw Error("Maestro passed without a hop4.png");
   mac.fetch(shot, join(flow, "hop4.png"));
 }
-mac.run(`rm -rf ${out}`);
-if (exit !== 0) process.exit(1);
+
+let failure = null;
+try {
+  runMaestro();
+} catch (error) {
+  failure = error;
+}
+await closeHop(mac, device.udid, out, failure === null);
+if (failure) throw failure;
 writeFileSync(
   join(flow, "hop4.json"),
   JSON.stringify(

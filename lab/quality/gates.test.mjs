@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONTRACT_CASES, EXPECTED_STEPS, GATES, audit, latencyStats } from "../audit/gates.mjs";
+import { CONTRACT_CASES, EXPECTED_STEPS, GATES, audit, gateMeasurements, latencyStats } from "../audit/gates.mjs";
 import { declaration } from "../contract/typecheck.mjs";
 import { HEAD, REPORT, context, finished, goodEvidence, latency, png, stepLog, suiteLog } from "./fixture.mjs";
 
@@ -99,7 +99,7 @@ test("tests and steps: one suite's log copied over another's is refused", () => 
 });
 
 test("latencyStats recomputes from raw samples", () => {
-  assert.deepEqual(latencyStats([4, 1, 3, 2]), { min: 1, median: 2.5, p95: 4, max: 4, mean: 2.5 });
+  assert.deepEqual(latencyStats([4, 1, 3, 2]), { min: 1, p25: 1, median: 2.5, p95: 4, max: 4, mean: 2.5 });
   assert.equal(latencyStats(Array.from({ length: 20 }, (_, i) => i + 1)).p95, 19);
 });
 
@@ -111,13 +111,43 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.unit = "s"))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.warmup = 0))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.throttled = true))), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => (value.thermalThrottle.after.package += 1))), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => (value.thermalThrottle.after.core -= 1))), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.thermalThrottle)), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.discardedAttempts)), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => value.discardedAttempts.push({ before: { core: 1, package: 1 }, after: { core: 1, package: 2 } }))), []);
-  assert.deepEqual(failed(editJson("latency.json", (value) => value.discardedAttempts.push({ before: { core: 1, package: 1 }, after: { core: 1, package: 1 } }))), ["measurements"]);
-  assert.deepEqual(failed(editJson("latency.json", (value) => (value.discardedAttempts = Array(5).fill({ before: { core: 1, package: 1 }, after: { core: 1, package: 2 } })))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].thermalThrottle.after.package += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].thermalThrottle.after.core -= 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].thermalThrottle)), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].discardedAttempts)), ["measurements"]);
+  const throttledAttempt = { before: { core: 1, package: 1 }, after: { core: 1, package: 2 }, samples: Array(20).fill(40) };
+  const withDiscarded = (attempts, logged = attempts.length, inLog = attempts) => {
+    const files = editJson("latency.json", (value) => (value.batches[2].discardedAttempts = attempts));
+    const lines = files["latency.log"].split("\n");
+    lines.splice(1, 0, ...Array.from({ length: logged }, (_, i) => `Attempt ${i + 1} was throttled: ${JSON.stringify(inLog[i] ?? throttledAttempt)}`));
+    files["latency.log"] = lines.join("\n");
+    return files;
+  };
+  assert.deepEqual(failed(withDiscarded([throttledAttempt])), []);
+  assert.deepEqual(failed(withDiscarded([throttledAttempt], 0)), ["measurements"]);
+  for (const samples of [undefined, [], Array(19).fill(40), Array(20).fill(-1)]) assert.match(gateMeasurements(withDiscarded([{ ...throttledAttempt, samples }])).reason, /^latency: a discarded attempt does not record its samples$/);
+  assert.deepEqual(failed(withDiscarded([], 1)), ["measurements"]);
+  assert.deepEqual(failed(withDiscarded([throttledAttempt], 1, [{ ...throttledAttempt, before: { core: 1, package: 0 } }])), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].cooldown.waitedMs = 1e9))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[0].loadAverage.before = [9, 9, 9]))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].loadAverage)), ["measurements"]);
+  assert.deepEqual(failed(withDiscarded([{ ...throttledAttempt, before: {}, after: { core: "x" } }])), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].thermalThrottle.after.core += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].cooldown)), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].cooldown = { quietMs: 0, limitMs: 180000, intervalMs: 1000, waitedMs: 0 }))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].cooldown.waitedMs = 0))), ["measurements"]);
+  assert.deepEqual(
+    failed(
+      edit("latency.log", (text) => text.replace('"package":90}}', '"package":91}}')),
+    ),
+    ["measurements"],
+  );
+  assert.deepEqual(failed(editJson("latency.json", (value) => value.batches[2].discardedAttempts.push({ ...throttledAttempt, after: throttledAttempt.before }))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].discardedAttempts = Array(5).fill(throttledAttempt)))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches)), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => value.batches.pop())), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[1].samples[0] += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[1].warmupSamples[0] += 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.loadAverage)), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.target = "production"))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.samples[0] = -1))), ["measurements"]);
@@ -126,9 +156,35 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.warmup = 0))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.target = "a phone"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalStatus.after = 2))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalStatus)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[2].thermalThrottle.after.core += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].thermalThrottle)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].discardedAttempts)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].cooldown)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => value.batches.pop())), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[1].samples[0] += 1))), ["measurements"]);
   assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
+});
+
+function withThrottle(path, log, change) {
+  const files = goodEvidence();
+  const value = JSON.parse(files[path]);
+  const guards = value.batches;
+  change(guards.at(-1).thermalThrottle);
+  files[path] = JSON.stringify(value);
+  const rows = files[log].trimEnd().split("\n");
+  rows[rows.length - 1] = JSON.stringify({ thermalThrottle: guards.map((guard) => guard.thermalThrottle) });
+  files[log] = rows.join("\n");
+  return gateMeasurements(files);
+}
+
+test("measurements: a throttle that the log and the record agree on is still refused", () => {
+  for (const [path, log] of [["latency.json", "latency.log"], ["android/startup.json", "startup.log"]]) {
+    assert.equal(withThrottle(path, log, () => {}).status, "pass");
+    assert.match(withThrottle(path, log, ({ after }) => (after.core += 1)).reason, /the machine throttled during the measurement: core 40→41/);
+    assert.match(withThrottle(path, log, ({ after }) => (after.package += 1)).reason, /the machine throttled during the measurement.*package 90→91/);
+    assert.match(withThrottle(path, log, ({ after }) => (after.core -= 1)).reason, /counter went down/);
+  }
 });
 
 test("measurements: another route, signed out, missing warm-up samples, other machine or measured before the run", () => {
@@ -284,7 +340,12 @@ test("flow: hop 4 on another simulator or app, without the home tab or the scree
     editJson("flow/hop4.json", (value) => delete value.installed),
     editJson("ios/build.json", (value) => (value.settings.EXPO_PUBLIC_API_BASE_URL = "https://clubedojogo.prismasoft.net")),
     editJson("ios/build.json", (value) => delete value.settings),
-    editJson("ios/build.json", (value) => (value.entitlements = "com.apple.developer.associated-domains")),
+    editJson("ios/build.json", (value) => (value.entitlements["com.apple.developer.associated-domains"] = ["webcredentials:clubedojogo.prismasoft.net"])),
+    editJson("ios/build.json", (value) => (value.entitlements["keychain-access-groups"] = ["com.other.app"])),
+    editJson("ios/build.json", (value) => (value.entitlements["keychain-access-groups"] = [`evil${value.bundleId}`])),
+    editJson("ios/build.json", (value) => (value.entitlements["application-identifier"] = "F8U78ZN84J.com.other.app")),
+    editJson("ios/build.json", (value) => (value.entitlements = {})),
+    editJson("ios/build.json", (value) => delete value.entitlements),
   ];
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });
@@ -313,10 +374,10 @@ test("flow: ports that are not the lab's, an app pointed elsewhere, or a screen 
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });
 
-test("measurements: a cold start on another device, a negative thermal status or no warm-up samples", () => {
+test("measurements: a cold start on another device, a throttle counter that went down or no warm-up samples", () => {
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.device.serial = "emulator-5554"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.device)), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalStatus.after = -1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[2].thermalThrottle.after.package -= 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.warmupSamples)), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.cores = 4))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.measuredAt = "2020-01-01T00:00:00.000Z"))), ["measurements"]);

@@ -99,6 +99,7 @@ export * from './auth';
 export * from './email-code';
 export * from './account';
 export * from './legal';
+export * from './support';
 export * from './hold-wheel';
 export * from './game-menu';
 export * from './game-page';
