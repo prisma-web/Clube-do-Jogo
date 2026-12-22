@@ -20,19 +20,26 @@ export function recordedSimulator(lab, mac = remote(lab)) {
 }
 
 export function builtApp(lab, mac) {
-  return JSON.parse(
+  const { signed, linked, ...app } = JSON.parse(
     mac.read(`
 cd ${mac.dir}/build/Build/Products/Release-iphonesimulator
 app=$(ls -d *.app | head -1)
 binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-signed=$(codesign -d --entitlements - "$app" 2>/dev/null | grep -c '<key>' || true)
-section=$(otool -l "$app/$binary" | grep -c __entitlements || true)
-printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","entitlements":"%s"}' "$app" \\
+plist=$(mktemp)
+as_json() { if [[ -s $plist ]]; then plutil -convert json -o - $plist; else echo '{}'; fi; }
+codesign -d --entitlements - --xml "$app" > $plist 2>/dev/null || true
+signed=$(as_json)
+: > $plist
+sections=$(otool -l "$app/$binary")
+if [[ $sections == *"sectname __entitlements"* ]]; then segedit "$app/$binary" -extract __TEXT __entitlements $plist; fi
+linked=$(as_json)
+rm -f $plist
+printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","signed":%s,"linked":%s}' "$app" \\
   "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" \\
-  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" \\
-  "$([[ $signed == 0 && $section == 0 ]] && echo none || echo present)"
+  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" "$signed" "$linked"
 `),
   );
+  return { ...app, entitlements: { ...signed, ...linked } };
 }
 
 export function installedApp(lab, mac, udid) {

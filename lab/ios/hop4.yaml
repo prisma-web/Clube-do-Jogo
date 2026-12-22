@@ -17,6 +17,11 @@ appId: com.clubedojogo.mobile.next
 - extendedWaitUntil:
     notVisible: Esqueci minha senha
     timeout: 60000
+- runFlow:
+    when:
+      visible: Agora Não|Not Now
+    commands:
+      - tapOn: Agora Não|Not Now
 - extendedWaitUntil:
     visible: ${CLUB_NAME}
     timeout: 60000

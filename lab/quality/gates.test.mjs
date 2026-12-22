@@ -335,7 +335,10 @@ test("flow: hop 4 on another simulator or app, without the home tab or the scree
     editJson("flow/hop4.json", (value) => delete value.installed),
     editJson("ios/build.json", (value) => (value.settings.EXPO_PUBLIC_API_BASE_URL = "https://clubedojogo.prismasoft.net")),
     editJson("ios/build.json", (value) => delete value.settings),
-    editJson("ios/build.json", (value) => (value.entitlements = "com.apple.developer.associated-domains")),
+    editJson("ios/build.json", (value) => (value.entitlements["com.apple.developer.associated-domains"] = ["webcredentials:clubedojogo.prismasoft.net"])),
+    editJson("ios/build.json", (value) => (value.entitlements["keychain-access-groups"] = ["com.other.app"])),
+    editJson("ios/build.json", (value) => (value.entitlements = {})),
+    editJson("ios/build.json", (value) => delete value.entitlements),
   ];
   cases.forEach((files, index) => assert.deepEqual(failed(files), ["flow"], `case ${index}`));
 });

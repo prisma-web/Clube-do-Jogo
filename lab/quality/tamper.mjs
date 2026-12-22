@@ -346,6 +346,14 @@ const cases = [
     },
   },
   {
+    name: "iOS app with an associated domain",
+    gate: "flow",
+    change: (dir) => {
+      editJson(dir, "ios/build.json", (value) => (value.entitlements["com.apple.developer.associated-domains"] = ["webcredentials:clubedojogo.prismasoft.net"]));
+      return "ios/build.json carries associated-domains";
+    },
+  },
+  {
     name: "report gutted",
     gate: "verdict",
     change: (dir) => {

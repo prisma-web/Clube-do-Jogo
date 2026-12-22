@@ -109,6 +109,17 @@ function guarded(gate, check) {
   }
 }
 
+const ENTITLEMENTS = ["application-identifier", "keychain-access-groups"];
+
+export function entitlementProblem(entitlements, appId) {
+  const names = Object.keys(entitlements ?? {});
+  const others = names.filter((name) => !ENTITLEMENTS.includes(name));
+  if (others.length) return `carries ${others.join(", ")}; the lab's build may hold only its Keychain group, so that it reaches no associated domain`;
+  const groups = entitlements?.["keychain-access-groups"];
+  if (!Array.isArray(groups) || groups.length !== 1 || !String(groups[0]).endsWith(appId)) return "has no Keychain group of its own, so it cannot keep a session";
+  return null;
+}
+
 export function latencyStats(samples) {
   const sorted = [...samples].sort((a, b) => a - b);
   const n = sorted.length;
@@ -412,7 +423,8 @@ export function gateFlow(files, { dbContainer, typecheck }) {
     iosSettings.EXPO_PUBLIC_SUPABASE_URL === local(ports.api) && iosSettings.EXPO_PUBLIC_API_BASE_URL === local(ports.web) && iosSettings.EXPO_PUBLIC_SITE_URL === local(ports.web),
     "the iOS app was not built against this lab's stack",
   );
-  expect(iosBuild.entitlements === "none", `the iOS build carries entitlements (${iosBuild.entitlements}), so it may reach the associated domain`);
+  const refused = entitlementProblem(iosBuild.entitlements, iosDevice.appId);
+  expect(!refused, `the iOS build ${refused}`);
   expect(iosBuild.revision === revision, `the iOS app was built from ${iosBuild.revision}, the run names ${revision}`);
   expect(SHA256.test(iosBuild.bundleSha256 ?? "") && SHA256.test(iosBuild.binarySha256 ?? ""), "the iOS build recorded no app");
   expect(hop4.build?.bundleSha256 === iosBuild.bundleSha256 && hop4.build?.binarySha256 === iosBuild.binarySha256, "hop 4 ran another iOS build than this run's");
