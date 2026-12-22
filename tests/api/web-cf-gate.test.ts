@@ -90,8 +90,19 @@ async function signed(claims: Record<string, unknown>, { expires = true } = {}) 
   return (expires ? token.setExpirationTime('5m') : token).sign(privateKey);
 }
 
-function call(path: string, { method = 'GET', token, headers = {} }: { method?: string; token?: string; headers?: Record<string, string> } = {}) {
-  return proxy(new NextRequest(`http://localhost${path}`, { method, headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } }));
+type Call = { method?: string; token?: string; headers?: Record<string, string> };
+
+function answer(path: string, { method = 'GET', token, headers = {} }: Call = {}) {
+  const background: Promise<unknown>[] = [];
+  const request = new NextRequest(`http://localhost${path}`, { method, headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  return { response: proxy(request, { waitUntil: (work) => background.push(work) }), background };
+}
+
+async function call(path: string, options?: Call) {
+  const { response, background } = answer(path, options);
+  const answered = await response;
+  await Promise.all(background);
+  return answered;
 }
 
 beforeEach(() => {
@@ -196,6 +207,53 @@ test('the Worker counts the address of the visitor, hashed, not the one of the s
   assert.ok(!JSON.stringify(worker.hits).includes('203.0.113'));
 });
 
+test('a visitor is answered before the Worker counts the read, and the count outlives the answer', async () => {
+  let count = () => {};
+  const held = new Promise<void>((resolve) => (count = resolve));
+  limiter = async (body) => {
+    await held;
+    return countedByWorker(body);
+  };
+  const { response, background } = answer(GAME_PATH, visitor());
+  assert.equal((await response).status, 200);
+  assert.equal(visitors, undefined, 'not counted yet');
+  assert.equal(background.length, 1);
+  count();
+  await Promise.all(background);
+  assert.equal((visitors as VisitorState | undefined)?.all.hits, 1);
+});
+
+test('a burst of one visitor passes 60 reads on this server even before the Worker answers', async () => {
+  let count = () => {};
+  const held = new Promise<void>((resolve) => (count = resolve));
+  limiter = async (body) => {
+    await held;
+    return countedByWorker(body);
+  };
+  const eager = visitor('203.0.113.31');
+  const burst = Array.from({ length: 200 }, () => answer(GAME_PATH, eager));
+  const statuses = (await Promise.all(burst.map(({ response }) => response))).map(({ status }) => status);
+  assert.equal(statuses.filter((status) => status === 200).length, 60);
+  assert.equal(statuses.filter((status) => status === 429).length, 140);
+  count();
+  await Promise.all(burst.flatMap(({ background }) => background));
+  assert.equal(limitCalls().length, 60);
+});
+
+test('reads the visitor made on other servers count here from the first answer of the Worker', async (t) => {
+  const start = Date.now();
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  limiter = () => answers('client', 20);
+  const eager = visitor('203.0.113.32');
+  assert.equal((await call(GAME_PATH, eager)).status, 200, 'answered before the refusal arrives');
+  for (let i = 0; i < 3; i += 1) assert.equal((await call(GAME_PATH, eager)).status, 429);
+  assert.equal(limitCalls().length, 1);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200, 'another visitor');
+  limiter = () => answers('ok');
+  t.mock.timers.setTime(start + 20_000);
+  assert.equal((await call(GAME_PATH, eager)).status, 200);
+});
+
 test('the 61st read of a visitor in a minute gets 429, and their next ones do not ask the Worker again until it ends', async (t) => {
   const start = Date.now();
   t.mock.timers.enable({ apis: ['Date'], now: start });
@@ -206,7 +264,7 @@ test('the 61st read of a visitor in a minute gets 429, and their next ones do no
   assert.equal(refused.headers.get('retry-after'), '60');
   assert.deepEqual(await refused.json(), { error: 'Muitas solicitações. Tente novamente em um minuto.' });
   assert.equal((await call(GAME_PATH, eager)).status, 429);
-  assert.equal(limitCalls().length, 61);
+  assert.equal(limitCalls().length, 60);
   assert.equal((await call(GAME_PATH, visitor())).status, 200, 'another visitor');
   t.mock.timers.setTime(start + 60_000);
   assert.equal((await call(GAME_PATH, eager)).status, 200);
@@ -217,6 +275,7 @@ test('when visitors together used the minute, nobody signed out asks the Worker 
   const start = Date.now();
   t.mock.timers.enable({ apis: ['Date'], now: start });
   limiter = () => answers('everyone', 40);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200, 'answered before the refusal arrives');
   for (let i = 0; i < 3; i += 1) assert.equal((await call(GAME_PATH, visitor())).status, 429);
   assert.equal(limitCalls().length, 1);
   limiter = () => answers('ok');
@@ -225,8 +284,9 @@ test('when visitors together used the minute, nobody signed out asks the Worker 
 });
 
 const WORKER_PAUSE_MS = 30_000;
+const COUNT_WINDOW_MS = 60_000;
 const UNAUTHORIZED: Reply = { status: 401, body: { error: 'unauthorized' } };
-let nextStart = Date.now();
+let nextStart = Date.now() + 600_000;
 
 function workerOutage(t: TestContext) {
   const log = t.mock.method(console, 'error', () => {});
@@ -266,6 +326,7 @@ for (const [reason, secret, logged] of [
     assert.match(lines()[0], logged);
     assert.ok(!/visitor-secret|203\.0\.113|192\.0\.2|503/.test(lines()[0]));
     process.env.VISITOR_LIMIT_SECRET = LIMIT_SECRET;
+    t.mock.timers.tick(COUNT_WINDOW_MS);
     await recover();
   });
 
@@ -274,12 +335,15 @@ test('while the Worker refuses the secret, this server counts visitors itself an
   limiter = () => UNAUTHORIZED;
   await assertCountedHere('203.0.113.60', '192.0.2');
   assert.equal(limitCalls().length, 1);
-  t.mock.timers.tick(WORKER_PAUSE_MS - 1);
-  await call(GAME_PATH, visitor());
-  assert.equal(limitCalls().length, 1);
-  t.mock.timers.tick(1);
-  await call(GAME_PATH, visitor());
+  t.mock.timers.tick(COUNT_WINDOW_MS);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
   assert.equal(limitCalls().length, 2);
+  t.mock.timers.tick(WORKER_PAUSE_MS - 1);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  assert.equal(limitCalls().length, 2);
+  t.mock.timers.tick(1);
+  assert.equal((await call(GAME_PATH, visitor())).status, 200);
+  assert.equal(limitCalls().length, 3);
   assert.equal(lines().length, 1);
   await recover();
 });
@@ -308,12 +372,15 @@ test('a visitor is served whenever the Worker does not answer with a verdict, an
   await recover();
 });
 
-test('a silent Worker holds back one visitor, not every one after, and only one asks when the pause ends', async (t) => {
+test('a silent Worker holds back nobody, and only one read asks when the pause ends', async (t) => {
   const { lines, recover } = workerOutage(t);
   limiter = () => new Promise<Reply>(() => {});
   const asked = performance.now();
-  assert.equal((await call(GAME_PATH, visitor())).status, 200);
-  assert.ok(performance.now() - asked < 8_000, 'the first visitor waits a few seconds at most');
+  const { response, background } = answer(GAME_PATH, visitor());
+  assert.equal((await response).status, 200);
+  assert.ok(performance.now() - asked < 1_000, 'the first visitor does not wait for the Worker');
+  await Promise.all(background);
+  assert.ok(performance.now() - asked < 8_000, 'the server gives up on the Worker after a few seconds');
   for (let i = 0; i < 5; i += 1) assert.equal((await call(GAME_PATH, visitor())).status, 200);
   assert.equal(limitCalls().length, 1);
   assert.equal(lines().length, 1);
@@ -333,6 +400,7 @@ test('a visitor the Worker refused stays refused when the Worker stops answering
   const { recover } = workerOutage(t);
   limiter = () => answers('client', 60);
   const eager = visitor('203.0.113.70');
+  assert.equal((await call(GAME_PATH, eager)).status, 200, 'answered before the refusal arrives');
   assert.equal((await call(GAME_PATH, eager)).status, 429);
   limiter = () => UNAUTHORIZED;
   assert.equal((await call(GAME_PATH, visitor())).status, 200);
