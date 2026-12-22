@@ -201,24 +201,36 @@ test('a visitor gets announced games with their announcement, linked games inclu
 });
 
 test('a game page opened signed out keeps its id when the reader signs in, and only then the game is written', async () => {
-  web.state.refuseTokenless = false;
   const params = { id: id(1, 3) };
   const visitor = await read<{ id: string }>('api/catalog/games/[id]', { params });
   assert.deepEqual(web.state.data, []);
   const member = (await (await signedIn('api/catalog/games/[id]', { params, rows: { games: [] } })).json()) as { id: string };
   assert.deepEqual(member, { ...visitor, created_at: '2026-12-01T00:00:00Z' });
-  assert.deepEqual(web.state.data, ['visitor GET games', 'service POST rpc/project_catalog_games']);
+  assert.deepEqual(web.state.data, ['member GET games', 'service POST rpc/project_catalog_games']);
   const known = await signedIn('api/catalog/games/[id]', { params: { id: GAME } });
   assert.equal(((await known.json()) as { id: string }).id, GAME);
-  assert.deepEqual(web.state.data, ['visitor GET games'], 'a game the club already has is only read');
+  assert.deepEqual(web.state.data, ['member GET games'], 'a game the club already has is only read');
 });
 
 test('a signed-in reader never gets a game under another id', async () => {
-  web.state.refuseTokenless = false;
   web.state.links = [{ catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: null, platform_ids: null }];
   const response = await signedIn('api/catalog/games/[id]', { params: { id: id(1, 1) }, rows: { games: [] } });
   assert.equal(response.status, 404);
-  assert.deepEqual(web.state.data, ['visitor GET games']);
+  assert.deepEqual(web.state.data, ['member GET games']);
+});
+
+test('a game that belongs to one club is not found here, whoever asks', async () => {
+  const custom = { id: id(8, 1), title: 'Jogo do clube', custom_club_id: id(7, 1) };
+  web.state.tables.games = (filters) => (filters.get('custom_club_id') === 'is.null' ? [] : [custom]);
+  try {
+    for (const as of ['member', 'visitor'] as const) {
+      const response = await web.call({ route: 'api/catalog/games/[id]', as, status: 404, params: { id: custom.id } });
+      assert.equal(response.status, 404, as);
+      assert.ok(!(await response.text()).includes(custom.title), as);
+    }
+  } finally {
+    delete web.state.tables.games;
+  }
 });
 
 test('a person who hides the profile or deletes the account is gone within the hour', async () => {
