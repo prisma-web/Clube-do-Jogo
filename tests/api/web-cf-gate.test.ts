@@ -442,6 +442,18 @@ test('when visitors used the day of the Worker, this server counts them itself u
   assert.deepEqual(neon.hits.filter(({ path }) => !path.endsWith('/api_gate')), []);
 });
 
+test('a read refused because visitors together used the minute does not spend the minute of that visitor', async (t) => {
+  const start = nextStart + 4 * 3_600_000;
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  limiter = () => answers('ok');
+  for (let i = 0; i < 600; i += 1) assert.equal((await call(GAME_PATH, visitor(`192.0.${2 + (i % 3)}.${i % 200}`))).status, 200, `visitor ${i + 1}`);
+  const insistent = visitor('203.0.113.80');
+  t.mock.timers.setTime(start + 30_000);
+  for (let i = 0; i < 60; i += 1) assert.equal((await call(GAME_PATH, insistent)).status, 429);
+  t.mock.timers.setTime(start + 60_000);
+  assert.equal((await call(GAME_PATH, insistent)).status, 200);
+});
+
 test('visitors counted here never push out the count of a member', async (t) => {
   t.mock.method(console, 'error', () => {});
   t.mock.timers.enable({ apis: ['Date'], now: nextStart + 2 * 3_600_000 });

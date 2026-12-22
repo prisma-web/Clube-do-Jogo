@@ -27,9 +27,13 @@ type ReadTimes = Map<string, number[]>;
 const memberReads: ReadTimes = new Map();
 const visitorReads: ReadTimes = new Map();
 
+function recentReads(reads: ReadTimes, actor: string, now: number): number[] {
+  return (reads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+}
+
 function allowInstanceRead(reads: ReadTimes, actor: string, limit = INSTANCE_READ_LIMIT): boolean {
   const now = Date.now();
-  const recent = (reads.get(actor) ?? []).filter((at) => now - at < INSTANCE_WINDOW_MS);
+  const recent = recentReads(reads, actor, now);
   const allowed = recent.length < limit;
   if (allowed) recent.push(now);
   reads.delete(actor);
@@ -173,6 +177,7 @@ function logLimitOnce(message: string) {
 }
 
 function instanceVisitorGate(key: string): AnonymousGateResult {
+  if (recentReads(visitorReads, EVERY_VISITOR, Date.now()).length >= INSTANCE_VISITOR_LIMIT) return "limited";
   return allowInstanceRead(visitorReads, key) && allowInstanceRead(visitorReads, EVERY_VISITOR, INSTANCE_VISITOR_LIMIT) ? "ok" : "limited";
 }
 
