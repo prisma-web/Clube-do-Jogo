@@ -313,9 +313,30 @@ test('a tap on "Votar rápido" made before the deck has loaded still opens it', 
   await hydrated(button);
   await expect.poll(() => held).toBe(true);
   await button.click();
-  await expect(deck(page)).toBeHidden();
+  await expect(button).toHaveAttribute('aria-busy', 'true');
   release();
   await currentTitle(page);
+});
+
+test('leaving the voting tab before the deck appears cancels it, and coming back does not open it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDeck(page);
+  await expect(deck(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+
+  const members = page.getByRole('tab', { name: 'Membros' });
+  await page.getByRole('button', { name: 'Votar rápido' }).evaluate((button: HTMLElement, tab) => {
+    button.click();
+    (tab as HTMLElement).click();
+  }, await members.elementHandle());
+  await expect(members).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Votar rápido' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Votação' }).click();
+  await expect(page.getByRole('button', { name: 'Votar rápido', includeHidden: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(deck(page)).toBeHidden();
 });
 
 async function reachLastCard(page: Page) {

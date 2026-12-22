@@ -269,7 +269,7 @@ export function VotingTab() {
     easing: "cubic-bezier(.22, 1, .36, 1)",
   });
 
-  useEffect(() => dropQuickVotingRequest, []);
+  useEffect(() => dropQuickVotingRequest, [clubId, selectedMonth]);
 
   useEffect(() => {
     if (!clubId || isDemo) return;
