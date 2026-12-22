@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CYCLE_SELECT,
   PUBLIC_PROFILE_COLUMNS,
   deleteNoteVersion,
   patchAccountProfile,
@@ -10,6 +11,7 @@ import {
   readActiveMembershipRows,
   readClubCycles,
   readCycleArt,
+  readCyclesFrom,
   redoCycleChange,
   setScopedClubGame,
   undoCycleChange,
@@ -88,6 +90,14 @@ test('the art of one month is read by that month', async () => {
   assert.deepEqual(await readCycleArt(database, 'club', '2026-11'), { description: 'Fuja.', screenshot_urls: [] });
   assert.deepEqual(reads[0].filters, [['eq', 'club_id', 'club'], ['eq', 'month', '2026-11']]);
   assert.equal(await readCycleArt(cycleDatabase([], []).database, 'club', '2026-11'), null);
+});
+
+test('a closing reads its own month and the one after it, never the whole club', async () => {
+  const calls: unknown[][] = [];
+  const query: Record<string, unknown> = { then: (resolve: (value: Result) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve) };
+  for (const name of ['select', 'eq', 'gte', 'order', 'limit']) query[name] = (...args: unknown[]) => (calls.push([name, ...args]), query);
+  await readCyclesFrom({ from: () => query } as unknown as DatabasePort, 'club', '2026-08');
+  assert.deepEqual(calls, [['select', CYCLE_SELECT], ['eq', 'club_id', 'club'], ['gte', 'month', '2026-08'], ['order', 'month', { ascending: true }], ['limit', 2]]);
 });
 
 test('the active cycle summary asks for the one active cycle and its game title', async () => {

@@ -209,7 +209,9 @@ function tableClient(tables: Record<string, unknown[]>, rankingFormula: 'prefere
         select: () => query,
         eq: () => query,
         in: () => query,
+        gte: () => query,
         order: () => query,
+        limit: () => query,
         delete() {
           writes.push({ table, op: 'delete' });
           return query;

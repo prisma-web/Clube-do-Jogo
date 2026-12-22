@@ -50,6 +50,12 @@ export async function readClubCycles(database: DatabasePort, clubId: string): Pr
   });
 }
 
+export async function readCyclesFrom(database: DatabasePort, clubId: string, month: string): Promise<ClubCycle[]> {
+  const { data, error } = await database.from('club_cycles').select(CYCLE_SELECT).eq('club_id', clubId).gte('month', month).order('month', { ascending: true }).limit(2);
+  if (error) throw error;
+  return (data || []) as unknown as ClubCycle[];
+}
+
 export async function readCycleArt(database: DatabasePort, clubId: string, month: string): Promise<CycleArt | null> {
   const { data, error } = await database.from('club_cycles').select(CYCLE_ART_SELECT).eq('club_id', clubId).eq('month', month);
   if (error) throw error;

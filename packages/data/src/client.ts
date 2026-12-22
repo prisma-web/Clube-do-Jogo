@@ -67,7 +67,7 @@ import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
-import { readClubCycles, readCycleArt, type CycleArt } from './club-cycles';
+import { readClubCycles, readCycleArt, readCyclesFrom, type CycleArt } from './club-cycles';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
 import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
@@ -948,7 +948,8 @@ export class DataClient {
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
-    const { cycles } = await this.readCycles(input.isDemo);
+    const cycles = input.isDemo ? this.demo.readCycles() : await withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', () =>
+      readCyclesFrom(this.client('ler ciclos'), this.requireClub('ler ciclos'), input.month));
     const cycle = cycles.find(item => item.month === input.month);
     if (!cycle?.game || cycle.status !== 'closed') return null;
     const game = cycle.game;
