@@ -15,7 +15,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryCacheKeeper, createQueryClient, keys, resetDemoSession } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient, fetchCycles, keys, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   getMobileApiTransport,
@@ -167,7 +167,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       const client = dataClientFor(clubId);
       return Promise.all([
         client.readSessionProfile(userId, false),
-        clubId ? client.readCycles(false) : Promise.resolve(NO_CYCLES),
+        clubId ? fetchCycles(queryClient, { sessionEpoch: sessionEpochRef.current, userId, isDemo: false, dataClient: client }) : Promise.resolve(NO_CYCLES),
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
@@ -188,7 +188,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       clubId,
       ...resolveCycleSelection(club ? cycleState : null, storedMonth),
     };
-  }, [dataClientFor]);
+  }, [dataClientFor, queryClient]);
 
   const rememberSession = useCallback((userId: string, loaded: ClubSessionLoad) => {
     try {
@@ -641,6 +641,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const generation = generationRef.current;
     const refreshedUserId = session.userId;
     const currentClubId = stateRef.current.clubId;
+    await queryClient.cancelQueries({ queryKey: keys.cycles({ sessionEpoch: sessionEpochRef.current, userId: refreshedUserId, isDemo: false, dataClient: dataClientFor(currentClubId) }) });
     const loaded = await loadClubSession(
       refreshedUserId,
       currentClubId,
@@ -656,7 +657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       error: null,
       ...loaded,
     }));
-  }, [authSource, bumpSessionEpoch, dataClientFor, dropClubQueries, forgetStoredQueries, loadClubSession, rememberSession, resetSessionBoundary]);
+  }, [authSource, bumpSessionEpoch, dataClientFor, dropClubQueries, forgetStoredQueries, loadClubSession, queryClient, rememberSession, resetSessionBoundary]);
 
   const isSessionCurrent = useCallback((epoch: number) => sessionEpochRef.current === epoch, []);
   const recheckSession = useCallback(() => recheckRef.current(), []);

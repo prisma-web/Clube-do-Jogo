@@ -2,7 +2,7 @@ import type { ClientSession } from './session';
 import { scopeOf } from './session';
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
-type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
+export type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
 
 const clubTag = (s: ClubScope) => s.dataClient.clubId ?? 'none';
 const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), clubTag(s)] as const;

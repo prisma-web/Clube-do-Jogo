@@ -1,22 +1,31 @@
 import { useEffect } from 'react';
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ClubMember, ClubPicture, CycleArt, CycleState } from '@clube-do-jogo/data';
 import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
-import { keys } from './keys';
+import { keys, type ClubScope } from './keys';
 import { useClientSession, type ClientSession } from './session';
 import { staleTimeOf } from './query-cache';
 import { voteLedger } from './votes';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (!!session.userId || session.isDemo);
 
+const cyclesQuery = (scope: ClubScope) =>
+  queryOptions<CycleState, Error>({
+    queryKey: keys.cycles(scope),
+    queryFn: () => scope.dataClient.readCycles(scope.isDemo),
+    staleTime: 60_000,
+  });
+
 export function useCycles() {
   const session = useClientSession();
   return useQuery<CycleState, Error>({
-    queryKey: keys.cycles(session),
+    ...cyclesQuery(session),
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
-    queryFn: () => session.dataClient.readCycles(session.isDemo),
-    staleTime: 60_000,
   });
+}
+
+export function fetchCycles(queryClient: QueryClient, scope: ClubScope): Promise<CycleState> {
+  return queryClient.fetchQuery({ ...cyclesQuery(scope), staleTime: 0, networkMode: 'always' });
 }
 
 export function useCycleArt(month: string, enabled = true) {

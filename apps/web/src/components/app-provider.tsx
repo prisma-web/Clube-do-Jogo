@@ -10,7 +10,6 @@ import {
   previewCycleUndo,
   readAccountProfile,
   readClubVoteLimit,
-  readClubCycles,
   redoCycleChange,
   setScopedClubGame,
   undoCycleChange,
@@ -814,14 +813,16 @@ function ClubStateProvider({
       setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [nextCycles, nextLimit] = await Promise.all([
-      readClubCycles(port.database, clubId),
+    const [cycleState, nextLimit] = await Promise.all([
+      dataClient.readCycles(false),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
+    const nextCycles = cycleState.cycles;
+    queryClient.setQueryData(keys.cycles(session), cycleState);
     applyCycles(nextCycles);
     setVoteLimit(nextLimit);
     if (userId) writeClubState(clubId, userId, { cycles: nextCycles, voteLimit: nextLimit });
-  }, [applyCycles, clubId, isDemo, port, userId]);
+  }, [applyCycles, clubId, dataClient, isDemo, port, queryClient, session, userId]);
 
   useEffect(() => {
     if (!clubId || !userId) return;

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { mock, test } from 'node:test';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { ClientSession } from '@clube-do-jogo/client';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -76,6 +78,7 @@ mock.module('../../apps/mobile/src/platform/index.ts', {
 const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
 
+const { ClientProvider, useCycles } = createRequire(import.meta.url)('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 const cfBackend = import('../../apps/mobile/src/platform/cf-backend');
 const appProvider = import('../../apps/mobile/src/boot/app-provider');
 
@@ -89,7 +92,7 @@ const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token
 const online: Reply = async () => tokens('access-online', 'rotated-refresh');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openApp(boot: Reply, stored = true) {
+async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (url: URL) => unknown[]; Child?: React.ComponentType } = {}) {
   const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
   cache.clear();
   saved.clear();
@@ -103,11 +106,12 @@ async function openApp(boot: Reply, stored = true) {
     {
       storage,
       fetch: async (input) => {
-        const path = new URL(String(input)).pathname;
+        const url = new URL(String(input));
+        const path = url.pathname;
         if (path === '/v1/auth/refresh') return refresh();
         if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
         if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
-        return Response.json([]);
+        return Response.json(rest?.(url) ?? []);
       },
     },
   );
@@ -115,7 +119,7 @@ async function openApp(boot: Reply, stored = true) {
   let context: ReturnType<typeof useAppInternal> | null = null;
   const Probe = () => {
     context = useAppInternal();
-    return null;
+    return Child ? React.createElement(Child) : null;
   };
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
   await act(async () => root.render(React.createElement(AppProvider, null, React.createElement(Probe))));
@@ -176,6 +180,36 @@ for (const [label, failure] of [
     await app.close();
   });
 }
+
+test('opening the app reads the club cycles once and the club screen reuses them', async (t) => {
+  const { useAppInternal } = await appProvider;
+  const clubId = '33333333-3333-4333-8333-333333333333';
+  const lists: string[] = [];
+  const shown: (string | undefined)[] = [];
+  const Months = () => {
+    shown.push(useCycles().data?.activeMonth);
+    return null;
+  };
+  const ClubScreen = () => {
+    const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
+    const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+    return React.createElement(ClientProvider, { value: session }, React.createElement(Months));
+  };
+  const app = await openApp(online, true, {
+    Child: ClubScreen,
+    rest(url) {
+      if (url.pathname.endsWith('/club_memberships')) return [{ role: 'member', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      lists.push(url.searchParams.get('club_id') ?? '');
+      return [{ id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }];
+    },
+  });
+  t.after(app.close);
+  await app.until('the cycles', () => shown.at(-1) === '2026-12');
+  assert.equal(app.current().activeMonth, '2026-12');
+  for (let attempt = 0; attempt < 10; attempt += 1) await act(tick);
+  assert.deepEqual(lists, [`eq.${clubId}`]);
+});
 
 test('the Cloudflare app opened offline signs in once the API answers', async () => {
   const app = await openApp(offline);
