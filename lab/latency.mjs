@@ -7,7 +7,7 @@ import { LATENCY, latencyStats } from "./audit/gates.mjs";
 import { accessToken, createAccount, supabaseKeys } from "./lib/accounts.mjs";
 import { currentLab, webUrl } from "./lib/lab.mjs";
 import { assertOwnStack } from "./lib/ownership.mjs";
-import { measureCool, throttledBetween } from "./lib/thermal.mjs";
+import { measureBatches } from "./lib/thermal.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
 if (!evidence || !runId) throw Error("EVIDENCE and LAB_RUN_ID must be set; run through npm run lab:verify");
@@ -38,31 +38,21 @@ async function attempt() {
   return { samples, warmupSamples, loadAverage: { before, after: loadavg() } };
 }
 
-const batches = [];
-for (let i = 0; i < LATENCY.batches; i++) batches.push(await measureCool(attempt, LATENCY.attempts));
-const samples = batches.flatMap((batch) => batch.samples);
-const warmup = batches.flatMap((batch) => batch.warmupSamples);
-const thermalThrottle = batches.map((batch) => batch.thermalThrottle);
+const measured = await measureBatches(attempt, LATENCY);
 const result = {
   route: "accountExport",
   method: route.method,
   path: route.path,
   signedIn: true,
   unit: LATENCY.unit,
-  count: samples.length,
-  warmup: warmup.length,
-  warmupSamples: warmup,
-  samples,
-  stats: latencyStats(samples),
+  ...measured,
+  stats: latencyStats(measured.samples),
   sequential: true,
-  loadAverage: { before: batches[0].loadAverage.before, after: batches.at(-1).loadAverage.after },
   cores: cpus().length,
-  batches,
-  throttled: thermalThrottle.some(({ before, after }) => throttledBetween(before, after)),
   target: "next dev on the lab stack, not a production build: these numbers measure the lab, not the product",
   measuredAt: new Date().toISOString(),
 };
 writeFileSync(join(evidence, "latency.json"), JSON.stringify(result, null, 2) + "\n");
 console.log(
-  JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, cores: result.cores, thermalThrottle, throttled: result.throttled }),
+  JSON.stringify({ stats: result.stats, loadAverage: result.loadAverage, cores: result.cores, thermalThrottle: result.batches.map((batch) => batch.thermalThrottle), throttled: result.throttled }),
 );

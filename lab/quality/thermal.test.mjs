@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { COOLDOWN, measureCool, settled, throttleCounts, throttledBetween } from "../lib/thermal.mjs";
+import { COOLDOWN, measureBatches, measureCool, settled, throttleCounts, throttledBetween } from "../lib/thermal.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "lab-thermal-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -92,4 +92,16 @@ test("thermal: a move of either counter is a throttle, and a cpu that went offli
 test("thermal: options given in part keep the lab's quiet window", async () => {
   const fake = clock([{ core: 0, package: 0 }]);
   assert.equal(await settled({ read: fake.read, sleep: fake.sleep, now: fake.now }), COOLDOWN.quietMs);
+});
+
+test("batches: a throttled batch is measured again alone, and the kept ones are pooled in order", async () => {
+  let runs = 0;
+  const load = (run) => ({ before: [run, 0, 0], after: [run, 1, 1] });
+  const attempt = async () => ({ samples: [++runs, runs + 0.5], warmupSamples: [runs * 10], loadAverage: load(runs) });
+  const result = await measureBatches(attempt, { batches: 3, attempts: 2 }, { read: counters(0, 0, 0, 1, 1, 1, 1, 1), settle: async () => 0, log: () => {} });
+  assert.deepEqual(result.samples, [1, 1.5, 3, 3.5, 4, 4.5]);
+  assert.deepEqual(result.warmupSamples, [10, 30, 40]);
+  assert.deepEqual([result.count, result.warmup, result.throttled], [6, 3, false]);
+  assert.deepEqual(result.loadAverage, { before: [1, 0, 0], after: [4, 1, 1] });
+  assert.deepEqual(result.batches.map((batch) => batch.discardedAttempts.length), [0, 1, 0]);
 });

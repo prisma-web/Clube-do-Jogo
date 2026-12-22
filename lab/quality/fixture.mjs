@@ -131,7 +131,10 @@ export const PORTS = { api: 54381, db: 54382, mail: 54384, web: 43122 };
 export const WORKER_PORT = 43187;
 const DEVICE = { serial: "emulator-5584", avd: "clube-a16" };
 
-export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
+export function android(batchSamples = [900, 910]) {
+  const loadAverage = { before: [1, 1, 1], after: [1, 1, 1] };
+  const batches = Array(5).fill({ samples: batchSamples, warmupSamples: [1500], loadAverage, cooldown: COOLED, thermalThrottle: THROTTLE, discardedAttempts: [] });
+  const samples = batches.flatMap((batch) => batch.samples);
   return {
     "android/build.json": JSON.stringify({
       revision: HEAD,
@@ -158,15 +161,13 @@ export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i *
       unit: "ms",
       count: samples.length,
       warmup: 5,
-      warmupSamples: [1500, 1000, 950, 940, 930],
+      warmupSamples: batches.flatMap((batch) => batch.warmupSamples),
       samples,
       stats: latencyStats(samples),
-      loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+      loadAverage,
       cores: 32,
       measuredAt: "2026-12-19T10:03:00.000Z",
-      cooldown: COOLED,
-      discardedAttempts: [],
-      thermalThrottle: THROTTLE,
+      batches,
       throttled: false,
       device: DEVICE,
       apk: APK,
@@ -329,7 +330,7 @@ export function goodEvidence() {
   };
   for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
   files["latency.log"] = measuredLog("latency", 5);
-  files["startup.log"] = measuredLog("startup", 1);
+  files["startup.log"] = measuredLog("startup", 5);
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }

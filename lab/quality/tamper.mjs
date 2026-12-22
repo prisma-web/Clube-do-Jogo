@@ -337,10 +337,10 @@ const cases = [
     change: (dir) => {
       let note = "";
       editJson(dir, "android/startup.json", (value) => {
-        const { after } = value.thermalThrottle;
-        note = `startup thermalThrottle.after.core ${after.core}→${after.core + 1} in the record and the log, throttled left false`;
+        const { after } = value.batches[0].thermalThrottle;
+        note = `startup batch 1 thermalThrottle.after.core ${after.core}→${after.core + 1} in the record and the log, throttled left false`;
         after.core += 1;
-        logThrottle(dir, "startup.log", [value]);
+        logThrottle(dir, "startup.log", value.batches);
       });
       return note;
     },

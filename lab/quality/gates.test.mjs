@@ -155,16 +155,20 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.warmup = 0))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.target = "a phone"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.apk.sha256 = "b".repeat(64)))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalThrottle.after.core += 1))), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.thermalThrottle)), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.discardedAttempts)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[2].thermalThrottle.after.core += 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].thermalThrottle)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].discardedAttempts)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches[2].cooldown)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.batches)), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => value.batches.pop())), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[1].samples[0] += 1))), ["measurements"]);
   assert.deepEqual(failed(without("android/startup.json")), ["measurements"]);
 });
 
 function withThrottle(path, log, change) {
   const files = goodEvidence();
   const value = JSON.parse(files[path]);
-  const guards = value.batches ?? [value];
+  const guards = value.batches;
   change(guards.at(-1).thermalThrottle);
   files[path] = JSON.stringify(value);
   const rows = files[log].trimEnd().split("\n");
@@ -372,7 +376,7 @@ test("flow: ports that are not the lab's, an app pointed elsewhere, or a screen 
 test("measurements: a cold start on another device, a throttle counter that went down or no warm-up samples", () => {
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.device.serial = "emulator-5554"))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.device)), ["measurements"]);
-  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.thermalThrottle.after.package -= 1))), ["measurements"]);
+  assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.batches[2].thermalThrottle.after.package -= 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => delete value.warmupSamples)), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.cores = 4))), ["measurements"]);
   assert.deepEqual(failed(editJson("android/startup.json", (value) => (value.measuredAt = "2020-01-01T00:00:00.000Z"))), ["measurements"]);

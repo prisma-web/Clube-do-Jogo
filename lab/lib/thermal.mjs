@@ -60,3 +60,19 @@ export async function measureCool(measure, attempts, { read = throttleCounts, se
     if (discardedAttempts.length === attempts) throw Error(`The machine throttled during each of ${attempts} attempts. Measure when it is cooler.`);
   }
 }
+
+export async function measureBatches(measure, { batches: count, attempts }, options) {
+  const batches = [];
+  for (let i = 0; i < count; i++) batches.push(await measureCool(measure, attempts, options));
+  const samples = batches.flatMap((batch) => batch.samples);
+  const warmupSamples = batches.flatMap((batch) => batch.warmupSamples);
+  return {
+    count: samples.length,
+    warmup: warmupSamples.length,
+    warmupSamples,
+    samples,
+    loadAverage: { before: batches[0].loadAverage.before, after: batches.at(-1).loadAverage.after },
+    batches,
+    throttled: batches.some(({ thermalThrottle: { before, after } }) => throttledBetween(before, after)),
+  };
+}

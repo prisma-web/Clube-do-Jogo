@@ -65,7 +65,7 @@ export const CATALOG_COMMANDS = [
 
 export const SCREENSHOTS = ["flow/hop1.png", "flow/hop3.png", "flow/hop4.png"];
 export const LATENCY = { count: 100, warmup: 25, batches: 5, unit: "ms", route: "accountExport", attempts: 5 };
-export const STARTUP = { count: 10, warmup: 5, unit: "ms", attempts: 5 };
+export const STARTUP = { count: 10, warmup: 5, batches: 5, unit: "ms", attempts: 5 };
 export const SCREENSHOT = { colours: 64, dominant: 0.9 };
 const COUNTS = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -285,18 +285,18 @@ function throttleProblems(name, guards, expected, log) {
   return problems.map((problem) => `${name}: ${problem}`);
 }
 
-function batchProblems(latency) {
-  const { batches } = latency;
+function batchProblems(measured, expected) {
+  const { batches } = measured;
   const problems = [];
-  if (!Array.isArray(batches) || batches.length !== LATENCY.batches) return [`latency: ${batches?.length ?? 0} batches, expected ${LATENCY.batches}`];
-  if (!batches.every((batch) => batch?.samples?.length === LATENCY.count / LATENCY.batches && batch.warmupSamples?.length === LATENCY.warmup / LATENCY.batches))
-    problems.push("latency: a batch has another number of samples or warm-up samples");
+  if (!Array.isArray(batches) || batches.length !== expected.batches) return [`${batches?.length ?? 0} batches, expected ${expected.batches}`];
+  if (!batches.every((batch) => batch?.samples?.length === expected.count / expected.batches && batch.warmupSamples?.length === expected.warmup / expected.batches))
+    problems.push("a batch has another number of samples or warm-up samples");
   if (!batches.every((batch) => [batch?.loadAverage?.before, batch?.loadAverage?.after].every((load) => load?.length === 3 && load.every(Number.isFinite))))
-    problems.push("latency: a batch does not record its load average");
-  if (JSON.stringify([batches[0]?.loadAverage?.before, batches.at(-1)?.loadAverage?.after]) !== JSON.stringify([latency.loadAverage?.before, latency.loadAverage?.after]))
-    problems.push("latency: the load average is not the one of its first and last batches");
+    problems.push("a batch does not record its load average");
+  if (JSON.stringify([batches[0]?.loadAverage?.before, batches.at(-1)?.loadAverage?.after]) !== JSON.stringify([measured.loadAverage?.before, measured.loadAverage?.after]))
+    problems.push("the load average is not the one of its first and last batches");
   for (const key of ["samples", "warmupSamples"])
-    if (JSON.stringify(batches.flatMap((batch) => batch?.[key])) !== JSON.stringify(latency[key])) problems.push(`latency: ${key} are not the ones of its batches`);
+    if (JSON.stringify(batches.flatMap((batch) => batch?.[key])) !== JSON.stringify(measured[key])) problems.push(`${key} are not the ones of its batches`);
   return problems;
 }
 
@@ -305,13 +305,13 @@ export function gateMeasurements(files) {
   const startup = json(files, "android/startup.json");
   const build = json(files, "android/build.json");
   const machine = json(files, "machine.json");
-  const problems = [...sampleProblems("latency", latency, LATENCY, machine), ...sampleProblems("startup", startup, STARTUP, machine)];
+  const measured = { latency: [latency, LATENCY], startup: [startup, STARTUP] };
+  const problems = Object.entries(measured).flatMap(([name, [value, expected]]) => [
+    ...sampleProblems(name, value, expected, machine),
+    ...batchProblems(value, expected).map((problem) => `${name}: ${problem}`),
+    ...throttleProblems(name, Array.isArray(value.batches) ? value.batches : [], expected, text(files, `${name}.log`)),
+  ]);
   if (latency.signedIn !== true) problems.push("latency: the request was not signed in");
-  problems.push(
-    ...batchProblems(latency),
-    ...throttleProblems("latency", Array.isArray(latency.batches) ? latency.batches : [], LATENCY, text(files, "latency.log")),
-    ...throttleProblems("startup", [startup], STARTUP, text(files, "startup.log")),
-  );
   if (typeof latency.target !== "string" || !latency.target.includes("next dev") || !latency.target.includes("not a production build"))
     problems.push("latency: does not say it measures next dev and not a production build");
   if (latency.route !== LATENCY.route) problems.push(`latency: route is ${latency.route}, expected ${LATENCY.route}`);
