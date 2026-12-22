@@ -70,14 +70,14 @@ export async function searchPeople(supabase: DatabasePort, query: PeopleSearch =
   })));
 }
 
-const gamePage = (gameId: string, offset: number) => ({ target_game: gameId, page_offset: offset, page_size: GAME_COMMUNITY_PAGE_SIZE });
+const gamePage = (gameId: string, offset: number, size = GAME_COMMUNITY_PAGE_SIZE) => ({ target_game: gameId, page_offset: offset, page_size: size });
 
-export async function readGameReviews(supabase: DatabasePort, gameId: string, offset: number): Promise<ExplorePage<GameReview>> {
-  return page(answer(await supabase.rpc('public_game_reviews', gamePage(gameId, offset))));
+export async function readGameReviews(supabase: DatabasePort, gameId: string, offset: number, size?: number): Promise<ExplorePage<GameReview>> {
+  return page(answer(await supabase.rpc('public_game_reviews', gamePage(gameId, offset, size))));
 }
 
-export async function readGameLists(supabase: DatabasePort, gameId: string, offset: number): Promise<ExplorePage<CommunityList>> {
-  return page(answer(await supabase.rpc('public_game_lists', gamePage(gameId, offset))));
+export async function readGameLists(supabase: DatabasePort, gameId: string, offset: number, size?: number): Promise<ExplorePage<CommunityList>> {
+  return page(answer(await supabase.rpc('public_game_lists', gamePage(gameId, offset, size))));
 }
 
 export async function readCommunityHome(supabase: DatabasePort): Promise<CommunityHome> {
