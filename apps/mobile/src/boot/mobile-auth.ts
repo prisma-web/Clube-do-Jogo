@@ -16,7 +16,14 @@ export function getMobileAuthSource(): AuthSource | null {
   const cf = getMobileCf();
   if (cf) {
     if (storageKey) void secureSessionStorage.getItem(storageKey).catch(() => null);
-    source = cloudflareAuthSource(cf.auth, AppState);
+    const cloudflare = cloudflareAuthSource(cf.auth, AppState);
+    source = {
+      ...cloudflare,
+      signOut: async () => {
+        await cloudflare.signOut();
+        if (storageKey) await secureSessionStorage.removeItem(storageKey);
+      },
+    };
     return source;
   }
   const client = getMobileSupabaseClient();

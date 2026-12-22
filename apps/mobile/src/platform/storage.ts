@@ -46,16 +46,17 @@ function createSessionStorage(secure: NativeStorage, legacy: NativeStorage): Nat
   const mark = (key: string) => legacy.setItem(installMark(key), '1');
   const unmark = (key: string) => legacy.removeItem(installMark(key));
 
+  const dropPlain = (key: string) => legacy.removeItem(key).catch(() => undefined);
+
   const migrate = async (key: string, old: string) => {
     try {
-      await mark(key);
       await secure.setItem(key, old);
-      if ((await secure.getItem(key)) !== old) throw new Error('The keychain did not keep the session');
+      if ((await secure.getItem(key)) !== old) return;
+      await mark(key);
     } catch {
-      await unmark(key).catch(() => undefined);
       return;
     }
-    await legacy.removeItem(key).catch(() => undefined);
+    await dropPlain(key);
   };
 
   return {
@@ -63,7 +64,10 @@ function createSessionStorage(secure: NativeStorage, legacy: NativeStorage): Nat
       serial(key, async () => {
         const marked = await isMarked(key);
         const stored = marked ? await secure.getItem(key) : null;
-        if (stored !== null) return stored;
+        if (stored !== null) {
+          await dropPlain(key);
+          return stored;
+        }
         const old = await legacy.getItem(key);
         if (old !== null) await migrate(key, old);
         else if (!marked) await secure.removeItem(key).catch(() => undefined);
@@ -71,22 +75,25 @@ function createSessionStorage(secure: NativeStorage, legacy: NativeStorage): Nat
       }),
     setItem: (key, value) =>
       serial(key, async () => {
-        const marked = await isMarked(key);
-        if (!marked) await mark(key);
         try {
           await secure.setItem(key, value);
         } catch (error) {
-          const plain = (await legacy.getItem(key)) !== null;
-          if (plain) await legacy.setItem(key, value);
-          if (plain || !marked) await unmark(key);
-          if (plain) return;
-          throw error;
+          if ((await legacy.getItem(key)) === null) throw error;
+          await unmark(key);
+          await legacy.setItem(key, value);
+          return;
         }
-        await legacy.removeItem(key).catch(() => undefined);
+        await mark(key);
+        await dropPlain(key);
       }),
     removeItem: key =>
       serial(key, async () => {
-        await Promise.all([secure.removeItem(key), legacy.removeItem(key), unmark(key)]);
+        try {
+          await legacy.removeItem(key);
+          await unmark(key);
+        } finally {
+          await secure.removeItem(key);
+        }
       }),
   };
 }

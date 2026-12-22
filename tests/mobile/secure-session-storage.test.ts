@@ -7,6 +7,11 @@ const legacyReads: string[] = [];
 let keychainWritesFail = false;
 let keychainDropsWrites = false;
 let keychainReadsFail = false;
+let killBefore: string | null = null;
+
+function step(name: string) {
+  if (killBefore === name) throw new Error(`killed before ${name}`);
+}
 
 mock.module('react-native', {
   namedExports: { AppState: { currentState: 'background', addEventListener: () => ({ remove: () => undefined }) } },
@@ -24,8 +29,14 @@ mock.module('@react-native-async-storage/async-storage', {
       legacyReads.push(key);
       return legacy.get(key) ?? null;
     },
-    setItem: async (key: string, value: string) => void legacy.set(key, value),
-    removeItem: async (key: string) => void legacy.delete(key),
+    setItem: async (key: string, value: string) => {
+      step(`write ${key}`);
+      legacy.set(key, value);
+    },
+    removeItem: async (key: string) => {
+      step(`remove ${key}`);
+      legacy.delete(key);
+    },
   },
 });
 mock.module('expo-secure-store', {
@@ -65,6 +76,7 @@ function reset() {
   keychainWritesFail = false;
   keychainDropsWrites = false;
   keychainReadsFail = false;
+  killBefore = null;
 }
 
 function tokens(n: number, refreshToken: string) {
@@ -127,6 +139,31 @@ test('after a half-finished migration a keychain write failure keeps the newest 
   assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-renewed');
   assert.equal(keychain.get(CF_KEYCHAIN_KEY)?.value, 'refresh-renewed');
   assert.equal(legacy.has(CF_KEY), false);
+});
+
+test('an app killed anywhere in the migration still opens signed in, and the plain copy goes on the next open', async () => {
+  const { storage } = await modules;
+  for (const point of [`write ${CF_KEY}:in-keychain`, `remove ${CF_KEY}`]) {
+    reset();
+    legacy.set(CF_KEY, 'refresh-old');
+    killBefore = point;
+    await storage.secureSessionStorage.getItem(CF_KEY);
+    assert.equal(legacy.get(CF_KEY), 'refresh-old', point);
+    killBefore = null;
+    assert.equal(await storage.secureSessionStorage.getItem(CF_KEY), 'refresh-old', point);
+    assert.equal(legacy.has(CF_KEY), false, point);
+  }
+});
+
+test('an app killed while falling back never leaves the newest token hidden behind the old keychain one', async () => {
+  const { storage } = await modules;
+  reset();
+  await storage.secureSessionStorage.setItem(CF_KEY, 'refresh-old');
+  legacy.set(CF_KEY, 'refresh-old');
+  keychainWritesFail = true;
+  killBefore = `remove ${CF_KEY}:in-keychain`;
+  await assert.rejects(storage.secureSessionStorage.setItem(CF_KEY, 'refresh-renewed'));
+  assert.equal(legacy.get(CF_KEY), 'refresh-old');
 });
 
 test('a member from the old version stays signed in while the keychain cannot be read', async () => {
@@ -330,4 +367,6 @@ test('a Cloudflare build also moves the Supabase session an old version left in 
     for (let turn = 0; turn < 50 && legacy.has(SB_KEY); turn += 1) await new Promise((resolve) => setImmediate(resolve));
     assert.equal(keptRefreshToken(), 'sb-old');
     assert.equal(legacy.has(SB_KEY), false);
+    await mobileAuth.getMobileAuthSource()?.signOut();
+    assert.equal(keychain.has(SB_KEY), false);
   }, true));
