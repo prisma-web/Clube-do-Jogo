@@ -131,16 +131,35 @@ cannot hold a wake for ever. D1 keys each push by `user:<notification id>` and t
 twice. The daily cron runs the same sync once as a safety net and rebuilds the meeting wakes.
 
 Web Push is RFC 8291 `aes128gcm` with a VAPID ES256 JWT, both on WebCrypto (`src/push/vapid-webcrypto.ts`). Expo
-Push sends every Expo delivery of a tick, up to 100, in one request to `https://exp.host/--/api/v2/push/send`. Push tickets are
-read; push receipts are not.
+Push sends every Expo delivery of a tick, up to 100, in one request to `https://exp.host/--/api/v2/push/send`. The tick reads
+the push tickets, and the hourly cron reads the push receipts.
 
 ### Cron Triggers
 
 | Cron | Job |
 | --- | --- |
 | `*/5 * * * *` | `runPushCron`: serves the due rows of `neon_wakes`, then leases due deliveries for 2 minutes and sends them: up to 10 Web Push requests and one Expo request of up to 100 messages. With no wake due it reads and writes only D1 `ops`, so Postgres stays asleep. The result carries `wakes`, the number served: `0` means the tick did not touch Neon |
-| `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries older than 7 days, targets disabled for 30 days and `push_state` untouched for 90 |
+| `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries older than 7 days, targets disabled for 30 days and `push_state` untouched for 90. Also reads Expo receipts (below) |
 | `0 6 * * *` | The sync with Neon, skipped while `POSTGREST_URL` is unset, then `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
+
+Expo answers a push with a ticket, and only the receipt, a few minutes later, says whether FCM or APNs took it. The
+tick stores each Expo ticket and the token it went to (`expo_ticket_id`, `expo_push_token`). The hourly job asks
+`getReceipts` once for up to 1000 tickets at least 15 minutes old, oldest first, and records the answer:
+
+| Receipt | `push_outbox` | Device |
+| --- | --- | --- |
+| `ok` | `delivered_at` set, stays `sent` | |
+| `DeviceNotRegistered` | `dead`, `last_error` | disabled, unless it registered again after the tick that sent the push began (a reinstall that kept the token, or the app opening), which proves it alive |
+| any other error (`InvalidCredentials`, `MismatchSenderId`, …) | `failed`, `last_error` | |
+| none after 24 hours (Expo keeps receipts a day) | stays `sent`, `last_error = receipt_unavailable`, ticket cleared | |
+
+`sent_at` is when that tick began, so a device that registers while the request is still open counts as registered after
+the send. With nothing waiting, the job is one indexed D1 query (`push_outbox_receipts_due`) and no request. The two
+updates write `+push_outbox.status` and `+n.disabled_at` so SQLite drives them from the JSON list by primary key.
+Without the `+` it walks every `sent` row or enabled device and rescans the list for each one, which took seconds on
+thousands of rows. A failed `getReceipts` changes nothing, and the next hour asks again. A `MessageRateExceeded`
+receipt ends as `failed` and that push is lost: the receipt is read 15 to 75 minutes after the send, or later, too late
+to repeat a notification. The same error on the ticket is retried by the tick.
 
 Meeting notices (`urgent` in `push_outbox`) leave before everything else in the queue, chat included. The limit counts
 requests, because the Free plan allows 50 subrequests and 50 D1 queries per invocation. The busiest tick spends 33,
@@ -365,6 +384,8 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    `wrangler.jsonc` is public and holds neither the domain nor the D1 id, so the deploy uses a generated, git-ignored
    `wrangler.prod.jsonc` (runbook section 8 has the command); `d1` and `secret` commands find the Worker and the D1 by
    name. The code needs its tables even while a feature is off: without
+   `0005_expo_receipts.sql` every tick that sends anything, web included, fails to record it, so the push is leased
+   again and goes out five times in all; without
    `0004_neon_wakes.sql` every five-minute tick fails, so no push goes out; without
    `0003_email_codes.sql` the hourly cleanup fails whole, so expired sessions and states pile up too, and the email code
    routes answer `500` once their secrets are set.

@@ -1,6 +1,6 @@
 export type PushMessage = { title: string; body: string; url: string; tag: string };
 
-export type DeliveryOutcome = { kind: "sent" } | { kind: "retry" | "failed" | "gone"; error: string };
+export type DeliveryOutcome = { kind: "sent"; ticketId?: string } | { kind: "retry" | "failed" | "gone"; error: string };
 
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 

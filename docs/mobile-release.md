@@ -241,10 +241,10 @@ pede o sandbox. O Expo escolhe o ambiente pelo profile do build, com a mesma cha
 push, exporte `GOOGLE_SERVICES_JSON` (o caminho do arquivo) antes do `prebuild` e mantenha `EXPO_PROJECT_ID` exportado
 até o fim do build e no `expo start`: o projectId entra na configuração embutida pelo Gradle, pelo Xcode e pelo Metro.
 
-O Worker marca `sent` quando o Expo aceita a mensagem, não quando o celular a recebe. Erros de credencial
-(`InvalidCredentials`, `MismatchSenderId`) só aparecem no recibo. Na primeira entrega de teste, pegue o id do ticket e
-consulte `https://exp.host/--/api/v2/push/getReceipts` com `{"ids": ["<id>"]}`; `status: "ok"` confirma o FCM ou o
-APNs.
+O Worker marca `sent` quando o Expo aceita a mensagem e, de hora em hora, lê o recibo dos envios com pelo menos 15
+minutos: `delivered_at` preenchido confirma o FCM ou o APNs, e um erro de credencial (`InvalidCredentials`,
+`MismatchSenderId`) deixa a entrega `failed` com o código em `last_error` (README de `apps/cf-api`, recibos do Expo).
+Na primeira entrega de teste, confira essas colunas em `push_outbox` uma hora depois.
 
 ## Evidência e limites
 

@@ -70,30 +70,41 @@ function claimStatements(db: D1Database, now: number, token: string, limits: Rec
   ];
 }
 
-type Settlement = { id: string; status: "sent" | "pending" | "failed" | "dead"; error: string | null; nextAttemptAt: number | null };
+type Settlement = {
+  id: string;
+  status: "sent" | "pending" | "failed" | "dead";
+  error: string | null;
+  nextAttemptAt: number | null;
+  ticketId?: string;
+  token?: string;
+};
 
 const TALLIES = { sent: "sent", pending: "retried", failed: "failed", dead: "dead" } as const satisfies Record<Settlement["status"], keyof TickResult>;
 
-function settlement({ id, attempts, max_attempts }: ClaimedRow, outcome: DeliveryOutcome, now: number): Settlement {
-  if (outcome.kind === "sent") return { id, status: "sent", error: null, nextAttemptAt: null };
+function settlement({ id, attempts, max_attempts, expo_push_token }: ClaimedRow, outcome: DeliveryOutcome, now: number): Settlement {
+  if (outcome.kind === "sent") {
+    const receipt = outcome.ticketId && expo_push_token ? { ticketId: outcome.ticketId, token: expo_push_token } : {};
+    return { id, status: "sent", error: null, nextAttemptAt: null, ...receipt };
+  }
   if (outcome.kind === "retry" && attempts < max_attempts) {
     return { id, status: "pending", error: outcome.error, nextAttemptAt: now + RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1] };
   }
   return { id, status: outcome.kind === "failed" ? "failed" : "dead", error: outcome.error, nextAttemptAt: null };
 }
 
-function settle(db: D1Database, settlements: Settlement[], token: string, now: number): D1PreparedStatement {
+function settle(db: D1Database, settlements: Settlement[], token: string, startedAt: number, now: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE push_outbox SET status = v.value ->> 'status', last_error = v.value ->> 'error',
          next_attempt_at = coalesce(v.value ->> 'nextAttemptAt', next_attempt_at),
-         sent_at = CASE v.value ->> 'status' WHEN 'sent' THEN ?3 ELSE sent_at END,
+         sent_at = CASE v.value ->> 'status' WHEN 'sent' THEN ?4 ELSE sent_at END,
+         expo_ticket_id = v.value ->> 'ticketId', expo_push_token = v.value ->> 'token',
          lease_until = NULL, lease_token = NULL, updated_at = ?3
        FROM json_each(?1) v
        WHERE push_outbox.id = v.value ->> 'id' AND push_outbox.status = 'leased' AND push_outbox.lease_token = ?2
        RETURNING push_outbox.status`,
     )
-    .bind(JSON.stringify(settlements), token, now);
+    .bind(JSON.stringify(settlements), token, now, startedAt);
 }
 
 function disableGoneTargets(db: D1Database, channel: Channel, gone: ClaimedRow[], token: string, now: number): D1PreparedStatement[] {
@@ -156,6 +167,7 @@ export async function runPushTick(env: Env, deps: PushWorkerDeps, clock: () => n
       db,
       rows.map((row, index) => settlement(row, outcomes[index], finishedAt)),
       token,
+      now,
       finishedAt,
     ),
   ]);
