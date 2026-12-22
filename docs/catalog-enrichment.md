@@ -222,7 +222,7 @@ URL rejeitada continua rejeitada.
    anterior tinha recodificado.
 10. **Modelo só para trailers**, 120 jogos de 150 permitidos, Fable com effort `medium`. Pacotes e
     capas saíram por fonte estruturada e conferência visual direta. O padrão do provedor `claude`
-    continua `claude-opus-5-5`; o fallback do `auto` é o Fable.
+    continua `claude-opus-5-6`; o fallback do `auto` é o Fable.
 11. **Indicação revisada tem política de título mais tolerante** que candidato automático, mas
     longplay, intro, sequência e outra edição continuam recusados.
 12. **Coleta das fichas novas sem galeria** para priorizar os campos mínimos.
