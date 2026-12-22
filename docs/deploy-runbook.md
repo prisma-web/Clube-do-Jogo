@@ -906,7 +906,10 @@ vêm antes das variáveis que ligam o login.
       Responde `{"verdict":"ok","retryAfterSeconds":0}`.
 - [ ] Vercel, só no servidor, também antes das variáveis públicas: `POSTGREST_SERVICE_ROLE_KEY` com o token estático
       gerado por `apps/cf-api/scripts/mint-service-token.mjs` (passo a passo e teste com `curl` em
-      `apps/cf-api/README.md`), como Sensitive. Anote a validade e gere outro antes dela ou ao trocar a `JWT_SIGNING_KEY`.
+      `apps/cf-api/README.md`), como Sensitive. O token é assinado pela chave própria do site (o Worker publica a metade
+      pública em `JWT_WEB_SERVICE_PUBLIC_KEY`), vale no máximo 90 dias e não muda quando a `JWT_SIGNING_KEY` troca.
+      Anote a validade e gere outro antes dela.
+      Um token antigo, assinado com a `JWT_SIGNING_KEY`, para de valer quando a chave antiga sai do JWKS.
       No modo Cloudflare ele sustenta o catálogo, convites, exportação de dados, compras, o
       webhook de pagamento e o push. Sem ele, essas rotas respondem `503`, e o log cita a variável.
 - [ ] Vercel (Production e Preview que forem testar): `NEXT_PUBLIC_CF_API_URL` (a URL do Worker, igual ao `JWT_ISSUER`

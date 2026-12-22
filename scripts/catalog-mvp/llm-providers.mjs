@@ -4,19 +4,19 @@ import { join } from "node:path";
 
 export const PROVIDERS = ["codex", "auto", "claude", "anthropic-api"];
 export const DEFAULT_PROVIDER = "codex";
-export const MODEL_ALIASES = { fable: "claude-fable-5-2", opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" };
+export const MODEL_ALIASES = { fable: "claude-fable-5-2", opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5" };
 export const DEFAULT_FALLBACK_MODEL = "claude-fable-5-2";
 const claudeModel = (model) => Boolean(MODEL_ALIASES[model]) || /^claude-/.test(String(model || ""));
 const CODEX_PROVIDERS = ["codex", "auto"];
-const DEFAULT_MODELS = { claude: "claude-opus-5-5", "anthropic-api": "claude-opus-5-5", codex: "gpt-6-luna", auto: "gpt-6-luna" };
+const DEFAULT_MODELS = { claude: "claude-opus-5-6", "anthropic-api": "claude-opus-5-6", codex: "gpt-6-luna", auto: "gpt-6-luna" };
 const EXECUTION_PROVIDER = { claude: "claude_code", "anthropic-api": "anthropic_api", codex: "codex_cli" };
 export const REVIEWER_NAMES = { claude_code: "Claude Code", anthropic_api: "Anthropic API", codex_cli: "Codex CLI" };
 export const BLOCKED_DOMAINS = ["igdb.com", "rawg.io"];
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 
 export const PRICES = {
-  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
-  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
 };
 export const WEB_SEARCH_USD = 10 / 1000;
@@ -167,8 +167,8 @@ async function runClaude({ prompt, system, schema, runDir, model, effort, timeou
   return parsed;
 }
 
-const DYNAMIC_WEB_TOOLS = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-opus-5", "claude-sonnet-5"]);
-const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
+const DYNAMIC_WEB_TOOLS = new Set(["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5", "claude-sonnet-5"]);
+const FALLBACK_MODELS = new Set(["claude-opus-5-6", "claude-sonnet-5-6"]);
 export const ANTHROPIC_VERSION = "2026-10-21";
 
 export function messagesRequest({ model, effort, system, prompt, schema, images, maxUses }) {
