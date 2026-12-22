@@ -154,7 +154,9 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
       });
     },
     async close() {
+      const queries = context?.queryClient;
       await act(async () => root.unmount());
+      queries?.clear();
       backend.auth.close();
     },
   };
