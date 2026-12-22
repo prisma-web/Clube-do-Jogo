@@ -1,11 +1,12 @@
+import { SESSION_TTL_MS } from "@clube-do-jogo/domain";
+
 export const MEMBER_HINT_COOKIE = "clube-membro";
-export const MEMBER_HINT_MAX_AGE = 60 * 60 * 24 * 90;
 export const MEMBER_HOME = "/inicio";
 
-export function memberHintCookie(signedIn: boolean): string {
-  return signedIn
-    ? `${MEMBER_HINT_COOKIE}=1; path=/; max-age=${MEMBER_HINT_MAX_AGE}; samesite=lax`
-    : `${MEMBER_HINT_COOKIE}=; path=/; max-age=0; samesite=lax`;
+function hintCookie(signedIn: boolean, secure: boolean): string {
+  const value = signedIn ? "1" : "";
+  const maxAge = signedIn ? SESSION_TTL_MS / 1000 : 0;
+  return `${MEMBER_HINT_COOKIE}=${value}; path=/; max-age=${maxAge}; samesite=lax${secure ? "; secure" : ""}`;
 }
 
 export function hasMemberHint(value: string | undefined): boolean {
@@ -13,7 +14,8 @@ export function hasMemberHint(value: string | undefined): boolean {
 }
 
 export function rememberMember(signedIn: boolean) {
-  if (signedIn || (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`)) document.cookie = memberHintCookie(signedIn);
+  const hinted = (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`);
+  if (signedIn || hinted) document.cookie = hintCookie(signedIn, globalThis.location?.protocol === "https:");
 }
 
 export function landingRedirect(pathname: string, member: boolean): string | null {

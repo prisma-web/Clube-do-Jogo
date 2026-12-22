@@ -200,6 +200,7 @@ export async function proxy(request: NextRequest) {
   const home = landingRedirect(path, member);
   if (home) {
     const redirect = NextResponse.redirect(new URL(home, request.url));
+    redirect.headers.set("Cache-Control", "private, no-store");
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;
   }

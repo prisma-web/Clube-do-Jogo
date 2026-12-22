@@ -8,16 +8,15 @@ delete process.env.MAINTENANCE_MODE;
 
 const { cfBackend } = await import('../../apps/web/src/lib/cf-backend');
 const { proxy } = await import('../../apps/web/src/proxy');
-const { MEMBER_HINT_COOKIE, memberHintCookie } = await import('../../apps/web/src/lib/member-hint');
+const { MEMBER_HINT_COOKIE } = await import('../../apps/web/src/lib/member-hint');
 
 const visit = (path: string, cookie?: string) =>
   proxy(new NextRequest(`https://clube.example${path}`, { headers: cookie ? { cookie } : {} }));
 
-const hint = memberHintCookie(true).split(';')[0];
+const hint = `${MEMBER_HINT_COOKIE}=1`;
 
 test('the test runs in Cloudflare mode, where the session cookie lives on the API host', () => {
   assert.ok(cfBackend);
-  assert.equal(hint, `${MEMBER_HINT_COOKIE}=1`);
 });
 
 test('in Cloudflare mode a member hint at / goes to Início before any landing byte is sent', async () => {
