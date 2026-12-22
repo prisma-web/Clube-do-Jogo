@@ -97,6 +97,9 @@ test("Messages API request: vision, JSON schema, effort, server web tools with I
   assert.equal(body.messages[0].content[0].type, "image");
   assert.equal(body.messages[0].content.at(-1).text, "p");
   assert.ok(!("temperature" in body));
+  const opus = messagesRequest({ model: resolveModel("anthropic-api", undefined), effort: "high", system: "s", prompt: "p", schema, images: [], maxUses: 1 });
+  assert.deepEqual(opus.tools.map((t) => t.type), ["web_search_20260209", "web_fetch_20260209"]);
+  assert.equal(opus.fallbacks, "default");
   const haiku = messagesRequest({ model: "claude-haiku-5-5", effort: "medium", system: "s", prompt: "p", schema, images: [], maxUses: 1 });
   assert.deepEqual(haiku.tools.map((t) => t.type), ["web_search_20250305", "web_fetch_20250910"]);
   assert.equal(haiku.fallbacks, undefined);
