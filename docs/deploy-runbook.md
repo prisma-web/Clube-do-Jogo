@@ -370,6 +370,10 @@ membro insere a linha. Nenhuma linha existente muda, e o app e o site não preci
 - [ ] **Não** definir `NEXT_PUBLIC_CF_API_URL` nem `NEXT_PUBLIC_NEON_DATA_API_URL` antes do corte do `N4b` (passo 8,
       **Login só com Google**). Com as duas preenchidas, o site entra só pelo Google no `cf-api` e lê os dados pela
       Neon Data API; com uma delas vazia ou inválida, tudo segue no Supabase.
+- [ ] Opcional: `NEXT_PUBLIC_TESTFLIGHT_URL`, o convite público do TestFlight (`https://testflight.apple.com/join/<código>`;
+      outro formato é ignorado). Com ele, a página de apresentação (`/` e `/sobre`) oferece o app de iPhone pelo
+      TestFlight; sem ele, diz que o iPhone chega em breve e fala só de Android e navegador. Vale a partir do
+      próximo deploy.
 - [ ] Opcional: `NEXT_PUBLIC_CATALOG_EDGE_URL`, a descoberta do Explorar dos visitantes pelo cache do `cf-api`.
       Só depois da subseção **Catálogo dos visitantes na borda** do passo 8.
 - [ ] **Não** definir as variáveis que são só locais: `LOCAL_CATALOG_MVP`,
