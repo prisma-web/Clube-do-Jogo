@@ -199,7 +199,7 @@ test('só um build de desenvolvimento aceita outro endereço para as Novidades, 
   assert.equal(JSON.parse(plain.stdout).extra?.productUpdates, undefined);
 });
 
-function readIntrospectedInfoPlist(variables: Record<string, string>) {
+function introspect(variables: Record<string, string>) {
   const env = { ...process.env };
   for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'IOS_BUILD_NUMBER']) delete env[key];
   const result = spawnSync(process.execPath, [expoBin, 'config', '--type', 'introspect', '--json'], {
@@ -209,7 +209,11 @@ function readIntrospectedInfoPlist(variables: Record<string, string>) {
     timeout: 120_000,
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout).ios?.infoPlist ?? {};
+  return JSON.parse(result.stdout);
+}
+
+function readIntrospectedInfoPlist(variables: Record<string, string>) {
+  return introspect(variables).ios?.infoPlist ?? {};
 }
 
 function readIntrospectedSchemes(variables: Record<string, string>) {
@@ -222,6 +226,13 @@ test('o Info.plist de produção leva o build number injetado e dispensa a pergu
   assert.equal(infoPlist.CFBundleShortVersionString, '1.2.3');
   assert.equal(infoPlist.CFBundleVersion, '42');
   assert.equal(infoPlist.ITSAppUsesNonExemptEncryption, false);
+});
+
+test('o manifest do Android também barra a transferência direta entre aparelhos, que allowBackup não cobre', () => {
+  const application = introspect({})._internal.modResults.android.manifest.manifest.application[0].$;
+  assert.equal(application['android:allowBackup'], 'false');
+  assert.equal(application['android:dataExtractionRules'], '@xml/secure_store_data_extraction_rules');
+  assert.equal(application['android:fullBackupContent'], '@xml/secure_store_backup_rules');
 });
 
 test('o esquema exp+ do dev client só existe na variante development', () => {
