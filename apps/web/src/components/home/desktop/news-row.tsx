@@ -102,7 +102,7 @@ function PostCard({ post }: { post: StaffPostCard }) {
     <div className={cardClass}>
       {post.cover_url && (
         <span className="relative w-52 shrink-0 self-stretch overflow-hidden bg-fill-3">
-          <GameCover src={post.cover_url} alt="" className="absolute inset-0 size-full object-cover" />
+          <GameCover src={post.cover_url} alt="" sizes="320px" className="absolute inset-0 size-full object-cover" />
         </span>
       )}
       <div className="min-w-0 flex-1 self-center px-5 py-4">

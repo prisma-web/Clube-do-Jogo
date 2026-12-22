@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { gameHref, gotyVerdictLabel, openGameLabel, type GotyCategory, type GotyNomineeKind, type GotyVerdict } from '@clube-do-jogo/domain';
 import { go } from '@/lib/nav';
 import { imageUrl } from '@/platform/config';
 import { Icon, Text, type IconName } from '@/ui/base';
 import { IconButton } from '@/ui/button';
+import { catalogSource } from '@/ui/catalog-image';
 import { Poster } from '@/ui/media';
 import { hexMix, useColors, useDark, useRadius } from '@/theme';
 
@@ -93,8 +94,12 @@ export function GameInfoButton({ gameId, title, glass, className = '' }: { gameI
   return <IconButton icon="info" label={openGameLabel(title)} size="sm" variant={glass ? 'glass' : 'plain'} onPress={() => go(gameHref(gameId))} className={className} />;
 }
 
+const SHEET_PADDING = 32;
+const NOMINEE_SHARE = 0.48;
+
 export function usePrefetchCategories(categories: readonly GotyCategory[] | null) {
-  const urls = (categories ?? []).flatMap((category) => category.nominees.map((nominee) => imageUrl(nominee.image_url))).filter((url): url is string => Boolean(url));
+  const nomineeWidth = (useWindowDimensions().width - SHEET_PADDING) * NOMINEE_SHARE;
+  const urls = (categories ?? []).flatMap((category) => category.nominees.map((nominee) => imageUrl(nominee.image_url))).flatMap((url) => (url ? [catalogSource(url, nomineeWidth)] : []));
   const key = urls.join('|');
   useEffect(() => {
     if (key) void Image.prefetch(key.split('|')).catch(() => undefined);

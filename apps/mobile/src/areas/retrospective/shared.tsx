@@ -9,6 +9,7 @@ import { useColor } from '@/theme';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
+import { useCatalogSource } from '@/ui/catalog-image';
 import { Avatar, Poster } from '@/ui/media';
 import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 import { TrackFill } from '@/ui/track-fill';
@@ -170,9 +171,10 @@ export function GameRowButton({ month, gameId, title, coverUrl, onPress, childre
 export function RoundCover({ src, size, dim }: { src: string | null | undefined; size: number; dim?: boolean }) {
   const [failed, setFailed] = useState(false);
   const url = imageUrl(src);
+  const { source, fallBack } = useCatalogSource(url, size);
   return (
     <View className="overflow-hidden rounded-full bg-fill-3" style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }}>
-      {url && !failed ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
+      {url && !failed ? <Image source={source} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => fallBack() || setFailed(true)} style={{ width: size, height: size }} /> : null}
     </View>
   );
 }

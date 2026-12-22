@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CatalogImage } from '@/components/catalog-image';
 import { markImageArrival, settleImageArrival } from '@/lib/image-arrival';
 import { cn, initials } from '@/lib/utils';
 import type { AvatarCrop } from '@/lib/types';
@@ -8,16 +9,19 @@ import { avatarImageStyle } from '@clube-do-jogo/domain';
 
 export { DEFAULT_AVATAR_CROP, normalizeAvatarCrop, avatarImageStyle } from '@clube-do-jogo/domain';
 
-export function Avatar({ src, name, crop, className, onImageError }: { src?: string | null; name?: string | null; crop?: AvatarCrop | null; className?: string; onImageError?: (src: string) => void }) {
+export function Avatar({ src, name, crop, className, sizes = '96px', onImageError }: { src?: string | null; name?: string | null; crop?: AvatarCrop | null; className?: string; sizes?: string; onImageError?: (src: string) => void }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = Boolean(src) && src !== failedSrc;
   return (
     <span className={cn('inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--avatar-fill,color-mix(in_srgb,var(--label)_13%,var(--bg-2)))] text-xs font-semibold text-label-2 shadow-[inset_0_0_0_0.5px_var(--separator)]', className)}>
       {showImage ? (
-        <img
+        <CatalogImage
           ref={markImageArrival}
           onLoad={(event) => settleImageArrival(event.currentTarget)}
           src={src!}
+          sizes={sizes}
+          loading="lazy"
+          decoding="async"
           alt={name || 'Avatar'}
           style={avatarImageStyle(crop)}
           className="size-full object-cover"

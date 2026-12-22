@@ -15,6 +15,7 @@ import {
   type Game,
 } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
+import { CatalogImage } from "@/components/catalog-image";
 import { profileHref } from "@/components/diary/parts";
 import { Stars } from "@/components/diary/stars";
 import { GameLink } from "@/components/game/game-link";
@@ -104,7 +105,7 @@ function SceneCard({ game, meta }: { game: Game; meta: string | null }) {
     <div className="dh-ring rounded-[calc(var(--r-card)-2px)]">
       <GameLink game={game} className="dh-scene">
         {scene ? (
-          <img src={scene} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+          <CatalogImage src={scene} sizes="400px" alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
         ) : (
           <>
             <CoverTint src={game.image_url} />

@@ -41,6 +41,8 @@ function Card({ game, titled }: { game: DiaryGame; titled: boolean }) {
       <Poster
         src={game.image_url}
         title={game.title}
+        phoneGrid
+        sizes="(min-width: 900px) 232px, 160px"
         className={cn("w-full min-[900px]:aspect-[2/3] ring-1 ring-[rgb(255_255_255/0.1)] press:scale-[0.97]", coverDepth)}
       />
       <span className={cn("mt-2 block text-center", !titled && "max-sm:sr-only", "min-[900px]:sr-only")}>

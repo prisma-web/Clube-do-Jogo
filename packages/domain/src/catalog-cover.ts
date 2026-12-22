@@ -58,6 +58,11 @@ export function coverTier(width: number | null | undefined, hero = false): Cover
 export type CatalogVariantWidth = 200 | 400 | 640;
 export const COVER_VARIANT_WIDTHS = [200, 400] as const;
 export const SCREENSHOT_VARIANT_WIDTH = 640;
+const COVER_ORIGINAL_WIDTH = 600;
+const SCREENSHOT_ORIGINAL_WIDTH = 1280;
+const DENSE_RATIO = 2.5;
+const DENSE_COVER_MAX = 200;
+export const DENSE_PHONE_MEDIA = `(max-width: 440px) and (min-resolution: ${DENSE_RATIO}dppx)`;
 
 const CATALOG_ORIGINAL = /(^|\/)(catalog\/(?:covers|screenshots)\/[0-9a-f]{64})\.webp(?=[?#]|$)/;
 
@@ -71,14 +76,36 @@ export function isCatalogOriginal(url: unknown): boolean {
 }
 
 export function coverVariantWidth(cssWidth: number | null | undefined, pixelRatio = 1): 200 | 400 | null {
-  const need = Number(cssWidth) * (Number(pixelRatio) > 0 ? Number(pixelRatio) : 1);
+  const width = Number(cssWidth);
+  const ratio = Number(pixelRatio) > 0 ? Number(pixelRatio) : 1;
+  const need = width * ratio;
   if (!(need > 0)) return null;
   if (need <= 200) return 200;
-  return need <= 400 ? 400 : null;
+  return need <= 400 || (ratio >= DENSE_RATIO && width <= DENSE_COVER_MAX) ? 400 : null;
 }
 
-export function tierVariantWidth(tier: CoverTier): 200 | 400 | null {
-  return tier === 'thumb' ? 200 : tier === 'card' ? 400 : null;
+const isScreenshot = (url: string) => /(^|\/)catalog\/screenshots\//.test(url);
+
+export type CatalogImageSet = { src: string; srcSet: string };
+
+export function catalogImageSet(url: unknown): CatalogImageSet | null {
+  if (typeof url !== 'string' || !isCatalogOriginal(url)) return null;
+  const at = (width: CatalogVariantWidth) => catalogVariantUrl(url, width);
+  return isScreenshot(url)
+    ? { src: at(640), srcSet: `${at(640)} 640w, ${url} ${SCREENSHOT_ORIGINAL_WIDTH}w` }
+    : { src: at(400), srcSet: `${at(200)} 200w, ${at(400)} 400w, ${url} ${COVER_ORIGINAL_WIDTH}w` };
+}
+
+export function smallestCatalogImage(url: string): string {
+  return catalogImageFor(url, 1);
+}
+
+export function catalogImageFor(url: string, cssWidth: number | null | undefined, pixelRatio = 1): string {
+  if (!isCatalogOriginal(url)) return url;
+  const width = isScreenshot(url)
+    ? Number(cssWidth) > 0 && Number(cssWidth) * pixelRatio <= SCREENSHOT_VARIANT_WIDTH ? SCREENSHOT_VARIANT_WIDTH : null
+    : coverVariantWidth(cssWidth, pixelRatio);
+  return width ? catalogVariantUrl(url, width) : url;
 }
 
 const LOCAL_COVER = /^\/api\/local-catalog\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/cover(?:\?([^#]*))?$/i;

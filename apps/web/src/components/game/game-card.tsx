@@ -121,6 +121,7 @@ const GameCard = memo(function GameCard(props: ItemProps) {
       title={game.title}
       gameId={entry.coverOpensGame ? game.id : undefined}
       linkProps={coverHold}
+      phoneGrid
       className={cn(
         entry.coverOpensGame && holdTriggerClass,
         "aspect-[264/374] w-full min-[900px]:aspect-[2/3] shadow-[0_10px_22px_-12px_rgb(0_0_0/0.7),inset_0_0_0_0.5px_var(--separator)] transition-transform duration-200 press:scale-[0.97] [@media(hover:hover)]:motion-safe:group-hover:-translate-y-0.5",

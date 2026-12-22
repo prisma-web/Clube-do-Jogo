@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { ExternalLink, Play, X } from "lucide-react";
 import { trailerLabels, YOUTUBE_PLACEHOLDER_MAX_WIDTH, youtubeThumbnailUrl, youtubeVideoId, youtubeWatchUrl } from "@clube-do-jogo/domain";
+import { CatalogImage } from "@/components/catalog-image";
 import { FloatingTrailer } from "@/components/floating-trailer";
+import { HERO_COVER_SIZES } from "@/components/game-cover";
 import { cn } from "@/lib/utils";
 
 export const overMediaButton =
@@ -131,8 +133,9 @@ export function GameHero({
           />
         ) : art ? (
           <>
-            <img
+            <CatalogImage
               src={art}
+              sizes={HERO_COVER_SIZES}
               alt=""
               aria-hidden
               decoding="async"

@@ -7,10 +7,12 @@ import { imageUrl } from '@/platform/config';
 import { useColor } from '@/theme';
 import type { MenuItems } from '@/ui/overlayStore';
 import { Icon, Press, Text, type IconName } from '@/ui/base';
+import { useCatalogSource } from '@/ui/catalog-image';
 import { TRAILER_BAR, type useTrailer } from './TrailerDock';
 import { videoSize } from './trailer-geometry';
 
 const UNDER_COVER = 64;
+export const HERO_COVER_WIDTH = 104;
 
 export function heroHeight(width: number, height: number, top: number) {
   return Math.min((width * 9) / 16, height * 0.44) + top;
@@ -34,6 +36,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   const shot = thumbnail && !failed.includes(thumbnail) ? thumbnail : null;
   const coverUrl = imageUrl(cover);
   const art = coverUrl && !failed.includes(coverUrl) ? coverUrl : null;
+  const { source: artSource, fallBack } = useCatalogSource(art, HERO_COVER_WIDTH);
   const fail = (uri: string) => setFailed((list) => (list.includes(uri) ? list : [...list, uri]));
   const h = heroHeight(width, height, top);
   const shotWidth = Math.max(width, (h * 16) / 9);
@@ -58,7 +61,7 @@ export function GameHero({ title, cover, trailer }: { title: string; cover: stri
   return (
     <View style={{ height: h }} className="overflow-hidden">
       {art ? (
-        <Image source={art} accessible={false} cachePolicy="memory-disk" contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
+        <Image source={artSource} accessible={false} cachePolicy="memory-disk" contentFit="cover" contentPosition={{ top: '28%', left: '50%' }} blurRadius={5} priority="high" onError={() => fallBack() || fail(art)} style={{ position: 'absolute', inset: 0, transform: [{ scale: 1.08 }] }} />
       ) : (
         <View style={{ position: 'absolute', inset: 0, experimental_backgroundImage: `linear-gradient(160deg, hsl(${hue}, 35%, 26%), hsl(${hue}, 20%, 10%))` }} />
       )}

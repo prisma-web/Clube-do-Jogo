@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
+import { CatalogImage } from "@/components/catalog-image";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
@@ -72,7 +73,7 @@ export const gameIcon = (key: GameMenuKey, favorite: boolean) => (key === "favor
 
 function Hub({ game }: { game: DiaryGame }) {
   return game.image_url ? (
-    <img src={game.image_url} alt="" draggable={false} className="size-full object-cover" />
+    <CatalogImage src={game.image_url} sizes="64px" alt="" draggable={false} className="size-full object-cover" />
   ) : (
     <Gamepad2 aria-hidden />
   );
