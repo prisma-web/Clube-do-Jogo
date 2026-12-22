@@ -5,20 +5,16 @@ import { usePathname } from "next/navigation";
 import { Rail } from "@/components/shell/rail";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
+import { signInHref } from "@/lib/redirects";
 
 export function isPublicBrowsePath(pathname: string) {
   return (
     /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|resenhas|listas))?$/.test(pathname) ||
     /^\/(?:listas|novidades)\/[^/]+$/.test(pathname) ||
     pathname === "/inicio" ||
-    pathname === "/sobre" ||
     pathname === "/jogos" ||
     /^\/jogos\/[^/]+$/.test(pathname)
   );
-}
-
-export function signInHref(path: string) {
-  return `/entrar?next=${encodeURIComponent(path)}`;
 }
 
 export function useSignInHref() {

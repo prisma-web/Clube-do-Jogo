@@ -88,6 +88,7 @@ export function shareVersion(value: unknown): string {
 }
 
 export const SITE_VERSION = shareVersion("site");
+export const LANDING_VERSION = shareVersion("landing");
 export const NEUTRAL_IMAGE = shareImagePath({ kind: "site", id: "inicio" }, SITE_VERSION);
 
 const coverOf = (game: { title: string; image_url?: string | null }): ShareCover => ({ title: game.title, url: game.image_url?.trim() || null });

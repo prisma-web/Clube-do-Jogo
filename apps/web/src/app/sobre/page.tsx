@@ -1,8 +1,8 @@
-import { AboutContent } from "@/components/about/about-content";
+import { Landing } from "@/components/landing/landing";
 import { sitePageMetadata } from "@/lib/share-preview/pages";
 
-export const generateMetadata = () => sitePageMetadata("sobre", "/sobre", "Sobre");
+export const generateMetadata = () => sitePageMetadata("landing", "/", "Sobre");
 
 export default function AboutPage() {
-  return <AboutContent />;
+  return <Landing />;
 }

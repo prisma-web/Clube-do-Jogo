@@ -179,6 +179,8 @@ export interface ClubPurchase {
   created_at: string;
 }
 
+export const THEME_PRICE = { priceCents: 300, currency: 'BRL' } as const;
+
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export function formatCents(cents: number): string {

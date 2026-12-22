@@ -37,6 +37,7 @@ import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import { createDataPort } from "@/lib/supabase/client";
 import { cfBackend } from "@/lib/cf-backend";
+import { rememberMember } from "@/lib/member-hint";
 import { signOutOfWeb, watchWebSession } from "@/lib/web-session";
 import { apiFetch } from "@/lib/api-client";
 import { catalogVisitorEdge, webApiTransport } from "@/lib/catalog-edge";
@@ -481,6 +482,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return watchWebSession((change) => {
       if (change.status === "known") {
         const { event, session } = change;
+        rememberMember(Boolean(session));
         apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
         return;
       }

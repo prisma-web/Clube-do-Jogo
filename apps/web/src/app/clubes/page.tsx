@@ -12,6 +12,7 @@ import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";
 import { DelayedSkeleton } from "@/components/ui/skeleton";
 import { useClubCards } from "@clube-do-jogo/client";
+import { clubFlowAsked, type ClubFlow } from "@/lib/club-flows";
 
 
 function ClubListSkeleton() {
@@ -36,13 +37,13 @@ function ClubsPage() {
   const cards = useClubCards();
   const summaries = new Map((cards.data || []).map((card) => [card.club_id, card]));
   const router = useAppRouter();
-  const wantsCode = useSearchParams().get("entrar") === "codigo";
-  const [flow, setFlow] = useState<"join" | "create" | null>(wantsCode ? "join" : null);
+  const asked = clubFlowAsked(useSearchParams());
+  const [flow, setFlow] = useState<ClubFlow | null>(asked);
 
   function closeFlow(open: boolean) {
     if (open) return;
     setFlow(null);
-    if (wantsCode) router.replace("/clubes", { scroll: false });
+    if (asked) router.replace("/clubes", { scroll: false });
   }
 
   return (

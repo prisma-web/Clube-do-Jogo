@@ -17,6 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { errorText } from "@/lib/club-rpc";
 import { redeemInvite } from "@/lib/invites";
 import { createDataPort } from "@/lib/supabase/client";
+import { signInHref } from "@/lib/redirects";
 
 function safeDecode(value: string) {
   try {
@@ -54,7 +55,7 @@ export default function InvitePage() {
   const preview = query.data;
   const failed = preview === undefined && Boolean(query.error);
   const loading = Boolean(input) && preview === undefined && !failed && (canLookUp || !sessionKnown);
-  const login = `/entrar?next=${encodeURIComponent(`/convite/${token}`)}`;
+  const login = signInHref(`/convite/${token}`);
 
   async function join() {
     if (!preview || !input) return;
