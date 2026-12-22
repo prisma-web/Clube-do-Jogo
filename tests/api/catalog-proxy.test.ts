@@ -62,3 +62,10 @@ test('a member asking for the shared copy by hand reaches the private page inste
       for (const [key, value] of new URL(`https://clube.test${path}`).searchParams) assert.equal(url.searchParams.get(key), value, `${asked} ${key}`);
     }
 });
+
+test('a request already carrying the shared copy marker goes through without another rewrite', async () => {
+  for (const path of SHARED_PAGES) {
+    const response = await proxy(new NextRequest(`https://clube.test${withParam(path, 'anonymous=1')}`));
+    assert.equal(response.headers.get('x-middleware-rewrite'), null, path);
+  }
+});

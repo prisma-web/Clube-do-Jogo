@@ -35,7 +35,11 @@ const UNIQUE_VIOLATION = '23505';
 export async function fetchProfileShowcase(supabase: DatabasePort, userId: string): Promise<ProfileShowcase> {
   const profile = await supabase.rpc('public_profile', { target_user: userId });
   if (profile.error) throw profile.error;
-  const showcase = showcaseOf(profile.data);
+  return readShowcase(supabase, profile.data);
+}
+
+export async function readShowcase(supabase: DatabasePort, profile: unknown): Promise<ProfileShowcase> {
+  const showcase = showcaseOf(profile);
   if (!showcase.gameIds?.length) return showcase;
   const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
   if (error) throw error;

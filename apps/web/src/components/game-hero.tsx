@@ -14,6 +14,53 @@ export const overMediaPill =
 
 type Stage = "backdrop" | "playing" | "unavailable";
 
+export function useTrailerShot(trailer: string | null | undefined) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const id = youtubeVideoId(trailer);
+  const url = id ? youtubeThumbnailUrl(id) : null;
+  return {
+    id,
+    shot: url && failed !== url ? url : null,
+    guard: {
+      onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+        if (event.currentTarget.naturalWidth <= YOUTUBE_PLACEHOLDER_MAX_WIDTH) setFailed(url);
+      },
+      onError: () => setFailed(url),
+    },
+  };
+}
+
+export function sceneHue(title: string) {
+  const hue = [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
+  return `linear-gradient(160deg,hsl(${hue} 35% 26%),hsl(${hue} 20% 10%))`;
+}
+
+export function TrailerUnavailable({ id, className }: { id: string | null; className?: string }) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "absolute mx-auto flex w-fit max-w-[calc(100%-2rem)] -translate-y-1/2 flex-col items-center gap-1 rounded-card bg-[rgb(0_0_0/0.55)] px-4 py-2.5 text-center text-[rgb(255_255_255)] backdrop-blur-md",
+        className,
+      )}
+    >
+      <span className="text-subhead font-semibold">{trailerLabels.unavailable}</span>
+      {id && (
+        <a
+          href={youtubeWatchUrl(id)}
+          target="_blank"
+          rel="noreferrer"
+          className="hit inline-flex items-center gap-1 text-subhead font-medium underline underline-offset-2"
+        >
+          {trailerLabels.openYoutube}
+          <ExternalLink aria-hidden className="size-3.5" />
+          <span className="sr-only">(abre em outra aba)</span>
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function GameHero({
   title,
   cover,
@@ -29,14 +76,12 @@ export function GameHero({
 }) {
   const [stage, setStage] = useState<Stage>("backdrop");
   const [failed, setFailed] = useState<string | null>(null);
-  const id = youtubeVideoId(trailer);
-  const thumbnail = id ? youtubeThumbnailUrl(id) : null;
-  const shot = thumbnail && failed !== thumbnail ? thumbnail : null;
+  const { id, shot, guard } = useTrailerShot(trailer);
   const art = cover && failed !== cover ? cover : null;
 
   if (stage === "playing" && trailer)
     return (
-      <div className="game-hero -mx-4 -mt-3 bg-[rgb(0_0_0)] sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0 min-[900px]:overflow-hidden min-[900px]:rounded-card">
+      <div className="game-hero -mx-4 -mt-3 bg-[rgb(0_0_0)] sm:-mx-8">
         <div className="mx-auto w-full max-w-[calc(52*var(--svh)*16/9)]">
           <FloatingTrailer
             src={`${trailer}&autoplay=1`}
@@ -44,7 +89,7 @@ export function GameHero({
             onUnavailable={() => setStage("unavailable")}
           />
         </div>
-        <div className="flex items-start justify-between gap-2 bg-bg px-3 pb-16 pt-2 sm:px-8 sm:pb-20 min-[900px]:px-4 min-[900px]:pb-32">
+        <div className="flex items-start justify-between gap-2 bg-bg px-3 pb-16 pt-2 sm:px-8 sm:pb-20">
           {leading}
           <div className="flex items-center gap-2">
             <button
@@ -61,18 +106,17 @@ export function GameHero({
       </div>
     );
 
-  const hue = [...title].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 0);
   return (
-    <div className="game-hero relative -mx-4 -mt-3 sm:-mx-8 min-[900px]:mx-0 min-[900px]:mt-0">
+    <div className="game-hero relative -mx-4 -mt-3 sm:-mx-8">
       <div
         className={cn(
-          "relative isolate aspect-video max-h-[calc(44*var(--svh))] w-full overflow-hidden min-[900px]:max-h-[calc(46*var(--svh))] min-[900px]:rounded-t-card",
+          "relative isolate aspect-video max-h-[calc(44*var(--svh))] w-full overflow-hidden",
           "[mask-image:linear-gradient(to_bottom,#000_55%,transparent)]",
         )}
         style={
           shot || art
             ? undefined
-            : { background: `linear-gradient(160deg,hsl(${hue} 35% 26%),hsl(${hue} 20% 10%))` }
+            : { background: sceneHue(title) }
         }
       >
         {shot ? (
@@ -83,8 +127,7 @@ export function GameHero({
             decoding="async"
             fetchPriority="high"
             className="absolute inset-0 size-full object-cover"
-            onLoad={(event) => event.currentTarget.naturalWidth <= YOUTUBE_PLACEHOLDER_MAX_WIDTH && setFailed(shot)}
-            onError={() => setFailed(shot)}
+            {...guard}
           />
         ) : art ? (
           <>
@@ -94,7 +137,7 @@ export function GameHero({
               aria-hidden
               decoding="async"
               fetchPriority="high"
-              className="absolute inset-0 size-full scale-[1.08] object-cover object-[50%_28%] blur-[5px] min-[900px]:blur-[9px] brightness-[0.62] saturate-[1.08]"
+              className="absolute inset-0 size-full scale-[1.08] object-cover object-[50%_28%] blur-[5px] brightness-[0.62] saturate-[1.08]"
               onError={() => setFailed(art)}
             />
             <div aria-hidden className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.35),transparent_40%)]" />
@@ -102,7 +145,7 @@ export function GameHero({
         ) : null}
       </div>
       {(leading || trailing) && (
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:px-8 min-[900px]:px-4">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 sm:px-8">
           {leading}
           {trailing}
         </div>
@@ -117,26 +160,7 @@ export function GameHero({
           {trailerLabels.play}
         </button>
       )}
-      {trailer && stage === "unavailable" && (
-        <div
-          role="status"
-          className="absolute inset-x-4 top-[46%] mx-auto flex w-fit max-w-[calc(100%-2rem)] -translate-y-1/2 flex-col items-center gap-1 rounded-card bg-[rgb(0_0_0/0.55)] px-4 py-2.5 text-center text-[rgb(255_255_255)] backdrop-blur-md"
-        >
-          <span className="text-subhead font-semibold">{trailerLabels.unavailable}</span>
-          {id && (
-            <a
-              href={youtubeWatchUrl(id)}
-              target="_blank"
-              rel="noreferrer"
-              className="hit inline-flex items-center gap-1 text-subhead font-medium underline underline-offset-2"
-            >
-              {trailerLabels.openYoutube}
-              <ExternalLink aria-hidden className="size-3.5" />
-              <span className="sr-only">(abre em outra aba)</span>
-            </a>
-          )}
-        </div>
-      )}
+      {trailer && stage === "unavailable" && <TrailerUnavailable id={id} className="inset-x-4 top-[46%]" />}
     </div>
   );
 }

@@ -11,7 +11,7 @@ export function publicCatalogGame<T extends Game>(game: T): Game {
 
 const UUID = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const publicCatalogApi = new RegExp(
-  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/mugshots)?|catalog/games/${UUID})$`,
+  `^/api/(?:discover|explore|search(?:/all)?|platforms/search|games/${UUID}(?:/(?:mugshots|reviews|lists))?|catalog/games/${UUID})$`,
   "i",
 );
 
@@ -20,7 +20,7 @@ export function isPublicCatalogApi(method: string, pathname: string) {
 }
 
 const SHARED_CATALOG_API = new Set(["/api/discover", "/api/explore", "/api/search"]);
-const sharedCatalogGameApi = new RegExp(`^/api/catalog/games/${UUID}$`, "i");
+const sharedCatalogGameApi = new RegExp(`^/api/(?:catalog/games/${UUID}|games/${UUID}/(?:reviews|lists))$`, "i");
 const VISITOR_COPY = "anonymous";
 const SHARED = "public, s-maxage=120, stale-while-revalidate=600";
 const PRIVATE = "private, no-store";
@@ -39,7 +39,7 @@ export function catalogRewrite(method: string, url: URL, visitor: boolean) {
   const target = new URL(url);
   target.searchParams.delete(VISITOR_COPY);
   if (shared) target.searchParams.set(VISITOR_COPY, "1");
-  return target;
+  return target.href === url.href ? null : target;
 }
 
 export function sharedCatalogVisitor(request: Request) {

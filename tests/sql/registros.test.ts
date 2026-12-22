@@ -23,7 +23,7 @@ interface Log {
   visibility: string;
   feed_at: string | null;
 }
-interface Answer { status: string | null; logs: Log[]; undo: { game_id: string; before: unknown; after: unknown } | null }
+interface Answer { status: string | null; logs: Log[]; undo: { id: string; game_id: string } | null }
 
 const signIn = async (key: UserKey) => {
   await as(key);
@@ -178,6 +178,31 @@ step('every change can be undone exactly, the club and a deleted registro includ
   assert.equal(await failure('undo_registro($1)', [JSON.stringify(stale.undo)]), 'registro_changed');
 });
 
+step('undo restores what the server saw before the change, whatever the caller sends', async () => {
+  await signIn('C');
+  const was = await snapshot('C', G0);
+  const ranked = await progress('C', G0);
+  const answer = await save(G0, { id: randomUUID(), status_after: 'finished', ended_precision: null, rating: 6 });
+  assert.ok(answer.undo);
+  const future = '2099-01-01T00:00:00+00:00';
+  const became = await snapshot('C', G0) as { logs: object[]; progress: object[] };
+  const forged = {
+    ...became,
+    logs: became.logs.map((log) => ({ ...log, created_at: future, feed_at: future, played_on: '2099-01-01', rating: 10 })),
+    progress: became.progress.map((row) => ({ ...row, rating: 10 })),
+  };
+  await call('undo_registro($1)', [JSON.stringify({ ...answer.undo, before: forged, after: became })]);
+  assert.deepEqual(await snapshot('C', G0), was, 'the dates and the rating come from the server, not the request');
+  assert.deepEqual(await progress('C', G0), ranked, 'the ranking of the open cycle is untouched');
+  assert.deepEqual(Object.keys(answer.undo).sort(), ['game_id', 'id'], 'the client gets an opaque token, not the snapshot');
+  const again = await save(G0, { id: randomUUID(), status_after: 'finished', ended_precision: null, rating: 6 });
+  assert.equal(await failure('undo_registro($1)', [JSON.stringify({ game_id: G0, before: forged, after: await snapshot('C', G0) })]), 'registro_changed',
+    'a token without a server id restores nothing');
+  assert.equal(await failure('undo_registro($1)', [JSON.stringify({ ...again.undo, id: randomUUID() })]), 'registro_changed');
+  await undo(again);
+  assert.deepEqual(await snapshot('C', G0), was);
+});
+
 step('undo only ever writes the rows of whoever calls it', async () => {
   await signIn('C');
   const { logs: [{ id: started }] } = await start(G1);
@@ -189,6 +214,7 @@ step('undo only ever writes the rows of whoever calls it', async () => {
   assert.equal(await failure('undo_registro($1)', [JSON.stringify({ ...forged, after: await snapshot('D', G1), before: { logs: answer.logs, statuses: [], backlogs: [], progress: [] } })])
     !== null, true, 'the registro of another person cannot be taken over');
   assert.equal((await logs('C', G1)).length, 1);
+  assert.match((await attempt('SELECT * FROM private.registro_undos')).error?.message ?? '', /permission denied/, 'the saved snapshots stay on the server');
   await as(null);
   for (const sql of ['save_registro($1, $2)', 'delete_registro($1, $2)'])
     assert.match((await failure(sql, [G1, sql.startsWith('save') ? '{}' : w.id(1)])) || '', /permission denied/);
@@ -262,6 +288,15 @@ step('a visibility nobody chose is marked until somebody chooses one', async () 
   assert.equal(await marked(), true);
   await save(G1, { id, status_after: 'finished', ended_precision: null, visibility: 'public' }, 'paused');
   assert.equal(await marked(), false);
+});
+
+step('a member inserting a log directly cannot choose when it was created', async () => {
+  await signIn('C');
+  const id = (await rows<{ id: string }>(`INSERT INTO game_logs(id, user_id, game_id, created_at, played_on, status_after)
+     VALUES (gen_random_uuid(), auth.uid(), $1, '2099-01-01', $2, 'finished') RETURNING id`, [G3, await today()]))[0].id;
+  const [{ created }] = await inspect(() => rows<{ created: boolean }>('SELECT created_at > now() - interval \'1 minute\' AND created_at <= now() AS created FROM game_logs WHERE id = $1', [id]));
+  assert.equal(created, true);
+  await call('delete_registro($1, $2)', [G3, id]);
 });
 
 step('installed apps inserting a log complete the current registro instead of doubling it', async () => {

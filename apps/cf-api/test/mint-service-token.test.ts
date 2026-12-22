@@ -6,16 +6,17 @@ import { join } from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { decodeProtectedHeader, importJWK, jwtVerify } from "jose";
-import { currentSigningKey } from "./harness";
+import { currentSigningKey, signingJwk } from "./harness";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/mint-service-token.mjs", import.meta.url));
 const ISSUER = "https://clubedojogo-api.prismasoft.net";
 const DAY_MS = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString();
-const EXPIRES = `${inDays(300).slice(0, 19)}Z`;
-const BARE_DAY = inDays(200).slice(0, 10);
-const { d: privateHalf, ...publicKey } = currentSigningKey;
-const signingKey = JSON.stringify(currentSigningKey);
+const EXPIRES = `${inDays(80).slice(0, 19)}Z`;
+const BARE_DAY = inDays(45).slice(0, 10);
+const webServiceKey = await signingJwk("web-2026-12-21-test");
+const { d: privateHalf, ...publicKey } = webServiceKey;
+const signingKey = JSON.stringify(webServiceKey);
 
 const root = mkdtempSync(join(tmpdir(), "mint-service-token-"));
 let dir: string;
@@ -50,7 +51,7 @@ describe("mint-service-token", () => {
     assert.equal(status, 0, output);
     assert.equal(statSync(out).mode & 0o777, 0o600);
     const token = readFileSync(out, "utf8");
-    assert.deepEqual(decodeProtectedHeader(token), { alg: "ES256", typ: "JWT", kid: currentSigningKey.kid });
+    assert.deepEqual(decodeProtectedHeader(token), { alg: "ES256", typ: "JWT", kid: webServiceKey.kid });
     const { payload } = await jwtVerify(token, await importJWK(publicKey, "ES256"), { issuer: ISSUER, audience: "authenticated" });
     assert.equal(payload.role, "service_role");
     assert.equal(payload.exp, Date.parse(EXPIRES) / 1000);
@@ -80,8 +81,8 @@ describe("mint-service-token", () => {
     assert.equal(existsSync(out), false);
   });
 
-  it("refuses a missing, past, unreadable or more than 400 days away expiry", () => {
-    for (const expiry of [[], ["--expires", "2020-01-01"], ["--expires", "90d"], ["--expires", "2099-02-30"], ["--expires", "2099-06-15T12:30"], ["--expires", inDays(401).slice(0, 10)], ["--expires", "9999-12-31"]]) {
+  it("refuses a missing, past, unreadable or more than 90 days away expiry", () => {
+    for (const expiry of [[], ["--expires", "2020-01-01"], ["--expires", "90d"], ["--expires", "2099-02-30"], ["--expires", "2099-06-15T12:30"], ["--expires", inDays(92).slice(0, 10)], ["--expires", "9999-12-31"]]) {
       const { status, output } = mint(["--key", keyFile, "--out", out, ...expiry]);
       assert.equal(status, 1, expiry.join(" "));
       assert.match(output, /^mint-service-token: --expires /);
@@ -100,6 +101,22 @@ describe("mint-service-token", () => {
       assert.match(output, /^mint-service-token: (--key|usage) /);
       assert.equal(existsSync(out), false);
     }
+  });
+
+  it("refuses the Worker's own signing key, whose kid does not start with web-", () => {
+    writeFileSync(keyFile, JSON.stringify(currentSigningKey));
+    const { status, output } = mint(["--key", keyFile, "--expires", EXPIRES, "--out", out]);
+    assert.equal(status, 1);
+    assert.match(output, /^mint-service-token: --key /);
+    assert.equal(existsSync(out), false);
+  });
+
+  it("signing-key --web makes a key the script accepts", async () => {
+    const made = spawnSync(process.execPath, ["--import", "tsx", fileURLToPath(new URL("../scripts/signing-key.ts", import.meta.url)), "--web"], { encoding: "utf8" });
+    assert.equal(made.status, 0, made.stderr);
+    assert.match((JSON.parse(made.stdout) as { kid: string }).kid, /^web-/);
+    writeFileSync(keyFile, made.stdout);
+    assert.equal(mint(["--key", keyFile, "--expires", EXPIRES, "--out", out]).status, 0);
   });
 
   it("refuses to write over an existing file", () => {

@@ -114,29 +114,41 @@ export function MeetingFacts({ meeting }: { meeting: Pick<ClubMeeting, "starts_a
 }
 
 
-export function RsvpMenu({ value, onChange }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void }) {
+export function RsvpMenu({ value, onChange, compact = false }: { value: RsvpStatus; onChange: (status: RsvpStatus) => void; compact?: boolean }) {
   const Icon = RSVP_ICON[value];
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Sua resposta: ${RSVP_LABELS[value]}. Alterar`}
-          style={{ "--tone": TONES[RSVP_TONE[value]] } as React.CSSProperties}
-          className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-button bg-[color-mix(in_srgb,var(--tone)_15%,transparent)] pl-2 pr-4 text-left transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--tone)_22%,transparent)] press:scale-[0.98]"
-        >
-          <span
-            style={{ color: TONE_INK }}
-            className="grid size-8 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--tone)_22%,transparent)]"
+        {compact ? (
+          <button
+            type="button"
+            aria-label={`Sua resposta: ${RSVP_LABELS[value]}. Alterar`}
+            style={{ "--tone": TONES[RSVP_TONE[value]], color: TONE_INK } as React.CSSProperties}
+            className="hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-button bg-[color-mix(in_srgb,var(--tone)_18%,transparent)] px-3 text-footnote font-semibold transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--tone)_28%,transparent)] [&_svg]:size-3.5"
           >
-            <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.6} />
-          </span>
-          <span style={{ color: TONE_INK }} className="min-w-0 flex-1 truncate text-headline">
+            <Icon aria-hidden strokeWidth={2.6} />
             {RSVP_LABELS[value]}
-          </span>
-          <span className="text-subhead text-label-2">Alterar</span>
-          <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-label-2" />
-        </button>
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Sua resposta: ${RSVP_LABELS[value]}. Alterar`}
+            style={{ "--tone": TONES[RSVP_TONE[value]] } as React.CSSProperties}
+            className="flex h-12 w-full min-w-0 items-center gap-2.5 rounded-button bg-[color-mix(in_srgb,var(--tone)_15%,transparent)] pl-2 pr-4 text-left transition-[background-color,transform] duration-150 hover:bg-[color-mix(in_srgb,var(--tone)_22%,transparent)] press:scale-[0.98]"
+          >
+            <span
+              style={{ color: TONE_INK }}
+              className="grid size-8 shrink-0 place-items-center rounded-button bg-[color-mix(in_srgb,var(--tone)_22%,transparent)]"
+            >
+              <Icon aria-hidden className="size-[1.1rem]" strokeWidth={2.6} />
+            </span>
+            <span style={{ color: TONE_INK }} className="min-w-0 flex-1 truncate text-headline">
+              {RSVP_LABELS[value]}
+            </span>
+            <span className="text-subhead text-label-2">Alterar</span>
+            <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-label-2" />
+          </button>
+        )}
       </MenuTrigger>
       <MenuContent className="min-w-48">
         {RSVP_ORDER.map((status) => {

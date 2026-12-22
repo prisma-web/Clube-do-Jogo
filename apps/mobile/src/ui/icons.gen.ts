@@ -70,6 +70,7 @@ const load = {
   'layout-list': () => require('lucide-react-native/icons/layout-list').default as LucideIcon,
   'library': () => require('lucide-react-native/icons/library').default as LucideIcon,
   'library-big': () => require('lucide-react-native/icons/library-big').default as LucideIcon,
+  'life-buoy': () => require('lucide-react-native/icons/life-buoy').default as LucideIcon,
   'link-2': () => require('lucide-react-native/icons/link-2').default as LucideIcon,
   'list': () => require('lucide-react-native/icons/list').default as LucideIcon,
   'list-filter': () => require('lucide-react-native/icons/list-filter').default as LucideIcon,

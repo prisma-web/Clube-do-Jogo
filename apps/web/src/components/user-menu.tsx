@@ -7,6 +7,7 @@ import { useAppPick } from "./app-provider";
 import { useClub } from "./club-provider";
 import { Avatar } from "./ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "./ui/menu";
+import { cn } from "@/lib/utils";
 import { releaseBrowserPush } from "@/lib/push-client";
 
 export function AccountLink() {
@@ -18,7 +19,7 @@ export function AccountLink() {
   );
 }
 
-export function UserMenu() {
+export function UserMenu({ rail }: { rail?: boolean }) {
   const { profile, isAdmin, signOut } = useAppPick("profile", "isAdmin", "signOut");
   const { club } = useClub();
   const retrospective = getRetrospectiveAvailability();
@@ -27,7 +28,10 @@ export function UserMenu() {
       <MenuTrigger asChild>
         <button
           aria-label="Abrir menu da conta"
-          className="flex w-full min-w-0 items-center gap-3 rounded-[12px] p-2 text-left transition-colors hover:bg-fill-4"
+          className={cn(
+            "flex w-full min-w-0 items-center gap-3 rounded-[12px] p-2 text-left transition-colors hover:bg-fill-4",
+            rail && "w-auto rounded-full p-1.5 rail-wide:w-full rail-wide:rounded-[14px] rail-wide:p-2",
+          )}
         >
           <Avatar
             src={profile?.avatar_url}
@@ -35,7 +39,7 @@ export function UserMenu() {
             name={profile?.name}
             className="size-10 shrink-0"
           />
-          <span className="min-w-0">
+          <span className={cn("min-w-0", rail && "hidden rail-wide:block")}>
             <span className="block truncate text-subhead font-semibold text-label">
               {profile?.name || "Meu perfil"}
             </span>

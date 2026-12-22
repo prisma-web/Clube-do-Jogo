@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { act, createElement, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AUTH_MESSAGES, EMAIL_CODE_SIGN_IN, emailCodeSentMessage, GOOGLE_SIGN_IN } from '@clube-do-jogo/domain';
+import { AUTH_MESSAGES, EMAIL_CODE_SIGN_IN, emailCodeSentMessage, GOOGLE_SIGN_IN, SUPPORT_PATH, supportLabels } from '@clube-do-jogo/domain';
 import { createMobileCfBackend, type MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 type ButtonProps = { title: string; disabled?: boolean; loading?: boolean; onPress?: () => void };
@@ -52,7 +52,7 @@ mock.module('react-native', {
     },
   },
 });
-mock.module('expo-router', { namedExports: { useLocalSearchParams: () => ({ next: '/c/clube' }) } });
+mock.module('expo-router', { namedExports: { useIsFocused: () => focused, useLocalSearchParams: () => ({ next: '/c/clube' }) } });
 mock.module('expo-linking', { namedExports: { createURL: () => 'clubedojogo://auth/callback' } });
 mock.module('../../apps/mobile/src/boot/app-provider.tsx', { namedExports: { useApp: () => app } });
 mock.module('../../apps/mobile/src/lib/nav.ts', { namedExports: { go: (path: string) => void visited.push(path) } });
@@ -76,11 +76,13 @@ const screen = import('../../apps/mobile/src/areas/auth/EntrarScreen');
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const limited = (seconds: number) => () => Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'retry-after': String(seconds) } });
 let close = async () => {};
+let focused = true;
 
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'], now: Date.parse('2026-12-15T12:00:00Z') });
   requests = [];
   visited.length = 0;
+  focused = true;
   saved.clear();
   Object.assign(app, { userId: null, isDemo: false, error: null });
   replies = {
@@ -278,4 +280,17 @@ test('the Android back button walks from the code to the email and to the two op
   await back();
   assert.ok(buttons.has(GOOGLE_SIGN_IN.button));
   assert.equal(backPresses.size, 0);
+});
+
+test('help opened from the code step takes the back button, and the step is still there on return', async () => {
+  const render = await toCodeStep();
+  await press(supportLabels.codeMissing);
+  assert.deepEqual(visited, [SUPPORT_PATH]);
+  focused = false;
+  await render();
+  assert.equal(backPresses.size, 0);
+  focused = true;
+  await render();
+  assert.equal(backPresses.size, 1);
+  assert.ok(buttons.has(EMAIL_CODE_SIGN_IN.verify));
 });

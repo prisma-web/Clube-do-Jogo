@@ -1,23 +1,23 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useCatalogGames, useHasRatedGames, useSearchAll, type CatalogFilters } from "@clube-do-jogo/client";
+import { useCatalogGames, useSearchAll, type CatalogFilters } from "@clube-do-jogo/client";
 import { isSearchableQuery } from "@clube-do-jogo/data";
-import { exploreOrder } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { CatalogPending } from "@/components/catalog-pending";
-import { GameCollectionSkeleton } from "@/components/game/game-card";
 import { Button } from "@/components/ui/button";
 import { ChipRow } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { CommunityMatches } from "./all-results";
 import { AnnouncedGames } from "./announced-games";
 import { CatalogGames } from "./catalog-games";
 import { FilterMenu } from "./filter-menu";
-import { knownFilterValue, SEARCH_GAME_ORDERS, SEARCH_GENRES, SEARCH_YEARS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
-import { CONSOLES } from "./filters";
+import { GamesSkeleton } from "./games-skeleton";
+import { SEARCH_GENRES, SEARCH_YEARS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
+import { FilterColumn, FilterGroup } from "./filter-column";
+import { CONSOLES, CONSOLES_BY_USE } from "./filters";
 import { PagedResults } from "./paged-results";
+import { clearFilters, setGameConsole, setGenre, setYear, useGameFilters } from "./use-game-filters";
 
 function NoGames({ search, filtered, onKind }: { search: string; filtered: boolean; onKind: (kind: SearchKind) => void }) {
   const { data, isPlaceholderData } = useSearchAll(search, isSearchableQuery(search));
@@ -30,7 +30,7 @@ function NoGames({ search, filtered, onKind }: { search: string; filtered: boole
         message={filtered ? "Tente remover um filtro ou buscar por outro nome." : "Confira o nome ou busque por gênero ou console."}
         action={
           filtered && (
-            <Button variant="tinted" onClick={() => replaceUrlParams({ console: null, genero: null, ano: null })}>
+            <Button variant="tinted" onClick={clearFilters}>
               Limpar filtros
             </Button>
           )
@@ -50,7 +50,7 @@ function CatalogResults({ search, filters, onKind }: { search: string; filters: 
         <PagedResults
           query={query}
           errorTitle="Não foi possível carregar os jogos"
-          skeleton={<GameCollectionSkeleton count={12} />}
+          skeleton={<GamesSkeleton count={12} />}
           empty={<NoGames search={search} filtered={Boolean(filters.platform || filters.genre || filters.year)} onKind={onKind} />}
         >
           {(games) => <CatalogGames games={games} />}
@@ -61,37 +61,46 @@ function CatalogResults({ search, filters, onKind }: { search: string; filters: 
   );
 }
 
-export function GamesResults({ search, onKind }: { search: string; onKind: (kind: SearchKind) => void }) {
-  const params = useUrlParams();
-  const hasRatedGames = useHasRatedGames();
-  const chosen = exploreOrder(params.get("ordem") ?? "");
-  const announced = chosen === "announced" && !search;
-  const source = chosen === "announced" ? "recent" : chosen;
-  const filters: CatalogFilters = {
-    search,
-    source: hasRatedGames === false && source === "rated" ? "recent" : source,
-    platform: knownFilterValue(CONSOLES, params.get("console")),
-    genre: knownFilterValue(SEARCH_GENRES, params.get("genero")),
-    year: knownFilterValue(SEARCH_YEARS, params.get("ano")),
-  };
+type GamesProps = { search: string; onKind: (kind: SearchKind) => void };
+
+export function GameOrderMenu({ search }: { search: string }) {
+  const { order, orders, setOrder } = useGameFilters(search);
+  return <FilterMenu label="Ordem" value={order} options={orders} onChange={setOrder} />;
+}
+
+export function GamesResults({ search, onKind }: GamesProps) {
+  const { filters, announced } = useGameFilters(search);
   return (
     <>
       <ChipRow label="Filtros de jogos">
         {!announced && (
           <>
-            <FilterMenu label="Console" anyLabel="Todos os consoles" value={filters.platform} options={CONSOLES} onChange={(console) => replaceUrlParams({ console })} />
-            <FilterMenu label="Gênero" anyLabel="Todos os gêneros" value={filters.genre} options={SEARCH_GENRES} onChange={(genero) => replaceUrlParams({ genero })} />
-            <FilterMenu label="Ano" anyLabel="Todos os anos" value={filters.year} options={SEARCH_YEARS} onChange={(ano) => replaceUrlParams({ ano })} />
+            <FilterMenu label="Console" anyLabel="Todos os consoles" value={filters.platform} options={CONSOLES} onChange={setGameConsole} />
+            <FilterMenu label="Gênero" anyLabel="Todos os gêneros" value={filters.genre} options={SEARCH_GENRES} onChange={setGenre} />
+            <FilterMenu label="Ano" anyLabel="Todos os anos" value={filters.year} options={SEARCH_YEARS} onChange={setYear} />
           </>
         )}
-        <FilterMenu
-          label="Ordem"
-          value={announced ? "announced" : filters.source}
-          options={SEARCH_GAME_ORDERS.filter(({ value }) => (hasRatedGames || value !== "rated") && (!search || value !== "announced"))}
-          onChange={(ordem) => replaceUrlParams({ ordem: ordem === "recent" ? null : ordem })}
-        />
+        <GameOrderMenu search={search} />
       </ChipRow>
       {announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} />}
     </>
   );
+}
+
+const DESKTOP_YEARS = SEARCH_YEARS.filter(({ value }) => Number(value) <= new Date().getFullYear() + 1);
+
+export function GameFilterColumn({ search }: { search: string }) {
+  const { filters } = useGameFilters(search);
+  return (
+    <FilterColumn label="Filtros de jogos">
+      <FilterGroup label="Console" more="Mais consoles" value={filters.platform} options={CONSOLES_BY_USE} onChange={setGameConsole} />
+      <FilterGroup label="Gênero" more="Mais gêneros" value={filters.genre} options={SEARCH_GENRES} onChange={setGenre} />
+      <FilterGroup label="Ano" more="Mais anos" value={filters.year} options={filters.year > (DESKTOP_YEARS[0]?.value ?? "") ? SEARCH_YEARS : DESKTOP_YEARS} onChange={setYear} />
+    </FilterColumn>
+  );
+}
+
+export function DesktopGames({ search, onKind }: GamesProps) {
+  const { filters, announced } = useGameFilters(search);
+  return announced ? <AnnouncedGames /> : <CatalogResults search={search} filters={filters} onKind={onKind} />;
 }

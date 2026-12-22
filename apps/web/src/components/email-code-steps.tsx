@@ -1,9 +1,9 @@
 "use client";
 
 import type { EmailCodeSignIn } from "@clube-do-jogo/client";
-import { EMAIL_CODE_SIGN_IN, emailCodeResendLabel } from "@clube-do-jogo/domain";
+import { EMAIL_CODE_ANCHOR, EMAIL_CODE_SIGN_IN, emailCodeResendLabel, SUPPORT_PATH, supportLabels } from "@clube-do-jogo/domain";
 import { AuthFrame } from "./ui/auth-frame";
-import { Button } from "./ui/button";
+import { Button, buttonClass } from "./ui/button";
 import { Notice } from "./ui/form";
 import { TextField } from "./ui/text-field";
 
@@ -38,6 +38,9 @@ export function EmailCodeSteps({ flow }: { flow: EmailCodeSignIn }) {
             <Button variant="plain" block disabled={busy} onClick={flow.back}>
               {EMAIL_CODE_SIGN_IN.otherEmail}
             </Button>
+            <a href={`${SUPPORT_PATH}#${EMAIL_CODE_ANCHOR}`} target="_blank" aria-label={supportLabels.codeMissingNewTab} className={buttonClass({ variant: "plain", block: true })}>
+              {supportLabels.codeMissing}
+            </a>
           </div>
         </form>
       </AuthFrame>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { hydrated } from './hydration';
 
 function deck(page: Page) {
   return page.getByRole('dialog', { name: 'Votação rápida' });
@@ -282,6 +283,60 @@ test('two quick answers vote two different cards', async ({ page }) => {
   await expect(position).toHaveText(new RegExp(`^${start + 2} de`));
   await expect(cardTitle(page)).not.toHaveText(first);
   await expect(cardTitle(page)).not.toHaveText(second);
+});
+
+async function deckChunk(page: Page) {
+  await openDeck(page);
+  await expect(deck(page)).toBeVisible();
+  const url = await page.evaluate(async () => {
+    const sources = Array.from(document.scripts, (script) => script.src).filter((src) => src.includes('/_next/static/chunks/'));
+    for (const src of sources.reverse()) if ((await (await fetch(src)).text()).includes('data-quick-deck-opening')) return src;
+    return null;
+  });
+  expect(url, 'the script that carries the deck').not.toBeNull();
+  return url!;
+}
+
+test('a tap on "Votar rápido" made before the deck has loaded still opens it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const chunk = await deckChunk(page);
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = false;
+  await page.route(chunk, async (route) => {
+    held = true;
+    await released;
+    await route.continue();
+  });
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const button = page.getByRole('button', { name: 'Votar rápido' });
+  await hydrated(button);
+  await expect.poll(() => held).toBe(true);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+  release();
+  await currentTitle(page);
+});
+
+test('leaving the voting tab before the deck appears cancels it, and coming back does not open it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openDeck(page);
+  await expect(deck(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(deck(page)).toBeHidden();
+
+  const members = page.getByRole('tab', { name: 'Membros' });
+  await page.getByRole('button', { name: 'Votar rápido' }).evaluate((button: HTMLElement, tab) => {
+    button.click();
+    (tab as HTMLElement).click();
+  }, await members.elementHandle());
+  await expect(members).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Votar rápido' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'Votação' }).click();
+  await expect(page.getByRole('button', { name: 'Votar rápido', includeHidden: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(deck(page)).toBeHidden();
 });
 
 async function reachLastCard(page: Page) {

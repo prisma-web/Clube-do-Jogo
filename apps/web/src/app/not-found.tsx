@@ -10,7 +10,7 @@ export default function NotFound() {
         icon={<SearchX />}
         title="Página não encontrada"
         message="O endereço pode ter mudado ou a página não existe mais."
-        action={<ButtonLink href="/">Ir para o início</ButtonLink>}
+        action={<ButtonLink href="/inicio">Ir para o início</ButtonLink>}
       />
     </Page>
   );

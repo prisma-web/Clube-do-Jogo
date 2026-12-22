@@ -1,12 +1,13 @@
 import type { ClubBadge, ClubBadgeKind } from './badges';
 import type { CycleNextStep } from './club-view';
 import { formatMonth } from './dates';
+import type { GameLog, GameStatus } from './diary';
 import type { FollowState } from './follow';
 import type { GotyAudience, GotyCategorySection, GotyEventStatus } from './goty';
 import type { LibraryQuickFilter, LibrarySortMode } from './library';
 import type { DateChoice, GameActionId } from './registros';
 import type { ClubMemberRole, MeetingGame } from './meetings';
-import type { ClubTab } from './sections';
+import type { ClubDesktopTab } from './sections';
 import type { AddToVoteOutcome, AddToVoteState } from './vote-targets';
 import type { RatingScale } from './ratings';
 import type { RetrospectiveHighlightKind, RetrospectiveScope } from './retrospective';
@@ -126,6 +127,12 @@ export const profileNumberLabels: Readonly<Record<ProfileNumber, { one: string; 
   followers: { one: 'seguidor', many: 'seguidores' },
   following: { one: 'seguindo', many: 'seguindo' },
 };
+
+export const profileTotalLabels = {
+  finished: { one: 'finalizado', many: 'finalizados' },
+  finishedGames: { one: 'jogo finalizado', many: 'jogos finalizados' },
+  average: 'média',
+} as const;
 
 export const libraryQuickFilterLabels: Readonly<Record<LibraryQuickFilter, string>> = {
   all: 'Todos',
@@ -463,12 +470,45 @@ export const monthClosingLabels = {
   noRatings: 'sem notas',
 } as const;
 
-export const clubTabLabels: Readonly<Record<ClubTab, string>> = {
+export const clubTabLabels: Readonly<Record<ClubDesktopTab, string>> = {
   agora: 'Agora',
   votacao: 'Votação',
+  encontros: 'Encontros',
   membros: 'Membros',
   estante: 'Estante',
 };
+
+export const clubDesktopLabels = {
+  invite: 'Convidar',
+  note: 'Anotar',
+  moreActions: 'Mais opções',
+  registros: 'Seus registros',
+  voting: 'Votação do próximo jogo',
+  vote: 'Votar',
+  openVoting: 'Ver votação',
+  openResult: 'Ver resultado',
+  addGame: 'Adicionar jogo',
+  shelfAll: 'Ver tudo',
+  conversation: 'Conversa',
+  expandConversation: 'Abrir a conversa em tela cheia',
+  hideConversation: 'Esconder a conversa',
+  showConversation: 'Mostrar a conversa',
+} as const;
+
+export function clubStartCopy({ admin, started }: { admin: boolean; started: boolean }): { title: string; message: string } {
+  if (admin) {
+    return {
+      title: started ? 'Escolha o próximo jogo do clube' : 'Escolha o primeiro jogo do clube',
+      message: started
+        ? 'Abra um jogo no catálogo e defina-o como jogo do clube.'
+        : 'Abra um jogo no catálogo e defina-o como jogo do clube. A conversa e a votação abrem junto.',
+    };
+  }
+  return {
+    title: started ? 'O próximo jogo ainda não foi escolhido' : 'O clube ainda não começou',
+    message: `Quando um administrador escolher o ${started ? 'próximo' : 'primeiro'} jogo, ele aparece aqui.`,
+  };
+}
 
 export const CLUB_OPEN_FAILED = 'Não foi possível abrir o clube.';
 
@@ -683,6 +723,10 @@ export const listLabels = {
   shareFailed: 'Não foi possível compartilhar agora.',
   options: 'Opções da lista',
   share: 'Compartilhar',
+  copyLink: 'Copiar link',
+  viewAs: 'Ver a lista como',
+  viewCovers: 'Capas',
+  viewSynopsis: 'Com sinopse',
   delete: 'Excluir lista',
   deleteTitle: 'Excluir esta lista?',
   deleteConfirm: 'Excluir',
@@ -768,6 +812,7 @@ export const accountLabels = {
   community: 'Regras da comunidade',
   terms: 'Termos de uso',
   privacyPolicy: 'Política de privacidade',
+  support: 'Suporte',
   signOut: 'Sair da conta',
 } as const;
 
@@ -1073,6 +1118,32 @@ export const sortLabels = {
   moved: (name: string, position: number, total: number) => `${name} movido para a posição ${position} de ${total}.`,
   cancelled: (name: string) => `Movimento cancelado. ${name} voltou ao lugar.`,
 } as const;
+export const gamePageLabels = {
+  want: 'Quero jogar',
+  trailer: 'Ver trailer',
+  copyLink: 'Copiar link',
+  linkCopied: 'Link copiado',
+  linkFailed: 'Não foi possível copiar.',
+  media: 'Trailer e imagens',
+  images: 'Imagens',
+  allImages: 'Ver todas',
+  about: 'Sobre o jogo',
+  reviews: 'Resenhas',
+  lists: 'Em listas',
+  more: 'Carregar mais',
+  similar: 'Parecidos',
+  allSimilar: 'Ver todos',
+  you: 'Você',
+  signIn: 'Entrar para registrar',
+  signInHint: 'Com uma conta você registra, avalia, favorita e monta listas.',
+  release: 'Lançamento',
+  duration: 'Duração',
+  durationHours: (hours: number) => `cerca de ${hours} h`,
+  sources: 'Fontes',
+  genres: (count: number) => (count === 1 ? 'Gênero' : 'Gêneros'),
+  platforms: (count: number) => (count === 1 ? 'Plataforma' : 'Plataformas'),
+} as const;
+
 export const trailerLabels = {
   play: 'Trailer',
   close: 'Fechar trailer',
@@ -1190,3 +1261,23 @@ export const revealPackLabels = {
   open: 'Abrir o pacote',
   close: 'Guardar as cartas',
 } as const;
+
+const friendActions: Record<GameStatus, string> = {
+  want: 'quer jogar',
+  playing: 'começou a jogar',
+  paused: 'pausou',
+  finished: 'terminou',
+  completed: 'fez 100%',
+  abandoned: 'largou',
+};
+
+export function friendActionLabel(name: string, log: Pick<GameLog, 'status_after' | 'replay' | 'rating' | 'review'>): string {
+  if (log.status_after === 'playing' && log.replay) return `${name} voltou a jogar`;
+  if (log.status_after) return `${name} ${friendActions[log.status_after]}`;
+  if (log.review) return `${name} resenhou`;
+  return `${name} ${log.rating ? 'deu nota' : 'registrou'}`;
+}
+
+export function clubNewsLabel(count: number): string {
+  return `${count > 99 ? '99+' : count} ${count === 1 ? 'novidade' : 'novidades'}`;
+}

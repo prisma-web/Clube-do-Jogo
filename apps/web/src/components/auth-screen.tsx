@@ -15,6 +15,8 @@ import {
   OAUTH_PROVIDERS,
   PASSWORD_MIN_LENGTH,
   signupName,
+  SUPPORT_PATH,
+  supportLabels,
   type OAuthProvider,
 } from "@clube-do-jogo/domain";
 import Link from "next/link";
@@ -61,17 +63,22 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
 
 function LegalFooter() {
   return (
-    <p className="text-footnote text-label-3">
-      Ao continuar você aceita os{" "}
-      <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
-        Termos
-      </Link>{" "}
-      e a{" "}
-      <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
-        Privacidade
+    <>
+      <Link scroll={false} className="hit inline-flex min-h-8 items-center px-4 text-footnote font-medium text-accent-text" href={SUPPORT_PATH}>
+        {supportLabels.signInHelp}
       </Link>
-      .
-    </p>
+      <p className="text-footnote text-label-3">
+        Ao continuar você aceita os{" "}
+        <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
+          Termos
+        </Link>{" "}
+        e a{" "}
+        <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
+          Privacidade
+        </Link>
+        .
+      </p>
+    </>
   );
 }
 

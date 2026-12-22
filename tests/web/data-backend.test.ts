@@ -239,7 +239,7 @@ test.describe('the email code sign-in', () => {
     await code(page).pressSequentially('0425 1783');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/clubes');
-    await expect(page.getByText('Clube da Ana').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
     expect(net.sent('POST', VERIFY).map((call) => call.body)).toEqual([
       { email: 'caio@hotmail.com', code: '00000000', platform: 'web' },
       { email: 'caio@hotmail.com', code: '04251783', platform: 'web' },
@@ -257,6 +257,13 @@ test.describe('the email code sign-in', () => {
     await expect(page.getByRole('textbox', { name: 'E-mail' })).toHaveValue('caio@hotmail.com');
     await press(page, 'Voltar');
     await expect(page.getByRole('button', { name: 'Continuar com Google' })).toBeVisible();
+  });
+
+  test('the code step offers support without losing the step', async ({ page, context }) => {
+    await askForCode(page, '/entrar');
+    const [support] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Não recebeu o código?' }).click()]);
+    await expect(support.getByRole('heading', { name: 'O código não chega' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible();
   });
 
   test('shows all eight digits on the narrowest phone', async ({ page }) => {

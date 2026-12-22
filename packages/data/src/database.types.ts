@@ -3397,7 +3397,10 @@ export type Database = {
     }
     Functions: {
       accept_club_invite: { Args: { invite_hash: string }; Returns: string }
-      accept_club_invite_outcome: { Args: { invite_hash: string }; Returns: Json }
+      accept_club_invite_outcome: {
+        Args: { invite_hash: string }
+        Returns: Json
+      }
       acknowledge_reward_grant: {
         Args: { target_grant_id: string }
         Returns: undefined
@@ -3975,6 +3978,18 @@ export type Database = {
           target_user: string
         }
         Returns: undefined
+      }
+      public_club_card: {
+        Args: { club_slug: string; with_picture?: boolean }
+        Returns: Json
+      }
+      public_game_lists: {
+        Args: { page_offset?: number; page_size?: number; target_game: string }
+        Returns: Json
+      }
+      public_game_reviews: {
+        Args: { page_offset?: number; page_size?: number; target_game: string }
+        Returns: Json
       }
       public_profile: { Args: { target_user: string }; Returns: Json }
       readable_library_user_ids: { Args: never; Returns: string[] }

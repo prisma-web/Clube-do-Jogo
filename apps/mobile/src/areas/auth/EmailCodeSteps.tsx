@@ -1,6 +1,8 @@
 import { View } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import type { EmailCodeSignIn } from '@clube-do-jogo/client';
-import { EMAIL_CODE_SIGN_IN, emailCodeResendLabel } from '@clube-do-jogo/domain';
+import { EMAIL_CODE_SIGN_IN, emailCodeResendLabel, SUPPORT_PATH, supportLabels } from '@clube-do-jogo/domain';
+import { go } from '@/lib/nav';
 import { useBackClose } from '@/ui/back-close';
 import { Button } from '@/ui/button';
 import { TextField } from '@/ui/fields';
@@ -9,7 +11,7 @@ import { AuthFrame } from './AuthFrame';
 
 export function EmailCodeSteps({ flow }: { flow: EmailCodeSignIn }) {
   const busy = flow.busy !== null;
-  useBackClose(true, () => {
+  useBackClose(useIsFocused(), () => {
     if (!busy) flow.back();
   });
   if (flow.step === 'code')
@@ -41,6 +43,7 @@ export function EmailCodeSteps({ flow }: { flow: EmailCodeSignIn }) {
               onPress={() => void flow.send()}
             />
             <Button title={EMAIL_CODE_SIGN_IN.otherEmail} variant="plain" block disabled={busy} onPress={flow.back} />
+            <Button title={supportLabels.codeMissing} variant="plain" block onPress={() => go(SUPPORT_PATH)} />
           </View>
         </View>
       </AuthFrame>

@@ -1,0 +1,11 @@
+{
+  "eyebrow": "SITE NO COMPUTADOR",
+  "title": "O site ganhou um jeito próprio de ser usado no computador",
+  "body": "No computador, uma barra estreita à esquerda leva a Início, Buscar, Biblioteca e aos seus clubes. O Início abre com o jogo em alta da semana, e o clube mostra o jogo do mês e a conversa lado a lado.",
+  "highlights": [
+    "Jogos, listas e perfis ganharam páginas largas, com capas sempre do mesmo tamanho.",
+    "A página de um jogo mostra resenhas e listas públicas que trazem esse jogo.",
+    "Links do site enviados no WhatsApp ou no Discord aparecem com imagem."
+  ],
+  "image": { "file": "site-no-computador.webp", "alt": "Início no computador, com o jogo em alta da semana, a lista Em alta e os clubes logo abaixo.", "width": 860, "height": 500, "position": "top" }
+}
