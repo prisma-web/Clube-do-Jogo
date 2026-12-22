@@ -247,11 +247,12 @@ function useRowActions(current: RowActions): RowActions {
   };
 }
 
-function useDialogItem(dialog: ReturnType<typeof useUrlDialog>, ranking: readonly RankingItem[]): RankingItem | undefined {
+function useDialogItem(dialog: ReturnType<typeof useUrlDialog>, ranking: readonly RankingItem[]) {
   const id = dialog.open ? dialog.getParam("item") : null;
-  const [lastId, setLastId] = useState(id);
-  if (id && id !== lastId) setLastId(id);
-  return ranking.find((item) => item.game.id === (id ?? lastId)) ?? ranking[0];
+  const listed = id ? ranking.find((item) => item.game.id === id) : undefined;
+  const [last, setLast] = useState(listed);
+  if (listed && listed !== last) setLast(listed);
+  return { item: listed ?? last ?? ranking[0], gone: Boolean(id) && !listed };
 }
 
 function RankingDialogs({ ranking, secret, isAdmin }: { ranking: readonly RankingItem[]; secret: boolean; isAdmin: boolean }) {
@@ -259,8 +260,8 @@ function RankingDialogs({ ranking, secret, isAdmin }: { ranking: readonly Rankin
   const managed = useDialogItem(useUrlDialog(clubGameDialogId()), ranking);
   return (
     <>
-      {voted && <PreferenceParticipantsDialog game={voted.game} profiles={voted.choiceProfiles} disabled={secret} />}
-      {isAdmin && managed && <ClubGameAdminDialog game={managed.game} variant="none" />}
+      {voted.item && <PreferenceParticipantsDialog game={voted.item.game} profiles={voted.item.choiceProfiles} disabled={secret || voted.gone} />}
+      {isAdmin && managed.item && <ClubGameAdminDialog game={managed.item.game} variant="none" />}
     </>
   );
 }
