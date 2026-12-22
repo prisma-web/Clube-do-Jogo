@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { existsSync } from 'node:fs';
 import type { ExpoConfig } from 'expo/config';
 import themeFonts from './src/theme/theme-fonts.generated.json';
 
@@ -41,6 +42,14 @@ const apkUpdates = variant === 'production' ? { repo: 'prisma-web/Clube-do-Jogo'
 const productUpdatesReleases = variant === 'development' ? process.env.EXPO_PRODUCT_UPDATES_RELEASES_URL : undefined;
 const productUpdates = productUpdatesReleases ? { releases: productUpdatesReleases } : null;
 
+const pushProjectId = process.env.EXPO_PROJECT_ID?.trim().toLowerCase() || null;
+if (pushProjectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pushProjectId)) {
+  throw new Error(`EXPO_PROJECT_ID deve ser o UUID do projeto no expo.dev; recebido "${pushProjectId}".`);
+}
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim() || null;
+if (googleServicesFile && !existsSync(googleServicesFile)) throw new Error(`GOOGLE_SERVICES_JSON aponta para um arquivo que não existe: ${googleServicesFile}`);
+const eas = pushProjectId ? { projectId: pushProjectId } : null;
+
 const fonts = Object.values(themeFonts as Record<string, { family: string; files: Record<string, string> }>).map(({ family, files }) => ({
   fontFamily: family,
   fontDefinitions: Object.entries(files).map(([weight, file]) => ({ weight: Number(weight), path: `./assets/fonts/${file}` })),
@@ -74,6 +83,7 @@ const config: ExpoConfig = {
       backgroundColor: '#36354c',
     },
     predictiveBackGestureEnabled: false,
+    ...(googleServicesFile && { googleServicesFile }),
     ...(apkUpdates && { permissions: ['android.permission.REQUEST_INSTALL_PACKAGES'] }),
   },
   plugins: [
@@ -86,7 +96,7 @@ const config: ExpoConfig = {
     './plugins/withQuickSlide',
     ['expo-build-properties', { android: { usesCleartextTraffic: localHttp } }],
     ['expo-audio', { microphonePermission: false, recordAudioAndroid: false, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
-    ['expo-notifications', { icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#f5f5f7', enableBackgroundRemoteNotifications: false }],
+    ['expo-notifications', { mode: isDistributed ? 'production' : 'development', icon: './assets/brand/notification.png', defaultChannel: 'default', color: '#f5f5f7', enableBackgroundRemoteNotifications: false }],
     ['expo-image-picker', { photosPermission: 'Escolha imagens para suas anotações privadas.', cameraPermission: false, microphonePermission: false }],
     ['expo-font', { android: { fonts }, ios: { fonts: fonts.flatMap((f) => f.fontDefinitions.map((d) => d.path)) } }],
     ['expo-navigation-bar', { enforceContrast: false }],
@@ -95,7 +105,9 @@ const config: ExpoConfig = {
     ['expo-secure-store', { faceIDPermission: false }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
-  ...((apkUpdates || productUpdates) && { extra: { ...(apkUpdates && { apkUpdates }), ...(productUpdates && { productUpdates }) } }),
+  ...((apkUpdates || productUpdates || eas) && {
+    extra: { ...(apkUpdates && { apkUpdates }), ...(productUpdates && { productUpdates }), ...(eas && { eas }) },
+  }),
 };
 
 export default config;

@@ -4,9 +4,9 @@ O mobile é compilado localmente com Expo CLI, Android SDK e Xcode. O Next mant�
 
 ## Configuração
 
-`APP_VARIANT` aceita `development`, `preview` ou `production`. O padrão local é `development`, com identificador `com.clubedojogo.mobile.next`, nome "Clube do Jogo Next" e esquema `clubedojogo-next`, para o build local ficar instalado ao lado do app de produção. Preview e produção exigem `EXPO_APPLICATION_ID` explícito, usam o nome "Clube do Jogo" e o esquema `clubedojogo`, e não exigem conta ou projeto EAS. A variante seleciona a configuração do app; `Release` seleciona a compilação otimizada. Use `development` com `Release` para medir o app local.
+`APP_VARIANT` aceita `development`, `preview` ou `production`. O padrão local é `development`, com identificador `com.clubedojogo.mobile.next`, nome "Clube do Jogo Next" e esquema `clubedojogo-next`, para o build local ficar instalado ao lado do app de produção. Preview e produção exigem `EXPO_APPLICATION_ID` explícito, usam o nome "Clube do Jogo" e o esquema `clubedojogo`, e não exigem conta ou projeto EAS, a não ser para o push ([Push nos celulares](#push-nos-celulares)). A variante seleciona a configuração do app; `Release` seleciona a compilação otimizada. Use `development` com `Release` para medir o app local.
 
-Todas as variantes usam apenas o bundle embarcado. Updates remotos ficam desabilitados e não há URL de update nem metadados de projeto EAS. `runtimeVersion` mantém a política `fingerprint` para identificar o runtime nativo e registrar a proveniência dos builds.
+Todas as variantes usam apenas o bundle embarcado. Updates remotos ficam desabilitados e não há URL de update. O único metadado de projeto EAS é o `extra.eas.projectId` do push, quando `EXPO_PROJECT_ID` está definido. `runtimeVersion` mantém a política `fingerprint` para identificar o runtime nativo e registrar a proveniência dos builds.
 
 Exporte `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `EXPO_PUBLIC_API_BASE_URL` e `EXPO_PUBLIC_SITE_URL` do ambiente local de teste. Os valores `EXPO_PUBLIC_*` entram no bundle. Nunca use service role, credenciais IGDB, APNs ou FCM nessas variáveis. `EXPO_NO_DOTENV=1` evita incorporar um ambiente diferente por arquivo `.env`.
 
@@ -208,6 +208,43 @@ Guarde o `.p8`, o `.p12` e a senha num cofre e apague as cópias locais. Se a ch
 ### Reenviar uma versão
 
 Cada run sobe um build novo da mesma versão, com o próximo build number. Para reenviar, use "Re-run jobs" no run da tag, ou Actions → iOS release → Run workflow, escolhendo a tag em "Use workflow from". O workflow recusa um branch nesse campo. Marcar "Só validar" roda a mesma lane com `validate_only:true`: o App Store Connect confere o `.ipa` com `altool --validate-app` e nada é enviado. Um build que já subiu não precisa de reenvio para aparecer no TestFlight; espere o processamento terminar.
+
+## Push nos celulares
+
+O app não usa build EAS, mas o push passa pelo serviço do Expo, que pede um projeto no expo.dev. O Worker
+(`apps/cf-api`) manda cada push para `exp.host`, e o Expo entrega pelo FCM (Android) ou pelo APNs (iOS) com as
+credenciais guardadas no projeto. O build só liga o push quando recebe `EXPO_PROJECT_ID`; sem ele, Conta → Notificações
+mostra o push como indisponível.
+
+Configuração única, nesta ordem:
+
+1. No expo.dev, crie o projeto com o slug `clube-do-jogo` (o de `app.config.ts`) e copie o Project ID, um UUID que não
+   é segredo.
+2. No console do Firebase, crie um projeto e registre um app Android com o pacote de `EXPO_APPLICATION_ID`
+   (`com.clubedojogo.mobile`). Para testar com o build local, registre também `com.clubedojogo.mobile.next`. Baixe o
+   `google-services.json`, que vale para os dois pacotes.
+3. Ainda no Firebase, em Configurações do projeto → Contas de serviço, gere uma chave privada JSON. Essa é a credencial
+   FCM v1. Envie-a no expo.dev, em Credentials → Android → pacote → FCM V1 service account key, guarde-a no gerenciador
+   de senhas e apague a cópia local.
+4. No Apple Developer, em Keys → +, crie uma chave com Apple Push Notifications service (APNs) e baixe o `.p8`, que só
+   pode ser baixado uma vez. Envie-o no expo.dev, em Credentials → iOS → bundle → Push Key, com o Key ID e o Team ID.
+   O App ID já precisa ter a capability Push Notifications ([Configuração única na Apple](#configuração-única-na-apple)).
+   Para testar com o build local num iPhone, o App ID `com.clubedojogo.mobile.next` também precisa da capability e da
+   mesma chave no expo.dev.
+5. No GitHub, crie a variable `EXPO_PROJECT_ID` com o UUID e o secret `GOOGLE_SERVICES_JSON_BASE64` com a saída de
+   `base64 -w0 google-services.json`. Com `EXPO_PROJECT_ID` sem esse secret, a tag do Android falha antes do build.
+6. No Worker, cadastre o mesmo UUID com `npx wrangler secret put EXPO_PROJECT_ID` (`docs/deploy-runbook.md`, passo 8).
+   Sem ele, o registro do celular recebe `503`.
+
+Builds distribuídos (`preview` e `production`) pedem o APNs de produção (`aps-environment`), e o de desenvolvimento
+pede o sandbox. O Expo escolhe o ambiente pelo profile do build, com a mesma chave `.p8`. Para o build local receber
+push, exporte `GOOGLE_SERVICES_JSON` (o caminho do arquivo) antes do `prebuild` e mantenha `EXPO_PROJECT_ID` exportado
+até o fim do build e no `expo start`: o projectId entra na configuração embutida pelo Gradle, pelo Xcode e pelo Metro.
+
+O Worker marca `sent` quando o Expo aceita a mensagem, não quando o celular a recebe. Erros de credencial
+(`InvalidCredentials`, `MismatchSenderId`) só aparecem no recibo. Na primeira entrega de teste, pegue o id do ticket e
+consulte `https://exp.host/--/api/v2/push/getReceipts` com `{"ids": ["<id>"]}`; `status: "ok"` confirma o FCM ou o
+APNs.
 
 ## Evidência e limites
 

@@ -268,11 +268,15 @@ function receiptOutcome(
   };
 }
 
+const normalizeProjectId = (value: string | undefined) =>
+  value?.trim().toLowerCase() ?? "";
+
 export function parseNativeInstallationInput(
   value: unknown,
   configuredProjectId: string | undefined,
 ): NativeInstallationInput {
-  if (!configuredProjectId) throw new Error("Native push is not configured.");
+  const expectedProjectId = normalizeProjectId(configuredProjectId);
+  if (!expectedProjectId) throw new Error("Native push is not configured.");
   const record = asRecord(value);
   const installationId =
     typeof record?.installationId === "string"
@@ -283,13 +287,15 @@ export function parseNativeInstallationInput(
       ? record.expoPushToken.trim()
       : "";
   const projectId =
-    typeof record?.projectId === "string" ? record.projectId.trim() : "";
+    typeof record?.projectId === "string"
+      ? normalizeProjectId(record.projectId)
+      : "";
   const platform = record?.platform;
   if (installationId.length < 8 || installationId.length > 200)
     throw new Error("Invalid installation ID.");
   if (!/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]{10,}\]$/.test(expoPushToken))
     throw new Error("Invalid Expo push token.");
-  if (projectId !== configuredProjectId)
+  if (projectId !== expectedProjectId)
     throw new Error("Invalid Expo project.");
   if (platform !== "android" && platform !== "ios")
     throw new Error("Invalid native platform.");
@@ -354,7 +360,7 @@ export async function enqueueNativePushNotification(
   userIds: string[],
 ) {
   if (cfBackend) return enqueueOnWorker(cfBackend.apiUrl, eventKey, message, userIds);
-  const projectId = process.env.EXPO_PROJECT_ID;
+  const projectId = normalizeProjectId(process.env.EXPO_PROJECT_ID);
   if (!projectId) return { queued: 0, configured: false };
   if (!userIds.length) return { queued: 0, configured: true };
   const { data, error } = await admin.rpc("enqueue_native_push_deliveries", rpcArgsWithNulls<"enqueue_native_push_deliveries">({

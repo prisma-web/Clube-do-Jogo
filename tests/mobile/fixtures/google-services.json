@@ -1,0 +1,10 @@
+{
+  "project_info": { "project_number": "000000000000", "project_id": "fixture-project", "storage_bucket": "fixture-project.example" },
+  "client": [
+    {
+      "client_info": { "mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": { "package_name": "com.clubedojogo.mobile.next" } },
+      "api_key": [{ "current_key": "fixture-not-a-key" }]
+    }
+  ],
+  "configuration_version": "1"
+}
