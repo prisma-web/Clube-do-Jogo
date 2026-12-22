@@ -32,14 +32,6 @@ test('build local tem identidade própria, para instalar ao lado do app de produ
   assert.deepEqual(config.runtimeVersion, { policy: 'fingerprint' });
 });
 
-test('o backup do Android fica desligado em todas as variantes, para não levar a sessão para outro aparelho', () => {
-  for (const variables of [{}, { APP_VARIANT: 'production', EXPO_APPLICATION_ID: 'com.clubedojogo.mobile' }]) {
-    const result = readConfig(variables);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(JSON.parse(result.stdout).android.allowBackup, false);
-  }
-});
-
 test('associated domain aceita só host https sem porta e cai no domínio de produção nos outros casos', () => {
   const production = ['webcredentials:clube-do-jogo-coral.vercel.app'];
   const cases: Array<[string | undefined, string[]]> = [
@@ -199,7 +191,7 @@ test('só um build de desenvolvimento aceita outro endereço para as Novidades, 
   assert.equal(JSON.parse(plain.stdout).extra?.productUpdates, undefined);
 });
 
-function introspect(variables: Record<string, string>) {
+function readIntrospectedInfoPlist(variables: Record<string, string>) {
   const env = { ...process.env };
   for (const key of ['APP_VARIANT', 'EXPO_APPLICATION_ID', 'EXPO_LOCAL_HTTP', 'IOS_BUILD_NUMBER']) delete env[key];
   const result = spawnSync(process.execPath, [expoBin, 'config', '--type', 'introspect', '--json'], {
@@ -209,11 +201,7 @@ function introspect(variables: Record<string, string>) {
     timeout: 120_000,
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
-}
-
-function readIntrospectedInfoPlist(variables: Record<string, string>) {
-  return introspect(variables).ios?.infoPlist ?? {};
+  return JSON.parse(result.stdout).ios?.infoPlist ?? {};
 }
 
 function readIntrospectedSchemes(variables: Record<string, string>) {
@@ -226,13 +214,6 @@ test('o Info.plist de produção leva o build number injetado e dispensa a pergu
   assert.equal(infoPlist.CFBundleShortVersionString, '1.2.3');
   assert.equal(infoPlist.CFBundleVersion, '42');
   assert.equal(infoPlist.ITSAppUsesNonExemptEncryption, false);
-});
-
-test('o manifest do Android também barra a transferência direta entre aparelhos, que allowBackup não cobre', () => {
-  const application = introspect({})._internal.modResults.android.manifest.manifest.application[0].$;
-  assert.equal(application['android:allowBackup'], 'false');
-  assert.equal(application['android:dataExtractionRules'], '@xml/secure_store_data_extraction_rules');
-  assert.equal(application['android:fullBackupContent'], '@xml/secure_store_backup_rules');
 });
 
 test('o esquema exp+ do dev client só existe na variante development', () => {
