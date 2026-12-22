@@ -153,7 +153,7 @@ for (const [name, device] of Object.entries(devices)) {
 
     test('the conversation opens at its end and keeps its place after Back', async ({ page }) => {
       await open(page, CLUB, '#progresso', 0);
-      const link = page.locator(`main a[href="${CLUB}/conversa"]`).first();
+      const link = page.locator(`main a[href="${CLUB}/conversa"], aside a[href="${CLUB}/conversa"]`).first();
       await link.click();
       await page.waitForURL(`**${CLUB}/conversa`);
       const toEnd = () => page.evaluate(() => Math.round(document.documentElement.scrollHeight - window.innerHeight - window.scrollY));

@@ -41,7 +41,7 @@ export function withinTime<T>(work: () => Promise<T>, limit: number): Promise<T 
     timer = setTimeout(() => resolve(null), limit);
   });
   const done = work().catch((error: unknown) => {
-    console.error("Prévia de link sem metadados:", error);
+    console.warn("Prévia de link sem metadados:", error);
     return null;
   });
   return Promise.race([done, late]).finally(() => clearTimeout(timer));
