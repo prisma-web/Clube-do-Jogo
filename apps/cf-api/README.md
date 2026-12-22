@@ -371,7 +371,8 @@ to run a cron by hand. `npm run signing-key --workspace @clube-do-jogo/cf-api` p
    `authenticated`.
 
 To rotate the signing key, put the old key's public half (its JWK without `d`) in `JWT_PREVIOUS_PUBLIC_KEY` and set a
-new `JWT_SIGNING_KEY`. The Worker signs its own tokens with the new key at once.
+new `JWT_SIGNING_KEY`. Copy the public half whose kid does not start with `web-`: a `web-` key there stops every sign-in.
+The Worker signs its own tokens with the new key at once.
 Remove `JWT_PREVIOUS_PUBLIC_KEY` once the last old access token has expired (15 minutes plus the JWKS cache hour).
 Once Vercel holds a token minted with the web service key (below), a rotation does not touch it. A token minted with
 `JWT_SIGNING_KEY` before that stops working when `JWT_PREVIOUS_PUBLIC_KEY` goes.
@@ -397,9 +398,11 @@ dir=$(mktemp -d)
 npm run -s signing-key -- --web > "$dir/web-service-key.json"
 node -e 'const k = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); delete k.d; process.stdout.write(JSON.stringify(k))' "$dir/web-service-key.json" \
   | npx wrangler secret put JWT_WEB_SERVICE_PUBLIC_KEY --config wrangler.prod.jsonc
-# save $dir/web-service-key.json in the password manager; Cloudflare holds only the public half
-rm -r "$dir"
+echo "$dir/web-service-key.json"
 ```
+
+Save that file in the password manager, because Cloudflare holds only the public half. Then delete it with
+`rm -r "$dir"`.
 
 Check that `curl -sS https://clubedojogo-api.prismasoft.net/.well-known/jwks.json` lists the new `web-` kid. The Data
 API caches the JWKS for up to an hour, so wait that long before the first token signed with a new key.
