@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
 import { Library } from "lucide-react";
-import { buildClubShelf, monthClosingLabels } from "@clube-do-jogo/domain";
+import { monthClosingLabels } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { BadgeShelf } from "@/components/club-badges";
 import { useClub } from "@/components/club-provider";
@@ -12,43 +11,33 @@ import {
   MonthStoryTimeline,
   useMonthClosing,
 } from "@/components/month-closing";
-import { GameCollection, type GameEntry } from "@/components/game/game-card";
+import { useShelfGames } from "@/components/club/use-shelf-games";
+import { GameCollection } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader } from "@/components/ui/page";
 import { QueryState } from "@/components/ui/query-state";
 import { useUrlParams } from "@/hooks/use-url-state";
+import { cn } from "@/lib/utils";
 
-export function ShelfTab() {
-  const { user, cycles } = useAppPick("user", "cycles");
+export function ShelfTab({ wide = false }: { wide?: boolean }) {
+  const { user } = useAppPick("user");
   const { club } = useClub();
   const requested = useUrlParams().get("mes");
-  const closed = useMemo(() => buildClubShelf(cycles).filter((box) => box.closed && box.game).reverse(), [cycles]);
+  const { closed, games } = useShelfGames();
   const month = closed.find((box) => box.month === requested)?.month ?? closed[0]?.month ?? null;
-  const games = useMemo(
-    () =>
-      closed.map<GameEntry>((box) => ({
-        game: { ...box.game!, image_url: box.game!.image_url ?? null },
-        listKey: box.month,
-        href: `/c/${club!.slug}?aba=estante&mes=${box.month}`,
-        coverOpensGame: true,
-        hideYear: true,
-        meta: <span className="truncate">{box.label}</span>,
-      })),
-    [closed, club],
-  );
   const query = useMonthClosing(month);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <div className={cn("mx-auto w-full space-y-6", !wide && "max-w-2xl")}>
       <h2 className="sr-only">{monthClosingLabels.shelf}</h2>
       {month ? (
         <>
           <QueryState query={query} skeleton={<MonthClosingSkeleton />} errorTitle="Não foi possível abrir o fechamento">
             {(closing) =>
               closing ? (
-                <div className="space-y-4">
+                <div className={wide ? "shelf-closing" : "space-y-4"}>
                   <MonthBackCover closing={closing} />
                   <div className="card flow-root px-4 pb-2 sm:px-5">
                     <MonthStoryTimeline closing={closing} />

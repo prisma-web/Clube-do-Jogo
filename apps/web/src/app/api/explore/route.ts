@@ -2,6 +2,8 @@ import { readCommunityHome } from "@clube-do-jogo/data";
 import {
   ANNOUNCEMENT_WINDOW_DAYS,
   ANNOUNCEMENTS_HOME_LIMIT,
+  HOME_RANKED,
+  withFeatured,
   withoutThinSections,
   type AnnouncedGame,
   type CommunityHome,
@@ -15,6 +17,7 @@ import { catalogCacheControl, sharedCatalogVisitor } from "@/lib/public-catalog"
 import { WorkerKeysUnavailableError } from "@/lib/request-identity";
 import { createClient, createVisitorClient, getRequestClaims } from "@/lib/supabase/server";
 import { readVisitorHome } from "@/lib/visitor-community";
+import { readRankedGames } from "./ranked-games";
 
 const json = contractJson<"exploreHome">();
 const GAMES = 12;
@@ -47,8 +50,13 @@ export const GET = identityRoute(async function GET(request: Request) {
   ]);
   if (!community && !recent && !upcoming && !announced)
     return json({ error: "Não foi possível carregar o Início." }, { status: 503 });
-  return json(
-    withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [], announced: announced ?? [] }),
-    { headers: { "Cache-Control": catalogCacheControl(visitor && Boolean(community && recent && upcoming && announced)) } },
-  );
+  const home = withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [], announced: announced ?? [] });
+  const ranked = await readRankedGames(
+    home.trending.slice(0, HOME_RANKED).map(({ game }) => game.id),
+    db,
+    fromCopy,
+  ).catch(failed("destaque"));
+  return json(withFeatured(home, ranked ?? []), {
+    headers: { "Cache-Control": catalogCacheControl(visitor && Boolean(community && recent && upcoming && announced && ranked)) },
+  });
 });

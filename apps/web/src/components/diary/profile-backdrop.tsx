@@ -36,11 +36,11 @@ const DISSOLVE: React.CSSProperties = {
   WebkitMaskComposite: "source-in",
 };
 
-export const PORTRAIT_SIZE = "[--avatar:5.5rem] sm:[--avatar:7rem]";
-export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem]";
+export const PORTRAIT_SIZE = "[--avatar:5.5rem] sm:[--avatar:7rem] min-[900px]:[--avatar:11rem]!";
+export const BACKDROP_CUT = "[--cut:3rem] sm:[--cut:5rem] min-[900px]:[--cut:7rem]!";
 export const BACKDROP_OVERHANG = `${PORTRAIT_SIZE} h-[calc(100%+var(--avatar)*0.64)]`;
 export const IDENTITY_IN_BACKDROP = `${PORTRAIT_SIZE} top-[calc(100%-var(--avatar)*1.14)]`;
-export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14";
+export const IDENTITY_OVER_BAND = "-mt-11 sm:-mt-14 min-[900px]:-mt-[5.5rem]!";
 
 const at = (center: number, lean: number, sign: 1 | -1, extra = "0px") =>
   `calc(${center}% + ${sign * lean} * var(--cut) + ${extra})`;

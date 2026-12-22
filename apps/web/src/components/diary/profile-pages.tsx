@@ -16,6 +16,7 @@ import { ListCard, ListCardSkeleton, ListGrid, useLists } from "./lists";
 import { LogDetailSheet, useLogDetailUrl } from "./log-detail-sheet";
 import { DiaryMonths } from "./parts";
 import { SharedView } from "./profile-audience";
+import { PROFILE_COLUMN } from "./profile-width";
 import { ReviewCards, useDiaryLogs } from "./profile-diary-sections";
 import { personal } from "./scope";
 
@@ -72,7 +73,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
   const self = profileId === userId;
   const name = person.data?.name || profileLabels.someone;
   return (
-    <Page width="sm">
+    <Page width="sm" className={PROFILE_COLUMN}>
       <Header profileId={profileId} title={direction === "followers" ? "Seguidores" : "Seguindo"} person={person.data} />
       <ProfileContent person={person.data}>
         <QueryState query={people} skeleton={<PeopleSkeleton />}>
@@ -86,7 +87,7 @@ export const ProfilePeopleScreen = personal(function ProfilePeopleScreen({ profi
             ) : (
               <div className="space-y-2">
                 {page.people.length > 0 && (
-                  <ul className="card divide-y divide-separator overflow-hidden">
+                  <ul className="people-grid card bare-card divide-y divide-separator overflow-hidden">
                     {page.people.map((entry) => (
                       <li key={entry.id} className="flex min-h-[4rem] items-center gap-3 px-4 py-2">
                         <PersonAvatar person={entry} decorative avatarClassName="size-10" />
@@ -143,7 +144,7 @@ function LogsScreen({ profileId, title, reviews }: { profileId: string; title: s
   const detail = useLogDetailUrl(diary.data?.entries);
 
   return (
-    <Page width="md">
+    <Page width="md" className={PROFILE_COLUMN}>
       <Header profileId={profileId} title={title} person={person.data} />
       <ProfileContent person={person.data}>
         <QueryState
@@ -187,7 +188,7 @@ export const ProfileListsScreen = shared(function ProfileListsScreen({ profileId
   const person = usePerson(profileId);
   const lists = useLists(profileId);
   return (
-    <Page width="lg">
+    <Page width="lg" className={PROFILE_COLUMN}>
       <Header profileId={profileId} title="Listas" person={person.data} />
       <ProfileContent person={person.data}>
         <QueryState

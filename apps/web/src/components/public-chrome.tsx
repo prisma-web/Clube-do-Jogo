@@ -2,6 +2,7 @@
 
 import NextLink from "next/link";
 import { usePathname } from "next/navigation";
+import { Rail } from "@/components/shell/rail";
 import { BrandMark } from "@/components/ui/auth-frame";
 import { ButtonLink } from "@/components/ui/button";
 
@@ -10,6 +11,7 @@ export function isPublicBrowsePath(pathname: string) {
     /^\/perfil\/[^/]+(?:\/(?:seguidores|seguindo|diario|resenhas|listas))?$/.test(pathname) ||
     /^\/(?:listas|novidades)\/[^/]+$/.test(pathname) ||
     pathname === "/inicio" ||
+    pathname === "/sobre" ||
     pathname === "/jogos" ||
     /^\/jogos\/[^/]+$/.test(pathname)
   );
@@ -28,14 +30,34 @@ const publicLinks = [
   { href: "/jogos", label: "Buscar" },
 ];
 
+const footerLinks = [
+  { href: "/sobre", label: "Sobre" },
+  { href: "/legal/privacidade", label: "Privacidade" },
+  { href: "/legal/termos", label: "Termos" },
+  { href: "/legal/comunidade", label: "Comunidade" },
+];
+
+function PublicFooter() {
+  return (
+    <footer className="page-wide mt-14 flex flex-wrap items-center gap-x-5 pt-3 text-footnote text-label-2 hairline-t">
+      {footerLinks.map(({ href, label }) => (
+        <NextLink key={href} scroll={false} href={href} className="inline-flex min-h-11 items-center hover:text-label">
+          {label}
+        </NextLink>
+      ))}
+    </footer>
+  );
+}
+
 export function PublicChrome({ children }: { children: React.ReactNode }) {
   const signIn = useSignInHref();
   return (
     <div className="theme-shell relative isolate min-h-svh text-label">
       <div className="theme-pattern pointer-events-none fixed inset-0 z-0" aria-hidden="true" />
-      <header className="glass sticky top-0 z-40 border-b border-separator pt-[env(safe-area-inset-top)]">
+      <Rail member={false} signInHref={signIn} />
+      <header className="glass sticky top-0 z-40 border-b border-separator pt-[env(safe-area-inset-top)] min-[900px]:hidden">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-8">
-          <NextLink scroll={false} href="/" aria-label="Clube do Jogo" className="flex min-w-0 items-center gap-2.5">
+          <NextLink scroll={false} href="/inicio" aria-label="Clube do Jogo" className="flex min-w-0 items-center gap-2.5">
             <BrandMark className="size-8" />
             <strong className="font-display hidden truncate text-headline sm:block">Clube do Jogo</strong>
           </NextLink>
@@ -55,7 +77,10 @@ export function PublicChrome({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
       </header>
-      <main className="relative z-10 mx-auto w-full max-w-5xl px-4 pb-16 pt-3 [--page-header-top:calc(3.5rem+env(safe-area-inset-top))] sm:px-8 min-[900px]:pt-6">{children}</main>
+      <main className="relative z-10 mx-auto w-full max-w-5xl px-[var(--page-x)] pb-10 pt-3 [--page-header-top:calc(3.5rem+env(safe-area-inset-top))] min-[900px]:ml-[var(--sidebar-w)] min-[900px]:w-[calc(100%-var(--sidebar-w))] min-[900px]:max-w-none min-[900px]:pt-[var(--page-top)]">
+        {children}
+        <PublicFooter />
+      </main>
     </div>
   );
 }

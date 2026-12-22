@@ -1,5 +1,7 @@
 export const CLUB_TABS = ['agora', 'votacao', 'membros', 'estante'] as const;
 export type ClubTab = (typeof CLUB_TABS)[number];
+export const CLUB_DESKTOP_TABS = ['agora', 'votacao', 'encontros', 'membros', 'estante'] as const satisfies readonly (ClubTab | 'encontros')[];
+export type ClubDesktopTab = (typeof CLUB_DESKTOP_TABS)[number];
 
 export type AppSection = 'inicio' | 'clube' | 'buscar' | 'biblioteca';
 
@@ -9,6 +11,10 @@ export function gameHref(gameId: string) {
 
 export function clubHomeHref(slug: string) {
   return `/c/${slug}`;
+}
+
+export function clubMeetingsHref(slug: string) {
+  return `${clubHomeHref(slug)}/encontros`;
 }
 
 export function clubTabHref(slug: string, tab: ClubTab) {

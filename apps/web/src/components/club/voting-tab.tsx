@@ -49,6 +49,7 @@ import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
 import { VoteReasonDialog } from "@/components/vote-reason-dialog";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { useDesktop } from "@/hooks/use-desktop";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -117,8 +118,10 @@ function RankingRow({
   onChoose,
   onAddToMyGames,
   customClubId,
+  boxed,
 }: {
   item: RankingItem;
+  boxed: boolean;
   customClubId?: string | null;
   showPoints: boolean;
   historical: boolean;
@@ -132,7 +135,7 @@ function RankingRow({
   const adminDialog = useUrlDialog("club-game", { item: item.game.id });
   const hasMenu = !historical || isAdmin;
   return (
-    <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className="p-3">
+    <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className={cn("p-3", boxed && "card @container")}>
       <PreferenceParticipantsDialog game={item.game} profiles={item.choiceProfiles} disabled={secret}>
         {(openAt) => (
           <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
@@ -225,6 +228,7 @@ function RankingRow({
 
 export function VotingTab() {
   const { clubId, club } = useClub();
+  const desktop = useDesktop();
   const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
   const {
     user,
@@ -398,7 +402,7 @@ export function VotingTab() {
   const onBallot = !noCycleYet && loaded && ranking.length > 0;
   const cycleLabel = formatCycle(cycles, selectedMonth);
   return (
-    <div className="@container mx-auto w-full max-w-3xl space-y-4">
+    <div className={cn("@container mx-auto w-full space-y-4", !desktop && "max-w-3xl")}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <h2 className="sr-only">Votação</h2>
@@ -559,7 +563,7 @@ export function VotingTab() {
                 {visibleGroups.map((group) => (
                   <section key={`${shownView}-${group.key}`} className={cn("min-w-0", group.placement !== null && GROUP_LAYOUT)}>
                     <GroupHeader group={group} />
-                    <ul className="card divide-y divide-separator overflow-hidden">
+                    <ul className={desktop ? "voting-grid" : "card divide-y divide-separator overflow-hidden"}>
                       {group.items.map((item) => (
                         <RankingRow
                           key={item.game.id}
@@ -572,6 +576,7 @@ export function VotingTab() {
                           onChoose={(choice) => choose(item, choice)}
                           onAddToMyGames={() => void addToMyGames(item)}
                           customClubId={customIds.has(item.game.id) ? clubId : null}
+                          boxed={desktop}
                         />
                       ))}
                     </ul>

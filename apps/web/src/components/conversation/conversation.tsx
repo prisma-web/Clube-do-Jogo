@@ -25,11 +25,12 @@ import { DelayedSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useBottomAnchor, useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import { copyText } from "@/lib/invites";
-import { distanceToPageEnd, isRestoringScroll, moveWithinPage, revealElement, scrollToPageEnd } from "@/lib/scroll-restoration";
+import { revealElement } from "@/lib/scroll-restoration";
 import { formatDayHeading } from "@/lib/when";
 import { cn } from "@/lib/utils";
 import { Composer, ComposerDock, type MentionCandidate } from "./composer";
 import { MessageBubble, type BubbleActions } from "./message-bubble";
+import { boxScroll, pageScroll } from "./thread-scroll";
 import { useThread } from "./use-thread";
 import { useClubMembers } from "@clube-do-jogo/client";
 
@@ -47,6 +48,28 @@ function useMinuteTick() {
     return () => window.clearInterval(timer);
   }, []);
   return now;
+}
+
+function PageEndAnchor({ atEnd, toEnd }: { atEnd: () => boolean; toEnd: () => void }) {
+  useBottomAnchor(atEnd, toEnd);
+  return null;
+}
+
+function BoxEndAnchor({ box, atEnd, toEnd }: { box: HTMLElement | null; atEnd: () => boolean; toEnd: () => void }) {
+  const latest = useRef({ atEnd, toEnd });
+  useEffect(() => {
+    latest.current = { atEnd, toEnd };
+  });
+  useEffect(() => {
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      if (latest.current.atEnd()) latest.current.toEnd();
+    });
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, [box]);
+  return null;
 }
 
 function ConversationSkeleton() {
@@ -118,6 +141,7 @@ export function Conversation({
   placeholder,
   autoFocus = false,
   viewerFinishedGameIds,
+  panel = false,
 }: {
   kind: ThreadKind;
   threadId: string | null;
@@ -130,6 +154,7 @@ export function Conversation({
   placeholder?: string;
   autoFocus?: boolean;
   viewerFinishedGameIds?: readonly string[];
+  panel?: boolean;
 }) {
   const { isAdmin } = useAppPick("isAdmin");
   const badges = useClubBadges().data;
@@ -167,15 +192,17 @@ export function Conversation({
   const [unseen, setUnseen] = useState(0);
   const [dockHeight, setDockHeight] = useState(0);
 
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const scroll = useMemo(() => (panel ? boxScroll(box) : pageScroll), [panel, box]);
   const pinned = useRef(startAtEnd);
-  useEffect(() => {
-    const onScroll = () => {
-      pinned.current = distanceToPageEnd() < NEAR_END;
-      if (pinned.current) setUnseen((count) => (count ? 0 : count));
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  useEffect(
+    () =>
+      scroll.watch(() => {
+        pinned.current = scroll.distanceToEnd() < NEAR_END;
+        if (pinned.current) setUnseen((count) => (count ? 0 : count));
+      }),
+    [scroll],
+  );
 
   const tracker = useRef<{ ids: Set<string>; firstId: string | null } | null>(null);
   const anchor = useRef<{ id: string; top: number } | null>(null);
@@ -185,37 +212,37 @@ export function Conversation({
     const previous = tracker.current;
     tracker.current = { ids: new Set(messages.map((message) => message.id)), firstId: messages[0]?.id ?? null };
     if (!previous) {
-      if (startAtEnd && isRestoringScroll()) pinned.current = false;
+      if (startAtEnd && scroll.isRestoring()) pinned.current = false;
       else if (startAtEnd) {
-        scrollToPageEnd();
+        scroll.toEnd();
         requestAnimationFrame(() => {
-          if (pinned.current) scrollToPageEnd();
+          if (pinned.current) scroll.toEnd();
         });
       }
       return;
     }
     if (anchor.current && previous.firstId !== (messages[0]?.id ?? null)) {
       const element = document.getElementById(`message-${anchor.current.id}`);
-      if (element) moveWithinPage(window.scrollY + element.getBoundingClientRect().top - anchor.current.top);
+      if (element) scroll.shift(element.getBoundingClientRect().top - anchor.current.top);
       anchor.current = null;
     }
     let start = messages.length;
     while (start > 0 && !previous.ids.has(messages[start - 1].id)) start -= 1;
     const added = messages.slice(start);
     if (!added.length) return;
-    if (added.some((message) => message.user_id === myId) || distanceToPageEnd() < NEAR_END) {
+    if (added.some((message) => message.user_id === myId) || scroll.distanceToEnd() < NEAR_END) {
       pinned.current = true;
-      scrollToPageEnd();
+      scroll.toEnd();
     } else {
       setUnseen((count) => count + added.length);
     }
-  }, [messages, myId, startAtEnd]);
+  }, [messages, myId, scroll, startAtEnd]);
 
   const keyboard = useKeyboardInset();
   useLayoutEffect(() => {
-    if (pinned.current && tracker.current) scrollToPageEnd();
-  }, [dockHeight, keyboard]);
-  useBottomAnchor(() => pinned.current && Boolean(tracker.current), scrollToPageEnd);
+    if (pinned.current && tracker.current) scroll.toEnd();
+  }, [dockHeight, keyboard, scroll]);
+  const atEnd = () => pinned.current && Boolean(tracker.current);
 
   const jumpTo = useCallback(
     (id: string) => {
@@ -279,8 +306,117 @@ export function Conversation({
   const canWrite = !readOnly && Boolean(threadId);
   const muted = state?.level === "muted";
 
+  const content = !state ? (
+    thread.query.error ? (
+      <EmptyState
+        compact
+        icon={<CloudOff />}
+        title="Não foi possível carregar a conversa"
+        message={thread.query.error.message}
+        action={
+          <Button variant="tinted" size="sm" onClick={() => void thread.query.refetch()}>
+            Tentar de novo
+          </Button>
+        }
+      />
+    ) : (
+      <DelayedSkeleton loading fallback={<ConversationSkeleton />} />
+    )
+  ) : state.messages.length === 0 ? (
+    <EmptyState
+      compact
+      icon={<MessageCircle />}
+      title="Nenhuma mensagem ainda"
+      message={readOnly ? undefined : emptyMessage}
+    />
+  ) : (
+    <>
+      {state.nextBefore && (
+        <div className="mb-3 flex justify-center">
+          <Button variant="gray" size="sm" loading={thread.loadingOlder} onClick={loadOlder}>
+            Ver mensagens anteriores
+          </Button>
+        </div>
+      )}
+      <div role="log" aria-label="Mensagens" aria-relevant="additions">
+        <ol data-from-end="">
+          {groups.map(({ items, newDay }) => (
+            <Fragment key={items[0].id}>
+              {newDay && (
+                <li className="my-3 flex justify-center first:mt-0">
+                  <span className="rounded-button bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
+                    {formatDayHeading(items[0].created_at, new Date(now))}
+                  </span>
+                </li>
+              )}
+              {items.map((message, index) => (
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  myId={myId}
+                  first={index === 0}
+                  canWrite={canWrite}
+                  canDelete={message.user_id === myId || isAdmin}
+                  menuOpen={menuFor === message.id}
+                  highlighted={highlighted === message.id}
+                  spoiler={
+                    revealed.has(message.id)
+                      ? message.spoiler ? "revealed" : "plain"
+                      : spoilerVisibility(
+                          { spoiler: message.spoiler ? { hint: message.spoiler_hint ?? null } : null, user_id: message.user_id, game_id: message.game_id ?? "" },
+                          spoilerViewer,
+                        )
+                  }
+                  badges={badges}
+                  actions={actions}
+                />
+              ))}
+            </Fragment>
+          ))}
+        </ol>
+      </div>
+    </>
+  );
+  const writer = (
+    <>
+      {unseen > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              pinned.current = true;
+              setUnseen(0);
+              scroll.toEnd("smooth");
+            }}
+            className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-button px-4 text-subhead font-semibold text-accent-text"
+          >
+            {unseen === 1 ? "Nova mensagem" : `${unseen} novas mensagens`}
+            <ArrowDown aria-hidden className="size-4" strokeWidth={2.4} />
+          </button>
+        </div>
+      )}
+      <Composer
+        draftKey={`${kind}:${threadId}`}
+        members={members}
+        myId={myId}
+        replyTo={replyTo}
+        editing={editing}
+        onCancelReply={() => setReplyTo(null)}
+        onCancelEdit={() => setEditing(null)}
+        onSend={(text, picked, spoiler) => {
+          const parent = replyTo;
+          setReplyTo(null);
+          return thread.send(text, picked, parent, spoiler);
+        }}
+        onEdit={thread.edit}
+        placeholder={placeholder}
+        focusSignal={focusSignal}
+      />
+    </>
+  );
+
   return (
-    <section ref={setSection} aria-label="Conversa" className="min-w-0">
+    <section ref={setSection} aria-label="Conversa" className={cn("min-w-0", panel && "flex h-full min-h-0 flex-col")}>
       {header ? (
         header(menu)
       ) : (
@@ -298,81 +434,23 @@ export function Conversation({
         </div>
       )}
 
-      <div className="min-h-[45svh]">
-        {!state ? (
-          thread.query.error ? (
-            <EmptyState
-              compact
-              icon={<CloudOff />}
-              title="Não foi possível carregar a conversa"
-              message={thread.query.error.message}
-              action={
-                <Button variant="tinted" size="sm" onClick={() => void thread.query.refetch()}>
-                  Tentar de novo
-                </Button>
-              }
-            />
-          ) : (
-            <DelayedSkeleton loading fallback={<ConversationSkeleton />} />
-          )
-        ) : state.messages.length === 0 ? (
-          <EmptyState
-            compact
-            icon={<MessageCircle />}
-            title="Nenhuma mensagem ainda"
-            message={readOnly ? undefined : emptyMessage}
-          />
-        ) : (
-          <>
-            {state.nextBefore && (
-              <div className="mb-3 flex justify-center">
-                <Button variant="gray" size="sm" loading={thread.loadingOlder} onClick={loadOlder}>
-                  Ver mensagens anteriores
-                </Button>
-              </div>
-            )}
-            <div role="log" aria-label="Mensagens" aria-relevant="additions">
-              <ol data-from-end="">
-                {groups.map(({ items, newDay }) => (
-                  <Fragment key={items[0].id}>
-                    {newDay && (
-                      <li className="my-3 flex justify-center first:mt-0">
-                        <span className="rounded-button bg-fill-3 px-3 py-1 text-caption font-medium text-label-2">
-                          {formatDayHeading(items[0].created_at, new Date(now))}
-                        </span>
-                      </li>
-                    )}
-                    {items.map((message, index) => (
-                      <MessageBubble
-                        key={message.id}
-                        message={message}
-                        myId={myId}
-                        first={index === 0}
-                        canWrite={canWrite}
-                        canDelete={message.user_id === myId || isAdmin}
-                        menuOpen={menuFor === message.id}
-                        highlighted={highlighted === message.id}
-                        spoiler={
-                          revealed.has(message.id)
-                            ? message.spoiler ? "revealed" : "plain"
-                            : spoilerVisibility(
-                                { spoiler: message.spoiler ? { hint: message.spoiler_hint ?? null } : null, user_id: message.user_id, game_id: message.game_id ?? "" },
-                                spoilerViewer,
-                              )
-                        }
-                        badges={badges}
-                        actions={actions}
-                      />
-                    ))}
-                  </Fragment>
-                ))}
-              </ol>
-            </div>
-          </>
-        )}
-      </div>
+      {panel ? (
+        <>
+          <BoxEndAnchor box={box} atEnd={atEnd} toEnd={scroll.toEnd} />
+          <div ref={setBox} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+            <div className="flex min-h-full flex-col justify-end pb-1 pt-4">{content}</div>
+          </div>
+        </>
+      ) : (
+        <>
+          <PageEndAnchor atEnd={atEnd} toEnd={scroll.toEnd} />
+          <div className="min-h-[45svh]">{content}</div>
+        </>
+      )}
 
-      {canWrite ? (
+      {canWrite && panel ? (
+        <div className="relative shrink-0 p-3.5">{writer}</div>
+      ) : canWrite ? (
         <>
           <div
             aria-hidden
@@ -380,39 +458,7 @@ export function Conversation({
             className="max-[900px]:[html[data-kb-open]_&]:-mb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1.25rem)]"
           />
           <ComposerDock anchor={section} onHeight={setDockHeight}>
-            {unseen > 0 && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    pinned.current = true;
-                    setUnseen(0);
-                    scrollToPageEnd("smooth");
-                  }}
-                  className="glass-strong pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-button px-4 text-subhead font-semibold text-accent-text"
-                >
-                  {unseen === 1 ? "Nova mensagem" : `${unseen} novas mensagens`}
-                  <ArrowDown aria-hidden className="size-4" strokeWidth={2.4} />
-                </button>
-              </div>
-            )}
-            <Composer
-              draftKey={`${kind}:${threadId}`}
-              members={members}
-              myId={myId}
-              replyTo={replyTo}
-              editing={editing}
-              onCancelReply={() => setReplyTo(null)}
-              onCancelEdit={() => setEditing(null)}
-              onSend={(text, picked, spoiler) => {
-                const parent = replyTo;
-                setReplyTo(null);
-                return thread.send(text, picked, parent, spoiler);
-              }}
-              onEdit={thread.edit}
-              placeholder={placeholder}
-              focusSignal={focusSignal}
-            />
+            {writer}
           </ComposerDock>
         </>
       ) : (

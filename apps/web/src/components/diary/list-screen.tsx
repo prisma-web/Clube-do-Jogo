@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { useNav } from "@/hooks/use-nav-target";
-import { Ellipsis, ListOrdered, ListX, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
+import { Ellipsis, LayoutGrid, Link2, ListOrdered, ListX, Rows3, Pencil, Plus, Share2, StickyNote, Trash2, X } from "lucide-react";
 import { LIST_ITEM_NOTE_MAX_LENGTH, listDeleteMessage, listLabels, listNoteCountLabel } from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
 import { profileLabel, profilePath, usePersonWarmup } from "@/components/person-link";
@@ -14,16 +14,21 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TextArea } from "@/components/ui/form";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { BackLink } from "@/components/ui/page";
-import { GameCollection, GameRowBody, type GameEntry } from "@/components/game/game-card";
+import { GameCollection, GameCollectionSkeleton, GameRowBody, type GameEntry } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
 import { QueryState } from "@/components/ui/query-state";
+import { CoverTint, EdgeCover } from "@/components/ui/cover-card";
+import { Segmented } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Grip, SortableItem, SortableList } from "@/components/ui/sortable";
 import { useToast } from "@/components/ui/toast";
-import { useClientSession, useListActions, useListDetail } from "@clube-do-jogo/client";
+import { useClientSession, useGameDescriptions, useListActions, useListDetail } from "@clube-do-jogo/client";
 import type { ListDetail, ListEntry } from "@clube-do-jogo/data";
 import { countGames, libraryHref, listPath } from "@clube-do-jogo/domain";
+import { useDesktop } from "@/hooks/use-desktop";
+import { useGameView } from "@/hooks/use-game-view";
+import { copyText } from "@/lib/invites";
 import { cn } from "@/lib/utils";
 import { FollowButton } from "./follow-button";
 import { GamePicker } from "./game-picker";
@@ -35,6 +40,17 @@ const LISTS_HREF = libraryHref("listas");
 const COMMUNITY_LISTS_HREF = "/jogos?em=listas";
 
 function ListSkeleton() {
+  const desktop = useDesktop();
+  if (desktop)
+    return (
+      <div className="space-y-5" aria-label={listLabels.loading}>
+        <Skeleton className="page-bleed h-[24rem] rounded-none [mask-image:linear-gradient(#000_60%,transparent)]" />
+        <div className="page-wide space-y-5">
+          <Skeleton className="h-10 w-64 rounded-button" />
+          <GameCollectionSkeleton count={12} />
+        </div>
+      </div>
+    );
   return (
     <div className="space-y-5" aria-label={listLabels.loading}>
       <div className="space-y-2.5">
@@ -110,6 +126,41 @@ function NoteSheet({
 }
 
 const REORDERING = "editar";
+const FAN = 4;
+
+function ListHero({ covers, children }: { covers: readonly ListEntry["game"][]; children: React.ReactNode }) {
+  const scene = covers.length > 0;
+  return (
+    <header className={cn("list-hero page-bleed relative", scene && "text-[rgb(255_255_255)]")}>
+      <CoverTint src={covers[0]?.image_url} />
+      <div className={cn("list-hero-inner relative flex items-center justify-between gap-12 pb-20 pt-14", scene ? "scene-text min-h-[24rem]" : "pb-2")}>
+        <div className="min-w-0 max-w-3xl">{children}</div>
+        {scene && (
+          <div aria-hidden className="list-fan pointer-events-none shrink-0">
+            {covers.map((game) => (
+              <EdgeCover key={game.id} game={game} eager />
+            ))}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function ListViewToggle() {
+  const [view, setView] = useGameView();
+  return (
+    <Segmented
+      label={listLabels.viewAs}
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "grid", label: <><LayoutGrid aria-hidden className="size-4" />{listLabels.viewCovers}</> },
+        { value: "list", label: <><Rows3 aria-hidden className="size-4" />{listLabels.viewSynopsis}</> },
+      ]}
+    />
+  );
+}
 
 function Detail({ detail }: { detail: ListDetail }) {
   const { list, owner, items } = detail;
@@ -118,6 +169,7 @@ function Detail({ detail }: { detail: ListDetail }) {
   const nav = useNav();
   const { show } = useToast();
   const own = list.owner_id === userId;
+  const desktop = useDesktop();
   const warm = usePersonWarmup();
   const [orderParam, setOrderParam] = useUrlText("ordem");
   const ordering = orderParam === REORDERING;
@@ -136,8 +188,11 @@ function Detail({ detail }: { detail: ListDetail }) {
   const rows = pending ? pending.flatMap((id) => byId.get(id) ?? []) : items;
   const taken = useMemo(() => new Set(items.map((item) => item.game.id)), [items]);
   const editMode = own && ordering;
+  const [view] = useGameView();
+  const gameIds = useMemo(() => items.map((item) => item.game.id), [items]);
+  const descriptions = useGameDescriptions(gameIds, desktop && view === "list" && !editMode).data;
   const entries = rows.map<GameEntry>((entry, index) => ({
-    game: entry.game,
+    game: descriptions?.[entry.game.id] ? { ...entry.game, description: descriptions[entry.game.id] } : entry.game,
     note: entry.note,
     rank: list.ranked ? index + 1 : undefined,
     actions: own
@@ -169,100 +224,159 @@ function Detail({ detail }: { detail: ListDetail }) {
     }
   }
 
+  async function copyLink() {
+    const copied = await copyText(`${window.location.origin}${listPath(list.id)}`);
+    show(copied ? { message: listLabels.linkCopied } : { message: listLabels.shareFailed, tone: "error" });
+  }
+
+  const covers = rows.slice(0, FAN).map((entry) => entry.game);
+  const onScene = desktop && covers.length > 0;
+  const glass = onScene ? "scene-glass" : undefined;
+  const soft = onScene ? "text-[rgb(255_255_255/0.86)]" : "text-label-2";
+  const copyButton = list.visibility === "public" && (
+    <Button variant="gray" className={glass} onClick={() => void copyLink()}>
+      <Link2 aria-hidden />
+      {listLabels.copyLink}
+    </Button>
+  );
+  const menu = own && (
+    <Menu>
+      <MenuTrigger asChild>
+        <IconButton label={listLabels.options} disabled={editMode} className={glass}>
+          <Ellipsis />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem onSelect={() => setEditing(true)} icon={<Pencil />}>
+          {listLabels.editTitle}
+        </MenuItem>
+        {!desktop && list.visibility === "public" && (
+          <MenuItem onSelect={() => void share()} icon={<Share2 />}>
+            {listLabels.share}
+          </MenuItem>
+        )}
+        <MenuSeparator />
+        <MenuItem destructive onSelect={() => setDeleting(true)} icon={<Trash2 />}>
+          {listLabels.delete}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+  const byline = (
+    <>
+      {owner && (
+        <Link
+          href={profilePath(owner.id, userId)}
+          onPointerDown={() => warm(owner)}
+          aria-label={own ? undefined : profileLabel(owner.name)}
+          className={cn("inline-flex min-w-0 items-center gap-2 text-subhead", onScene ? "font-semibold hover:underline" : "text-label")}
+        >
+          <Avatar src={owner.avatar_url} crop={owner.avatar_crop} name={owner.name} className="size-6 text-[9px] min-[900px]:size-7 min-[900px]:text-[10px]" />
+          <span className="truncate">{own ? listLabels.you : owner.name}</span>
+        </Link>
+      )}
+      <span className="tabular">{countGames(items.length)}</span>
+      {list.ranked && (
+        <span className="inline-flex items-center gap-1">
+          <ListOrdered aria-hidden className="size-3.5" />
+          {listLabels.rankedTag}
+        </span>
+      )}
+      {(!desktop || own || list.visibility !== "public") && <VisibilityTag visibility={list.visibility} className={desktop ? "text-[length:inherit] text-inherit" : undefined} />}
+    </>
+  );
+  const reorderDone = (
+    <>
+      <p className="sr-only" role="status">
+        {listLabels.reorderHint}
+      </p>
+      <Button onClick={() => setOrdering(false)}>{listLabels.reorderDone}</Button>
+    </>
+  );
+
   return (
     <div className="space-y-5">
-      <header className="min-w-0">
-        <div className="flex min-w-0 items-start justify-between gap-3">
-          <h1 className="font-display min-w-0 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">{list.title}</h1>
-          {own && (
-            <Menu>
-              <MenuTrigger asChild>
-                <IconButton label={listLabels.options} disabled={editMode}>
-                  <Ellipsis />
-                </IconButton>
-              </MenuTrigger>
-              <MenuContent>
-                <MenuItem onSelect={() => setEditing(true)} icon={<Pencil />}>
-                  {listLabels.editTitle}
-                </MenuItem>
-                {list.visibility === "public" && (
-                  <MenuItem onSelect={() => void share()} icon={<Share2 />}>
-                    {listLabels.share}
-                  </MenuItem>
-                )}
-                <MenuSeparator />
-                <MenuItem destructive onSelect={() => setDeleting(true)} icon={<Trash2 />}>
-                  {listLabels.delete}
-                </MenuItem>
-              </MenuContent>
-            </Menu>
+      {desktop ? (
+        <ListHero covers={covers}>
+          <h1 className="font-display text-[2.75rem] font-bold leading-[1.04] tracking-[-0.03em] [overflow-wrap:anywhere] [text-wrap:balance] min-[1200px]:text-[3.5rem]">{list.title}</h1>
+          {list.description && (
+            <p className={cn("mt-3.5 max-w-2xl whitespace-pre-line text-[1.125rem] leading-snug [overflow-wrap:anywhere]", soft)}>{list.description}</p>
           )}
-        </div>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-footnote text-label-2">
-          {owner && (
-            <Link
-              href={profilePath(owner.id, userId)}
-              onPointerDown={() => warm(owner)}
-              aria-label={own ? undefined : profileLabel(owner.name)}
-              className="inline-flex min-w-0 items-center gap-2 text-subhead text-label"
-            >
-              <Avatar src={owner.avatar_url} crop={owner.avatar_crop} name={owner.name} className="size-6 text-[9px]" />
-              <span className="truncate">{own ? listLabels.you : owner.name}</span>
-            </Link>
-          )}
-          <span className="tabular">{countGames(items.length)}</span>
-          {list.ranked && (
-            <span className="inline-flex items-center gap-1">
-              <ListOrdered aria-hidden className="size-3.5" />
-              {listLabels.rankedTag}
-            </span>
-          )}
-          <VisibilityTag visibility={list.visibility} />
-        </div>
-        {list.description && <p className="mt-3 whitespace-pre-line text-callout text-label-2 [overflow-wrap:anywhere]">{list.description}</p>}
-      </header>
-
-      <div className="flex min-h-11 items-center gap-2">
-        {editMode ? (
-          <>
-            <p className="sr-only" role="status">
-              {listLabels.reorderHint}
-            </p>
-            <Button onClick={() => setOrdering(false)}>{listLabels.reorderDone}</Button>
-          </>
-        ) : own ? (
-          <>
-            <Button variant="tinted" onClick={() => adding.show()}>
-              <Plus aria-hidden />
-              {listLabels.addGame}
-            </Button>
-            {items.length > 0 && (
-              <Button variant="gray" onClick={() => setOrdering(true)}>
-                {listLabels.reorder}
-              </Button>
+          <div className={cn("mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-subhead", soft)}>{byline}</div>
+          <div className="mt-6 flex min-h-11 flex-wrap items-center gap-2.5">
+            {own ? (
+              !editMode && (
+                <>
+                  <Button onClick={() => adding.show()}>
+                    <Plus aria-hidden />
+                    {listLabels.addGame}
+                  </Button>
+                  {items.length > 0 && (
+                    <Button variant="gray" className={glass} onClick={() => setOrdering(true)}>
+                      {listLabels.reorder}
+                    </Button>
+                  )}
+                </>
+              )
+            ) : (
+              owner && <FollowButton userId={owner.id} name={owner.name} />
             )}
-          </>
-        ) : (
-          <>
-            {owner && <FollowButton userId={owner.id} name={owner.name} />}
-            {list.visibility === "public" && (
-              <Button variant="gray" onClick={() => void share()}>
-                <Share2 aria-hidden />
-                {listLabels.share}
-              </Button>
-            )}
-          </>
-        )}
-        {!editMode && items.length > 0 && <GameDisplayMenu className="ml-auto" />}
-      </div>
+            {copyButton}
+            {menu}
+          </div>
+        </ListHero>
+      ) : (
+        <header className="min-w-0">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <h1 className="font-display min-w-0 text-title1 text-label [overflow-wrap:anywhere] sm:text-large-title">{list.title}</h1>
+            {menu}
+          </div>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-footnote text-label-2">{byline}</div>
+          {list.description && <p className="mt-3 whitespace-pre-line text-callout text-label-2 [overflow-wrap:anywhere]">{list.description}</p>}
+        </header>
+      )}
 
+      {desktop ? (
+        items.length > 0 && <div className="page-wide flex min-h-11 items-center">{editMode ? reorderDone : <ListViewToggle />}</div>
+      ) : (
+        <div className="flex min-h-11 items-center gap-2">
+          {editMode ? (
+            reorderDone
+          ) : own ? (
+            <>
+              <Button variant="tinted" onClick={() => adding.show()}>
+                <Plus aria-hidden />
+                {listLabels.addGame}
+              </Button>
+              {items.length > 0 && (
+                <Button variant="gray" onClick={() => setOrdering(true)}>
+                  {listLabels.reorder}
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              {owner && <FollowButton userId={owner.id} name={owner.name} />}
+              {list.visibility === "public" && (
+                <Button variant="gray" onClick={() => void share()}>
+                  <Share2 aria-hidden />
+                  {listLabels.share}
+                </Button>
+              )}
+            </>
+          )}
+          {!editMode && items.length > 0 && <GameDisplayMenu className="ml-auto" />}
+        </div>
+      )}
+
+      <div className="page-wide">
       {rows.length > 0 ? (
         editMode ? (
           <SortableList
             items={rows.map((entry) => entry.game.id)}
             nameOf={(id) => byId.get(id)?.game.title ?? ""}
             onCommit={commitOrder}
-            className="card divide-y divide-separator"
+            className="card divide-y divide-separator min-[900px]:max-w-3xl"
           >
             {(id, index) => {
               const entry = byId.get(id);
@@ -285,7 +399,7 @@ function Detail({ detail }: { detail: ListDetail }) {
             }}
           </SortableList>
         ) : (
-          <GameCollection ordered entries={entries} />
+          <GameCollection ordered synopsis entries={entries} />
         )
       ) : (
         <div className="card">
@@ -297,6 +411,7 @@ function Detail({ detail }: { detail: ListDetail }) {
           />
         </div>
       )}
+      </div>
 
       <Sheet
         open={own && adding.open}
@@ -335,9 +450,11 @@ function Screen({ listId }: { listId: string }) {
   const { userId } = useClientSession();
   const query = useListDetail(listId);
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <BackLink fallbackHref={userId && query.data?.list.owner_id === userId ? LISTS_HREF : COMMUNITY_LISTS_HREF} label="Listas" />
-      <div className="mt-1">
+    <div className="mx-auto w-full max-w-3xl min-[900px]:max-w-none">
+      <div className="min-[900px]:hidden">
+        <BackLink fallbackHref={userId && query.data?.list.owner_id === userId ? LISTS_HREF : COMMUNITY_LISTS_HREF} label="Listas" />
+      </div>
+      <div className="mt-1 min-[900px]:mt-0">
         {query.data === null ? (
           <EmptyState
             icon={<ListX />}
