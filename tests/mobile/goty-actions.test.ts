@@ -3,7 +3,8 @@ import { beforeEach, test } from 'node:test';
 import { QueryClient } from '@tanstack/react-query';
 import { createGotyActions, keys, type Toast } from '@clube-do-jogo/client';
 import { createDataClient, DataError, resetDemoGotyState } from '@clube-do-jogo/data';
-import { errorLabels, GOTY_2026_EDITION_YEAR, gotyCopy, orderedCategories, searchGotyCuratedCatalog, type GotyFullState } from '@clube-do-jogo/domain';
+import { errorLabels, GOTY_2026_EDITION_YEAR, gotyCopy, orderedCategories, type GotyFullState } from '@clube-do-jogo/domain';
+import { searchGotyCuratedCatalog } from '@clube-do-jogo/domain/demo';
 
 const userId = 'demo-user';
 const editionYear = GOTY_2026_EDITION_YEAR;
