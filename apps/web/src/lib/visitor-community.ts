@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { after } from "next/server";
 import { GAME_COMMUNITY_PAGE_SIZE, readCommunityHome, searchLists, searchPeople } from "@clube-do-jogo/data";
 import type { CommunityHome, CommunityList, CommunityPerson, ExplorePage, GameReview } from "@clube-do-jogo/domain";
 import { matchesSearch, searchKey } from "@clube-do-jogo/domain/search";
@@ -39,19 +40,26 @@ const readCommunity = () =>
 
 const readGames = () => twice(readVisitorGameCommunity, "Página do jogo sem conta sem resenhas e listas até a próxima hora:");
 
-type Copies = [community: VisitorCommunity | null, games: VisitorGameCommunity | null];
-
-let held: { period: number; copies: Promise<Copies> } | null = null;
-
-function hourlyCopies(): Promise<Copies> {
-  const period = Math.floor(Date.now() / 1000 / REFRESH_SECONDS);
-  const hourly = <T>(name: string, read: () => Promise<T>) => unstable_cache(read, [name, String(period)], { revalidate: REFRESH_SECONDS })();
-  if (held?.period !== period)
-    held = { period, copies: Promise.all([hourly("visitor-community", readCommunity), hourly("visitor-game-community", readGames)]) };
-  return held.copies;
+interface Copies {
+  period: number;
+  community: Promise<VisitorCommunity | null>;
+  games: Promise<VisitorGameCommunity | null>;
 }
 
-const visitorCommunity = async () => (await hourlyCopies())[0];
+let held: Copies | null = null;
+
+function hourlyCopies(): Copies {
+  const period = Math.floor(Date.now() / 1000 / REFRESH_SECONDS);
+  const hourly = <T>(name: string, read: () => Promise<T>) => unstable_cache(read, [name, String(period)], { revalidate: REFRESH_SECONDS })();
+  if (held?.period !== period) {
+    const copies = { period, community: hourly("visitor-community", readCommunity), games: hourly("visitor-game-community", readGames) };
+    after(() => Promise.allSettled([copies.community, copies.games]));
+    held = copies;
+  }
+  return held;
+}
+
+const visitorCommunity = () => hourlyCopies().community;
 
 const gamePage = <T>(items: T[], offset: number): ExplorePage<T> => ({
   items: items.slice(offset, offset + GAME_COMMUNITY_PAGE_SIZE),
@@ -59,12 +67,12 @@ const gamePage = <T>(items: T[], offset: number): ExplorePage<T> => ({
 });
 
 export async function readVisitorGameReviews(gameId: string, offset: number): Promise<ExplorePage<GameReview> | null> {
-  const [, games] = await hourlyCopies();
+  const games = await hourlyCopies().games;
   return games && gamePage(games.reviews[gameId] ?? [], offset);
 }
 
 export async function readVisitorGameLists(gameId: string, offset: number): Promise<ExplorePage<CommunityList> | null> {
-  const [, games] = await hourlyCopies();
+  const games = await hourlyCopies().games;
   return games && gamePage(games.lists.filter((list) => list.games.includes(gameId)).map(({ card }) => card), offset);
 }
 

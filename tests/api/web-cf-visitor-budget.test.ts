@@ -65,7 +65,11 @@ beforeEach(async () => {
   Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false });
 });
 
-const visit = (route: string, entry: Partial<RouteCase> = {}) => web.call({ route, as: 'visitor', status: 200, ...entry });
+const visit = async (route: string, entry: Partial<RouteCase> = {}) => {
+  const response = await web.call({ route, as: 'visitor', status: 200, ...entry });
+  await web.finishBackground();
+  return response;
+};
 async function read<T>(route: string, entry: Partial<RouteCase> = {}): Promise<T> {
   const response = await visit(route, entry);
   assert.equal(response.status, 200, `${route} ${entry.query ?? ''}`);
@@ -106,6 +110,7 @@ test('a crawler on hundreds of distinct addresses reads the club database once a
     const awake = new Set<number>();
     for (const [n, entry] of addresses.entries()) {
       const response = await web.call(entry);
+      await web.finishBackground();
       assert.equal(response.status, entry.status, `${entry.route}?${entry.query ?? ''}`);
       reads.push(...web.state.data);
       if (web.state.data.length) awake.add(n);
@@ -120,6 +125,7 @@ test('a crawler on hundreds of distinct addresses reads the club database once a
 test('visitors who arrive together share one read', async () => {
   const reads: string[] = [];
   await Promise.all(many(20, (n) => visit('api/search/all', { query: `q=pessoa+${n}` }).then(() => reads.push(...web.state.data))));
+  await web.finishBackground();
   assert.equal(web.state.data.length, 5);
 });
 

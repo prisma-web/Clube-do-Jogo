@@ -35,8 +35,17 @@ web.state.rpcs = {
     page(answered(lists, body.target_game).map((row) => ({ kind: 'list', id: row.id, created_at: '2026-12-01T00:00:00Z', user: card(row.user), list: { id: row.id, title: `Lista ${row.id}`, description: null, ranked: false, visibility: 'public', item_count: row.games.length, covers: [] } })), body),
 };
 web.state.tables = {
-  game_logs: () => reviews.flatMap((row) => row.games.map((game_id) => ({ game_id }))),
-  game_lists: () => lists.map((row) => ({ id: row.id, game_list_items: row.games.map((game_id) => ({ game_id, games: { custom_club_id: null } })) })),
+  game_logs: (filters) => {
+    assert.deepEqual([filters.get('visibility'), filters.get('review')], ['eq.public', 'not.is.null']);
+    return reviews.flatMap((row) => row.games.map((game_id) => ({ game_id })));
+  },
+  game_lists: (filters) => {
+    assert.deepEqual(
+      [filters.get('select'), filters.get('visibility'), filters.get('game_list_items.games.custom_club_id')],
+      ['id,game_list_items(game_id,games!inner(custom_club_id))', 'eq.public', 'is.null'],
+    );
+    return lists.map((row) => ({ id: row.id, game_list_items: row.games.map((game_id) => ({ game_id, games: { custom_club_id: null } })) }));
+  },
   profiles: (filters) => (filters.get('deleted_at') === 'is.null' ? live.filter((person) => filters.get('id')?.includes(person)).map((person) => ({ id: person })) : []),
 };
 
@@ -123,5 +132,23 @@ test('with the club database down the sections stay empty, uncached, and are ask
   assert.deepEqual((await visit('reviews')).ids, []);
   assert.deepEqual(web.state.data, []);
   mock.timers.setTime((now += HOUR));
+  assert.deepEqual((await visit('reviews')).ids, [id(3, 1)]);
+});
+
+test('the visitor home answers without waiting for the copy of the game pages', async () => {
+  let release = () => {};
+  const { fetch } = globalThis;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+    if (new Request(...args).url.includes('/game_logs')) await held;
+    return fetch(...args);
+  }) as typeof fetch;
+  try {
+    assert.equal((await web.call({ route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200 })).status, 200);
+  } finally {
+    release();
+    globalThis.fetch = fetch;
+  }
+  await web.finishBackground();
   assert.deepEqual((await visit('reviews')).ids, [id(3, 1)]);
 });

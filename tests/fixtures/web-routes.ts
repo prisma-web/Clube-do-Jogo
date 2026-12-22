@@ -412,6 +412,9 @@ export async function openWebRoutes(backend: Backend) {
   let current = new Headers();
   mock.module('server-only', { exports: {} });
   mock.module('next/headers', { exports: { headers: async () => current, cookies: async () => ({ getAll: () => [], set() {} }) } });
+  const background: Promise<unknown>[] = [];
+  const nextServer = await import('next/server');
+  mock.module('next/server', { exports: { ...nextServer, after: (work: () => Promise<unknown>) => background.push(work()) } });
   mock.module('next/cache', {
     exports: {
       unstable_cache: (read: () => Promise<unknown>, key: string[]) => async () => {
@@ -502,7 +505,9 @@ export async function openWebRoutes(backend: Backend) {
     memberToken = await signIn();
   };
 
-  return { state, call, renewSession, handlers: [...handlers.keys()] };
+  const finishBackground = () => Promise.all(background.splice(0));
+
+  return { state, call, finishBackground, renewSession, handlers: [...handlers.keys()] };
 }
 
 export const caseName = ({ method = 'GET', route, as, query }: RouteCase) => `${method} /${route}${query ? `?${query}` : ''} as ${as}`;

@@ -38,7 +38,7 @@ import { SHARE_FAN_MAX, SHARE_WALL_COVERS } from "./composition";
 import { shareImagePath } from "./path";
 
 const DESIGN = "1";
-const FRESH = { game: 900, person: 60, club: 3600, wall: 86_400 } as const;
+const FRESH = { game: 900, person: 60, club: cfBackend ? 3600 : 60, wall: 86_400 } as const;
 const PROFILE_FAVORITES = 4;
 const WALL_PAGE = 40;
 const WALL_SPARE = 8;
