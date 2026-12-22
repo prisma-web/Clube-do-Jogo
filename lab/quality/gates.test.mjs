@@ -129,6 +129,7 @@ test("measurements: edited sample, edited summary, wrong count, unit or warm-up"
   assert.deepEqual(failed(withDiscarded([throttledAttempt], 1, [{ before: { core: 1, package: 7 }, after: { core: 1, package: 9 } }])), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].cooldown.waitedMs = 1e9))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[0].loadAverage.before = [9, 9, 9]))), ["measurements"]);
+  assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].loadAverage)), ["measurements"]);
   assert.deepEqual(failed(withDiscarded([{ before: {}, after: { core: "x" } }])), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => (value.batches[2].thermalThrottle.after.core += 1))), ["measurements"]);
   assert.deepEqual(failed(editJson("latency.json", (value) => delete value.batches[2].cooldown)), ["measurements"]);

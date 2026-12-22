@@ -278,6 +278,8 @@ function batchProblems(latency) {
   if (!Array.isArray(batches) || batches.length !== LATENCY.batches) return [`latency: ${batches?.length ?? 0} batches, expected ${LATENCY.batches}`];
   if (!batches.every((batch) => batch?.samples?.length === LATENCY.count / LATENCY.batches && batch.warmupSamples?.length === LATENCY.warmup / LATENCY.batches))
     problems.push("latency: a batch has another number of samples or warm-up samples");
+  if (!batches.every((batch) => [batch?.loadAverage?.before, batch?.loadAverage?.after].every((load) => load?.length === 3 && load.every(Number.isFinite))))
+    problems.push("latency: a batch does not record its load average");
   if (JSON.stringify([batches[0]?.loadAverage?.before, batches.at(-1)?.loadAverage?.after]) !== JSON.stringify([latency.loadAverage?.before, latency.loadAverage?.after]))
     problems.push("latency: the load average is not the one of its first and last batches");
   for (const key of ["samples", "warmupSamples"])

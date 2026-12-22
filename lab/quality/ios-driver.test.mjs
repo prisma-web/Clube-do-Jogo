@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { simulatorDelete } from "../ios/device.mjs";
-import { closeHop, crashReporterStuck, isDriverOf, stopDrivers, threadsInCrashSync } from "../ios/driver.mjs";
+import { closeHop, crashReporterStuck, isDriverOf, maestroArguments, stopDrivers, threadsInCrashSync } from "../ios/driver.mjs";
 
 const OURS = "47ED9C53-1111-4222-8333-944455556666";
 const OTHER = "47ED9C53-1111-4222-8333-944455556667";
@@ -13,6 +13,7 @@ const driver = (udid) =>
 
 test("ios driver: only Maestro's xcodebuild for this simulator is ours", () => {
   assert.equal(isDriverOf(OURS, driver(OURS)), true);
+  assert.equal(isDriverOf(OURS, driver(OURS).replace("Xcode.app", "Xcode 16.app")), true);
   assert.equal(isDriverOf(OURS, driver(OTHER)), false);
   assert.equal(isDriverOf(OURS, `xcodebuild test -destination id=${OURS}`), false);
   assert.equal(isDriverOf(OURS, `xcodebuild test-without-building -xctestrun other.xctestrun -destination id=${OURS}`), false);
@@ -120,6 +121,26 @@ test("ios hop 4: a failed run names the stuck crash reporter and stops the drive
   await assert.rejects(closeHop(immortal(), OURS, "cache/maestro-1", true, FAST), /still running/);
 });
 
+const maestro = (udid, runDir) => `/usr/bin/java -classpath /Users/x/.maestro/lib/* maestro.cli.AppKt ${maestroArguments(udid, runDir)} -e EMAIL=a@b ${runDir}/hop4.yaml`;
+
+test("ios hop 4: a run left behind by a timeout is stopped, then its driver, and its folder goes last", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const mac = fakeMac(
+    [[100, maestro(OURS, "cache/maestro-1")], [101, driver(OURS)], [102, maestro(OURS, "cache/maestro-12")], [103, maestro(OTHER, "cache/maestro-1")]],
+    { survives: ["TERM"] },
+  );
+  await closeHop(mac, OURS, "cache/maestro-1", false, FAST);
+  assert.deepEqual(mac.signals, [["TERM", 100], ["KILL", 100], ["TERM", 101], ["KILL", 101]]);
+  assert.equal(mac.scripts.at(-1), "rm -rf cache/maestro-1");
+});
+
+test("ios hop 4: a Maestro that cannot be stopped does not keep the driver alive", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const mac = fakeMac([[100, maestro(OURS, "cache/maestro-1")], [101, driver(OURS)]], { survives: ["TERM", "KILL"] });
+  await closeHop(mac, OURS, "cache/maestro-1", false, FAST);
+  assert.ok(mac.signals.some(([, pid]) => pid === 101));
+});
+
 function iosLab(t) {
   const home = mkdtempSync(join(tmpdir(), "lab-ios-test-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
@@ -132,7 +153,7 @@ test("ios lab:down: stops the driver of a recorded simulator that is already gon
   const lab = iosLab(t);
   writeFileSync(lab.ios.udidFile, `${OURS}\n`);
   const mac = fakeMac([[101, driver(OURS)], [102, driver(OTHER)]]);
-  await simulatorDelete(lab, () => mac);
+  await simulatorDelete(lab, () => mac, FAST);
   assert.deepEqual(mac.signals, [["TERM", 101]]);
   assert.equal(existsSync(lab.ios.udidFile), false);
 });
@@ -140,7 +161,7 @@ test("ios lab:down: stops the driver of a recorded simulator that is already gon
 test("ios lab:down: deletes the simulator even when its driver cannot be stopped, then fails", async (t) => {
   const lab = iosLab(t);
   const mac = fakeMac([[101, driver(OURS)]], { survives: ["TERM", "KILL"], simulators: [{ name: lab.ios.simulator, udid: OURS, state: "Booted" }] });
-  await assert.rejects(simulatorDelete(lab, () => mac), /still running/);
+  await assert.rejects(simulatorDelete(lab, () => mac, FAST), /still running/);
   assert.ok(mac.scripts.some((script) => script.includes(`simctl delete ${OURS}`)));
   assert.equal(existsSync(lab.ios.hostFile), true);
 });

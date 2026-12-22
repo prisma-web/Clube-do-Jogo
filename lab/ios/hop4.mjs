@@ -4,7 +4,7 @@ import { PASSWORD } from "../lib/accounts.mjs";
 import { currentLab } from "../lib/lab.mjs";
 import { assertOwnStack } from "../lib/ownership.mjs";
 import { assertBuiltAppInstalled, recordedSimulator } from "./device.mjs";
-import { closeHop } from "./driver.mjs";
+import { closeHop, maestroArguments } from "./driver.mjs";
 import { quote, recordedTunnel, remote } from "./remote.mjs";
 
 const { EVIDENCE: evidence, LAB_RUN_ID: runId } = process.env;
@@ -32,7 +32,7 @@ rm -rf ${out} && mkdir -p ${out}
 print -r -- ${quote(resolved)} > ${out}/hop4.yaml
 export MAESTRO_CLI_NO_ANALYTICS=1
 set +e
-maestro --device ${device.udid} test --test-output-dir ${out} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} ${out}/hop4.yaml 2>&1
+maestro ${maestroArguments(device.udid, out)} -e EMAIL=${quote(hop3.account.email)} -e PASSWORD=${quote(PASSWORD)} ${out}/hop4.yaml 2>&1
 echo "maestro exit $?"
 `,
     { timeout: 15 * 60 * 1000 },
