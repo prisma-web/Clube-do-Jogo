@@ -4,7 +4,9 @@ import { distinct, GAME, INVITE, openWebRoutes, type CatalogRow, type RouteCase 
 
 const HOUR = 60 * 60_000;
 const START = Date.UTC(2026, 11, 20, 12);
-const COMMUNITY_READS = 11;
+const PAUSE = 10 * 60_000;
+const COMMUNITY_READS = 6;
+const LISTS_KEPT = 200;
 
 const log = mock.method(console, 'error', () => undefined);
 mock.method(console, 'warn', () => undefined);
@@ -31,6 +33,8 @@ const memberOnly = (game: Record<string, unknown>) => without(game, 'release_dat
 const announced = (n: number) => ({ announced_at: `2026-12-0${n + 1}`, announced_source: n % 2 ? 'wikidata-created' : 'wikidata-p6949' });
 const many = <T>(count: number, make: (n: number) => T) => Array.from({ length: count }, (_, n) => make(n));
 
+const gameOf = (listId: string) => listId.replace(/^\d+/, '00000001');
+let closed: string[] = [];
 let community: { people: ReturnType<typeof person>[]; lists: ReturnType<typeof list>[] };
 let now = START;
 
@@ -40,7 +44,7 @@ const pageOf = <T>(items: T[], { page_offset = 0, page_size = 24 }: { page_offse
 });
 web.state.rpcs = {
   explore_home: () => ({ posts: [], trending: [], reviews: [], lists: community.lists.slice(0, 8), people: community.people.slice(0, 12) }),
-  search_lists: (body) => pageOf(community.lists, body),
+  public_game_lists: (body) => pageOf(community.lists.filter((row) => gameOf(row.id) === body.target_game), body),
   search_people: (body) => pageOf(community.people, body),
   project_catalog_games: ({ payloads }) =>
     (payloads as Array<Record<string, unknown>>).map(({ id: catalogId, ...record }) => {
@@ -55,6 +59,13 @@ web.state.rpcs = {
     }),
 };
 
+web.state.tables = {
+  game_lists: (filters) =>
+    community.lists.slice(0, Number(filters.get('limit'))).map((row) => ({ id: row.id, game_list_items: [{ game_id: gameOf(row.id), games: { custom_club_id: null } }] })),
+  profiles: (filters) =>
+    filters.get('deleted_at') === 'is.null' ? (filters.get('id')?.match(/[0-9a-f-]{36}/g) ?? []).filter((who) => !closed.includes(who)).map((who) => ({ id: who })) : [],
+};
+
 const passTime = (ms: number) => mock.timers.setTime((now += ms));
 
 beforeEach(async () => {
@@ -62,7 +73,8 @@ beforeEach(async () => {
   passTime(HOUR - (now % HOUR) + HOUR);
   await web.renewSession();
   community = { people: many(3, (n) => person(n)), lists: many(3, (n) => list(n)) };
-  Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false });
+  Object.assign(web.state, { catalog: many(5, (n) => catalogGame(n)), links: [], databaseDown: false, refuseTokenless: true });
+  closed = [];
 });
 
 const visit = async (route: string, entry: Partial<RouteCase> = {}) => {
@@ -116,8 +128,10 @@ test('a crawler on hundreds of distinct addresses reads the club database once a
       if (web.state.data.length) awake.add(n);
     }
     assert.equal(awake.size, 1, 'one address an hour reaches the club database');
-    assert.equal(reads.length, COMMUNITY_READS + 2);
-    assert.deepEqual(distinct(reads), ['service GET game_lists', 'service GET game_logs', 'visitor POST rpc/explore_home', 'visitor POST rpc/search_lists', 'visitor POST rpc/search_people']);
+    assert.equal(reads.length, COMMUNITY_READS + 2 + LISTS_KEPT + LISTS_KEPT / 100);
+    assert.deepEqual(distinct(reads), [
+      'service GET game_lists', 'service GET game_logs', 'service GET profiles', 'service POST rpc/explore_home', 'service POST rpc/public_game_lists', 'service POST rpc/search_people',
+    ]);
     passTime(HOUR);
   }
 });
@@ -126,7 +140,7 @@ test('visitors who arrive together share one read', async () => {
   const reads: string[] = [];
   await Promise.all(many(20, (n) => visit('api/search/all', { query: `q=pessoa+${n}` }).then(() => reads.push(...web.state.data))));
   await web.finishBackground();
-  assert.equal(web.state.data.length, 5);
+  assert.equal(web.state.data.length, 8);
 });
 
 test('another server of the site uses the copy already read this hour', async () => {
@@ -192,17 +206,31 @@ test('a game page opened signed out keeps its id when the reader signs in, and o
   assert.deepEqual(web.state.data, []);
   const member = (await (await signedIn('api/catalog/games/[id]', { params, rows: { games: [] } })).json()) as { id: string };
   assert.deepEqual(member, { ...visitor, created_at: '2026-12-01T00:00:00Z' });
-  assert.deepEqual(web.state.data, ['visitor GET games', 'service POST rpc/project_catalog_games']);
+  assert.deepEqual(web.state.data, ['member GET games', 'service POST rpc/project_catalog_games']);
   const known = await signedIn('api/catalog/games/[id]', { params: { id: GAME } });
   assert.equal(((await known.json()) as { id: string }).id, GAME);
-  assert.deepEqual(web.state.data, ['visitor GET games'], 'a game the club already has is only read');
+  assert.deepEqual(web.state.data, ['member GET games'], 'a game the club already has is only read');
 });
 
 test('a signed-in reader never gets a game under another id', async () => {
   web.state.links = [{ catalog_id: id(1, 1), game_id: id(9, 1), igdb_id: null, platform_ids: null }];
   const response = await signedIn('api/catalog/games/[id]', { params: { id: id(1, 1) }, rows: { games: [] } });
   assert.equal(response.status, 404);
-  assert.deepEqual(web.state.data, ['visitor GET games']);
+  assert.deepEqual(web.state.data, ['member GET games']);
+});
+
+test('a game that belongs to one club is not found here, whoever asks', async () => {
+  const custom = { id: id(8, 1), title: 'Jogo do clube', custom_club_id: id(7, 1) };
+  web.state.tables.games = (filters) => (filters.get('custom_club_id') === 'is.null' ? [] : [custom]);
+  try {
+    for (const as of ['member', 'visitor'] as const) {
+      const response = await web.call({ route: 'api/catalog/games/[id]', as, status: 404, params: { id: custom.id } });
+      assert.equal(response.status, 404, as);
+      assert.ok(!(await response.text()).includes(custom.title), as);
+    }
+  } finally {
+    delete web.state.tables.games;
+  }
 });
 
 test('a person who hides the profile or deletes the account is gone within the hour', async () => {
@@ -219,6 +247,12 @@ test('a person who hides the profile or deletes the account is gone within the h
   assert.deepEqual(await seen(), [1, 1, true], 'the copy lives to the end of its hour');
   passTime(1);
   assert.deepEqual(await seen(), [0, 0, false]);
+});
+
+test('the visitor search leaves out the lists of an account that is no longer live', async () => {
+  closed = [person(1).id];
+  const { lists } = await read<Everything>('api/search/all', { query: 'q=lista' });
+  assert.deepEqual(lists.items.map((item) => item.id), [id(3, 0), id(3, 2)]);
 });
 
 test('a game taken down leaves every signed-out answer at once', async () => {
@@ -250,20 +284,23 @@ test('signed-out search finds lists and people the way the database does', async
   assert.deepEqual([lists.items.length, lists.hasMore], [4, true]);
 });
 
-test('with the club database asleep or suspended the catalog still answers, and it is asked again only next hour', async () => {
+test('with the club database asleep or suspended the catalog still answers, and it is asked again after a pause', async () => {
   web.state.databaseDown = true;
   const home = await visit('api/explore', { query: 'anonymous=1' });
   assert.equal(home.status, 200);
   assert.equal(home.headers.get('cache-control'), 'private, no-store');
   const body = (await home.json()) as Home;
   assert.deepEqual([body.recent.length, body.people, body.lists], [5, [], []]);
-  assert.equal(web.state.data.length, 10, 'two tries');
+  assert.equal(web.state.data.length, 8, 'two tries');
   assert.equal(log.mock.callCount(), 2);
   web.state.databaseDown = false;
   const { games, lists, people } = await read<Everything>('api/search/all', { query: 'q=lista' });
   assert.deepEqual([games.items.length, lists.items, people.items], [5, [], []]);
   assert.deepEqual(web.state.data, []);
-  passTime(HOUR);
+  passTime(PAUSE - 1);
+  await read('api/search/all', { query: 'q=lista' });
+  assert.deepEqual(web.state.data, []);
+  passTime(1);
   assert.equal((await read<Everything>('api/search/all', { query: 'q=lista' })).lists.items.length, 3);
   assert.equal((await visit('api/explore', { query: 'anonymous=1' })).headers.get('cache-control'), 'public, s-maxage=120, stale-while-revalidate=600');
 });

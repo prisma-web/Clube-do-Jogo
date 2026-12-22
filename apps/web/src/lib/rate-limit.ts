@@ -143,6 +143,8 @@ async function supabaseVisitorGate(address: string): Promise<AnonymousGateResult
 
 const SENDABLE_SECRET = /^[\x21-\x7e]+$/;
 const VISITOR_LIMIT_TIMEOUT_MS = 3_000;
+const WORKER_PAUSE_MS = 30_000;
+const instanceSecret = crypto.randomUUID();
 const EVERY_VISITOR = "everyone";
 const verdicts = new Map<unknown, AnonymousGateResult>([
   ["ok", "ok"],
@@ -151,6 +153,7 @@ const verdicts = new Map<unknown, AnonymousGateResult>([
 ]);
 const visitorRefusals = new Map<string, number>();
 let workerDaySpentUntil = 0;
+let workerPausedUntil = 0;
 const loggedLimitFailures = new Set<string>();
 
 function refusedVisitor(key: string): boolean {
@@ -169,29 +172,37 @@ function logLimitOnce(message: string) {
   loggedLimitFailures.add(message);
 }
 
-function limitUnavailable(failure: string): AnonymousGateResult {
-  logLimitOnce(`${failure} Visitors get 503 on the catalog.`);
-  return "unavailable";
-}
-
 function instanceVisitorGate(key: string): AnonymousGateResult {
   return allowInstanceRead(visitorReads, key) && allowInstanceRead(visitorReads, EVERY_VISITOR, INSTANCE_VISITOR_LIMIT) ? "ok" : "limited";
+}
+
+function countWithoutWorker(failure: string, key: string): AnonymousGateResult {
+  logLimitOnce(`${failure} Each server counts visitors in memory meanwhile.`);
+  return instanceVisitorGate(key);
 }
 
 async function workerVisitorGate(apiUrl: string, address: string): Promise<AnonymousGateResult> {
   const secret = process.env.VISITOR_LIMIT_SECRET;
   if (!secret || !SENDABLE_SECRET.test(secret))
-    return limitUnavailable(`VISITOR_LIMIT_SECRET is ${secret ? "not a value a header can carry" : "not set"}.`);
+    return countWithoutWorker(
+      `VISITOR_LIMIT_SECRET is ${secret ? "not a value a header can carry" : "not set"}.`,
+      await anonymousClientKey(address, instanceSecret),
+    );
   const key = await anonymousClientKey(address, secret);
   if (workerDaySpentUntil > Date.now()) return instanceVisitorGate(key);
   if (refusedVisitor(EVERY_VISITOR) || refusedVisitor(key)) return "limited";
+  if (workerPausedUntil > Date.now()) return instanceVisitorGate(key);
+  if (workerPausedUntil) workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
   const response = await fetch(`${apiUrl}/v1/limits/visitor`, {
     method: "POST",
     headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
     body: JSON.stringify({ key }),
     signal: AbortSignal.timeout(VISITOR_LIMIT_TIMEOUT_MS),
   }).catch(() => null);
-  if (!response) return limitUnavailable("The cf-api Worker did not answer the visitor limit (no answer).");
+  if (!response) {
+    workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
+    return countWithoutWorker("The cf-api Worker did not answer the visitor limit (no answer).", key);
+  }
   const answer = (await response.json().catch(() => null)) as { verdict?: unknown; retryAfterSeconds?: unknown; error?: unknown } | null;
   const opensAt = Date.now() + Number(answer?.retryAfterSeconds ?? 0) * 1000;
   if (response.ok && answer?.verdict === "day") {
@@ -202,8 +213,10 @@ async function workerVisitorGate(apiUrl: string, address: string): Promise<Anony
   const result = response.ok ? verdicts.get(answer?.verdict) : undefined;
   if (!result) {
     const reason = typeof answer?.error === "string" ? answer.error : `HTTP ${response.status}`;
-    return limitUnavailable(`The cf-api Worker refused the visitor limit (${reason}). Check VISITOR_LIMIT_SECRET here and in the Worker.`);
+    workerPausedUntil = Date.now() + WORKER_PAUSE_MS;
+    return countWithoutWorker(`The cf-api Worker refused the visitor limit (${reason}). Check VISITOR_LIMIT_SECRET here and in the Worker.`, key);
   }
+  workerPausedUntil = 0;
   loggedLimitFailures.clear();
   if (result === "limited") rememberRefusal(answer?.verdict === "client" ? key : EVERY_VISITOR, opensAt);
   return result;

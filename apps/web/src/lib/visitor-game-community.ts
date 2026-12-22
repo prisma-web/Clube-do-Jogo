@@ -15,6 +15,12 @@ export interface VisitorGameCommunity {
   lists: Array<{ card: CommunityList; games: string[] }>;
 }
 
+export function serviceReader(): DatabasePort {
+  const db = createAdminClient();
+  if (!db) throw new Error("The server has no token for the Neon Data API");
+  return db;
+}
+
 export async function firstPages<T>(size: number, read: (offset: number) => Promise<ExplorePage<T>>): Promise<T[]> {
   const items: T[] = [];
   for (let page = 0; page < MOST_PAGES; page += 1) {
@@ -62,8 +68,7 @@ async function liveAccounts(db: DatabasePort, people: readonly string[]): Promis
 }
 
 export async function readVisitorGameCommunity(): Promise<VisitorGameCommunity> {
-  const db = createAdminClient();
-  if (!db) throw new Error("The server has no token for the Neon Data API");
+  const db = serviceReader();
   const { reviewed, listGames } = await gamesToAsk(db);
   const [reviews, cards] = await Promise.all([
     eachOf(reviewed, (game) => firstPages(PAGE_SIZE, (offset) => readGameReviews(db, game, offset, PAGE_SIZE))),
