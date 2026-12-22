@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 const { withUniwindConfig } = require('uniwind/metro');
+const { targetsCloudflare } = require('./cloudflare-build');
 
 const config = getDefaultConfig(__dirname);
 const supabaseStub = path.join(__dirname, 'src/platform/supabase-js.cloudflare.ts');
@@ -31,7 +32,7 @@ config.transformer.getTransformOptions = async () => ({
   transform: { experimentalImportSupport: true, inlineRequires: true, nonInlinedRequires },
 });
 
-const cloudflareBuild = Boolean(process.env.EXPO_PUBLIC_CF_API_URL?.trim() && process.env.EXPO_PUBLIC_NEON_DATA_API_URL?.trim());
+const cloudflareBuild = targetsCloudflare(process.env);
 const { resolveRequest } = config.resolver;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
