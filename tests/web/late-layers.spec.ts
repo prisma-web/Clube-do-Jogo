@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { hydrated } from './hydration';
 
 test.use({ serviceWorkers: 'block' });
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
 
 async function holdScriptsAfterLoad(page: Page, path: string) {
   let loaded = false;
@@ -53,39 +55,46 @@ test.describe('member layers that arrive late', () => {
 
   test('a menu works while the code of another layer is lost', async ({ page }) => {
     await page.setViewportSize({ width: 1300, height: 900 });
+    const atOpening = new Set<string>();
+    const switcher = new Set<string>();
     let loaded = false;
-    let lost = 0;
     page.on('load', () => (loaded = true));
-    await page.route('**/_next/static/**/*.js*', async (route) => {
-      if (!loaded) return route.continue();
-      const response = await route.fetch();
-      if (!(await response.text()).includes('Seus clubes')) return route.fulfill({ response });
-      lost += 1;
-      return route.abort();
+    page.on('response', async (response) => {
+      const { pathname } = new URL(response.url());
+      if (!pathname.endsWith('.js')) return;
+      if (!loaded) atOpening.add(pathname);
+      else if (/title: ?"Seus clubes"/.test(await response.text().catch(() => ''))) switcher.add(pathname);
     });
     await page.goto('/inicio');
-    await expect.poll(() => lost).toBeGreaterThan(0);
-    await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Biblioteca' }).focus();
+    await expect.poll(() => [...switcher].filter((path) => !atOpening.has(path)).length).toBeGreaterThan(0);
+    const lost = [...switcher].filter((path) => !atOpening.has(path));
+    await page.route((url) => lost.includes(url.pathname), (route) => route.abort());
+    await page.goto('/inicio');
+    const library = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Biblioteca' });
+    await hydrated(library);
+    await library.focus();
     await page.keyboard.press('Shift+F10');
     await expect(page.locator('.hold-list')).toBeVisible();
   });
 
   test('a page left behind by a deploy reloads only after the person is done typing', async ({ page }) => {
-    let left = false;
-    await page.route('**/_next/static/**/*.js*', (route) => (left ? route.fulfill({ status: 404, body: '' }) : route.continue()));
-    page.on('load', () => (left = true));
+    let loads = 0;
+    let deployed = false;
+    page.on('load', () => (loads += 1));
+    await page.route('**/_next/static/**/*.js*', (route) => (deployed ? route.fulfill({ status: 404, body: '' }) : route.continue()));
+    await page.addInitScript(() => {
+      window.requestIdleCallback = () => 0;
+    });
     await page.goto('/jogos');
-    await page.evaluate(() => Object.assign(window, { sameDocument: true }));
-    const sameDocument = () => page.evaluate(() => 'sameDocument' in window);
-    const search = page.getByRole('searchbox').or(page.getByRole('textbox')).first();
+    const search = page.getByRole('searchbox', { name: 'Buscar jogos' });
+    await hydrated(search);
+    deployed = true;
     await search.fill('zel');
     await page.waitForTimeout(9_000);
-    expect(await sameDocument()).toBe(true);
+    expect(loads).toBe(1);
     await expect(search).toHaveValue('zel');
-    left = false;
     await search.fill('');
     await search.blur();
-    left = true;
-    await expect.poll(sameDocument, { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => loads, { timeout: 15_000 }).toBe(2);
   });
 });
