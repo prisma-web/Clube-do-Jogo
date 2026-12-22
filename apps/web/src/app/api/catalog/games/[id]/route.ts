@@ -4,6 +4,7 @@ import { projectCatalogRecord, publicClubGame, visitorCatalogGame } from "@/lib/
 import { cfBackend } from "@/lib/cf-backend";
 import { SHARED_GAME_CACHE_CONTROL, sharedCatalogVisitor } from "@/lib/public-catalog";
 import { visitorOnCloudflare } from "@/lib/request-user";
+import { createClient, createVisitorClient } from "@/lib/supabase/server";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
@@ -18,7 +19,7 @@ export const GET = identityRoute(async function GET(
   try {
     const game = visitor
       ? await visitorCatalogGame(id)
-      : ((await publicClubGame(id)) ?? (cfBackend && (await projectCatalogRecord(id))));
+      : ((await publicClubGame(cfBackend ? await createClient() : createVisitorClient(), id)) ?? (cfBackend && (await projectCatalogRecord(id))));
     if (!game)
       return Response.json({ error: "Jogo não encontrado." }, { status: 404, headers: PRIVATE });
     return Response.json(game, {

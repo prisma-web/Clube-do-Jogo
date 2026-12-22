@@ -94,7 +94,7 @@ const coverOf = (game: { title: string; image_url?: string | null }): ShareCover
 
 export function readShareGame(id: string): Promise<ShareGame | null> {
   return fresh(FRESH.game, ["game", id], async () => {
-    const game = cfBackend ? await visitorCatalogGame(id) : await publicClubGame(id);
+    const game = cfBackend ? await visitorCatalogGame(id) : await publicClubGame(createVisitorClient(), id);
     return (
       game && {
         title: game.title,
