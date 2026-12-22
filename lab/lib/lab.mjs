@@ -39,6 +39,7 @@ export function labFor(checkout) {
       tunnelPid: join(home, "ios-tunnel.pid"),
       tunnelLog: join(home, "ios-tunnel.log"),
       hostFile: join(home, "ios-host"),
+      udidFile: join(home, "ios-udid"),
     },
     android: {
       avd: "clube-a16",

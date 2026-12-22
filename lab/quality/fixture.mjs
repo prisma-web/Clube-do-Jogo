@@ -67,7 +67,15 @@ export function suiteLog({ label = "test", tests = 10, pass = 9, fail = 0, skipp
   ].join("\n");
 }
 
-export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
+export const THROTTLE = { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } };
+const COOLED = { quietMs: 10000, limitMs: 180000, intervalMs: 1000, waitedMs: 12000 };
+const measuredLog = (label, guards) => stepLog(label, `stack is ours\n${JSON.stringify({ stats: {}, thermalThrottle: Array(guards).fill(THROTTLE), throttled: false })}`);
+
+export function latency(batchSamples = Array.from({ length: 20 }, (_, i) => 10 + i * 0.5)) {
+  const loadAverage = { before: [1, 1, 1], after: [1, 1, 1] };
+  const batch = { samples: batchSamples, warmupSamples: [30, 12, 11, 10.5, 10.2], loadAverage, cooldown: COOLED, thermalThrottle: THROTTLE, discardedAttempts: [] };
+  const batches = Array(5).fill(batch);
+  const samples = batches.flatMap((item) => item.samples);
   return JSON.stringify({
     route: "accountExport",
     method: "GET",
@@ -75,14 +83,13 @@ export function latency(samples = Array.from({ length: 20 }, (_, i) => 10 + i * 
     signedIn: true,
     unit: "ms",
     count: samples.length,
-    warmup: 5,
-    warmupSamples: [30, 12, 11, 10.5, 10.2],
+    warmup: 25,
+    warmupSamples: batches.flatMap((item) => item.warmupSamples),
     samples,
     stats: latencyStats(samples),
-    loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+    loadAverage,
     cores: 32,
-    discardedAttempts: [],
-    thermalThrottle: { before: { core: 40, package: 90 }, after: { core: 40, package: 90 } },
+    batches,
     throttled: false,
     target: "next dev on the lab stack, not a production build",
     measuredAt: "2026-12-19T09:59:30.000Z",
@@ -124,7 +131,10 @@ export const PORTS = { api: 54381, db: 54382, mail: 54384, web: 43122 };
 export const WORKER_PORT = 43187;
 const DEVICE = { serial: "emulator-5584", avd: "clube-a16" };
 
-export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i * 10)) {
+export function android(batchSamples = [900, 910]) {
+  const loadAverage = { before: [1, 1, 1], after: [1, 1, 1] };
+  const batches = Array(5).fill({ samples: batchSamples, warmupSamples: [1500], loadAverage, cooldown: COOLED, thermalThrottle: THROTTLE, discardedAttempts: [] });
+  const samples = batches.flatMap((batch) => batch.samples);
   return {
     "android/build.json": JSON.stringify({
       revision: HEAD,
@@ -151,13 +161,13 @@ export function android(samples = Array.from({ length: 10 }, (_, i) => 900 + i *
       unit: "ms",
       count: samples.length,
       warmup: 5,
-      warmupSamples: [1500, 1000, 950, 940, 930],
+      warmupSamples: batches.flatMap((batch) => batch.warmupSamples),
       samples,
       stats: latencyStats(samples),
-      loadAverage: { before: [1, 1, 1], after: [1, 1, 1] },
+      loadAverage,
       cores: 32,
       measuredAt: "2026-12-19T10:03:00.000Z",
-      thermalStatus: { before: 0, after: 0 },
+      batches,
       throttled: false,
       device: DEVICE,
       apk: APK,
@@ -178,7 +188,7 @@ export function ios() {
       bundleId: IOS_DEVICE.appId,
       seconds: 240,
       ...IOS,
-      entitlements: "none",
+      entitlements: { "application-identifier": `F8U78ZN84J.${IOS_DEVICE.appId}`, "keychain-access-groups": [`F8U78ZN84J.${IOS_DEVICE.appId}`] },
       settings: {
         APP_VARIANT: "development",
         EXPO_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${PORTS.api}`,
@@ -319,6 +329,8 @@ export function goodEvidence() {
     ...services(),
   };
   for (const label of EXPECTED_STEPS) files[`${label}.log`] = stepLog(label);
+  files["latency.log"] = measuredLog("latency", 5);
+  files["startup.log"] = measuredLog("startup", 5);
   for (const { label } of SUITES) files[`${label}.log`] = suiteLog({ label });
   return files;
 }

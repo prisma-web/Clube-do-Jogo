@@ -1,5 +1,6 @@
-import { rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { currentLab } from "../lib/lab.mjs";
+import { stopDrivers } from "./driver.mjs";
 import { knownHosts, recordedHost, remote, tunnelDown, tunnelUp } from "./remote.mjs";
 
 const say = (message) => console.log(`[lab ${new Date().toISOString()}] ${message}`);
@@ -19,19 +20,30 @@ export function recordedSimulator(lab, mac = remote(lab)) {
 }
 
 export function builtApp(lab, mac) {
-  return JSON.parse(
+  const { signed, linked, ...app } = JSON.parse(
     mac.read(`
 cd ${mac.dir}/build/Build/Products/Release-iphonesimulator
 app=$(ls -d *.app | head -1)
 binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
-signed=$(codesign -d --entitlements - "$app" 2>/dev/null | grep -c '<key>' || true)
-section=$(otool -l "$app/$binary" | grep -c __entitlements || true)
-printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","entitlements":"%s"}' "$app" \\
+nested=$(find "$app" -mindepth 1 -type d \\( -name '*.appex' -o -name '*.app' \\))
+if [[ -n $nested ]]; then echo "The lab reads the entitlements of one app only, and this one embeds $nested" >&2; exit 1; fi
+plist=$(mktemp)
+as_json() { if [[ -s $plist ]]; then plutil -convert json -o - $plist; else echo '{}'; fi; }
+codesign -d --entitlements - --xml "$app" > $plist
+signed=$(as_json)
+: > $plist
+sections=$(otool -l "$app/$binary")
+if [[ $sections == *"sectname __entitlements"* ]]; then segedit "$app/$binary" -extract __TEXT __entitlements $plist; fi
+linked=$(as_json)
+rm -f $plist
+printf '{"app":"%s","bundleId":"%s","binarySha256":"%s","bundleSha256":"%s","signed":%s,"linked":%s}' "$app" \\
   "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" \\
-  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" \\
-  "$([[ $signed == 0 && $section == 0 ]] && echo none || echo present)"
+  "$(shasum -a 256 "$app/$binary" | cut -d' ' -f1)" "$(shasum -a 256 "$app/main.jsbundle" | cut -d' ' -f1)" "$signed" "$linked"
 `),
   );
+  for (const name of Object.keys(signed))
+    if (name in linked && JSON.stringify(signed[name]) !== JSON.stringify(linked[name])) throw Error(`${app.app} is signed with one ${name} and linked with another`);
+  return { ...app, entitlements: { ...signed, ...linked } };
 }
 
 export function installedApp(lab, mac, udid) {
@@ -65,6 +77,7 @@ export async function simulatorUp(lab = currentLab()) {
     say(`Created simulator ${simulator} (${udid}) on ${mac.host}`);
     device = recordedSimulator(lab, mac);
   }
+  writeFileSync(lab.ios.udidFile, `${driverUdids(lab, [device]).join("\n")}\n`);
   mac.run(
     `
 if [[ ${device.state} != Booted ]]; then xcrun simctl boot ${device.udid}; fi
@@ -82,16 +95,31 @@ xcrun simctl get_app_container ${device.udid} ${appId} >/dev/null
   return { host: mac.host, simulator, udid: device.udid, runtime: device.runtime, deviceType, appId, installed, tunnelProcess: tunnel, forwardedPorts: [lab.ports.api, lab.ports.web] };
 }
 
-export async function simulatorDelete(lab = currentLab()) {
-  for (const host of knownHosts(lab)) {
-    const mac = remote(lab, host);
-    for (const device of simulators(mac, lab.ios.simulator)) {
+export function driverUdids(lab, devices) {
+  const recorded = existsSync(lab.ios.udidFile) ? readFileSync(lab.ios.udidFile, "utf8").split("\n") : [];
+  return [...new Set([...devices.map((device) => device.udid), ...recorded])].filter((udid) => UDID.test(udid));
+}
+
+async function deleteOn(lab, mac, options) {
+  const failures = [];
+  const devices = simulators(mac, lab.ios.simulator);
+  for (const udid of driverUdids(lab, devices)) await stopDrivers(mac, udid, options).catch((error) => failures.push(error.message));
+  try {
+    for (const device of devices) {
       say(`Deleting simulator ${lab.ios.simulator} (${device.udid}) on ${mac.host}`);
       mac.run(`xcrun simctl shutdown ${device.udid} 2>/dev/null || true\nxcrun simctl delete ${device.udid}`);
     }
     if (simulators(mac, lab.ios.simulator).length) throw Error(`${lab.ios.simulator} is still on ${mac.host}`);
+  } catch (error) {
+    failures.push(error.message);
   }
+  if (failures.length) throw Error(failures.join("; "));
+}
+
+export async function simulatorDelete(lab = currentLab(), connect = remote, options) {
+  for (const host of knownHosts(lab)) await deleteOn(lab, connect(lab, host), options);
   rmSync(lab.ios.hostFile, { force: true });
+  rmSync(lab.ios.udidFile, { force: true });
 }
 
 export async function simulatorDown(lab = currentLab()) {
