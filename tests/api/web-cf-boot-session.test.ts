@@ -85,8 +85,8 @@ const OFFLINE_MESSAGE = 'Não foi possível conectar. Tente novamente.';
 const RESTORE_MESSAGE = 'Não foi possível restaurar sua sessão.';
 const toasts: string[] = [];
 const sessionToasts = () => toasts.filter((message) => message === OFFLINE_MESSAGE || message === RESTORE_MESSAGE);
-const harness: { ports: WebCfPorts | null } = { ports: null };
-const net = { refresh: offline, refreshes: 0 };
+const harness: { ports: WebCfPorts | null; path: string } = { ports: null, path: '/inicio' };
+const net: { refresh: Reply; refreshes: number; memberships: Reply } = { refresh: offline, refreshes: 0, memberships: async () => Response.json([]) };
 
 const { createWebCfPorts } = await import('../../apps/web/src/lib/cf-ports');
 mock.module('../../apps/web/src/lib/cf-ports.ts', {
@@ -97,7 +97,7 @@ const supabase = new Proxy({ auth: new Proxy({ getSession: () => new Promise(() 
 mock.module('@supabase/ssr', { exports: { createBrowserClient: () => supabase } });
 mock.module('next/navigation', {
   exports: {
-    usePathname: () => '/inicio',
+    usePathname: () => harness.path,
     useRouter: () => ({ push() {}, replace() {}, back() {}, prefetch() {} }),
     useSearchParams: () => new URLSearchParams(),
   },
@@ -129,14 +129,16 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function seedCaches() {
   session.items.clear();
-  session.setItem(CLUBS_KEY, JSON.stringify({ accountId: USER, clubs: [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }] }));
+  local.items.clear();
+  const saved = { savedAt: Date.now(), accountId: USER };
+  local.setItem(CLUBS_KEY, JSON.stringify({ ...saved, value: [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }] }));
   session.setItem(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: `${PERSISTED_CACHE.version}:local`, clientState: { queries: [], mutations: [] } }));
-  session.setItem(CLUB_STATE_KEY, JSON.stringify({ accountId: USER, cycles: [] }));
+  local.setItem(CLUB_STATE_KEY, JSON.stringify({ ...saved, value: { cycles: [], voteLimit: null } }));
 }
 
-const cachedKeys = () => [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+const cachedKeys = () => ALL_CACHES.filter((key) => (key === QUERIES_KEY ? session : local).items.has(key));
 const ALL_CACHES = [CLUBS_KEY, QUERIES_KEY, CLUB_STATE_KEY];
-const signedOutCaches = () => [CLUBS_KEY, CLUB_STATE_KEY].filter((key) => session.items.has(key));
+const signedOutCaches = () => [CLUBS_KEY, CLUB_STATE_KEY].filter((key) => local.items.has(key));
 
 const open = new Set<() => Promise<void>>();
 afterEach(async () => {
@@ -157,7 +159,7 @@ async function openWeb(boot: Reply) {
           net.refreshes += 1;
           return net.refresh();
         }
-        return Response.json([]);
+        return path.endsWith('/club_memberships') ? net.memberships() : Response.json([]);
       }) as typeof fetch,
     },
   );
@@ -209,6 +211,29 @@ async function openWeb(boot: Reply) {
     close,
   };
 }
+
+test('a new tab opens a club this browser knows while the membership list is still loading', async (t) => {
+  t.after(() => Object.assign(harness, { path: '/inicio' }));
+  t.after(() => Object.assign(net, { memberships: async () => Response.json([]) }));
+  net.memberships = () => new Promise(() => {});
+  harness.path = '/c/clube';
+  const known = await openWeb(signedIn);
+  assert.equal(known.club().clubId, 'club-1');
+  assert.equal(known.club().loading, false);
+  await known.close();
+
+  harness.path = '/c/entrou-pelo-celular';
+  const joined = await openWeb(signedIn);
+  assert.equal(joined.club().club, null);
+  assert.equal(joined.club().loading, true);
+  await joined.close();
+
+  net.memberships = async () => Response.json([]);
+  const left = await openWeb(signedIn);
+  assert.equal(left.club().club, null);
+  assert.equal(left.club().loading, false);
+  await left.close();
+});
 
 for (const [label, failure, message] of [
   ['offline', offline, OFFLINE_MESSAGE],
@@ -272,7 +297,7 @@ test('the Cloudflare web with a live session signs in with one refresh and no er
   assert.equal(web.app().user?.id, USER);
   assert.equal(web.club().accountId, USER);
   assert.deepEqual(sessionToasts(), []);
-  assert.ok(session.items.has(CLUBS_KEY));
+  assert.ok(local.items.has(CLUBS_KEY));
   await web.close();
 });
 
