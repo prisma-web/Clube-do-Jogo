@@ -1,0 +1,35 @@
+name: Custom covers
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: custom-covers
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: Production
+    steps:
+      - name: Move inline custom game covers to files
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          COVERS_URL: https://clubedojogo.prismasoft.net/api/media/custom-covers
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET is not set in the Production environment; no cover was moved."
+            exit 1
+          fi
+          status=$(curl --silent --show-error --max-time 90 \
+            --request POST \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            --output body.json --write-out '%{http_code}' \
+            "$COVERS_URL")
+          echo "HTTP $status $(head -c 300 body.json)"
+          case "$status" in 2??) ;; *) exit 1 ;; esac

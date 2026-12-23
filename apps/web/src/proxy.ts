@@ -121,6 +121,7 @@ export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "
     path !== "/api/billing/webhook" &&
     path !== "/api/push/worker" &&
     path !== "/api/explore/trending" &&
+    path !== "/api/media/custom-covers" &&
     !isShareImageApi(request.method, path) &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {

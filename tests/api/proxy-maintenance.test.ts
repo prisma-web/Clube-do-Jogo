@@ -54,7 +54,7 @@ test('under maintenance every page answers a Portuguese 503 without touching Sup
 });
 
 test('under maintenance /api answers a JSON 503, including routes the gate lets through', async () => {
-  const paths = [['GET', '/api/search?q=hades'], ['POST', '/api/catalog/requests'], ['POST', '/api/billing/webhook'], ['POST', '/api/push/worker'], ['GET', '/api/explore/trending'], ['GET', '/api/invites/abc'], ['GET', '/api/healthz'], ['GET', '/api/health/deep']];
+  const paths = [['GET', '/api/search?q=hades'], ['POST', '/api/catalog/requests'], ['POST', '/api/billing/webhook'], ['POST', '/api/push/worker'], ['GET', '/api/explore/trending'], ['POST', '/api/media/custom-covers'], ['GET', '/api/invites/abc'], ['GET', '/api/healthz'], ['GET', '/api/health/deep']];
   for (const [method, path] of paths) {
     const response = await call(method, path, { authorization: 'Bearer token' });
     assertTemporary(response);

@@ -210,6 +210,7 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/og/[...path]', as: 'visitor', params: {}, status: 404 },
   { route: 'api/local-catalog/[[...path]]', method: 'POST', as: 'visitor', params: {}, body: {}, status: 404 },
   { route: 'api/media/avatar', method: 'POST', as: 'member', body: picture, status: 200 },
+  { route: 'api/media/custom-covers', method: 'POST', as: 'cron', status: 200, calls: uses('service', 'GET games') },
   { route: 'api/media/note', method: 'POST', as: 'member', body: picture, status: 200 },
   { route: 'api/notes/image-urls', method: 'POST', as: 'member', body: { keys: [`notes/${MEMBER}/${'a'.repeat(64)}.webp`] }, status: 200 },
   { route: 'api/platforms/search', as: 'visitor', query: 'q=switch', status: 200 },
