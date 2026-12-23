@@ -36,6 +36,7 @@ const client = (session: string) => ({
   },
 });
 
+mock.module('next/cache', { exports: { unstable_cache: (read: () => Promise<unknown>) => read } });
 mock.module('../../apps/web/src/lib/supabase/server', {
   exports: {
     createClient: async () => client('request'),

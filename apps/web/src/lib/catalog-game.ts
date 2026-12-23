@@ -6,10 +6,6 @@ import { publicCatalogGame } from "./public-catalog";
 import type { Game } from "./types";
 import { visitorGames, type ProductionLink } from "./visitor-catalog";
 
-export async function visitorCatalogGames(found: CatalogGame[]): Promise<Game[]> {
-  return visitorGames(found, await productionLinks(found.map(({ id }) => id)));
-}
-
 export async function visitorCatalogEntries(found: CatalogGame[]): Promise<{ source: CatalogGame; game: Game }[]> {
   const links = await productionLinks(found.map(({ id }) => id));
   return found.flatMap((source) => {

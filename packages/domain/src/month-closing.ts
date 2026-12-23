@@ -1,7 +1,7 @@
 import { dayKey, daysBetween, formatDayMonth, formatMonth, lastDayOfMonth, shiftDay } from './dates';
 import { formatScore, ratingForScale, type RatingScale } from './ratings';
 import { topReactionOf } from './retrospective-basics';
-import type { ClubComment, ClubCycle, Game, Profile, ProgressStatus } from './types';
+import type { ClubComment, ClubCycle, CycleGame, Profile, ProgressStatus } from './types';
 
 export interface MonthClosingMember {
   profile: Profile;
@@ -12,8 +12,8 @@ export interface MonthClosingMember {
 }
 
 export interface MonthClosingInput {
-  cycle: Pick<ClubCycle, 'month' | 'status' | 'started_at' | 'closed_at'> & { game: Game };
-  next: { month: string; game: Game } | null;
+  cycle: Pick<ClubCycle, 'month' | 'status' | 'started_at' | 'closed_at'> & { game: CycleGame };
+  next: { month: string; game: CycleGame } | null;
   members: readonly MonthClosingMember[];
   comments: readonly ClubComment[];
 }
@@ -62,7 +62,7 @@ export interface MonthClosing {
   month: string;
   label: string;
   monthName: string;
-  game: Game;
+  game: CycleGame;
   closedAt: string | null;
   memberCount: number;
   finishers: MonthClosingFinisher[];
@@ -79,7 +79,7 @@ export interface ClubShelfBox {
   month: string;
   shortLabel: string;
   label: string;
-  game: Game | null;
+  game: CycleGame | null;
   closed: boolean;
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros, useNoteTimes } from '@clube-do-jogo/client';
-import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type CycleGame, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { notesHref, registrosHref } from '@/components/game-menu';
 import type { RegistroGame } from '@/components/registro-store';
@@ -19,11 +19,11 @@ import { ClubFaces } from './ProgressBits';
 
 const POSTER_WIDTH = 112;
 
-export function registroGameOf(game: Game): RegistroGame {
+export function registroGameOf(game: CycleGame): RegistroGame {
   return { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null };
 }
 
-export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (status: GameStatus | null) => void }) {
+export function CycleActions({ game, onStatus }: { game: CycleGame; onStatus?: (status: GameStatus | null) => void }) {
   const mine = useGameRegistros(game.id).data;
   const noteCount = useNoteTimes(game.id).data?.length ?? 0;
   const status = mine?.status;
@@ -58,10 +58,11 @@ export function CycleActions({ game, onStatus }: { game: Game; onStatus?: (statu
   );
 }
 
-export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, actions }: {
-  game: Game;
+export function CycleHero({ game, cycle, past = false, artPending = false, rows, onOpenProgress, actions }: {
+  game: CycleGame;
   cycle: ClubCycle;
   past?: boolean;
+  artPending?: boolean;
   rows?: readonly GameProgress[];
   onOpenProgress?: () => void;
   actions?: ReactNode;
@@ -81,6 +82,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
   return (
     <Card className="min-w-0">
       {glow ? <ArtGlow src={glow} onError={art ? undefined : fallBack} /> : null}
+      {artPending ? <View style={styles.art} className="bg-fill-3" /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
           <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => shotFallBack() || setBroken(screenshot)} style={styles.art} className="bg-fill-3" />
@@ -88,7 +90,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
       ) : null}
       <View className="gap-4 p-4">
         <View className="flex-row gap-4">
-          <View style={[{ borderRadius: posterRadius }, art ? [styles.posterLift, { boxShadow: `0 0 0 3px ${ring}` }] : null]} className="self-start">
+          <View style={[{ borderRadius: posterRadius }, art || artPending ? [styles.posterLift, { boxShadow: `0 0 0 3px ${ring}` }] : null]} className="self-start">
             <Poster src={game.image_url} title={game.title} width={POSTER_WIDTH} onPress={open} />
           </View>
           <View className="min-w-0 flex-1">
