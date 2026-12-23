@@ -203,9 +203,15 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   data change): no account sessions, invites, billing, search, club chat threads, nor data that depends on the club
   without the club in its key (`discovery`). The buster is the native version, build and update id
   (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes its
-  data shape. Entries older than 3 days are discarded. Demo mode is never persisted.
+  data shape. Entries older than 3 days are discarded. Demo mode is never persisted. A query whose reread failed
+  keeps its saved copy, and what reaches the disk is the data without the failure; the copy goes only when the server
+  refused the access (`ACCESS_REFUSED`). A read that failed under load, by timeout or by the network is not repeated:
+  `shouldRetryQuery` reads the reason through `cause`, because `DataError` carries the member's message outside.
 - **Boot.** The member's last session (`src/boot/session-snapshot.ts`, MMKV, checked against member, format version
   and 3 days) ends the splash before the network; memberships, stored club, profile and cycles load in parallel.
+  With nothing saved, a cycles read that fails does not fail the session: the account and the club list open, the
+  club shows the failure (`failQuery` hands it to `useCycles`, so the club does not wait for a second read) and the
+  load is tried again when the app returns to the foreground or the network comes back.
   Switching to a club whose cycles are cached happens at the tap with no skeleton.
 - **Who may stay on disk.** `createQueryCacheKeeper` owns the lifecycle and `src/boot/app-provider.tsx` calls it:
   `drop` (sign-in, account switch, demo) stops persisting before it clears memory, or the cleared cache would be
