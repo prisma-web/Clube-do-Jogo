@@ -32,18 +32,27 @@ export interface CycleUndone {
 export const CYCLE_SELECT =
   'id, month, game_id, status, started_at, ends_at, closed_at, selected_by, game:games (id,title,image_url,release_year,duration_hours,platforms,custom_club_id)';
 const CYCLE_ART_SELECT = 'id, game_id, game:games (description,screenshot_urls)';
+const ACTIVE_ART_WAIT_MS = 2_000;
 
 export type CycleArt = Pick<Game, 'description' | 'screenshot_urls'>;
 type CycleArtRow = { id: string; game_id: string; game: CycleArt | null };
 
 export async function readClubCycles(database: DatabasePort, clubId: string): Promise<ClubCycle[]> {
-  const [list, active] = await Promise.all([
-    database.from('club_cycles').select(CYCLE_SELECT).eq('club_id', clubId).order('month', { ascending: false }),
-    database.from('club_cycles').select(CYCLE_ART_SELECT).eq('club_id', clubId).eq('status', 'active'),
-  ]);
+  const artWait = new AbortController();
+  const activeArt = Promise.resolve(
+    database.from('club_cycles').select(CYCLE_ART_SELECT).eq('club_id', clubId).eq('status', 'active').abortSignal(artWait.signal),
+  ).then(({ data }) => (data || []) as unknown as CycleArtRow[], () => []);
+  const list = await database.from('club_cycles').select(CYCLE_SELECT).eq('club_id', clubId).order('month', { ascending: false });
   if (list.error) throw list.error;
-  if (active.error) throw active.error;
-  const art = (active.data || []) as unknown as CycleArtRow[];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const withoutArt = new Promise<CycleArtRow[]>(resolve => {
+    timer = setTimeout(() => {
+      artWait.abort();
+      resolve([]);
+    }, ACTIVE_ART_WAIT_MS);
+  });
+  const art = await Promise.race([activeArt, withoutArt]);
+  clearTimeout(timer);
   return ((list.data || []) as unknown as ClubCycle[]).map(cycle => {
     const own = art.find(row => row.id === cycle.id && row.game_id === cycle.game_id)?.game;
     return own && cycle.game ? { ...cycle, game: { ...cycle.game, ...own } } : cycle;
