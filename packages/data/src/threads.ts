@@ -28,6 +28,12 @@ export function readThreadPage(supabase: DatabasePort, kind: ThreadKind, threadI
   return rpc<ThreadMessagesPage>(supabase, 'thread_messages', { thread_kind: kind, thread_id: threadId, before, page_size: pageSize });
 }
 
+export const THREAD_READ_LIMIT = 200;
+
+export function readThreadMessages(supabase: DatabasePort, kind: ThreadKind, threadId: string, ids: readonly string[]) {
+  return rpc<ThreadMessage[]>(supabase, 'thread_message_items', { target_kind: kind, target_thread: threadId, target_ids: ids, page_size: ids.length });
+}
+
 export function postThreadMessage(
   supabase: DatabasePort,
   kind: ThreadKind,
@@ -85,15 +91,18 @@ export interface ThreadChange {
 
 const REACTION_TABLES: ReadonlySet<string> = new Set(['club_message_reactions', 'comment_reactions']);
 
-function changedMessageId(change: ThreadChange): unknown {
-  if (!REACTION_TABLES.has(change.table)) return change.eventType === 'DELETE' ? change.old.id : null;
-  const row = change.eventType === 'DELETE' ? change.old : change.new;
-  return row.message_id ?? row.comment_id;
-}
+export type ThreadChangeEffect =
+  | { type: 'posted' | 'changed' | 'reacted' | 'removed'; id: string }
+  | { type: 'unknown' };
 
-export function threadChangeMatters(change: ThreadChange, loaded: readonly Pick<ThreadMessage, 'id'>[] | undefined): boolean {
-  const id = changedMessageId(change);
-  return typeof id !== 'string' || !loaded || loaded.some(message => message.id === id);
+export function threadChangeEffect(change: ThreadChange): ThreadChangeEffect {
+  const deleted = change.eventType === 'DELETE';
+  const row = deleted ? change.old : change.new;
+  const reaction = REACTION_TABLES.has(change.table);
+  const id = reaction ? row.message_id ?? row.comment_id : row.id;
+  if (typeof id !== 'string') return { type: 'unknown' };
+  if (reaction) return { type: 'reacted', id };
+  return { type: deleted ? 'removed' : change.eventType === 'INSERT' ? 'posted' : 'changed', id };
 }
 
 export function threadTables(kind: ThreadKind, clubId: string, threadId: string) {
@@ -106,12 +115,13 @@ export function subscribeThread(
   realtime: RealtimePort,
   target: { kind: ThreadKind; threadId: string; clubId: string },
   onChange: (change: ThreadChange) => void,
+  onStatus?: (status: string) => void,
 ): () => void {
   const tables = threadTables(target.kind, target.clubId, target.threadId);
   return realtime.watch([
     { event: '*', table: tables.messages, filter: tables.messageFilter },
     { event: '*', table: tables.reactions, filter: tables.reactionFilter },
-  ], { onChange });
+  ], { onChange, onStatus });
 }
 
 export function demoThread(kind: ThreadKind, threadId: string, comments: readonly ClubComment[] = demoComments): ThreadState {

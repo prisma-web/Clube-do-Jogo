@@ -107,6 +107,7 @@ Um contrato para os dois tipos de conversa:
 | RPC | Retorno |
 |---|---|
 | `thread_messages(thread_kind, thread_id, before?, page_size = 50)` | `{ items: [mensagem] (mais novas primeiro), next_before, club_id, notification_level, notification_level_custom, club_default_level }` |
+| `thread_message_items(target_kind, target_thread, target_ids, before?, page_size = 50)` | `mensagem[]` só com os ids pedidos (até 200); quem não aparece foi apagado ou é de alguém bloqueado. É o que o cliente lê quando um evento chega |
 | `post_thread_message(thread_kind, thread_id, message_body, reply_to?, mentions = [])` | mensagem |
 | `edit_thread_message(thread_kind, message_id, message_body, mentions = [])` | mensagem (só o autor) |
 | `delete_thread_message(thread_kind, message_id)` | `void` (autor ou admin) |

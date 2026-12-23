@@ -149,7 +149,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
   const { bottom } = useSafeAreaInsets();
   const myId = userId ?? '';
   const thread = useThread(kind, threadId, { id: myId, name: profile?.name || 'Você', avatar_url: profile?.avatar_url ?? null, avatar_crop: profile?.avatar_crop ?? null });
-  const { state } = thread;
+  const { state, react } = thread;
   const membersQuery = useClubMembers(false);
   const members: Candidate[] = (membersQuery.data ?? []).filter((member) => member.status === 'active').map((member) => ({ id: member.user_id, name: member.name, avatar_url: member.avatar_url, avatar_crop: member.avatar_crop }));
   const now = useMinuteTick();
@@ -191,8 +191,12 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
     if (pinned.current && unseen) setUnseen(0);
   };
 
+  const shownRows = useRef(rows);
+  useEffect(() => {
+    shownRows.current = rows;
+  });
   const jumpTo = (id: string) => {
-    const index = rows.findIndex((row) => row.key === id);
+    const index = shownRows.current.findIndex((row) => row.key === id);
     if (index < 0) {
       toast({ message: 'A mensagem original está mais acima. Carregue as anteriores para vê-la.' });
       return;
@@ -209,7 +213,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
     },
     onReact: (message, emoji) => {
       haptic.tick();
-      void thread.react(message, emoji);
+      void react(message, emoji);
     },
     onJump: jumpTo,
     onReveal: (id) => setRevealed((current) => new Set(current).add(id)),

@@ -48,6 +48,7 @@ import {
 import { demoDiary } from './demo-diary';
 import { useFavoriteGames } from './library';
 import { useLists } from './lists';
+import { rereadThreads } from './threads';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
 import { account, reader, scopeOf, useClientSession, type ClientSession } from './session';
@@ -246,6 +247,7 @@ export function useProfileModeration(profileId: string, name: string) {
         }
         writeQuery(queryClient, profileKeys.blocked(session, profileId), next);
         for (const queryKey of [keys.blocked(session), profileKeys.graph(session), ['discovery'], ['explore', ...scopeOf(session)]]) void queryClient.invalidateQueries({ queryKey });
+        rereadThreads(queryClient);
         session.notify.show({ message: blockResultLabel(name, next) });
         return true;
       },

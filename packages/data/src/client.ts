@@ -68,7 +68,7 @@ import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } f
 import { DemoStore, type DemoVote } from './demo';
 import { readClubCycles, readCycleArt, readCyclesFrom, type CycleArt } from './club-cycles';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
-import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
+import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadMessages, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
@@ -887,6 +887,10 @@ export class DataClient {
     return readThreadPage(this.client('ler conversa'), kind, threadId, before);
   }
 
+  readThreadMessages(kind: ThreadKind, threadId: string, ids: readonly string[]): Promise<ThreadMessage[]> {
+    return readThreadMessages(this.client('ler mensagens'), kind, threadId, ids);
+  }
+
   postThreadMessage(kind: ThreadKind, threadId: string, body: string, replyTo: string | null, mentions: readonly string[], spoiler: MessageSpoiler | null = null): Promise<ThreadMessage> {
     return postThreadMessage(this.client('enviar mensagem'), kind, threadId, body, replyTo, mentions, spoiler);
   }
@@ -907,9 +911,9 @@ export class DataClient {
     return setThreadLevel(this.client('mudar notificações da conversa'), kind, threadId, level);
   }
 
-  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
+  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void, onStatus?: (status: string) => void): () => void {
     if (!this.port || !this.clubId) return () => {};
-    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange);
+    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange, onStatus);
   }
 
   async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
