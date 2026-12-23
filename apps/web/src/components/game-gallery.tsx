@@ -7,7 +7,7 @@ import { useUrlDialog } from '@/hooks/use-url-state';
 import { useAppPick } from './app-provider';
 import { CatalogImage } from './catalog-image';
 import { ImageViewer } from './image-viewer';
-import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, sameAvatarUrl } from '@clube-do-jogo/domain';
+import { DEFAULT_AVATAR_SELECTION_CROP, imageAvatarLabels, imageAvatarUrl, PHONE_SHOT_SIZES, sameAvatarUrl } from '@clube-do-jogo/domain';
 import { AvatarCropEditor } from './avatar-crop-editor';
 import { normalizeAvatarCrop } from './ui/avatar';
 import { HorizontalScroller } from './ui/horizontal-scroller';
@@ -80,7 +80,7 @@ export function useGameGallery({ gameId, title, images }: { gameId: string; titl
 export function GalleryImageButton({ index, title, url, sizes = '(min-width: 640px) 56vw, 84vw', onShow }: { index: number; title: string; url: string; sizes?: string; onShow: (index: number) => void }) {
   return (
     <button type="button" onClick={() => onShow(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:outline-offset-[-3px]">
-      <CatalogImage src={url} sizes={sizes} phoneShot alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
+      <CatalogImage src={url} sizes={`${PHONE_SHOT_SIZES}, ${sizes}`} exactSizes alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
     </button>
   );
 }

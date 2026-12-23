@@ -22,12 +22,11 @@ import {
   currentRating,
   cycleGameName,
   cycleTiming,
-  catalogPhoneSrcSet,
-  DENSE_PHONE_MEDIA,
   GAME_STATUS_LABELS,
   gameCoverUrl,
   clubProgressAccessibleLabel,
   groupProgress,
+  PHONE_SHOT_SIZES,
   type GameStatus,
 } from "@clube-do-jogo/domain";
 
@@ -130,7 +129,7 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
 
 const GLOW_PX = 32;
 const GLOW_BOX = 1024;
-const ART_SIZES = "(min-width: 720px) max(42vw, 640px), 100vw";
+const ART_SIZES = `${PHONE_SHOT_SIZES}, (min-width: 720px) max(42vw, 640px), 100vw`;
 const POSTER_SIZES = "(min-width: 640px) 144px, 112px";
 
 function ArtGlow({ src, sizes }: { src: string; sizes: string }) {
@@ -153,7 +152,7 @@ function ArtGlow({ src, sizes }: { src: string; sizes: string }) {
     image.onerror = fallBack;
     if (srcSet) {
       image.sizes = sizes;
-      image.srcset = (window.matchMedia(DENSE_PHONE_MEDIA).matches && catalogPhoneSrcSet(src)) || srcSet;
+      image.srcset = srcSet;
     }
     image.src = src;
     return () => {
@@ -219,7 +218,6 @@ export function CycleHero({
           <CatalogImage
             src={art}
             sizes={ART_SIZES}
-            phoneShot
             alt=""
             loading="eager"
             fetchPriority="high"

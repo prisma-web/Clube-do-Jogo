@@ -78,8 +78,8 @@ O site e o app usam as variantes por padrão, em toda capa e captura de tela do 
   prefetch usa `catalogSource` com a mesma largura da tela, senão a imagem é baixada duas vezes.
 - Em telefone com densidade de 2,5 ou mais, uma capa de até 200 px de largura usa a de 400, no máximo 2 pixels por
   ponto (`phoneGrid` no `Poster` do site; `coverVariantWidth` no app). A miniatura de 72 px da votação usa a de 200.
-- No mesmo tipo de telefone, a captura de tela da galeria e do ciclo para em 960 px (`phoneShot` no `CatalogImage` do
-  site; `catalogImageFor` no app). A foto aberta em tela cheia usa sempre o original.
+- No mesmo tipo de telefone, a captura de tela da galeria e do ciclo para em 960 px (`PHONE_SHOT_SIZES` no
+  `sizes` do site; `catalogImageFor` no app). A foto aberta em tela cheia usa sempre o original.
 - Se a variante falhar ao carregar, a imagem volta ao original uma vez.
 
 `NEXT_PUBLIC_CATALOG_VARIANTS=0` (site) e `EXPO_PUBLIC_CATALOG_VARIANTS=0` (app) desligam tudo no próximo build.

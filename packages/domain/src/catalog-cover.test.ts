@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { avatarImageWidth } from './avatar';
-import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, catalogPhoneSrcSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
+import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
@@ -165,8 +165,6 @@ test('a screenshot stops at 960 px on a dense phone and keeps every pixel elsewh
   assert.equal(catalogImageFor(SHOT, 481, 2), SHOT);
   assert.equal(catalogImageFor(SHOT, 440, 3), catalogVariantUrl(SHOT, 960));
   assert.equal(catalogImageFor(SHOT, 441, 3), SHOT);
-  assert.equal(catalogPhoneSrcSet(SHOT), `${catalogVariantUrl(SHOT, 640)} 640w, ${catalogVariantUrl(SHOT, 960)} 960w`);
-  for (const url of [COVER, AVATAR, null, undefined, '/x.png']) assert.equal(catalogPhoneSrcSet(url), null, String(url));
 });
 
 test('an uploaded avatar has WebP variants whatever the format of the original', () => {

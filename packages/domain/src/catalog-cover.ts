@@ -78,6 +78,7 @@ const DENSE_COVER_MAX = 200;
 const DENSE_THUMB_PIXELS = 220;
 const PHONE_MAX = 440;
 export const DENSE_PHONE_MEDIA = `(max-width: ${PHONE_MAX}px) and (min-resolution: ${DENSE_RATIO}dppx)`;
+export const PHONE_SHOT_SIZES = `${DENSE_PHONE_MEDIA} 320px`;
 
 const variantKind = (url: unknown) =>
   typeof url === 'string' ? VARIANT_KINDS.find((kind) => kind.original.test(url)) ?? null : null;
@@ -118,10 +119,6 @@ export function catalogImageSet(url: unknown): CatalogImageSet | null {
   if (!kind || typeof url !== 'string') return null;
   const largest = kind.widths[kind.widths.length - 1];
   return { src: catalogVariantUrl(url, largest), srcSet: `${variantSrcSet(url, kind.widths)}, ${url} ${kind.full}w` };
-}
-
-export function catalogPhoneSrcSet(url: unknown): string | null {
-  return typeof url === 'string' && isCatalogScreenshot(url) ? variantSrcSet(url, SCREENSHOT.widths) : null;
 }
 
 export function smallestCatalogImage(url: string): string {

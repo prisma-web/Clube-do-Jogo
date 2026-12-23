@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ComponentProps } from "react";
 import { CATALOG_VARIANTS_ON } from "@/lib/catalog-variants";
-import { catalogImageSet, catalogPhoneSrcSet, DENSE_PHONE_MEDIA } from "@clube-do-jogo/domain";
+import { catalogImageSet } from "@clube-do-jogo/domain";
 
 type ImgProps = ComponentProps<"img">;
 
@@ -20,10 +20,9 @@ export function useCatalogImage(src: ImgProps["src"], sizes: string, loading?: I
   return { source, fallBack };
 }
 
-export function CatalogImage({ src, alt, sizes, exactSizes, phoneShot, loading, onError, ...props }: Omit<ImgProps, "srcSet" | "sizes"> & { sizes: string; exactSizes?: boolean; phoneShot?: boolean }) {
+export function CatalogImage({ src, alt, sizes, exactSizes, loading, onError, ...props }: Omit<ImgProps, "srcSet" | "sizes"> & { sizes: string; exactSizes?: boolean }) {
   const { source, fallBack } = useCatalogImage(src, sizes, exactSizes ? undefined : loading);
-  const phoneSet = phoneShot && source.srcSet ? catalogPhoneSrcSet(src) : null;
-  const image = (
+  return (
     <img
       {...props}
       alt={alt}
@@ -33,12 +32,5 @@ export function CatalogImage({ src, alt, sizes, exactSizes, phoneShot, loading, 
         if (!fallBack()) onError?.(event);
       }}
     />
-  );
-  if (!phoneSet) return image;
-  return (
-    <picture className="contents">
-      <source media={DENSE_PHONE_MEDIA} srcSet={phoneSet} sizes={source.sizes} />
-      {image}
-    </picture>
   );
 }
