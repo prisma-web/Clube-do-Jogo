@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -406,6 +406,12 @@ test('touched tables cover every table a statement writes or alters', () => {
     'CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ UPDATE hidden SET a = 1 $$;',
   ].join('\n');
   assert.deepEqual(touchedTables(sql), ['public.club_comments', 'public.club_rewards', 'public.games', 'public.goty_events', 'public.goty_votes', 'public.votes']);
+});
+
+test('every marker the gate asks for is accepted by the comment lint', () => {
+  const asked = [...readFileSync(gate, 'utf8').matchAll(/`-- ci: ([\w-]+) </g)].map(match => match[1]);
+  assert.deepEqual([...new Set(asked)].sort(), ['catalog-neon-updated', 'destructive-approved', 'neon-layer-updated']);
+  for (const marker of asked) assert.equal(isNecessaryComment(scanSqlComments(`-- ci: ${marker} what changed\n`)[0], 'sql'), true, marker);
 });
 
 test('the approval marker is accepted by the comment lint and read by the gate', () => {

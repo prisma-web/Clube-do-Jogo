@@ -29,7 +29,7 @@ const CSS_BLOCK_DIRECTIVES = [
 ];
 
 const SQL_LINE_DIRECTIVES = [
-  /^\s*ci:\s*destructive-approved\s+\S/,
+  /^\s*ci:\s*(destructive-approved|neon-layer-updated|catalog-neon-updated)\s+\S/,
 ];
 
 const YAML_LINE_DIRECTIVES = [
