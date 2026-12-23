@@ -87,6 +87,7 @@ export interface ThreadChange {
   table: string;
   new: Record<string, unknown>;
   old: Record<string, unknown>;
+  message?: ThreadMessage;
 }
 
 const REACTION_TABLES: ReadonlySet<string> = new Set(['club_message_reactions', 'comment_reactions']);
@@ -111,6 +112,16 @@ export function threadTables(kind: ThreadKind, clubId: string, threadId: string)
     : { messages: 'club_messages', reactions: 'club_message_reactions', messageFilter: `thread_id=eq.${threadId}`, reactionFilter: `club_id=eq.${clubId}` };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const hasText = (row: unknown, keys: readonly string[]) => isRecord(row) && keys.every(key => typeof row[key] === 'string');
+
+function isMessageOf(target: { kind: ThreadKind; threadId: string }, message: Record<string, unknown>): boolean {
+  return message.thread_kind === target.kind && message.thread_id === target.threadId
+    && hasText(message, ['id', 'club_id', 'user_id', 'body', 'created_at']) && hasText(message.author, ['id', 'name'])
+    && Array.isArray(message.reactions) && Array.isArray(message.mentioned_user_ids)
+    && (message.parent_id ? hasText(message.parent, ['id', 'user_id', 'name', 'preview']) : message.parent === null);
+}
+
 export function subscribeThread(
   realtime: RealtimePort,
   target: { kind: ThreadKind; threadId: string; clubId: string },
@@ -121,7 +132,13 @@ export function subscribeThread(
   return realtime.watch([
     { event: '*', table: tables.messages, filter: tables.messageFilter },
     { event: '*', table: tables.reactions, filter: tables.reactionFilter },
-  ], { onChange, onStatus });
+  ], {
+    onChange(change, message) {
+      const carries = message && change.eventType === 'INSERT' && change.table === tables.messages && message.id === change.new.id && isMessageOf(target, message);
+      onChange(carries ? { ...change, message: message as unknown as ThreadMessage } : change);
+    },
+    onStatus,
+  });
 }
 
 export function demoThread(kind: ThreadKind, threadId: string, comments: readonly ClubComment[] = demoComments): ThreadState {

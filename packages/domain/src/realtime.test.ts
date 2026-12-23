@@ -66,6 +66,12 @@ test('parses only well-formed server frames', () => {
   }
 });
 
+test('a frame may carry the message beside the event, and one that is not a row is ignored', () => {
+  const change = { type: 'change', id: 'f1', event: event('INSERT', { club_id: CLUB }) };
+  assert.deepEqual(parseRealtimeFrame(JSON.stringify({ ...change, message: { id: 'm1', body: 'oi' } })), { ...change, message: { id: 'm1', body: 'oi' } });
+  for (const message of [undefined, null, 'oi', ['oi'], 3]) assert.deepEqual(parseRealtimeFrame(JSON.stringify({ ...change, message })), change, String(message));
+});
+
 test('strips every realtime event down to the structural keys a client needs to refetch under its own RLS', () => {
   assert.deepEqual(Object.keys(REALTIME_EVENT_KEYS).sort(), Object.keys(REALTIME_TABLE_SCOPES).sort());
   const content = { body: 'segredo', spoiler_hint: 'final', mentioned_user_ids: [CLUB], user_id: CLUB, emoji: '🔥', reaction: '🔥', payload: { a: 1 } };

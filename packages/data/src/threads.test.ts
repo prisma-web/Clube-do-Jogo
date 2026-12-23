@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoComments } from '@clube-do-jogo/domain/demo';
+import type { ChangeListener, TableChange } from './realtime';
 import type { DataSupabaseClient } from './supabase';
 import {
   demoThread,
@@ -10,8 +11,10 @@ import {
   readThreadPage,
   setThreadLevel,
   setThreadReaction,
+  subscribeThread,
   threadChangeEffect,
   threadTables,
+  type ThreadChange,
 } from './threads';
 
 function recorder(result: { data?: unknown; error?: unknown } = {}) {
@@ -65,6 +68,26 @@ test('conversa ao vivo: cada evento diz qual mensagem mudou e como', () => {
   assert.deepEqual(change('DELETE', 'club_comments', { id: 'm1' }), { type: 'removed', id: 'm1' });
   assert.deepEqual(change('INSERT', 'club_message_reactions', { id: 'r1', message_id: 'm1' }), { type: 'reacted', id: 'm1' });
   assert.deepEqual(change('DELETE', 'comment_reactions', { id: 'r1', comment_id: 'm1' }), { type: 'reacted', id: 'm1' });
+});
+
+test('conversa ao vivo: a mensagem que vem no evento só vale se for a dele, da conversa aberta e completa', () => {
+  let listener: ChangeListener | undefined;
+  const heard: ThreadChange[] = [];
+  const realtime = { watch: (_bindings: unknown, next: ChangeListener) => { listener = next; return () => undefined; } };
+  subscribeThread(realtime, { kind: 'cycle', threadId: 'c1', clubId: 'k1' }, change => heard.push(change));
+  const insert = { eventType: 'INSERT', table: 'club_comments', new: { id: 'm1' }, old: {} } as unknown as TableChange;
+  const item = { ...demoThread('cycle', 'c1').messages[0], id: 'm1' };
+  listener?.onChange(insert, item);
+  assert.deepEqual(heard.pop(), { ...insert, message: item });
+  for (const wrong of [
+    undefined, { ...item, id: 'm2' }, { ...item, thread_id: 'c2' }, { ...item, thread_kind: 'meeting' }, { ...item, body: null }, { ...item, created_at: 1 }, { ...item, user_id: undefined },
+    { ...item, author: null }, { ...item, author: { id: 'ana' } }, { ...item, reactions: {} }, { ...item, mentioned_user_ids: null }, { ...item, parent_id: 'm0', parent: null }, { ...item, parent: { id: 'm0' } },
+  ]) {
+    listener?.onChange(insert, wrong);
+    assert.equal(heard.pop()?.message, undefined, JSON.stringify(wrong));
+  }
+  listener?.onChange({ ...insert, eventType: 'UPDATE' } as TableChange, item);
+  assert.equal(heard.pop()?.message, undefined, 'only a new message brings its content');
 });
 
 test('conversa ao vivo: evento sem a mensagem não diz o que mudou', () => {

@@ -28,6 +28,7 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   const queue = new Map<string, Reasons>();
   const writing = new Map<string, number>();
   const writes = new Map<string, number>();
+  const overtaken = new Set<string>();
   let whole = false;
   let wholeReads = 0;
   let paused = 0;
@@ -39,6 +40,7 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   let stopped = false;
 
   const loaded = () => queryClient.getQueryData<ThreadState>(queryKey);
+  const shows = (id: string) => Boolean(loaded()?.messages.some((message) => message.id === id));
   const reading = () => queryClient.isFetching(exact) > 0;
   const patch = (update: (state: ThreadState) => ThreadState) => {
     queryClient.setQueryData<ThreadState>(queryKey, (current) => current && update(current));
@@ -61,6 +63,7 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
   const readWhole = async () => {
     whole = false;
     wholeReads += 1;
+    overtaken.clear();
     const joinsOlderRead = reading() && !loaded();
     try {
       await queryClient.refetchQueries(exact, { throwOnError: true });
@@ -133,9 +136,15 @@ export function createThreadSync({ queryClient, queryKey, read, subscribe }: Thr
     schedule();
   };
 
+  const isCurrent = ({ id, parent_id: quoted }: ThreadMessage) =>
+    Boolean(loaded()) && !whole && !reading() && !overtaken.has(id) && !shows(id) && (!quoted || (shows(quoted) && !overtaken.has(quoted)));
+
   const onChange = (change: ThreadChange) => {
     const effect = threadChangeEffect(change);
+    const { message } = change;
+    if (effect.type === 'changed' || effect.type === 'removed' || (effect.type === 'reacted' && !shows(effect.id))) overtaken.add(effect.id);
     if (effect.type === 'unknown') whole = true;
+    else if (effect.type === 'posted' && message && isCurrent(message)) patch((state) => mergeMessages(state, [message]));
     else if (effect.type !== 'removed') ask(effect.id, effect.type);
     else {
       const cascades = change.table === 'club_comments';

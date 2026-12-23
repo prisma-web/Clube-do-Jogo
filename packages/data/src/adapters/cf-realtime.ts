@@ -339,7 +339,7 @@ function createConnections(options: Omit<CfRealtimeOptions, 'userId' | 'clubId'>
     }
     const change = tableChange(frame.event);
     notify(connection, ({ bindings, listener }) => {
-      if (bindings.some(binding => matchesChangeBinding(binding, frame.event))) listener.onChange(change);
+      if (bindings.some(binding => matchesChangeBinding(binding, frame.event))) listener.onChange(change, frame.message);
     });
   };
 

@@ -185,6 +185,22 @@ describe('createCfRealtimePort', () => {
     port.close();
   });
 
+  it('hands the message of a frame to who listens to its event, and nothing to the others', async () => {
+    const { port } = setup();
+    const seen: unknown[][] = [];
+    const comments: ChangeBinding[] = [{ event: '*', table: 'club_comments', filter: `cycle_id=eq.${CYCLE}` }, ...cycles];
+    port.watch(comments, { onChange: (change, message) => seen.push([change.table, message]) });
+    await flush();
+    const socket = FakeSocket.all.at(-1)!;
+    const event = { table: 'club_comments', eventType: 'INSERT', new: { id: 'c1', cycle_id: CYCLE }, old: {} };
+    socket.receive(JSON.stringify({ type: 'change', id: 'f1', event, message: { id: 'c1', body: 'oi' } }));
+    socket.receive(JSON.stringify({ type: 'change', id: 'f1', event, message: { id: 'c1', body: 'oi' } }));
+    socket.receive(JSON.stringify({ type: 'change', id: 'f2', event: { ...event, new: { id: 'c2', cycle_id: 'other' } }, message: { id: 'c2', body: 'de outra conversa' } }));
+    socket.change({ table: 'club_cycles', eventType: 'UPDATE', new: { club_id: CLUB } });
+    assert.deepEqual(seen, [['club_comments', { id: 'c1', body: 'oi' }], ['club_cycles', undefined]]);
+    port.close();
+  });
+
   it('keeps an idle socket for the release window and reuses it when a listener returns in time', async () => {
     const { port, requests } = setup();
     const stop = port.watch(cycles, recorder().listener);
