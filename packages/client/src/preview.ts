@@ -60,7 +60,7 @@ export function prefetchGame(client: QueryClient, session: ClientSession, game: 
 export function prefetchPerson(client: QueryClient, session: ClientSession, person: PersonPreview) {
   writePersonPreview(person);
   const options = publicProfileQuery(session, person.id);
-  if (options.enabled) void client.prefetchQuery(options);
+  if (options.enabled && session.userId) void client.prefetchQuery(options);
 }
 
 export function usePrefetchGame() {

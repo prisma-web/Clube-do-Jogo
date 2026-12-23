@@ -15,7 +15,8 @@ import type {
   ProductUpdate,
   ProductUpdateHistory,
 } from '@clube-do-jogo/domain';
-import type { ListDetail } from './diary';
+import type { DiaryPage, FollowDirection, FollowPeople, ListDetail } from './diary';
+import type { PublicProfilePage } from './visitor-profile';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
 
@@ -308,6 +309,14 @@ export interface InviteAcceptResponse {
   slug?: string;
 }
 
+export interface PublicProfileDiaryRequestQuery {
+  offset: string;
+}
+
+export interface PublicProfilePeopleRequestQuery {
+  direction: FollowDirection;
+}
+
 export interface ApiContracts {
   accountExport: RouteTypes<never, never, AccountExportResponse, 401 | 413 | 503>;
   discover: RouteTypes<DiscoverRequestQuery, never, DiscoverResponse, 401 | 500>;
@@ -317,6 +326,9 @@ export interface ApiContracts {
   exploreLists: RouteTypes<ExploreListsRequestQuery, never, ExplorePage<CommunityList>, 400 | 503>;
   explorePeople: RouteTypes<ExplorePeopleRequestQuery, never, ExplorePage<CommunityPerson>, 400 | 503>;
   publicList: RouteTypes<never, never, ListDetail, 404 | 429 | 503>;
+  publicProfile: RouteTypes<never, never, PublicProfilePage, 404 | 429 | 503>;
+  publicProfileDiary: RouteTypes<PublicProfileDiaryRequestQuery, never, DiaryPage, 400 | 404 | 429 | 503>;
+  publicProfilePeople: RouteTypes<PublicProfilePeopleRequestQuery, never, FollowPeople, 400 | 404 | 429 | 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   game: RouteTypes<never, never, Game, 400 | 404>;
   catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;
@@ -389,6 +401,8 @@ function withQuery(path: string, query: object): string {
   return `${path}?${params.toString()}`;
 }
 
+const profilePath = (profileId: string) => `/api/profiles/${encodeURIComponent(profileId)}`;
+
 function gamePath(gameId: string, leaf: 'media' | 'mugshots' | 'reviews' | 'lists') {
   return `/api/games/${encodeURIComponent(gameId)}/${leaf}`;
 }
@@ -402,6 +416,9 @@ export const apiRoutes = {
   exploreLists: { method: 'GET', path: (query: ExploreListsRequestQuery) => withQuery('/api/explore/lists', query) },
   explorePeople: { method: 'GET', path: (query: ExplorePeopleRequestQuery) => withQuery('/api/explore/people', query) },
   publicList: { method: 'GET', path: (listId: string) => `/api/lists/${encodeURIComponent(listId)}` },
+  publicProfile: { method: 'GET', path: (profileId: string) => profilePath(profileId) },
+  publicProfileDiary: { method: 'GET', path: (profileId: string, query: PublicProfileDiaryRequestQuery) => withQuery(`${profilePath(profileId)}/diary`, query) },
+  publicProfilePeople: { method: 'GET', path: (profileId: string, query: PublicProfilePeopleRequestQuery) => withQuery(`${profilePath(profileId)}/people`, query) },
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   game: { method: 'GET', path: (gameId: string) => `/api/games/${encodeURIComponent(gameId)}` },
   catalogGame: { method: 'GET', path: (gameId: string) => `/api/catalog/games/${encodeURIComponent(gameId)}` },

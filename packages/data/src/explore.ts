@@ -17,7 +17,8 @@ import {
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
 import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE, type ExploreListsRequestQuery, type ExplorePeopleRequestQuery } from './api-contracts';
-import type { ListDetail } from './diary';
+import type { DiaryPage, FollowDirection, FollowPeople, ListDetail } from './diary';
+import type { PublicProfilePage } from './visitor-profile';
 import { DataError, withDataErrors } from './errors';
 import type { Json } from './supabase';
 import type { DatabasePort } from './port';
@@ -162,6 +163,18 @@ export class ExploreDataClient {
 
   readPublicList(listId: string): Promise<ListDetail | null> {
     return this.publicPage('abrir lista pública', apiRoutes.publicList.path(listId));
+  }
+
+  readPublicProfile(profileId: string): Promise<PublicProfilePage | null> {
+    return this.publicPage('abrir perfil público', apiRoutes.publicProfile.path(profileId));
+  }
+
+  readPublicDiary(profileId: string, offset: number): Promise<DiaryPage | null> {
+    return this.publicPage('ler diário público', apiRoutes.publicProfileDiary.path(profileId, { offset: String(offset) }));
+  }
+
+  readPublicPeople(profileId: string, direction: FollowDirection): Promise<FollowPeople | null> {
+    return this.publicPage('ler seguidores públicos', apiRoutes.publicProfilePeople.path(profileId, { direction }));
   }
 
   private publicPage<T>(operation: string, path: string): Promise<T | null> {

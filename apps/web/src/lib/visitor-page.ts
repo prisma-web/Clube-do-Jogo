@@ -7,6 +7,7 @@ import { visitorOnCloudflare } from "./request-user";
 import { createClient } from "./supabase/server";
 import { VisitorDatabasePausedError, withVisitorDatabase } from "./visitor-database";
 
+export const PROFILE_NOT_FOUND = "Perfil não encontrado.";
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
 export async function answerPublicPage<T>(id: string, notFound: string, read: (db: DatabasePort) => Promise<T | null>): Promise<NextResponse> {
