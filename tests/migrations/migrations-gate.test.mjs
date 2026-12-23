@@ -6,15 +6,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { isNecessaryComment, scanSqlComments } from '../../eslint/no-unnecessary-comments.mjs';
-import {
-  approvalReason,
-  checkMigrations,
-  LATE_MIGRATIONS,
-  destructiveFindings,
-  planMigrations,
-  readMigrations,
-  touchedTables,
-} from '../../scripts/migrations-gate.mjs';
+import { approvalReason, baselineSql, checkMigrations, destructiveFindings, LATE_MIGRATIONS, migrationBody, planMigrations, readMigrations, touchedTables } from '../../scripts/migrations-gate.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const gate = join(root, 'scripts', 'migrations-gate.mjs');
@@ -45,16 +37,32 @@ test('only pending versions newer than production history are planned, in versio
   assert.deepEqual(planMigrations({ files, applied: ['20260101000000', '20260201000000', '20260301000000'] }).pending, []);
 });
 
-test('missing or empty history is refused with a baseline that lists every local version', () => {
-  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second')];
+test('missing or empty history is refused and points at the baseline run', () => {
+  const files = [file('20260101000000'), file('20260201000000')];
   for (const applied of [null, []]) {
     const plan = planMigrations({ files, applied });
     assert.equal(plan.ok, false);
     assert.deepEqual(plan.pending, []);
-    const help = plan.refusals.join('\n');
-    assert.match(help, /CREATE TABLE IF NOT EXISTS supabase_migrations\.schema_migrations/);
-    assert.match(help, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\)/);
+    assert.match(plan.refusals.join('\n'), /Baseline it once: run the Database migrations workflow by hand/);
   }
+});
+
+test('the baseline records every version up to the given one and refuses an unknown version', () => {
+  const files = [file('20260101000000', 'SELECT 1;', 'first'), file('20260201000000', 'SELECT 1;', 'second'), file('20260301000000', 'SELECT 1;', 'third')];
+  const baseline = baselineSql({ files, through: '20260201000000' });
+  assert.equal(baseline.ok, true);
+  assert.match(baseline.sql, /\('20260101000000', 'first'\),\n {2}\('20260201000000', 'second'\);$/);
+  assert.doesNotMatch(baseline.sql, /third/);
+  assert.equal(baselineSql({ files, through: '20260115000000' }).ok, false);
+});
+
+test('a migration loses only its own BEGIN and COMMIT, and one that hides them is refused', () => {
+  const inner = "CREATE FUNCTION f() RETURNS void LANGUAGE plpgsql AS $$\nBEGIN\n PERFORM 1;\nEND $$;\n";
+  assert.equal(migrationBody(`BEGIN;\n${inner}COMMIT;\n`).trim(), inner.trim());
+  assert.equal(migrationBody(`-- note\nbegin;\n${inner}commit;`).replace('-- note', '').trim(), inner.trim());
+  assert.equal(migrationBody(inner), inner);
+  assert.throws(() => migrationBody(`BEGIN; ${inner}COMMIT;`), /alone on its line/);
+  assert.throws(() => migrationBody(`BEGIN;\n${inner} COMMIT; -- done`), /alone on its line/);
 });
 
 test('a pending migration older than the newest recorded version is a history gap', () => {
@@ -429,4 +437,33 @@ test('the CLI prints pending paths and exits 1 on refusal', () => {
   assert.equal(none.status, 1);
   assert.equal(none.stdout, '');
   assert.match(none.stderr, /REFUSED[\s\S]*Baseline it once/);
+});
+
+test('a migration that changes an object the Neon layer owns is refused unless it says the layer was updated', () => {
+  const file = '20270101000000_change.sql';
+  const check = sql => checkMigrations({ files: [{ file, sql }], candidates: [file] });
+  for (const sql of [
+    'CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;',
+    'create function ensure_profile(p uuid) returns void language sql as $$ select $$;',
+    'REVOKE EXECUTE ON FUNCTION "public"."delete_user_account_data"(uuid) FROM service_role;',
+    '-- ci: destructive-approved unused column\nALTER TABLE public.games DROP COLUMN IF EXISTS rawg_id;',
+    'CREATE POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_games FOR DELETE USING (true);',
+    'REVOKE EXECUTE ON FUNCTION public.other(), public.delete_user_account_data(uuid) FROM service_role;',
+    'ALTER ROUTINE public.session_assured() SET search_path = public;',
+    '-- ci: destructive-approved unused index\nDROP INDEX IF EXISTS public.games_rawg_id_key;',
+    '-- ci: destructive-approved open the table\nDROP POLICY hide_deleted_accounts ON public.votes;',
+    '-- ci: destructive-approved open the table\nDROP TRIGGER neon_live_actor ON public.votes;',
+  ]) {
+    const refused = check(sql);
+    assert.equal(refused.ok, false, sql);
+    assert.match(refused.refusals.join('\n'), /infra\/neon-app/, sql);
+    assert.equal(check(`-- ci: neon-layer-updated 002 carries the same rule\n${sql}`).ok, true, sql);
+  }
+  for (const sql of [
+    'CREATE POLICY own_rows ON public.votes FOR SELECT USING (session_assured());',
+    '-- ALTER FUNCTION session_assured() changes later\nCREATE TABLE public.t (id int);',
+    'CREATE FUNCTION public.ensure_profile_picture() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+    'ALTER TABLE public.club_comments ADD COLUMN deleted_at timestamptz;',
+    'CREATE TRIGGER own_guard BEFORE INSERT ON public.votes FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor();',
+  ]) assert.equal(check(sql).ok, true, sql);
 });
