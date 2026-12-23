@@ -918,6 +918,23 @@ describe('a refresh the server does not answer in time', () => {
     assert.equal((await retried)?.accessToken, 'access-1');
   });
 
+  it('gives the winner to a caller whose own reply was cut while its body was arriving', async () => {
+    const { port, replies, signals, store } = await stuckThenRetried();
+    const saved = deferred<void>();
+    store.set = () => saved.promise;
+    time.now += CF_AUTH_TIMEOUT_MS;
+    const retried = port.retry();
+    await flush();
+    const cut = new Response(null, { status: 200 });
+    cut.json = () => untilAborted(new Promise(() => {}), signals[1]);
+    replies[1].resolve(cut);
+    await flush();
+    replies[0].resolve(tokens(1, 'T2'));
+    await flush();
+    saved.resolve();
+    assert.equal((await retried)?.accessToken, 'access-1');
+  });
+
   it('keeps the session when a renewal is given up while a refused access token waits for it', async () => {
     mock.timers.enable({ apis: ['setTimeout'] });
     const clock = { now: START };

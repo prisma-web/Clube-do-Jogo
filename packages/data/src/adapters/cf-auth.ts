@@ -230,6 +230,10 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   async function runRefresh(started: number, signal: AbortSignal): Promise<AuthSession | null> {
     const stale = () => started !== epoch || closed || signal.aborted;
+    const unlessStale = (error: unknown) => {
+      if (stale()) return null;
+      throw error;
+    };
     const newer = () => {
       const newest = renewals.at(-1);
       return newest?.abort.signal === signal ? undefined : newest?.answer;
@@ -252,10 +256,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
       signal,
       ...(mobile ? {} : { credentials: 'include' as const }),
-    }).catch((error: unknown) => {
-      if (stale()) return null;
-      throw error;
-    });
+    }).catch(unlessStale);
     if (stale() || !response) return supersedingSession();
     if (response.status === 401) {
       const answer = newer();
@@ -264,8 +265,9 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       return null;
     }
     if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
-    const body = tokenBody(await response.json(), now());
+    const reply: unknown = await response.json().catch(unlessStale);
     if (stale()) return supersedingSession();
+    const body = tokenBody(reply, now());
     cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken);
