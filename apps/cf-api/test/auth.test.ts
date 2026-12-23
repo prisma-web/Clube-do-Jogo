@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it, mock } from "node:test";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
-import { purgeExpired } from "../src/auth/store";
+import { purgeExpired, REFRESH_REUSE_GRACE_MS } from "../src/auth/store";
 import { createHarness, GOOGLE_CLIENT_ID, idToken, MOBILE_CALLBACK, WEB_ORIGIN } from "./harness";
 
 const ana = { sub: "google-ana", email: "Ana@Example.com", name: "Ana", picture: "https://img.test/ana.png" };
@@ -379,29 +379,62 @@ describe("POST /v1/auth/refresh", () => {
     assert.ok(rotated && rotated !== refreshToken);
   });
 
-  it("gives a racing tab the same next refresh token instead of minting a second one", async () => {
-    const h = createHarness();
-    const { refreshToken } = await h.signInWeb(ana);
-    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
-    h.advance(5_000);
-    const racing = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
-    assert.equal(racing.status, 200);
-    const body = await json<TokenResponse>(racing);
-    assert.ok(body.access_token);
-    assert.equal(body.refresh_token, next);
-  });
+  const cookieIn = (reply: Response) => /__Host-refresh_token=([^;]+)/.exec(reply.headers.get("set-cookie") ?? "")?.[1];
 
-  it("rotates once when two tabs send the same token at the same moment", async () => {
+  it("hands the next token to one of two tabs that ask together and gives the other only the access", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
     const replies = await Promise.all([1, 2].map(() => h.post("/v1/auth/refresh", undefined, webCookie(refreshToken))));
     assert.deepEqual(replies.map((reply) => reply.status), [200, 200]);
-    const [first, second] = replies.map((reply) => /__Host-refresh_token=([^;]+)/.exec(reply.headers.get("set-cookie") ?? "")?.[1]);
-    assert.ok(first && first !== refreshToken);
-    assert.equal(second, first);
+    assert.equal(replies.map(cookieIn).filter(Boolean).length, 1);
+    for (const reply of replies) assert.ok((await json<TokenResponse>(reply)).access_token);
   });
 
-  for (const away of [2_000, 60_000, 24 * 60 * 60 * 1000]) {
+  it("keeps the session when a tab's reply arrives after the other tab moved on", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    let jar = refreshToken;
+    const send = async (token = jar) => cookieIn(await h.post("/v1/auth/refresh", undefined, webCookie(token)));
+    const first = await send();
+    const late = await send(refreshToken);
+    jar = first ?? jar;
+    jar = (await send()) ?? jar;
+    jar = (await send()) ?? jar;
+    jar = late ?? jar;
+    h.advance(14 * 60_000);
+    assert.equal((await h.post("/v1/auth/refresh", undefined, webCookie(jar))).status, 200);
+    assert.equal(activeSessions(h), 1);
+  });
+
+  it("counts the grace from the first use of the next token, not from the rotation", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    h.advance(14 * 60_000);
+    await h.post("/v1/auth/refresh", { refresh_token: next });
+    h.advance(30_000);
+    const delayed = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
+    assert.equal(delayed.status, 200);
+    assert.equal((await json<TokenResponse>(delayed)).refresh_token, undefined);
+    assert.equal(activeSessions(h), 1);
+  });
+
+  it("opens the account of a client that lost the reply and asks again at once, then hands it the next token", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
+    h.advance(8_000);
+    const soon = await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
+    assert.equal(soon.status, 200);
+    assert.ok((await json<TokenResponse>(soon)).access_token);
+    assert.equal(cookieIn(soon), undefined);
+    h.advance(14 * 60_000);
+    const later = cookieIn(await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken)));
+    assert.ok(later && later !== refreshToken);
+    assert.equal((await h.post("/v1/auth/refresh", undefined, webCookie(later))).status, 200);
+  });
+
+  for (const away of [REFRESH_REUSE_GRACE_MS, 24 * 60 * 60 * 1000]) {
     it(`keeps the session of a client that lost the reply and asks again ${away / 1000} s later`, async () => {
       const h = createHarness();
       const { refreshToken } = await h.signInWeb(ana);
@@ -409,7 +442,7 @@ describe("POST /v1/auth/refresh", () => {
       h.advance(away);
       const retried = await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
       assert.equal(retried.status, 200);
-      const recovered = /__Host-refresh_token=([^;]+)/.exec(retried.headers.get("set-cookie") ?? "")?.[1];
+      const recovered = cookieIn(retried);
       assert.ok(recovered && recovered !== refreshToken);
       h.advance(14 * 60_000);
       assert.equal((await h.post("/v1/auth/refresh", undefined, webCookie(recovered))).status, 200);
@@ -417,12 +450,12 @@ describe("POST /v1/auth/refresh", () => {
     });
   }
 
-  it("lets a racing tab through for ten seconds even after the next token was used", async () => {
+  it("lets a racing tab through for a minute even after the next token was used", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
     const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
     await h.post("/v1/auth/refresh", { refresh_token: next });
-    h.advance(5_000);
+    h.advance(REFRESH_REUSE_GRACE_MS - 1);
     const racing = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
     assert.equal(racing.status, 200);
     assert.equal((await json<TokenResponse>(racing)).refresh_token, undefined);
@@ -433,7 +466,7 @@ describe("POST /v1/auth/refresh", () => {
     const { refreshToken } = await h.signInWeb(ana);
     const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
     const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: next }));
-    h.advance(10_001);
+    h.advance(REFRESH_REUSE_GRACE_MS);
     const reused = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
     assert.equal(reused.status, 401);
     assert.deepEqual(await reused.json(), { error: "refresh_token_reused" });
@@ -565,7 +598,7 @@ describe("POST /v1/auth/logout", () => {
     const { refreshToken } = await h.signInWeb(ana);
     const { refresh_token: rotated } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
     const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: rotated }));
-    h.advance(10_001);
+    h.advance(REFRESH_REUSE_GRACE_MS);
     assert.equal((await h.post("/v1/auth/logout", { scope: "all", refresh_token: refreshToken })).status, 401);
     assert.equal((await h.post("/v1/auth/refresh", { refresh_token: current })).status, 200);
   });

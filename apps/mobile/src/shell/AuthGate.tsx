@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { router, usePathname, type Href } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { returnPath } from '@/areas/auth/links';
 import { useApp } from '@/boot/app-provider';
 import { sessionGate } from '@/boot/session-gate';
 import { SPLASH_DEADLINE_MS } from '@/boot/session-restore';
@@ -11,6 +12,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export function AuthGate() {
   const { ready, userId, isDemo, mfaChallenge, sessionUnavailable } = useApp();
   const path = usePathname();
+  const { next } = useGlobalSearchParams<{ next?: string }>();
+  const home = isDemo ? '/inicio' : returnPath(next);
   const gate = sessionGate({ path, ready, signedIn: !!userId || isDemo, mfaPending: !!mfaChallenge, sessionUnavailable, dev: __DEV__ });
   useEffect(() => {
     const deadline = setTimeout(() => void SplashScreen.hideAsync().catch(() => undefined), SPLASH_DEADLINE_MS);
@@ -22,7 +25,7 @@ export function AuthGate() {
   useEffect(() => {
     if (gate === 'verify') router.replace('/verificar' as Href);
     else if (gate === 'login') router.replace(`/entrar?next=${encodeURIComponent(path)}` as Href);
-    else if (gate === 'home') router.replace('/inicio');
-  }, [gate, path]);
+    else if (gate === 'home') router.replace(home as Href);
+  }, [gate, home, path]);
   return gate === 'retry' ? <SessionRetry /> : null;
 }

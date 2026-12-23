@@ -230,7 +230,13 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   async function runRefresh(started: number, signal: AbortSignal): Promise<AuthSession | null> {
     const stale = () => started !== epoch || closed || signal.aborted;
+    const newer = () => {
+      const newest = renewals.at(-1);
+      return newest?.abort.signal === signal ? undefined : newest?.answer;
+    };
     const supersedingSession = () => {
+      const answer = newer();
+      if (answer) return answer;
       if (!current && !closed && !signedOut) throw new CfAuthError(409, 'superseded');
       return current;
     };
@@ -252,8 +258,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     });
     if (stale() || !response) return supersedingSession();
     if (response.status === 401) {
-      const newest = renewals.at(-1);
-      if (newest && newest.abort.signal !== signal) return newest.answer;
+      const answer = newer();
+      if (answer) return answer;
       await drop();
       return null;
     }
@@ -270,10 +276,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     return body.session;
   }
 
+  const age = (renewal: Renewal) => Math.abs(now() - renewal.startedAt);
+
   const renew = (joinWithinMs: number): Promise<AuthSession | null> => {
     const newest = renewals.at(-1);
-    if (newest?.epoch === epoch && now() - newest.startedAt < joinWithinMs) return withinLimit(newest.answer);
-    for (const { startedAt, abort } of renewals) if (now() - startedAt >= CF_AUTH_ABANDON_MS) abort.abort();
+    if (newest?.epoch === epoch && age(newest) < joinWithinMs) return withinLimit(newest.answer);
+    for (const renewal of renewals) if (age(renewal) >= CF_AUTH_ABANDON_MS) renewal.abort.abort();
     const abort = new AbortController();
     const answer = runRefresh(epoch, abort.signal).finally(() => {
       renewals = renewals.filter(renewal => renewal.abort !== abort);
@@ -349,6 +357,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
         }
       }
       if (response.status === 401) {
+        if (token === first && current?.accessToken === token) throw new CfAuthError(409, 'superseded');
         if (current?.accessToken === token) await drop();
         return null;
       }

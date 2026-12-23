@@ -1,4 +1,5 @@
-const PUBLIC = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/legal\//, /^\/suporte$/, /^\/convite\//];
+const ALWAYS_OPEN = [/^\/entrar$/, /^\/recuperar-senha$/, /^\/verificar$/, /^\/auth\//, /^\/legal\//, /^\/suporte$/];
+const VISITOR = [/^\/jogos\/[^/]+$/, /^\/perfil\/[^/]+/, /^\/convite\//];
 const DEV_ONLY = /^\/dev\//;
 
 export type SessionGate = 'open' | 'verify' | 'login' | 'home' | 'retry';
@@ -16,7 +17,7 @@ export function sessionGate({ path, ready, signedIn, mfaPending, sessionUnavaila
   if (!ready) return 'open';
   if (mfaPending) return path === '/verificar' ? 'open' : 'verify';
   if (signedIn) return path === '/entrar' ? 'home' : 'open';
-  if (sessionUnavailable && path.startsWith('/convite/')) return 'retry';
-  if (PUBLIC.some(pattern => pattern.test(path)) || (dev && DEV_ONLY.test(path))) return 'open';
-  return sessionUnavailable ? 'retry' : 'login';
+  if (ALWAYS_OPEN.some(pattern => pattern.test(path)) || (dev && DEV_ONLY.test(path))) return 'open';
+  if (sessionUnavailable) return 'retry';
+  return VISITOR.some(pattern => pattern.test(path)) ? 'open' : 'login';
 }

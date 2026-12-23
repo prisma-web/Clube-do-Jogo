@@ -30,6 +30,12 @@ function tokens(n: number, refreshToken?: string) {
   });
 }
 
+const untilAborted = <T>(answer: Promise<T>, signal: AbortSignal | null | undefined) =>
+  new Promise<T>((resolve, reject) => {
+    signal?.addEventListener('abort', () => reject(signal.reason));
+    answer.then(resolve, reject);
+  });
+
 class MemoryStore implements RefreshTokenStore {
   constructor(public token: string | null = null) {}
   writes: Array<string | null> = [];
@@ -810,7 +816,7 @@ describe('a refresh the server does not answer in time', () => {
       platform,
       ...(platform === 'mobile' ? { refreshTokenStore: store } : {}),
       now: () => time.now,
-      fetch: async (_input, init) => replies[signals.push(init?.signal) - 1].promise,
+      fetch: async (_input, init) => untilAborted(replies[signals.push(init?.signal) - 1].promise, init?.signal),
     });
     world.record();
     const first = assert.rejects(world.port.session(), isTimeout);
@@ -893,6 +899,73 @@ describe('a refresh the server does not answer in time', () => {
     await flush();
     assert.equal(await port.getAccessToken(), 'access-0');
     assert.deepEqual(signals.map(signal => signal?.aborted), [false, true, true]);
+  });
+
+  it('gives the caller of a losing renewal the answer of the winner while the app saves the token', async () => {
+    const { port, replies, store } = await stuckThenRetried();
+    const saved = deferred<void>();
+    const set = store.set.bind(store);
+    store.set = async token => {
+      await saved.promise;
+      await set(token);
+    };
+    time.now += CF_AUTH_TIMEOUT_MS;
+    const retried = port.retry();
+    await flush();
+    replies[0].resolve(tokens(1, 'T2'));
+    await flush();
+    saved.resolve();
+    assert.equal((await retried)?.accessToken, 'access-1');
+  });
+
+  it('keeps the session when a renewal is given up while a refused access token waits for it', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const clock = { now: START };
+    const replies = [deferred<Response>(), deferred<Response>()];
+    const me = [deferred<Response>(), deferred<Response>()];
+    let renewals = -1;
+    let checks = 0;
+    const store = new MemoryStore('T1');
+    const { port, events, record } = setup({
+      platform: 'mobile',
+      refreshTokenStore: store,
+      now: () => clock.now,
+      fetch: async (input, init) => {
+        if (String(input).endsWith('/me')) return me[checks++].promise;
+        renewals += 1;
+        return renewals === 0 ? tokens(0, 'T1') : untilAborted(replies[renewals - 1].promise, init?.signal);
+      },
+    });
+    record();
+    await port.session();
+    clock.now += TTL_S * 1000 - 25_000;
+    const verified = port.verifiedUserId().catch((error: unknown) => error);
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    await flush();
+    clock.now += 27_000;
+    me[0].resolve(Response.json({ error: 'unauthorized' }, { status: 401 }));
+    me[1].resolve(Response.json({ error: 'unauthorized' }, { status: 401 }));
+    await flush();
+    clock.now += 4_000;
+    void port.getAccessToken().catch(() => null);
+    await flush();
+    assert.equal(renewals, 2);
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    assert.ok((await verified) instanceof CfAuthError);
+    assert.equal(store.token, 'T1');
+    assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+  });
+
+  it('asks again on a retry even when the device clock went back', async () => {
+    const { port, replies, signals } = await stuckThenRetried('web');
+    time.now -= 60 * 60_000;
+    const retried = port.retry();
+    await flush();
+    assert.equal(signals.length, 2);
+    replies[1].resolve(tokens(2));
+    assert.equal((await retried)?.accessToken, 'access-2');
+    time.now = START;
   });
 
   it('asks once when several watchers retry on the same wake', async () => {

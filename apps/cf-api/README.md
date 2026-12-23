@@ -17,8 +17,8 @@ jobs on D1 `ops`. The web and the app use it only in Cloudflare mode (`NEXT_PUBL
 | `GET /v1/auth/methods` | `{ "methods": ["google", "email_code"] }`; `email_code` is there only while the [email code](#email-code-sign-in) is configured, and the clients hide the option without it |
 | `POST /v1/auth/email/start` | `{ email }` → always `202 { "ok": true }`; emails an eight-digit code when the address has an account |
 | `POST /v1/auth/email/verify` | `{ email, code, platform: "web" \| "mobile" }`. Web: sets the `__Host-refresh_token` cookie and returns `{ access_token, expires_in, user }`. App: the same body as `/exchange` |
-| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it. Repeating the request returns the same next token until that token is used, so a lost reply does not end the session. After that, an old token revokes the session once 10 s have passed since it was last exchanged |
-| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, one whose replacement was not used yet, or one rotated in the last 10 s |
+| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it. Repeating the request within 60 s returns only an access token; later, while the next token is unused, it returns that same next token, so a lost reply does not end the session. Once the next token was used, the old one still gets an access token for 60 s and then revokes the session |
+| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, one whose replacement was not used yet, or one inside the same 60 s |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
 | `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 

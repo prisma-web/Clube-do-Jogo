@@ -371,6 +371,10 @@ test.describe('a session renewal the server does not answer', () => {
     await page.goto('/clubes');
     await page.getByRole('link', { name: 'Entrar de novo' }).click();
     await expect(login(page)).toBeVisible();
+    net.signIn.refresh = 'answer';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
+    await expect(page).toHaveURL(/\/clubes$/);
   });
 
   test('a visitor keeps the public page', async ({ page, net }) => {

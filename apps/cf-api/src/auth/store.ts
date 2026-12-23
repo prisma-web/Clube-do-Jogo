@@ -3,7 +3,7 @@ import { base64url, deriveHmacKey, isoAt, randomToken, sha256 } from "../crypto"
 import type { Env } from "../env";
 import type { GoogleProfile } from "./google";
 
-export const REFRESH_REUSE_GRACE_MS = 10_000;
+export const REFRESH_REUSE_GRACE_MS = 60_000;
 const GOOGLE_MAIL_DOMAINS = ["gmail.com", "googlemail.com"];
 
 export type Platform = "web" | "mobile";
@@ -191,7 +191,8 @@ export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_
   const nextToken = await successorOf(env, refreshToken);
   const nextHash = await sha256(nextToken);
   const nowIso = isoAt(now);
-  const [, , renewed] = await db.batch<SessionRow>([
+  const graceStart = isoAt(now - REFRESH_REUSE_GRACE_MS);
+  const [, handedOver, live] = await db.batch<SessionRow>([
     db
       .prepare(
         `UPDATE auth_sessions SET refresh_token_hash = ?1, expires_at = ?2
@@ -202,26 +203,31 @@ export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_
       .prepare(
         `INSERT INTO auth_used_refresh_tokens (token_hash, session_id, used_at)
          SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3
-         ON CONFLICT (token_hash) DO UPDATE SET used_at = excluded.used_at`,
+         ON CONFLICT (token_hash) DO UPDATE SET used_at = excluded.used_at WHERE used_at <= ?4
+         RETURNING token_hash`,
       )
-      .bind(oldHash, nowIso, nextHash),
+      .bind(oldHash, nowIso, nextHash, graceStart),
     db.prepare(`${SESSION_BY_REFRESH_HASH} AND s.revoked_at IS NULL AND s.expires_at > ?2`).bind(nextHash, nowIso),
   ]);
-  const row = renewed.results[0];
-  if (row) return { kind: "renewed", session: toSessionUser(row), refreshToken: nextToken };
+  const row = live.results[0];
+  if (row) {
+    const session = toSessionUser(row);
+    return handedOver.results.length ? { kind: "renewed", session, refreshToken: nextToken } : { kind: "grace", session };
+  }
 
   const used = await db
     .prepare(
-      `SELECT s.id, s.user_id, i.email_norm, u.used_at
+      `SELECT s.id, s.user_id, i.email_norm, max(u.used_at, coalesce(n.used_at, u.used_at)) AS used_at
        FROM auth_used_refresh_tokens u
        JOIN auth_sessions s ON s.id = u.session_id
        JOIN auth_identities i ON i.user_id = s.user_id
+       LEFT JOIN auth_used_refresh_tokens n ON n.token_hash = ?3
        WHERE u.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2`,
     )
-    .bind(oldHash, nowIso)
+    .bind(oldHash, nowIso, nextHash)
     .first<SessionRow & { used_at: string }>();
   if (!used) return { kind: "invalid" };
-  if (used.used_at > isoAt(now - REFRESH_REUSE_GRACE_MS)) return { kind: "grace", session: toSessionUser(used) };
+  if (used.used_at > graceStart) return { kind: "grace", session: toSessionUser(used) };
   await db.prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL`).bind(nowIso, used.id).run();
   return { kind: "reused" };
 }
@@ -237,7 +243,7 @@ export async function revokeSessions(
     .prepare(
       `SELECT id, user_id FROM auth_sessions
        WHERE revoked_at IS NULL AND expires_at > ?2
-         AND (refresh_token_hash IN (?1, ?4) OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash = ?1 AND used_at > ?3))`,
+         AND (refresh_token_hash IN (?1, ?4) OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash IN (?1, ?4) AND used_at > ?3 LIMIT 1))`,
     )
     .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS), await sha256(await successorOf(env, refreshToken)))
     .first<{ id: string; user_id: string }>();
