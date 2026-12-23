@@ -22,7 +22,7 @@ export default function AccountSettings() {
       <PageHeader back="/inicio" title={accountLabels.title} />
 
       <Link href="/perfil" className="card flex min-h-20 items-center gap-4 p-4 transition-colors duration-100 hover:bg-fill-4 active:bg-fill-3">
-        <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} className="size-16 shrink-0 text-title3" />
+        <Avatar src={profile?.avatar_url} crop={profile?.avatar_crop} name={profile?.name} width={64} className="size-16 shrink-0 text-title3" />
         <span className="min-w-0">
           <span className="block truncate text-title3 text-label">{profile?.name || accountLabels.profileFallback}</span>
           <span className="mt-0.5 block text-subhead text-accent-text">{accountLabels.viewProfile}</span>

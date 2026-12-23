@@ -33,3 +33,19 @@ test.describe('no celular', () => {
     expect(sizes.some(size => size.cut)).toBe(false);
   });
 });
+
+test('quem votou abre no jogo tocado, e a folha seguinte troca de jogo', async ({ page }) => {
+  await page.goto('/c/clube-do-jogo?aba=votacao');
+  const rows = page.locator('li[data-game]').filter({ has: page.getByRole('button', { name: /Ver quem votou$/ }) });
+  const sheet = page.getByRole('dialog', { name: 'Escolhas do clube' });
+  await expect(rows.nth(1)).toBeVisible();
+  for (const index of [1, 0]) {
+    const id = await rows.nth(index).getAttribute('data-game');
+    const title = (await rows.nth(index).locator('a.text-headline').innerText()).trim();
+    await rows.nth(index).getByRole('button', { name: /Ver quem votou$/ }).click();
+    await expect(sheet.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`item=${id}`));
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  }
+});

@@ -1,4 +1,4 @@
-import type { Game, RankingFormula, RankingItem, VoteChoice, VoteParticipant } from './types';
+import type { Game, Profile, RankingFormula, RankingItem, VoteChoice, VoteParticipant } from './types';
 import type { RetrospectiveVoteEra } from './retrospective';
 
 export const voteChoices: readonly VoteChoice[] = ['would_not_play', 'neutral', 'would_play'];
@@ -27,6 +27,10 @@ export function countChoices(profiles: Record<VoteChoice, readonly unknown[]>): 
 
 export function choiceParticipants(profiles: Record<VoteChoice, VoteParticipant[]>): VoteParticipant[] {
   return voteChoices.flatMap(choice => profiles[choice]);
+}
+
+export function rankingVoters(item: Pick<RankingItem, 'voters' | 'choiceProfiles'>): Profile[] {
+  return item.voters ?? choiceParticipants(item.choiceProfiles);
 }
 
 export function moveParticipant(
@@ -81,7 +85,6 @@ export function applyMyVote(
 ): RankingItem {
   const choiceProfiles = moveParticipant(item.choiceProfiles, me, choice);
   const choiceCounts = countChoices(choiceProfiles);
-  const voters = choiceParticipants(choiceProfiles);
   const negative = choice === 'would_not_play';
   return {
     ...item,
@@ -90,8 +93,7 @@ export function applyMyVote(
     myChoice: choice,
     myReason: negative ? me.reason ?? null : null,
     myReasonText: negative ? me.reasonText ?? null : null,
-    votesCount: voters.length,
-    voters,
+    votesCount: choiceCounts.would_play + choiceCounts.neutral + choiceCounts.would_not_play,
     totalPoints: rankingScore(formula, item.game, choiceCounts, item.completedCount),
     legacyTotalPoints: rankingScore('legacy', item.game, choiceCounts, item.completedCount),
     votedByMe: choice !== null,
@@ -124,8 +126,6 @@ export function unvotedRankingItem(game: Game, addedAt: string): RankingItem {
     myReasonText: null,
     votesCount: 0,
     completedCount: 0,
-    voters: [],
-    completedBy: [],
     playtimePoints: legacyPlaytimePoints(game.duration_hours),
     ratingMultiplier: Number(game.average_rating ?? 50) / 100,
     totalPoints: 0,

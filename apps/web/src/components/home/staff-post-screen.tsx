@@ -32,7 +32,7 @@ export function StaffPostScreen({ id }: { id: string }) {
         {(post) =>
           post && (
             <article className="space-y-4">
-              {post.cover_url && <GameCover src={post.cover_url} alt="" className="aspect-video w-full rounded-card object-cover" />}
+              {post.cover_url && <GameCover src={post.cover_url} alt="" sizes="(min-width: 768px) 768px, 100vw" className="aspect-video w-full rounded-card object-cover" />}
               <header>
                 <h2 className="font-display text-title1 text-label [overflow-wrap:anywhere]">{post.title}</h2>
                 {post.published_at && (

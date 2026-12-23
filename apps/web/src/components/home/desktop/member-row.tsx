@@ -47,7 +47,7 @@ function ClubTile({ club }: { club: Club }) {
   const left = clubCycleTimeLeft(card?.cycle?.ends_at ?? null);
   return (
     <div className={cardClass}>
-      {game ? <EdgeCover game={game} className={artClass} /> : <ClubMark club={club} className={cn(artClass, "h-auto rounded-none text-title3")} />}
+      {game ? <EdgeCover game={game} sizes="88px" className={artClass} /> : <ClubMark club={club} className={cn(artClass, "h-auto rounded-none text-title3")} />}
       <CardText over={game ? club.name : undefined} title={game?.title ?? club.name} href={clubHomeHref(club.slug)}>
         {pending ? (
           <Link

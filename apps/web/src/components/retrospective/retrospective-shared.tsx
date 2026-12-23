@@ -7,14 +7,15 @@ import {
   type Profile,
   type RetrospectiveStageTone,
 } from '@clube-do-jogo/domain';
+import { CatalogImage } from '@/components/catalog-image';
 import { GameInfoLink } from '@/components/game/game-info-link';
 import { Avatar } from '@/components/ui/avatar';
 import { CoverLink } from '@/components/ui/poster';
 import { cn } from '@/lib/utils';
 import { revealTransition, useRetrospectiveReducedMotion } from './retrospective-motion';
 
-export function CoverImage({ src, alt, gameId, hiddenLink, className }: { src: string; alt: string; gameId?: string; hiddenLink?: boolean; className?: string }) {
-  const image = <img src={src} alt={gameId ? '' : alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
+export function CoverImage({ src, alt, gameId, hiddenLink, sizes = '48px', className }: { src: string; alt: string; sizes?: string; gameId?: string; hiddenLink?: boolean; className?: string }) {
+  const image = <CatalogImage src={src} sizes={sizes} alt={gameId ? '' : alt} loading="lazy" decoding="async" draggable={false} className={cn('size-full object-cover', className)} />;
   if (!gameId) return image;
   return (
     <CoverLink gameId={gameId} title={alt} hidden={hiddenLink} className="block size-full">

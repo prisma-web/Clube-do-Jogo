@@ -132,13 +132,13 @@ function ListHero({ covers, children }: { covers: readonly ListEntry["game"][]; 
   const scene = covers.length > 0;
   return (
     <header className={cn("list-hero page-bleed relative", scene && "text-[rgb(255_255_255)]")}>
-      <CoverTint src={covers[0]?.image_url} />
+      <CoverTint src={covers[0]?.image_url} sizes="172px" />
       <div className={cn("list-hero-inner relative flex items-center justify-between gap-12 pb-20 pt-14", scene ? "scene-text min-h-[24rem]" : "pb-2")}>
         <div className="min-w-0 max-w-3xl">{children}</div>
         {scene && (
           <div aria-hidden className="list-fan pointer-events-none shrink-0">
             {covers.map((game) => (
-              <EdgeCover key={game.id} game={game} eager />
+              <EdgeCover key={game.id} game={game} eager sizes="172px" />
             ))}
           </div>
         )}

@@ -293,8 +293,6 @@ export function demoRanking(): RankingItem[] {
         myReasonText: myParticipant?.reasonText || null,
         votesCount: allVoters.length,
         completedCount: completedBy.length,
-        voters: allVoters,
-        completedBy,
         playtimePoints,
         ratingMultiplier: (game.average_rating ?? 50) / 100,
         totalPoints:

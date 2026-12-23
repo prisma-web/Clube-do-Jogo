@@ -144,7 +144,7 @@ export function GotyPersonal({
                   className="group block w-full min-w-0 whitespace-normal text-left outline-none disabled:cursor-default"
                 >
                   <span aria-hidden className="block rounded-[calc(var(--r-card)-4px)] outline outline-2 -outline-offset-2 outline-transparent group-focus-visible:outline-[var(--accent)]">
-                    {pick ? <Poster src={cover(pick)} title={pick.game_title} className="w-full" /> : <Slot slug={category.slug} />}
+                    {pick ? <Poster phoneGrid src={cover(pick)} title={pick.game_title} className="w-full" /> : <Slot slug={category.slug} />}
                   </span>
                   <span className="mt-2 flex items-start gap-1 text-caption text-label-2">
                     <Glyph slug={category.slug} className="mt-px size-3 shrink-0" />
@@ -260,7 +260,7 @@ function Wall({
       <li key={summary.key} className="relative min-w-0">
         <button type="button" onClick={() => gameDialog.show({ item: summary.key })} className="group block w-full min-w-0 whitespace-normal text-left">
           <span aria-hidden className="relative block">
-            <Poster src={cover(summary)} title={summary.title} className="w-full" />
+            <Poster phoneGrid src={cover(summary)} title={summary.title} className="w-full" />
             <span className="tabular absolute left-1.5 top-1.5 inline-flex min-w-6 items-center justify-center gap-1 rounded-button bg-black/65 px-1.5 py-0.5 text-caption font-semibold text-white">
               {index === 0 && category === "all" && summary.uniqueMembersCount > 1 && <Crown aria-hidden className="size-3" />}
               {summary.uniqueMembersCount}

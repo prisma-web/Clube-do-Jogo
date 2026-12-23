@@ -247,7 +247,7 @@ function PassportPreview({ model }: { model: RetrospectivePassportModel }) {
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-3 content-center justify-center gap-2.5 py-3">
-        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} alt={cover.title} gameId={cover.gameId} /></span>)}
+        {model.covers.map(cover => <span key={cover.title} className="block aspect-[3/4] overflow-hidden rounded-lg bg-bg-2"><CoverImage src={cover.url} sizes="130px" alt={cover.title} gameId={cover.gameId} /></span>)}
       </div>
       <div className="flex flex-wrap justify-between gap-x-1.5 gap-y-2">
         {model.stats.map(stat => (

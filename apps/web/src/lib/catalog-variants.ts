@@ -1,0 +1,1 @@
+export const CATALOG_VARIANTS_ON = process.env.NEXT_PUBLIC_CATALOG_VARIANTS !== "0";

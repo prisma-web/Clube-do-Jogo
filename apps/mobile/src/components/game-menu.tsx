@@ -6,6 +6,7 @@ import { canWant, diaryErrorMessage, GAME_STATUS_LABELS, gameActions, gameMenuIt
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Icon } from '@/ui/base';
+import { useCatalogSource } from '@/ui/catalog-image';
 import type { QuickItem, QuickMenu } from '@/ui/hold-press';
 import { toast } from '@/ui/overlayStore';
 import { useAddToList } from './add-to-list';
@@ -20,9 +21,12 @@ export interface GameMenuSubject {
   favorite: boolean;
 }
 
+const HUB_COVER_WIDTH = 60;
+
 function Hub({ game }: { game: RegistroGame }) {
   const cover = imageUrl(game.image_url);
-  return cover ? <Image source={cover} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="gamepad-2" size={24} color="accent-fg" />;
+  const { source, fallBack } = useCatalogSource(cover, HUB_COVER_WIDTH);
+  return cover ? <Image source={source} onError={fallBack} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Icon name="gamepad-2" size={24} color="accent-fg" />;
 }
 
 export interface GameExtra {

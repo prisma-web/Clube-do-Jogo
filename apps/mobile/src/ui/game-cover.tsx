@@ -3,10 +3,11 @@ import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Line, Polygon } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { catalogVariantUrl, coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, IMAGE_FADE_MS, tierVariantWidth, type CoverTier } from '@clube-do-jogo/domain';
+import { coverAspect, coverFit, coverTier, editionCoverUrls, MAX_EDITIONS, MIN_EDITIONS, openGameLabel, packGeometry, parseLocalCover, IMAGE_FADE_MS, type CoverTier } from '@clube-do-jogo/domain';
 import { imageUrl } from '@/platform/config';
 import { useColor, useRadius } from '@/theme';
 import { Press, Text } from './base';
+import { useCatalogSource } from './catalog-image';
 import { svgColor } from './paint';
 
 export interface GameCoverEdition {
@@ -33,7 +34,6 @@ const edges = {
   borderBottomColor: 'rgba(0,0,0,0.35)',
 } as const;
 const HERO_BLUR = 16;
-const VARIANTS_ON = process.env.EXPO_PUBLIC_CATALOG_VARIANTS === '1';
 const cleanId = (raw: string) => raw.replace(/[^a-zA-Z0-9]/g, '');
 const MEASURED_LIMIT = 600;
 const measured = new Map<string, number>();
@@ -141,10 +141,9 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
   const cover = imageUrl(src);
   const plate = glassPlate(useColor('bg-3'));
   const [failed, setFailed] = useState<string | null>(null);
-  const [variantFailed, setVariantFailed] = useState<string | null>(null);
   const [late, setLate] = useState<{ uri: string; aspect: number } | null>(null);
-  const variantWidth = VARIANTS_ON && variantFailed !== cover ? tierVariantWidth(tier) : null;
-  const source = cover && variantWidth ? catalogVariantUrl(cover, variantWidth) : cover;
+  const { width, height } = size;
+  const { source, fallBack } = useCatalogSource(cover, width);
   const known = cover ? (coverAspect(cover) ?? measured.get(cover) ?? null) : null;
   const opacity = useSharedValue(known === null ? 0 : 1);
   const shown = useAnimatedStyle(() => ({ opacity: opacity.get() }));
@@ -155,21 +154,21 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
     if (late && late.uri === cover) opacity.set(withTiming(1, { duration: IMAGE_FADE_MS }));
   }, [late, cover, opacity]);
   if (!cover || failed === cover) return <Unavailable title={title} />;
+  const drawn = width > 0 ? source : null;
   const aspect = known ?? (late?.uri === cover ? late.aspect : null);
   const contain = coverFit(aspect, ratio) === 'contain';
-  const { width, height } = size;
   const art = contain && aspect && tier !== 'thumb' && width > 0 && height > 0 ? Math.min(height, width / aspect) : 0;
   const top = (height - art) / 2;
   return (
     <>
       {contain ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: plate }]} /> : null}
       {contain && tier === 'hero' ? (
-        <Image source={cover} accessible={false} blurRadius={HERO_BLUR} contentFit="cover" cachePolicy="memory-disk" style={[StyleSheet.absoluteFill, { opacity: 0.22, transform: [{ scale: 1.35 }] }]} />
+        <Image source={drawn} accessible={false} blurRadius={HERO_BLUR} contentFit="cover" cachePolicy="memory-disk" style={[StyleSheet.absoluteFill, { opacity: 0.22, transform: [{ scale: 1.35 }] }]} />
       ) : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shown]}>
         <Image
-          source={source}
-          recyclingKey={source}
+          source={drawn}
+          recyclingKey={drawn}
           cachePolicy="memory-disk"
           accessibilityLabel={`Capa de ${title}`}
           contentFit={contain ? 'contain' : 'cover'}
@@ -182,8 +181,7 @@ function CoverArt({ src, title, size, ratio, tier, priority }: { src: string; ti
             setLate({ uri: cover, aspect: next });
           }}
           onError={() => {
-            if (source !== cover) setVariantFailed(cover);
-            else setFailed(cover);
+            if (!fallBack()) setFailed(cover);
           }}
           style={{ width: '100%', height: '100%' }}
         />
