@@ -10,6 +10,7 @@ const COOKIE = /__Host-refresh_token=([^;]*)/;
 interface Device {
   token: string | null;
   codes: string | null;
+  opened?: string | null;
   leaving?: string | null;
   lock?: Promise<unknown>;
 }
@@ -24,14 +25,22 @@ afterEach(() => {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 
-function pendingSignOut(device: Device, net: { readOnly?: boolean }) {
+async function endedOnServer(active: () => unknown) {
+  for (let attempt = 0; attempt < 60 && active() !== 0; attempt += 1) await settle();
+  assert.equal(active(), 0);
+}
+
+function browserSession(device: Device, net: { readOnly?: boolean }) {
+  const write = (change: Partial<Device>) => {
+    if (!net.readOnly) Object.assign(device, change);
+    return !net.readOnly;
+  };
   return {
-    get: () => device.leaving ?? null,
-    set(sessionId: string | null) {
-      if (net.readOnly) return false;
-      device.leaving = sessionId;
-      return true;
-    },
+    opened: () => device.opened ?? null,
+    left: () => device.leaving ?? null,
+    open: (sessionId: string) => void write({ opened: sessionId, leaving: null }),
+    leave: () => write({ leaving: device.opened ?? '' }),
+    ended: () => void write({ leaving: null }),
     exclusive<T>(run: () => Promise<T>): Promise<T> {
       const answer = (device.lock ?? Promise.resolve()).then(run, run);
       device.lock = answer.catch(() => undefined);
@@ -66,7 +75,7 @@ async function world() {
           device.codes = change(device.codes) ?? device.codes;
         },
       },
-      ...(platform === 'web' ? { pendingSignOut: pendingSignOut(device, net) } : {}),
+      ...(platform === 'web' ? { browserSession: browserSession(device, net) } : {}),
       fetch: async (input, init) => {
         if (net.state === 'down') throw new TypeError('offline');
         const cookies = platform === 'web' ? { cookie: `__Host-refresh_token=${device.token}`, origin: WEB_ORIGIN } : {};
@@ -190,8 +199,7 @@ describe('a sign-out the server did not confirm', () => {
       await settle();
       const reloaded = open('web', device);
       assert.equal(await reloaded.port.session(), null);
-      await settle();
-      assert.equal(active(), 0);
+      await endedOnServer(active);
       assert.equal(await open('web', device).port.session(), null);
     });
   }
@@ -200,8 +208,7 @@ describe('a sign-out the server did not confirm', () => {
     const { h, active, other } = await left('down');
     h.advance(RENEWAL_MS);
     assert.equal(await other.port.getAccessToken(), null);
-    await settle();
-    assert.equal(active(), 0);
+    await endedOnServer(active);
   });
 
   it('is finished before the browser leaves for Google', async () => {
@@ -259,16 +266,70 @@ describe('a sign-out the server did not confirm', () => {
     assert.equal(await offline.port.session(), null);
     offline.port.close();
     assert.equal(await open('web', device).port.session(), null);
+    await endedOnServer(active);
+  });
+
+  const emailCode = async (h: Awaited<ReturnType<typeof world>>['h'], port: CfAuthPort) => {
+    await port.startEmailCode(ANA.email);
+    for (let attempt = 0; attempt < 60 && !h.email.sent.length; attempt += 1) await settle();
+    return /^\d{8}/.exec(String((h.email.sent.at(-1) as { subject?: string }).subject))![0];
+  };
+
+  it('stays signed out after a reload when the tab still had the session another tab had replaced', async () => {
+    const { h, open, active, device } = await world();
+    const [stale, other] = [open('web', device), open('web', device)];
+    assert.ok(await stale.port.session());
+    assert.ok(await other.port.session());
+    await other.port.signOut();
+    await other.port.verifyEmailCode(ANA.email, await emailCode(h, other.port));
+    stale.net.state = 'down';
+    await assert.rejects(stale.port.signOut(), unconfirmed);
+    assert.equal(await open('web', device).port.session(), null);
+    await endedOnServer(active);
+  });
+
+  it('gives way to a sign-in another tab was finishing, and says the old session was not ended', async () => {
+    const { h, open, device, tab, other } = await left('down');
+    tab.net.state = 'up';
+    const code = await emailCode(h, tab.port);
+    const slow = Promise.withResolvers<void>();
+    tab.net.travelling = { '/v1/auth/email/verify': slow.promise };
+    const signingIn = tab.port.verifyEmailCode(ANA.email, code);
     await settle();
+    const leaving = assert.rejects(other.port.signOut(), unconfirmed);
+    await settle();
+    slow.resolve();
+    assert.ok(await signingIn);
+    await leaving;
+    h.advance(RENEWAL_MS);
+    assert.ok(await tab.port.getAccessToken());
+    assert.ok(await open('web', device).port.session());
+  });
+
+  it('does not stop the account Google opened from being asked for again after a failed first renewal', async () => {
+    const { h, open, device } = await left('down');
+    device.token = (await h.signInWeb(ANA)).refreshToken;
+    const back = open('web', device);
+    back.net.state = 'down';
+    assert.equal(await back.port.session(), null);
+    back.net.state = 'up';
+    assert.ok(await back.port.retry());
+  });
+
+  it('is confirmed for both tabs when they sign out together', async () => {
+    const { open, active, device } = await world();
+    const [tab, other] = [open('web', device), open('web', device)];
+    assert.ok(await tab.port.session());
+    assert.ok(await other.port.session());
+    await Promise.all([tab.port.signOut(), other.port.signOut()]);
     assert.equal(active(), 0);
+    assert.equal(await open('web', device).port.session(), null);
   });
 
   it('answered late in one tab, does not clear the cookie of a sign-in made in another', async () => {
     const { h, open, active, device, tab } = await left('down');
     tab.net.state = 'up';
-    await tab.port.startEmailCode(ANA.email);
-    await settle();
-    const code = /^\d{8}/.exec(String((h.email.sent.at(-1) as { subject?: string }).subject))![0];
+    const code = await emailCode(h, tab.port);
     const late = Promise.withResolvers<void>();
     const reloaded = open('web', device);
     reloaded.net.travelling = { '/v1/auth/logout': late.promise };

@@ -21,9 +21,12 @@ export interface RenewalCodeStore {
   update(change: (stored: string | null) => string | null): Promise<void>;
 }
 
-export interface PendingSignOutStore {
-  get(): string | null;
-  set(sessionId: string | null): boolean;
+export interface BrowserSessionStore {
+  opened(): string | null;
+  left(): string | null;
+  open(sessionId: string): void;
+  leave(): boolean;
+  ended(): void;
   exclusive<T>(run: () => Promise<T>): Promise<T>;
 }
 
@@ -34,7 +37,7 @@ export interface CfAuthOptions {
   platform: CfAuthPlatform;
   refreshTokenStore?: RefreshTokenStore;
   renewalCodes?: RenewalCodeStore;
-  pendingSignOut?: PendingSignOutStore;
+  browserSession?: BrowserSessionStore;
   fetch?: typeof fetch;
   now?: () => number;
   refreshMarginMs?: number;
@@ -144,6 +147,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
   const mobile = options.platform === 'mobile';
   const store = options.refreshTokenStore;
+  const browser = options.browserSession;
   if (mobile && !store) throw new Error('createCfAuthPort: the app needs a refreshTokenStore');
 
   const subscribers = new Set<Subscriber>();
@@ -251,6 +255,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   const emit = (event: AuthChangeEvent, session: AuthSession | null) => {
     for (const subscriber of [...subscribers]) {
+      if (event === 'SIGNED_IN') subscriber.ready = true;
       if (subscriber.ready && subscribers.has(subscriber)) subscriber.listener(event, session);
     }
   };
@@ -343,28 +348,36 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       if (!refusedSession(error)) throw new CfAuthError(statusOf(error), 'sign_out_unconfirmed');
     });
 
-  const signOutLeft = () => options.pendingSignOut?.get() ?? null;
+  const signOutLeft = () => browser?.left() ?? null;
 
-  const exclusive = <T>(run: () => Promise<T>) => options.pendingSignOut?.exclusive(run) ?? run();
+  const exclusive = <T>(run: () => Promise<T>) => browser?.exclusive(run) ?? run();
 
-  const isLeaving = (session: AuthSession | null) => {
+  const isLeaving = (session: AuthSession) => {
     const left = signOutLeft();
-    return left !== null && (!left || !session || sessionIdOf(session.accessToken) === left);
+    return left !== null && (!left || sessionIdOf(session.accessToken) === left);
   };
 
-  const leaveBrowser = (scope: 'current' | 'all', stillLeft = () => true): Promise<void> => {
-    finishing ??= exclusive(async () => {
-      if (!stillLeft()) return;
-      const last = await knownCode();
-      await endSession(scope, null, last);
-      options.pendingSignOut?.set(null);
-      finishCode(last);
-    }).finally(() => (finishing = null));
-    return finishing;
+  const endBrowserSession = async (scope: 'current' | 'all') => {
+    const last = await knownCode();
+    await endSession(scope, null, last);
+    browser?.ended();
+    finishCode(last);
   };
+
+  const leaveBrowser = (scope: 'current' | 'all', left: string | null) =>
+    exclusive(async () => {
+      if ((browser?.opened() ?? null) !== left) throw new CfAuthError(409, 'sign_out_unconfirmed');
+      await endBrowserSession(scope);
+    });
 
   const finishSignOut = async (): Promise<void> => {
-    if (signOutLeft() !== null) await leaveBrowser('current', () => signOutLeft() !== null).catch(() => undefined);
+    if (signOutLeft() === null) return;
+    finishing ??= exclusive(async () => {
+      if (signOutLeft() !== null) await endBrowserSession('current');
+    })
+      .catch(() => undefined)
+      .finally(() => (finishing = null));
+    await finishing;
   };
 
   async function runRefresh(started: number, signal: AbortSignal): Promise<AuthSession | null> {
@@ -404,7 +417,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     if (response.status === 401) {
       const answer = newer();
       if (answer) return answer;
-      options.pendingSignOut?.set(null);
+      browser?.ended();
       await drop();
       return null;
     }
@@ -417,7 +430,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await drop();
       return null;
     }
-    options.pendingSignOut?.set(null);
+    browser?.open(sessionIdOf(body.session.accessToken));
     cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken, refreshToken && sent ? { refreshToken, code: sent } : null);
@@ -449,8 +462,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     try {
       return await renew(joinWithinMs);
     } catch (error) {
-      if (isLeaving(current)) {
-        await drop();
+      if (current ? isLeaving(current) : signOutLeft() !== null) {
+        if (current) await drop();
         return null;
       }
       const usable = current && !expired(current);
@@ -475,7 +488,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
         },
         CF_AUTH_SIGN_IN_MS,
       );
-      if (requested === resets) options.pendingSignOut?.set(null);
+      if (requested === resets) browser?.open(sessionIdOf(opened.session.accessToken));
       return opened;
     });
     if (mobile && !refreshToken) throw new CfAuthError(502, 'invalid_response');
@@ -547,7 +560,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       void ensureFresh(false)
         .catch(() => null)
         .then(() => {
-          if (!subscribers.has(subscriber) || closed) return;
+          if (!subscribers.has(subscriber) || subscriber.ready || closed) return;
           subscriber.ready = true;
           listener('INITIAL_SESSION', current);
         });
@@ -570,7 +583,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       resets += 1;
       cancelRenewals();
       clearTimer();
-      const leftHere = options.pendingSignOut?.set(current ? sessionIdOf(current.accessToken) : (signOutLeft() ?? '')) !== false;
+      const left = browser?.opened() ?? null;
+      const leftHere = browser?.leave() !== false;
       current = null;
       let refreshToken = memoryRefreshToken;
       forget();
@@ -587,7 +601,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
           failure ??= error;
         });
       }
-      const leaving = mobile ? takeCode().then(last => (refreshToken ? endSession(serverScope, refreshToken, last) : undefined)) : leaveBrowser(serverScope);
+      const leaving = mobile ? takeCode().then(last => (refreshToken ? endSession(serverScope, refreshToken, last) : undefined)) : leaveBrowser(serverScope, left);
       emit('SIGNED_OUT', null);
       try {
         await leaving;

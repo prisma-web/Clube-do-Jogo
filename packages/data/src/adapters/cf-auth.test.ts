@@ -491,12 +491,12 @@ describe('the email code sign-in', () => {
     let left: string | null = '';
     const { port, calls } = setup(
       {
-        pendingSignOut: {
-          get: () => left,
-          set(sessionId) {
-            left = sessionId;
-            return true;
-          },
+        browserSession: {
+          opened: () => null,
+          left: () => left,
+          open: () => void (left = null),
+          leave: () => true,
+          ended: () => void (left = null),
           exclusive: run => run(),
         },
       },
@@ -509,6 +509,14 @@ describe('the email code sign-in', () => {
     assert.equal(left, null);
     assert.equal(await port.getAccessToken(), 'access-50');
     assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/logout', '/v1/auth/logout', '/v1/auth/email/verify']);
+  });
+
+  it('announces a sign-in made while the first renewal hangs as a sign-in', async () => {
+    const { port, events, record } = setup({}, { '/v1/auth/refresh': () => new Promise<Response>(() => {}), '/v1/auth/email/verify': () => tokens(50) });
+    record();
+    await port.verifyEmailCode(MEMBER_EMAIL, '04251783');
+    await flush();
+    assert.deepEqual(events.map(([event, session]) => [event, session?.accessToken]), [['SIGNED_IN', 'access-50']]);
   });
 
   it('drops a code confirmed after the member signed out', async () => {

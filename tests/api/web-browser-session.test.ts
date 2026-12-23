@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { webPendingSignOut } from '../../apps/web/src/lib/pending-sign-out';
+import { webBrowserSession } from '../../apps/web/src/lib/browser-session';
 
 const KEY = 'clube-do-jogo:cf-sign-out-pending';
 let blocked = false;
@@ -27,20 +27,29 @@ afterEach(() => {
 
 const soon = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-test('remembers the session to end until it is cleared, also when its id is not known', () => {
-  assert.equal(webPendingSignOut.get(), null);
-  for (const id of ['session-1', '']) {
-    assert.equal(webPendingSignOut.set(id), true);
-    assert.equal(webPendingSignOut.get(), id);
-  }
-  assert.equal(webPendingSignOut.set(null), true);
-  assert.equal(webPendingSignOut.get(), null);
+test('leaving marks the session opened last in any tab, and opening another one clears the mark', () => {
+  webBrowserSession.open('session-1');
+  assert.deepEqual([webBrowserSession.opened(), webBrowserSession.left()], ['session-1', null]);
+  assert.equal(webBrowserSession.leave(), true);
+  assert.equal(webBrowserSession.left(), 'session-1');
+  webBrowserSession.open('session-2');
+  assert.deepEqual([webBrowserSession.opened(), webBrowserSession.left()], ['session-2', null]);
+  webBrowserSession.leave();
+  webBrowserSession.ended();
+  assert.deepEqual([webBrowserSession.opened(), webBrowserSession.left()], ['session-2', null]);
+});
+
+test('leaving is remembered also when no tab knows the session', () => {
+  assert.equal(webBrowserSession.leave(), true);
+  assert.equal(webBrowserSession.left(), '');
 });
 
 test('says when the browser refuses to remember it', () => {
   blocked = true;
-  assert.equal(webPendingSignOut.set('session-1'), false);
-  assert.equal(webPendingSignOut.get(), null);
+  webBrowserSession.open('session-1');
+  assert.equal(webBrowserSession.leave(), false);
+  webBrowserSession.ended();
+  assert.deepEqual([webBrowserSession.opened(), webBrowserSession.left()], [null, null]);
 });
 
 test('a sign-in waits for the sign-out another tab is finishing, and its own failure is not run twice', async () => {
@@ -48,7 +57,7 @@ test('a sign-in waits for the sign-out another tab is finishing, and its own fai
   const holding = navigator.locks.request(KEY, () => other.promise);
   await soon();
   let runs = 0;
-  const own = webPendingSignOut.exclusive(async () => {
+  const own = webBrowserSession.exclusive(async () => {
     runs += 1;
     throw new Error('refused');
   });
@@ -71,7 +80,7 @@ test('a tab that never lets go does not stop the others', async (t) => {
   const frozen = Promise.withResolvers<void>();
   const holding = navigator.locks.request(KEY, () => frozen.promise);
   await soon();
-  assert.equal(await webPendingSignOut.exclusive(async () => 'done'), 'done');
+  assert.equal(await webBrowserSession.exclusive(async () => 'done'), 'done');
   assert.deepEqual(waited, [6_000]);
   frozen.resolve();
   await holding;

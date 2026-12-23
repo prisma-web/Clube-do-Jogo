@@ -383,6 +383,15 @@ test('the first renewal answered after the Cloudflare app entered the demo keeps
   await app.close();
 });
 
+test('a sign-in made in the demo while the first renewal hangs opens the account', async () => {
+  const app = await openApp(() => new Promise(() => {}), true, { waits: false });
+  await act(async () => app.current().enterDemo());
+  await act(async () => void (await app.auth.exchangeCode('code', 'v'.repeat(43))));
+  await app.until('the account', () => app.current().userId === USER);
+  assert.equal(app.current().isDemo, false);
+  await app.close();
+});
+
 test('leaving the demo without an account on the device goes to the login', async () => {
   const app = await openApp(offline, false);
   await act(async () => app.current().enterDemo());
