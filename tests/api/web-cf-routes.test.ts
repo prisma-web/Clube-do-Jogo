@@ -16,6 +16,7 @@ test('every route handler has a case, so a new one cannot skip the Supabase guar
 
 for (const entry of ROUTE_CASES)
   test(`in Cloudflare mode ${caseName(entry)} uses Neon and never Supabase`, async () => {
+    web.state.dataCache.clear();
     const response = await web.call(entry);
     assert.deepEqual(distinct(web.state.data), distinct(entry.onCloudflare ?? entry.calls ?? []));
     assert.deepEqual(web.state.supabase, []);

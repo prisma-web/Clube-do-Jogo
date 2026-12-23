@@ -16,7 +16,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BackLink, Page } from "@/components/ui/page";
 import { clubHomeHref, clubTabHref } from "@/lib/sections";
-import { useClubMembers } from "@clube-do-jogo/client";
+import { useClubMembers, useCycleArt } from "@clube-do-jogo/client";
 
 export default function CyclePage() {
   const { month } = useParams<{ month: string }>();
@@ -27,7 +27,8 @@ export default function CyclePage() {
   const shelf = clubTabHref(club!.slug, "estante");
   const cycle = cycles.find((item) => item.month === month) || null;
   const open = cycle?.status === "active";
-  const game = cycle?.game || null;
+  const art = useCycleArt(month, cycle?.status === "closed");
+  const game = cycle?.game ? { ...cycle.game, ...art.data } : null;
   const progress = useClassProgress(open ? null : game?.id, month);
   const finishedGameIds = useViewerFinishedGameIds(game?.id);
   const members = useClubMembers(false, { staleTime: 5 * 60_000 });
@@ -55,7 +56,7 @@ export default function CyclePage() {
       <div className="-mb-3">
         <BackLink fallbackHref={shelf} label="Estante" />
       </div>
-      <CycleHero game={game} cycle={cycle} past rows={progress.data} progressHref="#progresso" headingLevel={1} />
+      <CycleHero game={game} cycle={cycle} past artPending={art.isLoading} rows={progress.data} progressHref="#progresso" headingLevel={1} />
       <MonthClosingPost month={month} />
       <div className="flex flex-col gap-6 min-[900px]:grid min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] min-[900px]:items-start min-[900px]:gap-5">
         <section aria-label="Conversa do ciclo" className="order-2 min-w-0 min-[900px]:order-none">

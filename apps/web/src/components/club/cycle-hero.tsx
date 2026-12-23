@@ -16,7 +16,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Poster } from "@/components/ui/poster";
 import type { DiaryGame } from "@clube-do-jogo/data";
 import { GameLink } from "@/components/game/game-link";
-import type { ClubCycle, Game } from "@/lib/types";
+import type { ClubCycle, CycleGame } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   currentRating,
@@ -127,6 +127,7 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
   );
 });
 
+const artBox = "relative block aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto";
 const GLOW_PX = 32;
 const GLOW_BOX = 1024;
 const ART_SIZES = `${PHONE_SHOT_SIZES}, (min-width: 720px) max(42vw, 640px), 100vw`;
@@ -180,15 +181,17 @@ export function CycleHero({
   game,
   cycle,
   past = false,
+  artPending = false,
   rows,
   progressHref,
   onOpenProgress,
   actions,
   headingLevel = 2,
 }: {
-  game: Game;
+  game: CycleGame;
   cycle: ClubCycle;
   past?: boolean;
+  artPending?: boolean;
   rows?: readonly ClassProgressRow[];
   progressHref?: string;
   onOpenProgress?: () => void;
@@ -204,16 +207,17 @@ export function CycleHero({
   return (
     <section
       aria-label={`${name}: ${game.title}`}
-      className={cn("card relative isolate overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
+      className={cn("card relative isolate overflow-hidden", (art || artPending) && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
     >
       {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} sizes={art ? ART_SIZES : POSTER_SIZES} />}
+      {artPending && <div aria-hidden className={artBox} />}
       {art && (
         <GameLink
           game={game}
           aria-hidden
           tabIndex={-1}
           draggable={false}
-          className="relative block aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto"
+          className={artBox}
         >
           <CatalogImage
             src={art}
@@ -235,7 +239,7 @@ export function CycleHero({
             src={game.image_url}
             title={game.title}
             gameId={game.id}
-            className={cn("w-28 self-start sm:w-36", art && "-mt-14 shadow-[0_0_0_3px_var(--bg-2)] min-[720px]:mt-0 min-[720px]:shadow-none")}
+            className={cn("w-28 self-start sm:w-36", (art || artPending) && "-mt-14 shadow-[0_0_0_3px_var(--bg-2)] min-[720px]:mt-0 min-[720px]:shadow-none")}
           />
           <div className="min-w-0 flex-1">
             <p className="text-subhead text-label-2">{name}</p>

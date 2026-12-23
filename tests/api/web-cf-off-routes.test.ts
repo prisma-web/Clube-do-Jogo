@@ -11,6 +11,7 @@ test('every route handler has a case', () => {
 
 for (const entry of ROUTE_CASES)
   test(`without Cloudflare ${caseName(entry)} still reads Supabase`, async () => {
+    web.state.dataCache.clear();
     const response = await web.call(entry);
     assert.deepEqual(distinct(web.state.data), distinct(entry.calls ?? []));
     assert.equal(response.status, entry.status);

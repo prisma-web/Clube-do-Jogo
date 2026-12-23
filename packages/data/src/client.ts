@@ -66,6 +66,7 @@ import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
+import { readClubCycles, readCycleArt, readCyclesFrom, type CycleArt } from './club-cycles';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
 import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
@@ -275,9 +276,6 @@ export const CATALOG_GAME_COLUMNS =
   'id,igdb_id,title,duration_hours,average_rating,release_year,image_url,description,created_at,screenshot_urls,trailer_url,genres,platforms,platform_ids,custom_club_id';
 
 export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
-const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
-const CYCLE_GAME_COLUMNS = `${CATALOG_GAME_COLUMNS},release_date,created_by,merged_into`;
-export const CYCLE_SELECT = `${CYCLE_COLUMNS}, game:games (${CYCLE_GAME_COLUMNS})`;
 
 type RawVote = {
   game_id: string;
@@ -809,16 +807,19 @@ export class DataClient {
     }
     return withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', async () => {
       const clubId = this.requireClub('ler ciclos');
-      const { data, error } = await this.client('ler ciclos')
-        .from('club_cycles')
-        .select(CYCLE_SELECT)
-        .eq('club_id', clubId)
-        .order('month', { ascending: false });
-      if (error) throw error;
-      const cycles = (data || []) as unknown as ClubCycle[];
+      const cycles = await readClubCycles(this.client('ler ciclos'), clubId);
       const activeMonth = cycles.find(cycle => cycle.status === 'active')?.month || cycles[0]?.month || '';
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth };
     });
+  }
+
+  async readCycleArt(month: string, isDemo: boolean): Promise<CycleArt | null> {
+    if (isDemo) {
+      const game = this.demo.readCycles().find(cycle => cycle.month === month)?.game;
+      return game ? { description: game.description ?? null, screenshot_urls: game.screenshot_urls } : null;
+    }
+    return withDataErrors('ler ciclo', 'Não foi possível carregar os ciclos do clube.', () =>
+      readCycleArt(this.client('ler ciclo'), this.requireClub('ler ciclo'), month));
   }
 
   async readVoteLimit(isDemo: boolean): Promise<number | null> {
@@ -933,7 +934,8 @@ export class DataClient {
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
-    const { cycles } = await this.readCycles(input.isDemo);
+    const cycles = input.isDemo ? this.demo.readCycles() : await withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', () =>
+      readCyclesFrom(this.client('ler ciclos'), this.requireClub('ler ciclos'), input.month));
     const cycle = cycles.find(item => item.month === input.month);
     if (!cycle?.game || cycle.status !== 'closed') return null;
     const game = cycle.game;

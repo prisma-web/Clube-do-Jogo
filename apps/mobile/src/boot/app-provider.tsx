@@ -15,7 +15,7 @@ import {
   type DataClient,
 } from '@clube-do-jogo/data';
 import type { Profile } from '@clube-do-jogo/domain';
-import { createQueryCacheKeeper, createQueryClient, keys, resetDemoSession } from '@clube-do-jogo/client';
+import { createQueryCacheKeeper, createQueryClient, keys, readSharedCycles, resetDemoSession } from '@clube-do-jogo/client';
 import { monthKey } from '@clube-do-jogo/domain';
 import {
   getMobileApiTransport,
@@ -163,11 +163,12 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   }, []);
 
   const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
+    const epoch = sessionEpochRef.current;
     const readScope = (clubId: string | null) => {
       const client = dataClientFor(clubId);
       return Promise.all([
         client.readSessionProfile(userId, false),
-        clubId ? client.readCycles(false) : Promise.resolve(NO_CYCLES),
+        clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES),
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
@@ -188,7 +189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       clubId,
       ...resolveCycleSelection(club ? cycleState : null, storedMonth),
     };
-  }, [dataClientFor]);
+  }, [dataClientFor, queryClient]);
 
   const rememberSession = useCallback((userId: string, loaded: ClubSessionLoad) => {
     try {

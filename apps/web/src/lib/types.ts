@@ -6,6 +6,7 @@ export type {
   ClubComment,
   ClubCycle,
   ClubReward,
+  CycleGame,
   CommentReaction,
   DiscoverItem,
   DiscoverSource,
