@@ -169,6 +169,10 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: 'api/discover', as: 'member', query: `source=ranking&club_id=${CLUB}&month=${MONTH}`, status: 200, calls: uses('member', 'GET club_memberships', 'GET votes') },
   { route: 'api/explore', as: 'visitor', query: 'anonymous=1', status: 200, calls: [...projection, ...uses('visitor', 'POST rpc/explore_home')], onCloudflare: [] },
   { route: 'api/explore', as: 'member', status: 200, calls: [...projection, ...uses('member', 'POST rpc/explore_home')] },
+  { route: 'api/explore/lists', as: 'visitor', status: 200, calls: uses('visitor', 'POST rpc/search_lists'), onCloudflare: [] },
+  { route: 'api/explore/lists', as: 'member', status: 200, calls: uses('member', 'POST rpc/search_lists') },
+  { route: 'api/explore/people', as: 'visitor', status: 200, calls: uses('visitor', 'POST rpc/search_people'), onCloudflare: [] },
+  { route: 'api/explore/people', as: 'member', status: 200, calls: uses('member', 'POST rpc/search_people') },
   { route: 'api/explore/trending', method: 'POST', as: 'cron', status: 200, calls: uses('service', 'POST rpc/trending_signals', 'POST rpc/save_trending_games') },
   {
     route: 'api/games/[id]', as: 'member', params: { id: GAME }, local: true, status: 200,

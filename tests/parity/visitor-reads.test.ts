@@ -109,6 +109,26 @@ test('public_game_lists without the deleted accounts gives the service role the 
   assert.deepEqual(cards.filter(({ user }) => live.includes(user.id)), visitor);
 });
 
+test('a public list never shows a visitor the game of a closed club, and one made only of them does not appear', async () => {
+  await s.asOwner();
+  const lists: string[] = [];
+  for (const games of [[CUSTOM], [GAMES[2], CUSTOM]]) {
+    const { rows } = await db.query("INSERT INTO game_lists(owner_id, title, visibility) VALUES ($1, 'Com jogo do clube', 'public') RETURNING id::text AS id", [OPEN.id]);
+    lists.push(rows[0].id);
+    for (const game of games) await db.query('INSERT INTO game_list_items(list_id, game_id) VALUES ($1, $2)', [rows[0].id, game]);
+  }
+  const [onlyClub, mixed] = lists;
+  type Counted = { items: Array<{ id: string; list: { item_count: number; covers: Array<{ game_id: string }> } }> };
+  for (const role of [s.asAnon, s.asService]) {
+    await role();
+    assert.deepEqual((await s.call<Counted>('public_game_lists($1)', [CUSTOM])).items, []);
+    const found = (await s.call<Counted>('public_game_lists($1)', [GAMES[2]])).items;
+    assert.ok(!found.some((card) => card.id === onlyClub));
+    const card = found.find(({ id: listId }) => listId === mixed);
+    assert.deepEqual([card?.list.item_count, card?.list.covers.map(({ game_id }) => game_id)], [1, [GAMES[2]]]);
+  }
+});
+
 test('the club card is the same for anon and the service role, and an archived club has none', async () => {
   await s.asUser(OPEN);
   const club = await s.call<string>('(create_club($1, $2)).id', ['Clube Leitura', 'clube-leitura']);
