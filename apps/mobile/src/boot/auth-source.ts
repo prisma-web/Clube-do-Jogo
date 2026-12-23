@@ -11,7 +11,7 @@ export interface SourceSession {
 export interface AuthSource {
   readonly kind: 'supabase' | 'cloudflare';
   onChange(listener: (session: SourceSession | null) => void): () => void;
-  read(): Promise<{ session: SourceSession | null; error: unknown }>;
+  read(options?: { again?: boolean }): Promise<{ session: SourceSession | null; error: unknown }>;
   bindAppState(): () => void;
   storedUser(): Promise<StoredAuthUser | null>;
   signOut(): Promise<void>;
@@ -27,7 +27,7 @@ function cloudflareSession(session: AuthSession | null): SourceSession | null {
   return session ? { userId: session.userId, email: session.email ?? null, mfaPending: assured } : null;
 }
 
-export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'session' | 'getAccessToken' | 'signOut'>, appState: AppStateLike): AuthSource {
+export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'session' | 'retry' | 'getAccessToken' | 'signOut'>, appState: AppStateLike): AuthSource {
   return {
     kind: 'cloudflare',
     onChange: listener =>
@@ -35,9 +35,9 @@ export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'sessio
         if (event === 'INITIAL_SESSION' && !session) return;
         listener(cloudflareSession(session));
       }),
-    async read() {
+    async read(options) {
       try {
-        return { session: cloudflareSession(await auth.session()), error: null };
+        return { session: cloudflareSession(await (options?.again ? auth.retry() : auth.session())), error: null };
       } catch (error) {
         return { session: null, error };
       }

@@ -57,7 +57,7 @@ function cloud(platform: Platform) {
   let token: string | null = 'refresh-stored';
   const storage = { getItem: async () => token, setItem: async (_key: string, next: string) => void (token = next), removeItem: async () => void (token = null) };
   const backend: { auth: CfAuthPort; port(clubId: string | null): CfDataPort } =
-    platform === 'mobile' ? createMobileCfBackend(BACKEND, { storage, fetch }) : createWebCfPorts(BACKEND, { fetch });
+    platform === 'mobile' ? createMobileCfBackend(BACKEND, { storage, createCode: () => 'renewal-code-for-tests', fetch }) : createWebCfPorts(BACKEND, { fetch });
   const opened = new Set<CfDataPort>();
   const port = (clubId: string | null) => {
     const known = backend.port(clubId);

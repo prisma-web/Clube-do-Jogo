@@ -110,3 +110,15 @@ test('sessão morta chega ao membro como expiração, não como falha genérica'
     assert.equal(shown.message, 'Sua sessão expirou. Entre novamente para continuar.');
   } finally { net.restore(); }
 });
+
+test('renovação que falhou pela rede não diz que a sessão expirou', async () => {
+  const net = fakeFetch([401]);
+  const tokens = { getAccessToken: async (options?: { forceRefresh?: boolean }) => {
+    if (options?.forceRefresh) throw new TypeError('Network request failed');
+    return 'velho';
+  } };
+  try {
+    await assert.rejects(createMobileApiTransport(tokens, BASE).request('/api/discover'), { message: 'Não foi possível validar sua sessão.' });
+    assert.equal(net.sent.length, 1);
+  } finally { net.restore(); }
+});

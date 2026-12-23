@@ -55,7 +55,7 @@ export function VerifyScreen() {
     try {
       await verifyTotpChallenge(supabase, factorId, code);
       setVerified(true);
-      recheckSession();
+      void recheckSession();
     } catch (verifyError) {
       setCode('');
       setError(mfaVerifyMessage(verifyError));

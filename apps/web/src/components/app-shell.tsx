@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { useAppPick } from "./app-provider";
 import { AuthScreen } from "./auth-screen";
-import { PublicChrome, isPublicBrowsePath } from "./public-chrome";
+import { PublicChrome } from "./public-chrome";
+import { SessionRetry } from "./session-retry";
 import { AccountLink } from "./account-link";
 import { Rail } from "./shell/rail";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,8 @@ import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
 import { isSeededPath } from "@/lib/seeded-page";
+import { isRememberedMember } from "@/lib/member-hint";
+import { isBarePath, isPublicBrowsePath, showsSessionRetry } from "@/lib/session-paths";
 import { tabPrefetch } from "@/lib/link-prefetch";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
@@ -98,8 +101,6 @@ function NotificationsLink({ count, known }: { count: number; known: boolean }) 
 const SHOW_COSMIC_BACKGROUND_VIEW =
   process.env.NEXT_PUBLIC_SHOW_COSMIC_BACKGROUND_VIEW === "true";
 
-const BARE_ROUTES = ["/entrar", "/recuperar-senha", "/verificar"];
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { clubId, club, clubs } = useClub();
   const pathname = usePathname();
@@ -108,12 +109,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     authLoading,
     sessionKnown,
+    sessionUnavailable,
     selectedMonth: chosenMonth,
     isHistorical: chosenIsHistorical,
     activeCycle,
     cycles,
     theme,
-  } = useAppPick("user", "authLoading", "sessionKnown", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
+  } = useAppPick("user", "authLoading", "sessionKnown", "sessionUnavailable", "selectedMonth", "isHistorical", "activeCycle", "cycles", "theme");
   const clientSession = useClientSession();
   const queryClient = useQueryClient();
   const selectedMonth = activeCycle?.month ?? chosenMonth;
@@ -215,13 +217,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ]);
 
 
-  if (
-    BARE_ROUTES.includes(pathname) ||
-    pathname.startsWith("/auth/") ||
-    pathname.startsWith("/convite/") ||
-    pathname.startsWith("/legal/")
-  )
-    return <>{children}</>;
+  if (sessionUnavailable && showsSessionRetry(pathname, isRememberedMember())) return <SessionRetry />;
+  if (isBarePath(pathname)) return <>{children}</>;
   if (sessionKnown ? !user && isPublicBrowsePath(pathname) : isSeededPath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 

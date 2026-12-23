@@ -326,6 +326,66 @@ test('a browser that already had push keeps it: the Worker renews it on the firs
   expect(saved()).toEqual([]);
 });
 
+test.describe('a session renewal the server does not answer', () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== 'cloudflare', 'only the Cloudflare mode renews through cf-api'));
+
+  const login = (page: Page) => page.getByRole('button', { name: 'Continuar com Google' });
+  const enter = (page: Page) => page.getByRole('link', { name: 'Entrar', exact: true });
+  const problem = (page: Page) => page.getByRole('heading', { name: 'Não foi possível abrir sua conta agora' });
+
+  for (const refresh of ['hang', 'down'] as const) {
+    for (const path of ['/clubes', '/inicio', '/convite/ABCD2345']) {
+      test(`${refresh === 'hang' ? 'hanging' : 'failing'} on ${path} offers another try instead of the login, and the try opens the account`, async ({ page, net, context, baseURL }, info) => {
+        await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+        net.signIn.refresh = refresh;
+        await page.goto(path);
+        await expect(problem(page)).toBeVisible();
+        await expect(login(page)).toHaveCount(0);
+        await expect(enter(page)).toHaveCount(0);
+        await expect(page.getByText('Entre para usar o código')).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath('retry.png') });
+        net.signIn.refresh = 'answer';
+        await press(page, 'Tentar de novo');
+        await expect(problem(page)).toHaveCount(0);
+        await expect(enter(page)).toHaveCount(0);
+        await expect(page.getByText('Entre para usar o código')).toHaveCount(0);
+        if (path === '/clubes') await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
+      });
+    }
+  }
+
+  test('a clear refusal on the new try leads to the login', async ({ page, net, context, baseURL }) => {
+    await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+    net.signIn.refresh = 'down';
+    await page.goto('/clubes');
+    await expect(problem(page)).toBeVisible();
+    net.signIn.refresh = 'answer';
+    net.signIn.signedOut = true;
+    await press(page, 'Tentar de novo');
+    await expect(login(page)).toBeVisible();
+  });
+
+  test('a member who cannot recover the session can still choose to sign in again', async ({ page, net, context, baseURL }) => {
+    await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+    net.signIn.refresh = 'down';
+    await page.goto('/clubes');
+    await page.getByRole('link', { name: 'Entrar de novo' }).click();
+    await expect(login(page)).toBeVisible();
+    net.signIn.refresh = 'answer';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
+    await expect(page).toHaveURL(/\/clubes$/);
+  });
+
+  test('a visitor keeps the public page', async ({ page, net }) => {
+    net.signIn.refresh = 'down';
+    await page.goto('/inicio');
+    await expect(page.getByText('Não foi possível restaurar sua sessão.')).toBeVisible();
+    await expect(problem(page)).toHaveCount(0);
+    await expect(enter(page).first()).toBeVisible();
+  });
+});
+
 const CYCLE = { id: '66666666-6666-4666-8666-666666666666', club_id: CLUB, month: '2026-12', game_id: GAME, status: 'active', started_at: '2026-12-01T12:00:00.000Z', ends_at: null, closed_at: null, selected_by: MEMBER, game: { id: GAME, title: 'Hades', image_url: null, release_year: 2020, duration_hours: null, platforms: [], custom_club_id: null } };
 const FIRST_GAME = 'Escolha o primeiro jogo do clube';
 const CLAIMS_EMPTY = /Escolha o primeiro jogo|O clube ainda não começou|A estante está vazia|Ainda não há conversa|começa junto com o primeiro ciclo|Ciclo não encontrado/;

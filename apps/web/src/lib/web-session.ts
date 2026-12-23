@@ -9,6 +9,10 @@ export function watchWebSession(listener: (change: CfSessionChange) => void): ()
   return createDataPort().auth.onChange((event, session) => listener({ status: "known", event, session }));
 }
 
+export async function retryWebSession(): Promise<void> {
+  await webCf()?.auth.retry().catch(() => null);
+}
+
 export async function signOutOfWeb(): Promise<{ error: unknown } | void> {
   const cf = webCf();
   if (cf) return cf.auth.signOut();

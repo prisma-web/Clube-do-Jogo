@@ -42,6 +42,7 @@ export interface MfaChallenge {
 
 interface SessionState {
   ready: boolean;
+  sessionUnavailable: boolean;
   userId: string | null;
   mfaChallenge: MfaChallenge | null;
   profile: Profile | null;
@@ -72,7 +73,7 @@ export interface AppContextValue extends SessionState {
   signOut(): Promise<void>;
   enterDemo(): Promise<void>;
   refresh(options?: { selectedMonth?: string }): Promise<void>;
-  recheckSession(): void;
+  recheckSession(): Promise<void>;
   showSavedProfile(profile: Profile): void;
 }
 
@@ -105,6 +106,7 @@ function initialState(): SessionState {
   const month = monthKey();
   return {
     ready: false,
+    sessionUnavailable: false,
     userId: null,
     mfaChallenge: null,
     profile: null,
@@ -149,7 +151,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
   const sessionEpochRef = useRef(0);
   const generationRef = useRef(0);
   const stateRef = useRef(state);
-  const recheckRef = useRef<() => void>(() => undefined);
+  const recheckRef = useRef<() => Promise<void>>(async () => undefined);
   const cancelRestoreRef = useRef<() => void>(() => undefined);
   const authSource = getMobileAuthSource();
   const supabase = authSource?.kind === 'cloudflare' ? null : getMobileSupabaseClient();
@@ -273,6 +275,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       rememberSession(userId, loaded);
       setState(current => ({
         ready: true,
+        sessionUnavailable: false,
         switchingClubId: null,
         userId,
         mfaChallenge: null,
@@ -316,6 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (mounted) setState(current => ({
         ...current,
         ready: Boolean(seeded),
+        sessionUnavailable: false,
         userId,
         mfaChallenge: null,
         profile: null,
@@ -344,6 +348,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       }
     };
     const hydrate = async (session: SourceSession | null) => {
+      if (!session && stateRef.current.isDemo) return;
       const request = ++hydrateRequest;
       const mfaPending = session ? await session.mfaPending() : false;
       if (!mounted || request !== hydrateRequest) return;
@@ -401,22 +406,21 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
         void hydrate(session);
       }, 0);
     };
-    recheckRef.current = () => {
-      void authSource.read()
-        .then(({ session, error }) => { if (!error) scheduleHydrate(session); })
+    recheckRef.current = () =>
+      authSource.read({ again: true })
+        .then(({ session, error }) => { if (mounted && !error) scheduleHydrate(session); })
         .catch(() => undefined);
-    };
     const stopListening = authSource.onChange(session => {
       initialSessionGate.observeAuthEvent();
       scheduleHydrate(session);
     });
     const failRestore = (error: unknown) => {
       restoreFailed = authSource.kind === 'cloudflare';
-      if (mounted) setState(current => ({ ...current, ready: true, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
+      if (mounted) setState(current => ({ ...current, ready: true, sessionUnavailable: restoreFailed, error: authMessage(error, 'Não foi possível restaurar sua sessão.') }));
     };
     const stopRetryRestore = onReconnectOrForeground(() => {
       if (!restoreFailed) return;
-      void authSource.read()
+      void authSource.read({ again: true })
         .then(({ session, error }) => {
           if (mounted && restoreFailed && !error) scheduleHydrate(session);
         })
@@ -441,7 +445,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       generationRef.current += 1;
       stopListening();
       stopRetryRestore();
-      recheckRef.current = () => undefined;
+      recheckRef.current = async () => undefined;
       cancelRestoreRef.current = () => undefined;
       holdQueries(false);
       stopRefresh();
@@ -583,6 +587,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const selectedMonth = cycleState.activeMonth || cycleState.months[0] || monthKey();
     setState({
       ready: true,
+      sessionUnavailable: false,
       switchingClubId: null,
       userId: 'demo-user',
       mfaChallenge: null,
