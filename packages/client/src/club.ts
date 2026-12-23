@@ -4,7 +4,7 @@ import type { ClubMember, ClubPicture, CycleArt, CycleState } from '@clube-do-jo
 import { shiftMonth, voteBallot, type ClubArtSource, type GameProgress, type MonthClosing, type RankingItem, type VoteParticipation, type VotePrivacy } from '@clube-do-jogo/domain';
 import { keys, type ClubScope } from './keys';
 import { useClientSession, type ClientSession } from './session';
-import { staleTimeOf } from './query-cache';
+import { failQuery, QUERY_TIMES, staleTimeOf } from './query-cache';
 import { voteLedger } from './votes';
 
 const signedIn = (session: { ready: boolean; userId: string | null; isDemo: boolean }) => session.ready && (!!session.userId || session.isDemo);
@@ -15,14 +15,21 @@ export function useCycles() {
     queryKey: keys.cycles(session),
     enabled: signedIn(session) && (!!session.dataClient.clubId || session.isDemo),
     queryFn: () => session.dataClient.readCycles(session.isDemo),
-    staleTime: 60_000,
+    staleTime: QUERY_TIMES.staleTime,
+    retryOnMount: ({ state }) => Date.now() - state.errorUpdatedAt > QUERY_TIMES.staleTime,
   });
 }
 
 export async function readSharedCycles(queryClient: QueryClient, scope: ClubScope, isCurrent: () => boolean): Promise<CycleState> {
-  const state = await scope.dataClient.readCycles(scope.isDemo);
-  if (isCurrent()) queryClient.setQueryData(keys.cycles(scope), state);
-  return state;
+  const queryKey = keys.cycles(scope);
+  try {
+    const state = await scope.dataClient.readCycles(scope.isDemo);
+    if (isCurrent()) queryClient.setQueryData(queryKey, state);
+    return state;
+  } catch (error) {
+    if (isCurrent()) failQuery(queryClient, queryKey, error);
+    throw error;
+  }
 }
 
 export function useCycleArt(month: string, enabled = true) {

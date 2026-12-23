@@ -430,7 +430,9 @@ test('a failed reread keeps every saved list for the later openings', async () =
     for (const [name, key, data] of SAVED_LISTS) {
       assert.deepEqual(later.client.getQueryData(key(later.scope)), data, `${name} on opening ${epoch}`);
       assert.equal(later.client.getQueryState(key(later.scope))?.status, 'success', name);
-      await reread(later, key(later.scope), new DataError('ler', 'Não foi possível carregar.', { code: '', message: 'Error: timeout' }));
+      const cause: Record<string, unknown> = { code: '', message: 'Error: timeout' };
+      cause.request = cause;
+      await reread(later, key(later.scope), new DataError('ler', 'Não foi possível carregar.', cause));
     }
     await later.close();
   }

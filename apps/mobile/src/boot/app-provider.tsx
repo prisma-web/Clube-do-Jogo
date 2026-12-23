@@ -79,6 +79,11 @@ export interface AppContextValue extends SessionState {
 
 const NO_CYCLES: CycleState = { cycles: [], months: [], activeMonth: '' };
 
+interface SessionRead {
+  loaded: ClubSessionLoad;
+  cyclesFailure: { error: unknown } | null;
+}
+
 const AppContext = React.createContext<AppContextValue | null>(null);
 
 function onReconnectOrForeground(attempt: () => void) {
@@ -164,13 +169,14 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     hold.apply(hold.network && !held);
   }, []);
 
-  const loadClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<ClubSessionLoad> => {
+  const readClubSession = useCallback(async (userId: string, requestedClubId: string | null, requestedMonth?: string): Promise<SessionRead> => {
     const epoch = sessionEpochRef.current;
     const readScope = (clubId: string | null) => {
       const client = dataClientFor(clubId);
+      const cyclesRead = clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES);
       return Promise.all([
         client.readSessionProfile(userId, false),
-        clubId ? readSharedCycles(queryClient, { sessionEpoch: epoch, userId, isDemo: false, dataClient: client }, () => sessionEpochRef.current === epoch) : Promise.resolve(NO_CYCLES),
+        cyclesRead.then((cycles) => ({ cycles, failure: null }), (error: unknown) => ({ cycles: null, failure: { error } })),
         requestedMonth ? Promise.resolve(requestedMonth) : nativeStorage.getItem(selectedMonthStorageKey(clubId)).catch(() => null),
       ]);
     };
@@ -182,16 +188,23 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const clubs = await clubsRead;
     const club = chooseActiveClub(clubs, storedClubId);
     const clubId = club?.id || null;
-    const [account, cycleState, storedMonth] = guessed && clubId === storedClubId ? await guessed : await readScope(clubId);
-    return {
+    const [account, { cycles, failure }, storedMonth] = guessed && clubId === storedClubId ? await guessed : await readScope(clubId);
+    const loaded = {
       profile: account.profile,
       isAdmin: account.isAdmin,
       clubRole: account.clubRole,
       clubs,
       clubId,
-      ...resolveCycleSelection(club ? cycleState : null, storedMonth),
+      ...resolveCycleSelection(club ? cycles : null, storedMonth),
     };
+    return { loaded, cyclesFailure: failure };
   }, [dataClientFor, queryClient]);
+
+  const loadClubSession = useCallback(async (...request: Parameters<typeof readClubSession>): Promise<ClubSessionLoad> => {
+    const { loaded, cyclesFailure } = await readClubSession(...request);
+    if (cyclesFailure) throw cyclesFailure.error;
+    return loaded;
+  }, [readClubSession]);
 
   const rememberSession = useCallback((userId: string, loaded: ClubSessionLoad) => {
     try {
@@ -335,9 +348,11 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     };
     const loadSession = async (userId: string, generation: number, seeded: ClubSessionLoad | null) => {
       try {
-        const loaded = await loadClubSession(userId, null);
+        const { loaded, cyclesFailure } = await readClubSession(userId, null);
+        if (cyclesFailure && seeded) throw cyclesFailure.error;
         if (!mounted || generation !== generationRef.current) return;
         applyLoaded(userId, loaded, seeded);
+        if (cyclesFailure) retrySeededLoad(userId, generation, loaded);
       } catch (error) {
         if (!mounted || generation !== generationRef.current) return;
         if (seeded) {
@@ -450,7 +465,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       holdQueries(false);
       stopRefresh();
     };
-  }, [authSource, dropQueries, forgetStoredQueries, holdQueries, loadClubSession, rememberSession]);
+  }, [authSource, dropQueries, forgetStoredQueries, holdQueries, loadClubSession, readClubSession, rememberSession]);
 
   const setSelectedMonth = useCallback((month: string) => {
     const current = stateRef.current;
