@@ -12,7 +12,7 @@ import {
   signupName,
   type OAuthProvider,
 } from "@clube-do-jogo/domain";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { createClient } from "@/lib/supabase/browser";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { loginReturnPath } from "@/lib/redirects";

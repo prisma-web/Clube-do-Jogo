@@ -1,8 +1,10 @@
 "use client";
 
 import NextLink from "next/link";
+import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { holdTriggerClass } from "@/components/ui/hold-press";
+import { tabPrefetch } from "@/lib/link-prefetch";
 import { cn } from "@/lib/utils";
 
 const itemClass =
@@ -14,10 +16,14 @@ export function RailLink({
   active,
   badge,
   className,
+  href,
   ...props
-}: { icon: LucideIcon; label: string; active?: boolean; badge?: React.ReactNode } & React.ComponentProps<typeof NextLink>) {
+}: { icon: LucideIcon; label: string; href: string; active?: boolean; badge?: React.ReactNode } & Omit<React.ComponentProps<typeof NextLink>, "href">) {
+  const pathname = usePathname();
   return (
     <NextLink
+      href={href}
+      prefetch={tabPrefetch(href, pathname)}
       scroll={false}
       draggable={false}
       aria-current={active ? "page" : undefined}

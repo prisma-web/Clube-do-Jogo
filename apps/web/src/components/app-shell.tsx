@@ -28,6 +28,7 @@ import { useLastClub } from "@/hooks/use-last-club";
 import { useModalCloseFallback } from "@/hooks/use-back-dismiss";
 import { useClub, type Club } from "./club-provider";
 import { ClubSettingsLink } from "./club/club-settings-link";
+import { tabPrefetch } from "@/lib/link-prefetch";
 import { clubHomeHref, isClubHome, isMainScreen, sectionOf, showsPhoneTabBar } from "@/lib/sections";
 import { SlidingIndicator } from "./ui/indicator";
 import { Badge } from "./ui/badge";
@@ -78,9 +79,11 @@ function sectionLinks(club: Club | null) {
 }
 
 function NotificationsLink({ count, known }: { count: number; known: boolean }) {
+  const pathname = usePathname();
   return (
     <NextLink
       href="/atividade"
+      prefetch={tabPrefetch("/atividade", pathname)}
       aria-label={count ? `Notificações, ${count} não lidas` : "Notificações"}
       title="Notificações"
       className="relative grid size-11 shrink-0 place-items-center rounded-button text-label-2 transition-colors hover:bg-fill-4 hover:text-label"
@@ -174,7 +177,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     const warmApp = () => {
       if (cancelled) return;
-      sectionLinks(club).forEach((item) => router.prefetch(item.href));
       if (!hasCycles || !clientSession.ready) return;
       void queryClient.prefetchQuery({ ...rankingQuery(clientSession, selectedMonth, isHistorical), staleTime: 60_000 });
     };
@@ -200,11 +202,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     hasCycles,
     isHistorical,
     queryClient,
-    router,
     selectedMonth,
     user,
     clubId,
-    club,
   ]);
 
 
@@ -325,6 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NextLink
                     key={item.id}
                     href={item.href}
+                    prefetch={tabPrefetch(item.href, pathname)}
                     scroll={false}
                     {...menu}
                     data-lit={lit}

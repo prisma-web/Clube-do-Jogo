@@ -57,6 +57,7 @@ export function Rail({ member, signInHref, menus }: { member: boolean; signInHre
     <aside className="shell-sidebar fixed inset-y-0 left-0 z-50 hidden w-[var(--sidebar-w)] flex-col items-center gap-1.5 border-r border-separator bg-[var(--rail-bg)] py-3.5 min-[900px]:flex rail-wide:items-stretch rail-wide:gap-1 rail-wide:px-2.5">
       <NextLink
         href="/inicio"
+        prefetch={false}
         scroll={false}
         onClick={(event) => retap(event, "/inicio")}
         aria-label="Clube do Jogo"

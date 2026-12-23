@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { SideTooltip, TooltipGroup } from "@/components/ui/tooltip";
 import { UserMenu } from "@/components/user-menu";
 import { setRailWide, useRailWide } from "@/hooks/use-rail";
+import { tabPrefetch } from "@/lib/link-prefetch";
 import { clubHomeHref, sectionOf } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 import { RailClubsSkeleton, RailDivider } from "./rail-clubs-skeleton";
@@ -23,11 +24,13 @@ const TOOLTIP_TIMING = { delayDuration: 150, skipDelayDuration: 300 } as const;
 function RailClub({ club, active, unread, detail }: { club: Club; active: boolean; unread: number; detail?: string | null }) {
   const wide = useRailWide();
   const retap = useTabRetap();
+  const pathname = usePathname();
   const href = clubHomeHref(club.slug);
   return (
     <SideTooltip label={club.name} detail={detail} off={wide}>
       <NextLink
         href={href}
+        prefetch={tabPrefetch(href, pathname)}
         scroll={false}
         draggable={false}
         onClick={(event) => retap(event, href)}
@@ -84,10 +87,12 @@ export function RailClubs() {
 
 function RailAdd({ active }: { active: boolean }) {
   const wide = useRailWide();
+  const pathname = usePathname();
   return (
     <SideTooltip label="Criar ou entrar em um clube" off={wide}>
       <NextLink
         href="/clubes"
+        prefetch={tabPrefetch("/clubes", pathname)}
         scroll={false}
         aria-label="Criar ou entrar em um clube"
         aria-current={active ? "page" : undefined}
