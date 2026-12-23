@@ -97,7 +97,7 @@ const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token
 const online: Reply = async () => tokens('access-online', 'rotated-refresh');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openApp(boot: Reply, stored = true, { rest, Child, keep }: { rest?: (url: URL, init?: RequestInit) => unknown[] | Promise<Response>; Child?: React.ComponentType; keep?: Record<string, string> } = {}) {
+async function openApp(boot: Reply, stored = true, { rest, Child, keep, waits = true }: { rest?: (url: URL, init?: RequestInit) => unknown[] | Promise<Response>; Child?: React.ComponentType; keep?: Record<string, string>; waits?: boolean } = {}) {
   const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
   cache.clear();
   saved.clear();
@@ -139,7 +139,7 @@ async function openApp(boot: Reply, stored = true, { rest, Child, keep }: { rest
     for (let attempt = 0; attempt < 100 && !done(); attempt += 1) await act(tick);
     assert.ok(done(), `timed out waiting for ${label}`);
   };
-  await until('startup', () => current().ready);
+  if (waits) await until('startup', () => current().ready);
   return {
     current,
     until,
@@ -368,6 +368,20 @@ for (const [label, recheck] of [
     await app.close();
   });
 }
+
+test('the first renewal answered after the Cloudflare app entered the demo keeps the demo', async () => {
+  const answer = Promise.withResolvers<Response>();
+  const app = await openApp(() => answer.promise, true, { waits: false });
+  await act(async () => app.current().enterDemo());
+  await act(async () => {
+    answer.resolve(await online());
+    await app.auth.getAccessToken();
+    await tick();
+  });
+  await act(tick);
+  assert.deepEqual([app.current().isDemo, app.current().userId], [true, 'demo-user']);
+  await app.close();
+});
 
 test('leaving the demo without an account on the device goes to the login', async () => {
   const app = await openApp(offline, false);

@@ -434,6 +434,19 @@ test('an open account whose renewal hangs says so once, holds the screens and fi
   await web.close();
 });
 
+test('a sign-out the browser cannot remember says it failed, because a reload opens the account again', async (t) => {
+  t.after(() => Object.assign(net, { logout: confirmed }));
+  const web = await openWeb(signedIn);
+  net.logout = offline;
+  t.mock.method(local, 'setItem', () => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  await act(async () => {
+    await assert.rejects(web.app().signOut(), { message: AUTH_MESSAGES.signOutFailed });
+  });
+  await web.close();
+});
+
 test('signing out while the server hangs leaves the account here, says it was not confirmed and stays out after a reload', async (t) => {
   shortenLimit(t);
   t.after(() => Object.assign(net, { logout: confirmed }));
@@ -451,7 +464,7 @@ test('signing out while the server hangs leaves the account here, says it was no
   net.logout = confirmed;
   const reloaded = await openWeb(signedIn, undefined, '', undefined, undefined, { [PENDING_SIGN_OUT]: pending ?? '' });
   assert.equal(reloaded.app().user, null);
-  assert.equal(net.refreshes, 0);
+  assert.equal(net.refreshes, 1);
   assert.equal(local.getItem(PENDING_SIGN_OUT), null);
   await reloaded.close();
 });

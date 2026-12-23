@@ -23,7 +23,8 @@ export interface RenewalCodeStore {
 
 export interface PendingSignOutStore {
   get(): string | null;
-  set(renewalCode: string | null): void;
+  set(sessionId: string | null): boolean;
+  exclusive<T>(run: () => Promise<T>): Promise<T>;
 }
 
 export type CfAuthPlatform = 'web' | 'mobile';
@@ -80,7 +81,16 @@ type TokenBody = { session: AuthSession; refreshToken: string | null; rotated: b
 type Repeat = { refreshToken: string; code: string };
 
 const refusedSession = (error: unknown) => error instanceof CfAuthError && error.status === 401;
-const unconfirmedSignOut = (error: unknown) => new CfAuthError(error instanceof CfAuthError ? error.status : 0, 'sign_out_unconfirmed');
+const statusOf = (error: unknown) => (error instanceof CfAuthError ? error.status : 0);
+
+function sessionIdOf(accessToken: string): string {
+  try {
+    const { sid } = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sid?: unknown };
+    return typeof sid === 'string' ? sid : '';
+  } catch {
+    return '';
+  }
+}
 
 const codeField = (code: string) => (code ? { renewal_code: code } : {});
 
@@ -184,6 +194,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   };
 
   const pendingCode = () => changeCode(known => known || (options.renewalCodes?.create() ?? ''));
+  const knownCode = () => changeCode(known => known).catch(() => code);
   const finishCode = (used: string) => void changeCode(known => (known === used ? '' : known)).catch(() => undefined);
   const takeCode = async () => {
     let taken = code;
@@ -296,7 +307,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     clearTimer();
     current = null;
     forget();
-    void takeCode();
+    if (signOutLeft() === null) void takeCode();
     if (mobile) await withStore(target => target.clear()).catch(() => null);
     if (loaded) emit('SIGNED_OUT', null);
   };
@@ -329,26 +340,31 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   const endSession = (scope: 'current' | 'all', refreshToken: string | null, renewalCode: string) =>
     logout(scope, refreshToken, renewalCode, CF_AUTH_SIGN_OUT_MS).catch((error: unknown) => {
-      if (!refusedSession(error)) throw unconfirmedSignOut(error);
+      if (!refusedSession(error)) throw new CfAuthError(statusOf(error), 'sign_out_unconfirmed');
     });
-
-  const leaveBrowser = (scope: 'current' | 'all', renewalCode: string | Promise<string>): Promise<void> => {
-    const leave = async () => {
-      const last = await renewalCode;
-      options.pendingSignOut?.set(last);
-      await endSession(scope, null, last);
-      options.pendingSignOut?.set(null);
-    };
-    finishing ??= leave().finally(() => (finishing = null));
-    return finishing;
-  };
 
   const signOutLeft = () => options.pendingSignOut?.get() ?? null;
 
-  const finishSignOut = (): Promise<void> => {
-    if (finishing) return finishing;
+  const exclusive = <T>(run: () => Promise<T>) => options.pendingSignOut?.exclusive(run) ?? run();
+
+  const isLeaving = (session: AuthSession | null) => {
     const left = signOutLeft();
-    return left === null ? Promise.resolve() : leaveBrowser('current', left);
+    return left !== null && (!left || !session || sessionIdOf(session.accessToken) === left);
+  };
+
+  const leaveBrowser = (scope: 'current' | 'all', stillLeft = () => true): Promise<void> => {
+    finishing ??= exclusive(async () => {
+      if (!stillLeft()) return;
+      const last = await knownCode();
+      await endSession(scope, null, last);
+      options.pendingSignOut?.set(null);
+      finishCode(last);
+    }).finally(() => (finishing = null));
+    return finishing;
+  };
+
+  const finishSignOut = async (): Promise<void> => {
+    if (signOutLeft() !== null) await leaveBrowser('current', () => signOutLeft() !== null).catch(() => undefined);
   };
 
   async function runRefresh(started: number, signal: AbortSignal): Promise<AuthSession | null> {
@@ -369,9 +385,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     };
     const newest = await (mobile ? readRefreshToken() : null);
     if (stale()) return supersedingSession();
-    const leaving = signOutLeft() !== null;
-    if (leaving) void finishSignOut().catch(() => undefined);
-    if (leaving || (mobile && !newest)) {
+    if (mobile && !newest) {
       await drop();
       return null;
     }
@@ -390,6 +404,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     if (response.status === 401) {
       const answer = newer();
       if (answer) return answer;
+      options.pendingSignOut?.set(null);
       await drop();
       return null;
     }
@@ -397,6 +412,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     const reply: unknown = await response.json().catch(unlessStale);
     if (stale()) return supersedingSession();
     const body = tokenBody(reply, now());
+    if (isLeaving(body.session)) {
+      void finishSignOut();
+      await drop();
+      return null;
+    }
+    options.pendingSignOut?.set(null);
     cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken, refreshToken && sent ? { refreshToken, code: sent } : null);
@@ -428,6 +449,10 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     try {
       return await renew(joinWithinMs);
     } catch (error) {
+      if (isLeaving(current)) {
+        await drop();
+        return null;
+      }
       const usable = current && !expired(current);
       if (!force && usable) return current;
       if (current && !usable) for (const listener of [...unavailableListeners]) listener(error);
@@ -439,16 +464,20 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
   async function signInWith(path: string, body: Record<string, string>): Promise<AuthSession> {
     const requested = resets;
-    await finishSignOut().catch(() => undefined);
-    const { session, refreshToken } = await ask(
-      path,
-      posting(body, true),
-      async response => {
-        await accepted(response);
-        return tokenBody(await response.json(), now());
-      },
-      CF_AUTH_SIGN_IN_MS,
-    );
+    await finishSignOut();
+    const { session, refreshToken } = await exclusive(async () => {
+      const opened = await ask(
+        path,
+        posting(body, true),
+        async response => {
+          await accepted(response);
+          return tokenBody(await response.json(), now());
+        },
+        CF_AUTH_SIGN_IN_MS,
+      );
+      if (requested === resets) options.pendingSignOut?.set(null);
+      return opened;
+    });
     if (mobile && !refreshToken) throw new CfAuthError(502, 'invalid_response');
     if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
     epoch += 1;
@@ -458,7 +487,6 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     code = '';
     codeKnown = codeUnsaved = true;
     void takeCode();
-    options.pendingSignOut?.set(null);
     signedOut = false;
     loaded = true;
     commit(session, 'SIGNED_IN');
@@ -483,7 +511,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
 
     retry: () => ensureFresh(false, undefined, CF_AUTH_SAME_WAKE_MS),
 
-    finishSignOut: () => finishSignOut(),
+    finishSignOut,
 
     onUnavailable(listener) {
       unavailableListeners.add(listener);
@@ -534,7 +562,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
         if (signedOut || closed) return;
         const refreshToken = mobile ? await readRefreshToken() : null;
         if (mobile && !refreshToken) return;
-        await logout(serverScope, refreshToken, await changeCode(known => known).catch(() => code));
+        await logout(serverScope, refreshToken, await knownCode());
         return;
       }
       signedOut = true;
@@ -542,6 +570,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       resets += 1;
       cancelRenewals();
       clearTimer();
+      const leftHere = options.pendingSignOut?.set(current ? sessionIdOf(current.accessToken) : (signOutLeft() ?? '')) !== false;
       current = null;
       let refreshToken = memoryRefreshToken;
       forget();
@@ -557,17 +586,15 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
         }).catch((error: unknown) => {
           failure ??= error;
         });
-      } else options.pendingSignOut?.set('');
-      const renewalCode = takeCode();
-      const leaving = mobile ? null : leaveBrowser(serverScope, renewalCode);
+      }
+      const leaving = mobile ? takeCode().then(last => (refreshToken ? endSession(serverScope, refreshToken, last) : undefined)) : leaveBrowser(serverScope);
       emit('SIGNED_OUT', null);
       try {
-        if (refreshToken) await endSession(serverScope, refreshToken, await renewalCode);
         await leaving;
       } catch (error) {
         failure ??= error;
       }
-      if (failure) throw failure;
+      if (failure) throw leftHere ? failure : new CfAuthError(statusOf(failure), 'sign_out_failed');
     },
 
     googleStartUrl: start => cfGoogleStartUrl({ ...start, apiUrl: baseUrl }),

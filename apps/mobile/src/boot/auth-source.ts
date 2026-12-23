@@ -24,6 +24,8 @@ export interface AppStateLike {
 
 const assured = async () => false;
 
+const RENEWALS: ReadonlySet<string> = new Set(['INITIAL_SESSION', 'TOKEN_REFRESHED']);
+
 function cloudflareSession(session: AuthSession | null): SourceSession | null {
   return session ? { userId: session.userId, email: session.email ?? null, mfaPending: assured } : null;
 }
@@ -34,7 +36,7 @@ export function cloudflareAuthSource(auth: Pick<CfAuthPort, 'onChange' | 'onUnav
     onChange: listener =>
       auth.onChange((event, session) => {
         if (event === 'INITIAL_SESSION' && !session) return;
-        listener(cloudflareSession(session), event === 'TOKEN_REFRESHED');
+        listener(cloudflareSession(session), RENEWALS.has(event));
       }),
     onUnavailable: listener => auth.onUnavailable(listener),
     async read(options) {
@@ -74,7 +76,7 @@ export function supabaseAuthSource(client: DataSupabaseClient, deps: SupabaseSou
   return {
     kind: 'supabase',
     onChange(listener) {
-      const { data } = client.auth.onAuthStateChange((event, session) => listener(supabaseSession(client, session), event === 'TOKEN_REFRESHED'));
+      const { data } = client.auth.onAuthStateChange((event, session) => listener(supabaseSession(client, session), RENEWALS.has(event)));
       return () => data.subscription.unsubscribe();
     },
     onUnavailable: () => () => undefined,

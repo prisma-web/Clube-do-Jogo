@@ -49,10 +49,13 @@ session when the page closes or another tab renews first.
 While the app cannot save a new token, it renews with the token and the code that are on the device. The Worker answers
 that pair as a lost reply, so the session is still there when the app reopens.
 
-Signing out leaves the device first, then waits up to 5 s for the Worker. Without a confirmation the member reads that the
-server did not end the session. On the web the cookie would open the account again, so the browser keeps the last code in
-`localStorage` (`clube-do-jogo:cf-sign-out-pending`): the next renewal in any tab, and the next sign-in, finish that logout
-first.
+Signing out leaves the device first, then waits up to 5 s for the Worker. Without a confirmation the member reads that
+the server did not end the session. On the web the cookie would open the account again, so the browser keeps the id of
+that session in `localStorage` (`clube-do-jogo:cf-sign-out-pending`, empty when the tab did not know it). The next
+renewal in any tab finishes the logout when it gets that session back, and keeps the account open when the cookie
+already belongs to a newer sign-in. The next sign-in tries to finish it first. The saved renewal code stays until then,
+because the logout may need it. A browser lock keeps logouts and sign-ins of different tabs apart, so a late logout
+reply cannot clear a new cookie. A browser that refuses to save the id tells the member that the sign-out failed.
 
 Rotating `JWT_SIGNING_KEY` ends that recovery for replies lost just before it, and nothing else.
 

@@ -11,6 +11,7 @@ interface Device {
   token: string | null;
   codes: string | null;
   leaving?: string | null;
+  lock?: Promise<unknown>;
 }
 
 type Network = 'up' | 'reply lost' | 'down';
@@ -23,13 +24,29 @@ afterEach(() => {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 
+function pendingSignOut(device: Device, net: { readOnly?: boolean }) {
+  return {
+    get: () => device.leaving ?? null,
+    set(sessionId: string | null) {
+      if (net.readOnly) return false;
+      device.leaving = sessionId;
+      return true;
+    },
+    exclusive<T>(run: () => Promise<T>): Promise<T> {
+      const answer = (device.lock ?? Promise.resolve()).then(run, run);
+      device.lock = answer.catch(() => undefined);
+      return answer;
+    },
+  };
+}
+
 async function world() {
   const h = createHarness();
   const { refreshToken } = await h.signInWeb(ANA);
   let created = 0;
 
   const open = (platform: 'web' | 'mobile', device: Device) => {
-    const net: { state: Network; unreadable?: boolean; readOnly?: boolean; frozen?: Promise<void> } = { state: 'up' };
+    const net: { state: Network; unreadable?: boolean; readOnly?: boolean; frozen?: Promise<void>; travelling?: Record<string, Promise<void>> } = { state: 'up' };
     const port = createCfAuthPort({
       baseUrl: 'https://api.test',
       platform,
@@ -49,12 +66,14 @@ async function world() {
           device.codes = change(device.codes) ?? device.codes;
         },
       },
-      ...(platform === 'web' ? { pendingSignOut: { get: () => device.leaving ?? null, set: code => void (device.leaving = code) } } : {}),
+      ...(platform === 'web' ? { pendingSignOut: pendingSignOut(device, net) } : {}),
       fetch: async (input, init) => {
         if (net.state === 'down') throw new TypeError('offline');
         const cookies = platform === 'web' ? { cookie: `__Host-refresh_token=${device.token}`, origin: WEB_ORIGIN } : {};
-        const reply = await h.request(new URL(String(input)).pathname, { ...init, headers: { ...(init?.headers as Record<string, string>), ...cookies } });
+        const { pathname } = new URL(String(input));
+        const reply = await h.request(pathname, { ...init, headers: { ...(init?.headers as Record<string, string>), ...cookies } });
         if (net.state === 'reply lost') throw new TypeError('connection reset');
+        await net.travelling?.[pathname];
         const cookie = COOKIE.exec(reply.headers.get('set-cookie') ?? '')?.[1];
         if (platform === 'web' && cookie !== undefined) device.token = cookie || null;
         await net.frozen;
@@ -185,15 +204,92 @@ describe('a sign-out the server did not confirm', () => {
     assert.equal(active(), 0);
   });
 
-  it('is finished before the browser leaves for Google, so the new session stays', async () => {
+  it('is finished before the browser leaves for Google', async () => {
     const { h, open, active, device, tab } = await left('down');
-    await assert.rejects(tab.port.finishSignOut(), unconfirmed);
+    await tab.port.finishSignOut();
+    assert.equal(active(), 1);
     tab.net.state = 'up';
     await tab.port.finishSignOut();
     assert.equal(active(), 0);
     device.token = (await h.signInWeb(ANA)).refreshToken;
     assert.ok(await open('web', device).port.session());
     assert.equal(active(), 1);
+  });
+
+  it('never ends the session Google opened in the meantime in another tab', async () => {
+    const { h, open, device } = await left('down');
+    device.token = (await h.signInWeb(ANA)).refreshToken;
+    const back = open('web', device);
+    assert.ok(await back.port.session());
+    await settle();
+    assert.ok(await open('web', device).port.session());
+    h.advance(RENEWAL_MS);
+    assert.ok(await back.port.getAccessToken());
+  });
+
+  it('keeps the code of a lost renewal, so signing out in a second tab ends the session', async () => {
+    const { h, open, active, device } = await world();
+    const [tab, other] = [open('web', device), open('web', device)];
+    assert.ok(await tab.port.session());
+    assert.ok(await other.port.session());
+    h.advance(RENEWAL_MS);
+    tab.net.state = 'reply lost';
+    await assert.rejects(tab.port.getAccessToken({ forceRefresh: true }));
+    h.advance(20_000);
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    await other.port.signOut();
+    assert.equal(active(), 0);
+  });
+
+  it('keeps the code of a lost renewal through a second try in the same tab and an offline reload', async () => {
+    const { h, open, active, device } = await world();
+    const tab = open('web', device);
+    assert.ok(await tab.port.session());
+    h.advance(RENEWAL_MS);
+    tab.net.state = 'reply lost';
+    await assert.rejects(tab.port.getAccessToken({ forceRefresh: true }));
+    h.advance(20_000);
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    tab.port.close();
+    const offline = open('web', device);
+    offline.net.state = 'down';
+    assert.equal(await offline.port.session(), null);
+    offline.port.close();
+    assert.equal(await open('web', device).port.session(), null);
+    await settle();
+    assert.equal(active(), 0);
+  });
+
+  it('answered late in one tab, does not clear the cookie of a sign-in made in another', async () => {
+    const { h, open, active, device, tab } = await left('down');
+    tab.net.state = 'up';
+    await tab.port.startEmailCode(ANA.email);
+    await settle();
+    const code = /^\d{8}/.exec(String((h.email.sent.at(-1) as { subject?: string }).subject))![0];
+    const late = Promise.withResolvers<void>();
+    const reloaded = open('web', device);
+    reloaded.net.travelling = { '/v1/auth/logout': late.promise };
+    assert.equal(await reloaded.port.session(), null);
+    await settle();
+    const signingIn = tab.port.verifyEmailCode(ANA.email, code);
+    await settle();
+    late.resolve();
+    assert.ok(await signingIn);
+    await settle();
+    assert.equal(active(), 1);
+    assert.ok(await open('web', device).port.session());
+  });
+
+  it('is not reported as done here when the browser cannot remember it', async () => {
+    const { open, device } = await world();
+    const tab = open('web', device);
+    assert.ok(await tab.port.session());
+    tab.net.readOnly = true;
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), { code: 'sign_out_failed' });
   });
 });
 

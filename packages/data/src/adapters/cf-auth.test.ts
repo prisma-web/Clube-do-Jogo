@@ -488,22 +488,27 @@ describe('the email code sign-in', () => {
   });
 
   it('forgets a sign-out the server never confirmed, because the new cookie replaced the old one', async () => {
-    let left: string | null = 'last-code';
+    let left: string | null = '';
     const { port, calls } = setup(
-      { pendingSignOut: { get: () => left, set: code => void (left = code) } },
+      {
+        pendingSignOut: {
+          get: () => left,
+          set(sessionId) {
+            left = sessionId;
+            return true;
+          },
+          exclusive: run => run(),
+        },
+      },
       { '/v1/auth/logout': () => Promise.reject(new TypeError('network down')), '/v1/auth/email/verify': () => tokens(50) },
     );
     assert.equal(await port.session(), null);
     await flush();
-    assert.equal(left, 'last-code');
+    assert.equal(left, '');
     await port.verifyEmailCode(MEMBER_EMAIL, '04251783');
     assert.equal(left, null);
     assert.equal(await port.getAccessToken(), 'access-50');
-    assert.deepEqual(calls.map(({ path, body }) => [path, body.renewal_code]), [
-      ['/v1/auth/logout', 'last-code'],
-      ['/v1/auth/logout', 'last-code'],
-      ['/v1/auth/email/verify', undefined],
-    ]);
+    assert.deepEqual(paths(calls), ['/v1/auth/refresh', '/v1/auth/logout', '/v1/auth/logout', '/v1/auth/email/verify']);
   });
 
   it('drops a code confirmed after the member signed out', async () => {
