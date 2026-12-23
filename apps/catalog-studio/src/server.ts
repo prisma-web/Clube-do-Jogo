@@ -44,6 +44,10 @@ const pool = new pg.Pool({
   statement_timeout: 30000,
   options: "-c role=catalog_studio",
 });
+const logLostConnection = ({ code, message }: Error & { code?: string }) =>
+  console.error("Catalog connection lost:", code ?? "no code", message);
+pool.on("connect", (client) => client.on("error", logLostConnection));
+pool.on("error", () => {});
 const host = process.env.CATALOG_STUDIO_HOST || "127.0.0.1";
 if (!local && !["127.0.0.1", "::1"].includes(host))
   throw new Error(
