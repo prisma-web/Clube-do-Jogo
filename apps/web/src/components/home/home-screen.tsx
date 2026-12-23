@@ -28,10 +28,12 @@ export function HomeScreen({ seed }: { seed: ExploreHome | null }) {
   if (desktop) return <DesktopHome tab={tab} onTab={setTab} seed={seed} />;
   if (!user)
     return (
-      <div className="mx-auto w-full max-w-5xl min-[900px]:hidden">
-        <h1 className="sr-only">Início</h1>
-        {!sessionKnown && <MemberBoot />}
-        <EveryoneFeed seed={seed} />
+      <div className="min-[900px]:min-h-svh">
+        <div className="mx-auto w-full max-w-5xl min-[900px]:hidden">
+          <h1 className="sr-only">Início</h1>
+          {!sessionKnown && <MemberBoot />}
+          <EveryoneFeed seed={seed} />
+        </div>
       </div>
     );
   return (
