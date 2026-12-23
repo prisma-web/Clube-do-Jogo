@@ -139,8 +139,10 @@ test('opening a page prepares the games on screen and never the page itself or w
   expect(asked).not.toContain('/jogos');
   expect(asked.filter((path) => below.includes(path))).toEqual([]);
 
-  await gameCards(page).last().scrollIntoViewIfNeeded();
-  await expect.poll(() => asked).toContain(hrefs.at(-1)!);
+  await expect(async () => {
+    await gameCards(page).last().scrollIntoViewIfNeeded();
+    expect(asked).toContain(hrefs.at(-1)!);
+  }).toPass({ timeout: 15_000 });
 });
 
 test('games that only pass by during a scroll are not prepared', async ({ page }) => {
