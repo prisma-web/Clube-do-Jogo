@@ -637,6 +637,8 @@ async function run(opts) {
       throw new Refusal(`Schema drift (pass --allow-schema-drift to accept):\n${JSON.stringify(plan.drift, null, 2)}`);
     }
     if (opts.truncate) {
+      const { rows: [live] } = await target.query(`SELECT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'app_migrations' AND c.relname = 'history') AS live`);
+      if (live.live) throw new Refusal('The target records migrations in app_migrations.history, so it is the live database: --truncate-target would delete what members wrote since the cut.');
       const outside = await externalReferences(target, truncateList);
       if (outside.length) {
         throw new Refusal(`Tables outside the copy reference or inherit tables --truncate-target would empty (copy them too or empty them first):\n  ${outside.join('\n  ')}`);

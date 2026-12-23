@@ -160,7 +160,7 @@ async function start() {
       const response = await fetch(`http://127.0.0.1:${port}/api/health?ready=1`, { signal: AbortSignal.timeout(5000) });
       if (response.ok) {
         console.log(`Prévia no ar: https://${host}:${webHttpsPort} (pid ${child.pid}, log ${logFile}).`);
-        if (!media) console.log("Envio de fotos desligado: o Storage local não está rodando (docs/local-phone-preview.md).");
+        if (!media) console.log("Envio de fotos desligado: o Storage local não está rodando.");
         return;
       }
     } catch {

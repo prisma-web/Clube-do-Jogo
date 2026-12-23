@@ -27,7 +27,7 @@ const {
 const NOTES_DIR = 'updates/notes';
 const NOTE_FILE = /^updates\/notes\/([^/]+)\.(json|webp)$/;
 const MAX_IMAGE_BYTES = 300 * 1024;
-const GUIDE = '.claude/skills/release-note/SKILL.md';
+const MINOR_EXAMPLE = '{ "minor": ["Lançamentos começa pelo jogo mais recente."] }';
 const FEATURED_LIMIT = 5;
 const OPT_OUT_LABEL = 'sem-novidade';
 
@@ -128,12 +128,12 @@ function check(base, head, optOut) {
     }
   }
   if (featured > FEATURED_LIMIT) {
-    errors.push(`Este PR adiciona ${featured} destaques e o limite é ${FEATURED_LIMIT}. Junte os parecidos e passe o resto para uma nota "minor", como explica ${GUIDE}.`);
+    errors.push(`Este PR adiciona ${featured} destaques e o limite é ${FEATURED_LIMIT}. Junte os parecidos e passe o resto para uma nota "minor": só é destaque uma tela ou função nova, ou algo que mudou de lugar.`);
   }
   if (!addsNote && !optOut) {
     errors.push([
       'Este PR não adiciona nenhuma nota de novidade. Editar ou renomear uma nota que já existe não conta.',
-      `Se a mudança aparece para quem usa o app, adicione ${NOTES_DIR}/<slug>.json seguindo ${GUIDE}.`,
+      `Se a mudança aparece para quem usa o app, adicione ${NOTES_DIR}/<slug>.json com uma frase curta por mudança: ${MINOR_EXAMPLE}. Tela ou função nova vira destaque: copie o formato de uma nota com "title" da mesma pasta.`,
       `Se nada muda para quem usa o app (infra, CI, testes, refatoração), coloque a label ${OPT_OUT_LABEL} no PR.`,
     ].join('\n'));
   }

@@ -45,6 +45,44 @@ export const POLICIES = [
     pattern: /\b(min-|max-)?h-screen\b|(?<![\w.])\d+vh\b/,
     fix: "The phone's browser bar changes vh: use svh in the page and dvh in fixed layers.",
   },
+  {
+    name: "the web has no gradient text",
+    roots: [WEB],
+    pattern: /\bbg-clip-text\b/,
+    fix: "Use a solid text token.",
+  },
+  {
+    name: "the app touches, animates, lists and overlays through its own stack, not through React Native's",
+    roots: [APP],
+    allow: [`${APP}areas/games/ImageViewer.tsx`, `${APP}shell/RootCrash.tsx`, `${APP}ui/hold-list.tsx`, `${APP}ui/overlays.tsx`],
+    pattern: /import \{[^}]*\b(Pressable|PanResponder|Animated|Modal|FlatList|SectionList|KeyboardAvoidingView)\b[^}]*\} from ["']react-native["']/,
+    fix: "Use Touchable from Gesture Handler, Reanimated, FlashList, react-native-keyboard-controller, and the sheets and menus of @/ui. Modal is only for the full-screen photo viewer, which covers the status and tab bars.",
+  },
+  {
+    name: "app screens draw with the kit",
+    roots: [`${APP}areas/`, `${APP}components/`],
+    allow: [
+      `${APP}areas/auth/AuthCallbackScreen.tsx`, `${APP}areas/auth/AuthFrame.tsx`, `${APP}areas/club/conversation/Composer.tsx`, `${APP}areas/games/TrailerPlayer.tsx`,
+      `${APP}areas/games/notes/NoteComposer.tsx`, `${APP}areas/goty/picker-sheet.tsx`, `${APP}areas/voting/deck/card-store.ts`,
+    ],
+    pattern: /import \{[^}]*\b(Text|Image|TextInput|Switch|Button|ActivityIndicator)\b[^}]*\} from ["']react-native["']/,
+    fix: "Use the piece of @/ui that draws it; /dev/ui shows them.",
+  },
+  {
+    name: "the app navigates with go() and goBack()",
+    roots: [APP],
+    allow: [`${APP}lib/nav.ts`, `${APP}shell/AuthGate.tsx`],
+    pattern: /\brouter\.(push|navigate|replace|back|dismissTo)\(/,
+    fix: "Use go() or goBack() from @/lib/nav, which keep the tab a page was opened from.",
+  },
+  {
+    name: "an app route reads its params and renders one area component",
+    roots: [`${APP}app/`],
+    allow: [`${APP}app/_layout.tsx`],
+    ignore: [`${APP}app/dev/`],
+    pattern: /from ["'](react-native|@\/ui[^"']*)["']/,
+    fix: "Move the screen to apps/mobile/src/areas.",
+  },
 ];
 
 function sources(root) {
@@ -58,7 +96,7 @@ const read = (file) => readFileSync(new URL(file.split("/").map(encodeURICompone
 export function offences(policy, files) {
   return files
     .filter(({ name }) => ![...(policy.ignore ?? []), ...(policy.allow ?? [])].some((prefix) => name.startsWith(prefix)))
-    .flatMap(({ name, text }) => text.split("\n").flatMap((line, index) => (policy.pattern.test(line) ? [`${name}:${index + 1}`] : [])));
+    .flatMap(({ name, text }) => [...text.matchAll(new RegExp(policy.pattern.source, "g"))].map(({ index }) => `${name}:${text.slice(0, index).split("\n").length}`));
 }
 
 const files = [WEB, APP].flatMap(sources).map((name) => ({ name, text: read(name) }));
@@ -101,6 +139,11 @@ test("each policy catches its case", () => {
     "layers come from components/ui, so Back and Esc close the top one": ['import * as D from "@radix-ui/react-dialog";', 'import { Sheet } from "@/components/ui/sheet";'],
     "sideways rows use HorizontalScroller": ['className="flex overflow-x-auto"', 'className="overflow-x-clip"'],
     "page heights use svh or dvh, never vh": ['className="h-[80vh]"', 'className="h-[80svh] min-h-dvh"'],
+    "the web has no gradient text": ['className="bg-clip-text"', 'className="bg-clip-padding"'],
+    "the app touches, animates, lists and overlays through its own stack, not through React Native's": ["import {\n  Pressable,\n  View,\n} from 'react-native';", "import { View } from 'react-native';"],
+    "app screens draw with the kit": ["import { Text, View } from 'react-native';", "import { type TextInputInstance, View } from 'react-native';"],
+    "the app navigates with go() and goBack()": ["router.push('/inicio')", "go('/inicio')"],
+    "an app route reads its params and renders one area component": ["import { View } from 'react-native';", "import { ListPage } from '@/areas/library/ListPage';"],
   };
   for (const policy of POLICIES) {
     const [bad, good] = cases[policy.name];
