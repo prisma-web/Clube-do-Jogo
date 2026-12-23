@@ -25,11 +25,19 @@ export async function catalogDatabaseUrl() {
   supabaseCatalogLogged = true;
   return null;
 }
+function openPool(url: string) {
+  const opened = new pg.Pool(catalogPoolConfig(url));
+  opened.on("error", ({ code, message }: Error & { code?: string }) =>
+    console.error("Idle catalog connection lost:", code ?? "no code", message),
+  );
+  return opened;
+}
+
 export async function catalogDatabase() {
   if (pool) return pool;
   const url = await catalogDatabaseUrl();
   if (!url) throw new Error("Catalog unavailable");
-  return (pool ||= new pg.Pool(catalogPoolConfig(url)));
+  return (pool ||= openPool(url));
 }
 const postgresCatalog: CatalogClient = {
   async search(query, options = {}) {
