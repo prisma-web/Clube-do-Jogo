@@ -6,6 +6,7 @@ import { clubStartCopy } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
 import { ConversationCard, NextMeetingCard } from "@/components/club/club-cards";
 import { CycleActions, CycleHero } from "@/components/club/cycle-hero";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { useClubThreadId } from "@/components/club/club-chat";
 import { useCycleProgress } from "@/components/club/use-cycle-progress";
 import { useClub } from "@/components/club-provider";
@@ -19,7 +20,7 @@ import { createDataPort } from "@/lib/supabase/client";
 
 export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const { club, clubId } = useClub();
-  const { activeCycle, isAdmin } = useAppPick("activeCycle", "isAdmin");
+  const { activeCycle, cycles, isAdmin } = useAppPick("activeCycle", "cycles", "isAdmin");
   const nav = useNav();
   const toast = useToast();
   const supabase = useMemo(() => createDataPort(clubId).database, [clubId]);
@@ -30,7 +31,7 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
   const meetings = useMeetings();
   const thread = useThread("cycle", useClubThreadId());
   const { rows, onStatus } = useCycleProgress(game?.id);
-  const start = clubStartCopy({ admin: isAdmin, started: false });
+  const start = clubStartCopy({ admin: isAdmin, started: cycles.length > 0 });
 
   return (
     <div className="space-y-4">
@@ -43,19 +44,21 @@ export function NowTab({ onOpenMembers }: { onOpenMembers: () => void }) {
           actions={<CycleActions game={game} onStatus={onStatus} />}
         />
       ) : (
-        <section aria-label="Jogo do ciclo" className="card flex min-h-[13rem] flex-col justify-center px-5 py-6">
-          <p className="text-title3 font-display text-label">
-            {start.title}
-          </p>
-          <p className="mt-1 max-w-md text-subhead text-label-2">
-            {start.message}
-          </p>
-          {isAdmin && (
-            <ButtonLink href={`${base}/jogos`} variant="tinted" size="sm" className="mt-4 self-start">
-              Abrir catálogo
-            </ButtonLink>
-          )}
-        </section>
+        <CyclesGate>
+          <section aria-label="Jogo do ciclo" className="card flex min-h-[13rem] flex-col justify-center px-5 py-6">
+            <p className="text-title3 font-display text-label">
+              {start.title}
+            </p>
+            <p className="mt-1 max-w-md text-subhead text-label-2">
+              {start.message}
+            </p>
+            {isAdmin && (
+              <ButtonLink href={`${base}/jogos`} variant="tinted" size="sm" className="mt-4 self-start">
+                Abrir catálogo
+              </ButtonLink>
+            )}
+          </section>
+        </CyclesGate>
       )}
 
       <RetrospectiveBanner />

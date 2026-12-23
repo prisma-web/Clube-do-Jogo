@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { Conversation } from "@/components/conversation/conversation";
 import { useViewerFinishedGameIds } from "@/components/progress-list";
 import { ButtonLink } from "@/components/ui/button";
@@ -22,12 +23,14 @@ export default function ConversationPage() {
     return (
       <Page>
         <PageHeader title="Conversa" back={hub} backLabel={club!.name} />
-        <EmptyState
-          icon={<MessageCircle />}
-          title="Ainda não há conversa"
-          message="A conversa começa junto com o primeiro ciclo do clube."
-          action={<ButtonLink href={hub}>Voltar ao clube</ButtonLink>}
-        />
+        <CyclesGate>
+          <EmptyState
+            icon={<MessageCircle />}
+            title="Ainda não há conversa"
+            message="A conversa começa junto com o primeiro ciclo do clube."
+            action={<ButtonLink href={hub}>Voltar ao clube</ButtonLink>}
+          />
+        </CyclesGate>
       </Page>
     );
   const game = activeCycle.game?.title;

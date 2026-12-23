@@ -9,9 +9,9 @@ import { QuickVotingDeck } from './QuickVotingDeck';
 
 function ScopedQuickVoting({ slug }: { slug: string }) {
   const { club, ready } = useApp();
-  const { loaded, historical } = useClubCycle();
+  const { loaded, failed, historical } = useClubCycle();
   const missing = ready && club?.slug !== slug;
-  const closedMonth = !missing && loaded && historical;
+  const closedMonth = !missing && (failed || (loaded && historical));
   useEffect(() => {
     if (missing) go('/clubes', { replace: true });
     else if (closedMonth) go(clubTabHref(slug, 'votacao'), { replace: true });
