@@ -439,6 +439,9 @@ export async function openWebRoutes(backend: Backend) {
     constructor(config: { connectionString: string }) {
       state.catalogUrls.push(config.connectionString);
     }
+    on() {
+      return this;
+    }
     async query(text: string, values: unknown[] = []) {
       state.catalogQueries += 1;
       const answer = <T>(rows: T[]) => ({ rows, rowCount: rows.length });
