@@ -1,6 +1,7 @@
 import {
   TRENDING,
   visitorLabels,
+  type ClubInvitePreview,
   type CommunityHome,
   type CommunityList,
   type CommunityPerson,
@@ -177,12 +178,16 @@ export class ExploreDataClient {
     return this.publicPage('ler seguidores públicos', apiRoutes.publicProfilePeople.path(profileId, { direction }));
   }
 
+  readPublicInvite(token: string): Promise<ClubInvitePreview | null> {
+    return this.publicPage('abrir convite', apiRoutes.invitePreview.path(token));
+  }
+
   private publicPage<T>(operation: string, path: string): Promise<T | null> {
     return this.request<T>(operation, visitorLabels.failed, path).catch((error: unknown) => {
       if (!(error instanceof DataError) || !(error.cause instanceof ApiError)) throw error;
       const { code, message } = error.cause;
       if (code === '404') return null;
-      throw code === '429' ? new DataError(operation, message, error.cause, code) : error;
+      throw code === '410' || code === '429' ? new DataError(operation, message, error.cause, code) : error;
     });
   }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
-import { distinct, GAME, INVITE, openWebRoutes, type CatalogRow, type RouteCase } from '../fixtures/web-routes';
+import { distinct, GAME, openWebRoutes, type CatalogRow, type RouteCase } from '../fixtures/web-routes';
 
 const HOUR = 60 * 60_000;
 const START = Date.UTC(2026, 11, 20, 12);
@@ -113,7 +113,6 @@ const crawl = (round: number): RouteCase[] =>
       { route: 'api/games/[id]/mugshots', as: 'visitor', status: key < 5 ? 200 : 404, params },
       { route: 'api/games/[id]/reviews', as: 'visitor', status: 200, query: `anonymous=1&offset=${n * 6}`, params },
       { route: 'api/games/[id]/lists', as: 'visitor', status: 200, query: `offset=${n * 6}`, params },
-      { route: 'api/invites/[token]', as: 'visitor', status: 401, params: { token: INVITE.slice(String(key).length) + key } },
     ];
   }).flat();
 

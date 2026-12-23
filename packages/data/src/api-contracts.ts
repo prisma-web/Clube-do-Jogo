@@ -1,4 +1,5 @@
 import type {
+  ClubInvitePreview,
   CommunityList,
   CommunityPerson,
   DiscoverItem,
@@ -299,12 +300,6 @@ export interface ClubInviteCreateResponse {
   url: string;
 }
 
-export interface InvitePreviewResponse {
-  club: { name: string };
-  sender: string;
-  memberCount: number | null;
-}
-
 export interface InviteAcceptResponse {
   slug?: string;
 }
@@ -359,7 +354,7 @@ export interface ApiContracts {
   health: RouteTypes<never, never, HealthResponse, never>;
   healthReady: RouteTypes<never, never, HealthReadyResponse, 503>;
   clubInviteCreate: RouteTypes<never, ClubInviteCreateRequest, ClubInviteCreateResponse, 400 | 401 | 403 | 429 | 500 | 503>;
-  invitePreview: RouteTypes<never, never, InvitePreviewResponse, 401 | 404 | 503>;
+  invitePreview: RouteTypes<never, never, ClubInvitePreview, 404 | 410 | 429 | 503>;
   inviteAccept: RouteTypes<never, never, InviteAcceptResponse, 400 | 401 | 403 | 409 | 429 | 503>;
 }
 

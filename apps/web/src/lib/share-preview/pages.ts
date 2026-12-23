@@ -1,5 +1,6 @@
 import "server-only";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import {
   shareClubText,
   shareGameText,
@@ -39,6 +40,13 @@ function siteUrl() {
   }
 }
 
+async function opensDocument() {
+  const destination = (await headers()).get("sec-fetch-dest");
+  return destination === null || destination === "document";
+}
+
+const linkOnly = async (metadata: () => Promise<Metadata>): Promise<Metadata> => ((await opensDocument()) ? metadata() : {});
+
 function entity<T>(kind: ShareKind, raw: string, path: (id: string) => string, read: (id: string) => Promise<T | null>, page: (found: T, path: string, id: string) => SharePage) {
   const target = shareTarget(kind, raw);
   if (!target) return metadataOf(async () => neutralSharePage(path(encodeURIComponent(raw)), NEUTRAL_IMAGE));
@@ -62,20 +70,24 @@ export const gameMetadata = (id: string) =>
   }));
 
 export const listMetadata = (id: string) =>
-  entity("lista", id, (list) => `/listas/${list}`, readShareList, (list, path, target) => ({
-    path,
-    text: shareListText(list),
-    image: shareImagePath({ kind: "lista", id: target }, shareVersion(list)),
-    tab: list.title,
-  }));
+  linkOnly(() =>
+    entity("lista", id, (list) => `/listas/${list}`, readShareList, (list, path, target) => ({
+      path,
+      text: shareListText(list),
+      image: shareImagePath({ kind: "lista", id: target }, shareVersion(list)),
+      tab: list.title,
+    })),
+  );
 
 export const profileMetadata = (id: string) =>
-  entity("perfil", id, (profile) => `/perfil/${profile}`, readShareProfile, (profile, path, target) => ({
-    path,
-    text: shareProfileText({ name: profile.name, bio: profile.bio, favorites: profile.favorites.map(({ title }) => title) }),
-    image: shareImagePath({ kind: "perfil", id: target }, shareVersion(profile)),
-    tab: profile.name,
-  }));
+  linkOnly(() =>
+    entity("perfil", id, (profile) => `/perfil/${profile}`, readShareProfile, (profile, path, target) => ({
+      path,
+      text: shareProfileText({ name: profile.name, bio: profile.bio, favorites: profile.favorites.map(({ title }) => title) }),
+      image: shareImagePath({ kind: "perfil", id: target }, shareVersion(profile)),
+      tab: profile.name,
+    })),
+  );
 
 export const clubMetadata = (slug: string) =>
   entity("clube", slug, (club) => `/c/${club}`, readShareClub, (club, path, target) => ({
@@ -87,7 +99,7 @@ export const clubMetadata = (slug: string) =>
 
 export function inviteMetadata(token: string): Promise<Metadata> {
   const path = `/convite/${encodeURIComponent(token)}`;
-  return metadataOf(async () => {
+  return linkOnly(() => metadataOf(async () => {
     const invite = await readShareInvite(token);
     const target = invite && shareTarget("clube", invite.club.slug);
     const club = target && (await readShareClub(target.id));
@@ -98,5 +110,5 @@ export function inviteMetadata(token: string): Promise<Metadata> {
       image: shareImagePath(target, shareVersion(club)),
       tab: `Convite para ${invite.club.name}`,
     };
-  });
+  }));
 }
