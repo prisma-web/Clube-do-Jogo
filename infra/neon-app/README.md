@@ -28,7 +28,7 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
 Migrações novas não se aplicam à mão. No merge, `scripts/apply-migrations.sh apply` junta numa transação só o arquivo
 reescrito pelo `rewrite.pl` (com `auth_compat.users` trocado por `public.profiles`, porque o `002` já apagou aquela
 tabela), o `002`, o `003`, o `004` e a linha em `app_migrations.history`. Se o `003` recusar a função nova, a migração
-inteira volta atrás. Para ver o SQL reescrito, rode `perl -p infra/neon-app/rewrite.pl < "$MIGRATION_SQL"`.
+inteira volta atrás. Uma mudança só no `002`, `003` ou `004` chega à produção junto com a próxima migração. Para ver o SQL reescrito, rode `perl -p infra/neon-app/rewrite.pl < "$MIGRATION_SQL"`.
 
 O `install.sh` exige a extensão e um banco vazio. Os arquivos `001` a `004` são idempotentes e podem ser reaplicados
 sozinhos, cada um numa conexão nova de `psql -v ON_ERROR_STOP=1`:

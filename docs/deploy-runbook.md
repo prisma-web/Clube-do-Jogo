@@ -86,7 +86,8 @@ com as mesmas funções e permissões.
 - [ ] Opcional: segredo do repositório `NEON_DB_READONLY_URL`, de um papel só de leitura com `pg_read_all_data`, para o PR
       mostrar o plano contra produção.
 - [ ] `gh workflow enable db-migrations.yml`.
-- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico, com 103 versões. O resumo mostra
+- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico. O resumo deve dizer
+      103 versões; se disser outro número, pare antes do passo seguinte. Ele também mostra
       o endpoint: confira que é o mesmo `ep-…` de `NEXT_PUBLIC_NEON_DATA_API_URL` antes de seguir.
 - [ ] `gh workflow run db-migrations.yml`. Aplica as quatro acima. A tabela do resumo deve mostrar as mesmas contagens antes e depois.
 

@@ -195,28 +195,40 @@ expect "função lê a sessão garantida" "$(q "SELECT prosrc LIKE '%private.ass
 expect "FK de auth.users aponta para profiles" "$(q "SELECT confrelid::regclass FROM pg_constraint WHERE conrelid = 'public.e2e_owned'::regclass AND contype = 'f'")" profiles
 expect "tabela nova ganhou a guarda de conta excluída" "$(q "SELECT count(*) > 0 FROM pg_trigger WHERE tgrelid = 'public.e2e_owned'::regclass AND tgname LIKE 'neon_live_actor%'")" t
 
+echo "> Leitura longa em games: a migração solta as travas, espera e tenta de novo"
+add_migration 20991231000007_busy_table.sql 'CREATE TABLE public.e2e_busy (id int);
+ALTER TABLE public.e2e_busy ENABLE ROW LEVEL SECURITY;'
+q 'BEGIN; SELECT count(*) FROM public.games; SELECT pg_sleep(4); COMMIT;' > /dev/null &
+READER=$!
+sleep 1
+CDJ_MIGRATION_LOCK_TIMEOUT=500ms run_apply busy apply
+wait "$READER"
+expect "migração passa depois da leitura longa" "$STATUS" 0
+grep -q 'tentando de novo' "$WORK/busy.log" || fail "não houve nova tentativa"
+expect "migração concorrente registrada uma vez" "$(version_recorded 20991231000007)" 1
+
 echo "> O 003 recusa: a migração inteira volta atrás"
-add_migration 20991231000004_no_rls.sql 'CREATE TABLE public.e2e_no_rls (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);'
+add_migration 20991231000008_no_rls.sql 'CREATE TABLE public.e2e_no_rls (user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE);'
 run_apply no-rls apply
 expect "tabela sem RLS sai com erro" "$STATUS" 1
 expect "tabela recusada não ficou" "$(q "SELECT to_regclass('public.e2e_no_rls') IS NULL")" t
-expect "recusada não registrada" "$(version_recorded 20991231000004)" 0
+expect "recusada não registrada" "$(version_recorded 20991231000008)" 0
 
-rm "$WORK/migrations/20991231000004_no_rls.sql"
+rm "$WORK/migrations/20991231000008_no_rls.sql"
 
 echo "> Leitura de auth.users que o Neon não tem: recusada, nunca trocada por profiles"
-add_migration 20991231000005_reads_auth_users.sql "CREATE FUNCTION public.e2e_reads_users() RETURNS jsonb LANGUAGE plpgsql AS \$\$ BEGIN RETURN (SELECT raw_user_meta_data FROM auth.users LIMIT 1); END \$\$;"
+add_migration 20991231000009_reads_auth_users.sql "CREATE FUNCTION public.e2e_reads_users() RETURNS jsonb LANGUAGE plpgsql AS \$\$ BEGIN RETURN (SELECT raw_user_meta_data FROM auth.users LIMIT 1); END \$\$;"
 run_apply auth-users apply
 expect "função que lê auth.users sai com erro" "$STATUS" 1
 expect "função recusada não ficou" "$(q "SELECT to_regproc('public.e2e_reads_users') IS NULL")" t
-expect "leitura de auth.users não registrada" "$(version_recorded 20991231000005)" 0
-rm "$WORK/migrations/20991231000005_reads_auth_users.sql"
+expect "leitura de auth.users não registrada" "$(version_recorded 20991231000009)" 0
+rm "$WORK/migrations/20991231000009_reads_auth_users.sql"
 
 echo "> Função que o 002 redefine: recusada antes de aplicar"
-add_migration 20991231000006_session_rule.sql "CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE AS \$\$ SELECT false \$\$;"
+add_migration 20991231000010_session_rule.sql "CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE AS \$\$ SELECT false \$\$;"
 run_apply neon-layer apply
 expect "função da camada do Neon sai com erro" "$STATUS" 1
 grep -q 'neon-layer-updated' "$WORK/neon-layer.log" || fail "recusa sem dizer como seguir"
-expect "função da camada não registrada" "$(version_recorded 20991231000006)" 0
+expect "função da camada não registrada" "$(version_recorded 20991231000010)" 0
 
 echo "Todos os cenários passaram."

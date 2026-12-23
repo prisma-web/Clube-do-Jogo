@@ -34,7 +34,8 @@ DIR="${CDJ_MIGRATIONS_DIR:-$ROOT/supabase/migrations}"
 NEON="$ROOT/infra/neon-app"
 GATE=(node "$ROOT/scripts/migrations-gate.mjs")
 PSQL="${CDJ_PG_BIN:+$CDJ_PG_BIN/}psql"
-LOCK_TIMEOUT="${CDJ_MIGRATION_LOCK_TIMEOUT:-10s}"
+LOCK_TIMEOUT="${CDJ_MIGRATION_LOCK_TIMEOUT:-2s}"
+ATTEMPTS=10
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/cdj-migrations-XXXXXX")}"
 mkdir -p "$OUT"
 SUMMARY="$OUT/summary.md"
@@ -165,12 +166,19 @@ for file in "${PENDING[@]}"; do
   version="${base%%_*}"
   echo "> Aplicando $base"
   neon_migration "$file" > "$WORK/$base.sql"
-  if ! db --single-transaction -v lock_timeout="$LOCK_TIMEOUT" -v version="$version" -v name="${base#*_}" \
-      -f "$WORK/$base.sql" -c "$NEON_LAYER" 2>&1 | tee "$OUT/apply-$version.log"; then
+  attempt=1
+  until db --single-transaction -v lock_timeout="$LOCK_TIMEOUT" -v version="$version" -v name="${base#*_}" \
+      -f "$WORK/$base.sql" -c "$NEON_LAYER" 2>&1 | tee "$OUT/apply-$version.log"; do
+    if [[ $attempt -lt $ATTEMPTS ]] && grep -qE 'due to lock timeout|deadlock detected' "$OUT/apply-$version.log"; then
+      attempt=$((attempt + 1))
+      echo "> Tabela em uso; nada ficou. Esperando 3 s e tentando de novo ($attempt de $ATTEMPTS)"
+      sleep 3
+      continue
+    fi
     say ""
     say "Falhou em \`$base\`; a transação dele foi desfeita. Aplicadas antes da falha: ${APPLIED[*]:-nenhuma}."
     exit 1
-  fi
+  done
   APPLIED+=("$version")
 done
 
