@@ -70,6 +70,7 @@ mock.module('../../apps/mobile/src/platform/index.ts', {
     getMobileDataPort: (clubId: string | null) => harness.backend?.port(clubId) ?? null,
     getRankingFormula: () => 'default',
     nativeStorage: storage,
+    nativeStorageKeys: async () => [...saved.keys()],
     getMobileSupabaseClient: () => null,
     getSupabaseConfig: () => null,
     signOutCurrentDevice: async () => undefined,
@@ -93,7 +94,7 @@ const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token
 const online: Reply = async () => tokens('access-online', 'rotated-refresh');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (url: URL) => unknown[] | Promise<Response>; Child?: React.ComponentType } = {}) {
+async function openApp(boot: Reply, stored = true, { rest, Child, keep }: { rest?: (url: URL, init?: RequestInit) => unknown[] | Promise<Response>; Child?: React.ComponentType; keep?: Record<string, string> } = {}) {
   const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
   cache.clear();
   saved.clear();
@@ -101,19 +102,20 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
   cache.set(QUERIES_KEY, JSON.stringify({ timestamp: Date.now(), buster: 'test', clientState: { queries: [], mutations: [] } }));
   cache.set(SNAPSHOT_KEY, JSON.stringify({ version: 1, userId: USER, savedAt: Date.now(), session: {} }));
   if (stored) saved.set(CF_REFRESH_TOKEN_KEY, 'stored-refresh');
+  for (const [key, value] of Object.entries(keep ?? {})) saved.set(key, value);
   let refresh = boot;
   const backend = createMobileCfBackend(
     { apiUrl: 'https://api.example.com', dataApiUrl: 'https://data.example.com/rest/v1' },
     {
       storage,
       createCode: () => 'renewal-code-for-tests',
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         const url = new URL(String(input));
         const path = url.pathname;
         if (path === '/v1/auth/refresh') return refresh();
         if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
         if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
-        const rows = rest?.(url) ?? [];
+        const rows = rest?.(url, init) ?? [];
         return rows instanceof Promise ? rows : Response.json(rows);
       },
     },
@@ -143,14 +145,17 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
     answer(next: Reply) {
       refresh = next;
     },
-    reconnect(next: Reply) {
+    reconnect(next: Reply = refresh) {
       refresh = next;
       for (const listener of network) listener({ isConnected: false });
       for (const listener of network) listener({ isConnected: true });
     },
-    returnToForeground(next: Reply) {
+    returnToForeground(next: Reply = refresh) {
       refresh = next;
       for (const listener of [...foreground]) listener('active');
+    },
+    leave() {
+      for (const listener of [...foreground]) listener('background');
     },
     async resume(next: Reply) {
       await act(async () => {
@@ -195,6 +200,20 @@ for (const [label, failure] of [
     await app.close();
   });
 }
+
+test('a member opening the app without a connection gets the retry screen, never the login, and enters once it returns', async () => {
+  const { sessionGate } = await import('../../apps/mobile/src/boot/session-gate');
+  const app = await openApp(offline);
+  const gate = (path: string) => {
+    const { ready, userId, mfaChallenge, sessionUnavailable } = app.current();
+    return sessionGate({ path, ready, signedIn: !!userId, mfaPending: !!mfaChallenge, sessionUnavailable, dev: false });
+  };
+  assert.deepEqual(['/inicio', '/jogos', '/c/clube-teste/conversa'].map(gate), ['retry', 'retry', 'retry']);
+  await act(async () => app.reconnect(online));
+  await app.until('the sign-in', () => app.current().userId === USER);
+  assert.equal(gate('/inicio'), 'open');
+  await app.close();
+});
 
 test('opening the app reads the club cycles once and the club screen reuses them', async (t) => {
   const { useAppInternal } = await appProvider;
@@ -593,4 +612,125 @@ test('the Cloudflare app goes to the login when the slow renewal ends in a refus
   await act(async () => slow.resolve(await revoked()));
   await app.until('the sign-out', () => !app.current().sessionUnavailable);
   assert.deepEqual(app.view(), signedOut);
+});
+
+const GAME = '44444444-4444-4444-8444-444444444444';
+const OTHER_GAME = '55555555-5555-4555-8555-555555555555';
+const queueKey = (gameId: string) => `@clube-do-jogo/notes-pending-queue/${USER}/${gameId}`;
+type NoteRow = { id: string; user_id: string; game_id: string; body: string; image_data_url: null; created_at: string; updated_at: string };
+
+function noteServer() {
+  const rows = new Map<string, NoteRow>();
+  const writes: string[] = [];
+  let before: (() => Promise<void>) | null = null;
+  return {
+    rows,
+    writes,
+    beforeWrite(step: typeof before) {
+      before = step;
+    },
+    rest(url: URL, init?: RequestInit): unknown[] | Promise<Response> {
+      if (!url.pathname.endsWith('/game_notes')) return [];
+      const is = (column: string) => url.searchParams.get(column)?.replace(/^eq\./, '');
+      const found = [...rows.values()].filter((row) => (['id', 'game_id', 'updated_at'] as const).every((column) => !is(column) || row[column] === is(column)));
+      if (!init?.method || init.method === 'GET') return found;
+      return (async () => {
+        const row = JSON.parse(String(init.body)) as NoteRow;
+        writes.push(`${init.method} ${row.body}`);
+        await before?.();
+        if (init.method === 'PATCH') {
+          for (const old of found) rows.set(old.id, { ...old, ...row });
+          return Response.json(found.map((old) => rows.get(old.id)));
+        }
+        if (rows.has(row.id)) return Response.json({ code: '23505', message: 'duplicate key' }, { status: 409 });
+        rows.set(row.id, row);
+        return Response.json(row, { status: 201 });
+      })();
+    },
+  };
+}
+
+function pendingNote(id: string, gameId: string, body: string, edit?: { expectedUpdatedAt: string }) {
+  const createdAt = '2026-12-20T10:00:00.000Z';
+  return { note: { id, userId: USER, gameId, body, createdAt, updatedAt: edit ? '2026-12-20T11:00:00.000Z' : createdAt }, origin: edit ? 'update' : 'create', ...edit, generation: 0 };
+}
+
+async function openWithNotes(t: TestContext, server: ReturnType<typeof noteServer>, queues: Record<string, unknown[]>, stored: Record<string, string> = {}) {
+  const { NotesOutbox } = await import('../../apps/mobile/src/state/notes-outbox');
+  const app = await openApp(online, true, {
+    Child: NotesOutbox,
+    rest: server.rest,
+    keep: { ...stored, ...Object.fromEntries(Object.entries(queues).map(([gameId, notes]) => [queueKey(gameId), JSON.stringify(notes)])) },
+  });
+  t.after(app.close);
+  await app.until('the sign-in', () => app.current().userId === USER && app.current().ready);
+  return app;
+}
+
+const settle = async () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) await act(tick);
+};
+
+test('notes left in the queue of any game are sent when the app opens, without the notes screen', async (t) => {
+  const server = noteServer();
+  const app = await openWithNotes(t, server, { [GAME]: [pendingNote('n1', GAME, 'um')], [OTHER_GAME]: [pendingNote('n2', OTHER_GAME, 'dois')] });
+  await app.until('both notes', () => server.rows.size === 2);
+  await settle();
+  assert.deepEqual(server.writes.toSorted(), ['POST dois', 'POST um']);
+  assert.equal(saved.has(queueKey(GAME)) || saved.has(queueKey(OTHER_GAME)), false);
+});
+
+test('a note sent from another screen stays in the saved copy the notes screen shows offline', async (t) => {
+  const { notesCacheKey, parseNotesCache, serializeNotesCache } = await import('../../apps/mobile/src/state/notes-offline-cache');
+  const game = `${GAME}-copy`;
+  const copyKey = notesCacheKey(USER, false, 1, game, null);
+  const older = { ...pendingNote('n0', game, 'antiga').note, createdAt: '2026-12-19T10:00:00.000Z' };
+  const server = noteServer();
+  const app = await openWithNotes(t, server, { [game]: [pendingNote('n1', game, 'nova')] }, { [copyKey]: serializeNotesCache([older], '2026-12-19T11:00:00.000Z') });
+  await app.until('the note', () => server.rows.size === 1 && !saved.has(queueKey(game)));
+  await settle();
+  assert.deepEqual(parseNotesCache(saved.get(copyKey) ?? null, { gameId: game, userId: USER })?.notes.map((note) => note.body), ['antiga', 'nova']);
+});
+
+for (const [label, wake] of [
+  ['the system reports the network is back', (app: Awaited<ReturnType<typeof openApp>>) => app.reconnect()],
+  ['the app returns to the foreground', (app: Awaited<ReturnType<typeof openApp>>) => { app.leave(); app.returnToForeground(); }],
+] as const) {
+  test(`a note that could not be sent goes out once when ${label}`, async (t) => {
+    const server = noteServer();
+    server.beforeWrite(() => Promise.reject(new TypeError('Network request failed')));
+    const game = `${GAME}-${label.length}`;
+    const app = await openWithNotes(t, server, { [game]: [pendingNote('n1', game, 'sem rede')] });
+    await app.until('the failed send', () => server.writes.length === 1);
+    await settle();
+    assert.equal(server.rows.size, 0);
+
+    const reply = Promise.withResolvers<void>();
+    server.beforeWrite(() => reply.promise);
+    await act(async () => wake(app));
+    await app.until('the new send', () => server.writes.length === 2);
+    await act(async () => wake(app));
+    await settle();
+    await act(async () => reply.resolve());
+    await app.until('the empty queue', () => !saved.has(queueKey(game)));
+    await settle();
+    assert.deepEqual(server.writes, ['POST sem rede', 'POST sem rede']);
+    assert.equal(server.rows.get('n1')?.body, 'sem rede');
+  });
+}
+
+test('an edit written offline does not replace a newer edit from another device', async (t) => {
+  const server = noteServer();
+  const game = `${GAME}-edit`;
+  const newer = '2026-12-20T12:00:00.000Z';
+  server.rows.set('n1', { id: 'n1', user_id: USER, game_id: game, body: 'do outro aparelho', image_data_url: null, created_at: '2026-12-20T10:00:00.000Z', updated_at: newer });
+  const app = await openWithNotes(t, server, { [game]: [pendingNote('n1', game, 'daqui', { expectedUpdatedAt: '2026-12-20T10:00:00.000Z' })] });
+  await app.until('the refused edit', () => server.writes.length === 1);
+  await settle();
+  await act(async () => app.reconnect());
+  await act(async () => { app.leave(); app.returnToForeground(); });
+  await settle();
+  assert.deepEqual(server.writes, ['PATCH daqui']);
+  assert.equal(server.rows.get('n1')?.body, 'do outro aparelho');
+  assert.match(saved.get(queueKey(game)) ?? '', /daqui/);
 });

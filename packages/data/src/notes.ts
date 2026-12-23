@@ -317,6 +317,7 @@ export function createNotesClient(options: { port?: DataPort | null; demo?: bool
         gameId: input.note.gameId,
         noteId: input.note.id,
       });
+      if (remote && matchesSavedNote(remote, input.note)) return remote;
       throw new NotesConflictError(remote ? 'changed' : 'deleted', remote);
     });
   };
