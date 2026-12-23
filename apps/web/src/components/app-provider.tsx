@@ -116,6 +116,7 @@ interface AppContextValue extends AccountContextValue {
   availableMonths: string[];
   cycles: ClubCycle[];
   activeCycle: ClubCycle | null;
+  cyclesFailed: boolean;
   clubRevision: number;
   isHistorical: boolean;
   voteLimit: number | null;
@@ -792,7 +793,8 @@ function ClubStateProvider({
     return snapshot && clubId ? { ...snapshot, month: pickMonth(clubId, snapshot.cycles, null, null) } : null;
   });
   const [cycles, setCycles] = useState<ClubCycle[]>(cached?.cycles ?? []);
-  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached));
+  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached?.cycles.length));
+  const [readFailed, setReadFailed] = useState(false);
   const [selectedMonth, setSelectedMonthState] = useState<string | null>(cached?.month ?? null);
   const [clubRevision, setClubRevision] = useState(0);
   const [voteLimit, setVoteLimit] = useState<number | null>(cached?.voteLimit ?? null);
@@ -828,6 +830,7 @@ function ClubStateProvider({
       activeMonthRef.current = active?.month || null;
       selectedRef.current = nextMonth;
       setCycles(nextCycles);
+      setReadFailed(false);
       setSelectedMonthState(nextMonth);
     },
     [clubId],
@@ -849,7 +852,10 @@ function ClubStateProvider({
       return;
     }
     const [cycleState, nextLimit] = await Promise.all([
-      dataClient.readCycles(false),
+      dataClient.readCycles(false).catch((error: unknown) => {
+        if (currentSession.current === session) setReadFailed(true);
+        throw error;
+      }),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
     if (currentSession.current !== session) return;
@@ -918,6 +924,7 @@ function ClubStateProvider({
   }, [clubRevision, queryClient, session]);
 
   const activeCycle = cycles.find((item) => item.status === "active") || null;
+  const cyclesFailed = readFailed && cycles.length === 0;
   const month = selectedMonth || activeCycle?.month || monthKey();
   const availableMonths = useMemo(
     () => (cycles.length ? cycles.map((item) => item.month) : [month]),
@@ -1179,6 +1186,7 @@ function ClubStateProvider({
       availableMonths,
       cycles,
       activeCycle,
+      cyclesFailed,
       clubRevision,
       isHistorical: Boolean(clubId) && month !== activeCycle?.month,
       voteLimit,
@@ -1198,6 +1206,7 @@ function ClubStateProvider({
       dataClient,
       clubRevision,
       cycles,
+      cyclesFailed,
       fetchClubState,
       month,
       previewClubGameUndo,

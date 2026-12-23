@@ -385,3 +385,58 @@ test.describe('a session renewal the server does not answer', () => {
     await expect(enter(page).first()).toBeVisible();
   });
 });
+
+const CYCLE = { id: '66666666-6666-4666-8666-666666666666', club_id: CLUB, month: '2026-12', game_id: GAME, status: 'active', started_at: '2026-12-01T12:00:00.000Z', ends_at: null, closed_at: null, selected_by: MEMBER, game: { id: GAME, title: 'Hades', image_url: null, release_year: 2020, duration_hours: null, platforms: [], custom_club_id: null } };
+const FIRST_GAME = 'Escolha o primeiro jogo do clube';
+const CLAIMS_EMPTY = /Escolha o primeiro jogo|O clube ainda não começou|A estante está vazia|Ainda não há conversa|começa junto com o primeiro ciclo|Ciclo não encontrado/;
+
+for (const [screen, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 900 }]] as const) {
+  test.describe(`club cycles on the ${screen}`, () => {
+    test.use({ viewport });
+
+    const retry = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Tentar de novo' }).first();
+    const showsFailure = async (page: Page, path: string) => {
+      await page.goto(`${CLUB_PAGE}${path}`);
+      await expect(retry(page), path).toBeVisible();
+      await expect(page.getByText(CLAIMS_EMPTY), path).toHaveCount(0);
+    };
+
+    test('a failed read never looks like a club without games, and trying again opens the club', async ({ page, net }) => {
+      net.tables.club_cycles = [CYCLE];
+      net.down.add('club_cycles');
+      for (const path of ['?aba=votacao', '?aba=estante', '']) await showsFailure(page, path);
+      await hydrated(retry(page));
+      net.down.clear();
+      await retry(page).click();
+      await expect(page.getByRole('main').getByText('Hades').first()).toBeVisible();
+      await expect(retry(page)).toHaveCount(0);
+    });
+
+    test('a failed read is an error in the conversation and in a past cycle too', async ({ page, net }) => {
+      net.down.add('club_cycles');
+      for (const path of ['/conversa', '/ciclos/2026-11']) await showsFailure(page, path);
+    });
+
+    test('a failed read keeps showing the copy saved on this device', async ({ page, net }) => {
+      net.tables.club_cycles = [CYCLE];
+      await page.goto(CLUB_PAGE);
+      await expect(page.getByRole('main').getByText('Hades').first()).toBeVisible();
+      net.down.add('club_cycles');
+      const before = net.sent('GET', 'club_cycles').length;
+      await page.reload();
+      await expect.poll(() => net.sent('GET', 'club_cycles').length).toBeGreaterThan(before);
+      await expect(page.getByRole('main').getByText('Hades').first()).toBeVisible();
+      await expect(page.getByText(FIRST_GAME)).toHaveCount(0);
+    });
+
+    test('an empty copy saved on this device does not stand in for a failed read', async ({ page, net }) => {
+      net.tables.club_cycles = [];
+      await page.goto(CLUB_PAGE);
+      await expect(page.getByText(FIRST_GAME)).toBeVisible();
+      net.down.add('club_cycles');
+      await page.reload();
+      await expect(retry(page)).toBeVisible();
+      await expect(page.getByText(FIRST_GAME)).toHaveCount(0);
+    });
+  });
+}

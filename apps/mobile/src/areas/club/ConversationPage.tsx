@@ -5,9 +5,10 @@ import { formatCycle } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Button, IconButton } from '@/ui/button';
-import { EmptyState } from '@/ui/feedback';
+import { EmptyState, ListSkeleton, useReveal } from '@/ui/feedback';
 import { TopBar } from '@/ui/screen';
 import { Conversation } from './conversation/Conversation';
+import { CyclesFailed } from './CyclesFailed';
 import { useClubCycle } from './use-club-cycle';
 
 export function cycleThreadId(cycle: { id?: string; month: string } | null, isDemo: boolean): string | null {
@@ -18,10 +19,19 @@ export function cycleThreadId(cycle: { id?: string; month: string } | null, isDe
 export function ConversationPage() {
   const { userId, isDemo, club } = useApp();
   const { escrever } = useLocalSearchParams<{ escrever?: string }>();
-  const { activeCycle, cycles } = useClubCycle();
+  const { activeCycle, cycles, loaded, failed } = useClubCycle();
+  const { hold } = useReveal(!loaded);
   const threadId = cycleThreadId(activeCycle, isDemo);
   const progress = useClassProgress(activeCycle?.game_id, activeCycle?.month ?? '', false);
   const finished = activeCycle && progress.data?.some((row) => row.user_id === userId && row.status === 'finished') ? [activeCycle.game_id] : [];
+  if (!loaded) {
+    return (
+      <View className="flex-1">
+        <TopBar title="Conversa" back="/clube" />
+        {failed ? <CyclesFailed /> : hold(<ListSkeleton />)}
+      </View>
+    );
+  }
   if (!activeCycle || !threadId) {
     return (
       <View className="flex-1">

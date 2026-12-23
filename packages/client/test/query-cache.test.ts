@@ -389,3 +389,57 @@ test('coming back online refetches only data older than five minutes', async (t)
   assert.equal(fresh, 0);
   assert.equal(old, 1);
 });
+
+test('an empty cycles list is never kept on disk nor restored from an older copy, a list with games is', async () => {
+  const storage = memory();
+  const before = session(1);
+  const cycles = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
+  const none = { cycles: [], months: [], activeMonth: '' };
+  const client = new QueryClient();
+  const running = persistQueries({ queryClient: client, storage, scope: before, buster: 'b' });
+  await running.restored;
+  client.setQueryData(keys.clubCycles(before, 'club-1'), cycles);
+  client.setQueryData(keys.clubCycles(before, 'club-2'), none);
+  running.flush();
+  await settle();
+  running.stop();
+  const stored = storage.getItem(persistedCacheKey('user-1'));
+  assert.ok(stored?.includes('club-1'));
+  assert.ok(!stored.includes('club-2'));
+
+  storage.setItem(persistedCacheKey('user-1'), stored.replace(JSON.stringify(cycles), JSON.stringify(none)));
+  const after = session(2);
+  const next = new QueryClient();
+  const restarted = persistQueries({ queryClient: next, storage, scope: after, buster: 'b' });
+  await restarted.restored;
+  restarted.stop();
+  assert.equal(next.getQueryData(keys.clubCycles(after, 'club-1')), undefined);
+});
+
+test('a refused reread keeps the saved cycles for every later opening', async () => {
+  const storage = memory();
+  const cycles = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
+  const open = async (epoch: number) => {
+    const scope = session(epoch);
+    const client = new QueryClient();
+    const running = persistQueries({ queryClient: client, storage, scope, buster: 'b' });
+    await running.restored;
+    const close = async () => {
+      running.flush();
+      await settle();
+      running.stop();
+    };
+    return { client, queryKey: keys.clubCycles(scope, 'club-1'), close };
+  };
+  const first = await open(1);
+  first.client.setQueryData(first.queryKey, cycles);
+  await first.close();
+
+  for (const epoch of [2, 3]) {
+    const later = await open(epoch);
+    assert.deepEqual(later.client.getQueryData(later.queryKey), cycles);
+    assert.equal(later.client.getQueryState(later.queryKey)?.status, 'success');
+    await assert.rejects(later.client.fetchQuery({ queryKey: later.queryKey, queryFn: () => Promise.reject(new Error('fora do ar')), retry: false }));
+    await later.close();
+  }
+});

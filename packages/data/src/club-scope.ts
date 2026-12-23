@@ -21,20 +21,73 @@ export const clubScopedTables: ReadonlySet<string> = new Set([
 export const CLUB_REQUIRED_MESSAGE = 'Escolha um clube para continuar.';
 export const REST_TIMEOUT_MS = 15_000;
 
-function withTimeout(init: RequestInit | undefined, ms: number): { init: RequestInit; done: () => void } {
+const stopError = (message: string) => Object.assign(new Error(message), { code: 'ABORT_ERR' });
+
+function silenceLimit(caller: AbortSignal | null | undefined, ms: number) {
   const controller = new AbortController();
-  const outer = init?.signal;
-  const abort = () => controller.abort(outer?.reason);
-  if (outer?.aborted) abort();
-  else outer?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(() => controller.abort(new Error('timeout')), ms);
-  return {
-    init: { ...init, signal: controller.signal },
-    done: () => {
-      clearTimeout(timer);
-      outer?.removeEventListener('abort', abort);
-    },
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let fail: (reason: unknown) => void = () => undefined;
+  const stopped = new Promise<never>((_resolve, reject) => {
+    fail = reject;
+  });
+  stopped.catch(() => undefined);
+  const stop = (reason: unknown) => {
+    fail(reason);
+    controller.abort(reason);
   };
+  const leave = () => stop(caller?.reason ?? stopError('aborted'));
+  if (caller?.aborted) leave();
+  else caller?.addEventListener('abort', leave, { once: true });
+  return {
+    signal: controller.signal,
+    async next<T>(step: Promise<T>): Promise<T> {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop(stopError('timeout')), ms);
+      try {
+        return await Promise.race([stopped, step]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    release: () => caller?.removeEventListener('abort', leave),
+  };
+}
+
+type SilenceLimit = ReturnType<typeof silenceLimit>;
+
+async function readText(body: ReadableStream<Uint8Array>, limit: SilenceLimit): Promise<string> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (let part = await limit.next(reader.read()); !part.done; part = await limit.next(reader.read())) {
+      chunks.push(part.value);
+      size += part.value.byteLength;
+    }
+  } finally {
+    limit.release();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+async function fetchWithinSilence(request: typeof fetch, url: URL, init: RequestInit | undefined, ms: number): Promise<Response> {
+  const limit = silenceLimit(init?.signal, ms);
+  try {
+    const response = await limit.next(request(url, { ...init, signal: limit.signal }));
+    const { body } = response;
+    if (body) response.text = () => readText(body, limit);
+    else limit.release();
+    return response;
+  } catch (error) {
+    limit.release();
+    throw error;
+  }
 }
 
 export function scopedFetch(
@@ -80,12 +133,7 @@ export function scopedFetch(
       }
     }
     if (!url.pathname.includes('/rest/v1/')) return baseFetch(url, init);
-    const timed = withTimeout(init, timeoutMs);
-    try {
-      return await baseFetch(url, timed.init);
-    } finally {
-      timed.done();
-    }
+    return fetchWithinSilence(baseFetch, url, init, timeoutMs);
   };
 }
 

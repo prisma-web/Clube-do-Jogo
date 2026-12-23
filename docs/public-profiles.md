@@ -54,7 +54,7 @@ Bloqueios continuam escondendo os registros e as listas de cada lado e impedem s
   `tests/sql/public-game-community.test.ts` (resenhas e listas da página do jogo). Rodam em um
   Postgres descartável com `npm run test:sql -- <arquivo>`.
 - O catálogo sem conta passa pela API só em leituras `GET` (`lib/public-catalog.ts`: `/api/discover` nas
-  ordens do catálogo, `/api/explore`, `/api/explore/lists`, `/api/explore/people`, `/api/search`, `/api/search/all`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
+  ordens do catálogo, `/api/explore`, `/api/explore/lists`, `/api/explore/people`, `/api/search`, `/api/search/all`, `/api/lists/<id>`, `/api/platforms/search`, `/api/games/<id>`, os personagens e as resenhas e listas do jogo). O proxy
   as limita por endereço, no banco (`consume_anonymous_request_limit`, só o service role chama: 60 por minuto
   por IPv4 ou /64 IPv6, guardado como HMAC, e 1200 por minuto para todos sem conta juntos;
   `supabase/migrations/20261130070000_anonymous_catalog_limits.sql`). No modo Cloudflare quem conta é o Worker
@@ -73,6 +73,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 | `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
 | `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
 | `/api/explore/lists`, `/api/explore/people` (abas Listas, Pessoas e Tudo de `/jogos`) | da mesma cópia, sem consulta própria. Sem a cópia, `503` |
+| `/api/lists/<id>` (página de uma lista) | do banco do clube, na hora, sem cópia: uma lista que deixa de ser pública fecha na leitura seguinte |
 | `/api/games/<id>/reviews`, `/api/games/<id>/lists` | da cópia das páginas de jogo, lida na mesma hora que a da comunidade |
 | Prévia do link de um clube (`/c/<slug>` e a imagem) | `public_club_card`, até duas leituras por clube a cada hora cheia (uma da página, outra da imagem) |
 | `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
@@ -100,6 +101,11 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 - **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta a página
   usa a API do site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. No app a busca pede login. Os filtros de gênero
   e ano usam só os jogos de catálogo de cada lista, guardados na cópia.
+- **Página de uma lista.** `fetchPublicListDetail` (`packages/data/src/diary.ts`) lê a lista com o `POSTGREST_SERVICE_ROLE_KEY`, que não passa pelo RLS. Por isso a
+  consulta pede só `visibility = 'public'`, e `public_profile` diz se o dono pode ser visto (nem trancado, nem excluído). Jogos de clube saem da
+  resposta. Lista privada, "Seguidores", de perfil trancado, de conta excluída, só com jogos de clube ou inexistente recebem o mesmo `404`, com as mesmas
+  duas leituras. `tests/api/web-cf-visitor-list.test.ts` confere cada caso, e `tests/parity/visitor-reads.test.ts` compara a regra com o que `anon` lê.
+  No app essa página pede login.
 - **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos, e das páginas de jogo em até 72, pela soma com a CDN. No Início o limite
   é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
   `clube-cgdb` some na leitura seguinte. As cópias guardadas somem em até 12 minutos na CDN da Vercel e em até 15 no
@@ -120,7 +126,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   sem conta procura só nas listas da cópia (saem das 200 públicas mais novas, menos as que a cópia descarta) e nas 200 primeiras pessoas que `search_people`
   devolve sem texto. Quem está além delas só aparece para quem entrou.
 - **No navegador e no app**, a página do jogo sem conta lê `/api/catalog/games/<id>` e só vai ao banco do clube quando
-  o jogo não tem ficha. Perfis, listas, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
+  o jogo não tem ficha. Perfis, resenhas da ficha, textos da equipe e convites ainda são lidos direto da Data
   API por quem abre essas páginas.
 
 `robots.txt` pede aos buscadores que não abram `/perfil`, `/listas`, `/convite` e `/novidades`. Essas páginas leem o

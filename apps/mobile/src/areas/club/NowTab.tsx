@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useClassProgress, useCycles } from '@clube-do-jogo/client';
-import { projectedProgress, withProjectedProgress, type GameStatus } from '@clube-do-jogo/domain';
+import { useClassProgress } from '@clube-do-jogo/client';
+import { clubStartCopy, projectedProgress, withProjectedProgress, type GameStatus } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go } from '@/lib/nav';
 import { Text } from '@/ui/base';
 import { RetrospectiveBanner } from '@/areas/retrospective/banner';
 import { Button } from '@/ui/button';
-import { EmptyState, Reveal, Skeleton } from '@/ui/feedback';
+import { Reveal, Skeleton } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { CycleActions, CycleHero } from './CycleHero';
+import { CyclesFailed } from './CyclesFailed';
 import { NextMeetingCard } from './NextMeetingCard';
 import { useClubCycle } from './use-club-cycle';
 
@@ -40,10 +41,8 @@ function HeroSkeleton() {
 export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; onOpenMembers: () => void; conversation: ReactNode }) {
   const { userId, isAdmin, club } = useApp();
   const clubId = club?.id ?? null;
-  const { activeCycle, loaded } = useClubCycle();
-  const cycles = useCycles();
-  const cyclesFailed = cycles.isError;
-  const pending = !loaded && !cyclesFailed;
+  const { activeCycle, cycles, loaded, failed } = useClubCycle();
+  const start = clubStartCopy({ admin: isAdmin, started: cycles.length > 0 });
   const game = activeCycle?.game ?? null;
   const progress = useClassProgress(game?.id, activeCycle?.month ?? '', false);
   const [diaryStatus, setDiaryStatus] = useState<{ gameId: string; status: GameStatus | null } | null>(null);
@@ -53,7 +52,7 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
 
   return (
     <View className="gap-4">
-      <Reveal loading={pending} skeleton={<HeroSkeleton />}>
+      <Reveal loading={!loaded && !failed} skeleton={<HeroSkeleton />}>
         {() =>
           game && activeCycle ? (
             <CycleHero
@@ -63,15 +62,15 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
               onOpenProgress={onOpenMembers}
               actions={<CycleActions game={game} onStatus={(status) => setDiaryStatus({ gameId: game.id, status })} />}
             />
-          ) : loaded ? (
+          ) : failed ? (
+            <CyclesFailed />
+          ) : (
             <Card className="min-h-52 justify-center px-5 py-6">
               <Text display className="text-title3">
-                {isAdmin ? 'Escolha o primeiro jogo do clube' : 'O clube ainda não começou'}
+                {start.title}
               </Text>
               <Text className="mt-1 text-subhead text-label-2">
-                {isAdmin
-                  ? 'Abra um jogo no catálogo e defina-o como jogo do clube. A conversa e a votação abrem junto.'
-                  : 'Quando um administrador escolher o primeiro jogo, ele aparece aqui.'}
+                {start.message}
               </Text>
               {isAdmin ? (
                 <View className="mt-4 self-start">
@@ -79,9 +78,7 @@ export function NowTab({ slug, onOpenMembers, conversation }: { slug: string; on
                 </View>
               ) : null}
             </Card>
-          ) : cyclesFailed ? (
-            <EmptyState icon="alert-circle" title="Não foi possível carregar" action={<Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void cycles.refetch()} />} />
-          ) : null
+          )
         }
       </Reveal>
       <RetrospectiveBanner />
