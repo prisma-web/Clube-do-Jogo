@@ -5,7 +5,7 @@ import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClientSession } from '@clube-do-jogo/client';
-import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS, REST_TIMEOUT_MS } from '@clube-do-jogo/data';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -290,6 +290,61 @@ test('a failed cycles read is an error in the app, unless a copy with games is s
   await readAgain();
   assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
 });
+
+const refusedCycles: Reply = async () => Response.json({ message: 'boom' }, { status: 500 });
+const hungCycles: Reply = () => new Promise(() => undefined);
+
+for (const [label, failure] of [
+  ['fails', refusedCycles],
+  ['hangs', hungCycles],
+] as const) {
+  test(`a first opening whose cycles read ${label} opens the account, leaves the error to the club after one read and recovers by itself`, async (t) => {
+    const real = globalThis.setTimeout;
+    t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === REST_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+    const [{ useAppInternal }, { useClubCycle }] = await Promise.all([appProvider, import('../../apps/mobile/src/areas/club/use-club-cycle')]);
+    const clubId = '33333333-3333-4333-8333-333333333333';
+    let answer: Reply = failure;
+    let reads = 0;
+    let view: ReturnType<typeof useClubCycle> | null = null;
+    const shown: string[] = [];
+    const Cycle = () => {
+      view = useClubCycle();
+      shown.push(view.failed ? 'error' : view.loaded ? 'loaded' : 'waiting');
+      return null;
+    };
+    const ClubScreen = () => {
+      const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
+      const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+      return React.createElement(ClientProvider, { value: session }, ready && userId ? React.createElement(Cycle) : null);
+    };
+    const app = await openApp(online, true, {
+      Child: ClubScreen,
+      rest(url) {
+        if (url.pathname.endsWith('/club_memberships')) return [{ role: 'owner', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+        if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+        reads += 1;
+        return answer();
+      },
+    });
+    t.after(app.close);
+    await app.until('the club screen', () => shown.length > 0);
+    assert.equal(app.current().error, null);
+    assert.deepEqual(app.current().clubs.map((club) => club.name), ['Clube']);
+    assert.equal(app.current().clubId, clubId);
+    assert.deepEqual([...new Set(shown)], ['error']);
+    assert.equal(reads, 1);
+
+    answer = async () => Response.json([{ id: 'c1', month: '2026-10', status: 'closed', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }]);
+    await act(async () => app.returnToForeground(online));
+    await app.until('the cycles', () => !!view?.loaded && app.current().months.includes('2026-10'));
+    assert.equal(view!.failed, false);
+    assert.equal(app.current().activeMonth, '2026-10');
+
+    await act(async () => app.current().signOut());
+    await app.until('the sign-out', () => app.current().userId === null);
+    assert.deepEqual(app.view(), signedOut);
+  });
+}
 
 test('the Cloudflare app opened offline signs in once the API answers', async () => {
   const app = await openApp(offline);
