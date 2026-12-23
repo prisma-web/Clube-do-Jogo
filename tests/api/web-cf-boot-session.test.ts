@@ -130,7 +130,7 @@ const { retryWebSession } = await import('../../apps/web/src/lib/web-session');
 const { webQueryClient } = await import('../../apps/web/src/lib/query-client');
 const shared = createRequire(import.meta.url);
 const { onlineManager, QueryClient, QueryClientProvider, useQuery } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
-const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
+const { PERSISTED_CACHE, useBillingProducts, useInvitePreview } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -390,17 +390,20 @@ test('an open account whose renewal hangs says so once, holds the screens and fi
   const realNow = Date.now;
   let later = 0;
   t.mock.method(Date, 'now', () => realNow() + later);
-  const screens = [0, 1].map(() => ({ status: '', waiting: '' }));
+  const token = () => harness.ports!.auth.getAccessToken();
+  const lateFailure = Promise.withResolvers<void>();
+  const shop = { request: async () => (await token(), Response.json({ products: [] })) };
+  let screens: string[] = [];
   let openScreens = () => {};
   const Screen = () => {
     const [open, setOpen] = React.useState(false);
     openScreens = () => setOpen(true);
-    const [first, second] = ['first', 'second'].map((name) =>
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      useQuery({ queryKey: ['screen', name], enabled: open, queryFn: () => harness.ports!.auth.getAccessToken() }),
-    );
-    Object.assign(screens[0], { status: first.status, waiting: first.fetchStatus });
-    Object.assign(screens[1], { status: second.status, waiting: second.fetchStatus });
+    screens = [
+      useQuery({ queryKey: ['screen', 'first'], enabled: open, queryFn: token }),
+      useQuery({ queryKey: ['screen', 'fails late'], enabled: open, queryFn: () => token().catch((error) => lateFailure.promise.then(() => Promise.reject(error))) }),
+      useInvitePreview('convite', open),
+      useBillingProducts(open ? shop : null),
+    ].map(({ status, fetchStatus }) => `${status} ${fetchStatus}`);
     return null;
   };
   const web = await openWeb(signedIn, undefined, 'clube-membro=1', webQueryClient(), Screen);
@@ -413,13 +416,13 @@ test('an open account whose renewal hangs says so once, holds the screens and fi
     openScreens();
     web.club().refresh();
   });
-  assert.deepEqual(screens, [{ status: 'pending', waiting: 'fetching' }, { status: 'pending', waiting: 'fetching' }]);
+  assert.deepEqual(screens, Array(4).fill('pending fetching'));
   await pastTheLimit();
   await web.settle();
   assert.equal(web.app().sessionUnavailable, true);
   assert.equal(web.app().user?.id, USER);
   assert.deepEqual(toasts, []);
-  assert.deepEqual(screens, [{ status: 'pending', waiting: 'paused' }, { status: 'pending', waiting: 'paused' }]);
+  assert.deepEqual(screens, ['pending paused', 'pending fetching', 'pending paused', 'pending paused']);
 
   net.refresh = signedIn;
   net.memberships = async () => Response.json([{ role: 'member', joined_at: '2026-01-01', clubs: { id: 'club-2', name: 'Outro clube', slug: 'outro', archived_at: null, club_settings: null } }]);
@@ -428,7 +431,9 @@ test('an open account whose renewal hangs says so once, holds the screens and fi
   await act(async () => retryWebSession());
   await web.settle();
   assert.equal(web.app().sessionUnavailable, false);
-  assert.deepEqual(screens, [{ status: 'success', waiting: 'idle' }, { status: 'success', waiting: 'idle' }]);
+  await act(async () => lateFailure.resolve());
+  await web.settle();
+  assert.deepEqual(screens, Array(4).fill('success idle'));
   assert.equal(onlineManager.isOnline(), true);
   assert.deepEqual(web.club().clubs.map(({ id }) => id), ['club-2']);
   await web.close();

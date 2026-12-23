@@ -259,10 +259,17 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     const stopRefresh = authSource.bindAppState();
     let mounted = true;
     let hydrateRequest = 0;
+    let pendingHydration: ReturnType<typeof setTimeout> | null = null;
+    const cancelHydration = () => {
+      hydrateRequest += 1;
+      if (pendingHydration !== null) clearTimeout(pendingHydration);
+      pendingHydration = null;
+    };
     let started = false;
     let restored: { userId: string; generation: number; seeded: ClubSessionLoad } | null = null;
     let restoreFailed = false;
     cancelRestoreRef.current = () => {
+      cancelHydration();
       restored = null;
       restoreFailed = false;
       holdQueries(false);
@@ -404,7 +411,6 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       holdQueries(true);
       showSession(stored.userId, seeded);
     });
-    let pendingHydration: ReturnType<typeof setTimeout> | null = null;
     const initialSessionGate = createInitialSessionGate();
     const scheduleHydrate = (session: SourceSession | null, signedIn = false) => {
       if (pendingHydration !== null) clearTimeout(pendingHydration);
@@ -448,7 +454,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     return () => {
       mounted = false;
       clearSeededRetry();
-      if (pendingHydration !== null) clearTimeout(pendingHydration);
+      cancelHydration();
       generationRef.current += 1;
       stopListening();
       stopWaiting();

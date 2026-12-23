@@ -483,6 +483,31 @@ test('signing out while the server hangs leaves the account at once, says it was
   assert.equal(app.view().token, 'signed-in-refresh');
 });
 
+test('a renewal answered in the same instant as the sign-out does not bring the account back while the device is slow', async (t) => {
+  const app = await openApp(online);
+  t.after(app.close);
+  await app.until('the sign-in', () => app.current().userId === USER);
+  const erased = Promise.withResolvers<void>();
+  t.mock.method(storage, 'removeItem', async (key: string) => {
+    await erased.promise;
+    saved.delete(key);
+  });
+  let leaving: Promise<void> | undefined;
+  await act(async () => {
+    await app.auth.getAccessToken({ forceRefresh: true });
+    leaving = app.current().signOut();
+    await tick();
+  });
+  await act(tick);
+  assert.equal(app.current().userId, null);
+  await act(async () => {
+    erased.resolve();
+    await leaving;
+  });
+  await act(tick);
+  assert.deepEqual(app.view(), signedOut);
+});
+
 test('a sign-in that lands while the Cloudflare app rechecks a failed restore keeps the new session', async () => {
   const app = await openApp(offline);
   const answer = Promise.withResolvers<Response>();
