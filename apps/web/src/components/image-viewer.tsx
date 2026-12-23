@@ -6,6 +6,7 @@ import Lightbox, { type ControllerRef } from 'yet-another-react-lightbox';
 import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 import 'yet-another-react-lightbox/styles.css';
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { CatalogImage } from '@/components/catalog-image';
 import { useBackDismiss } from '@/hooks/use-back-dismiss';
 import { prefersReducedMotion } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -170,7 +171,7 @@ export function ImageViewer({ title, images, thumbnails = images, open, onOpenCh
                                   aria-current={i === current || undefined}
                                   className={cn('h-12 w-16 shrink-0 overflow-hidden rounded-[8px] transition-opacity', i === current ? 'media-thumb-active' : 'opacity-50 hover:opacity-100')}
                                 >
-                                  <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+                                  <CatalogImage src={url} sizes="64px" alt="" loading="lazy" className="size-full object-cover" />
                                 </button>
                               ))}
                             </div>

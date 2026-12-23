@@ -31,7 +31,7 @@ export function NomineeArt({
   className?: string;
 }) {
   if (imageUrl?.trim())
-    return <Poster thumb={compact} src={imageUrl} title={title} gameId={gameId} className={cn("w-full", className)} />;
+    return <Poster thumb={compact} phoneGrid={!compact} src={imageUrl} title={title} gameId={gameId} className={cn("w-full", className)} />;
   const Icon = kindIcon[kind] ?? Award;
   const frame = cn(
     "flex aspect-[3/4] w-full overflow-hidden bg-fill-3 shadow-[inset_0_0_0_0.5px_var(--separator)]",

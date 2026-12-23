@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Play } from "lucide-react";
 import Link from "@/components/app-link";
 import { SectionLink } from "@/components/section-link";
+import { CatalogImage, useCatalogImage } from "@/components/catalog-image";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { notesHref, registrosHref } from "@/components/diary/parts";
 import { personal } from "@/components/diary/scope";
@@ -127,8 +128,12 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
 
 const GLOW_PX = 32;
 const GLOW_BOX = 1024;
+const ART_SIZES = "(min-width: 720px) max(42vw, 640px), 100vw";
+const POSTER_SIZES = "(min-width: 640px) 144px, 112px";
 
-function ArtGlow({ src }: { src: string }) {
+function ArtGlow({ src, sizes }: { src: string; sizes: string }) {
+  const { source, fallBack } = useCatalogImage(src, sizes);
+  const { srcSet } = source;
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const image = new Image();
@@ -136,16 +141,24 @@ function ArtGlow({ src }: { src: string }) {
     image.onload = () => {
       const context = canvas.current?.getContext("2d");
       if (!context) return;
-      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      const scale = GLOW_PX / Math.min(image.naturalWidth, image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
       context.clearRect(0, 0, GLOW_PX, GLOW_PX);
       context.filter = `blur(${(6 * GLOW_PX) / 64}px) saturate(1.5)`;
-      context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, GLOW_PX, GLOW_PX);
+      context.drawImage(image, (GLOW_PX - width) / 2, (GLOW_PX - height) / 2, width, height);
     };
+    image.onerror = fallBack;
+    if (srcSet) {
+      image.sizes = sizes;
+      image.srcset = srcSet;
+    }
     image.src = src;
     return () => {
       image.onload = null;
+      image.onerror = null;
     };
-  }, [src]);
+  }, [src, srcSet, sizes, fallBack]);
   return (
     <span
       aria-hidden
@@ -192,7 +205,7 @@ export function CycleHero({
       aria-label={`${name}: ${game.title}`}
       className={cn("card relative isolate overflow-hidden", art && "min-[720px]:grid min-[720px]:grid-cols-[minmax(0,1fr)_42%]")}
     >
-      {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} />}
+      {(art || game.image_url) && <ArtGlow src={art || gameCoverUrl(game.image_url)} sizes={art ? ART_SIZES : POSTER_SIZES} />}
       {art && (
         <GameLink
           game={game}
@@ -201,8 +214,9 @@ export function CycleHero({
           draggable={false}
           className="relative block aspect-[5/2] bg-fill-3 min-[720px]:order-2 min-[720px]:aspect-auto"
         >
-          <img
+          <CatalogImage
             src={art}
+            sizes={ART_SIZES}
             alt=""
             loading="eager"
             fetchPriority="high"
@@ -216,6 +230,7 @@ export function CycleHero({
         <div className="flex gap-4 sm:gap-6">
           <Poster
             eager
+            sizes={POSTER_SIZES}
             src={game.image_url}
             title={game.title}
             gameId={game.id}

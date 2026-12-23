@@ -71,9 +71,9 @@ export function MonthCard({ game, cycle, onOpenProgress }: { game: Game; cycle: 
   const timing = cycleTiming(cycle, false);
   return (
     <section aria-label={`${name}: ${game.title}`} className="month-card">
-      <CoverTint src={game.image_url} />
+      <CoverTint src={game.image_url} sizes="280px" />
       <GameLink game={game} aria-hidden tabIndex={-1} draggable={false} className="month-card-cover">
-        <EdgeCover eager game={game} className="size-full" />
+        <EdgeCover eager sizes="280px" game={game} className="size-full" />
       </GameLink>
       <div className="month-card-text scene-text">
         <p className="flex items-baseline justify-between gap-4 text-subhead text-white/85">
