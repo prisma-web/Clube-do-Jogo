@@ -454,6 +454,17 @@ for (const [label, left, user] of [
   });
 }
 
+test('opened offline, the page says the session is unavailable once another tab finishes the sign-out and the network is still out', async () => {
+  const web = await openWeb(offline, undefined, '', undefined, undefined, { [PENDING_SIGN_OUT]: '' });
+  assert.deepEqual([web.app().sessionKnown, web.app().sessionUnavailable], [true, false]);
+  local.removeItem(PENDING_SIGN_OUT);
+  await web.fire(win, 'focus', offline);
+  assert.equal(web.app().sessionUnavailable, true);
+  await web.fire(win, 'online', signedIn);
+  assert.equal(web.app().user?.id, USER);
+  await web.close();
+});
+
 test('a sign-out the browser cannot remember says it failed, because a reload opens the account again', async (t) => {
   t.after(() => Object.assign(net, { logout: confirmed }));
   const web = await openWeb(signedIn);

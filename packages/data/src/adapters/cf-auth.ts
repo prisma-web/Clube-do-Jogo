@@ -358,6 +358,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     return left !== null && (!left || sessionIdOf(session.accessToken) === left);
   };
 
+  const rememberOpened = (sessionId: string, openedBefore: string | null | undefined) => {
+    const opened = browser?.opened();
+    if (opened === openedBefore) browser?.open(sessionId);
+    else if (opened !== sessionId && signOutLeft() === null) browser?.open('');
+  };
+
   const endBrowserSession = async (scope: 'current' | 'all') => {
     const last = await knownCode();
     await endSession(scope, null, last);
@@ -432,7 +438,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await drop();
       return null;
     }
-    if (browser?.opened() === openedBefore) browser?.open(sessionIdOf(body.session.accessToken));
+    rememberOpened(sessionIdOf(body.session.accessToken), openedBefore);
     cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken, refreshToken && sent ? { refreshToken, code: sent } : null);

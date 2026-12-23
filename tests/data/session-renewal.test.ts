@@ -350,6 +350,79 @@ describe('a sign-out the server did not confirm', () => {
     await endedOnServer(active);
   });
 
+  it('is not forgotten when a late renewal of an older session answers after it', async () => {
+    const { h, open, active, device } = await world();
+    const [slow, tab] = [open('web', device), open('web', device)];
+    assert.ok(await slow.port.session());
+    h.advance(RENEWAL_MS);
+    const late = Promise.withResolvers<void>();
+    slow.net.travelling = { '/v1/auth/refresh': late.promise };
+    const old = device.token;
+    const renewing = slow.port.getAccessToken();
+    await settle();
+    device.token = old;
+    await tab.port.signOut();
+    await tab.port.verifyEmailCode(ANA.email, await emailCode(h, tab.port));
+    const newest = device.token;
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    late.resolve();
+    await renewing;
+    device.token = newest;
+    assert.equal(await open('web', device).port.session(), null);
+    await endedOnServer(active);
+  });
+
+  it('leaves a Google sign-in alone when two tabs had opened the same session at once', async () => {
+    const { h, open, device } = await world();
+    const [tab, other] = [open('web', device), open('web', device)];
+    assert.ok((await Promise.all([tab.port.session(), other.port.session()])).every(Boolean));
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    device.token = (await h.signInWeb(ANA)).refreshToken;
+    assert.ok(await open('web', device).port.session());
+  });
+
+  it('stays signed out after a reload when a late renewal put the cookie of an older session back', async () => {
+    const { h, open, device } = await world();
+    const [slow, tab] = [open('web', device), open('web', device)];
+    assert.ok(await slow.port.session());
+    h.advance(RENEWAL_MS);
+    const late = Promise.withResolvers<void>();
+    slow.net.travelling = { '/v1/auth/refresh': late.promise };
+    const renewing = slow.port.getAccessToken();
+    await settle();
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.session());
+    tab.net.state = 'up';
+    assert.ok(await tab.port.verifyEmailCode(ANA.email, await emailCode(h, tab.port)));
+    late.resolve();
+    assert.ok(await renewing);
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    assert.equal(await open('web', device).port.session(), null);
+  });
+
+  it('stays signed out after a reload when the renewals of two sessions crossed and neither was recorded', async () => {
+    const { h, open, device } = await world();
+    const [slow, tab] = [open('web', device), open('web', device)];
+    const [first, second] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    slow.net.travelling = { '/v1/auth/refresh': first.promise };
+    const renewing = slow.port.session();
+    await settle();
+    device.token = (await h.signInWeb(ANA)).refreshToken;
+    tab.net.travelling = { '/v1/auth/refresh': second.promise };
+    const opening = tab.port.session();
+    await settle();
+    first.resolve();
+    assert.ok(await renewing);
+    second.resolve();
+    assert.ok(await opening);
+    tab.net.state = 'down';
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    assert.equal(await open('web', device).port.session(), null);
+  });
+
   it('does not stop the account Google opened from being asked for again after a failed first renewal', async () => {
     const { h, open, device } = await left('down');
     device.token = (await h.signInWeb(ANA)).refreshToken;
