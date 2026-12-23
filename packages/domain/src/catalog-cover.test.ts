@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COVER_THUMB_MAX, avatarImageWidth, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
+import { avatarImageWidth } from './avatar';
+import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
