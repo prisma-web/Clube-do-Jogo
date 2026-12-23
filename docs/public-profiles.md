@@ -97,8 +97,8 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
   o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
-- **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta o site e o
-  app pedem ao site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. Os filtros de gênero
+- **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta a página
+  usa a API do site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. No app a busca pede login. Os filtros de gênero
   e ano usam só os jogos de catálogo de cada lista, guardados na cópia.
 - **Atraso.** Quem tranca o perfil, esconde algo ou apaga a conta some da busca em até 60 minutos, e das páginas de jogo em até 72, pela soma com a CDN. No Início o limite
   é 77 minutos, pela soma da cópia, dos 5 minutos de `explore_cache` e dos 12 da CDN. Um jogo retirado do
