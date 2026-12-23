@@ -17,14 +17,17 @@ jobs on D1 `ops`. The web and the app use it only in Cloudflare mode (`NEXT_PUBL
 | `GET /v1/auth/methods` | `{ "methods": ["google", "email_code"] }`; `email_code` is there only while the [email code](#email-code-sign-in) is configured, and the clients hide the option without it |
 | `POST /v1/auth/email/start` | `{ email }` → always `202 { "ok": true }`; emails an eight-digit code when the address has an account |
 | `POST /v1/auth/email/verify` | `{ email, code, platform: "web" \| "mobile" }`. Web: sets the `__Host-refresh_token` cookie and returns `{ access_token, expires_in, user }`. App: the same body as `/exchange` |
-| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; an old token reused after 10 s revokes the session |
+| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it. Repeating the request returns the same next token until that token is used, so a lost reply does not end the session. After that, an old token revokes the session once 10 s have passed since it was rotated |
 | `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, or one rotated in the last 10 s |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
 | `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 
 Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authenticated"`, `aud` and `iss`. Sessions
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
-D1 keeps only hashes of refresh tokens and exchange codes.
+D1 keeps only hashes of refresh tokens and exchange codes. The next refresh token is an HMAC of the current one, under a
+key derived from `JWT_SIGNING_KEY`, which is how the Worker returns it again without storing it. While that next token is
+unused, a copy of the previous one still opens the session: the price of recovering a member whose reply was lost.
+Rotating `JWT_SIGNING_KEY` ends that recovery for replies lost just before it, and nothing else.
 
 A callback whose `state` is missing, unknown, expired or already used, or whose web state cookie does not match, signs
 nobody in and redirects with `?error=invalid_state`. The `state` of an app sign-in starts with the app's scheme

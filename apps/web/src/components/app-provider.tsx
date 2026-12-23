@@ -38,8 +38,9 @@ import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from
 import { createDataPort } from "@/lib/supabase/client";
 import { clearAccountCache, readAccountCache, writeAccountCache } from "@/lib/account-cache";
 import { cfBackend } from "@/lib/cf-backend";
-import { rememberMember } from "@/lib/member-hint";
-import { signOutOfWeb, watchWebSession } from "@/lib/web-session";
+import { isRememberedMember, rememberMember } from "@/lib/member-hint";
+import { showsSessionRetry } from "@/lib/session-paths";
+import { retryWebSession, signOutOfWeb, watchWebSession } from "@/lib/web-session";
 import { apiFetch } from "@/lib/api-client";
 import { catalogVisitorEdge, webApiTransport } from "@/lib/catalog-edge";
 import type {
@@ -63,7 +64,7 @@ import { keepLoading } from "@/lib/keep-loading";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import { authMessage, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { authMessage, markRewardGrantSeen, nextUnseenRewardGrant, SESSION_RETRY, type ProductUpdateDigest } from "@clube-do-jogo/domain";
 import { demoClubCycles } from "@clube-do-jogo/domain/demo";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
@@ -102,6 +103,7 @@ interface AccountContextValue {
   notify: (message: string) => void;
   showError: (error: unknown) => void;
   sessionKnown: boolean;
+  sessionUnavailable: boolean;
   productUpdate: ProductUpdateDigest | null;
 }
 
@@ -335,6 +337,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     isDemo ? { id: "demo-user", email: "artur@clubedojogo.com" } : null,
   );
   const [sessionKnown, setSessionKnown] = useState(isDemo);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
@@ -447,6 +450,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isDemo]);
 
+  const reportUnavailable = useEffectEvent((error: unknown) => {
+    setSessionKnown(true);
+    setSessionUnavailable(true);
+    if (showsSessionRetry(pathname, isRememberedMember())) return;
+    toast.show({
+      message: authMessage(error, "Não foi possível restaurar sua sessão."),
+      tone: "error",
+      duration: 5000,
+      action: { label: SESSION_RETRY.action, onAction: () => void retryWebSession() },
+    });
+  });
+
   useEffect(() => {
     if (isDemo) return;
     const apply = (event: string, next: AccountContextValue["user"]) => {
@@ -458,6 +473,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       knownIdentity.current = nextId;
       setSessionKnown(true);
+      setSessionUnavailable(false);
       setUser((current) => {
         if (!next) return null;
         if (current?.id === next.id && event !== "USER_UPDATED")
@@ -477,10 +493,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
         return;
       }
-      setSessionKnown(true);
-      toast.show({ message: authMessage(change.error, "Não foi possível restaurar sua sessão."), tone: "error", duration: 5000 });
+      reportUnavailable(change.error);
     });
-  }, [isDemo, queryClient, toast]);
+  }, [isDemo, queryClient]);
 
   useEffect(() => {
     if (isDemo || !userId) return;
@@ -695,6 +710,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify,
       showError,
       sessionKnown,
+      sessionUnavailable,
       productUpdate,
     }),
     [
@@ -707,6 +723,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       runOperation,
       runOptimistic,
       sessionKnown,
+      sessionUnavailable,
       setTheme,
       showError,
       signOut,

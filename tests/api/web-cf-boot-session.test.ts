@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { afterEach, mock, test } from 'node:test';
+import { afterEach, mock, test, type TestContext } from 'node:test';
+import { CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -53,6 +54,7 @@ const doc = Object.assign(new EventTarget(), {
   nodeType: 9,
   activeElement: null,
   visibilityState: 'visible',
+  cookie: '',
   documentElement: { dataset: {} as Record<string, string>, style: {}, removeAttribute() {} },
   querySelector: () => null,
 });
@@ -121,6 +123,7 @@ const [{ ClubProvider, useClub }, { AppProvider, useAppPick }] = await Promise.a
   import('../../apps/web/src/components/app-provider'),
 ]);
 
+const { retryWebSession } = await import('../../apps/web/src/lib/web-session');
 const shared = createRequire(import.meta.url);
 const { QueryClient, QueryClientProvider } = shared('@tanstack/react-query') as typeof import('@tanstack/react-query');
 const { PERSISTED_CACHE } = shared('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
@@ -145,8 +148,9 @@ afterEach(async () => {
   for (const close of [...open]) await close();
 });
 
-async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }]) {
+async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'Clube', slug: 'clube', role: 'member' }], cookie = '') {
   seedCaches(clubs);
+  doc.cookie = cookie;
   toasts.length = 0;
   net.refresh = boot;
   net.refreshes = 0;
@@ -165,10 +169,10 @@ async function openWeb(boot: Reply, clubs: unknown[] = [{ id: 'club-1', name: 'C
   );
   harness.ports = ports;
   let club: ReturnType<typeof useClub> | null = null;
-  let app: { user: { id: string } | null; sessionKnown: boolean } | null = null;
+  let app: { user: { id: string } | null; sessionKnown: boolean; sessionUnavailable: boolean } | null = null;
   const Probe = () => {
     club = useClub();
-    app = useAppPick('user', 'sessionKnown');
+    app = useAppPick('user', 'sessionKnown', 'sessionUnavailable');
     return null;
   };
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
@@ -315,4 +319,62 @@ test('the Cloudflare web closed while offline stops asking the API', async () =>
   await act(tick);
   assert.equal(net.refreshes, 1);
   assert.deepEqual(cachedKeys(), ALL_CACHES);
+});
+
+function shortenLimit(t: TestContext) {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+}
+
+const pastTheLimit = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+
+test('the Cloudflare web whose renewal hangs stops waiting, keeps the caches and recovers on another try', async (t) => {
+  shortenLimit(t);
+  const web = await openWeb(() => new Promise(() => {}));
+  await pastTheLimit();
+  assert.equal(web.app().sessionKnown, true);
+  assert.equal(web.app().sessionUnavailable, true);
+  assert.deepEqual(cachedKeys(), ALL_CACHES);
+  net.refresh = signedIn;
+  await act(async () => retryWebSession());
+  await web.settle();
+  assert.equal(web.app().user?.id, USER);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.equal(web.club().accountId, USER);
+  assert.equal(net.refreshes, 2);
+  await web.close();
+});
+
+test('the Cloudflare web opens by itself when the slow renewal answers after the limit', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const web = await openWeb(() => slow.promise);
+  await pastTheLimit();
+  assert.equal(web.app().sessionUnavailable, true);
+  slow.resolve(await signedIn());
+  await web.settle();
+  assert.equal(web.app().user?.id, USER);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.equal(net.refreshes, 1);
+  await web.close();
+});
+
+test('the Cloudflare web signs out when the slow renewal ends in a refusal', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const web = await openWeb(() => slow.promise);
+  await pastTheLimit();
+  slow.resolve(await revoked());
+  await web.settle();
+  assert.equal(web.app().user, null);
+  assert.equal(web.app().sessionUnavailable, false);
+  assert.deepEqual(signedOutCaches(), []);
+  await web.close();
+});
+
+test('a browser that knows its member leaves the message to the retry screen', async () => {
+  const web = await openWeb(offline, undefined, 'clube-membro=1');
+  assert.equal(web.app().sessionUnavailable, true);
+  assert.deepEqual(sessionToasts(), []);
+  await web.close();
 });

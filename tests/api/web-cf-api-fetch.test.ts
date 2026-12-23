@@ -58,6 +58,12 @@ test('while cf-api is down the request still goes out, as a visitor', async () =
   assert.deepEqual(calls.map(({ path, authorization }) => [path, authorization]), [['/api/discover', null]]);
 });
 
+test('while cf-api is down a member route fails as unavailable, not as signed out', async () => {
+  refresh = () => new Response(null, { status: 503 });
+  answer = () => new Response(null, { status: 401 });
+  await assert.rejects(apiFetch('/api/account/export'), { name: 'CfAuthError', status: 503 });
+});
+
 test('a caller that gives up does not wait for a hanging session', async (t) => {
   refreshes = 0;
   hangingRefresh(t, () => new Response(null, { status: 500 }));
@@ -96,6 +102,14 @@ test('a caller that gives up does not wait for a hanging renewal', async (t) => 
   const timeout = await settled(apiFetch('/api/push/subscribe', { method: 'DELETE', signal: AbortSignal.timeout(20) }));
   assert.equal((timeout as Error).name, 'TimeoutError');
   assert.equal(calls.length, 1);
+});
+
+test('a refused token whose renewal fails is reported as unavailable, not as signed out', async () => {
+  refresh = session;
+  answer = () => new Response(null, { status: 401 });
+  assert.ok(await webCf()?.auth.getAccessToken());
+  refresh = () => new Response(null, { status: 503 });
+  await assert.rejects(apiFetch('/api/account/export'), { name: 'CfAuthError', status: 503 });
 });
 
 test('a renewal that brings the refused token back does not repeat the request', async () => {

@@ -852,6 +852,10 @@ sem nada vencido não toca no Postgres. Os passos de conta, domínio e segredos 
       depois que o JWKS e `/health` não mudaram. O cron `*/5 * * * *` começa na hora; com a
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
       `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
+- [ ] **Limite de tempo na renovação da sessão.** Publique o Worker antes do merge do site e antes da versão do app que
+      leva o limite. O Worker novo atende o site e os apps antigos. O contrário não vale: o site novo desiste de esperar em
+      8 s e repete o pedido, e o Worker antigo encerra a sessão de quem repete um token já trocado depois de 10 s. Pelo
+      mesmo motivo, para voltar atrás, reverta o site antes do Worker. Não há migração do D1.
 - [ ] **Aviso diário de votos pendentes.** Publique o Worker depois que a migração
       `20261223120000_pending_vote_reminders.sql` estiver no Neon e o job **Database migrations** tiver atualizado o
       cache da Data API (se ele só avisou, clique em **Refresh schema cache** no console do Neon), e antes do release que

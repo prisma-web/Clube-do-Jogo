@@ -325,3 +325,49 @@ test('a browser that already had push keeps it: the Worker renews it on the firs
   expect(new Set(site)).toEqual(new Set(['POST /api/push/subscribe/status']));
   expect(saved()).toEqual([]);
 });
+
+test.describe('a session renewal the server does not answer', () => {
+  test.beforeEach(({}, info) => test.skip(info.project.name !== 'cloudflare', 'only the Cloudflare mode renews through cf-api'));
+
+  const login = (page: Page) => page.getByRole('button', { name: 'Continuar com Google' });
+  const enter = (page: Page) => page.getByRole('link', { name: 'Entrar', exact: true });
+  const problem = (page: Page) => page.getByRole('heading', { name: 'Não foi possível abrir sua conta agora' });
+
+  for (const refresh of ['hang', 'down'] as const) {
+    for (const path of ['/clubes', '/inicio']) {
+      test(`${refresh === 'hang' ? 'hanging' : 'failing'} on ${path} offers another try instead of the login, and the try opens the account`, async ({ page, net, context, baseURL }, info) => {
+        await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+        net.signIn.refresh = refresh;
+        await page.goto(path);
+        await expect(problem(page)).toBeVisible();
+        await expect(login(page)).toHaveCount(0);
+        await expect(enter(page)).toHaveCount(0);
+        await page.screenshot({ path: info.outputPath('retry.png') });
+        net.signIn.refresh = 'answer';
+        await press(page, 'Tentar de novo');
+        await expect(problem(page)).toHaveCount(0);
+        await expect(enter(page)).toHaveCount(0);
+        if (path === '/clubes') await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
+      });
+    }
+  }
+
+  test('a clear refusal on the new try leads to the login', async ({ page, net, context, baseURL }) => {
+    await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+    net.signIn.refresh = 'down';
+    await page.goto('/clubes');
+    await expect(problem(page)).toBeVisible();
+    net.signIn.refresh = 'answer';
+    net.signIn.signedOut = true;
+    await press(page, 'Tentar de novo');
+    await expect(login(page)).toBeVisible();
+  });
+
+  test('a visitor keeps the public page', async ({ page, net }) => {
+    net.signIn.refresh = 'down';
+    await page.goto('/inicio');
+    await expect(page.getByText('Não foi possível restaurar sua sessão.')).toBeVisible();
+    await expect(problem(page)).toHaveCount(0);
+    await expect(enter(page).first()).toBeVisible();
+  });
+});

@@ -26,6 +26,7 @@ function resolveApiUrl(path: string, baseValue: string) {
   return url.toString();
 }
 
+const SESSION_UNCHECKED = 'Não foi possível validar sua sessão.';
 const SESSION_EXPIRED = 'Sua sessão expirou. Entre novamente para continuar.';
 
 export interface ApiTokenSource {
@@ -59,12 +60,9 @@ export function createMobileApiTransport(auth: SessionClient | ApiTokenSource | 
       const base = apiBaseUrlOverride ?? getApiBaseUrl();
       if (!base) throw new Error('Configure EXPO_PUBLIC_API_BASE_URL para explorar jogos.');
       if (!tokens) throw new Error('Configure o Supabase para acessar a API.');
-      let token: string | null;
-      try {
-        token = await tokens.getAccessToken();
-      } catch {
-        throw new Error('Não foi possível validar sua sessão.');
-      }
+      const accessToken = (options?: Parameters<ApiTokenSource['getAccessToken']>[0]) =>
+        tokens.getAccessToken(options).catch(() => { throw new Error(SESSION_UNCHECKED); });
+      const token = await accessToken();
       if (!token) throw new ApiError(401, SESSION_EXPIRED);
 
       const url = resolveApiUrl(path, base);
@@ -79,7 +77,7 @@ export function createMobileApiTransport(auth: SessionClient | ApiTokenSource | 
       const response = await send(token);
       if (response.status !== 401) return response;
 
-      const fresh = await tokens.getAccessToken({ forceRefresh: true, rejectedToken: token }).catch(() => null);
+      const fresh = await accessToken({ forceRefresh: true, rejectedToken: token });
       if (!fresh) throw new ApiError(401, SESSION_EXPIRED);
 
       const retry = await send(fresh);

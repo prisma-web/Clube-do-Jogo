@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mock, test } from 'node:test';
+import { mock, test, type TestContext } from 'node:test';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClientSession } from '@clube-do-jogo/client';
+import { CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -137,7 +138,10 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
     current,
     until,
     auth: backend.auth,
-    view: () => ({ userId: current().userId, isDemo: current().isDemo, error: current().error, cached: [...cache.keys()].sort(), token: saved.get(CF_REFRESH_TOKEN_KEY) ?? null }),
+    view: () => ({ userId: current().userId, isDemo: current().isDemo, unavailable: current().sessionUnavailable, error: current().error, cached: [...cache.keys()].sort(), token: saved.get(CF_REFRESH_TOKEN_KEY) ?? null }),
+    answer(next: Reply) {
+      refresh = next;
+    },
     reconnect(next: Reply) {
       refresh = next;
       for (const listener of network) listener({ isConnected: false });
@@ -163,8 +167,13 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
   };
 }
 
-const kept = (error: string | null) => ({ userId: null, isDemo: false, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
-const signedOut = { userId: null, isDemo: false, error: null, cached: [], token: null };
+function shortenLimit(t: TestContext) {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+}
+
+const kept = (error: string | null) => ({ userId: null, isDemo: false, unavailable: true, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
+const signedOut = { userId: null, isDemo: false, unavailable: false, error: null, cached: [], token: null };
 
 for (const [label, failure] of [
   ['offline', offline],
@@ -350,4 +359,42 @@ test('a sign-in during startup survives the failure of the original refresh', as
   assert.equal(app.view().token, 'signed-in-refresh');
   assert.equal(app.current().error, null);
   await app.close();
+});
+
+test('the Cloudflare app whose renewal hangs keeps the session and opens the account on another try', async (t) => {
+  shortenLimit(t);
+  const app = await openApp(() => new Promise(() => {}));
+  t.after(app.close);
+  assert.deepEqual(app.view(), kept('Não foi possível restaurar sua sessão.'));
+  await act(async () => app.current().recheckSession());
+  assert.deepEqual(app.view(), kept('Não foi possível restaurar sua sessão.'));
+  app.answer(online);
+  await act(async () => app.current().recheckSession());
+  await app.until('the sign-in', () => app.current().userId === USER);
+  await act(tick);
+  assert.equal(app.current().sessionUnavailable, false);
+  assert.equal(app.current().error, null);
+  assert.equal(app.current().sessionEpoch, 1);
+});
+
+test('the Cloudflare app opens by itself when the slow renewal answers after the limit', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const app = await openApp(() => slow.promise);
+  t.after(app.close);
+  assert.equal(app.current().sessionUnavailable, true);
+  await act(async () => slow.resolve(await online()));
+  await app.until('the sign-in', () => app.current().userId === USER);
+  assert.equal(app.current().sessionUnavailable, false);
+  assert.equal(app.view().token, 'rotated-refresh');
+});
+
+test('the Cloudflare app goes to the login when the slow renewal ends in a refusal', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const app = await openApp(() => slow.promise);
+  t.after(app.close);
+  await act(async () => slow.resolve(await revoked()));
+  await app.until('the sign-out', () => !app.current().sessionUnavailable);
+  assert.deepEqual(app.view(), signedOut);
 });

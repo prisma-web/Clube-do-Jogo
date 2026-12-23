@@ -8,9 +8,12 @@ function hintCookie(signedIn: boolean, secure: boolean): string {
   return `${MEMBER_HINT_COOKIE}=${value}; path=/; max-age=${maxAge}; samesite=lax${secure ? "; secure" : ""}`;
 }
 
+export function isRememberedMember(): boolean {
+  return (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`);
+}
+
 export function rememberMember(signedIn: boolean) {
-  const hinted = (document.cookie ?? "").split("; ").includes(`${MEMBER_HINT_COOKIE}=1`);
-  if (signedIn || hinted) document.cookie = hintCookie(signedIn, globalThis.location?.protocol === "https:");
+  if (signedIn || isRememberedMember()) document.cookie = hintCookie(signedIn, globalThis.location?.protocol === "https:");
 }
 
 export const memberBootScript = `if(document.cookie.split("; ").includes("${MEMBER_HINT_COOKIE}=1"))document.documentElement.dataset.bootMember="1"`;
