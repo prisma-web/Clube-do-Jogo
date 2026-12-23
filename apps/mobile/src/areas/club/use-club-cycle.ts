@@ -10,7 +10,6 @@ export interface ClubCycleView {
   noCycleYet: boolean;
   loaded: boolean;
   failed: boolean;
-  retry: () => Promise<unknown>;
 }
 
 export function useClubCycle(): ClubCycleView {
@@ -27,6 +26,5 @@ export function useClubCycle(): ClubCycleView {
     noCycleYet: loaded && (!!clubId || isDemo) && cycles.length === 0,
     loaded,
     failed: query.isError && cycles.length === 0,
-    retry: query.refetch,
   };
 }

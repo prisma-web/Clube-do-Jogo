@@ -14,7 +14,7 @@ import { useClubCycle } from './use-club-cycle';
 
 export function ShelfTab({ slug, month: requested }: { slug: string; month: string | null }) {
   const { userId, isDemo } = useApp();
-  const { cycles, failed } = useClubCycle();
+  const { cycles, loaded, failed } = useClubCycle();
   const games = useClubShelfGames();
   const closed = buildClubShelf(cycles)
     .filter((box) => box.closed && box.game)
@@ -44,7 +44,7 @@ export function ShelfTab({ slug, month: requested }: { slug: string; month: stri
 
   const empty = failed ? (
     <CyclesFailed />
-  ) : !month || games ? (
+  ) : loaded ? (
     <EmptyState icon="library" title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />
   ) : (
     <ClubShelfSkeleton />

@@ -270,7 +270,7 @@ test('a failed cycles read is an error in the app, unless a copy with games is s
   assert.deepEqual(shown(), { loaded: false, failed: true, noCycleYet: false, game: null });
 
   answer = async () => Response.json([active]);
-  await act(async () => void view?.retry());
+  await act(() => app.current().refresh());
   await app.until('the game', () => !!view?.activeCycle);
   assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
 
