@@ -8,7 +8,7 @@ export type ApiGateLimit = RateLimitBucket | "instance";
 export type ApiGateResult = "ok" | "unauthenticated" | "unassured" | "limited";
 
 const instanceLimitedRead =
-  /^\/api\/(?:discover|explore(?:\/(?:lists|people))?|search(?:\/all)?|platforms\/search|games\/[^/]+(?:\/(?:reviews|lists))?|goty\/search-games|catalog\/requests|catalog\/games\/[^/]+)$/i;
+  /^\/api\/(?:discover|explore(?:\/(?:lists|people))?|search(?:\/all)?|lists\/[^/]+|platforms\/search|games\/[^/]+(?:\/(?:reviews|lists))?|goty\/search-games|catalog\/requests|catalog\/games\/[^/]+)$/i;
 
 export function apiGateLimit(method: string, path: string): ApiGateLimit {
   if ((method === "GET" || method === "HEAD") && instanceLimitedRead.test(path)) return "instance";

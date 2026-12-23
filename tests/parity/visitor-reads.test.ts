@@ -129,6 +129,29 @@ test('a public list never shows a visitor the game of a closed club, and one mad
   }
 });
 
+test('the rule of the public list page opens to the service role exactly the lists anon reads', async () => {
+  await s.asOwner();
+  const erased = id(4);
+  await db.query("INSERT INTO profiles(id, name) VALUES ($1, 'Pessoa')", [erased]);
+  await db.query("INSERT INTO game_lists(owner_id, title, visibility) VALUES ($1, 'De conta em exclusão', 'public')", [erased]);
+  await db.query('INSERT INTO private.deleted_accounts(user_id) VALUES ($1)', [erased]);
+  const mine = [OPEN.id, LOCKED.id, GONE.id, erased];
+  const lists = async (where: string) => (await db.query(`SELECT id::text AS id, owner_id::text AS owner, visibility FROM game_lists WHERE owner_id = ANY ($1) AND ${where} ORDER BY id`, [mine])).rows;
+  const all = await lists('true');
+  assert.deepEqual([...new Set(all.map(({ owner }) => owner))].sort(), [...mine].sort());
+  await s.asAnon();
+  const visitor = await lists('true');
+  assert.ok(visitor.length);
+  assert.deepEqual([...new Set(visitor.map(({ owner, visibility }) => `${owner} ${visibility}`))], [`${OPEN.id} public`]);
+  await s.asService();
+  const opened = [];
+  for (const list of await lists("visibility = 'public'")) {
+    const owner = await s.call<{ can_view: boolean; profile_locked: boolean } | null>('public_profile($1)', [list.owner]);
+    if (owner?.can_view && !owner.profile_locked) opened.push(list);
+  }
+  assert.deepEqual(opened, visitor);
+});
+
 test('the club card is the same for anon and the service role, and an archived club has none', async () => {
   await s.asUser(OPEN);
   const club = await s.call<string>('(create_club($1, $2)).id', ['Clube Leitura', 'clube-leitura']);

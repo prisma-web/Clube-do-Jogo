@@ -14,8 +14,9 @@ import {
   type TrendingSignal,
 } from '@clube-do-jogo/domain';
 import { genreFilters, platformCatalog } from '@clube-do-jogo/domain/catalog-taxonomy';
-import { readApiJson, type ApiTransport } from './api';
+import { ApiError, readApiJson, type ApiTransport } from './api';
 import { apiRoutes, GAME_COMMUNITY_PAGE_SIZE, type ExploreListsRequestQuery, type ExplorePeopleRequestQuery } from './api-contracts';
+import type { ListDetail } from './diary';
 import { DataError, withDataErrors } from './errors';
 import type { Json } from './supabase';
 import type { DatabasePort } from './port';
@@ -156,6 +157,13 @@ export class ExploreDataClient {
 
   searchPublicPeople(query: ExplorePeopleRequestQuery = {}): Promise<ExplorePage<CommunityPerson>> {
     return this.request('buscar pessoas sem conta', 'Não foi possível carregar as pessoas.', apiRoutes.explorePeople.path(query));
+  }
+
+  readPublicList(listId: string): Promise<ListDetail | null> {
+    return this.request<ListDetail>('abrir lista pública', 'Tente de novo em alguns instantes.', apiRoutes.publicList.path(listId)).catch((error: unknown) => {
+      if (error instanceof DataError && error.cause instanceof ApiError && error.cause.code === '404') return null;
+      throw error;
+    });
   }
 
   readStaffPost(postId: string): Promise<StaffPost | null> {

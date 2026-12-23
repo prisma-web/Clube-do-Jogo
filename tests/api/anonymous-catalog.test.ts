@@ -6,7 +6,7 @@ import { anonymousClientKey, clientAddress, limitAddress } from '../../apps/web/
 const GAME = '0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11';
 
 test('signed out, only GET reads of the catalog reach the API', () => {
-  for (const path of ['/api/discover', '/api/explore', '/api/explore/lists', '/api/explore/people', '/api/search', '/api/search/all', '/api/platforms/search', `/api/games/${GAME}`, `/api/games/${GAME}/mugshots`, `/api/games/${GAME}/reviews`, `/api/games/${GAME}/lists`, `/api/catalog/games/${GAME}`]) {
+  for (const path of ['/api/discover', '/api/explore', '/api/explore/lists', '/api/explore/people', '/api/search', '/api/search/all', `/api/lists/${GAME}`, '/api/lists/not-a-uuid', '/api/platforms/search', `/api/games/${GAME}`, `/api/games/${GAME}/mugshots`, `/api/games/${GAME}/reviews`, `/api/games/${GAME}/lists`, `/api/catalog/games/${GAME}`]) {
     assert.equal(isPublicCatalogApi('GET', path), true, path);
     assert.equal(isPublicCatalogApi('HEAD', path), true, path);
     assert.equal(isPublicCatalogApi('POST', path), false, `POST ${path}`);
@@ -26,6 +26,8 @@ test('signed out, only GET reads of the catalog reach the API', () => {
     '/api/explore/friends',
     '/api/explore/lists/1',
     '/api/search/lists',
+    '/api/lists',
+    `/api/lists/${GAME}/items`,
     '/api/searchx',
     '/api/local-catalog',
     '/api/push/subscribe',

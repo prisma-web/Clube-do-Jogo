@@ -106,7 +106,7 @@ test('with the club database down the visitor sees a failure, not a missing list
   web.state.databaseDown = true;
   const response = await ask(id(3, 1));
   assert.deepEqual([response.status, response.headers.get('cache-control')], [503, 'private, no-store']);
-  await assert.rejects(readListDetail(visitor, id(3, 1)), /Não foi possível abrir a lista\./);
+  await assert.rejects(readListDetail(visitor, id(3, 1)), /Tente de novo em alguns instantes\./);
 });
 
 test('a signed-in caller of the route is answered with their own token', async () => {

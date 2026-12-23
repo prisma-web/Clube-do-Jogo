@@ -24,6 +24,7 @@ export function useLists(ownerId: string | null) {
 type ListReader = Pick<ClientSession, 'userId' | 'dataClient' | 'dataPort'>;
 
 export function readListDetail(session: ListReader, listId: string): Promise<ListDetail | null> {
+  if (!session.userId) return session.dataClient.explore.readPublicList(listId);
   return fetchListDetail(reader(session, 'Entre na sua conta para continuar.'), listId);
 }
 
@@ -45,7 +46,7 @@ export function useGameDescriptions(gameIds: readonly string[], enabled: boolean
   const session = useClientSession();
   return useQuery<Record<string, string>, Error>({
     queryKey: keys.gameDescriptions(session, gameIds),
-    enabled: enabled && session.ready && !session.isDemo && gameIds.length > 0,
+    enabled: enabled && session.ready && !session.isDemo && !!session.userId && gameIds.length > 0,
     staleTime: Infinity,
     queryFn: () => fetchGameDescriptions(reader(session, 'Entre na sua conta para continuar.'), gameIds),
   });
