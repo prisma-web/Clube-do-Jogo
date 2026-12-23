@@ -32,8 +32,8 @@ import { catalog } from "@/lib/catalog";
 import { publicClubGame, visitorCatalogGame } from "@/lib/catalog-game";
 import { cfBackend } from "@/lib/cf-backend";
 import { anonymousGate } from "@/lib/rate-limit";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createVisitorClient } from "@/lib/supabase/server";
+import { withVisitorDatabase } from "@/lib/visitor-database";
 import { SHARE_FAN_MAX, SHARE_WALL_COVERS } from "./composition";
 import { shareImagePath } from "./path";
 
@@ -147,18 +147,22 @@ export function readShareProfile(id: string): Promise<ShareProfile | null> {
   });
 }
 
-async function clubCardDatabase(caller: Headers) {
-  if (!cfBackend) return createVisitorClient();
+async function assertVisitorAllowed(caller: Headers) {
+  if (!cfBackend) return;
   const gate = await anonymousGate(caller);
   if (gate !== "ok") throw new Error(`The visitor limit answered ${gate}`);
-  const db = createAdminClient();
-  if (!db) throw new Error("The server has no token for the Neon Data API");
-  return db;
 }
 
 export async function readShareClub(slug: string) {
   const caller = await headers();
-  return fresh(FRESH.club, ["club", slug], async () => readPublicClubCard(await clubCardDatabase(caller), slug, true));
+  return withVisitorDatabase(
+    (open) =>
+      fresh(FRESH.club, ["club", slug], async () => {
+        await assertVisitorAllowed(caller);
+        return readPublicClubCard(open(), slug, true);
+      }),
+    "club",
+  );
 }
 
 export async function readShareInvite(token: string) {

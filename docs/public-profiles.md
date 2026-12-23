@@ -73,7 +73,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 | `/api/discover`, `/api/search`, `/api/games/<id>/mugshots`, `/api/catalog/games/<id>` | só do banco do catálogo (`clube-cgdb`) |
 | `/api/explore`, `/api/search/all` | jogos do `clube-cgdb`; resenhas, listas, pessoas, novidades e "Em alta" de uma cópia lida uma vez por hora |
 | `/api/explore/lists`, `/api/explore/people` (abas Listas, Pessoas e Tudo de `/jogos`) | da mesma cópia, sem consulta própria. Sem a cópia, `503` |
-| `/api/lists/<id>` (página de uma lista) | do banco do clube, na hora, sem cópia: uma lista que deixa de ser pública fecha na leitura seguinte |
+| `/api/lists/<id>` (página de uma lista) | do banco do clube, na hora, sem cópia: uma lista que deixa de ser pública fecha na leitura seguinte. Usa o tempo de banco dos visitantes, abaixo |
 | `/api/games/<id>/reviews`, `/api/games/<id>/lists` | da cópia das páginas de jogo, lida na mesma hora que a da comunidade |
 | Prévia do link de um clube (`/c/<slug>` e a imagem) | `public_club_card`, até duas leituras por clube a cada hora cheia (uma da página, outra da imagem) |
 | `GET /api/invites/<token>` | `401` sem consulta. O site e o app usam a função `preview_club_invite` |
@@ -98,6 +98,17 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 - **Prévia do clube** (`lib/share-preview/read.ts`). Uma página cuja leitura está no cache não chama o limite de visitantes nem
   o Neon. A que não está passa pelo limite antes de ler. Todo pedido da imagem que chega ao servidor conta no limite. Com o limite estourado, a página sai sem a prévia. Se o Worker não conseguir contar, o servidor conta na própria memória e a prévia continua saindo. Nome, imagem e arquivamento do clube
   levam até 60 minutos para mudar na prévia, mais 5 na imagem.
+- **Tempo de banco dos visitantes** (`lib/visitor-database.ts`). Uma leitura na hora, sem cópia, só acontece dentro de uma janela. A
+  primeira leitura abre a janela, e nos 10 minutos seguintes todo visitante lê à vontade. O dia (UTC) começa com 4 janelas e ganha mais uma a cada
+  2 horas, até 15. Como o banco dorme 5 minutos depois da última leitura, cada janela o mantém acordado por no máximo 15 minutos: com 0,25 CU,
+  até 29 CU-horas por mês, mesmo com alguém chamando sem parar. Sem isso, uma chamada a cada 5 minutos gastaria 6 CU-horas por dia
+  e acabaria com a cota em 17 dias. A prévia de clube tem a própria conta, de janelas de 2 minutos: 4 no início do dia e mais uma por hora, até
+  25 CU-horas por mês. Somado às cópias, o pior caso dos visitantes é de cerca de 70 CU-horas por mês. Esgotadas as janelas, a API
+  responde `429` com `visitorLabels.paused` e a página mostra esse texto. Quem entrou lê com o próprio token e não passa por aqui, menos na prévia: ao
+  abrir um link, o servidor ainda não sabe quem é e a lê como visitante. Só a hora de
+  abertura de cada janela vai para o cache de dados do Next, que as instâncias dividem; se ele falhar, cada instância conta na própria
+  memória. `tests/api/web-cf-visitor-database.test.ts` mede o tempo acordado em um dia de chamadas sem pausa. Uma rota nova que leia o banco do clube
+  para quem não tem conta precisa passar por `withVisitorDatabase`.
 - **Listas e pessoas em `/jogos`.** Quem entrou chama `search_lists` e `search_people` direto na Data API, com o próprio token. Sem conta a página
   usa a API do site (`readListsPage` e `readPeoplePage` em `packages/client/src/explore.ts`), porque a Data API recusaria a chamada. No app a busca pede login. Os filtros de gênero
   e ano usam só os jogos de catálogo de cada lista, guardados na cópia.

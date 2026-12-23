@@ -99,7 +99,7 @@ test('a list made private closes on the next read, because nobody keeps a copy',
   assert.deepEqual([open.status, open.headers.get('cache-control')], [200, 'private, no-store']);
   lists = [list(1, { visibility: 'private' })];
   assert.equal((await ask(id(3, 1))).status, 404);
-  assert.equal(web.state.dataCache.size, 0);
+  assert.deepEqual([...web.state.dataCache.keys()].filter((key) => !key.startsWith('visitor-database,')), []);
 });
 
 test('with the club database down the visitor sees a failure, not a missing list', async () => {

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac } from 'node:crypto';
 import { globSync } from 'node:fs';
 import { mock } from 'node:test';
@@ -426,13 +427,15 @@ export async function openWebRoutes(backend: Backend) {
   const background: Promise<unknown>[] = [];
   const nextServer = await import('next/server');
   mock.module('next/server', { exports: { ...nextServer, after: (work: () => Promise<unknown>) => background.push(work()) } });
+  const insideCache = new AsyncLocalStorage<boolean>();
   mock.module('next/cache', {
     exports: {
       unstable_cache: (read: () => Promise<unknown>, key: string[]) => async () => {
-        const stored = state.dataCache.get(key.join());
+        const entry = `${key.join()},${read}`;
+        const stored = insideCache.getStore() ? undefined : state.dataCache.get(entry);
         if (stored !== undefined) return JSON.parse(stored);
-        const value = await read();
-        state.dataCache.set(key.join(), JSON.stringify(value));
+        const value = await insideCache.run(true, read);
+        if (!insideCache.getStore()) state.dataCache.set(entry, JSON.stringify(value));
         return value;
       },
     },

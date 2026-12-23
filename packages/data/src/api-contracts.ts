@@ -316,7 +316,7 @@ export interface ApiContracts {
   exploreHome: RouteTypes<never, never, ExploreHome, 503>;
   exploreLists: RouteTypes<ExploreListsRequestQuery, never, ExplorePage<CommunityList>, 400 | 503>;
   explorePeople: RouteTypes<ExplorePeopleRequestQuery, never, ExplorePage<CommunityPerson>, 400 | 503>;
-  publicList: RouteTypes<never, never, ListDetail, 404 | 503>;
+  publicList: RouteTypes<never, never, ListDetail, 404 | 429 | 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   game: RouteTypes<never, never, Game, 400 | 404>;
   catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;

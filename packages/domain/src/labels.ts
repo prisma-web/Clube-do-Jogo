@@ -705,6 +705,11 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
 }
 
 
+export const visitorLabels = {
+  paused: 'As páginas públicas estão em pausa para quem não entrou. Entre na sua conta ou volte mais tarde.',
+  failed: 'Tente de novo em alguns instantes.',
+} as const;
+
 export const listLabels = {
   create: 'Criar lista',
   newTitle: 'Nova lista',
