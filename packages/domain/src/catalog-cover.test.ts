@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { avatarImageWidth } from './avatar';
-import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
+import { COVER_THUMB_MAX, catalogVariantUrl, coverAspect, coverAspectParam, coverFit, coverTier, coverVariantWidth, catalogImageFor, catalogImageSet, catalogPhoneSrcSet, isCatalogOriginal, smallestCatalogImage, withCoverAspect } from './catalog-cover';
 
 const R2 = `https://media.example.net/catalog/covers/${'c'.repeat(64)}.webp`;
 
@@ -55,6 +55,8 @@ test('small covers draw the bare image; the game page poster is the only hero', 
 
 const HASH = 'ab'.repeat(32);
 const SHOT = `https://media.example.net/catalog/screenshots/${HASH}.webp`;
+const AVATAR_BASE = `https://media.example.net/avatars/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}`;
+const AVATAR = `${AVATAR_BASE}.webp`;
 const COVER = `https://media.example.net/catalog/covers/${HASH}.webp`;
 
 test('catalog originals map to the width variant on any origin', () => {
@@ -137,9 +139,10 @@ test('the browser can choose between every width of a catalog image', () => {
     ].join(', '),
   });
   assert.deepEqual(catalogImageSet(SHOT), {
-    src: `https://media.example.net/catalog/screenshots/${HASH}.w640.webp`,
-    srcSet: `https://media.example.net/catalog/screenshots/${HASH}.w640.webp 640w, ${SHOT} 1280w`,
+    src: `https://media.example.net/catalog/screenshots/${HASH}.w960.webp`,
+    srcSet: `https://media.example.net/catalog/screenshots/${HASH}.w640.webp 640w, https://media.example.net/catalog/screenshots/${HASH}.w960.webp 960w, ${SHOT} 1280w`,
   });
+  assert.equal(catalogImageSet(AVATAR)?.srcSet, `${AVATAR_BASE}.w160.webp 160w, ${AVATAR_BASE}.w320.webp 320w, ${AVATAR} 512w`);
   for (const url of [null, undefined, '', '/game-placeholder.svg', 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1abc.jpg', catalogVariantUrl(COVER, 200)])
     assert.equal(catalogImageSet(url), null, String(url));
 });
@@ -150,11 +153,29 @@ test('a fixed width downloads the smallest file that covers the screen pixels, a
   assert.equal(catalogImageFor(COVER, 180, 3), catalogVariantUrl(COVER, 400));
   assert.equal(catalogImageFor(COVER, 240, 3), COVER);
   assert.equal(catalogImageFor(SHOT, 40, 3), catalogVariantUrl(SHOT, 640));
-  assert.equal(catalogImageFor(SHOT, 393, 3), SHOT);
   assert.equal(catalogImageFor(COVER, 0, 3), COVER);
   assert.equal(smallestCatalogImage(COVER), catalogVariantUrl(COVER, 200));
   assert.equal(smallestCatalogImage(SHOT), catalogVariantUrl(SHOT, 640));
   assert.equal(catalogImageFor('https://media.example.net/avatars/a.webp', 40, 3), 'https://media.example.net/avatars/a.webp');
+});
+
+test('a screenshot stops at 960 px on a dense phone and keeps every pixel elsewhere', () => {
+  assert.equal(catalogImageFor(SHOT, 320, 2), catalogVariantUrl(SHOT, 640));
+  assert.equal(catalogImageFor(SHOT, 480, 2), catalogVariantUrl(SHOT, 960));
+  assert.equal(catalogImageFor(SHOT, 481, 2), SHOT);
+  assert.equal(catalogImageFor(SHOT, 440, 3), catalogVariantUrl(SHOT, 960));
+  assert.equal(catalogImageFor(SHOT, 441, 3), SHOT);
+  assert.equal(catalogPhoneSrcSet(SHOT), `${catalogVariantUrl(SHOT, 640)} 640w, ${catalogVariantUrl(SHOT, 960)} 960w`);
+  for (const url of [COVER, AVATAR, null, undefined, '/x.png']) assert.equal(catalogPhoneSrcSet(url), null, String(url));
+});
+
+test('an uploaded avatar has WebP variants whatever the format of the original', () => {
+  for (const type of ['webp', 'jpg', 'png']) assert.equal(catalogImageFor(`${AVATAR_BASE}.${type}`, 40, 3), `${AVATAR_BASE}.w160.webp`, type);
+  assert.equal(catalogImageFor(AVATAR, 88, 3), `${AVATAR_BASE}.w320.webp`);
+  assert.equal(catalogImageFor(AVATAR, 176, 2), AVATAR);
+  assert.equal(catalogImageFor(`${AVATAR_BASE}.w160.webp`, 40, 3), `${AVATAR_BASE}.w160.webp`);
+  assert.equal(catalogImageFor(`https://media.example.net/clubs/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}.webp`, 40, 3), `https://media.example.net/clubs/0b6f2f6e-3f1c-4c1e-9a43-5d2b8e0b7c11/${HASH}.webp`);
+  assert.equal(isCatalogOriginal(AVATAR), false);
 });
 
 test('an avatar asks for the pixels its zoom and square crop really show', () => {

@@ -22,6 +22,8 @@ import {
   currentRating,
   cycleGameName,
   cycleTiming,
+  catalogPhoneSrcSet,
+  DENSE_PHONE_MEDIA,
   GAME_STATUS_LABELS,
   gameCoverUrl,
   clubProgressAccessibleLabel,
@@ -151,7 +153,7 @@ function ArtGlow({ src, sizes }: { src: string; sizes: string }) {
     image.onerror = fallBack;
     if (srcSet) {
       image.sizes = sizes;
-      image.srcset = srcSet;
+      image.srcset = (window.matchMedia(DENSE_PHONE_MEDIA).matches && catalogPhoneSrcSet(src)) || srcSet;
     }
     image.src = src;
     return () => {
@@ -217,6 +219,7 @@ export function CycleHero({
           <CatalogImage
             src={art}
             sizes={ART_SIZES}
+            phoneShot
             alt=""
             loading="eager"
             fetchPriority="high"

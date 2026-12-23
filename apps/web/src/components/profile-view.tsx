@@ -281,6 +281,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                 crop={avatarCrop}
                 name={name}
                 onImageError={setBrokenAvatar}
+                width={80}
                 className="size-20 text-title3"
               />
               {typedAvatar && !avatarProblem && !avatarBroken && (

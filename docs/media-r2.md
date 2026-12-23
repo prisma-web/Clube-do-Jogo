@@ -42,8 +42,9 @@ Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
 |---|---|
 | `catalog/covers/<sha256>.webp` | capas e capas de edição: `scripts/catalog-mvp/publish-media.mjs` |
 | `catalog/screenshots/<sha256>.webp` | galeria: o mesmo script |
-| `catalog/covers/<sha256>.w200.webp`, `.w400.webp` e `catalog/screenshots/<sha256>.w640.webp` | variantes (veja abaixo): `publish-media.mjs` e `scripts/media/catalog-variants.mjs` |
+| `catalog/covers/<sha256>.w200.webp`, `.w400.webp` e `catalog/screenshots/<sha256>.w640.webp`, `.w960.webp` | variantes (veja abaixo): `publish-media.mjs` e `scripts/media/catalog-variants.mjs` |
 | `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
+| `avatars/<id da conta>/<sha256>.w160.webp`, `.w320.webp` | variantes do avatar: os mesmos dois e `scripts/media/catalog-variants.mjs` |
 | `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
 
 No bucket privado, com `Cache-Control: private, max-age=31536000, immutable`:
@@ -55,27 +56,35 @@ No bucket privado, com `Cache-Control: private, max-age=31536000, immutable`:
 
 Trocar uma imagem cria outra chave; a antiga fica no bucket (a limpeza é um próximo passo).
 
-## Variantes das imagens do catálogo
+## Variantes das imagens do catálogo e dos avatares
 
-Cada capa tem, ao lado do original, `<sha256>.w200.webp` e `<sha256>.w400.webp`; cada captura de tela tem
-`<sha256>.w640.webp`. São limitadas na largura, mantêm a proporção, nunca ampliam (WebP, qualidade 78) e o
-original não muda. `catalogVariantUrl` (`packages/domain/src/catalog-cover.ts`) reescreve só URLs
-`.../catalog/(covers|screenshots)/<64 hex minúsculos>.webp`, preservando `?ar=` e o fragmento; qualquer outra
-URL passa intacta, e aplicar duas vezes não muda o resultado.
+| Original | Variantes | Limitada por |
+|---|---|---|
+| capa (até 600 px) | `.w200.webp`, `.w400.webp` | largura |
+| captura de tela (até 1280 px) | `.w640.webp`, `.w960.webp` | largura |
+| avatar enviado (até 512 px; WebP, JPEG ou PNG) | `.w160.webp`, `.w320.webp` | lado menor, porque a tela o recorta em quadrado |
+
+Ficam ao lado do original, mantêm a proporção, nunca ampliam (WebP, qualidade 78) e o original não muda.
+`catalogVariantUrl` (`packages/domain/src/catalog-cover.ts`) reescreve só essas chaves (hash de 64 hex minúsculos),
+preservando `?ar=` e o fragmento. Qualquer outra URL passa intacta, inclusive um avatar que é link externo, e aplicar
+duas vezes não muda o resultado. `makeVariant` (`apps/web/src/lib/media-variants.ts`) gera todas.
 
 O site e o app usam as variantes por padrão, em toda capa e captura de tela do catálogo, inclusive no herói:
 
-- Site: `CatalogImage` (`components/catalog-image.tsx`) e `GameCover` escrevem um `srcset` (200w, 400w e o original;
-  capturas, 640w e o original). Quem usa informa em `sizes` a largura real na tela. Imagem `lazy` ganha `auto` na
+- Site: `CatalogImage` (`components/catalog-image.tsx`) e `GameCover` escrevem um `srcset` com as variantes e o
+  original. Quem usa informa em `sizes` a largura real na tela. Imagem `lazy` ganha `auto` na
   frente, e o navegador que não conhece `auto` usa a largura informada. Imagem `eager` depende só dela.
 - App: `useCatalogSource(url, largura)` (`ui/catalog-image.ts`) escolhe pela largura em dp e pela densidade. Um
   prefetch usa `catalogSource` com a mesma largura da tela, senão a imagem é baixada duas vezes.
 - Em telefone com densidade de 2,5 ou mais, uma capa de até 200 px de largura usa a de 400, no máximo 2 pixels por
   ponto (`phoneGrid` no `Poster` do site; `coverVariantWidth` no app). A miniatura de 72 px da votação usa a de 200.
+- No mesmo tipo de telefone, a captura de tela da galeria e do ciclo para em 960 px (`phoneShot` no `CatalogImage` do
+  site; `catalogImageFor` no app). A foto aberta em tela cheia usa sempre o original.
 - Se a variante falhar ao carregar, a imagem volta ao original uma vez.
 
 `NEXT_PUBLIC_CATALOG_VARIANTS=0` (site) e `EXPO_PUBLIC_CATALOG_VARIANTS=0` (app) desligam tudo no próximo build.
-`catalog:publish-media --execute` grava as variantes de cada imagem nova; `npm run media:catalog-variants` conta as
+`catalog:publish-media --execute` grava as variantes de cada imagem nova e `POST /api/media/avatar`, as do avatar
+enviado (se falhar, a foto é salva sem elas); `npm run media:catalog-variants` conta as
 que faltam sem gravar, e com `-- --execute` cria só essas (`--limit N`, `--concurrency`, padrão 4).
 
 ## Código

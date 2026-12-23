@@ -23,7 +23,7 @@ function clamp(value: number, limit: number) {
   return Math.min(limit, Math.max(-limit, value));
 }
 
-function ZoomableImage({ uri, fallback, label, width, height, onZoomChange, onDismiss, onTap }: { uri: string; fallback?: string; label: string; width: number; height: number; onZoomChange: (zoomed: boolean) => void; onDismiss: () => void; onTap: () => void }) {
+function ZoomableImage({ uri, fallback, preview, label, width, height, onZoomChange, onDismiss, onTap }: { uri: string; fallback?: string; preview?: string; label: string; width: number; height: number; onZoomChange: (zoomed: boolean) => void; onDismiss: () => void; onTap: () => void }) {
   const scale = useSharedValue(1);
   const start = useSharedValue(1);
   const x = useSharedValue(0);
@@ -123,7 +123,7 @@ function ZoomableImage({ uri, fallback, label, width, height, onZoomChange, onDi
     <GestureDetector gesture={gesture}>
       <View collapsable={false} style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel={label}>
         <Animated.View style={[{ width, height }, style]}>
-          <Image source={shown} contentFit="contain" cachePolicy="memory-disk" style={{ width, height }} priority="high" onError={() => fallback && shown !== fallback && setShown(fallback)} />
+          <Image source={shown} placeholder={preview ? { uri: preview } : undefined} placeholderContentFit="contain" contentFit="contain" cachePolicy="memory-disk" style={{ width, height }} priority="high" onError={() => fallback && shown !== fallback && setShown(fallback)} />
         </Animated.View>
       </View>
     </GestureDetector>
@@ -144,7 +144,7 @@ export interface ViewerAction {
   onSelect: (index: number) => void;
 }
 
-export function ImageViewer({ images, title, initial = 0, action, labelFor, fallback, onClose }: { images: readonly string[]; title: string; initial?: number; action?: ViewerAction; labelFor: (index: number) => string; fallback?: string; onClose?: () => void }) {
+export function ImageViewer({ images, previews, title, initial = 0, action, labelFor, fallback, onClose }: { images: readonly string[]; previews?: readonly string[]; title: string; initial?: number; action?: ViewerAction; labelFor: (index: number) => string; fallback?: string; onClose?: () => void }) {
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
   const start = Math.min(Math.max(0, initial), Math.max(0, images.length - 1));
@@ -172,7 +172,7 @@ export function ImageViewer({ images, title, initial = 0, action, labelFor, fall
       <PagerView style={{ flex: 1 }} initialPage={start} scrollEnabled={!zoomed} onPageSelected={(e) => setIndex(e.nativeEvent.position)}>
         {bounded(images, GAME_GALLERY_MAX).map((uri, i) => (
           <View key={`${uri}-${i}`} collapsable={false} style={{ width, height }}>
-            <ZoomableImage uri={uri} fallback={fallback} label={labelFor(i)} width={width} height={height} onZoomChange={setZoomed} onDismiss={close} onTap={() => setChrome((v) => !v)} />
+            <ZoomableImage uri={uri} fallback={fallback} preview={previews?.[i]} label={labelFor(i)} width={width} height={height} onZoomChange={setZoomed} onDismiss={close} onTap={() => setChrome((v) => !v)} />
           </View>
         ))}
       </PagerView>

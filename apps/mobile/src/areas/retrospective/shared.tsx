@@ -112,6 +112,8 @@ export function StatGrid({ children, columns = 2 }: { children: ReactNode[]; col
   );
 }
 
+export const MEMBER_FACE = 32;
+
 export function MemberPicker({ members, selectedId, onSelect, label }: { members: Profile[]; selectedId: string | null; onSelect: (id: string) => void; label: string }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
@@ -126,7 +128,7 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
             onPress={() => onSelect(member.id)}
             className={`min-h-11 flex-row items-center gap-2 rounded-button py-1 pl-1.5 pr-3.5 ${selected ? 'bg-accent-soft' : 'bg-fill-3'}`}
           >
-            <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={32} />
+            <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={MEMBER_FACE} />
             <Text numberOfLines={1} className={`max-w-24 text-subhead ${selected ? 'font-semibold text-accent-text' : 'text-label-2'}`}>
               {retrospectiveMemberName(member)}
             </Text>
