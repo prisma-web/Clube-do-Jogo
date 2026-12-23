@@ -165,4 +165,8 @@ test('ranking volta ao caminho anterior somente quando PostgREST ainda não conh
   const items = await createDataClient({ supabase, clubId }).readRanking({ userId, isDemo: false, month: '2026-11' });
   assert.deepEqual(items, []);
   assert.deepEqual(calls, ['votes']);
+
+  const back = { rpc: async (name: string) => { calls.push(name); return { data: { mode: 'live', items: [] }, error: null }; } } as unknown as DataSupabaseClient;
+  await createDataClient({ supabase: back, clubId }).readRanking({ userId, isDemo: false, month: '2026-11' });
+  assert.deepEqual(calls, ['votes', 'club_ranking'], 'a passing absence does not leave the session on the tables');
 });

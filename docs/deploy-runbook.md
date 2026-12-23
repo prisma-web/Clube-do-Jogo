@@ -339,7 +339,8 @@ ausente uma vez por sessão e seguem na `club_ranking`; por isso a ordem entre a
       A função lê `auth.uid()`, e é o `003` que a faz recusar uma sessão encerrada.
 - [ ] Confira que o `003` a alcançou: `select prosrc like '%assured_uid%' from pg_proc where proname = 'club_ranking_compact';`
       volta `t`.
-- [ ] Recarregue o cache de esquema da Data API para ela enxergar a função nova.
+- [ ] Recarregue o cache de esquema na página Data API do painel do Neon, para ela enxergar a função nova. Sem isso o
+      ranking segue na `club_ranking`. Confira na aba de votação: `club_ranking_compact` responde 200, não 404.
 
 ## 3. Painel do Supabase
 
