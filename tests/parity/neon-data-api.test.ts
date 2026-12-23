@@ -403,6 +403,10 @@ test('vote limit and secret voting behave as on Supabase', async () => {
   await asUser(U.C);
   const ranking = await call<{ privacy: string; items: Array<{ would_play: unknown[] }> }>('club_ranking($1, $2)', [club, MONTH]);
   assert.equal(ranking.privacy, 'hidden');
+  const compact = await call<{ privacy: string; people: Array<{ id: string }>; items: Array<{ counts: number[] | null }> }>('club_ranking_compact($1, $2)', [club, MONTH]);
+  assert.equal(compact.privacy, 'hidden');
+  assert.deepEqual(compact.people.map(person => person.id), [U.C.id]);
+  assert.ok(compact.items.length > 0 && compact.items.every(item => item.counts === null));
   await asUser(U.A);
   await db.query('UPDATE club_settings SET secret_voting = false WHERE club_id = $1', [club]);
 });

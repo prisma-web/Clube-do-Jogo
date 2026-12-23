@@ -168,8 +168,8 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   `list_club_invites` (quem convidou vira `Membro` sem foto), `private.person_card` (`Conta excluída` sem foto),
   `explore_home` (também para `anon`) e `explore_home_shared`. `public_profile` devolve `NULL`, `can_view_profile`
   devolve `false` e `follow_user` recusa um perfil com `deleted_at`. As funções `SECURITY DEFINER` de ranking e
-  histórico do clube (`club_ranking`, as contagens de `private.club_vote_tallies`, o histórico de ciclos) não passam
-  por essa policy e mantêm o que uma conta copiada como excluída deixou: os votos continuam contados e as mensagens e
+  histórico do clube (`club_ranking`, `club_ranking_compact`, as contagens de `private.club_vote_tallies`, o histórico
+  de ciclos) não passam por essa policy e mantêm o que uma conta copiada como excluída deixou: os votos continuam contados e as mensagens e
   presenças seguem no histórico, com o autor sem perfil.
   `profiles.email` segue sem `SELECT` para `anon` e `authenticated`.
 - **Escritas durante uma exclusão**: `neon_guard_deleted_profile` (`BEFORE INSERT OR UPDATE` em `profiles`) recusa
