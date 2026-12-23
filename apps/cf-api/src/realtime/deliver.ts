@@ -1,7 +1,8 @@
 import type { Env } from "../env";
+import type { EventContent } from "./audience";
 import { canonicalTarget, type RealtimeChangeEvent, type RealtimeScope } from "./protocol";
 
-export type Delivery = { scope: RealtimeScope; target: string; event?: RealtimeChangeEvent; disconnectUserId?: string };
+export type Delivery = { scope: RealtimeScope; target: string; event?: RealtimeChangeEvent; content?: EventContent; disconnectUserId?: string };
 
 export function hubStub(env: Env, scope: RealtimeScope, target: string) {
   const namespace = { user: env.USER_DO, club: env.CLUB_DO, goty: env.GOTY_DO }[scope];
@@ -33,11 +34,11 @@ async function disconnect(env: Env, scope: RealtimeScope, target: string, userId
 
 export async function deliver(env: Env, deliveries: readonly Delivery[]): Promise<{ delivered: number; disconnected: number }> {
   const results = await Promise.all(
-    deliveries.map(async ({ scope, target, event, disconnectUserId }) => {
+    deliveries.map(async ({ scope, target, event, content, disconnectUserId }) => {
       const stub = hubStub(env, scope, target);
       if (!stub) return { delivered: 0, disconnected: 0 };
       const disconnected = disconnectUserId ? await disconnect(env, scope, target, disconnectUserId) : 0;
-      const delivered = event ? await stub.broadcast(event) : 0;
+      const delivered = event ? await stub.broadcast(event, content) : 0;
       return { delivered, disconnected };
     }),
   );

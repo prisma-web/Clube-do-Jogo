@@ -9,6 +9,7 @@ import { bearer, requireUser } from "../middleware/require-user";
 import { queueMemberPushes } from "../push/member-pushes";
 import type { Fetcher } from "../push/message";
 import { armReminderWakes, armWake, clearWakes } from "../push/neon-wakes";
+import { messageContent } from "../realtime/audience";
 import { deliver, type Delivery } from "../realtime/deliver";
 import { createdNotifications, lowerUuid, MAX_NOTIFICATIONS, routed, since } from "../realtime/notifications";
 import { eq, Postgrest, rowsOf, type PostgrestResult, type PostgrestRow } from "../realtime/postgrest";
@@ -213,19 +214,22 @@ const THREADS = {
 } as const;
 
 function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
-  const { messages } = THREADS[kind];
+  const { messages, threadColumn } = THREADS[kind];
   const fixed = { thread_kind: kind };
   const spoiler = { message_spoiler: optional(bool), message_spoiler_hint: optional(nullable(text(200))) };
-  const reread = (id: string | null, ctx: Context) => (id ? first(ctx.db, messages, { id: eq(id) }) : Promise.resolve(undefined));
+  const reread = (id: string, ctx: Context) => first(ctx.db, messages, { id: eq(id) });
   return {
     create: rpcAction(
       "post_thread_message",
       { thread_id: required(uuid), message_body: required(text(4000, 1)), reply_to: optional(nullable(uuid)), mentions: optional(uuids(MAX_MENTIONS)), ...spoiler },
       ["thread_id", "message_body", "reply_to", "mentions", "message_spoiler", "message_spoiler_hint"],
       async (ctx, _args, body) => {
+        const message = rowsOf(body)[0];
         const id = idOf(body);
-        const row = await reread(id, ctx);
-        return [...routed(messages, "INSERT", row), ...(id ? await messageNotifications(ctx, id) : [])];
+        if (!id) return [];
+        const [content, notifications] = await Promise.all([messageContent(ctx.service, message), messageNotifications(ctx, id)]);
+        const posted = routed(messages, "INSERT", { id, club_id: message.club_id, [threadColumn]: message.thread_id });
+        return [...posted.map((delivery) => ({ ...delivery, content })), ...notifications];
       },
       { fixed, queuesPush: true },
     ),

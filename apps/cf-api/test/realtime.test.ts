@@ -102,10 +102,17 @@ type Membership = (call: PostgrestCall) => boolean;
 
 function serve(rt: RealtimeServer, routes: Record<string, PostgrestReply | ((call: PostgrestCall) => PostgrestReply | undefined)>, member: Membership = () => true) {
   rt.handlers.splice(0, rt.handlers.length, (call) => {
-    if (call.method === "GET" && call.path === "club_memberships") return { body: member(call) ? ownMembership(call) : [] };
+    if (call.method === "GET" && call.path === "club_memberships" && callerOf(call)) return { body: member(call) ? ownMembership(call) : [] };
     const route = routes[`${call.method} ${call.path}`];
     return typeof route === "function" ? route(call) : route;
   });
+}
+
+function threadItem(fields: Record<string, unknown>) {
+  return {
+    thread_kind: "cycle", parent_id: null, body: "o final é triste", mentioned_user_ids: [], created_at: "2026-12-22T12:00:00.123456+00:00", edited_at: null, deleted_at: null,
+    spoiler: true, spoiler_hint: "final", game_id: null, author: { id: fields.user_id, name: "Ana", avatar_url: null, avatar_crop: null }, parent: null, reactions: [], ...fields,
+  };
 }
 
 async function quiet(...sockets: TestSocket[]) {
@@ -334,8 +341,7 @@ describe("realtime on Miniflare", () => {
         mutation: "POST rpc/post_thread_message",
         body: (_s, ids) => ({ action: "create", args: { thread_id: ids.cycle, message_body: "oi @ana", mentions: [ids.mentioned] } }),
         routes: (s, ids) => ({
-          "POST rpc/post_thread_message": (call) => ((call.body as { thread_kind: string }).thread_kind === "cycle" ? { body: { id: ids.message } } : { status: 400 }),
-          "GET club_comments": { body: [{ id: ids.message, club_id: s.club, cycle_id: ids.cycle, user_id: s.actor, body: "oi @ana", mentioned_user_ids: [s.other] }] },
+          "POST rpc/post_thread_message": (call) => ((call.body as { thread_kind: string }).thread_kind === "cycle" ? { body: threadItem({ id: ids.message, club_id: s.club, thread_id: ids.cycle, user_id: s.actor }) } : { status: 400 }),
         }),
         expect: [
           {
@@ -368,8 +374,7 @@ describe("realtime on Miniflare", () => {
         mutation: "POST rpc/post_thread_message",
         body: (_s, ids) => ({ action: "create", args: { thread_id: ids.meeting, message_body: "vamos?", mentions: [] } }),
         routes: (s, ids) => ({
-          "POST rpc/post_thread_message": (call) => ((call.body as { thread_kind: string }).thread_kind === "meeting" ? { body: { id: ids.message } } : { status: 400 }),
-          "GET club_messages": { body: [{ id: ids.message, club_id: s.club, thread_id: ids.meeting, thread_kind: "meeting", user_id: s.actor, mentioned_user_ids: [s.other, s.actor] }] },
+          "POST rpc/post_thread_message": (call) => ((call.body as { thread_kind: string }).thread_kind === "meeting" ? { body: threadItem({ id: ids.message, club_id: s.club, thread_id: ids.meeting, thread_kind: "meeting", user_id: s.actor }) } : { status: 400 }),
         }),
         expect: [
           {
@@ -990,7 +995,7 @@ describe("realtime writes: authoritative targets, database notifications and no-
         blocked: await server.connect(blocked, { scope: "user" }),
       },
       routes: {
-        "POST rpc/post_thread_message": { body: { id: message } },
+        "POST rpc/post_thread_message": { body: threadItem({ id: message, club_id: club, thread_id: meeting, thread_kind: "meeting", user_id: actor }) },
         "POST rpc/edit_thread_message": { status: 204 },
         "GET club_messages": { body: [{ id: message, club_id: club, thread_id: meeting, user_id: actor, body: "oi", mentioned_user_ids: [mentioned, blocked] }] },
       } as Record<string, PostgrestReply | ((call: PostgrestCall) => PostgrestReply | undefined)>,
@@ -1025,6 +1030,125 @@ describe("realtime writes: authoritative targets, database notifications and no-
     assert.equal(lookups[0].apikey, "anon-key");
     assert.equal(lookups[0].query.get("select"), "id,user_id");
     for (const socket of [...Object.values(t.sockets), replied]) socket.close();
+  });
+
+  describe("message content in the event", () => {
+    type Block = [from: string, to: string];
+    type Club = { members?: string[]; blocks?: Block[]; replyTo?: string; item?: Record<string, unknown>; failing?: string; truncated?: boolean };
+
+    async function clubScene(people: number) {
+      const ids = Array.from({ length: people }, () => randomUUID());
+      const [club, cycle] = [randomUUID(), randomUUID()];
+      const sockets = await Promise.all(ids.map((id) => rt.connect(id, { scope: "club", clubId: club })));
+      async function post(author: string, { members = ids, blocks = [], replyTo, item = {}, failing, truncated }: Club = {}) {
+        const id = randomUUID();
+        const quoted = replyTo && { parent_id: randomUUID(), parent: { id: randomUUID(), user_id: replyTo, name: "Bia", preview: "spoiler citado", deleted: false, spoiler: false } };
+        const message = threadItem({ id, club_id: club, thread_id: cycle, user_id: author, ...quoted, ...item });
+        const table = (name: string, rows: Record<string, unknown>[]) => ({ [`GET ${name}`]: failing === name ? { status: 503, body: { message: "asleep" } } : { body: rows } });
+        const filler = truncated ? Array.from({ length: 100 }, () => ({ user_id: randomUUID(), blocked_user_id: author })) : [];
+        const start = rt.calls.length;
+        const seen = sockets.map((socket) => socket.changes().length);
+        serve(rt, {
+          "POST rpc/post_thread_message": { body: message },
+          ...table("club_memberships", members.map((user_id) => ({ user_id }))),
+          ...table("user_blocks", [...blocks.map(([user_id, blocked_user_id]) => ({ user_id, blocked_user_id })), ...filler]),
+        });
+        assert.equal((await write(rt, author, "cycle-comments", { action: "create", args: { thread_id: cycle, message_body: "oi" } })).status, 200);
+        const got = await Promise.all(
+          sockets.map(async (socket, index) => {
+            const event = await socket.nextChange(seen[index] + 1);
+            assert.deepEqual(event.new, { id, club_id: club, cycle_id: cycle }, "everyone gets the ids");
+            const frame = socket.changes()[seen[index]] as unknown as { message?: Record<string, unknown> };
+            assert.equal(socket.messages.at(-1)?.includes("triste"), Boolean(frame.message));
+            if (frame.message) assert.deepEqual(frame.message, message);
+            return Boolean(frame.message);
+          }),
+        );
+        return { got, calls: rt.calls.slice(start) };
+      }
+      return { ids, club, sockets, post, close: () => sockets.forEach((socket) => socket.close()) };
+    }
+
+    it("goes to the active members, who then need no read, asking the database with the service role", async () => {
+      const scene = await clubScene(3);
+      const { got, calls } = await scene.post(scene.ids[0]);
+      assert.deepEqual(got, [true, true, true]);
+      const asked = calls.filter((call) => call.method === "GET" && !["notification_outbox"].includes(call.path));
+      assert.deepEqual(asked.map((call) => call.path).sort(), ["club_memberships", "user_blocks", "user_notifications"]);
+      for (const call of asked) await assertServiceToken(call.authorization, await rt.mf.dispatchFetch("https://api.test/.well-known/jwks.json"));
+      const members = asked.find((call) => call.path === "club_memberships")!;
+      assert.deepEqual([members.query.get("club_id"), members.query.get("status"), members.query.get("select")], [`eq.${scene.club}`, "eq.active", "user_id"]);
+      scene.close();
+    });
+
+    it("never goes to who blocked the author, nor to who the author blocked", async () => {
+      const scene = await clubScene(4);
+      const [author, blocker, blocked] = scene.ids;
+      const { got, calls } = await scene.post(author, { blocks: [[blocker, author], [author, blocked]] });
+      assert.deepEqual(got, [false, false, false, true]);
+      const asked = calls.find((call) => call.path === "user_blocks")!;
+      assert.equal(asked.query.get("or"), `(user_id.in.(${author}),blocked_user_id.in.(${author}))`);
+      scene.close();
+    });
+
+    it("never goes to who has a block with the person quoted, on either side", async () => {
+      const scene = await clubScene(5);
+      const [author, quoted, blocker, blocked] = scene.ids;
+      const { got, calls } = await scene.post(author, { replyTo: quoted, blocks: [[blocker, quoted], [quoted, blocked]] });
+      assert.deepEqual(got, [true, false, false, false, true]);
+      assert.equal(calls.find((call) => call.path === "user_blocks")!.query.get("or"), `(user_id.in.(${author},${quoted}),blocked_user_id.in.(${author},${quoted}))`);
+      scene.close();
+    });
+
+    it("never goes to a socket whose owner is no longer an active member", async () => {
+      const scene = await clubScene(3);
+      const { got } = await scene.post(scene.ids[0], { members: scene.ids.slice(0, 2) });
+      assert.deepEqual(got, [true, true, false]);
+      scene.close();
+    });
+
+    it("goes to nobody when the audience is not certain", async () => {
+      const scene = await clubScene(2);
+      const [author, other] = scene.ids;
+      const doubts: Record<string, Club> = {
+        "the members did not answer": { failing: "club_memberships" },
+        "the blocks did not answer": { failing: "user_blocks" },
+        "there may be more blocks than were read": { truncated: true },
+        "the author is not in the list": { members: [other] },
+        "the person quoted is not in the club": { replyTo: randomUUID() },
+        "the quote is missing": { item: { parent_id: randomUUID() } },
+        "the message already has reactions, which are different for each person": { item: { reactions: [{ emoji: "🔥", count: 1, mine: true, user_ids: [author] }] } },
+      };
+      for (const [doubt, club] of Object.entries(doubts)) assert.deepEqual((await scene.post(author, club)).got, [false, false], doubt);
+      scene.close();
+    });
+
+    it("does not leave through the internal route, an edit, a reaction or a deletion", async () => {
+      const scene = await clubScene(2);
+      const [author] = scene.ids;
+      const [id, cycle] = [randomUUID(), randomUUID()];
+      const row = { id, club_id: scene.club, cycle_id: cycle, user_id: author, body: "triste" };
+      const message = threadItem({ ...row, thread_id: cycle });
+      const headers = { authorization: `Bearer ${BROADCAST_SECRET}` };
+      const event = { table: "club_comments", eventType: "INSERT", new: row, old: {} };
+      assert.equal((await rt.post("/v1/realtime/internal/broadcast", { scope: "club", target: scene.club, event, message, content: { message, readers: scene.ids } }, headers)).status, 200);
+      serve(rt, {
+        "GET club_comments": { body: [row] },
+        "GET club_memberships": { body: scene.ids.map((user_id) => ({ user_id })) },
+        "GET user_blocks": { body: [] },
+        "POST rpc/edit_thread_message": { body: message },
+        "POST rpc/delete_thread_message": { status: 204 },
+        "POST rpc/set_thread_reaction_outcome": { body: { enabled: true, changed: true, id: randomUUID(), club_id: scene.club, thread_id: cycle } },
+      });
+      await write(rt, author, "cycle-comments", { action: "edit", args: { message_id: id, message_body: "triste" } });
+      await scene.sockets[1].nextChange(2);
+      await write(rt, author, "comment-reactions", { action: "add", args: { message_id: id, reaction: "🔥" } });
+      await scene.sockets[1].nextChange(3);
+      await write(rt, author, "cycle-comments", { action: "delete", args: { message_id: id } });
+      await scene.sockets[1].nextChange(4);
+      for (const raw of scene.sockets.flatMap((socket) => socket.messages)) assert.equal(raw.includes("triste") || raw.includes('"message"'), false, raw);
+      scene.close();
+    });
   });
 
   it("delivers only the notifications belonging to each meeting, cycle or invite write", async () => {

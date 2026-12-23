@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env";
+import type { EventContent } from "./audience";
 import {
   CLOSE_FORBIDDEN,
   CLOSE_SESSION_EXPIRED_REASON,
@@ -86,19 +87,23 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  broadcast(event: RealtimeChangeEvent): number {
+  broadcast(event: RealtimeChangeEvent, content?: EventContent): number {
     const clean = sanitizeRealtimeEvent(event);
     if (!clean) return 0;
-    const frame = JSON.stringify({ type: "change", id: crypto.randomUUID(), event: clean });
+    const change = { type: "change", id: crypto.randomUUID(), event: clean };
+    const frame = JSON.stringify(change);
+    const fullFrame = content && JSON.stringify({ ...change, message: content.message });
+    const readers = new Set(content?.readers);
     const now = Date.now();
     let delivered = 0;
     for (const socket of this.ctx.getWebSockets()) {
-      if (expired(attachmentOf(socket), now)) {
+      const attachment = attachmentOf(socket);
+      if (expired(attachment, now)) {
         closeQuietly(socket, CLOSE_SIGNED_OUT, CLOSE_SESSION_EXPIRED_REASON);
         continue;
       }
       try {
-        socket.send(frame);
+        socket.send(fullFrame && attachment?.userId && readers.has(attachment.userId) ? fullFrame : frame);
         delivered += 1;
       } catch {
         closeQuietly(socket, 1011, "send_failed");

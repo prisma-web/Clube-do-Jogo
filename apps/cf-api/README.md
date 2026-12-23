@@ -269,8 +269,8 @@ person who asked: that is all the database shows in an archived club, so it is a
 - A membership that ends any other way (SQL by an operator, `manage_club_member` called straight on the Data API, or a
   disconnect that failed three times after the write) is noticed at the next answer that lists the club, or at the first
   renewal after six hours. The last socket then closes with its authorization: at most 6 h 15 min after the last query.
-  Until then that person receives only the structural keys of each event; every read still goes through RLS. To end it
-  at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
+  Until then that person receives only the structural keys of each event, never a message's content, whose readers are
+  looked up at each send; every read still goes through RLS. To end it at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
 
 The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
 authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
@@ -284,6 +284,15 @@ Every event is an invalidation: `sanitizeRealtimeEvent` in `@clube-do-jogo/domai
 client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` on user tables, `cycle_id`,
 `thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
 It runs in the write routes, in the internal route and again in the object before any frame goes out.
+
+One frame carries more. When a member posts in a thread, the frame of the `INSERT` has a `message` field beside `event`
+with the item `post_thread_message` returned, so the people reading the thread do not each ask the database for it. The
+function returns it without RLS, so `messageContent` (`src/realtime/audience.ts`) asks, with the service role and after the
+write, who may read it: the club's active members, except anyone with a row in `user_blocks`, in either direction, with the
+author or with the author of the quoted message. `ClubDO` sends the field only to sockets of those people; everyone else gets the same frame
+without it and reads under RLS. Nobody gets it when the answer is in doubt: a lookup fails, 100 or more block rows come back, the
+author or the person quoted is not an active member, the quote is missing, or the message already has reactions. Edits, reactions, deletions
+and the internal route never carry it. A client without support for the field ignores it.
 
 `user_notifications` come only from the rows the database created. With the service role, each write reads only the
 notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`, and meeting
@@ -300,7 +309,7 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 
 | Path | Actions | Broadcast |
 | --- | --- | --- |
-| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
+| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`, on `create` with its content for who may read it; on `create`, the notifications the database made |
 | `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
 | `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
 | `club-settings` | `update` (`PATCH club_settings`), `reveal` (`set_club_votes_revealed`) | the returned row; notifications on `reveal` |

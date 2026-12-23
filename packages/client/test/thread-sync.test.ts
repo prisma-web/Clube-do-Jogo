@@ -46,6 +46,10 @@ class Server {
     });
   }
 
+  item(id: string): ThreadMessage {
+    return this.visible().find(row => row.id === id)!;
+  }
+
   private async answer<T>(value: T): Promise<T> {
     if (this.hold) await new Promise<void>(resolve => this.waiting.push(resolve));
     if (this.fail) throw this.fail;
@@ -79,6 +83,7 @@ async function flush() {
 }
 
 const posted = (id: string): ThreadChange => ({ eventType: 'INSERT', table: 'club_comments', new: { id }, old: {} });
+const carried = (item: ThreadMessage): ThreadChange => ({ ...posted(item.id), message: structuredClone(item) });
 const changed = (id: string): ThreadChange => ({ eventType: 'UPDATE', table: 'club_comments', new: { id }, old: {} });
 const removed = (id: string): ThreadChange => ({ eventType: 'DELETE', table: 'club_comments', new: {}, old: { id } });
 const reacted = (id: string, table = 'comment_reactions'): ThreadChange => ({ eventType: 'INSERT', table, new: { id: 'r', comment_id: id }, old: {} });
@@ -400,7 +405,7 @@ test('any order and repetition of events ends equal to the server', async (t) =>
       if (kind === 0) {
         const id = `r${round}-${step}`;
         live.server.rows.push(message(id, 100 + round * 10 + step, { parent_id: random(2) ? target.id : null }));
-        events.push(posted(id));
+        events.push(random(3) ? carried(live.server.item(id)) : posted(id));
       } else if (kind === 1) {
         live.server.change(target.id, { body: `v${round}-${step}`, edited_at: at(1000 + round) });
         events.push(changed(target.id));
@@ -537,4 +542,129 @@ test('messages that did not change keep their identity when others arrive or lea
   await live.queryClient.refetchQueries({ queryKey: threadKey });
   assert.equal(live.read()!.messages[0], before[1]);
   assert.equal(live.read()!.messages[1], before[2]);
+});
+
+test('a message that comes in its event is shown at once and reads nothing', async (t) => {
+  const live = await open(t);
+  live.server.rows.push(message('new', 10, { parent_id: 'm2', mentioned_user_ids: ['ana'], spoiler: true, spoiler_hint: 'final' }));
+  const event = carried(live.server.item('new'));
+  live.emit(event);
+  assert.deepEqual(live.read()?.messages.at(-1), live.server.item('new'));
+  live.emit(event);
+  await live.tick();
+  assert.deepEqual([live.server.idReads.length, live.server.pageReads.length], [0, 1]);
+  await live.settled();
+});
+
+test('a message that comes in its event takes the place of the copy still being sent', async (t) => {
+  const live = await open(t);
+  writeQuery<ThreadState>(live.queryClient, threadKey, state => ({ ...state!, messages: [...state!.messages, message('optimistic-1', 9, { body: 'oi' })] }));
+  live.server.rows.push(message('new', 10, { body: 'oi' }));
+  live.emit(carried(live.server.item('new')));
+  assert.deepEqual(live.shown(), ['m1', 'm2', 'm3', 'new']);
+  await live.settled();
+});
+
+test('a message that comes in its event while the app is hidden costs nothing on return', async (t) => {
+  const live = await open(t);
+  t.after(() => focusManager.setFocused(undefined));
+  focusManager.setFocused(false);
+  live.server.rows.push(message('new', 10));
+  live.emit(carried(live.server.item('new')));
+  focusManager.setFocused(true);
+  await live.settled();
+  assert.equal(live.server.idReads.length, 0);
+});
+
+for (const [name, more, event] of [
+  ['a reaction', { reactions: [{ emoji: '🔥', count: 1, mine: false, user_ids: ['caio'] }] }, reacted],
+  ['an edit', { body: 'corrigido', edited_at: at(11) }, changed],
+] as const)
+  test(`${name} that overtakes its message is not lost when the message brings its content`, async (t) => {
+    const live = await open(t);
+    live.server.rows.push(message('new', 10));
+    const content = carried(live.server.item('new'));
+    live.server.change('new', structuredClone(more) as Partial<ThreadMessage>);
+    live.emit(event('new'));
+    await live.tick();
+    live.emit(content);
+    await live.settled();
+    assert.equal(live.server.pageReads.length, 1);
+  });
+
+test('a message whose event repeats keeps the reaction it got in between', async (t) => {
+  const live = await open(t);
+  live.server.rows.push(message('new', 10));
+  const event = carried(live.server.item('new'));
+  live.emit(event);
+  live.server.change('new', { reactions: [{ emoji: '🔥', count: 1, mine: false, user_ids: ['caio'] }] });
+  live.emit(reacted('new'));
+  await live.tick();
+  live.emit(event);
+  await live.settled();
+});
+
+test('a reaction that arrives while the page is read again still makes its late message be read', async (t) => {
+  const live = await open(t);
+  live.server.hold = true;
+  live.sync.reconcile();
+  await live.tick();
+  live.server.rows.push(message('new', 10));
+  const late = carried(live.server.item('new'));
+  live.server.change('new', { reactions: [{ emoji: '🔥', count: 1, mine: false, user_ids: ['caio'] }] });
+  live.emit(reacted('new'));
+  live.server.hold = false;
+  await live.server.release();
+  await live.tick();
+  live.emit(late);
+  await live.settled();
+});
+
+test('a deletion that overtakes a message with its content wins', async (t) => {
+  const live = await open(t);
+  live.server.rows.push(message('new', 10));
+  const event = carried(live.server.item('new'));
+  live.server.rows = live.server.rows.filter(row => row.id !== 'new');
+  live.emit(removed('new'));
+  live.emit(event);
+  await live.settled();
+  assert.deepEqual(live.shown(), ['m1', 'm2', 'm3']);
+});
+
+test('a reply is read when what it quotes changed or is not loaded, because its quote may be old', async (t) => {
+  const live = await open(t);
+  live.server.rows.push(message('reply', 10, { parent_id: 'm2' }));
+  const event = carried(live.server.item('reply'));
+  live.server.change('m2', { body: 'corrigido', edited_at: at(11) });
+  live.emit(changed('m2'));
+  await live.tick();
+  live.emit(event);
+  await live.settled();
+  live.emit(carried(message('ghost', 12, { parent_id: 'unloaded', parent: { id: 'unloaded', user_id: 'bia', name: 'Bia', preview: 'x', deleted: false } })));
+  await live.settled();
+});
+
+test('a message that comes in its event waits for a page being read or a missed stretch', async (t) => {
+  const live = await open(t);
+  live.server.hold = true;
+  live.sync.reconcile();
+  live.server.rows.push(message('n1', 10));
+  live.emit(carried(live.server.item('n1')));
+  assert.equal(live.shown().includes('n1'), false, 'a missed stretch is read first');
+  await live.tick();
+  live.server.rows.push(message('n2', 11));
+  live.emit(carried(live.server.item('n2')));
+  live.server.hold = false;
+  await live.server.release();
+  await live.settled();
+});
+
+test('a message that comes in its event during the first load is not lost', async (t) => {
+  const first = await open(t, 3, true);
+  first.server.rows.push(message('n1', 10));
+  first.emit(carried(first.server.item('n1')));
+  assert.equal(first.read(), undefined);
+  first.server.hold = false;
+  await first.server.release();
+  await first.settled();
 });
