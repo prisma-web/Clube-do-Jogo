@@ -73,6 +73,7 @@ import {
   pendingVotesLabel,
   pendingVotesMessage,
   pendingVotesCall,
+  pendingVotesReminder,
   addToVoteLabels,
   addToVoteConfirmLabel,
   addToVoteStateLabel,
@@ -403,6 +404,8 @@ test('voting progress wording', () => {
   assert.equal(pendingVotesMessage(2), 'Faltam 2 jogos para você votar');
   assert.equal(pendingVotesCall(1), 'Vote em 1 jogo');
   assert.equal(pendingVotesCall(5), 'Vote em 5 jogos');
+  assert.equal(pendingVotesReminder(1), 'Você tem 1 jogo pendente de votar');
+  assert.equal(pendingVotesReminder(4), 'Você tem 4 jogos pendentes de votar');
   assert.equal(votingProgressLabels.quickVotingAction, 'Votar rápido');
   assert.equal(votingProgressLabels.expandAll, 'Expandir todos');
   assert.equal(votingProgressLabels.collapseAll, 'Recolher todos');

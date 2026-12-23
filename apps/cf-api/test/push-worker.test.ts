@@ -65,7 +65,7 @@ describe("push worker tick", () => {
     addInstallation(h, ANA);
     expoReplies(h, () => ({ status: "ok", id: "ticket-1" }));
     const reminder = { title: "Reunião amanhã", body: "Às 20h no Discord", url: "/c/clube/reunioes", tag: "club:1:meeting_reminder:1" };
-    const pushes = [ANA, BRUNO].map((userId) => ({ eventKey: `user:${userId}`, userId, message: reminder, urgent: true }));
+    const pushes = [ANA, BRUNO].map((userId) => ({ eventKey: `user:${userId}`, userId, message: reminder, priority: "urgent" as const }));
     assert.equal(await queuePushes(h.env.OPS_DB, pushes, h.now()), 2);
     assert.equal(await queuePushes(h.env.OPS_DB, pushes, h.now()), 0);
 
@@ -291,14 +291,28 @@ describe("push worker tick", () => {
     const ana = addWebSubscription(h, ANA);
     addInstallation(h, ANA);
     expoReplies(h, () => ({ status: "ok", id: "t" }));
-    const push = (eventKey: string, title: string, urgent: boolean) => ({ eventKey, userId: ANA, message: { ...message, title }, urgent });
-    await queuePushes(h.env.OPS_DB, Array.from({ length: 300 }, (_, n) => push(`user:chat-${n}`, "Mensagem", false)), h.now());
+    const push = (eventKey: string, title: string, priority: "urgent" | "normal") => ({ eventKey, userId: ANA, message: { ...message, title }, priority });
+    await queuePushes(h.env.OPS_DB, Array.from({ length: 300 }, (_, n) => push(`user:chat-${n}`, "Mensagem", "normal")), h.now());
     h.advance(60_000);
-    await queuePushes(h.env.OPS_DB, [push("user:reminder", "Reunião em 3 horas", true)], h.now());
+    await queuePushes(h.env.OPS_DB, [push("user:reminder", "Reunião em 3 horas", "urgent")], h.now());
     await tick(h);
     const web = h.outbound.calls.filter((call) => call.url !== EXPO_PUSH_URL).map((call) => JSON.parse(decryptWithNode(call.init.body as Uint8Array, ana.keys, ana.auth).toString("utf8")) as { title: string });
     const phone = JSON.parse(String(h.outbound.calls.find((call) => call.url === EXPO_PUSH_URL)?.init.body)) as { title: string }[];
     for (const titles of [web, phone]) assert.equal(titles.filter(({ title }) => title === "Reunião em 3 horas").length, 1);
+  });
+
+  it("sends the chat ahead of the daily vote reminders already waiting", async () => {
+    const h = createHarness();
+    Object.assign(h.env, { POSTGREST_URL: "https://db.test/rest/v1" });
+    const members = [ANA, ...Array.from({ length: DELIVERIES_PER_TICK.web }, (_, n) => `member-${n}`)];
+    for (const member of members) addWebSubscription(h, member);
+    const pending = members.map((user_id) => ({ user_id, pending: 2, clubs: 1, club_name: "Turma", club_slug: "turma" }));
+    h.outbound.respond = ({ url }) => (url.endsWith("/rpc/pending_vote_reminders") ? Response.json(pending) : new Response(null, { status: 201 }));
+    assert.deepEqual(await cronJobs(h.fetch)["0 22 * * *"](h.env, h.now), { members: members.length, queued: members.length });
+    h.advance(60_000);
+    await queuePushes(h.env.OPS_DB, [{ eventKey: "user:chat", userId: ANA, message, priority: "normal" }], h.now());
+    assert.equal((await tick(h)).sent, DELIVERIES_PER_TICK.web);
+    assert.equal(h.sqlite.prepare("SELECT status FROM push_outbox WHERE event_key = 'user:chat'").get()?.status, "sent");
   });
 
   it("spends 33 of the 50 subrequests of the Free plan in the busiest tick, counting each D1 statement", async () => {

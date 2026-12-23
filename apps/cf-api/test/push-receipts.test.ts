@@ -45,7 +45,7 @@ function expo(h: Harness, receipts: Receipts = {}) {
 
 async function sendTo(h: Harness, ...userIds: string[]) {
   for (const userId of userIds) addInstallation(h, userId);
-  await queuePushes(h.env.OPS_DB, userIds.map((userId) => ({ eventKey: `user:${userId}`, userId, message, urgent: true })), h.now());
+  await queuePushes(h.env.OPS_DB, userIds.map((userId) => ({ eventKey: `user:${userId}`, userId, message, priority: "urgent" as const })), h.now());
   await runPushTick(h.env, { fetch: h.fetch }, h.now);
 }
 

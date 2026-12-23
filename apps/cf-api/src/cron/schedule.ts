@@ -5,6 +5,7 @@ import { purgePushHistory } from "../push/store";
 import { runPushCron, syncWithNeon } from "./neon-sync";
 import { checkExpoReceipts } from "./push-receipts";
 import { triggerTrending } from "./trending";
+import { remindPendingVotes } from "./vote-reminders";
 
 export type CronJob = (env: Env, clock: () => number) => Promise<unknown>;
 
@@ -20,5 +21,6 @@ export function cronJobs(fetcher: Fetcher): Record<string, CronJob> {
       });
       return { neon, trending: await triggerTrending(env, fetcher) };
     },
+    "0 22 * * *": (env, clock) => remindPendingVotes(env, fetcher, clock()),
   };
 }

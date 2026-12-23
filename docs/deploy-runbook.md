@@ -790,10 +790,10 @@ sem data no fim).
 
 ## 8. Cloudflare Worker `apps/cf-api`: push, lembretes e crons
 
-O Worker roda a fila de push e os agendamentos no D1 `ops`. Com `POSTGREST_URL`, ele também abre o Neon, mas só em três
+O Worker roda a fila de push e os agendamentos no D1 `ops`. Com `POSTGREST_URL`, ele também abre o Neon, mas só nestes
 momentos: numa escrita que gera aviso, nos horários gravados em `neon_wakes` (os lembretes de encontro e as repetições do
-que falhou) e uma vez por dia, às 06:00 UTC. Um tick sem nada vencido não toca no Postgres. Os passos de conta, domínio e
-segredos de login estão em `apps/cf-api/README.md` (Production).
+que falhou), uma vez por dia, às 06:00 UTC, e às 22:00 UTC, para o aviso diário de votos pendentes. Um tick
+sem nada vencido não toca no Postgres. Os passos de conta, domínio e segredos de login estão em `apps/cf-api/README.md` (Production).
 
 - [ ] **Configuração de produção.** O `wrangler.jsonc` do repositório, que é público, não traz o domínio nem o id do D1.
       Publicado com ele, o Worker liga o endereço `workers.dev` e as prévias e não declara o domínio próprio. Em
@@ -836,6 +836,12 @@ segredos de login estão em `apps/cf-api/README.md` (Production).
       depois que o JWKS e `/health` não mudaram. O cron `*/5 * * * *` começa na hora; com a
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
       `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
+- [ ] **Aviso diário de votos pendentes.** Publique o Worker depois que a migração
+      `20261223120000_pending_vote_reminders.sql` estiver no Neon e o job **Database migrations** tiver atualizado o
+      cache da Data API (se ele só avisou, clique em **Refresh schema cache** no console do Neon), e antes do release que
+      leva a nota de novidade. Gere o `wrangler.prod.jsonc` de novo, porque o `wrangler.jsonc` ganhou o cron
+      `0 22 * * *`. Sem a migração ou o cache, esse cron falha e ninguém é avisado; o resto do Worker segue igual. Depois
+      das 22:00 UTC, confira em Workers → Logs `{"cron":"0 22 * * *","result":{"members":...,"queued":...}}`.
 - [ ] Deixe `TRENDING_CRON_URL` sem valor enquanto o workflow **Em alta** estiver ligado, para o recálculo não rodar
       duas vezes por dia.
 
