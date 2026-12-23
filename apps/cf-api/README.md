@@ -141,6 +141,7 @@ the push tickets, and the hourly cron reads the push receipts.
 | `*/5 * * * *` | `runPushCron`: serves the due rows of `neon_wakes`, then leases due deliveries for 2 minutes and sends them: up to 10 Web Push requests and one Expo request of up to 100 messages. With no wake due it reads and writes only D1 `ops`, so Postgres stays asleep. The result carries `wakes`, the number served: `0` means the tick did not touch Neon |
 | `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries older than 7 days, targets disabled for 30 days and `push_state` untouched for 90. Also reads Expo receipts (below) |
 | `0 6 * * *` | The sync with Neon, skipped while `POSTGREST_URL` is unset, then `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
+| `0 22 * * *` | 19:00 in Brasília. `remindPendingVotes`: asks Postgres (`pending_vote_reminders`) how many games each member with an active device still has to vote on, and queues one push per member, keyed by the day. Leaves out who turned notifications off. With no active device it does not open Neon. The ticks deliver the queue, so a large one takes several. A failed run is not repeated until the next day |
 
 Expo answers a push with a ticket, and only the receipt, a few minutes later, says whether FCM or APNs took it. The
 tick stores each Expo ticket and the token it went to (`expo_ticket_id`, `expo_push_token`). The hourly job asks

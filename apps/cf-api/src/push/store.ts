@@ -218,6 +218,17 @@ export async function queuePushes(db: D1Database, pushes: readonly MemberPush[],
   return results.reduce((total, result) => total + result.results.length, 0);
 }
 
+export async function membersWithPush(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT user_id FROM push_subscriptions WHERE disabled_at IS NULL
+       UNION SELECT user_id FROM native_push_installations WHERE disabled_at IS NULL
+       ORDER BY user_id`,
+    )
+    .all<{ user_id: string }>();
+  return results.map((row) => row.user_id);
+}
+
 export async function purgePushHistory(db: D1Database, now: number): Promise<void> {
   const history = now - HISTORY_RETENTION_MS;
   const disabled = now - DISABLED_TARGET_RETENTION_MS;

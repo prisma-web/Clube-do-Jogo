@@ -27,7 +27,7 @@
     { "tag": "v1", "new_sqlite_classes": ["RateLimitDO"] },
     { "tag": "v2", "new_sqlite_classes": ["UserDO", "ClubDO", "GotyDO"] }
   ],
-  "triggers": { "crons": ["*/5 * * * *", "17 * * * *", "0 6 * * *"] },
+  "triggers": { "crons": ["*/5 * * * *", "17 * * * *", "0 6 * * *", "0 22 * * *"] },
   "vars": {
     "JWT_ISSUER": "https://clubedojogo-api.prismasoft.net",
     "JWT_AUDIENCE": "authenticated",
