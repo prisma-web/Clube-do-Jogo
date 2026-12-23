@@ -1,6 +1,4 @@
 import {
-  focusManager,
-  onlineManager,
   useMutation,
   useQuery,
   type UseMutationResult,
@@ -9,34 +7,35 @@ import {
 import * as React from 'react';
 import { randomUUID } from 'expo-crypto';
 import { isNoteImageKey, type LocalNote, type NoteImageFields } from '@clube-do-jogo/domain';
-import { keys, useNoteImageUrls } from '@clube-do-jogo/client';
-import {
-  createNotesClient,
-  isNoteImageRejection,
-  NotesConflictError,
-  offloadNoteImage,
-  type NoteDeleteInput,
-  type NotesClient,
-} from '@clube-do-jogo/data';
+import { useNoteImageUrls } from '@clube-do-jogo/client';
+import type { NoteDeleteInput } from '@clube-do-jogo/data';
 import { useAppInternal } from '@/boot/app-provider';
-import { getMobileDataPort, nativeStorage } from '@/platform';
+import { nativeStorage } from '@/platform';
 import { getMobileApiTransport } from '@/platform/api-transport';
 import {
   clearConflict,
   createPendingNotesStore,
   dequeue as dequeueNote,
   enqueue as enqueueNote,
-  markAttempt,
-  markConflict,
-  markRejected,
   withoutImage,
-  serializeQueue,
   type NoteConflictsByNoteId,
   type PendingLocalNote,
   type PendingNotesQueue,
   type PendingNotesStore,
 } from '@/state/notes-queue';
-import { refetchNotesAfterWrite } from '@/state/notes-refresh';
+import {
+  countChanged,
+  getNotesClient,
+  notesKey,
+  pendingNotesKey,
+  requireUser,
+  sendPendingNote,
+  sendPendingNotes,
+  sharedPendingNotesStore,
+  writeInOrder,
+  writesSettled,
+  type NotesSession,
+} from '@/state/notes-outbox';
 
 export { randomUUID as createNativeNoteId } from 'expo-crypto';
 export { mergePendingIntoList, type NoteConflict, type PendingLocalNote, type PendingNotesQueue } from '@/state/notes-queue';
@@ -68,64 +67,17 @@ export interface NoteDraftState {
   clearDraft(): void;
 }
 
-type DiscussionContext = ReturnType<typeof useAppInternal>;
 type NoteMutationContext = {
   key: readonly unknown[];
   previous: LocalNote[] | undefined;
 };
 
-let demoNotesClient: NotesClient | undefined;
-const liveNotesClients = new Map<string, NotesClient>();
-
-const draftWrites = new Map<string, Promise<void>>();
-
-function enqueueDraftWrite(key: string, operation: () => Promise<void>) {
-  const previous = draftWrites.get(key) || Promise.resolve();
-  const next = previous.catch(() => undefined).then(operation);
-  draftWrites.set(key, next);
-  const cleanup = () => {
-    if (draftWrites.get(key) === next) draftWrites.delete(key);
-  };
-  void next.then(cleanup, cleanup);
-  return next;
-}
-
-
-function getNotesClient(isDemo: boolean, clubId: string | null): NotesClient {
-  if (isDemo) {
-    demoNotesClient ||= createNotesClient({ demo: true });
-    return demoNotesClient;
-  }
-  const key = clubId || '';
-  let client = liveNotesClients.get(key);
-  if (!client) {
-    client = createNotesClient({ port: getMobileDataPort(clubId), clubId });
-    liveNotesClients.set(key, client);
-  }
-  return client;
-}
-
-function requireUser(userId: string | null) {
-  if (!userId) throw new Error('Entre na sua conta para continuar.');
-  return userId;
-}
-
-
-function notesKey(context: DiscussionContext, gameId: string, snapshotMonth: string | null) {
-  return ['notes', context.sessionEpoch, context.userId, context.isDemo, gameId, snapshotMonth, snapshotMonth ? (context.clubId ?? 'none') : null] as const;
-}
-
-function countChanged(context: DiscussionContext, gameId: string) {
-  void context.queryClient.invalidateQueries({ queryKey: keys.noteTimes(context, gameId), exact: true });
-}
-
-
-export function notesQueryKey(context: DiscussionContext, gameId: string, snapshotMonth: string | null = null) {
+export function notesQueryKey(context: NotesSession, gameId: string, snapshotMonth: string | null = null) {
   return notesKey(context, gameId, snapshotMonth);
 }
 
 
-function noteDeleteInput(context: DiscussionContext, input: NoteDeleteVariables): NoteDeleteInput {
+function noteDeleteInput(context: NotesSession, input: NoteDeleteVariables): NoteDeleteInput {
   return { userId: requireUser(context.userId), isDemo: context.isDemo, gameId: input.gameId, noteId: input.noteId, expectedUpdatedAt: input.expectedUpdatedAt, historical: input.historical === true };
 }
 
@@ -222,7 +174,7 @@ export function useNoteDraft(gameId: string): NoteDraftState {
     if (!key || !context.ready) {
       return undefined;
     }
-    void (draftWrites.get(key) || Promise.resolve()).catch(() => undefined).then(() => nativeStorage.getItem(key)).then(value => {
+    void writesSettled(key).then(() => nativeStorage.getItem(key)).then(value => {
       if (generation !== loadGeneration.current || !context.isSessionCurrent(epoch) || context.userId !== userId) return;
       const parsed = parseDraft(value);
       latestDraft.current = { key, epoch, value: parsed };
@@ -251,7 +203,7 @@ export function useNoteDraft(gameId: string): NoteDraftState {
     setLoadedKey(key);
     setErrorKey(key);
     setError(null);
-    const operation = enqueueDraftWrite(key, () => next.body || next.imageDataUrl || next.imageKey
+    const operation = writeInOrder(key, () => next.body || next.imageDataUrl || next.imageKey
       ? nativeStorage.setItem(key, JSON.stringify(next))
       : nativeStorage.removeItem(key));
     void operation.catch(reason => {
@@ -267,34 +219,12 @@ export function useNoteDraft(gameId: string): NoteDraftState {
     setLoadedKey(key);
     setErrorKey(key);
     setError(null);
-    void enqueueDraftWrite(key, () => nativeStorage.removeItem(key)).catch(reason => {
+    void writeInOrder(key, () => nativeStorage.removeItem(key)).catch(reason => {
       if (context.isSessionCurrent(epoch) && context.userId === userId) setError(reason instanceof Error ? reason : new Error('Não foi possível apagar o rascunho.'));
     });
   }, [context, epoch, key, userId]);
 
   return { draft: visibleDraft, loading: Boolean(key) && loadedKey !== key, error: visibleError, setDraft, clearDraft };
-}
-
-function pendingNotesKey(userId: string, gameId: string) {
-  return `@clube-do-jogo/notes-pending-queue/${encodeURIComponent(userId)}/${encodeURIComponent(gameId)}`;
-}
-
-const pendingNotesStores = new Map<string, PendingNotesStore>();
-
-function sharedPendingNotesStore(key: string): PendingNotesStore {
-  let store = pendingNotesStores.get(key);
-  if (!store) {
-    store = createPendingNotesStore({
-      read: () => nativeStorage.getItem(key),
-      write: queue => {
-        void enqueueDraftWrite(key, () => queue.size
-          ? nativeStorage.setItem(key, serializeQueue(queue))
-          : nativeStorage.removeItem(key));
-      },
-    });
-    pendingNotesStores.set(key, store);
-  }
-  return store;
 }
 
 function unsavedPendingNotesStore(): PendingNotesStore {
@@ -321,7 +251,6 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
   const context = useAppInternal();
   const userId = context.userId;
   const epoch = context.sessionEpoch;
-  const client = getNotesClient(context.isDemo, context.clubId);
   const key = userId && gameId ? pendingNotesKey(userId, gameId) : null;
 
   const store = React.useMemo(() => key ? sharedPendingNotesStore(key) : unsavedPendingNotesStore(), [key]);
@@ -348,55 +277,12 @@ export function useNotesPendingQueue(gameId: string): NotesPendingQueueState {
     return () => { cancelled = true; };
   }, [context, context.ready, epoch, key, store, userId]);
 
-  const flushOne = React.useCallback(async (noteId: string): Promise<void> => {
-    for (let again = true; again;) {
-      if (!context.isSessionCurrent(epoch) || store.getSnapshot().conflicts.has(noteId)) return;
-      const entry = store.getSnapshot().queue.get(noteId);
-      if (!entry || entry.rejectedReason || !store.flushGate.begin(noteId)) return;
-      try {
-        const resolvedUserId = requireUser(context.userId);
-        const note = await offloadNoteImage(entry.note, context.isDemo ? null : getMobileApiTransport());
-        if (entry.origin === 'update') {
-          await client.update({ userId: resolvedUserId, isDemo: context.isDemo, note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
-        } else {
-          await client.create({ userId: resolvedUserId, isDemo: context.isDemo, note });
-        }
-        if (!context.isSessionCurrent(epoch)) return;
-        store.setQueue(dequeueNote(store.getSnapshot().queue, noteId));
-        store.setConflicts(clearConflict(store.getSnapshot().conflicts, noteId));
-        void refetchNotesAfterWrite(context.queryClient, notesKey(context, gameId, null));
-        countChanged(context, gameId);
-      } catch (error) {
-        if (!context.isSessionCurrent(epoch)) return;
-        if (error instanceof NotesConflictError) {
-          store.setConflicts(markConflict(store.getSnapshot().conflicts, noteId, error.kind === 'changed' && error.remote
-            ? { kind: 'changed', local: entry.note, remote: error.remote }
-            : { kind: 'deleted', local: entry.note }));
-        }
-        const message = error instanceof Error ? error.message : 'Não foi possível enviar a anotação.';
-        store.setQueue(isNoteImageRejection(error)
-          ? markRejected(store.getSnapshot().queue, noteId, message)
-          : markAttempt(store.getSnapshot().queue, noteId, message));
-      } finally {
-        again = store.flushGate.finish(noteId);
-      }
-    }
-  }, [client, context, epoch, gameId, store]);
-
-  const flushAll = React.useCallback(() => {
-    for (const noteId of store.getSnapshot().queue.keys()) void flushOne(noteId);
-  }, [flushOne, store]);
+  const flushOne = React.useCallback((noteId: string) => sendPendingNote(context, store, gameId, noteId), [context, gameId, store]);
+  const flushAll = React.useCallback(() => sendPendingNotes(context, store, gameId), [context, gameId, store]);
 
   React.useEffect(() => {
-    if (!key || loadedKey !== key || !context.userId) return undefined;
-    flushAll();
-    const unsubscribeOnline = onlineManager.subscribe(() => { if (onlineManager.isOnline()) flushAll(); });
-    const unsubscribeFocus = focusManager.subscribe(() => { if (focusManager.isFocused()) flushAll(); });
-    return () => {
-      unsubscribeOnline();
-      unsubscribeFocus();
-    };
-  }, [context.userId, flushAll, key, loadedKey]);
+    if (key && loadedKey === key && userId) flushAll();
+  }, [flushAll, key, loadedKey, userId]);
 
   const submitCreate = React.useCallback((note: LocalNote) => {
     const entry: PendingLocalNote = { note, origin: 'create', generation: 0 };

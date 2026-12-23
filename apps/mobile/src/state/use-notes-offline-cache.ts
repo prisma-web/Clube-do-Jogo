@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { LocalNote } from '@clube-do-jogo/domain';
 import { nativeStorage } from '@/platform';
 import { useAppInternal } from '@/boot/app-provider';
-import { notesCacheKey, parseNotesCache, serializeNotesCache, type NotesOfflineCache } from './notes-offline-cache';
+import { notesCacheKey, parseNotesCache, serializeNotesCache, withSavedNote, type NotesOfflineCache } from './notes-offline-cache';
 
 const cacheWrites = new Map<string, Promise<void>>();
 
@@ -15,6 +15,13 @@ function enqueueCacheWrite(key: string, write: () => Promise<void>) {
     if (cacheWrites.get(key) === next) cacheWrites.delete(key);
   }).catch(() => undefined);
   return next;
+}
+
+export function addToNotesOfflineCache(key: string, saved: LocalNote) {
+  return enqueueCacheWrite(key, async () => {
+    const cache = parseNotesCache(await nativeStorage.getItem(key), saved);
+    if (cache) await nativeStorage.setItem(key, serializeNotesCache(withSavedNote(cache.notes, saved), cache.savedAt));
+  }).catch(() => undefined);
 }
 
 export interface NotesOfflineCacheState {

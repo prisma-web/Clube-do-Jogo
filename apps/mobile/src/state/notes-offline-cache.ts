@@ -46,6 +46,10 @@ export function parseNotesCache(value: string | null, scope: { gameId: string; u
   }
 }
 
+export function withSavedNote(notes: readonly LocalNote[], saved: LocalNote): LocalNote[] {
+  return [...notes.filter(note => note.id !== saved.id), saved].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+}
+
 export type NotesSyncState = 'synced' | 'syncing' | 'pending' | 'conflict' | 'error' | 'offline';
 
 export interface NotesSyncSummary {

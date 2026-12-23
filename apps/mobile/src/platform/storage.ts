@@ -21,6 +21,8 @@ export const nativeStorage: NativeStorage = createNativeStorage({
   removeItem: key => AsyncStorage.removeItem(key),
 });
 
+export const nativeStorageKeys = (): Promise<readonly string[]> => AsyncStorage.getAllKeys();
+
 const KEYCHAIN_OPTIONS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
 const keychainKey = (key: string) => key.replace(/[^A-Za-z0-9._-]/g, '_');
 
