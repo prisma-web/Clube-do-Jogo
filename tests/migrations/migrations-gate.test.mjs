@@ -467,3 +467,15 @@ test('a migration that changes an object the Neon layer owns is refused unless i
     'CREATE TRIGGER own_guard BEFORE INSERT ON public.votes FOR EACH ROW EXECUTE FUNCTION private.assert_live_actor();',
   ]) assert.equal(check(sql).ok, true, sql);
 });
+
+test('a migration that names the catalog schema is refused unless it says clube-cgdb was updated', () => {
+  const file = '20270101000000_change.sql';
+  const check = sql => checkMigrations({ files: [{ file, sql }], candidates: [file] });
+  for (const sql of ['ALTER TABLE cgdb.games ADD COLUMN mood text;', 'CREATE INDEX ON "cgdb"."games" (title);']) {
+    const refused = check(sql);
+    assert.equal(refused.ok, false, sql);
+    assert.match(refused.refusals.join('\n'), /infra\/catalog-db\/neon/, sql);
+    assert.equal(check(`-- ci: catalog-neon-updated 004 adds the same column\n${sql}`).ok, true, sql);
+  }
+  for (const sql of ['-- cgdb.games stays as it is\nCREATE TABLE public.t (id int);', 'CREATE TABLE public.cgdb_links (id int);']) assert.equal(check(sql).ok, true, sql);
+});
