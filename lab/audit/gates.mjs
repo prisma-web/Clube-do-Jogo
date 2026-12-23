@@ -45,7 +45,7 @@ export const CONTRACT_CASES = [
   ["invitePreview", "invitePreview", 200],
   ["invitePreviewMalformed", "invitePreview", 404],
   ["inviteAccept", "inviteAccept", 200],
-  ["invitePreviewUsed", "invitePreview", 404],
+  ["invitePreviewUsed", "invitePreview", 410],
 ].map(([name, key, status]) => ({ name, key, status }));
 
 export const WORKER_CASES = [
@@ -377,8 +377,8 @@ export function gateFlow(files, { dbContainer, typecheck }) {
   expect(hop2.status === 200, `hop 2 preview answered ${hop2.status}`);
   expect(hop2.request?.path === `/api/invites/${token}`, "hop 2 did not preview hop 1's token");
   expect(hop2.body?.club?.name === hop1.club?.name, "hop 2 club name differs from hop 1");
-  expect(hop2.body?.memberCount === 1, `hop 2 counted ${hop2.body?.memberCount} members before the second account joined`);
-  expect(typeof hop2.body?.sender === "string" && hop2.body.sender !== "", "hop 2 names no sender");
+  expect(hop2.body?.member_count === 1, `hop 2 counted ${hop2.body?.member_count} members before the second account joined`);
+  expect(hop2.body?.inviter === null && hop2.body.members?.length === 0, "hop 2 names people of the club");
 
   expect(hop3.code === code, "hop 3 did not type hop 1's code");
   expect(hop3.expectedClubName === hop2.body?.club?.name, "hop 3 did not expect hop 2's club name");
@@ -489,7 +489,7 @@ export function gateContract(files, { typecheck }) {
   for (const name of ["invitePreview", "inviteAccept", "invitePreviewUsed"])
     expect(bodies[name]?.path === `/api/invites/${token}`, `${name} did not use the created invite's token`);
   expect(bodies.invitePreview?.body?.club?.name === `Contrato ${runId}`, "the preview names another club");
-  expect(bodies.invitePreview?.body?.memberCount === 1, `the preview counts ${bodies.invitePreview?.body?.memberCount} members`);
+  expect(bodies.invitePreview?.body?.member_count === 1, `the preview counts ${bodies.invitePreview?.body?.member_count} members`);
   expect(bodies.inviteAccept?.body?.slug === `contrato-${runId}`, `accepting returned slug ${bodies.inviteAccept?.body?.slug}`);
   return verdictOf("contract", problems.slice(0, 4), `${CONTRACT_CASES.length} responses are the ones tsc checked against their contract entries`);
 }
