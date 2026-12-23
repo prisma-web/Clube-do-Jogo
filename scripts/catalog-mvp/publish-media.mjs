@@ -87,7 +87,7 @@ async function publish(task) {
     if (head) {
       const missing = [];
       for (const width of variantWidths(key)) if (!(await client.head(variantKey(key, width)))) missing.push(width);
-      if (missing.length && args.execute) await putVariants(client, key, body, { missing });
+      if (missing.length && args.execute) await putVariants(client, key, body, missing);
       else if (missing.length) report.variantsMissing++;
       report.present++;
       report.presentBytes += body.length;

@@ -7,14 +7,22 @@ on:
       - scripts/migrations-gate.mjs
       - scripts/apply-migrations.sh
       - scripts/throwaway-postgres.sh
+      - scripts/throwaway-neon.sh
       - scripts/sql-steps.sh
+      - infra/neon-app/**
       - tests/migrations/**
+      - tests/parity/pg_session_jwt/**
       - .github/workflows/db-migrations.yml
   push:
     branches: [master]
     paths:
       - supabase/migrations/**
   workflow_dispatch:
+    inputs:
+      baseline_through:
+        description: First run only. Records every migration up to this version as already applied and applies nothing.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -32,7 +40,7 @@ jobs:
       group: db-migrations-plan-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     env:
-      HAS_READONLY_URL: ${{ secrets.SUPABASE_DB_READONLY_URL != '' }}
+      HAS_READONLY_URL: ${{ secrets.NEON_DB_READONLY_URL != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,14 +71,14 @@ jobs:
           [[ ${#removed[@]} -eq 0 ]] || exit 1
           mapfile -t changed < <(git diff --name-only --diff-filter=AMR "$BASE_SHA...$HEAD_SHA" -- supabase/migrations)
           node scripts/migrations-gate.mjs check "${changed[@]}"
-      - name: Apply to a throwaway Postgres
+      - name: Apply to a throwaway Neon-shaped Postgres
         env:
           CDJ_MIGRATIONS_BASE: ${{ github.event.pull_request.base.sha }}
         run: bash tests/migrations/apply-migrations-e2e.sh
       - name: Plan against production (read-only)
         if: env.HAS_READONLY_URL == 'true'
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_READONLY_URL }}
+          NEON_DB_URL: ${{ secrets.NEON_DB_READONLY_URL }}
         run: scripts/apply-migrations.sh plan --out "$RUNNER_TEMP/db-migrations"
 
   apply:
@@ -95,10 +103,31 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
-      - name: Apply pending migrations
+      - name: Record the migrations production already has
+        if: inputs.baseline_through != ''
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          NEON_DB_URL: ${{ secrets.NEON_DB_URL }}
+          THROUGH: ${{ inputs.baseline_through }}
+        run: scripts/apply-migrations.sh baseline --through "$THROUGH" --out "$RUNNER_TEMP/db-migrations"
+      - name: Apply pending migrations
+        if: inputs.baseline_through == ''
+        env:
+          NEON_DB_URL: ${{ secrets.NEON_DB_URL }}
         run: scripts/apply-migrations.sh apply --out "$RUNNER_TEMP/db-migrations"
+      - name: Refresh the Data API schema cache
+        if: ${{ !cancelled() && inputs.baseline_through == '' }}
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+        run: |
+          if [[ -z "$NEON_API_KEY" || -z "$PROJECT_ID" || -z "$BRANCH_ID" ]]; then
+            echo "::warning::NEON_API_KEY, NEON_PROJECT_ID or NEON_BRANCH_ID is not set. If a migration changed a table or function the API exposes, press Refresh schema cache on the Data API page of the Neon console."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 -X PATCH \
+            "https://console.neon.tech/api/v2/projects/$PROJECT_ID/branches/$BRANCH_ID/data-api/neondb" \
+            -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' -d '{}'
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

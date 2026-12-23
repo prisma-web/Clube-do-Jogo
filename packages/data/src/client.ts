@@ -3,7 +3,6 @@ import { demoCommentsFor } from '@clube-do-jogo/domain/demo';
 import {
   buildMonthClosing,
   byChoice,
-  choiceParticipants,
   compareClassProgress,
   compareRankingItems,
   countChoices,
@@ -566,8 +565,6 @@ function rankingFromRows(
       myReasonText: myVote?.reason_text || null,
       votesCount: gameVotes.length,
       completedCount: gameCompleted.length,
-      voters: gameVotes.map(vote => profilesById.get(vote.user_id) || fallbackProfile(vote.user_id)),
-      completedBy: gameCompleted.map(item => profilesById.get(item.user_id) || fallbackProfile(item.user_id)),
       playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
       totalPoints: rankingScore(formula, game, choiceCounts, gameCompleted.length),
@@ -613,7 +610,6 @@ function snapshotRanking(
       votesCount: Number(row.vote_count),
       completedCount: Number(row.completed_count),
       voters: (row.voter_ids || []).map(id => profilesById.get(id) || fallbackProfile(id)),
-      completedBy: (row.completed_user_ids || []).map(id => profilesById.get(id) || fallbackProfile(id)),
       playtimePoints: Number(row.playtime_points),
       ratingMultiplier: Number(row.rating_multiplier),
       totalPoints: formula === 'legacy' ? legacyTotalPoints : rankingScore(formula, game, choiceCounts, Number(row.completed_count)),
@@ -623,13 +619,6 @@ function snapshotRanking(
       inBacklog: backlogIds.has(row.game_id),
     } satisfies RankingItem;
   }).sort(compareRankingItems);
-}
-
-function withoutReason(participant: VoteParticipant): Profile {
-  const profile = { ...participant };
-  delete profile.reason;
-  delete profile.reasonText;
-  return profile;
 }
 
 async function rankingFromRpc(
@@ -664,7 +653,6 @@ async function rankingFromRpc(
       choiceProfiles,
       myChoice: row.my_choice,
       completedCount: Number(row.completed_count),
-      completedBy: row.completed_by || [],
       votedByMe: row.my_choice !== null,
       completedByMe: Boolean(row.completed_by_me),
       inBacklog: Boolean(row.in_backlog),
@@ -686,15 +674,13 @@ async function rankingFromRpc(
       } satisfies RankingItem;
     }
 
-    const voters = choiceParticipants(choiceProfiles).map(withoutReason);
     const legacyTotalPoints = rankingScore('legacy', game, choiceCounts, Number(row.completed_count));
     return {
       ...common,
       addedAt: row.added_at,
       myReason: row.my_reason || null,
       myReasonText: row.my_reason_text || null,
-      votesCount: voters.length,
-      voters,
+      votesCount: voteChoices.reduce((total, choice) => total + choiceProfiles[choice].length, 0),
       playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
       totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),

@@ -92,8 +92,7 @@ export interface RankingItem {
   myReasonText?: string | null;
   votesCount: number;
   completedCount: number;
-  voters: Profile[];
-  completedBy: Profile[];
+  voters?: Profile[];
   playtimePoints: number;
   ratingMultiplier: number;
   totalPoints: number;

@@ -17,6 +17,9 @@ const MULTI_CLUB_RELEASE = [
 ];
 export const LATE_MIGRATIONS = new Set(['20260910143000', '20261027090000', ...MULTI_CLUB_RELEASE]);
 export const APPROVAL_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*destructive-approved[ \t]+(\S.*?)[ \t]*$/m;
+const NEON_LAYER_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*neon-layer-updated[ \t]+\S/m;
+const NEON_CUTOVER = '20261214050100';
+const NEON_LAYER = ['002_detach_auth_users_fks.sql', '003_neon_profile_lifecycle.sql', '004_live_schema.sql'];
 const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
 const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/y;
@@ -473,19 +476,33 @@ export function readMigrations(dir) {
     .map(file => ({ file, path: join(dir, file), sql: readFileSync(join(dir, file), 'utf8') }));
 }
 
-function baselineHelp(migrations) {
-  const rows = migrations.map(m => `  ('${m.version}', '${m.name}')`).join(',\n');
-  return [
-    'Production has no recorded migration history, so CI cannot tell what is already applied.',
-    'Baseline it once by hand: record every version that is already live, then rerun this workflow.',
-    'Delete any row below whose migration is NOT yet applied in production; CI applies those after the baseline.',
-    '',
-    'CREATE SCHEMA IF NOT EXISTS supabase_migrations;',
-    'CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text PRIMARY KEY, statements text[], name text);',
-    'INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES',
-    `${rows}`,
-    'ON CONFLICT (version) DO NOTHING;',
+const NO_HISTORY = [
+  'Production has no recorded migration history, so CI cannot tell what is already applied.',
+  'Baseline it once: run the Database migrations workflow by hand with the last version that is known to be live.',
+  'The next apply runs every later file.',
+].join('\n');
+
+export function migrationBody(sql) {
+  const wrapped = ({ statements }) => statements[0]?.sql === 'BEGIN' || statements.at(-1)?.sql === 'COMMIT';
+  if (!wrapped(parseSql(sql))) return sql;
+  const body = sql.replace(/^BEGIN;[ \t]*$/im, '').replace(/^COMMIT;[ \t]*$(?![\s\S]*^COMMIT;)/im, '');
+  if (wrapped(parseSql(body))) throw new Error('write the leading BEGIN; and the trailing COMMIT; each alone on its line');
+  return body;
+}
+
+export function baselineSql({ files, through }) {
+  const { migrations, refusals } = parseFiles(files);
+  if (!migrations.some(m => m.version === through)) refusals.push(`no migration has version ${through}`);
+  if (refusals.length > 0) return { ok: false, refusals, notes: [], sql: '' };
+  const rows = migrations.filter(m => m.version <= through).map(m => `  ('${m.version}', '${m.name}')`);
+  const sql = [
+    'CREATE SCHEMA app_migrations;',
+    'REVOKE ALL ON SCHEMA app_migrations FROM PUBLIC;',
+    'CREATE TABLE app_migrations.history (version text PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now());',
+    'INSERT INTO app_migrations.history (version, name) VALUES',
+    `${rows.join(',\n')};`,
   ].join('\n');
+  return { ok: true, refusals, notes: [], sql };
 }
 
 function parseFiles(files) {
@@ -529,11 +546,47 @@ function scanDestructive(migrations) {
   return { refusals, notes };
 }
 
+function neonLayerPatterns() {
+  const layer = NEON_LAYER.map(file => readFileSync(new URL(`../infra/neon-app/${file}`, import.meta.url), 'utf8')).join('\n');
+  const names = pattern => [...new Set([...layer.matchAll(pattern)].map(m => m[1]))].join('|');
+  const functions = names(/^CREATE OR REPLACE FUNCTION \w+\.(\w+)/gm);
+  const objects = [
+    ['INDEX', names(/\bINDEX IF NOT EXISTS (\w+)/g)],
+    ['TRIGGER', names(/\bCREATE OR REPLACE TRIGGER (\w+)/g)],
+    ['POLICY', names(/\bDROP POLICY IF EXISTS "?([^"\n]+?)"? ON\b/g)],
+  ];
+  const columns = [...layer.matchAll(/\bALTER TABLE \w+\.(\w+) ADD COLUMN IF NOT EXISTS (\w+)/g)];
+  return [
+    new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+(?:"?\w+"?\s*\.\s*)?"?(${functions})"?(?!\w)`, 'gi'),
+    new RegExp(String.raw`\b(?:ALTER|DROP|ON)\s+(?:FUNCTION|ROUTINE)\b[^;]*?\b(${functions})\b`, 'gi'),
+    ...objects.map(([kind, owned]) => new RegExp(String.raw`\b${kind}\s[^;]*?(?<!\w)"?(${owned})"?(?!\w)`, 'gi')),
+    ...columns.map(([, table, column]) => new RegExp(
+      String.raw`\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:"?\w+"?\s*\.\s*)?"?${table}"?\s[^;]*?\b(?:DROP|ALTER|RENAME|ADD)\s+(?:COLUMN\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?"?(${column})"?(?!\w)`, 'gi')),
+  ];
+}
+
+function scanNeonLayer(migrations) {
+  const patterns = neonLayerPatterns();
+  return migrations.filter(m => m.version > NEON_CUTOVER && !NEON_LAYER_MARKER.test(m.sql)).flatMap(m => {
+    const sql = m.sql.replace(/--[^\n]*/g, '');
+    const owned = [...new Set(patterns.flatMap(pattern => [...sql.matchAll(pattern)].map(match => match[1])))];
+    if (owned.length === 0) return [];
+    return [
+      [
+        `${m.file} changes ${owned.join(', ')}, which infra/neon-app/002, 003 or 004 define.`,
+        'CI reapplies those files after every migration, so production would keep their version.',
+        'Make the same change there in this PR and add a line `-- ci: neon-layer-updated <what changed>` to the migration.',
+      ].join('\n'),
+    ];
+  });
+}
+
 export function checkMigrations({ files, candidates }) {
   const parsed = parseFiles(files);
   const wanted = new Set(candidates);
-  const scan = scanDestructive(parsed.migrations.filter(m => wanted.has(m.file)));
-  const refusals = [...parsed.refusals, ...scan.refusals];
+  const checked = parsed.migrations.filter(m => wanted.has(m.file));
+  const scan = scanDestructive(checked);
+  const refusals = [...parsed.refusals, ...scan.refusals, ...scanNeonLayer(checked)];
   return { ok: refusals.length === 0, refusals, notes: scan.notes };
 }
 
@@ -541,7 +594,7 @@ export function planMigrations({ files, applied }) {
   const { migrations, refusals } = parseFiles(files);
   const notes = [];
   if (!applied || applied.length === 0) {
-    return { ok: false, pending: [], refusals: [...refusals, baselineHelp(migrations)], notes };
+    return { ok: false, pending: [], refusals: [...refusals, NO_HISTORY], notes };
   }
 
   const recorded = new Set(applied);
@@ -572,7 +625,7 @@ export function planMigrations({ files, applied }) {
   }
 
   const scan = scanDestructive(pending);
-  refusals.push(...scan.refusals);
+  refusals.push(...scan.refusals, ...scanNeonLayer(pending));
   notes.push(...scan.notes);
   return { ok: refusals.length === 0, pending: refusals.length === 0 ? pending : [], refusals, notes };
 }
@@ -580,13 +633,16 @@ export function planMigrations({ files, applied }) {
 const USAGE = `Usage:
   migrations-gate.mjs plan [--dir DIR] (--applied VERSIONS_FILE | --no-history)
   migrations-gate.mjs check [--dir DIR] FILE...
-  migrations-gate.mjs tables FILE...`;
+  migrations-gate.mjs tables FILE...
+  migrations-gate.mjs body FILE
+  migrations-gate.mjs baseline [--dir DIR] --through VERSION`;
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
   const options = { command, dir: MIGRATIONS_DIR, applied: undefined, files: [] };
   for (let i = 0; i < rest.length; i += 1) {
     if (rest[i] === '--dir') options.dir = rest[++i];
+    else if (rest[i] === '--through') options.through = rest[++i];
     else if (rest[i] === '--applied') options.applied = rest[++i];
     else if (rest[i] === '--no-history') options.applied = null;
     else options.files.push(rest[i]);
@@ -604,6 +660,16 @@ function main(argv) {
   const options = parseArgs(argv);
   if (options.command === 'tables') {
     for (const file of options.files) for (const table of touchedTables(readFileSync(file, 'utf8'))) console.log(table);
+    return 0;
+  }
+  if (options.command === 'body') {
+    process.stdout.write(`${migrationBody(readFileSync(options.files[0], 'utf8'))}\n`);
+    return 0;
+  }
+  if (options.command === 'baseline') {
+    const result = baselineSql({ files: readMigrations(resolve(options.dir)), through: options.through });
+    if (!report(result)) return 1;
+    console.log(result.sql);
     return 0;
   }
   if (options.command === 'check') {

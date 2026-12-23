@@ -4,7 +4,7 @@ import { catalog, productionLinks } from "./catalog";
 import { projectCatalogGames } from "./catalog-projection";
 import { publicCatalogGame } from "./public-catalog";
 import type { Game } from "./types";
-import { visitorGames } from "./visitor-catalog";
+import { visitorGames, type ProductionLink } from "./visitor-catalog";
 
 export async function visitorCatalogGames(found: CatalogGame[]): Promise<Game[]> {
   return visitorGames(found, await productionLinks(found.map(({ id }) => id)));
@@ -18,17 +18,22 @@ export async function visitorCatalogEntries(found: CatalogGame[]): Promise<{ sou
   });
 }
 
-async function catalogRecord(gameId: string) {
-  const links = await productionLinks([gameId]);
+async function catalogRecord(gameId: string, known?: ProductionLink[]) {
+  const links = known?.filter(({ catalog_id, game_id }) => catalog_id === gameId || game_id === gameId) ?? (await productionLinks([gameId]));
   const link = links.find(({ game_id }) => game_id === gameId);
   if (!link && links.length) return null;
   const entry = await catalog.get(link?.catalog_id ?? gameId);
   return entry && { entry, links };
 }
 
-export async function visitorCatalogGame(gameId: string): Promise<Game | null> {
-  const record = await catalogRecord(gameId);
+export async function visitorCatalogGame(gameId: string, known?: ProductionLink[]): Promise<Game | null> {
+  const record = await catalogRecord(gameId, known);
   return (record && visitorGames([record.entry], record.links)[0]) ?? null;
+}
+
+export async function visitorCatalogGamesById(ids: readonly string[]): Promise<Game[]> {
+  const links = await productionLinks([...ids]);
+  return (await Promise.all(ids.map((id) => visitorCatalogGame(id, links)))).filter((game) => game !== null);
 }
 
 export async function projectCatalogRecord(gameId: string): Promise<Game | null> {

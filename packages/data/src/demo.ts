@@ -53,8 +53,6 @@ function cloneRankingItem(item: RankingItem): RankingItem {
     game: { ...item.game },
     choiceCounts: { ...item.choiceCounts },
     choiceProfiles: byChoice(choice => item.choiceProfiles[choice].map(cloneProfile)),
-    voters: item.voters.map(cloneProfile),
-    completedBy: item.completedBy.map(cloneProfile),
   };
 }
 

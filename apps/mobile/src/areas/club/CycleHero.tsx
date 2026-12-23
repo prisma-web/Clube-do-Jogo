@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros, useNoteTimes } from '@clube-do-jogo/client';
 import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type CycleGame, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
@@ -10,11 +10,14 @@ import { RegistroActions } from '@/components/registros';
 import { go } from '@/lib/nav';
 import { useColor, useDark } from '@/theme';
 import { Icon, Press, Text } from '@/ui/base';
+import { useCatalogSource } from '@/ui/catalog-image';
 import { Card } from '@/ui/list';
 import { Poster, usePosterRadius } from '@/ui/media';
 import { Stars } from '@/ui/rating';
 import { alpha } from '../voting/tone';
 import { ClubFaces } from './ProgressBits';
+
+const POSTER_WIDTH = 112;
 
 export function registroGameOf(game: CycleGame): RegistroGame {
   return { id: game.id, title: game.title, image_url: game.image_url ?? null, release_year: game.release_year ?? null, platforms: game.platforms ?? null };
@@ -68,24 +71,27 @@ export function CycleHero({ game, cycle, past = false, artPending = false, rows,
   const posterRadius = usePosterRadius();
   const [broken, setBroken] = useState<string | null>(null);
   const screenshot = imageUrl(game.screenshot_urls?.[0]);
-  const art = screenshot === broken ? null : screenshot;
-  const glow = art || (game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null);
+  const { width } = useWindowDimensions();
+  const { source: shot, fallBack: shotFallBack } = useCatalogSource(screenshot, width);
+  const art = screenshot === broken ? null : shot;
+  const { source: poster, fallBack } = useCatalogSource(game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null, POSTER_WIDTH);
+  const glow = art || poster;
   const name = cycleGameName(cycle, { withYear: past });
   const timing = cycleTiming(cycle, past);
   const open = () => go(`/jogos/${game.id}`);
   return (
     <Card className="min-w-0">
-      {glow ? <ArtGlow src={glow} /> : null}
+      {glow ? <ArtGlow src={glow} onError={art ? undefined : fallBack} /> : null}
       {artPending ? <View style={styles.art} className="bg-fill-3" /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
-          <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
+          <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => shotFallBack() || setBroken(screenshot)} style={styles.art} className="bg-fill-3" />
         </Press>
       ) : null}
       <View className="gap-4 p-4">
         <View className="flex-row gap-4">
           <View style={[{ borderRadius: posterRadius }, art || artPending ? [styles.posterLift, { boxShadow: `0 0 0 3px ${ring}` }] : null]} className="self-start">
-            <Poster src={game.image_url} title={game.title} width={112} onPress={open} />
+            <Poster src={game.image_url} title={game.title} width={POSTER_WIDTH} onPress={open} />
           </View>
           <View className="min-w-0 flex-1">
             <Text className="text-subhead text-label-2">{name}</Text>
@@ -107,7 +113,7 @@ export function CycleHero({ game, cycle, past = false, artPending = false, rows,
 const GLOW_SOURCE = 64;
 const GLOW_SCALE = 16;
 
-function ArtGlow({ src }: { src: string }) {
+function ArtGlow({ src, onError }: { src: string; onError?: () => void }) {
   const card = useColor('surface-card');
   const dark = useDark();
   const veil = dark ? alpha(card, 0) : alpha(card, 0.55);
@@ -116,6 +122,7 @@ function ArtGlow({ src }: { src: string }) {
       <View style={styles.glowArt}>
         <Image
           source={src}
+          onError={onError}
           cachePolicy="memory-disk"
           blurRadius={6}
           contentFit="cover"

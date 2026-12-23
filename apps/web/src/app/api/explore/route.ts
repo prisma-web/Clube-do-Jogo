@@ -42,20 +42,21 @@ export const GET = identityRoute(async function GET(request: Request) {
     { limit: ANNOUNCEMENTS_HOME_LIMIT, announcedWithinDays: ANNOUNCEMENT_WINDOW_DAYS.home },
     signedIn,
   ).then((page) => page.items, failed("announced"));
-  const [community, recent, upcoming, announced] = await Promise.all([
-    (fromCopy ? readVisitorHome() : readCommunityHome(db)).catch(failed("comunidade")),
+  const readCommunity = (fromCopy ? readVisitorHome() : readCommunityHome(db)).catch(failed("comunidade"));
+  const readRanked = readCommunity
+    .then((found) => withoutThinSections({ ...(found ?? QUIET), recent: [], upcoming: [], announced: [] }).trending)
+    .then((trending) => readRankedGames(trending.slice(0, HOME_RANKED).map(({ game }) => game.id), db, fromCopy))
+    .catch(failed("destaque"));
+  const [community, recent, upcoming, announced, ranked] = await Promise.all([
+    readCommunity,
     games("recent"),
     games("anticipated"),
     announcements,
+    readRanked,
   ]);
   if (!community && !recent && !upcoming && !announced)
     return json({ error: "Não foi possível carregar o Início." }, { status: 503 });
   const home = withoutThinSections({ ...(community ?? QUIET), recent: recent ?? [], upcoming: upcoming ?? [], announced: announced ?? [] });
-  const ranked = await readRankedGames(
-    home.trending.slice(0, HOME_RANKED).map(({ game }) => game.id),
-    db,
-    fromCopy,
-  ).catch(failed("destaque"));
   return json(withFeatured(home, ranked ?? []), {
     headers: { "Cache-Control": catalogCacheControl(visitor && Boolean(community && recent && upcoming && announced && ranked)) },
   });

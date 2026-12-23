@@ -9,6 +9,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/scripts/sql-steps.sh"
 # shellcheck source=scripts/throwaway-postgres.sh
 source "$ROOT/scripts/throwaway-postgres.sh"
+# shellcheck source=scripts/throwaway-neon.sh
+source "$ROOT/scripts/throwaway-neon.sh"
 
 PORT="${CDJ_PARITY_PORT:-55453}"
 NEON_PORT="${CDJ_PARITY_NEON_PORT:-$((PORT + 1))}"
@@ -31,24 +33,10 @@ db_url() {
   node -e 'const u = new URL(process.argv[1]); u.pathname = "/" + process.argv[2]; if (process.argv[3]) u.username = process.argv[3]; console.log(u.toString())' "$@"
 }
 
-neon_prepare() {
-  local name="$1" owner_url
-  owner_url="$(db_url "$NEON_PG_URL" "$name" neondb_owner)"
-  neon postgres -c "CREATE DATABASE $name OWNER neondb_owner" > /dev/null
-  neon "$name" -c 'CREATE SCHEMA auth' -c 'CREATE EXTENSION pg_session_jwt' -c 'GRANT USAGE ON SCHEMA auth TO neondb_owner' > /dev/null
-  PGOPTIONS="-c client_min_messages=warning" "$ROOT/infra/neon-app/install.sh" "$owner_url" > "$WORK/$name.log" 2>&1 \
-    || { tail -20 "$WORK/$name.log" >&2; exit 1; }
-  local file
-  for file in "$ROOT"/infra/neon-app/00[1234]_*.sql; do
-    PGOPTIONS="-c client_min_messages=warning" psql -X -q -v ON_ERROR_STOP=1 "$owner_url" < "$file" > /dev/null
-  done
-}
-
 throwaway_pg_start "$WORK" "$PORT"
 SOURCE_PG_URL="$THROWAWAY_PG_URL"
-throwaway_pg_start "$WORK/neon" "$NEON_PORT" cloud_admin
-NEON_PG_URL="$THROWAWAY_PG_URL"
-cp "$ROOT"/tests/parity/pg_session_jwt/pg_session_jwt* "$WORK/neon/pg/package/native/share/postgresql/extension/"
+throwaway_neon_start "$ROOT" "$WORK/neon" "$NEON_PORT"
+NEON_PG_URL="$THROWAWAY_NEON_ADMIN_URL"
 
 echo "> source: Supabase-shaped schema"
 throwaway_pg_supabase_stub db postgres > /dev/null
@@ -73,17 +61,10 @@ DROP POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_g
 SQL
 
 echo "> neon: hosted shape (cloud_admin owns auth and pg_session_jwt, neondb_owner is no superuser, no postgres role)"
-neon postgres > /dev/null <<'SQL'
-CREATE ROLE neondb_owner LOGIN CREATEDB CREATEROLE REPLICATION BYPASSRLS;
-CREATE ROLE authenticator LOGIN NOINHERIT;
-CREATE ROLE anonymous NOLOGIN;
-CREATE ROLE authenticated NOLOGIN;
-GRANT authenticated TO authenticator;
-SQL
 
 echo "> neon_app and neon_copy: infra/neon-app/install.sh as neondb_owner"
-neon_prepare neon_app
-neon_prepare neon_copy
+throwaway_neon_install "$ROOT" neon_app "$WORK/neon_app.log"
+throwaway_neon_install "$ROOT" neon_copy "$WORK/neon_copy.log"
 if "$ROOT/infra/neon-app/install.sh" "$(db_url "$NEON_PG_URL" neon_copy neondb_owner)" > "$WORK/reinstall.log" 2>&1; then
   echo "Installer accepted a populated database" >&2
   exit 1

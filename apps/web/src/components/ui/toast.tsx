@@ -74,7 +74,7 @@ function ToastBody({ id, message, undo, action, tone, busy, achievement }: Toast
       {achievement ? (
         <span className="flex min-w-0 items-center gap-3">
           <span className="relative shrink-0">
-            <GameCover src={achievement.image ?? undefined} alt="" className="h-12 w-9 rounded-lg object-cover" />
+            <GameCover src={achievement.image ?? undefined} alt="" sizes="36px" className="h-12 w-9 rounded-lg object-cover" />
             <span aria-hidden className="absolute -bottom-1 -right-2 grid size-5 place-items-center rounded-full bg-accent text-accent-fg">
               <Trophy className="size-3" />
             </span>

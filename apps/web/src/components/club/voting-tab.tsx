@@ -1,7 +1,7 @@
 "use client";
 import { useClub } from "@/components/club-provider";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { Check, Crown, Ellipsis, Library, Lock, Plus, Search, Trophy, Users, Zap } from "lucide-react";
 import { createDataPort } from "@/lib/supabase/client";
@@ -16,6 +16,7 @@ import {
   rankingViewsFor,
   shownRankingView,
   rankingPointsUnit,
+  rankingVoters,
   secretVotingLabels,
   takeRankingGroups,
   justFinishedVoting,
@@ -35,15 +36,15 @@ import { VoteParticipationSheet } from "@/components/club/vote-participation";
 import { dropQuickVotingRequest, isQuickVotingOpen, prepareQuickVoting, requestQuickVoting, useQuickVotingPreparing } from "@/lib/quick-voting";
 import { useRanking, useVoteActions } from "@clube-do-jogo/client";
 import { readCustomGameIds } from "@clube-do-jogo/data";
-import { useApp } from "@/components/app-provider";
-import { PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
+import { useAppPick } from "@/components/app-provider";
+import { PARTICIPANTS_DIALOG, PreferenceParticipantsDialog } from "@/components/preference-participants-dialog";
 import { PlacementMedal } from "@/components/placement-medal";
 import { RevealedVote, VoteButtons } from "@/components/vote-buttons";
 import { RevealPack } from "@/components/club/reveal-pack";
 import { RollingNumber } from "@/components/ui/rolling-number";
 import { replaceUrlParams, useUrlDialog, useUrlParams, useUrlText } from "@/hooks/use-url-state";
 import { GameLink } from "@/components/game/game-link";
-import { ClubGameAdminDialog } from "@/components/club-game-admin-dialog";
+import { ClubGameAdminDialog, clubGameDialogId } from "@/components/club-game-admin-dialog";
 import { CustomGameBadge } from "@/components/custom-game/custom-game-badge";
 import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { matchesSearch, withCustomGames } from "@clube-do-jogo/domain";
@@ -108,7 +109,7 @@ function RankingSkeleton() {
   );
 }
 
-function RankingRow({
+const RankingRow = memo(function RankingRow({
   item,
   showPoints,
   historical,
@@ -116,7 +117,10 @@ function RankingRow({
   locked,
   wouldPlayBlocked,
   onChoose,
+  onSeeVotes,
   onAddToMyGames,
+  onSetClubGame,
+  isAdmin,
   customClubId,
   boxed,
 }: {
@@ -128,101 +132,138 @@ function RankingRow({
   secret: boolean;
   locked: boolean;
   wouldPlayBlocked: boolean;
-  onChoose: (choice: VoteChoice) => void;
-  onAddToMyGames: () => void;
+  onChoose: (item: RankingItem, choice: VoteChoice) => void;
+  onSeeVotes: (item: RankingItem, choice: VoteChoice) => void;
+  onAddToMyGames: (item: RankingItem) => void;
+  onSetClubGame: (item: RankingItem) => void;
+  isAdmin: boolean;
 }) {
-  const { isAdmin } = useApp();
-  const adminDialog = useUrlDialog("club-game", { item: item.game.id });
+  const openAt = (choice: VoteChoice) => onSeeVotes(item, choice);
   const hasMenu = !historical || isAdmin;
   return (
     <li data-game={item.game.id} data-my-choice={item.myChoice || undefined} className={cn("p-3", boxed && "card @container")}>
-      <PreferenceParticipantsDialog game={item.game} profiles={item.choiceProfiles} disabled={secret}>
-        {(openAt) => (
-          <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
-            <Poster
-              thumb
-              src={item.game.image_url}
-              title={item.game.title}
-              gameId={item.game.id}
-              hiddenLink
-              className="row-span-2 w-full self-start @2xl:row-span-1"
-            />
-            <div className="flex min-w-0 items-start gap-1">
-              <div className="min-w-0 flex-1">
-                <GameLink game={item.game} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
-                  {item.game.title}
-                </GameLink>
-                {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
-                <div className="flex h-9 items-center gap-3">
-                  {secret ? (
-                    <span className="flex items-center gap-1.5 text-footnote text-label-2">
-                      <Lock aria-hidden className="size-3.5" />
-                      {secretVotingLabels.hiddenVotes}
-                    </span>
-                  ) : (
-                    <>
-                      {showPoints && <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold text-label" />}
-                      <button
-                        type="button"
-                        onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
-                        aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
-                        className="hit flex h-7 min-w-7 items-center rounded-button transition-opacity hover:opacity-80"
-                      >
-                        <AvatarStack people={item.voters} max={showPoints ? 3 : 5} size="size-6" avatarClassName="text-[9px]" />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-              {hasMenu && (
-                <Menu>
-                  <MenuTrigger asChild>
-                    <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1 -mt-1 shrink-0">
-                      <Ellipsis />
-                    </IconButton>
-                  </MenuTrigger>
-                  <MenuContent>
-                    {!historical && (
-                      <MenuItem
-                        disabled={item.inBacklog}
-                        onSelect={onAddToMyGames}
-                        icon={item.inBacklog ? <Check /> : <Library />}
-                      >
-                        {item.inBacklog ? votingTabLabels.alreadyInMyGames : votingTabLabels.addToMyGames}
-                      </MenuItem>
-                    )}
-                    {isAdmin && (
-                      <MenuItem onSelect={() => adminDialog.show()} icon={<Crown />}>
-                        Definir como jogo do clube
-                      </MenuItem>
-                    )}
-                  </MenuContent>
-                </Menu>
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 @2xl:grid-cols-[4.5rem_minmax(0,1fr)_13.5rem] @2xl:items-center">
+        <Poster
+          thumb
+          exactSizes
+          src={item.game.image_url}
+          title={item.game.title}
+          gameId={item.game.id}
+          hiddenLink
+          className="row-span-2 w-full self-start @2xl:row-span-1"
+        />
+        <div className="flex min-w-0 items-start gap-1">
+          <div className="min-w-0 flex-1">
+            <GameLink game={item.game} className="line-clamp-2 text-headline text-label [overflow-wrap:anywhere]">
+              {item.game.title}
+            </GameLink>
+            {customClubId && <CustomGameBadge compact game={{ custom_club_id: customClubId }} className="mt-1" />}
+            <div className="flex h-9 items-center gap-3">
+              {secret ? (
+                <span className="flex items-center gap-1.5 text-footnote text-label-2">
+                  <Lock aria-hidden className="size-3.5" />
+                  {secretVotingLabels.hiddenVotes}
+                </span>
+              ) : (
+                <>
+                  {showPoints && <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold text-label" />}
+                  <button
+                    type="button"
+                    onClick={() => openAt(voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
+                    aria-label={`${item.votesCount} ${item.votesCount === 1 ? "voto" : "votos"}. Ver quem votou`}
+                    className="hit flex h-7 min-w-7 items-center rounded-button transition-opacity hover:opacity-80"
+                  >
+                    <AvatarStack people={rankingVoters(item)} max={showPoints ? 3 : 5} size="size-6" avatarClassName="text-[9px]" />
+                  </button>
+                </>
               )}
             </div>
-            {locked && !historical ? (
-              <RevealedVote
-                value={item.myChoice}
-                onSeeVotes={() => openAt(item.myChoice ?? voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
-                className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
-              />
-            ) : (
-              <VoteButtons
-                value={item.myChoice}
-                id={item.game.id}
-                counts={item.choiceCounts}
-                hideCounts={secret}
-                closed={historical}
-                wouldPlayBlocked={wouldPlayBlocked}
-                onChange={historical ? openAt : onChoose}
-                className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
-              />
-            )}
           </div>
+          {hasMenu && (
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton label={`Opções de ${item.game.title}`} variant="plain" size="sm" className="-mr-1 -mt-1 shrink-0">
+                  <Ellipsis />
+                </IconButton>
+              </MenuTrigger>
+              <MenuContent>
+                {!historical && (
+                  <MenuItem
+                    disabled={item.inBacklog}
+                    onSelect={() => onAddToMyGames(item)}
+                    icon={item.inBacklog ? <Check /> : <Library />}
+                  >
+                    {item.inBacklog ? votingTabLabels.alreadyInMyGames : votingTabLabels.addToMyGames}
+                  </MenuItem>
+                )}
+                {isAdmin && (
+                  <MenuItem onSelect={() => onSetClubGame(item)} icon={<Crown />}>
+                    Definir como jogo do clube
+                  </MenuItem>
+                )}
+              </MenuContent>
+            </Menu>
+          )}
+        </div>
+        {locked && !historical ? (
+          <RevealedVote
+            value={item.myChoice}
+            onSeeVotes={() => openAt(item.myChoice ?? voteChoices.findLast((choice) => item.choiceCounts[choice]) ?? "would_play")}
+            className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
+          />
+        ) : (
+          <VoteButtons
+            value={item.myChoice}
+            id={item.game.id}
+            counts={item.choiceCounts}
+            hideCounts={secret}
+            closed={historical}
+            wouldPlayBlocked={wouldPlayBlocked}
+            onChange={historical ? openAt : (choice) => onChoose(item, choice)}
+            className="col-start-2 self-end @2xl:col-start-3 @2xl:self-auto"
+          />
         )}
-      </PreferenceParticipantsDialog>
-      {isAdmin && <ClubGameAdminDialog game={item.game} variant="none" />}
+      </div>
     </li>
+  );
+});
+
+interface RowActions {
+  choose: (item: RankingItem, choice: VoteChoice) => void;
+  seeVotes: (item: RankingItem, choice: VoteChoice) => void;
+  addToMyGames: (item: RankingItem) => void;
+  setClubGame: (item: RankingItem) => void;
+}
+
+function useRowActions(current: RowActions): RowActions {
+  const latest = useRef(current);
+  useLayoutEffect(() => {
+    latest.current = current;
+  });
+  return {
+    choose: useCallback((item, choice) => latest.current.choose(item, choice), []),
+    seeVotes: useCallback((item, choice) => latest.current.seeVotes(item, choice), []),
+    addToMyGames: useCallback((item) => latest.current.addToMyGames(item), []),
+    setClubGame: useCallback((item) => latest.current.setClubGame(item), []),
+  };
+}
+
+function useDialogItem(dialog: ReturnType<typeof useUrlDialog>, ranking: readonly RankingItem[]) {
+  const id = dialog.open ? dialog.getParam("item") : null;
+  const listed = id ? ranking.find((item) => item.game.id === id) : undefined;
+  const [last, setLast] = useState(listed);
+  if (listed && listed !== last) setLast(listed);
+  return { item: listed ?? last ?? ranking[0], gone: Boolean(id) && !listed };
+}
+
+function RankingDialogs({ ranking, secret, isAdmin }: { ranking: readonly RankingItem[]; secret: boolean; isAdmin: boolean }) {
+  const voted = useDialogItem(useUrlDialog(PARTICIPANTS_DIALOG), ranking);
+  const managed = useDialogItem(useUrlDialog(clubGameDialogId()), ranking);
+  return (
+    <>
+      {voted.item && <PreferenceParticipantsDialog game={voted.item.game} profiles={voted.item.choiceProfiles} disabled={secret || voted.gone} />}
+      {isAdmin && managed.item && <ClubGameAdminDialog game={managed.item.game} variant="none" />}
+    </>
   );
 }
 
@@ -241,7 +282,7 @@ export function VotingTab() {
     clubRevision,
     cycles,
     voteLimit,
-  } = useApp();
+  } = useAppPick("user", "profile", "isDemo", "isAdmin", "selectedMonth", "isHistorical", "activeCycle", "clubRevision", "cycles", "voteLimit");
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);
@@ -256,6 +297,8 @@ export function VotingTab() {
     "ranking",
   );
   const participation = useUrlDialog("quem-falta-votar");
+  const participants = useUrlDialog(PARTICIPANTS_DIALOG);
+  const clubGame = useUrlDialog(clubGameDialogId());
   const quickPreparing = useQuickVotingPreparing();
   const [searchQuery, setSearchQuery] = useUrlText("modalQuery");
   const { search, waiting: searching, busy: searchBusy } = useGameSearch(searchQuery, { isDemo, clubId: clubId ?? undefined });
@@ -378,6 +421,13 @@ export function VotingTab() {
     if (item.inBacklog || isHistorical) return;
     await actions.addToMyGames(item);
   }
+
+  const rowActions = useRowActions({
+    choose,
+    seeVotes: (item, choice) => participants.show({ item: item.game.id, modalTab: choice }),
+    addToMyGames: (item) => void addToMyGames(item),
+    setClubGame: (item) => clubGame.show({ item: item.game.id }),
+  });
 
   const loading = !noCycleYet && (votePrivacy.loading || (rankingQuery.data === undefined && !rankingQuery.error));
   const stale = rankingQuery.isPlaceholderData;
@@ -573,8 +623,11 @@ export function VotingTab() {
                           secret={secretHidden}
                           locked={locked}
                           wouldPlayBlocked={wouldPlayBlocked}
-                          onChoose={(choice) => choose(item, choice)}
-                          onAddToMyGames={() => void addToMyGames(item)}
+                          onChoose={rowActions.choose}
+                          onSeeVotes={rowActions.seeVotes}
+                          onAddToMyGames={rowActions.addToMyGames}
+                          onSetClubGame={rowActions.setClubGame}
+                          isAdmin={isAdmin}
                           customClubId={customIds.has(item.game.id) ? clubId : null}
                           boxed={desktop}
                         />
@@ -592,6 +645,8 @@ export function VotingTab() {
           </DelayedSkeleton>
         )}
       </div>
+
+      <RankingDialogs ranking={ranking} secret={secretHidden} isAdmin={isAdmin} />
 
       <Sheet
         open={voteDialog.open && !locked}
