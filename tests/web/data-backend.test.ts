@@ -1,4 +1,5 @@
 import { expect, test as base, type Page } from '@playwright/test';
+import { themes } from '@clube-do-jogo/domain';
 import { CLUB, fakeBackends, GAME, MEETING_ID, MEMBER, REWARD_GRANT, type Backend } from './fixtures/data-backends';
 import { hydrated } from './hydration';
 
@@ -440,3 +441,51 @@ for (const [screen, viewport] of [['phone', { width: 390, height: 844 }], ['desk
     });
   });
 }
+
+const LIST = '55555555-5555-4555-8555-555555555555';
+const LIST_OWNER = '77777777-7777-4777-8777-777777777777';
+const LIST_TITLES = ['RPGs', 'Jogos estranhamente parecidos que quase ninguém terminou, em ordem de saudade'];
+const listGame = { id: GAME, title: 'Hades', image_url: null, release_year: 2020, platforms: [], custom_club_id: null };
+const listRow = (title: string, owner_id: string) => ({ id: LIST, owner_id, title, description: null, ranked: false, visibility: 'public', created_at: CYCLE.started_at, updated_at: CYCLE.started_at });
+
+test.describe('the actions of a list on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  async function expectActionsInside(page: Page, title: string, names: RegExp[]) {
+    await page.goto(`/listas/${LIST}`);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    const actions = [...names.map((name) => page.getByRole('main').getByRole('button', { name }).or(page.getByRole('main').getByRole('link', { name }))), page.getByRole('button', { name: 'Exibição' })];
+    for (const action of actions) await expect(action).toBeVisible();
+    for (const theme of themes) {
+      await page.evaluate((id) => (document.documentElement.dataset.theme = id), theme.id);
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        const heading = (await page.getByRole('heading', { name: title }).locator('xpath=ancestor::header').boundingBox())!;
+        for (const action of actions) {
+          await expect
+            .poll(async () => {
+              const box = (await action.boundingBox())!;
+              return Math.max(heading.x - box.x, box.x + box.width - heading.x - heading.width);
+            }, { message: `${await action.innerText() || 'Exibição'} in ${theme.id} at ${width} px`, timeout: 5_000 })
+            .toBeLessThanOrEqual(0.5);
+        }
+      }
+    }
+  }
+
+  for (const title of LIST_TITLES) {
+    test(`stay inside the page for a visitor: ${title}`, async ({ page, net }, info) => {
+      test.skip(info.project.name !== 'cloudflare', 'the visitor list comes from the site route, the same in both modes');
+      net.signIn.signedOut = true;
+      await page.route(`**/api/lists/${LIST}`, (route) =>
+        route.fulfill({ json: { list: listRow(title, LIST_OWNER), owner: { id: LIST_OWNER, name: 'Bruno', avatar_url: null }, items: [{ game: listGame, position: 1, note: null }] } }),
+      );
+      await expectActionsInside(page, title, [/^Entrar para seguir/, /^Compartilhar$/]);
+    });
+
+    test(`stay inside the page for the owner: ${title}`, async ({ page, net }) => {
+      net.tables.game_lists = [{ ...listRow(title, MEMBER), items: [{ position: 1, note: null, game: listGame }] }];
+      await expectActionsInside(page, title, [/^Adicionar jogo$/, /^Editar$/]);
+    });
+  }
+});
