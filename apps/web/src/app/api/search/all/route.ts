@@ -17,7 +17,7 @@ async function orEmpty<T>(section: string, page: Promise<ExplorePage<T>>): Promi
     return await page;
   } catch (error) {
     console.error(`Busca em tudo sem ${section}:`, error);
-    return orNothing<T>(null);
+    return { items: [], hasMore: false };
   }
 }
 

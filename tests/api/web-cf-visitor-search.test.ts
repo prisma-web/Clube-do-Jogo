@@ -143,11 +143,14 @@ test('odd requests are refused before any read', async () => {
 });
 
 test('someone signed in still reads with their own token, straight from the Data API', async () => {
-  const calls: string[] = [];
-  const answer = (name: string) => async () => (calls.push(name), { items: [], hasMore: false });
+  const calls: unknown[] = [];
+  const answer = (name: string) => async (query: object) => (calls.push([name, JSON.parse(JSON.stringify(query))]), { items: [], hasMore: false });
   const explore = { searchLists: answer('lists'), searchPeople: answer('people'), searchPublicLists: answer('public lists'), searchPublicPeople: answer('public people') };
   const member = { userId: id(2, 0), isDemo: false };
-  await readListsPage({ explore } as unknown as typeof dataClient, member, {});
+  await readListsPage({ explore } as unknown as typeof dataClient, member, { search: 'rpg', genre: '12', year: '1999', sort: 'size' }, 24);
   await readPeoplePage({ explore } as unknown as typeof dataClient, member, '');
-  assert.deepEqual(calls, ['lists', 'people']);
+  assert.deepEqual(calls, [
+    ['lists', { search: 'rpg', genre: 12, yearFrom: 1999, yearTo: 1999, sort: 'size', offset: 24 }],
+    ['people', { sort: 'suggested', offset: 0 }],
+  ]);
 });
