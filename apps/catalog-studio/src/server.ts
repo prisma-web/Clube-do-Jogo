@@ -46,7 +46,8 @@ const pool = new pg.Pool({
 });
 const logLostConnection = ({ code, message }: Error & { code?: string }) =>
   console.error("Catalog connection lost:", code ?? "no code", message);
-pool.on("error", logLostConnection);
+pool.on("connect", (client) => client.on("error", logLostConnection));
+pool.on("error", () => {});
 const host = process.env.CATALOG_STUDIO_HOST || "127.0.0.1";
 if (!local && !["127.0.0.1", "::1"].includes(host))
   throw new Error(
@@ -516,7 +517,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       return;
     }
     const client = await pool.connect();
-    client.on("error", logLostConnection);
     try {
       await client.query("BEGIN");
       await client.query(
@@ -548,7 +548,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       await client.query("ROLLBACK");
       json(res, 409, { error: e instanceof Error ? e.message : "Falha" });
     } finally {
-      client.off("error", logLostConnection);
       client.release();
     }
     return;

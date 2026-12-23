@@ -31,7 +31,7 @@ async function listen(server: net.Server) {
 
 async function fakeDatabase(t: TestContext) {
   const sockets = new Set<net.Socket>();
-  const state = { connections: 0, terminate: () => sockets.forEach(socket => socket.end(TERMINATED)) };
+  const state = { connections: 0, dropNextAtStart: false, terminate: () => sockets.forEach(socket => socket.end(TERMINATED)) };
   const server = net.createServer(socket => {
     let pending = Buffer.alloc(0);
     let started = false;
@@ -47,7 +47,11 @@ async function fakeDatabase(t: TestContext) {
         const type = started ? String.fromCharCode(pending[0]) : 'startup';
         pending = pending.subarray(length);
         started = true;
-        if (type === 'startup') socket.write(WELCOME);
+        if (type === 'startup') {
+          if (state.dropNextAtStart) socket.end(Buffer.concat([WELCOME, TERMINATED]));
+          else socket.write(WELCOME);
+          state.dropNextAtStart = false;
+        }
         if (type === 'Q') socket.write(ONE_ROW);
         if (type === 'P') state.terminate();
       }
@@ -122,10 +126,10 @@ test('the Studio stays up when the database drops an idle connection', { timeout
   studio.state.terminate();
   await studio.until(LOST);
 
-  assert.deepEqual(studio.lostLines(), [`${LOST} 57P01 terminating connection due to administrator command`]);
   for (const secret of [SECRET, 'studio_login']) assert.ok(!studio.output().includes(secret), `the log does not show ${secret}`);
   assert.equal(await studio.ready(), 200);
   assert.equal(studio.state.connections, 2);
+  assert.deepEqual(studio.lostLines(), [`${LOST} 57P01 terminating connection due to administrator command`]);
 });
 
 test('the Studio answers the request and stays up when the database drops a connection inside a transaction', { timeout: 30_000 }, async t => {
@@ -134,6 +138,16 @@ test('the Studio answers the request and stays up when the database drops a conn
 
   assert.equal(response?.status, 500);
   assert.ok(!studio.output().includes(SECRET), 'the log does not show the password');
+  assert.equal(await studio.ready(), 200);
+  assert.equal(studio.state.connections, 2);
+});
+
+test('the Studio stays up when the database drops a connection as soon as it opens', { timeout: 30_000 }, async t => {
+  const studio = await openStudio(t);
+  studio.state.dropNextAtStart = true;
+  const [response] = await Promise.all([studio.addGame().catch(() => null), studio.until(LOST)]);
+
+  assert.equal(response?.status, 500);
   assert.equal(await studio.ready(), 200);
   assert.equal(studio.state.connections, 2);
 });
