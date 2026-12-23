@@ -115,3 +115,12 @@ test('a cache the old worker writes again after the update is gone on the next p
   await sw.navigate('https://clube.test/inicio');
   expect([...sw.cacheNames].sort()).toEqual([...current, 'other-app'].sort());
 });
+
+test('a page opened while a newer worker installs leaves the newer cache alone', async () => {
+  const sw = loadServiceWorker(async () => new Response('page'));
+  await sw.install();
+  await sw.activate();
+  sw.cacheNames.add('clube-do-jogo-v999');
+  await sw.navigate('https://clube.test/inicio');
+  expect(sw.cacheNames).toContain('clube-do-jogo-v999');
+});

@@ -6,13 +6,15 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
 });
 
-function dropOldCaches() {
-  return caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('clube-do-jogo-') && key !== CACHE_NAME).map(key => caches.delete(key))));
+const cacheVersion = key => Number(/^clube-do-jogo-v(\d+)$/.exec(key)?.[1]);
+
+function dropCaches(unwanted) {
+  return caches.keys().then(keys => Promise.all(keys.filter(unwanted).map(key => caches.delete(key))));
 }
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    dropOldCaches().then(() => self.clients.claim()),
+    dropCaches(key => key.startsWith('clube-do-jogo-') && key !== CACHE_NAME).then(() => self.clients.claim()),
   );
 });
 
@@ -24,7 +26,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/api/') || url.searchParams.has('_rsc')) return;
 
   if (request.mode === 'navigate') {
-    event.waitUntil(dropOldCaches());
+    event.waitUntil(dropCaches(key => cacheVersion(key) < cacheVersion(CACHE_NAME)));
     event.respondWith(fetch(request).catch(async () => (await caches.match('/offline.html')) || Response.error()));
     return;
   }
