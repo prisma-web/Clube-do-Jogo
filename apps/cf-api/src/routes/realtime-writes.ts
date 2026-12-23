@@ -227,7 +227,7 @@ function threadMessages(kind: keyof typeof THREADS): Record<string, Action> {
         const message = rowsOf(body)[0];
         const id = idOf(body);
         if (!id) return [];
-        const [content, notifications] = await Promise.all([messageContent(ctx.service, message), messageNotifications(ctx, id)]);
+        const [content, notifications] = await Promise.all([messageContent(ctx, messages, message), messageNotifications(ctx, id)]);
         const posted = routed(messages, "INSERT", { id, club_id: message.club_id, [threadColumn]: message.thread_id });
         return [...posted.map((delivery) => ({ ...delivery, content })), ...notifications];
       },

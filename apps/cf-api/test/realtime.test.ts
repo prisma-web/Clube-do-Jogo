@@ -100,7 +100,7 @@ describe("realtime tickets", () => {
 
 type Membership = (call: PostgrestCall) => boolean;
 
-function serve(rt: RealtimeServer, routes: Record<string, PostgrestReply | ((call: PostgrestCall) => PostgrestReply | undefined)>, member: Membership = () => true) {
+function serve(rt: RealtimeServer, routes: Record<string, PostgrestReply | ((call: PostgrestCall) => PostgrestReply | Promise<PostgrestReply | undefined> | undefined)>, member: Membership = () => true) {
   rt.handlers.splice(0, rt.handlers.length, (call) => {
     if (call.method === "GET" && call.path === "club_memberships" && callerOf(call)) return { body: member(call) ? ownMembership(call) : [] };
     const route = routes[`${call.method} ${call.path}`];
@@ -1034,31 +1034,39 @@ describe("realtime writes: authoritative targets, database notifications and no-
 
   describe("message content in the event", () => {
     type Block = [from: string, to: string];
-    type Club = { members?: string[]; blocks?: Block[]; replyTo?: string; item?: Record<string, unknown>; failing?: string; truncated?: boolean };
+    type Club = { members?: string[]; blocks?: Block[]; replyTo?: string; item?: Record<string, unknown>; failing?: string; truncated?: boolean; quoteHidden?: boolean; meanwhile?: (id: string) => Promise<unknown> };
 
     async function clubScene(people: number) {
       const ids = Array.from({ length: people }, () => randomUUID());
       const [club, cycle] = [randomUUID(), randomUUID()];
       const sockets = await Promise.all(ids.map((id) => rt.connect(id, { scope: "club", clubId: club })));
-      async function post(author: string, { members = ids, blocks = [], replyTo, item = {}, failing, truncated }: Club = {}) {
+      async function post(author: string, { members = ids, blocks = [], replyTo, item = {}, failing, truncated, quoteHidden, meanwhile }: Club = {}) {
         const id = randomUUID();
         const quoted = replyTo && { parent_id: randomUUID(), parent: { id: randomUUID(), user_id: replyTo, name: "Bia", preview: "spoiler citado", deleted: false, spoiler: false } };
         const message = threadItem({ id, club_id: club, thread_id: cycle, user_id: author, ...quoted, ...item });
-        const table = (name: string, rows: Record<string, unknown>[]) => ({ [`GET ${name}`]: failing === name ? { status: 503, body: { message: "asleep" } } : { body: rows } });
-        const filler = truncated ? Array.from({ length: 100 }, () => ({ user_id: randomUUID(), blocked_user_id: author })) : [];
+        const table = (name: string, rows: Record<string, unknown>[]) => ({
+          [`GET ${name}`]: (call: PostgrestCall) => (failing === name ? { status: 503, body: { message: "asleep" } } : { body: rows.slice(0, Number(call.query.get("limit") ?? 1000)) }),
+        });
+        const filler = truncated ? Array.from({ length: 400 }, () => ({ user_id: randomUUID(), blocked_user_id: author })) : [];
         const start = rt.calls.length;
         const seen = sockets.map((socket) => socket.changes().length);
         serve(rt, {
           "POST rpc/post_thread_message": { body: message },
           ...table("club_memberships", members.map((user_id) => ({ user_id }))),
-          ...table("user_blocks", [...blocks.map(([user_id, blocked_user_id]) => ({ user_id, blocked_user_id })), ...filler]),
+          ...table("user_blocks", [...filler, ...blocks.map(([user_id, blocked_user_id]) => ({ user_id, blocked_user_id }))]),
+          "GET club_comments": (call) => ({ body: !quoteHidden && callerOf(call) === author && call.query.get("id") === `eq.${message.parent_id}` ? [{ id: message.parent_id }] : [] }),
+          "GET user_notifications": async () => {
+            await meanwhile?.(id);
+            return { body: [] };
+          },
         });
         assert.equal((await write(rt, author, "cycle-comments", { action: "create", args: { thread_id: cycle, message_body: "oi" } })).status, 200);
         const got = await Promise.all(
           sockets.map(async (socket, index) => {
-            const event = await socket.nextChange(seen[index] + 1);
+            const at = seen[index] + (meanwhile ? 1 : 0);
+            const event = await socket.nextChange(at + 1);
             assert.deepEqual(event.new, { id, club_id: club, cycle_id: cycle }, "everyone gets the ids");
-            const frame = socket.changes()[seen[index]] as unknown as { message?: Record<string, unknown> };
+            const frame = socket.changes()[at] as unknown as { message?: Record<string, unknown> };
             assert.equal(socket.messages.at(-1)?.includes("triste"), Boolean(frame.message));
             if (frame.message) assert.deepEqual(frame.message, message);
             return Boolean(frame.message);
@@ -1116,10 +1124,22 @@ describe("realtime writes: authoritative targets, database notifications and no-
         "there may be more blocks than were read": { truncated: true },
         "the author is not in the list": { members: [other] },
         "the person quoted is not in the club": { replyTo: randomUUID() },
+        "the author cannot read what they quote": { replyTo: other, quoteHidden: true },
         "the quote is missing": { item: { parent_id: randomUUID() } },
         "the message already has reactions, which are different for each person": { item: { reactions: [{ emoji: "🔥", count: 1, mine: true, user_ids: [author] }] } },
       };
       for (const [doubt, club] of Object.entries(doubts)) assert.deepEqual((await scene.post(author, club)).got, [false, false], doubt);
+      scene.close();
+    });
+
+    it("goes to nobody once the message was deleted, even when the deletion went out first", async () => {
+      const scene = await clubScene(2);
+      const { got } = await scene.post(scene.ids[0], {
+        meanwhile: (id) =>
+          rt.post("/v1/realtime/internal/broadcast", { scope: "club", target: scene.club, event: { table: "club_comments", eventType: "DELETE", new: {}, old: { id, club_id: scene.club } } }, { authorization: `Bearer ${BROADCAST_SECRET}` }),
+      });
+      assert.deepEqual(got, [false, false]);
+      assert.deepEqual((await scene.post(scene.ids[0])).got, [true, true], "other messages still carry theirs");
       scene.close();
     });
 

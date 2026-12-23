@@ -286,12 +286,13 @@ client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` o
 It runs in the write routes, in the internal route and again in the object before any frame goes out.
 
 One frame carries more. When a member posts in a thread, the frame of the `INSERT` has a `message` field beside `event`
-with the item `post_thread_message` returned, so the people reading the thread do not each ask the database for it. The
+with the item `post_thread_message` returned, so the people whose thread is in step do not each ask the database for it. The
 function returns it without RLS, so `messageContent` (`src/realtime/audience.ts`) asks, with the service role and after the
 write, who may read it: the club's active members, except anyone with a row in `user_blocks`, in either direction, with the
 author or with the author of the quoted message. `ClubDO` sends the field only to sockets of those people; everyone else gets the same frame
 without it and reads under RLS. Nobody gets it when the answer is in doubt: a lookup fails, 100 or more block rows come back, the
-author or the person quoted is not an active member, the quote is missing, or the message already has reactions. Edits, reactions, deletions
+author or the person quoted is not an active member, the author cannot read what they quote (a deleted account, for one), the message
+already has reactions, or the object already announced its deletion. Edits, reactions, deletions
 and the internal route never carry it. A client without support for the field ignores it.
 
 `user_notifications` come only from the rows the database created. With the service role, each write reads only the

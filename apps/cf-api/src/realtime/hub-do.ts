@@ -23,6 +23,7 @@ const REVOKED_USER_PREFIX = "revokedUser:";
 const REVOKED_SID_PREFIX = "revokedSid:";
 const REVOKED_OTHERS_PREFIX = "revokedOthers:";
 const REVOCATION_TTL_MS = TICKET_TTL_MS + TICKET_CLOCK_SKEW_MS;
+const MAX_DELETED_IDS = 200;
 const RESERVED_CLOSE_CODES: ReadonlySet<number> = new Set([1005, 1006, 1015]);
 const encoder = new TextEncoder();
 
@@ -54,6 +55,7 @@ function expired(attachment: Partial<SocketAttachment> | null, now: number): boo
 
 export abstract class RealtimeHubDO extends DurableObject<Env> {
   protected abstract readonly scope: RealtimeScope;
+  private readonly deletedIds = new Set<unknown>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -90,9 +92,10 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
   broadcast(event: RealtimeChangeEvent, content?: EventContent): number {
     const clean = sanitizeRealtimeEvent(event);
     if (!clean) return 0;
+    if (clean.eventType === "DELETE") this.rememberDeleted(clean.old.id);
     const change = { type: "change", id: crypto.randomUUID(), event: clean };
     const frame = JSON.stringify(change);
-    const fullFrame = content && JSON.stringify({ ...change, message: content.message });
+    const fullFrame = content && !this.deletedIds.has(content.message.id) && JSON.stringify({ ...change, message: content.message });
     const readers = new Set(content?.readers);
     const now = Date.now();
     let delivered = 0;
@@ -152,6 +155,12 @@ export abstract class RealtimeHubDO extends DurableObject<Env> {
 
   webSocketError(socket: WebSocket): void {
     closeQuietly(socket, 1011, "socket_error");
+  }
+
+  private rememberDeleted(id: unknown): void {
+    this.deletedIds.add(id);
+    const [oldest] = this.deletedIds;
+    if (this.deletedIds.size > MAX_DELETED_IDS) this.deletedIds.delete(oldest);
   }
 
   protected userRevokedAt(user: string): number | undefined {
