@@ -126,15 +126,18 @@ dados do Next (`lib/catalog-cache.ts`) e divide entre os membros é só o catál
 
 | Cópia | Chave | Nova por | No máximo |
 |---|---|---|---|
-| `catalog-search`: fichas de uma página da busca | texto, ordem, página e filtros | 2 min | 12 min |
+| `catalog-search`: fichas de uma página de jogos sem texto de busca (populares, recentes, "Vêm aí") | ordem, página e filtros | 2 min | 12 min |
 | `catalog-member-games`: linhas de `games` dessas fichas | id e revisão de cada ficha | 1 h | 7 dias |
 | `ranked-games`: jogos de "Em alta" do Início | ids | 2 min | 12 min |
 
+- Uma busca com texto não usa essas cópias: lê o `clube-cgdb` e o banco do clube a cada pedido. Medida em produção em
+  23/12/2026 com a cópia, a busca em tudo ficou cerca de 12 ms mais lenta e uma busca nova não ficou mais rápida.
 - Toda chave leva também o endereço do banco do clube, então trocar de banco não reaproveita cópia do anterior.
 - Um jogo que falta na cópia das linhas é lido de novo a cada pedido, fora do cache.
 - Passado o primeiro prazo, a próxima leitura recebe a cópia e a renova em segundo plano. Passado o segundo, ela espera o banco.
 - As linhas levam só as colunas de `publicCatalogGame` e `release_date`. Quem adicionou o jogo e o mês em que venceu ficam de fora.
-- Um jogo retirado do `clube-cgdb` some para quem entrou em até 12 minutos. Uma ficha com revisão nova troca a linha junto com a busca.
+- Um jogo retirado do `clube-cgdb` some da busca com texto na leitura seguinte, e das outras páginas de jogos em até 12 minutos. Uma ficha com revisão
+  nova troca a linha junto com a página.
 - A linha em `games` é criada antes de o jogo aparecer para qualquer membro, então votar e guardar funcionam na hora.
 - `friends`, `ranking`, listas, pessoas e a votação do clube não entram em cópia nenhuma.
 - Quem muda `games` ou as ligações sem subir a revisão da ficha precisa limpar a etiqueta `catalog`

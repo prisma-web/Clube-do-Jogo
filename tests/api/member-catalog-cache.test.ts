@@ -27,6 +27,7 @@ let unmapped: string[] = [];
 let projectionDown = false;
 let cover: string | null = null;
 let searches = 0;
+let searchedText = '';
 let projections: string[][] = [];
 let serviceReads: string[] = [];
 let sessionReadsWhileFilling: string[] = [];
@@ -91,9 +92,10 @@ mock.module('../../apps/web/src/lib/visitor-community', {
 mock.module('../../apps/web/src/lib/catalog', {
   exports: {
     catalog: {
-      search: async (_query: string, { offset = 0, limit = 24 }: { offset?: number; limit?: number } = {}) => {
+      search: async (query: string, { offset = 0, limit = 24 }: { offset?: number; limit?: number } = {}) => {
         if (catalogDown) throw new Error('catalog down');
         searches += 1;
+        searchedText = query;
         return listed.slice(offset, offset + limit).map(catalogGame);
       },
       get: async () => null,
@@ -160,13 +162,30 @@ test('nothing one member reads reaches another member, a visitor or the shared c
 });
 
 test('the second member reads the same catalog without searching or projecting again', async () => {
-  for (const path of ['/api/discover?source=recent', '/api/search?q=jogo', '/api/discover?source=announced']) {
+  for (const path of ['/api/discover?source=recent', '/api/discover?source=announced']) {
     const first = await read(path, ANA);
     const [searched, projected] = [searches, projections.length];
     const second = await read(path, BIA);
     assert.equal(second.text, first.text, path);
     assert.deepEqual([searches, projections.length], [searched, projected], path);
     assert.ok(first.text.includes('"release_date":"2026-12-10"'), 'a member keeps the release date');
+  }
+});
+
+test('a text search by a member reads the catalog every time and keeps no copy', async () => {
+  for (const path of ['/api/search?q=jogo', '/api/search/all?q=jogo', '/api/discover?source=recent&q=jogo']) {
+    listed = [0, 1, 2, 3];
+    assert.ok(shows(await read(path, ANA), 3), path);
+    listed = [0, 1, 7];
+    const before = searches;
+    const next = await read(path, BIA);
+    assert.ok(!shows(next, 3) && shows(next, 7), path);
+    assert.equal(searches, before + 1, path);
+    assert.equal(searchedText, 'jogo', path);
+    assert.deepEqual(projections.at(-1), listed.map(gameId), path);
+    assert.equal(cache.entries.size, 0, path);
+    for (const field of ['created_by', 'winner_month', 'evidence']) assert.ok(!next.text.includes(field), `${path}: ${field}`);
+    assert.ok(next.text.includes('"release_date":"2026-12-10"'), path);
   }
 });
 
@@ -200,33 +219,35 @@ test('a member waits for the catalog only when the copy is older than twelve min
   assert.equal(searches, 2);
 });
 
-test('a game taken down leaves a visitor at once and a member within twelve minutes, with one search', async () => {
-  for (const reader of [ANA, null]) assert.ok(shows(await read('/api/search?q=jogo', reader), 3));
+test('a game taken down leaves a visitor and any text search at once, and the lists of a member within twelve minutes, with one search', async () => {
+  const [list, search] = ['/api/discover?source=recent', '/api/search?q=jogo'];
+  for (const path of [list, search]) for (const reader of [ANA, null]) assert.ok(shows(await read(path, reader), 3));
   listed = [0, 1, 2];
-  assert.ok(!shows(await read('/api/search?q=jogo', null), 3));
+  assert.ok(!shows(await read(list, null), 3));
+  for (const reader of [ANA, null]) assert.ok(!shows(await read(search, reader), 3));
   wait(12 * MINUTE + 1);
   const before = searches;
-  assert.ok(!shows(await read('/api/search?q=jogo', ANA), 3));
+  assert.ok(!shows(await read(list, ANA), 3));
   assert.equal(searches, before + 1, 'the foreground read and the refresh share one search');
 });
 
-test('a visitor never fills or reads the search copy members share', async () => {
-  await read('/api/search?q=jogo', null);
+test('a visitor never fills or reads the copy members share', async () => {
+  for (const path of CATALOG_ROUTES) await read(path, null);
   assert.deepEqual([...cache.entries.keys()].filter((key) => key.startsWith('catalog-search') || key.startsWith('catalog-member')), []);
   assert.deepEqual(projections, [], 'a visitor writes no game');
-  await read('/api/search?q=jogo', ANA);
+  await read('/api/discover?source=recent', ANA);
   const before = searches;
-  const visitor = await read('/api/search?q=jogo', null);
+  const visitor = await read('/api/discover?source=recent', null);
   assert.equal(searches, before + 1);
   assert.ok(!visitor.text.includes('release_date'));
 });
 
 test('a failed read is not kept', async () => {
   catalogDown = true;
-  assert.equal((await read('/api/search?q=jogo', ANA)).status, 503);
+  assert.equal((await read('/api/discover?source=recent', ANA)).status, 503);
   assert.equal(cache.entries.size, 0);
   catalogDown = false;
-  assert.equal((await read('/api/search?q=jogo', ANA)).status, 200);
+  assert.equal((await read('/api/discover?source=recent', ANA)).status, 200);
 });
 
 test('a game that could not be written comes back as soon as it can, and only it is tried again', async () => {
