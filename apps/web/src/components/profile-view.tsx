@@ -5,7 +5,7 @@ import { CloudOff, Crop, ImagePlus, UserRound } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useNav } from "@/hooks/use-nav-target";
 import { largestImageUrl } from "@clube-do-jogo/domain";
-import { profileKeys, useClientSession, useProfileWithGames, usePublicProfile, writeQuery } from "@clube-do-jogo/client";
+import { profileFailure, profileKeys, useClientSession, useProfileWithGames, usePublicProfile, writeQuery } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceCode, AVATAR_IMAGE, avatarUrlProblem, bioTooLong, DEFAULT_AVATAR_SELECTION_CROP, MEDIA_IMAGE_TYPES, mediaImageLabels, mediaImageType, photoTitle, PROFILE_AVATAR_URL_MAX, PROFILE_BIO_MAX, PROFILE_NAME_MAX, profileClosed, profileDisplayName, profileLabels, zoomPhotoLabel, type ProfileAudience } from "@clube-do-jogo/domain";
 import type { AvatarCrop, ProfileWithGames } from "@/lib/types";
@@ -183,7 +183,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
       <EmptyState
         icon={<CloudOff />}
         title={profileLabels.loadFailedTitle}
-        message={profileLabels.loadFailedMessage}
+        message={profileFailure(session, query.error)}
         action={
           <Button variant="tinted" onClick={() => void query.refetch()}>
             {profileLabels.retry}

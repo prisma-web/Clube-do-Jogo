@@ -18,7 +18,7 @@ import { fetchAccountPreferences } from './account-preferences';
 import type { TablesInsert } from './supabase';
 import type { DatabasePort } from './port';
 
-export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id";
+export const DIARY_GAME_COLUMNS = "id,title,image_url,release_year,platforms,custom_club_id" as const;
 const LIBRARY_GAME_COLUMNS = `${DIARY_GAME_COLUMNS},genres,platform_ids`;
 
 export interface DiaryGame {
@@ -181,17 +181,21 @@ export async function fetchFavorites(supabase: DatabasePort, userId: string, aud
   return sortFavorites(((data || []) as unknown as Array<GameRow & Omit<FavoriteEntry, "game">>).filter((row) => row.game) as FavoriteEntry[]);
 }
 
+export const LIST_SUMMARY_COLUMNS = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))` as const;
+export type ListSummaryRow = GameList & { items: Array<GameRow & { position: number }> };
+
+export function listSummary({ items, ...list }: ListSummaryRow): ListSummary {
+  const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
+  return { ...list, item_count: ordered.length, covers: ordered.slice(0, 5).map((item) => item.game!) };
+}
+
 export async function fetchLists(supabase: DatabasePort, ownerId: string, audience?: ProfileAudience | null): Promise<ListSummary[]> {
-  const columns = `*, items:game_list_items(position,game:games(${DIARY_GAME_COLUMNS}))`;
   const { data, error } = await (audience
-    ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(columns)
-    : supabase.from("game_lists").select(columns).eq("owner_id", ownerId)
+    ? supabase.rpc("profile_preview_lists", { as_follower: audience.follower }).select(LIST_SUMMARY_COLUMNS)
+    : supabase.from("game_lists").select(LIST_SUMMARY_COLUMNS).eq("owner_id", ownerId)
   ).order("updated_at", { ascending: false });
   if (error) fail(error);
-  return ((data || []) as unknown as Array<GameList & { items: Array<GameRow & { position: number }> }>).map(({ items, ...list }) => {
-    const ordered = (items || []).filter((item) => item.game).sort((a, b) => a.position - b.position);
-    return { ...list, item_count: ordered.length, covers: ordered.slice(0, 5).map((item) => item.game!) };
-  });
+  return ((data || []) as unknown as ListSummaryRow[]).map(listSummary);
 }
 
 type ListItemRow = GameRow & { position: number; note: string | null };

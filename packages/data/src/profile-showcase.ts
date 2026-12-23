@@ -38,10 +38,11 @@ export async function fetchProfileShowcase(supabase: DatabasePort, userId: strin
   return readShowcase(supabase, profile.data);
 }
 
-export async function readShowcase(supabase: DatabasePort, profile: unknown): Promise<ProfileShowcase> {
+export async function readShowcase(supabase: DatabasePort, profile: unknown, { catalogOnly = false } = {}): Promise<ProfileShowcase> {
   const showcase = showcaseOf(profile);
   if (!showcase.gameIds?.length) return showcase;
-  const { data, error } = await supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  const chosen = supabase.from('games').select('id,title,image_url').in('id', showcase.gameIds);
+  const { data, error } = await (catalogOnly ? chosen.is('custom_club_id', null) : chosen);
   if (error) throw error;
   return { ...showcase, games: data ?? [] };
 }

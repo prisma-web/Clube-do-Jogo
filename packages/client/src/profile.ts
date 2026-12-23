@@ -52,6 +52,7 @@ import { rereadThreads } from './threads';
 import { keys } from './keys';
 import { patchQuery, writeQuery } from './query-cache';
 import { account, reader, scopeOf, useClientSession, type ClientSession } from './session';
+import { readVisitorProfile, signedOut } from './visitor-profile';
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
 const seen = (audience: ProfileAudience | null) => (audience ? audienceCode(audience) : 'live');
@@ -70,14 +71,19 @@ export const profileKeys = {
   sharedClubs: (s: Scope, id: string) => [...keys.diary(s), 'shared-clubs', id] as const,
 };
 
+const NO_ENTRIES: DiaryPage = { entries: [], hasMore: false };
 const live = (session: ClientSession) => session.ready && !session.isDemo;
+
+export const profileFailure = (session: ClientSession, error: Error | null): string =>
+  signedOut(session) && error ? error.message : profileLabels.loadFailedMessage;
 
 export function publicProfileQuery(session: ClientSession, profileId: string) {
   return queryOptions<PublicProfile | null, Error>({
     queryKey: profileKeys.card(session, profileId),
     enabled: live(session) && !!profileId,
     staleTime: 3_000,
-    queryFn: () => fetchPublicProfile(reader(session), profileId),
+    queryFn: async ({ client }) =>
+      signedOut(session) ? ((await readVisitorProfile(client, session, profileId))?.card ?? null) : fetchPublicProfile(reader(session), profileId),
   });
 }
 
@@ -102,10 +108,12 @@ export function useProfileDiary(profileId: string | null, audience: ProfileAudie
     enabled: session.ready && !!profileId,
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.hasMore ? pages.reduce((sum, page) => sum + page.entries.length, 0) : undefined),
-    queryFn: ({ pageParam }) =>
-      session.isDemo
-        ? Promise.resolve(profileId === session.userId && !audience ? demoDiary() : { entries: [], hasMore: false })
-        : fetchDiaryPage(reader(session), profileId!, pageParam ? { offset: pageParam as number } : { limit: DIARY_PAGE_SIZE }, audience),
+    queryFn: async ({ client, pageParam }) => {
+      if (session.isDemo) return profileId === session.userId && !audience ? demoDiary() : NO_ENTRIES;
+      if (signedOut(session))
+        return (pageParam ? await session.dataClient.explore.readPublicDiary(profileId!, pageParam as number) : (await readVisitorProfile(client, session, profileId!))?.diary) ?? NO_ENTRIES;
+      return fetchDiaryPage(reader(session), profileId!, pageParam ? { offset: pageParam as number } : { limit: DIARY_PAGE_SIZE }, audience);
+    },
   });
   const data = useMemo<DiaryPage | undefined>(() => {
     const pages = query.data?.pages;
@@ -134,7 +142,10 @@ export function useProfileLists(profileId: string | null, audience: ProfileAudie
   return useQuery<ListSummary[], Error>({
     queryKey: profileKeys.lists(session, profileId ?? '', audience),
     enabled: session.ready && !!profileId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchLists(reader(session), profileId!, audience)),
+    queryFn: async ({ client }) => {
+      if (session.isDemo) return [];
+      return signedOut(session) ? ((await readVisitorProfile(client, session, profileId!))?.lists ?? []) : fetchLists(reader(session), profileId!, audience);
+    },
   });
 }
 
@@ -143,7 +154,10 @@ export function useProfileFavorites(profileId: string | null, audience: ProfileA
   return useQuery<FavoriteEntry[], Error>({
     queryKey: profileKeys.favorites(session, profileId ?? '', audience),
     enabled: session.ready && !!profileId,
-    queryFn: () => (session.isDemo ? Promise.resolve([]) : fetchFavorites(reader(session), profileId!, audience)),
+    queryFn: async ({ client }) => {
+      if (session.isDemo) return [];
+      return signedOut(session) ? ((await readVisitorProfile(client, session, profileId!))?.favorites ?? []) : fetchFavorites(reader(session), profileId!, audience);
+    },
   });
 }
 
@@ -170,7 +184,10 @@ export function useProfileShowcase(profileId: string) {
   return useQuery<ProfileShowcase, Error>({
     queryKey: profileKeys.showcase(session, profileId),
     enabled: session.ready && !!profileId,
-    queryFn: () => (session.isDemo ? Promise.resolve(DEFAULT_SHOWCASE) : fetchProfileShowcase(reader(session), profileId)),
+    queryFn: async ({ client }) => {
+      if (session.isDemo) return DEFAULT_SHOWCASE;
+      return signedOut(session) ? ((await readVisitorProfile(client, session, profileId))?.showcase ?? DEFAULT_SHOWCASE) : fetchProfileShowcase(reader(session), profileId);
+    },
   });
 }
 
@@ -210,8 +227,10 @@ export function useFollowPeople(profileId: string, direction: FollowDirection) {
   return useQuery<FollowPeople | null, Error>({
     queryKey: profileKeys.people(session, profileId, direction),
     enabled: session.ready && !!profileId,
-    queryFn: () =>
-      session.isDemo ? Promise.resolve({ people: [], total: 0, hidden: 0 }) : fetchFollowPeople(reader(session), profileId, direction),
+    queryFn: async () => {
+      if (session.isDemo) return { people: [], total: 0, hidden: 0 };
+      return signedOut(session) ? session.dataClient.explore.readPublicPeople(profileId, direction) : fetchFollowPeople(reader(session), profileId, direction);
+    },
   });
 }
 

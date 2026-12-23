@@ -4,12 +4,10 @@ import { unstable_cache } from "next/cache";
 import { headers } from "next/headers";
 import {
   ClubRpcError,
-  fetchFavorites,
-  fetchListDetail,
-  fetchPublicProfile,
-  previewInvite,
+  fetchPublicListDetail,
+  fetchPublicProfileFront,
+  fetchPublicInvite,
   readPublicClubCard,
-  readShowcase,
 } from "@clube-do-jogo/data";
 import {
   automaticCover,
@@ -18,7 +16,6 @@ import {
   coverLights,
   coverPanels,
   coverStyle,
-  isFavoriteHidden,
   profileCoverGames,
   profileDisplayName,
   usableImageUrl,
@@ -38,7 +35,7 @@ import { SHARE_FAN_MAX, SHARE_WALL_COVERS } from "./composition";
 import { shareImagePath } from "./path";
 
 const DESIGN = "1";
-const FRESH = { game: 900, person: 60, club: cfBackend ? 3600 : 60, wall: 86_400 } as const;
+const FRESH = { game: 900, club: cfBackend ? 3600 : 60, wall: 86_400 } as const;
 const PROFILE_FAVORITES = 4;
 const WALL_PAGE = 40;
 const WALL_SPARE = 8;
@@ -110,8 +107,8 @@ export function readShareGame(id: string): Promise<ShareGame | null> {
 }
 
 export function readShareList(id: string): Promise<ShareList | null> {
-  return fresh(FRESH.person, ["list", id], async () => {
-    const detail = await fetchListDetail(createVisitorClient(), id);
+  return withVisitorDatabase(async (open) => {
+    const detail = await fetchPublicListDetail(open(), id);
     return (
       detail && {
         title: detail.list.title,
@@ -125,20 +122,19 @@ export function readShareList(id: string): Promise<ShareList | null> {
 }
 
 export function readShareProfile(id: string): Promise<ShareProfile | null> {
-  return fresh(FRESH.person, ["profile", id], async () => {
-    const db = createVisitorClient();
-    const card = await fetchPublicProfile(db, id);
-    if (!card?.can_view || card.profile_locked) return null;
-    const [showcase, favorites] = await Promise.all([readShowcase(db, card), fetchFavorites(db, id)]);
-    const visible = favorites.filter((entry) => !isFavoriteHidden(entry)).map(({ game }) => game);
-    const games = profileCoverGames(showcase, [...favorites.map(({ game }) => game), ...showcase.games], automaticCover(favorites));
+  return withVisitorDatabase(async (open) => {
+    const front = await fetchPublicProfileFront(open(), id);
+    if (!front) return null;
+    const { card, showcase, favorites } = front;
+    const shown = favorites.map(({ game }) => game);
+    const games = profileCoverGames(showcase, [...shown, ...showcase.games], automaticCover(favorites));
     const style = coverStyle(showcase);
     return {
       id: card.id,
       name: profileDisplayName(card.name),
       bio: card.bio,
       avatar: card.avatar_url ? { url: card.avatar_url, crop: card.avatar_crop ?? null } : null,
-      favorites: visible.slice(0, PROFILE_FAVORITES).map(coverOf),
+      favorites: shown.slice(0, PROFILE_FAVORITES).map(coverOf),
       panels: coverPanels(games, style, showcase.framing, coverLights(showcase.framing)),
       whole: style.whole,
       cuts: showcase.cuts,
@@ -168,7 +164,7 @@ export async function readShareClub(slug: string) {
 export async function readShareInvite(token: string) {
   if (!isInviteToken(token)) return null;
   try {
-    return await previewInvite(createVisitorClient(), token);
+    return await withVisitorDatabase((open) => fetchPublicInvite(open(), token));
   } catch (error) {
     if (error instanceof ClubRpcError) return null;
     throw error;
