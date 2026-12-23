@@ -1099,7 +1099,7 @@ describe('the renewal code', () => {
             create: () => `code-${(shared.created += 1)}`,
             async update(change) {
               if (broken.reads) throw new Error('locked');
-              const next = change(shared.codes);
+              const next = change(shared.codes) ?? shared.codes;
               if (broken.writes) throw new Error('full');
               shared.codes = next;
             },
@@ -1109,7 +1109,7 @@ describe('the renewal code', () => {
       );
     return { ...open(), open, shared, store };
   };
-  const sent = (calls: Call[]) => calls.filter(({ path }) => path === '/v1/auth/refresh').map(({ body }) => [body.renewal_code, body.previous_renewal_code]);
+  const sent = (calls: Call[]) => calls.filter(({ path }) => path === '/v1/auth/refresh').map(({ body }) => body.renewal_code);
   const down = () => Response.json({ error: 'down' }, { status: 503 });
   const rotatedTokens = async (n: number) => Response.json({ ...((await tokens(n).json()) as object), rotated: true });
 
@@ -1120,10 +1120,10 @@ describe('the renewal code', () => {
       return down();
     });
     await assert.rejects(world.port.session());
-    assert.match(savedAtRequest ?? '', /code-1/);
+    assert.match(savedAtRequest ?? '', /^code-1$/);
     const again = world.open();
     await assert.rejects(again.port.session());
-    assert.deepEqual([...sent(world.calls), ...sent(again.calls)], [['code-1', undefined], ['code-1', undefined]]);
+    assert.deepEqual([...sent(world.calls), ...sent(again.calls)], ['code-1', 'code-1']);
   });
 
   for (const platform of ['web', 'mobile'] as const) {
@@ -1135,7 +1135,7 @@ describe('the renewal code', () => {
         return platform === 'web' ? rotatedTokens(n) : tokens(n, `T${n}`);
       });
       for (let turn = 0; turn < 3; turn += 1) await port.getAccessToken({ forceRefresh: true });
-      assert.deepEqual(sent(calls), [['code-1', undefined], ['code-1', undefined], ['code-2', 'code-1']]);
+      assert.deepEqual(sent(calls), ['code-1', 'code-1', 'code-2']);
     });
   }
 
@@ -1145,28 +1145,72 @@ describe('the renewal code', () => {
       throw new Error('locked');
     };
     for (let turn = 0; turn < 2; turn += 1) await port.getAccessToken({ forceRefresh: true });
-    assert.deepEqual(sent(calls), [['code-1', undefined], ['code-1', undefined]]);
+    assert.deepEqual(sent(calls), ['code-1', 'code-1']);
   });
 
-  for (const broken of [{ reads: true }, { writes: true }]) {
-    it(`does not change between tries when the device cannot ${broken.reads ? 'read' : 'write'} it`, async () => {
-      const { port, calls, shared } = start('web', down, broken);
-      shared.codes = JSON.stringify({ previous: 'code-0' });
-      for (let turn = 0; turn < 3; turn += 1) await assert.rejects(port.session());
-      assert.equal(new Set(sent(calls).map(([code]) => code)).size, 1);
-      assert.ok(sent(calls)[0][0]);
+  it('does not change between tries when the device cannot write it', async () => {
+    const { port, calls, shared } = start('web', down, { writes: true });
+    shared.codes = '';
+    for (let turn = 0; turn < 3; turn += 1) await assert.rejects(port.session());
+    assert.deepEqual(sent(calls), ['code-1', 'code-1', 'code-1']);
+  });
+
+  for (const platform of ['web', 'mobile'] as const) {
+    it(`is not made up on the ${platform} while the device cannot read it`, async () => {
+      const broken: Broken = { reads: true };
+      const { port, calls, shared, store } = start(platform, () => (platform === 'web' ? rotatedTokens(1) : tokens(1, 'T2')), broken);
+      shared.codes = 'code-0';
+      await assert.rejects(port.session(), { status: 0, code: 'renewal_code_unavailable' });
+      assert.deepEqual([calls.length, store.token, shared.codes], [0, 'T1', 'code-0']);
+      broken.reads = false;
+      assert.ok(await port.session());
+      assert.deepEqual(sent(calls), ['code-0']);
     });
   }
+
+  it('is known to the app after the first read, so a locked device later does not stop the renewal', async () => {
+    const broken: Broken = {};
+    let n = 0;
+    const { port, calls } = start('mobile', () => tokens((n += 1), `T${n + 1}`), broken);
+    await port.session();
+    broken.reads = true;
+    for (let turn = 0; turn < 2; turn += 1) assert.ok(await port.getAccessToken({ forceRefresh: true }));
+    assert.deepEqual(sent(calls), ['code-1', 'code-2', 'code-3']);
+  });
+
+  it('is not replaced by a read that answers after the limit', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const read = deferred<void>();
+    let stored: string | null = 'code-0';
+    const { port, calls } = setup({
+      renewalCodes: {
+        create: () => 'code-1',
+        async update(change) {
+          await read.promise;
+          stored = change(stored) ?? stored;
+        },
+      },
+    });
+    const refused = assert.rejects(port.session(), { code: 'renewal_code_unavailable' });
+    await flush();
+    mock.timers.tick(CF_AUTH_DEVICE_MS);
+    await refused;
+    read.resolve();
+    await flush();
+    assert.equal(stored, 'code-0');
+    assert.ok(await port.session());
+    assert.deepEqual(sent(calls), ['code-0']);
+  });
 
   it('does not hold the renewal or the sign-out when the device never answers', async () => {
     mock.timers.enable({ apis: ['setTimeout'] });
     const { port, calls } = setup({ renewalCodes: { create: () => 'code-1', update: () => new Promise(() => undefined) } });
-    const session = port.session();
-    await flush();
-    mock.timers.tick(CF_AUTH_DEVICE_MS);
-    await flush();
-    assert.deepEqual(sent(calls), [['code-1', undefined]]);
-    assert.ok(await session);
+    for (let turn = 0; turn < 2; turn += 1) {
+      const refused = assert.rejects(port.session(), { code: 'renewal_code_unavailable' });
+      await flush();
+      mock.timers.tick(CF_AUTH_DEVICE_MS);
+      await refused;
+    }
     const signedOut = port.signOut();
     await flush();
     mock.timers.tick(CF_AUTH_DEVICE_MS);
@@ -1175,13 +1219,31 @@ describe('the renewal code', () => {
     await signedOut;
   });
 
-  it('goes with the sign-out', async () => {
+  it('is the one another tab saved, even after this tab failed to save its own', async () => {
+    const broken: Broken = { writes: true };
+    const { port, calls, shared } = start('web', down, broken);
+    await assert.rejects(port.session());
+    broken.writes = false;
+    shared.codes = 'code-of-the-other-tab';
+    await assert.rejects(port.session());
+    assert.deepEqual(sent(calls), ['code-1', 'code-of-the-other-tab']);
+  });
+
+  it('goes with the sign-out and does not stay for the next session', async () => {
     let n = 0;
-    const { port, calls } = start('web', () => ((n += 1) === 1 ? rotatedTokens(n) : down()));
+    const { port, calls, shared } = start('web', () => ((n += 1) === 1 ? rotatedTokens(n) : down()));
     await port.session();
     await assert.rejects(port.getAccessToken({ forceRefresh: true }));
     await port.signOut();
     const { body } = calls.at(-1)!;
-    assert.deepEqual(body, { scope: 'current', renewal_code: 'code-2', previous_renewal_code: 'code-1' });
+    assert.deepEqual(body, { scope: 'current', renewal_code: 'code-2' });
+    assert.equal(shared.codes, '');
+  });
+
+  it('does not stay after the server refuses the session', async () => {
+    const { port, shared } = start('web', () => Response.json({ error: 'invalid_grant' }, { status: 401 }));
+    assert.equal(await port.session(), null);
+    await flush();
+    assert.equal(shared.codes, '');
   });
 });

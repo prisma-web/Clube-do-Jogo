@@ -17,8 +17,8 @@ jobs on D1 `ops`. The web and the app use it only in Cloudflare mode (`NEXT_PUBL
 | `GET /v1/auth/methods` | `{ "methods": ["google", "email_code"] }`; `email_code` is there only while the [email code](#email-code-sign-in) is configured, and the clients hide the option without it |
 | `POST /v1/auth/email/start` | `{ email }` → always `202 { "ok": true }`; emails an eight-digit code when the address has an account |
 | `POST /v1/auth/email/verify` | `{ email, code, platform: "web" \| "mobile" }`. Web: sets the `__Host-refresh_token` cookie and returns `{ access_token, expires_in, user }`. App: the same body as `/exchange` |
-| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; the web reply carries `rotated: true` when it set a new cookie. Repeating the request within 60 s returns only an access token. Later, a client that repeats the same `renewal_code` (or sends it as `previous_renewal_code`) while the next token is unused gets that same next token, so a lost reply does not end the session. Any other late use of an old token revokes the session |
-| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, one inside the same 60 s, or an old one with the `renewal_code` that replaced it |
+| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; the web reply carries `rotated: true` when it set a new cookie. An old token gets only an access token for 10 s and then revokes the session, unless the request repeats the `renewal_code` that replaced it: then a lost reply is recovered, as described below |
+| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, one replaced less than 10 s ago, or an old one with the `renewal_code` that replaced it |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
 | `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 
@@ -26,13 +26,22 @@ Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authentic
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
 D1 keeps only hashes of refresh tokens and exchange codes.
 
-A client creates a random `renewal_code` when it is about to renew, saves it before the request leaves and repeats it
-until the new token arrives. The next refresh token is an HMAC of the current one and that code, under a key derived from
-`JWT_SIGNING_KEY`, which is how the Worker returns it again without storing it. A stolen copy of the token renews with
-another code, gets another next token, and the session is revoked when the second of the two comes back after the 60 s,
-whoever renewed first. The code is never created ahead of time, so a copy taken between renewals does not hold it.
-Clients that send no code (the app up to v4.6.0, a tab opened before the change) get a random next token: the same
-detection, without the recovery of a lost reply.
+A client creates a random `renewal_code` when it is about to renew, saves it on the device and repeats it until the new
+token arrives. The next refresh token is an HMAC of the current one and that code, under a key derived from
+`JWT_SIGNING_KEY`, plus the hash of the code. So the Worker can:
+
+- return the same next token, without storing it, to a client that lost the reply, however late, while that next token is
+  unused. One request per minute gets it; the others get only an access token.
+- answer with only an access token, for 60 s, a request that was on its way while another tab moved on: one that repeats
+  the code that replaced its token, or the code that made it.
+
+Any other use of a replaced token revokes the session after 10 s. That includes a stolen copy, which has another code,
+whoever renewed first. The code is erased when the new token arrives, so a copy taken between renewals does not hold it; a
+copy of the token and the code taken while a reply is lost renews like the member until the next renewal. Clients that
+send no code (the app up to v4.6.0, a tab opened before the change) keep the 10 s and do not recover a lost reply. A
+client that cannot read its saved code does not renew: it reports an error and asks again. If the device refuses to save
+the code, it lives in memory, and a reply lost just before the page closes still ends the session.
+
 Rotating `JWT_SIGNING_KEY` ends that recovery for replies lost just before it, and nothing else.
 
 A callback whose `state` is missing, unknown, expired or already used, or whose web state cookie does not match, signs

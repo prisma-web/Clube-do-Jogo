@@ -265,7 +265,7 @@ test('Cloudflare: the migrated refresh token renews the session, the rotated one
     assert.equal(await backend.auth.getAccessToken({ forceRefresh: true, rejectedToken: 'access-1' }), 'access-2');
     const { renewal_code: secondCode } = sent[1];
     assert.notEqual(secondCode, firstCode);
-    assert.deepEqual(sent[1], { refresh_token: 'refresh-2', renewal_code: secondCode, previous_renewal_code: firstCode });
+    assert.deepEqual(sent[1], { refresh_token: 'refresh-2', renewal_code: secondCode });
     assert.equal(keychain.get(CF_KEYCHAIN_KEY)?.value, 'refresh-3');
     await backend.auth.signOut('local');
     assert.equal(keychain.has(CF_KEYCHAIN_KEY), false);

@@ -13,7 +13,10 @@ Object.defineProperty(globalThis, 'window', {
         if (blocked) throw new Error('blocked');
         return stored.get(key) ?? null;
       },
-      setItem: (key: string, value: string) => void stored.set(key, value),
+      setItem: (key: string, value: string) => {
+        if (blocked) throw new Error('blocked');
+        stored.set(key, value);
+      },
     },
   },
 });
@@ -23,15 +26,23 @@ afterEach(() => {
   stored.clear();
 });
 
-test('two tabs that renew together keep one code', async () => {
-  const code = (own: string) => webRenewalCodes.update((known) => known ?? own);
-  await Promise.all([code('first'), code('second')]);
-  assert.equal(stored.get(KEY), 'first');
+test('a tab waits for the change another tab is making', async () => {
+  let finish: () => void = () => undefined;
+  const other = navigator.locks.request(KEY, () => new Promise<void>((resolve) => (finish = resolve)));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const change = webRenewalCodes.update((known) => known || 'own');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  stored.set(KEY, 'of the other tab');
+  finish();
+  await Promise.all([other, change]);
+  assert.equal(stored.get(KEY), 'of the other tab');
 });
 
-test('blocked storage refuses the change and does not lock the next one', async () => {
+test('blocked storage has no saved code, refuses to save one and does not lock the next change', async () => {
   blocked = true;
-  await assert.rejects(webRenewalCodes.update(() => 'code'), { message: 'blocked' });
+  const seen: Array<string | null> = [];
+  await assert.rejects(webRenewalCodes.update((known) => (seen.push(known), 'code')), { message: 'blocked' });
+  assert.deepEqual(seen, [null]);
   blocked = false;
   await webRenewalCodes.update(() => 'code');
   assert.equal(stored.get(KEY), 'code');

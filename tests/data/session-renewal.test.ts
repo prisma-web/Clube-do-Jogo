@@ -26,7 +26,7 @@ async function world() {
   let created = 0;
 
   const open = (platform: 'web' | 'mobile', device: Device) => {
-    const net: { state: Network } = { state: 'up' };
+    const net: { state: Network; unreadable?: boolean } = { state: 'up' };
     const port = createCfAuthPort({
       baseUrl: 'https://api.test',
       platform,
@@ -38,7 +38,10 @@ async function world() {
       },
       renewalCodes: {
         create: () => `renewal-code-number-${(created += 1)}`,
-        update: async change => void (device.codes = change(device.codes)),
+        async update(change) {
+          if (net.unreadable) throw new Error('locked');
+          device.codes = change(device.codes) ?? device.codes;
+        },
       },
       fetch: async (input, init) => {
         if (net.state === 'down') throw new TypeError('offline');
@@ -71,6 +74,21 @@ for (const platform of ['web', 'mobile'] as const) {
       assert.ok(await after.port.session());
       h.advance(RENEWAL_MS);
       assert.ok(await after.port.getAccessToken());
+      assert.equal(active(), 1);
+    });
+
+    it('stays signed in when the reply is lost and the device cannot read its code at the next start', async () => {
+      const { h, open, active, device } = await world();
+      const before = open(platform, device);
+      before.net.state = 'reply lost';
+      await assert.rejects(before.port.session());
+      before.port.close();
+      h.advance(24 * 60 * 60_000);
+      const after = open(platform, device);
+      after.net.unreadable = true;
+      await assert.rejects(after.port.session());
+      after.net.unreadable = false;
+      assert.ok(await after.port.session());
       assert.equal(active(), 1);
     });
 

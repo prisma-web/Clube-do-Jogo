@@ -20,7 +20,7 @@ function renewalCodeStore(storage: NativeStorage, create: () => string): Renewal
     async update(change) {
       const stored = await storage.getItem(CF_RENEWAL_CODE_KEY);
       const next = change(stored);
-      if (next !== stored) await storage.setItem(CF_RENEWAL_CODE_KEY, next);
+      if (next !== null && next !== stored) await storage.setItem(CF_RENEWAL_CODE_KEY, next);
     },
   };
 }

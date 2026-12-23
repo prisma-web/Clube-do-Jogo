@@ -130,8 +130,9 @@ function refreshTokenFrom(c: Context<AppEnv>, body: Body): { token: string; from
   return { token: cookie, fromCookie: true };
 }
 
-function renewalCodesFrom(body: Body): string[] {
-  return [text(body.renewal_code), text(body.previous_renewal_code)].filter((code) => /^[A-Za-z0-9_-]{16,128}$/.test(code));
+function renewalCodeFrom(body: Body): string | null {
+  const code = text(body.renewal_code);
+  return /^[A-Za-z0-9_-]{16,128}$/.test(code) ? code : null;
 }
 
 function setRefreshCookie(c: Context<AppEnv>, refreshToken: string): void {
@@ -268,7 +269,7 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
     const body = await readBody(c);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const outcome = await rotateRefreshToken(c.env, source.token, renewalCodesFrom(body), now());
+    const outcome = await rotateRefreshToken(c.env, source.token, renewalCodeFrom(body), now());
     if (outcome.kind === "invalid" || outcome.kind === "reused") {
       if (source.fromCookie) clearRefreshCookie(c);
       return c.json({ error: outcome.kind === "reused" ? "refresh_token_reused" : "invalid_grant" }, 401);
@@ -286,7 +287,7 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const revoked = await revokeSessions(c.env, source.token, renewalCodesFrom(body), scope, now());
+    const revoked = await revokeSessions(c.env, source.token, renewalCodeFrom(body), scope, now());
     if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
     if (!revoked) return c.json({ error: "invalid_grant" }, 401);
     afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));
