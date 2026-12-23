@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { keys, useClientSession } from '@clube-do-jogo/client';
-import { isClubManager, type ClubMembership } from '@clube-do-jogo/data';
+import { errorText, isClubManager, type ClubMembership } from '@clube-do-jogo/data';
 import { CLUB_TABS, clubTabLabels, isClubTab, QUICK_VOTING_PARAM, QUICK_VOTING_START, type ClubTab } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { ClubScope } from '@/boot/club-scope';
@@ -13,6 +13,7 @@ import { go, goBack } from '@/lib/nav';
 import type { IconName } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { EmptyState, Skeleton } from '@/ui/feedback';
+import { toast } from '@/ui/overlayStore';
 import { TabScreen } from '@/ui/screen';
 import { VotingTab } from '../voting/VotingTab';
 import { ClubSwitcherSheet, ClubTitle } from './ClubSwitcher';
@@ -59,7 +60,7 @@ function ClubPageBody({ slug, back }: { slug?: string; back?: boolean }) {
         onChange={() => undefined}
         heading={<Skeleton className="h-7 w-1/2" />}
         tabs={CLUB_TABS.map((value) => ({ value, label: clubTabLabels[value], compactIcon: TAB_ICONS[value], content: null }))}
-        loading={error && !switching ? <EmptyState icon="cloud-off" title={error} /> : <ClubSkeleton />}
+        loading={error && !switching ? <EmptyState icon="cloud-off" title={error} action={app.userId ? <Button variant="tinted" size="sm" title="Tentar de novo" onPress={() => void app.refresh().catch((reason: unknown) => toast({ message: errorText(reason, error), tone: 'error' }))} /> : undefined} /> : <ClubSkeleton />}
       />
     );
   }

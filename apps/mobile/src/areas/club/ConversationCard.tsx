@@ -31,7 +31,7 @@ function Lines({ rows }: { rows: number }) {
 
 export function ConversationCard({ slug }: { slug: string }) {
   const { userId, profile, isDemo } = useApp();
-  const { activeCycle, loaded } = useClubCycle();
+  const { activeCycle, loaded, failed } = useClubCycle();
   const threadId = cycleThreadId(activeCycle, isDemo);
   const open = !!activeCycle;
   const thread = useThread('cycle', threadId, { id: userId ?? '', name: profile?.name || 'Você', avatar_url: profile?.avatar_url ?? null, avatar_crop: profile?.avatar_crop ?? null });
@@ -39,7 +39,7 @@ export function ConversationCard({ slug }: { slug: string }) {
   const href = `/c/${slug}/conversa`;
   return (
     <ClubCard label="Conversa" href={href} hrefLabel="Abrir">
-      {!loaded || (open && !thread.state && thread.query.isPending) ? (
+      {(!loaded && !failed) || (open && !thread.state && thread.query.isPending) ? (
         <Lines rows={3} />
       ) : messages.length ? (
         <Press feedback="none" label="Abrir a conversa" onPress={() => go(href)} className="px-4 pb-1 pt-1">
@@ -66,10 +66,10 @@ export function ConversationCard({ slug }: { slug: string }) {
         <View className="min-h-24 flex-row items-center gap-3 px-4 pb-2">
           <Icon name="message-circle" size={32} strokeWidth={1.5} color="label-3" />
           <Text className="flex-1 text-subhead text-label-2">
-            {!open
-              ? 'A conversa começa junto com o primeiro ciclo.'
-              : thread.query.isError && !thread.state
-                ? 'Não foi possível carregar a conversa.'
+            {failed || (open && thread.query.isError && !thread.state)
+              ? 'Não foi possível carregar a conversa.'
+              : !open
+                ? 'A conversa começa junto com o primeiro ciclo.'
                 : 'Nenhuma mensagem ainda. Comece a conversa sobre o jogo do ciclo.'}
           </Text>
         </View>

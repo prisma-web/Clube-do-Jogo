@@ -45,6 +45,7 @@ import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { box, toast } from '@/ui/overlayStore';
+import { CyclesFailed } from '../club/CyclesFailed';
 import { useClubCycle } from '../club/use-club-cycle';
 import { AddGameSheet } from './AddGameSheet';
 import { Notice } from '@/ui/form';
@@ -217,7 +218,15 @@ function RankingSkeleton() {
   );
 }
 
-export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { active: boolean; slug: string | null; quickRequested: boolean; onQuickHandled: () => void }) {
+type VotingTabProps = { active: boolean; slug: string | null; quickRequested: boolean; onQuickHandled: () => void };
+
+export function VotingTab(props: VotingTabProps) {
+  const { failed } = useClubCycle();
+  if (failed) return <PageList data={[]} renderItem={() => null} ListEmptyComponent={<CyclesFailed />} />;
+  return <LoadedVotingTab {...props} />;
+}
+
+function LoadedVotingTab({ active, slug, quickRequested, onQuickHandled }: VotingTabProps) {
   const { profile, userId, isAdmin, isDemo, clubId } = useApp();
   const tones = useTones();
   const { month, historical, noCycleYet, cycles } = useClubCycle();
