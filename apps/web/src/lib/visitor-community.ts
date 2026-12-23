@@ -1,9 +1,9 @@
 import { unstable_cache } from "next/cache";
 import { after } from "next/server";
 import { GAME_COMMUNITY_PAGE_SIZE, readCommunityHome, searchPeople } from "@clube-do-jogo/data";
-import type { CommunityHome, CommunityList, CommunityPerson, ExplorePage, GameReview } from "@clube-do-jogo/domain";
+import type { CommunityHome, CommunityList, CommunityPerson, ExplorePage, GameReview, ListSortOrder } from "@clube-do-jogo/domain";
 import { matchesSearch, searchKey } from "@clube-do-jogo/domain/search";
-import { firstPages, readVisitorGameCommunity, serviceReader } from "./visitor-game-community";
+import { firstPages, readVisitorGameCommunity, serviceReader, type VisitorList } from "./visitor-game-community";
 
 const REFRESH_SECONDS = 60 * 60;
 const RETRY_MS = 10 * 60_000;
@@ -55,7 +55,7 @@ function hourlyCopy<T>(name: string, read: () => Promise<T>, failure: string): (
 }
 
 const communityCopy = hourlyCopy("visitor-home", readCommunity, "Catálogo sem conta sem a comunidade por alguns minutos:");
-const gamesCopy = hourlyCopy("visitor-game-community", readVisitorGameCommunity, "Sem conta, sem as resenhas dos jogos e as listas por alguns minutos:");
+const gamesCopy = hourlyCopy("visitor-game-community-kinds", readVisitorGameCommunity, "Sem conta, sem as resenhas dos jogos e as listas por alguns minutos:");
 
 const hourlyCopies = () => ({ community: communityCopy(), games: gamesCopy() });
 
@@ -80,17 +80,39 @@ export async function readVisitorHome(): Promise<CommunityHome | null> {
 
 const bestFirst = <T>(items: T[], best: (item: T) => boolean) => [...items.filter(best), ...items.filter((item) => !best(item))];
 
-const firstPage = <T>(items: T[], limit: number): ExplorePage<T> => ({ items: items.slice(0, limit), hasMore: items.length > limit });
+export interface PageRange {
+  offset: number;
+  limit: number;
+}
 
-export async function searchVisitorCommunity(search: string, limit: number) {
-  const copies = hourlyCopies();
-  const lists = (await copies.games)?.lists.map(({ card }) => card) ?? [];
-  const people = (await copies.community)?.people ?? [];
+const pageOf = <T>(items: T[], { offset, limit }: PageRange): ExplorePage<T> => ({ items: items.slice(offset, offset + limit), hasMore: items.length > offset + limit });
+
+export interface VisitorListSearch extends PageRange {
+  search: string;
+  genre?: number;
+  year?: number;
+  sort: ListSortOrder;
+}
+
+const hasGame = (list: VisitorList, genre?: number, year?: number) =>
+  list.kinds.some((kind) => (genre === undefined || kind.genres.includes(genre)) && (year === undefined || kind.year === year));
+
+export async function searchVisitorLists({ search, genre, year, sort, ...range }: VisitorListSearch): Promise<ExplorePage<CommunityList> | null> {
+  const copy = await hourlyCopies().games;
+  if (!copy) return null;
+  const found = copy.lists
+    .filter((list) => hasGame(list, genre, year))
+    .map(({ card }) => card)
+    .filter(({ list, user }) => !search || matchesSearch([list.title, list.description, user.name].join(" "), search));
+  if (sort === "size") found.sort((a, b) => b.list.item_count - a.list.item_count);
+  return pageOf(search ? bestFirst(found, ({ list }) => matchesSearch(list.title, search)) : found, range);
+}
+
+export async function searchVisitorPeople(search: string, range: PageRange): Promise<ExplorePage<CommunityPerson> | null> {
+  const copy = await hourlyCopies().community;
+  if (!copy) return null;
+  if (!search) return pageOf(copy.people, range);
   const name = searchKey(search);
-  const foundLists = lists.filter(({ list, user }) => matchesSearch([list.title, list.description, user.name].join(" "), search));
-  const foundPeople = people.filter((person) => matchesSearch(person.name, search));
-  return {
-    lists: firstPage(bestFirst(foundLists, ({ list }) => matchesSearch(list.title, search)), limit),
-    people: firstPage(bestFirst(foundPeople, (person) => searchKey(person.name).startsWith(name)), limit),
-  };
+  const found = copy.people.filter((person) => matchesSearch(person.name, search));
+  return pageOf(bestFirst(found, (person) => searchKey(person.name).startsWith(name)), range);
 }
