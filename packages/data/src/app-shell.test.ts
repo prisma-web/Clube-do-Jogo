@@ -28,6 +28,7 @@ function recordingDatabase(result: Result) {
     delete: () => (calls.push(['delete']), query),
     eq: (...args: unknown[]) => (calls.push(['eq', ...args]), query),
     order: (...args: unknown[]) => (calls.push(['order', ...args]), query),
+    abortSignal: () => query,
     maybeSingle: () => (calls.push(['maybeSingle']), query),
     then: (resolve: (value: Result) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(result).then(resolve, reject),
   };
@@ -51,6 +52,7 @@ function cycleDatabase(rows: Record<string, unknown>[], art: Record<string, unkn
         select: (columns: string) => ((read.select = columns), query),
         eq: (...args: unknown[]) => (read.filters.push(['eq', ...args]), query),
         order: (...args: unknown[]) => (read.filters.push(['order', ...args]), query),
+        abortSignal: () => query,
         then: (resolve: (value: Result) => unknown) => Promise.resolve({ data: read.select.includes('description') ? art : rows, error: null }).then(resolve),
       };
       return query;
@@ -83,6 +85,48 @@ test('art read for a game the list no longer shows is left out', async () => {
     [{ id: 'c2', game_id: 'g2', game: { description: 'Suba a montanha.', screenshot_urls: ['a.webp'] } }],
   );
   assert.deepEqual((await readClubCycles(database, 'club'))[0].game, { id: 'g3', title: 'Tunic' });
+});
+
+function unreliableArtDatabase(art: (signal?: AbortSignal) => Promise<Result>) {
+  const rows = [{ id: 'c2', month: '2026-12', status: 'active', game_id: 'g2', game: { id: 'g2', title: 'Celeste' } }];
+  return {
+    from() {
+      let light = true;
+      let signal: AbortSignal | undefined;
+      const query = {
+        select: (columns: string) => ((light = !columns.includes('description')), query),
+        eq: () => query,
+        order: () => query,
+        abortSignal: (value: AbortSignal) => ((signal = value), query),
+        then: (resolve: (value: Result) => unknown, reject?: (reason: unknown) => unknown) =>
+          (light ? Promise.resolve({ data: rows, error: null }) : art(signal)).then(resolve, reject),
+      };
+      return query;
+    },
+  } as unknown as DatabasePort;
+}
+
+const lightCycle = { id: 'g2', title: 'Celeste' };
+
+test('cycles still come when the art of the active one fails', async () => {
+  const cycles = await readClubCycles(unreliableArtDatabase(async () => ({ data: null, error: serverError })), 'club');
+  assert.deepEqual(cycles[0].game, lightCycle);
+});
+
+test('cycles stop waiting for art that never answers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let aborted = false;
+  const database = unreliableArtDatabase(
+    signal => new Promise(resolve => signal?.addEventListener('abort', () => ((aborted = true), resolve({ data: null, error: { message: 'AbortError' } })))),
+  );
+  let cycles: Awaited<ReturnType<typeof readClubCycles>> | undefined;
+  void readClubCycles(database, 'club').then(value => (cycles = value));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cycles, undefined);
+  t.mock.timers.tick(2_000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(aborted, true);
+  assert.deepEqual(cycles?.[0].game, lightCycle);
 });
 
 test('the art of one month is read by that month', async () => {

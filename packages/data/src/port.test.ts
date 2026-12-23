@@ -188,6 +188,7 @@ test('GOTY, rewards, notifications and DataClient reads use an injected DataPort
           gte: () => query,
           order: () => query,
           limit: () => query,
+          abortSignal: () => query,
           then: (resolve: (value: typeof cycles) => unknown) => resolve(cycles),
         };
         return query;
