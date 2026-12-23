@@ -36,11 +36,12 @@ token arrives. The next refresh token is an HMAC of the current one and that cod
   the code that replaced its token, or the code that made it.
 
 Any other use of a replaced token revokes the session after 10 s. That includes a stolen copy, which has another code,
-whoever renewed first. The code is erased when the new token arrives, so a copy taken between renewals does not hold it; a
+whoever renewed first. The code is erased when the new token arrives (on the web, only if it took less
+than 30 s; otherwise the next renewal erases it), so a copy taken between renewals does not hold it; a
 copy of the token and the code taken while a reply is lost renews like the member until the next renewal. Clients that
 send no code (the app up to v4.6.0, a tab opened before the change) keep the 10 s and do not recover a lost reply.
 
-The app until its first read, and the web always, do not renew while the read of the saved code hangs: they report an
+The app until its first read or sign-in, and the web always, do not renew while the read of the saved code hangs: they report an
 error and ask again. A browser that refuses the read counts as having no code, so that blocked storage does not keep a
 member out. If the device refuses to save the code, it lives in the memory of each tab, so a lost reply still ends the
 session when the page closes or another tab renews first.
