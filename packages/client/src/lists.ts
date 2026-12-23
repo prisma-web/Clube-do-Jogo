@@ -21,6 +21,12 @@ export function useLists(ownerId: string | null) {
   });
 }
 
+type ListReader = Pick<ClientSession, 'userId' | 'dataClient' | 'dataPort'>;
+
+export function readListDetail(session: ListReader, listId: string): Promise<ListDetail | null> {
+  return fetchListDetail(reader(session, 'Entre na sua conta para continuar.'), listId);
+}
+
 export function useListDetail(listId: string) {
   const session = useClientSession();
   const queryClient = useQueryClient();
@@ -30,7 +36,7 @@ export function useListDetail(listId: string) {
     enabled: session.ready && !!listId,
     queryFn: () => {
       if (session.isDemo) return Promise.resolve(queryClient.getQueryData<ListDetail | null>(queryKey) ?? null);
-      return fetchListDetail(reader(session, 'Entre na sua conta para continuar.'), listId);
+      return readListDetail(session, listId);
     },
   });
 }
