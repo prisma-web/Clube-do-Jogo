@@ -440,6 +440,18 @@ describe("POST /v1/auth/refresh", () => {
     assert.equal((await h.post("/v1/auth/refresh", { refresh_token: current })).status, 401);
   });
 
+  it("keeps both tabs when one recovers a lost reply and the other still sends the old token", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
+    h.advance(60_000);
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: next }));
+    h.advance(1_000);
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: refreshToken })).status, 200);
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: current })).status, 200);
+  });
+
   it("does not reopen a signed-out session for the token before the last one", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
@@ -483,6 +495,18 @@ describe("POST /v1/auth/logout", () => {
       const h = createHarness();
       const [mine] = await threeSessions(h);
       assert.equal((await h.post("/v1/auth/logout", { scope, refresh_token: mine })).status, 204);
+      assert.equal(activeSessions(h), remaining, scope);
+      assert.equal((await h.post("/v1/auth/refresh", { refresh_token: mine })).status, scope === "others" ? 200 : 401, scope);
+    }
+  });
+
+  it("signs out with the token whose replacement never arrived, however late", async () => {
+    for (const [scope, remaining] of [["current", 2], ["others", 1], ["all", 0]] as const) {
+      const h = createHarness();
+      const [mine] = await threeSessions(h);
+      assert.equal((await h.post("/v1/auth/refresh", { refresh_token: mine })).status, 200);
+      h.advance(60_000);
+      assert.equal((await h.post("/v1/auth/logout", { scope, refresh_token: mine })).status, 204, scope);
       assert.equal(activeSessions(h), remaining, scope);
       assert.equal((await h.post("/v1/auth/refresh", { refresh_token: mine })).status, scope === "others" ? 200 : 401, scope);
     }
@@ -536,13 +560,14 @@ describe("POST /v1/auth/logout", () => {
     assert.equal(activeSessions(h), 0);
   });
 
-  it("refuses a rotated refresh token once the grace window has passed", async () => {
+  it("refuses a rotated refresh token once its replacement was used and the grace window has passed", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
     const { refresh_token: rotated } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: rotated }));
     h.advance(10_001);
     assert.equal((await h.post("/v1/auth/logout", { scope: "all", refresh_token: refreshToken })).status, 401);
-    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: rotated })).status, 200);
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: current })).status, 200);
   });
 });
 

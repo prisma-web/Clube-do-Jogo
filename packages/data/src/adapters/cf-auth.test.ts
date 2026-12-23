@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { AuthChangeEvent, AuthSession } from '../port';
-import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_ABANDON_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const START = Date.parse('2026-12-13T12:00:00Z');
@@ -753,11 +753,11 @@ describe('a refresh the server does not answer in time', () => {
   for (const platform of ['web', 'mobile'] as const) {
     const options = (store: MemoryStore) => ({ platform, ...(platform === 'mobile' ? { refreshTokenStore: store } : {}) });
 
-    it(`stops every ${platform} caller at the limit, keeps the session and lets the next call ask again`, async () => {
+    it(`stops every ${platform} caller at the limit, keeps the session and lets another try open it`, async () => {
       mock.timers.enable({ apis: ['setTimeout'] });
       const store = new MemoryStore('T1');
       let reply: () => Reply = never;
-      const { port, calls, events, record } = setup(options(store), { '/v1/auth/refresh': () => reply() });
+      const { port, calls, clock, events, record } = setup(options(store), { '/v1/auth/refresh': () => reply() });
       record();
       const waiting = Promise.allSettled([port.session(), port.getAccessToken(), port.verifiedUserId()]);
       await flush();
@@ -767,7 +767,8 @@ describe('a refresh the server does not answer in time', () => {
       assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
 
       reply = () => tokens(2, platform === 'mobile' ? 'T2' : undefined);
-      assert.equal(await port.getAccessToken(), 'access-2');
+      clock.now += CF_AUTH_TIMEOUT_MS;
+      assert.equal((await port.retry())?.accessToken, 'access-2');
       assert.equal(calls.length, 2);
     });
 
@@ -800,32 +801,143 @@ describe('a refresh the server does not answer in time', () => {
     await waiting;
   });
 
-  it('cancels the stuck request when it asks again and ignores what it answers later', async () => {
+  async function stuckThenRetried(platform: 'web' | 'mobile' = 'mobile') {
     mock.timers.enable({ apis: ['setTimeout'] });
-    const stuck = deferred<Response>();
+    const replies = Array.from({ length: 5 }, () => deferred<Response>());
     const signals: Array<AbortSignal | null | undefined> = [];
     const store = new MemoryStore('T1');
-    const { port, events, record } = setup({
-      platform: 'mobile',
-      refreshTokenStore: store,
-      fetch: async (_input, init) => {
-        signals.push(init?.signal);
-        return signals.length === 1 ? stuck.promise : tokens(2, 'T2');
-      },
+    const world = setup({
+      platform,
+      ...(platform === 'mobile' ? { refreshTokenStore: store } : {}),
+      now: () => time.now,
+      fetch: async (_input, init) => replies[signals.push(init?.signal) - 1].promise,
     });
-    record();
-    const first = assert.rejects(port.session(), isTimeout);
+    world.record();
+    const first = assert.rejects(world.port.session(), isTimeout);
     await flush();
     mock.timers.tick(CF_AUTH_TIMEOUT_MS);
     await first;
-    assert.equal(signals[0]?.aborted, false);
-    assert.equal(await port.getAccessToken(), 'access-2');
-    assert.equal(signals[0]?.aborted, true);
-    stuck.resolve(Response.json({ error: 'refresh_token_reused' }, { status: 401 }));
     await flush();
-    assert.equal(await port.getAccessToken(), 'access-2');
-    assert.equal(store.token, 'T2');
+    return { ...world, replies, signals, store };
+  }
+  const time = { now: START };
+  const refused = () => Response.json({ error: 'refresh_token_reused' }, { status: 401 });
+
+  it('waits for the pending renewal instead of cancelling it when something else asks for the token', async () => {
+    const { port, replies, signals } = await stuckThenRetried();
+    time.now += CF_AUTH_TIMEOUT_MS;
+    const asked = [port.getAccessToken(), port.session()];
+    await flush();
+    assert.equal(signals.length, 1);
+    assert.equal(signals[0]?.aborted, false);
+    replies[0].resolve(tokens(1, 'T2'));
+    await Promise.all(asked);
+    assert.equal(await port.getAccessToken(), 'access-1');
+  });
+
+  it('gives up on a renewal without an answer and asks again on the next call', async () => {
+    const { port, replies, signals } = await stuckThenRetried();
+    time.now += CF_AUTH_ABANDON_MS;
+    const asked = port.getAccessToken();
+    await flush();
+    assert.equal(signals.length, 2);
+    replies[1].resolve(tokens(2, 'T2'));
+    assert.equal(await asked, 'access-2');
+  });
+
+  for (const winner of [0, 1]) {
+    it(`takes whichever answer comes first after a retry, here the ${winner ? 'new' : 'old'} request, and cancels the other`, async () => {
+      const { port, replies, signals, store, events } = await stuckThenRetried();
+      time.now += CF_AUTH_TIMEOUT_MS;
+      const retried = port.retry();
+      void retried.catch(() => null);
+      await flush();
+      assert.equal(signals.length, 2);
+      assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
+      replies[winner].resolve(tokens(winner, 'T2'));
+      await flush();
+      assert.equal(await port.getAccessToken(), `access-${winner}`);
+      assert.equal(signals[1 - winner]?.aborted, true);
+      replies[1 - winner].resolve(refused());
+      await flush();
+      assert.equal(await port.getAccessToken(), `access-${winner}`);
+      assert.equal(store.token, 'T2');
+      assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'SIGNED_IN']);
+    });
+  }
+
+  it('lets the newest request decide when the older one is refused first', async () => {
+    const { port, replies, events } = await stuckThenRetried();
+    time.now += CF_AUTH_TIMEOUT_MS;
+    const retried = port.retry();
+    await flush();
+    replies[0].resolve(refused());
+    await flush();
     assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+    replies[1].resolve(tokens(2, 'T2'));
+    assert.equal((await retried)?.accessToken, 'access-2');
+  });
+
+  it('opens the account of a member who keeps retrying a server slower than the limit', async () => {
+    const { port, replies, signals } = await stuckThenRetried('web');
+    for (const retried of [2, 3]) {
+      time.now += CF_AUTH_TIMEOUT_MS;
+      const again = assert.rejects(port.retry(), isTimeout);
+      await flush();
+      assert.equal(signals.length, retried);
+      mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+      await again;
+    }
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, false, false]);
+    replies[0].resolve(tokens(0));
+    await flush();
+    assert.equal(await port.getAccessToken(), 'access-0');
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, true, true]);
+  });
+
+  it('asks once when several watchers retry on the same wake', async () => {
+    const { port, replies, signals } = await stuckThenRetried('web');
+    time.now += CF_AUTH_TIMEOUT_MS;
+    const retried = [port.retry(), port.retry(), port.retry()];
+    await flush();
+    assert.equal(signals.length, 2);
+    replies[1].resolve(tokens(2));
+    assert.deepEqual((await Promise.all(retried)).map(session => session?.accessToken), ['access-2', 'access-2', 'access-2']);
+  });
+
+  it('cancels the pending renewal when the member signs in, so its late cookie cannot replace the new one', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let signal: AbortSignal | null | undefined;
+    const { port } = setup({
+      fetch: (input, init) => {
+        if (!String(input).endsWith('/refresh')) return Promise.resolve(tokens(7));
+        signal = init?.signal;
+        return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal?.reason)));
+      },
+    });
+    const waiting = port.session();
+    await flush();
+    await port.verifyEmailCode('ana@example.com', '12345678');
+    assert.equal(signal?.aborted, true);
+    assert.equal((await waiting)?.accessToken, 'access-7');
+  });
+
+  it('cancels the pending renewal when the member signs out, so its late answer cannot reopen the session', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let signal: AbortSignal | null | undefined;
+    const { port } = setup({
+      fetch: (input, init) => {
+        if (!String(input).endsWith('/refresh')) return Promise.resolve(new Response(null, { status: 204 }));
+        signal = init?.signal;
+        return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal?.reason)));
+      },
+    });
+    const waiting = port.session();
+    await flush();
+    await port.signOut();
+    assert.equal(signal?.aborted, true);
+    assert.equal(await waiting, null);
+    assert.equal(await port.session(), null);
   });
 
   it('announces the sign-out when the server refuses the session after the limit', async () => {

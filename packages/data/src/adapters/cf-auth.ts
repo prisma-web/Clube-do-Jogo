@@ -4,6 +4,8 @@ import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../po
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
 export const CF_AUTH_RETRY_MS = 10_000;
 export const CF_AUTH_TIMEOUT_MS = 8_000;
+export const CF_AUTH_ABANDON_MS = 30_000;
+export const CF_AUTH_SAME_WAKE_MS = 250;
 
 export interface RefreshTokenStore {
   get(): Promise<string | null>;
@@ -38,6 +40,7 @@ export interface CfAuthPort extends AuthPort {
   startEmailCode(email: string): Promise<void>;
   verifyEmailCode(email: string, code: string): Promise<AuthSession>;
   getAccessToken(options?: AccessTokenOptions): Promise<string | null>;
+  retry(): Promise<AuthSession | null>;
   close(): void;
 }
 
@@ -54,6 +57,7 @@ export class CfAuthError extends Error {
 
 type Listener = (event: AuthChangeEvent, session: AuthSession | null) => void;
 type Subscriber = { listener: Listener; ready: boolean };
+type Renewal = { epoch: number; startedAt: number; abort: AbortController; answer: Promise<AuthSession | null> };
 type TokenBody = { session: AuthSession; refreshToken: string | null };
 
 const SERVER_SCOPES: Readonly<Record<SignOutScope, 'current' | 'all' | 'others'>> = { local: 'current', global: 'all', others: 'others' };
@@ -114,8 +118,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   let closed = false;
   let epoch = 0;
   let resets = 0;
-  let inflight: { epoch: number; promise: Promise<AuthSession | null> } | null = null;
-  let lastRefresh: AbortController | null = null;
+  let renewals: Renewal[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let storeQueue: Promise<unknown> = Promise.resolve();
   let memoryRefreshToken: string | null = null;
@@ -202,6 +205,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     arm(Math.max(0, session.expiresAt * 1000 - now() - margin));
   };
 
+  const cancelRenewals = (keep?: AbortSignal) => {
+    const cancelled = renewals.filter(renewal => renewal.abort.signal !== keep);
+    renewals = renewals.filter(renewal => renewal.abort.signal === keep);
+    for (const { abort } of cancelled) abort.abort();
+  };
+
   const commit = (session: AuthSession, event: AuthChangeEvent | null) => {
     current = session;
     schedule(session);
@@ -211,7 +220,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   const drop = async () => {
     signedOut = true;
     epoch += 1;
-    inflight = null;
+    cancelRenewals();
     clearTimer();
     current = null;
     forget();
@@ -237,15 +246,21 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
       signal,
       ...(mobile ? {} : { credentials: 'include' as const }),
+    }).catch((error: unknown) => {
+      if (stale()) return null;
+      throw error;
     });
-    if (stale()) return supersedingSession();
+    if (stale() || !response) return supersedingSession();
     if (response.status === 401) {
+      const newest = renewals.at(-1);
+      if (newest && newest.abort.signal !== signal) return newest.answer;
       await drop();
       return null;
     }
     if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
     const body = tokenBody(await response.json(), now());
     if (stale()) return supersedingSession();
+    cancelRenewals(signal);
     if (mobile && body.refreshToken) {
       await remember(body.refreshToken);
       if (stale()) return supersedingSession();
@@ -255,24 +270,23 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     return body.session;
   }
 
-  const refresh = (): Promise<AuthSession | null> => {
-    if (inflight && inflight.epoch === epoch) return inflight.promise;
-    lastRefresh?.abort();
-    const attempt = new AbortController();
-    lastRefresh = attempt;
-    const started = epoch;
-    const promise: Promise<AuthSession | null> = withinLimit(runRefresh(started, attempt.signal)).finally(() => {
-      if (inflight?.promise === promise) inflight = null;
+  const renew = (joinWithinMs: number): Promise<AuthSession | null> => {
+    const newest = renewals.at(-1);
+    if (newest?.epoch === epoch && now() - newest.startedAt < joinWithinMs) return withinLimit(newest.answer);
+    for (const { startedAt, abort } of renewals) if (now() - startedAt >= CF_AUTH_ABANDON_MS) abort.abort();
+    const abort = new AbortController();
+    const answer = runRefresh(epoch, abort.signal).finally(() => {
+      renewals = renewals.filter(renewal => renewal.abort !== abort);
     });
-    inflight = { epoch: started, promise };
-    return promise;
+    renewals.push({ epoch, startedAt: now(), abort, answer });
+    return withinLimit(answer);
   };
 
-  async function ensureFresh(force: boolean, rejectedToken?: string): Promise<AuthSession | null> {
+  async function ensureFresh(force: boolean, rejectedToken?: string, joinWithinMs = CF_AUTH_ABANDON_MS): Promise<AuthSession | null> {
     if (closed || signedOut) return current;
     if (current && !expiring(current) && (!force || (rejectedToken !== undefined && current.accessToken !== rejectedToken))) return current;
     try {
-      return await refresh();
+      return await renew(joinWithinMs);
     } catch (error) {
       if (!force && current && !expired(current)) return current;
       throw error;
@@ -300,18 +314,20 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     if (mobile && !refreshToken) throw new CfAuthError(502, 'invalid_response');
     if (closed || requested !== resets) throw new CfAuthError(409, 'superseded');
     epoch += 1;
-    inflight = null;
     const started = epoch;
     if (mobile && refreshToken) await remember(refreshToken);
     if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
     signedOut = false;
     loaded = true;
     commit(session, 'SIGNED_IN');
+    cancelRenewals();
     return session;
   }
 
   return {
     session: () => ensureFresh(false),
+
+    retry: () => ensureFresh(false, undefined, CF_AUTH_SAME_WAKE_MS),
 
     async getAccessToken(tokenOptions = {}) {
       const force = tokenOptions.forceRefresh === true;
@@ -370,7 +386,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       signedOut = true;
       epoch += 1;
       resets += 1;
-      inflight = null;
+      cancelRenewals();
       clearTimer();
       current = null;
       let refreshToken = memoryRefreshToken;
@@ -427,7 +443,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       closed = true;
       epoch += 1;
       resets += 1;
-      inflight = null;
+      cancelRenewals();
       forget();
       clearTimer();
       subscribers.clear();

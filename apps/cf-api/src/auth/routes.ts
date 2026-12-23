@@ -281,7 +281,7 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
     if (!scope) return c.json({ error: "invalid_request" }, 400);
     const source = refreshTokenFrom(c, body);
     if (source instanceof Response) return source;
-    const revoked = await revokeSessions(c.env.OPS_DB, source.token, scope, now());
+    const revoked = await revokeSessions(c.env, source.token, scope, now());
     if (source.fromCookie && (!revoked || scope !== "others")) clearRefreshCookie(c);
     if (!revoked) return c.json({ error: "invalid_grant" }, 401);
     afterResponse(c, () => disconnectRealtime(c.env, scope, revoked, now()));

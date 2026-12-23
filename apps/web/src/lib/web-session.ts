@@ -10,7 +10,7 @@ export function watchWebSession(listener: (change: CfSessionChange) => void): ()
 }
 
 export async function retryWebSession(): Promise<void> {
-  await webCf()?.auth.session().catch(() => null);
+  await webCf()?.auth.retry().catch(() => null);
 }
 
 export async function signOutOfWeb(): Promise<{ error: unknown } | void> {

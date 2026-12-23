@@ -274,6 +274,7 @@ test('the Cloudflare auth source refreshes on foreground, never asks for MFA, si
         return () => events.push('unsubscribed');
       },
       session: async () => session,
+      retry: async () => session,
       getAccessToken: async () => {
         events.push('token');
         return 'access-1';
@@ -308,7 +309,7 @@ test('the Cloudflare auth source reports a failed read instead of throwing', asy
   const { cloudflareAuthSource } = await authSource;
   const failure = new Error('offline');
   const source = cloudflareAuthSource(
-    { onChange: () => () => undefined, session: async () => { throw failure; }, getAccessToken: async () => null, signOut: async () => undefined },
+    { onChange: () => () => undefined, session: async () => { throw failure; }, retry: async () => { throw failure; }, getAccessToken: async () => null, signOut: async () => undefined },
     { addEventListener: () => ({ remove: () => undefined }) },
   );
   assert.deepEqual(await source.read(), { session: null, error: failure });

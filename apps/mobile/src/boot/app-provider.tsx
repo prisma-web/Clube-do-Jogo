@@ -407,7 +407,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       }, 0);
     };
     recheckRef.current = () =>
-      authSource.read()
+      authSource.read({ again: true })
         .then(({ session, error }) => { if (mounted && !error) scheduleHydrate(session); })
         .catch(() => undefined);
     const stopListening = authSource.onChange(session => {
@@ -420,7 +420,7 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
     };
     const stopRetryRestore = onReconnectOrForeground(() => {
       if (!restoreFailed) return;
-      void authSource.read()
+      void authSource.read({ again: true })
         .then(({ session, error }) => {
           if (mounted && restoreFailed && !error) scheduleHydrate(session);
         })

@@ -5,12 +5,13 @@ import { sessionGate, type GateInput } from '../../apps/mobile/src/boot/session-
 const at = (input: Partial<GateInput>) => sessionGate({ path: '/inicio', ready: true, signedIn: false, mfaPending: false, sessionUnavailable: false, dev: false, ...input });
 
 test('a session the server could not confirm offers another try, never the login', () => {
-  for (const path of ['/inicio', '/clubes', '/c/clube']) assert.equal(at({ path, sessionUnavailable: true }), 'retry');
+  for (const path of ['/inicio', '/clubes', '/c/clube', '/convite/token']) assert.equal(at({ path, sessionUnavailable: true }), 'retry');
   assert.equal(at({ path: '/inicio' }), 'login');
 });
 
 test('public screens stay open whatever happened to the session', () => {
-  for (const path of ['/entrar', '/jogos/hades', '/perfil/ana', '/convite/token', '/legal/termos']) {
+  assert.equal(at({ path: '/convite/token' }), 'open');
+  for (const path of ['/entrar', '/jogos/hades', '/perfil/ana', '/legal/termos']) {
     assert.equal(at({ path }), 'open');
     assert.equal(at({ path, sessionUnavailable: true }), 'open');
   }

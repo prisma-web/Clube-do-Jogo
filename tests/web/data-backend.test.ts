@@ -334,7 +334,7 @@ test.describe('a session renewal the server does not answer', () => {
   const problem = (page: Page) => page.getByRole('heading', { name: 'Não foi possível abrir sua conta agora' });
 
   for (const refresh of ['hang', 'down'] as const) {
-    for (const path of ['/clubes', '/inicio']) {
+    for (const path of ['/clubes', '/inicio', '/convite/ABCD2345']) {
       test(`${refresh === 'hang' ? 'hanging' : 'failing'} on ${path} offers another try instead of the login, and the try opens the account`, async ({ page, net, context, baseURL }, info) => {
         await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
         net.signIn.refresh = refresh;
@@ -342,11 +342,13 @@ test.describe('a session renewal the server does not answer', () => {
         await expect(problem(page)).toBeVisible();
         await expect(login(page)).toHaveCount(0);
         await expect(enter(page)).toHaveCount(0);
+        await expect(page.getByText('Entre para usar o código')).toHaveCount(0);
         await page.screenshot({ path: info.outputPath('retry.png') });
         net.signIn.refresh = 'answer';
         await press(page, 'Tentar de novo');
         await expect(problem(page)).toHaveCount(0);
         await expect(enter(page)).toHaveCount(0);
+        await expect(page.getByText('Entre para usar o código')).toHaveCount(0);
         if (path === '/clubes') await expect(page.getByRole('heading', { name: 'Clube da Ana' })).toBeVisible();
       });
     }
@@ -360,6 +362,14 @@ test.describe('a session renewal the server does not answer', () => {
     net.signIn.refresh = 'answer';
     net.signIn.signedOut = true;
     await press(page, 'Tentar de novo');
+    await expect(login(page)).toBeVisible();
+  });
+
+  test('a member who cannot recover the session can still choose to sign in again', async ({ page, net, context, baseURL }) => {
+    await context.addCookies([{ name: 'clube-membro', value: '1', url: baseURL! }]);
+    net.signIn.refresh = 'down';
+    await page.goto('/clubes');
+    await page.getByRole('link', { name: 'Entrar de novo' }).click();
     await expect(login(page)).toBeVisible();
   });
 

@@ -202,7 +202,7 @@ export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_
       .prepare(
         `INSERT INTO auth_used_refresh_tokens (token_hash, session_id, used_at)
          SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3
-         ON CONFLICT (token_hash) DO NOTHING`,
+         ON CONFLICT (token_hash) DO UPDATE SET used_at = excluded.used_at`,
       )
       .bind(oldHash, nowIso, nextHash),
     db.prepare(`${SESSION_BY_REFRESH_HASH} AND s.revoked_at IS NULL AND s.expires_at > ?2`).bind(nextHash, nowIso),
@@ -227,18 +227,19 @@ export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_
 }
 
 export async function revokeSessions(
-  db: D1Database,
+  env: Pick<Env, "OPS_DB" | "JWT_SIGNING_KEY">,
   refreshToken: string,
   scope: LogoutScope,
   now: number,
 ): Promise<{ userId: string; sessionId: string } | null> {
+  const db = env.OPS_DB;
   const session = await db
     .prepare(
       `SELECT id, user_id FROM auth_sessions
        WHERE revoked_at IS NULL AND expires_at > ?2
-         AND (refresh_token_hash = ?1 OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash = ?1 AND used_at > ?3))`,
+         AND (refresh_token_hash IN (?1, ?4) OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash = ?1 AND used_at > ?3))`,
     )
-    .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS))
+    .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS), await sha256(await successorOf(env, refreshToken)))
     .first<{ id: string; user_id: string }>();
   if (!session) return null;
   const [where, ...params] = {

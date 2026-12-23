@@ -5,7 +5,7 @@ import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ClientSession } from '@clube-do-jogo/client';
-import { CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -171,6 +171,8 @@ function shortenLimit(t: TestContext) {
   const real = globalThis.setTimeout;
   t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
 }
+
+const aMomentLater = () => new Promise(resolve => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10));
 
 const kept = (error: string | null) => ({ userId: null, isDemo: false, unavailable: true, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
 const signedOut = { userId: null, isDemo: false, unavailable: false, error: null, cached: [], token: null };
@@ -369,6 +371,7 @@ test('the Cloudflare app whose renewal hangs keeps the session and opens the acc
   await act(async () => app.current().recheckSession());
   assert.deepEqual(app.view(), kept('Não foi possível restaurar sua sessão.'));
   app.answer(online);
+  await act(aMomentLater);
   await act(async () => app.current().recheckSession());
   await app.until('the sign-in', () => app.current().userId === USER);
   await act(tick);

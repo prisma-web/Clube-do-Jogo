@@ -217,8 +217,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ]);
 
 
-  if (isBarePath(pathname)) return <>{children}</>;
   if (sessionUnavailable && showsSessionRetry(pathname, isRememberedMember())) return <SessionRetry />;
+  if (isBarePath(pathname)) return <>{children}</>;
   if (sessionKnown ? !user && isPublicBrowsePath(pathname) : isSeededPath(pathname)) return <PublicChrome>{children}</PublicChrome>;
   if (!sessionKnown || !user) return <AuthScreen loading={!sessionKnown} />;
 

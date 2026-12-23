@@ -21,6 +21,7 @@ export const SESSION_RETRY = {
   title: 'Não foi possível abrir sua conta agora',
   message: 'Isso não encerra sua sessão. Confira sua internet e tente de novo.',
   action: 'Tentar de novo',
+  signIn: 'Entrar de novo',
 } as const;
 
 export function confirmationSentMessage(email: string): string {

@@ -16,5 +16,6 @@ export function isPublicBrowsePath(pathname: string): boolean {
 }
 
 export function showsSessionRetry(pathname: string, member: boolean): boolean {
+  if (pathname.startsWith("/convite/")) return member;
   return !isBarePath(pathname) && (member || !isPublicBrowsePath(pathname));
 }

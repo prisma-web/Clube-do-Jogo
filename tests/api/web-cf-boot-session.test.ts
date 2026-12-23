@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test, type TestContext } from 'node:test';
-import { CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -336,6 +336,7 @@ test('the Cloudflare web whose renewal hangs stops waiting, keeps the caches and
   assert.equal(web.app().sessionUnavailable, true);
   assert.deepEqual(cachedKeys(), ALL_CACHES);
   net.refresh = signedIn;
+  await act(() => new Promise<void>(resolve => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10)));
   await act(async () => retryWebSession());
   await web.settle();
   assert.equal(web.app().user?.id, USER);
