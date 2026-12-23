@@ -198,11 +198,13 @@ export async function enqueuePush(db: D1Database, input: EnqueueInput, now: numb
   return { queued, changed: input.state ? results[0].results.length > 0 : true };
 }
 
-export type MemberPush = { eventKey: string; userId: string; message: PushMessage; urgent: boolean };
+const PRIORITIES = { urgent: 1, normal: 0, low: -1 } as const;
+
+export type MemberPush = { eventKey: string; userId: string; message: PushMessage; priority: keyof typeof PRIORITIES };
 
 export async function queuePushes(db: D1Database, pushes: readonly MemberPush[], now: number): Promise<number> {
   if (!pushes.length) return 0;
-  const list = JSON.stringify(pushes);
+  const list = JSON.stringify(pushes.map(({ priority, ...push }) => ({ ...push, urgent: PRIORITIES[priority] })));
   const results = await db.batch(
     Object.entries(TARGET_TABLES).map(([channel, table]) =>
       db

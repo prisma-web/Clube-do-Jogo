@@ -23,7 +23,7 @@ function reminder({ user_id, pending, clubs, club_name, club_slug }: PendingVote
       url: club_slug ? quickVotingHref(club_slug) : "/inicio",
       tag: TAG,
     },
-    urgent: false,
+    priority: "low",
   };
 }
 

@@ -819,10 +819,11 @@ sem nada vencido não toca no Postgres. Os passos de conta, domínio e segredos 
       fila vazia ele não faz nenhuma chamada externa. Confira em Workers → Logs que cada tick registra
       `{"cron":"*/5 * * * *","result":{"wakes":0,"claimed":0,...}}`.
 - [ ] **Aviso diário de votos pendentes.** Publique o Worker depois que a migração
-      `20261223120000_pending_vote_reminders.sql` estiver no Neon, com o `wrangler.prod.jsonc` gerado de novo, porque o
-      `wrangler.jsonc` ganhou o cron `0 22 * * *`. Sem a migração, esse cron falha e ninguém é avisado; o resto do Worker
-      segue igual. Depois das 22:00 UTC, confira em Workers → Logs
-      `{"cron":"0 22 * * *","result":{"members":...,"queued":...}}`.
+      `20261223120000_pending_vote_reminders.sql` estiver no Neon e o job **Database migrations** tiver atualizado o
+      cache da Data API (se ele só avisou, clique em **Refresh schema cache** no console do Neon), e antes do release que
+      leva a nota de novidade. Gere o `wrangler.prod.jsonc` de novo, porque o `wrangler.jsonc` ganhou o cron
+      `0 22 * * *`. Sem a migração ou o cache, esse cron falha e ninguém é avisado; o resto do Worker segue igual. Depois
+      das 22:00 UTC, confira em Workers → Logs `{"cron":"0 22 * * *","result":{"members":...,"queued":...}}`.
 - [ ] Deixe `TRENDING_CRON_URL` sem valor enquanto o workflow **Em alta** estiver ligado, para o recálculo não rodar
       duas vezes por dia.
 
