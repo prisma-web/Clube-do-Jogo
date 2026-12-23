@@ -5,6 +5,7 @@ import { returnPath } from '@/areas/auth/links';
 import { useApp } from '@/boot/app-provider';
 import { sessionGate } from '@/boot/session-gate';
 import { SPLASH_DEADLINE_MS } from '@/boot/session-restore';
+import { go } from '@/lib/nav';
 import { SessionRetry } from './SessionRetry';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -25,7 +26,7 @@ export function AuthGate() {
   useEffect(() => {
     if (gate === 'verify') router.replace('/verificar' as Href);
     else if (gate === 'login') router.replace(`/entrar?next=${encodeURIComponent(path)}` as Href);
-    else if (gate === 'home') router.replace(home as Href);
+    else if (gate === 'home') go(home, { replace: true });
   }, [gate, home, path]);
   return gate === 'retry' ? <SessionRetry /> : null;
 }

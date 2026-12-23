@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { AuthChangeEvent, AuthSession } from '../port';
-import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_ABANDON_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_ABANDON_MS, CF_AUTH_DEVICE_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const START = Date.parse('2026-12-13T12:00:00Z');
@@ -974,6 +974,19 @@ describe('a refresh the server does not answer in time', () => {
     assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
   });
 
+  it('keeps the saved session when the refused access token could not be renewed because the screen closed', async () => {
+    const me = deferred<Response>();
+    const store = new MemoryStore('T1');
+    const { port } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/refresh': () => tokens(1), '/v1/auth/me': () => me.promise });
+    await port.session();
+    const verified = port.verifiedUserId();
+    await flush();
+    port.close();
+    me.resolve(Response.json({ error: 'unauthorized' }, { status: 401 }));
+    await assert.rejects(verified, { status: 409, code: 'superseded' });
+    assert.equal(store.token, 'T1');
+  });
+
   it('asks again on a retry even when the device clock went back', async () => {
     const { port, replies, signals } = await stuckThenRetried('web');
     time.now -= 60 * 60_000;
@@ -1069,5 +1082,106 @@ describe('a refresh the server does not answer in time', () => {
     await flush();
     assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
     assert.equal(await port.getAccessToken(), 'access-1');
+  });
+});
+
+describe('the renewal code', () => {
+  type Broken = { reads?: boolean; writes?: boolean };
+  const start = (platform: 'web' | 'mobile', reply: (body: Record<string, unknown>) => Reply, broken: Broken = {}) => {
+    const shared = { codes: null as string | null, created: 0 };
+    const store = new MemoryStore('T1');
+    const open = () =>
+      setup(
+        {
+          platform,
+          ...(platform === 'mobile' ? { refreshTokenStore: store } : {}),
+          renewalCodes: {
+            create: () => `code-${(shared.created += 1)}`,
+            async update(change) {
+              if (broken.reads) throw new Error('locked');
+              const next = change(shared.codes);
+              if (broken.writes) throw new Error('full');
+              shared.codes = next;
+            },
+          },
+        },
+        { '/v1/auth/refresh': call => reply(call.body) },
+      );
+    return { ...open(), open, shared, store };
+  };
+  const sent = (calls: Call[]) => calls.filter(({ path }) => path === '/v1/auth/refresh').map(({ body }) => [body.renewal_code, body.previous_renewal_code]);
+  const down = () => Response.json({ error: 'down' }, { status: 503 });
+  const rotatedTokens = async (n: number) => Response.json({ ...((await tokens(n).json()) as object), rotated: true });
+
+  it('is saved before the request leaves and repeated by the next start of the app', async () => {
+    let savedAtRequest: string | null = null;
+    const world = start('mobile', () => {
+      savedAtRequest = world.shared.codes;
+      return down();
+    });
+    await assert.rejects(world.port.session());
+    assert.match(savedAtRequest ?? '', /code-1/);
+    const again = world.open();
+    await assert.rejects(again.port.session());
+    assert.deepEqual([...sent(world.calls), ...sent(again.calls)], [['code-1', undefined], ['code-1', undefined]]);
+  });
+
+  for (const platform of ['web', 'mobile'] as const) {
+    it(`changes on the ${platform} only after a new refresh token arrived`, async () => {
+      let n = 0;
+      const { port, calls } = start(platform, () => {
+        n += 1;
+        if (n === 1) return tokens(n);
+        return platform === 'web' ? rotatedTokens(n) : tokens(n, `T${n}`);
+      });
+      for (let turn = 0; turn < 3; turn += 1) await port.getAccessToken({ forceRefresh: true });
+      assert.deepEqual(sent(calls), [['code-1', undefined], ['code-1', undefined], ['code-2', 'code-1']]);
+    });
+  }
+
+  it('stays the same while the app cannot save the new token', async () => {
+    const { port, calls, store } = start('mobile', () => tokens(1, 'T2'));
+    store.set = async () => {
+      throw new Error('locked');
+    };
+    for (let turn = 0; turn < 2; turn += 1) await port.getAccessToken({ forceRefresh: true });
+    assert.deepEqual(sent(calls), [['code-1', undefined], ['code-1', undefined]]);
+  });
+
+  for (const broken of [{ reads: true }, { writes: true }]) {
+    it(`does not change between tries when the device cannot ${broken.reads ? 'read' : 'write'} it`, async () => {
+      const { port, calls, shared } = start('web', down, broken);
+      shared.codes = JSON.stringify({ previous: 'code-0' });
+      for (let turn = 0; turn < 3; turn += 1) await assert.rejects(port.session());
+      assert.equal(new Set(sent(calls).map(([code]) => code)).size, 1);
+      assert.ok(sent(calls)[0][0]);
+    });
+  }
+
+  it('does not hold the renewal or the sign-out when the device never answers', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { port, calls } = setup({ renewalCodes: { create: () => 'code-1', update: () => new Promise(() => undefined) } });
+    const session = port.session();
+    await flush();
+    mock.timers.tick(CF_AUTH_DEVICE_MS);
+    await flush();
+    assert.deepEqual(sent(calls), [['code-1', undefined]]);
+    assert.ok(await session);
+    const signedOut = port.signOut();
+    await flush();
+    mock.timers.tick(CF_AUTH_DEVICE_MS);
+    await flush();
+    assert.equal(calls.at(-1)?.path, '/v1/auth/logout');
+    await signedOut;
+  });
+
+  it('goes with the sign-out', async () => {
+    let n = 0;
+    const { port, calls } = start('web', () => ((n += 1) === 1 ? rotatedTokens(n) : down()));
+    await port.session();
+    await assert.rejects(port.getAccessToken({ forceRefresh: true }));
+    await port.signOut();
+    const { body } = calls.at(-1)!;
+    assert.deepEqual(body, { scope: 'current', renewal_code: 'code-2', previous_renewal_code: 'code-1' });
   });
 });

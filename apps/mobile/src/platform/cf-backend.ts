@@ -1,4 +1,4 @@
-import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort, type RefreshTokenStore } from '@clube-do-jogo/data';
+import { createCfAuthPort, createCfDataPort, createCfRealtimeHub, type CfAuthPort, type CfDataPort, type RefreshTokenStore, type RenewalCodeStore } from '@clube-do-jogo/data';
 import type { CloudflareBackend } from '@clube-do-jogo/domain';
 import type { NativeStorage } from './storage';
 
@@ -12,14 +12,33 @@ export function refreshTokenStore(storage: NativeStorage, key = CF_REFRESH_TOKEN
   };
 }
 
+export const CF_RENEWAL_CODE_KEY = 'clube-do-jogo:cf-renewal-code';
+
+function renewalCodeStore(storage: NativeStorage, create: () => string): RenewalCodeStore {
+  return {
+    create,
+    async update(change) {
+      const stored = await storage.getItem(CF_RENEWAL_CODE_KEY);
+      const next = change(stored);
+      if (next !== stored) await storage.setItem(CF_RENEWAL_CODE_KEY, next);
+    },
+  };
+}
+
 export interface MobileCfBackend {
   backend: CloudflareBackend;
   auth: CfAuthPort;
   port(clubId: string | null): CfDataPort;
 }
 
-export function createMobileCfBackend(backend: CloudflareBackend, options: { storage: NativeStorage; fetch?: typeof fetch }): MobileCfBackend {
-  const auth = createCfAuthPort({ baseUrl: backend.apiUrl, platform: 'mobile', refreshTokenStore: refreshTokenStore(options.storage), fetch: options.fetch });
+export function createMobileCfBackend(backend: CloudflareBackend, options: { storage: NativeStorage; createCode: () => string; fetch?: typeof fetch }): MobileCfBackend {
+  const auth = createCfAuthPort({
+    baseUrl: backend.apiUrl,
+    platform: 'mobile',
+    refreshTokenStore: refreshTokenStore(options.storage),
+    renewalCodes: renewalCodeStore(options.storage, options.createCode),
+    fetch: options.fetch,
+  });
   const realtime = createCfRealtimeHub({ baseUrl: backend.apiUrl, auth, fetch: options.fetch });
   const ports = new Map<string, CfDataPort>();
   return {

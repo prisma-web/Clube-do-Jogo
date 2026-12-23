@@ -21,5 +21,6 @@ test("loginReturnPath keeps the protected page the login form replaced", () => {
   assert.equal(at("/entrar"), "/inicio");
   assert.equal(at("/entrar", "?next=%2Fconvite%2Fabc"), "/convite/abc");
   assert.equal(at("/entrar", "?next=%2F.%2F%2Fevil.test"), "/inicio");
+  for (const next of ["/entrar", "/entrar?next=/clubes", "/entrar/"]) assert.equal(at("/entrar", `?next=${encodeURIComponent(next)}`), "/inicio", next);
   assert.equal(at("/"), "/inicio");
 });

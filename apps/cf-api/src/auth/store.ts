@@ -180,51 +180,67 @@ export async function redeemExchangeCode(
   return row ? { session: toSessionUser(row), refreshToken } : null;
 }
 
-async function successorOf(env: Pick<Env, "JWT_SIGNING_KEY">, refreshToken: string): Promise<string> {
+async function successorsOf(env: Pick<Env, "JWT_SIGNING_KEY">, refreshToken: string, renewalCodes: readonly string[]) {
   const key = await deriveHmacKey(env.JWT_SIGNING_KEY, "clube-do-jogo:refresh-token:v1");
-  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(refreshToken))));
+  return Promise.all(
+    renewalCodes.map(async (code) => {
+      const token = base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${refreshToken}.${code}`))));
+      return { token, hash: await sha256(token) };
+    }),
+  );
 }
 
-export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_KEY">, refreshToken: string, now: number): Promise<RefreshOutcome> {
+export async function rotateRefreshToken(
+  env: Pick<Env, "OPS_DB" | "JWT_SIGNING_KEY">,
+  refreshToken: string,
+  renewalCodes: readonly string[],
+  now: number,
+): Promise<RefreshOutcome> {
   const db = env.OPS_DB;
   const oldHash = await sha256(refreshToken);
-  const nextToken = await successorOf(env, refreshToken);
-  const nextHash = await sha256(nextToken);
+  const [next, earlier = next] = await successorsOf(env, refreshToken, renewalCodes.length ? renewalCodes : [randomToken()]);
   const nowIso = isoAt(now);
   const graceStart = isoAt(now - REFRESH_REUSE_GRACE_MS);
-  const [, handedOver, live] = await db.batch<SessionRow>([
+  const [, handedOver, live] = await db.batch<SessionRow & { refresh_token_hash: string }>([
     db
       .prepare(
         `UPDATE auth_sessions SET refresh_token_hash = ?1, expires_at = ?2
          WHERE refresh_token_hash = ?3 AND revoked_at IS NULL AND expires_at > ?4`,
       )
-      .bind(nextHash, isoAt(now + SESSION_TTL_MS), oldHash, nowIso),
+      .bind(next.hash, isoAt(now + SESSION_TTL_MS), oldHash, nowIso),
     db
       .prepare(
         `INSERT INTO auth_used_refresh_tokens (token_hash, session_id, used_at)
-         SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3
-         ON CONFLICT (token_hash) DO UPDATE SET used_at = excluded.used_at WHERE used_at <= ?4
+         SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash IN (?3, ?4)
+         ON CONFLICT (token_hash) DO UPDATE SET used_at = excluded.used_at WHERE used_at <= ?5
          RETURNING token_hash`,
       )
-      .bind(oldHash, nowIso, nextHash, graceStart),
-    db.prepare(`${SESSION_BY_REFRESH_HASH} AND s.revoked_at IS NULL AND s.expires_at > ?2`).bind(nextHash, nowIso),
+      .bind(oldHash, nowIso, next.hash, earlier.hash, graceStart),
+    db
+      .prepare(
+        `SELECT s.id, s.user_id, i.email_norm, s.refresh_token_hash
+         FROM auth_sessions s JOIN auth_identities i ON i.user_id = s.user_id
+         WHERE s.refresh_token_hash IN (?1, ?2) AND s.revoked_at IS NULL AND s.expires_at > ?3`,
+      )
+      .bind(next.hash, earlier.hash, nowIso),
   ]);
   const row = live.results[0];
   if (row) {
     const session = toSessionUser(row);
-    return handedOver.results.length ? { kind: "renewed", session, refreshToken: nextToken } : { kind: "grace", session };
+    if (!handedOver.results.length) return { kind: "grace", session };
+    return { kind: "renewed", session, refreshToken: row.refresh_token_hash === next.hash ? next.token : earlier.token };
   }
 
   const used = await db
     .prepare(
-      `SELECT s.id, s.user_id, i.email_norm, max(u.used_at, coalesce(n.used_at, u.used_at)) AS used_at
+      `SELECT s.id, s.user_id, i.email_norm,
+              coalesce((SELECT min(n.used_at) FROM auth_used_refresh_tokens n WHERE n.session_id = u.session_id AND n.used_at > u.used_at), u.used_at) AS used_at
        FROM auth_used_refresh_tokens u
        JOIN auth_sessions s ON s.id = u.session_id
        JOIN auth_identities i ON i.user_id = s.user_id
-       LEFT JOIN auth_used_refresh_tokens n ON n.token_hash = ?3
        WHERE u.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2`,
     )
-    .bind(oldHash, nowIso, nextHash)
+    .bind(oldHash, nowIso)
     .first<SessionRow & { used_at: string }>();
   if (!used) return { kind: "invalid" };
   if (used.used_at > graceStart) return { kind: "grace", session: toSessionUser(used) };
@@ -235,17 +251,23 @@ export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_
 export async function revokeSessions(
   env: Pick<Env, "OPS_DB" | "JWT_SIGNING_KEY">,
   refreshToken: string,
+  renewalCodes: readonly string[],
   scope: LogoutScope,
   now: number,
 ): Promise<{ userId: string; sessionId: string } | null> {
   const db = env.OPS_DB;
+  const tokenHash = await sha256(refreshToken);
+  const [next = tokenHash, earlier = next] = (await successorsOf(env, refreshToken, renewalCodes)).map(({ hash }) => hash);
   const session = await db
     .prepare(
       `SELECT id, user_id FROM auth_sessions
        WHERE revoked_at IS NULL AND expires_at > ?2
-         AND (refresh_token_hash IN (?1, ?4) OR id = (SELECT session_id FROM auth_used_refresh_tokens WHERE token_hash IN (?1, ?4) AND used_at > ?3 LIMIT 1))`,
+         AND (refresh_token_hash IN (?1, ?4, ?5) OR id = (
+           SELECT u.session_id FROM auth_used_refresh_tokens u
+           WHERE u.token_hash = ?1 AND (u.used_at > ?3
+             OR (SELECT min(n.used_at) FROM auth_used_refresh_tokens n WHERE n.session_id = u.session_id AND n.used_at > u.used_at) > ?3)))`,
     )
-    .bind(await sha256(refreshToken), isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS), await sha256(await successorOf(env, refreshToken)))
+    .bind(tokenHash, isoAt(now), isoAt(now - REFRESH_REUSE_GRACE_MS), next, earlier)
     .first<{ id: string; user_id: string }>();
   if (!session) return null;
   const [where, ...params] = {

@@ -4,6 +4,7 @@ import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../po
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
 export const CF_AUTH_RETRY_MS = 10_000;
 export const CF_AUTH_TIMEOUT_MS = 8_000;
+export const CF_AUTH_DEVICE_MS = 1_000;
 export const CF_AUTH_ABANDON_MS = 30_000;
 export const CF_AUTH_SAME_WAKE_MS = 250;
 
@@ -13,12 +14,18 @@ export interface RefreshTokenStore {
   clear(): Promise<void>;
 }
 
+export interface RenewalCodeStore {
+  create(): string;
+  update(change: (stored: string | null) => string): Promise<void>;
+}
+
 export type CfAuthPlatform = 'web' | 'mobile';
 
 export interface CfAuthOptions {
   baseUrl: string;
   platform: CfAuthPlatform;
   refreshTokenStore?: RefreshTokenStore;
+  renewalCodes?: RenewalCodeStore;
   fetch?: typeof fetch;
   now?: () => number;
   refreshMarginMs?: number;
@@ -58,7 +65,22 @@ export class CfAuthError extends Error {
 type Listener = (event: AuthChangeEvent, session: AuthSession | null) => void;
 type Subscriber = { listener: Listener; ready: boolean };
 type Renewal = { epoch: number; startedAt: number; abort: AbortController; answer: Promise<AuthSession | null> };
-type TokenBody = { session: AuthSession; refreshToken: string | null };
+type TokenBody = { session: AuthSession; refreshToken: string | null; rotated: boolean };
+type RenewalCodes = { pending?: string; previous?: string };
+
+function parseCodes(stored: string | null): RenewalCodes | null {
+  try {
+    const { pending, previous } = JSON.parse(stored ?? '') as { pending?: unknown; previous?: unknown };
+    return { ...(typeof pending === 'string' ? { pending } : {}), ...(typeof previous === 'string' ? { previous } : {}) };
+  } catch {
+    return null;
+  }
+}
+
+const codeFields = ({ pending, previous }: RenewalCodes) => ({
+  ...(pending ? { renewal_code: pending } : {}),
+  ...(previous ? { previous_renewal_code: previous } : {}),
+});
 
 const SERVER_SCOPES: Readonly<Record<SignOutScope, 'current' | 'all' | 'others'>> = { local: 'current', global: 'all', others: 'others' };
 
@@ -72,7 +94,7 @@ async function refusal(response: Response): Promise<CfAuthError> {
 }
 
 function tokenBody(raw: unknown, now: number): TokenBody {
-  const body = (raw ?? {}) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; user?: { id?: unknown; email?: unknown } };
+  const body = (raw ?? {}) as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; rotated?: unknown; user?: { id?: unknown; email?: unknown } };
   const userId = body.user?.id;
   const expiresIn = body.expires_in;
   if (typeof body.access_token !== 'string' || !body.access_token || typeof userId !== 'string' || typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0) {
@@ -87,13 +109,14 @@ function tokenBody(raw: unknown, now: number): TokenBody {
       ...(email ? { email } : {}),
     },
     refreshToken: typeof body.refresh_token === 'string' && body.refresh_token ? body.refresh_token : null,
+    rotated: body.rotated === true,
   };
 }
 
-async function withinLimit<T>(answer: Promise<T>): Promise<T> {
+async function withinLimit<T>(answer: Promise<T>, limitMs = CF_AUTH_TIMEOUT_MS): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new CfAuthError(0, 'timeout')), CF_AUTH_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new CfAuthError(0, 'timeout')), limitMs);
   });
   try {
     return await Promise.race([answer, limit]);
@@ -123,6 +146,35 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   let storeQueue: Promise<unknown> = Promise.resolve();
   let memoryRefreshToken: string | null = null;
   let unsaved = false;
+  let codeQueue: Promise<unknown> = Promise.resolve();
+  let codes: RenewalCodes = {};
+  let codesUnsaved = false;
+
+  const changeCodes = (change: (known: RenewalCodes) => RenewalCodes): Promise<RenewalCodes> => {
+    const run = codeQueue.then(async () => {
+      const target = options.renewalCodes;
+      if (!target) return codes;
+      let changed: RenewalCodes | undefined;
+      let late = false;
+      const saved = target.update(stored => {
+        if (late) return JSON.stringify(codes);
+        changed = change((codesUnsaved ? null : parseCodes(stored)) ?? codes);
+        return JSON.stringify(changed);
+      });
+      await withinLimit(saved, CF_AUTH_DEVICE_MS).then(
+        () => (codesUnsaved = false),
+        () => (codesUnsaved = true),
+      );
+      late = true;
+      codes = changed ?? change(codes);
+      return codes;
+    });
+    codeQueue = run.catch(() => undefined);
+    return run;
+  };
+
+  const pendingCodes = () => changeCodes(known => (known.pending || !options.renewalCodes ? known : { ...known, pending: options.renewalCodes.create() }));
+  const settleCode = (code: string | undefined) => changeCodes(known => (code && known.pending === code ? { previous: code } : known));
 
   const saveRemembered = async (target: RefreshTokenStore) => {
     const token = memoryRefreshToken;
@@ -250,10 +302,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await drop();
       return null;
     }
+    const sent = await pendingCodes();
+    if (stale()) return supersedingSession();
     const response = await request(`${baseUrl}/v1/auth/refresh`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      body: JSON.stringify({ ...(refreshToken ? { refresh_token: refreshToken } : {}), ...codeFields(sent) }),
       signal,
       ...(mobile ? {} : { credentials: 'include' as const }),
     }).catch(unlessStale);
@@ -273,6 +327,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await remember(body.refreshToken);
       if (stale()) return supersedingSession();
     }
+    if (mobile ? body.refreshToken && !unsaved : body.rotated) void settleCode(sent.pending);
     const previous = current;
     commit(body.session, loaded ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);
     return body.session;
@@ -305,11 +360,11 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     }
   }
 
-  const logout = (scope: 'current' | 'all' | 'others', refreshToken: string | null) =>
+  const logout = async (scope: 'current' | 'all' | 'others', refreshToken: string | null) =>
     request(`${baseUrl}/v1/auth/logout`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(refreshToken ? { scope, refresh_token: refreshToken } : { scope }),
+      body: JSON.stringify({ scope, ...(refreshToken ? { refresh_token: refreshToken } : {}), ...codeFields(await changeCodes(known => known)) }),
       ...(mobile ? {} : { credentials: 'include' as const }),
     });
 

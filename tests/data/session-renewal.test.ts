@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { afterEach, describe, it } from 'node:test';
+import { createHarness, WEB_ORIGIN } from '../../apps/cf-api/test/harness';
+import { createCfAuthPort, type CfAuthPort } from '../../packages/data/src';
+
+const ANA = { sub: 'google-ana', email: 'ana@gmail.com', email_verified: true, name: 'Ana' };
+const RENEWAL_MS = 14 * 60_000 + 1_000;
+const COOKIE = /__Host-refresh_token=([^;]*)/;
+
+interface Device {
+  token: string | null;
+  codes: string | null;
+}
+
+type Network = 'up' | 'reply lost' | 'down';
+
+const ports: CfAuthPort[] = [];
+
+afterEach(() => {
+  for (const port of ports.splice(0)) port.close();
+});
+
+async function world() {
+  const h = createHarness();
+  const { refreshToken } = await h.signInWeb(ANA);
+  let created = 0;
+
+  const open = (platform: 'web' | 'mobile', device: Device) => {
+    const net: { state: Network } = { state: 'up' };
+    const port = createCfAuthPort({
+      baseUrl: 'https://api.test',
+      platform,
+      now: h.now,
+      refreshTokenStore: {
+        get: async () => device.token,
+        set: async token => void (device.token = token),
+        clear: async () => void (device.token = null),
+      },
+      renewalCodes: {
+        create: () => `renewal-code-number-${(created += 1)}`,
+        update: async change => void (device.codes = change(device.codes)),
+      },
+      fetch: async (input, init) => {
+        if (net.state === 'down') throw new TypeError('offline');
+        const cookies = platform === 'web' ? { cookie: `__Host-refresh_token=${device.token}`, origin: WEB_ORIGIN } : {};
+        const reply = await h.request(new URL(String(input)).pathname, { ...init, headers: { ...(init?.headers as Record<string, string>), ...cookies } });
+        if (net.state === 'reply lost') throw new TypeError('connection reset');
+        const cookie = COOKIE.exec(reply.headers.get('set-cookie') ?? '')?.[1];
+        if (platform === 'web' && cookie !== undefined) device.token = cookie || null;
+        return reply;
+      },
+    });
+    ports.push(port);
+    return { port, net };
+  };
+
+  const active = () => h.sqlite.prepare('SELECT count(*) AS n FROM auth_sessions WHERE revoked_at IS NULL').get()?.n;
+  return { h, open, active, device: { token: refreshToken, codes: null } as Device };
+}
+
+for (const platform of ['web', 'mobile'] as const) {
+  describe(`the ${platform} client against the Worker`, () => {
+    it('stays signed in when the reply is lost and the client only comes back much later', async () => {
+      const { h, open, active, device } = await world();
+      const before = open(platform, device);
+      before.net.state = 'reply lost';
+      await assert.rejects(before.port.session());
+      before.port.close();
+      h.advance(24 * 60 * 60_000);
+      const after = open(platform, device);
+      assert.ok(await after.port.session());
+      h.advance(RENEWAL_MS);
+      assert.ok(await after.port.getAccessToken());
+      assert.equal(active(), 1);
+    });
+
+    it('stays signed in through a long run of renewals with lost replies and dead networks', async () => {
+      const { h, open, active, device } = await world();
+      const client = open(platform, device);
+      const states: Network[] = ['up', 'reply lost', 'up', 'down', 'reply lost', 'reply lost', 'up', 'up', 'reply lost', 'down', 'up'];
+      for (const [turn, state] of [...states, ...states].entries()) {
+        client.net.state = state;
+        const token = await client.port.getAccessToken().catch(() => 'unavailable');
+        assert.notEqual(token, null, `turn ${turn}`);
+        h.advance(turn % 3 ? RENEWAL_MS : 20_000);
+      }
+      client.net.state = 'up';
+      assert.ok(await client.port.getAccessToken());
+      assert.equal(active(), 1);
+    });
+
+    for (const first of ['member', 'copy'] as const) {
+      it(`ends the session when a stolen copy is used and the ${first} renews first`, async () => {
+        const { h, open, active, device } = await world();
+        const member = open(platform, device);
+        assert.ok(await member.port.session());
+        h.advance(RENEWAL_MS);
+        assert.ok(await member.port.getAccessToken());
+        const copy = open(platform, { ...device });
+        h.advance(RENEWAL_MS);
+        for (const client of first === 'member' ? [member, copy] : [copy, member]) {
+          await client.port.getAccessToken();
+          h.advance(RENEWAL_MS);
+        }
+        assert.equal(active(), 0);
+        assert.equal(await member.port.getAccessToken(), null);
+        assert.equal(await copy.port.getAccessToken(), null);
+      });
+    }
+
+    it('signs out on the server after a lost reply', async () => {
+      const { h, open, active, device } = await world();
+      const client = open(platform, device);
+      assert.ok(await client.port.session());
+      h.advance(RENEWAL_MS);
+      client.net.state = 'reply lost';
+      await client.port.getAccessToken().catch(() => null);
+      h.advance(10 * 60_000);
+      client.net.state = 'up';
+      await client.port.signOut();
+      assert.equal(active(), 0);
+    });
+  });
+}
+
+describe('two tabs of the same browser', () => {
+  it('stay signed in through renewals, lost replies and reloads', async () => {
+    const { h, open, active, device } = await world();
+    let tabs = [open('web', device), open('web', device)];
+    for (let turn = 0; turn < 24; turn += 1) {
+      tabs[turn % 2].net.state = turn % 5 === 0 ? 'reply lost' : 'up';
+      tabs[(turn + 1) % 2].net.state = 'up';
+      const tokens = await Promise.all(tabs.map(tab => tab.port.getAccessToken().catch(() => 'unavailable')));
+      assert.equal(tokens.includes(null), false, `turn ${turn}`);
+      if (turn % 4 === 3) {
+        tabs[turn % 2].port.close();
+        tabs = tabs.with(turn % 2, open('web', device));
+      }
+      h.advance(turn % 3 ? RENEWAL_MS : 5_000);
+    }
+    assert.equal(active(), 1);
+  });
+});

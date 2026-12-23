@@ -106,6 +106,7 @@ async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (ur
     { apiUrl: 'https://api.example.com', dataApiUrl: 'https://data.example.com/rest/v1' },
     {
       storage,
+      createCode: () => 'renewal-code-for-tests',
       fetch: async (input) => {
         const url = new URL(String(input));
         const path = url.pathname;
