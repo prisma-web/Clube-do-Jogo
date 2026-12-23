@@ -1,5 +1,6 @@
 import {
   TRENDING,
+  visitorLabels,
   type CommunityHome,
   type CommunityList,
   type CommunityPerson,
@@ -160,9 +161,15 @@ export class ExploreDataClient {
   }
 
   readPublicList(listId: string): Promise<ListDetail | null> {
-    return this.request<ListDetail>('abrir lista pública', 'Tente de novo em alguns instantes.', apiRoutes.publicList.path(listId)).catch((error: unknown) => {
-      if (error instanceof DataError && error.cause instanceof ApiError && error.cause.code === '404') return null;
-      throw error;
+    return this.publicPage('abrir lista pública', apiRoutes.publicList.path(listId));
+  }
+
+  private publicPage<T>(operation: string, path: string): Promise<T | null> {
+    return this.request<T>(operation, visitorLabels.failed, path).catch((error: unknown) => {
+      if (!(error instanceof DataError) || !(error.cause instanceof ApiError)) throw error;
+      const { code, message } = error.cause;
+      if (code === '404') return null;
+      throw code === '429' ? new DataError(operation, message, error.cause, code) : error;
     });
   }
 
