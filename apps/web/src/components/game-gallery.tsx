@@ -77,10 +77,12 @@ export function useGameGallery({ gameId, title, images }: { gameId: string; titl
   return { show, avatarButton, dialogs };
 }
 
-export function GalleryImageButton({ index, title, url, sizes = '(min-width: 640px) 56vw, 84vw', onShow }: { index: number; title: string; url: string; sizes?: string; onShow: (index: number) => void }) {
+const PHONE_GALLERY_SIZES = `${PHONE_SHOT_SIZES}, (min-width: 640px) 56vw, 84vw`;
+
+export function GalleryImageButton({ index, title, url, sizes, onShow }: { index: number; title: string; url: string; sizes?: string; onShow: (index: number) => void }) {
   return (
     <button type="button" onClick={() => onShow(index)} aria-label={`Abrir imagem ${index + 1} da galeria`} className="absolute inset-0 cursor-zoom-in rounded-[inherit] focus-visible:outline-offset-[-3px]">
-      <CatalogImage src={url} sizes={`${PHONE_SHOT_SIZES}, ${sizes}`} exactSizes alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
+      <CatalogImage src={url} sizes={sizes ?? PHONE_GALLERY_SIZES} exactSizes={!sizes} alt={`Cena ${index + 1} de ${title}`} loading="lazy" decoding="async" className="size-full object-cover" />
     </button>
   );
 }
