@@ -155,7 +155,7 @@ export function ConversationCard({
   open: boolean;
   className?: string;
 }) {
-  const { profile } = useAppPick("profile");
+  const { profile, cyclesFailed } = useAppPick("profile", "cyclesFailed");
   const messages = conversationPreview(thread.state?.messages || []);
   return (
     <ClubCard label="Conversa" href={`${base}/conversa`} hrefLabel="Abrir" className={cn("min-h-[15rem]", className)}>
@@ -193,10 +193,10 @@ export function ConversationCard({
           <div className="flex flex-1 items-center gap-3 px-4 pb-2">
             <MessageCircle aria-hidden className="size-8 shrink-0 text-label-3" strokeWidth={1.5} />
             <p className="text-subhead text-label-2">
-              {!open
-                ? "A conversa começa junto com o primeiro ciclo."
-                : thread.query.error && !thread.state
-                  ? "Não foi possível carregar a conversa."
+              {cyclesFailed || (open && thread.query.error && !thread.state)
+                ? "Não foi possível carregar a conversa."
+                : !open
+                  ? "A conversa começa junto com o primeiro ciclo."
                   : "Nenhuma mensagem ainda. Comece a conversa sobre o jogo do ciclo."}
             </p>
           </div>

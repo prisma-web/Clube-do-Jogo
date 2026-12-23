@@ -223,6 +223,62 @@ test('opening the app reads the club cycles once and the club screen reuses them
   assert.equal(shown.at(-1), '2026-12');
 });
 
+test('a failed cycles read is an error in the app, unless a copy with games is saved', async (t) => {
+  const [{ useAppInternal }, { useClubCycle }] = await Promise.all([appProvider, import('../../apps/mobile/src/areas/club/use-club-cycle')]);
+  const clubId = '33333333-3333-4333-8333-333333333333';
+  const active = { id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } };
+  let answer: () => Promise<Response> = async () => Response.json([]);
+  let view: ReturnType<typeof useClubCycle> | null = null;
+  const Cycle = () => {
+    view = useClubCycle();
+    return null;
+  };
+  const ClubScreen = () => {
+    const { ready, userId, isDemo, sessionEpoch, dataClient, queryClient } = useAppInternal();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+    return React.createElement(ClientProvider, { value: session }, React.createElement(Cycle));
+  };
+  const app = await openApp(online, true, {
+    Child: ClubScreen,
+    rest(url) {
+      if (url.pathname.endsWith('/club_memberships')) return [{ role: 'owner', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      return answer();
+    },
+  });
+  t.after(app.close);
+  const shown = () => {
+    assert.ok(view);
+    return { loaded: view.loaded, failed: view.failed, noCycleYet: view.noCycleYet, game: view.activeCycle?.game?.title ?? null };
+  };
+  const readAgain = () => act(async () => void (await app.current().queryClient.refetchQueries({ predicate: (query) => query.queryKey.includes('cycles') })));
+  await app.until('the cycles', () => app.current().clubId === clubId && !!view?.loaded);
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: true, game: null });
+
+  const pending = Promise.withResolvers<Response>();
+  answer = () => pending.promise;
+  await act(async () => {
+    void app.current().queryClient.refetchQueries({ predicate: (query) => query.queryKey.includes('cycles') });
+    await tick();
+  });
+  await act(async () => {
+    pending.resolve(Response.json({ message: 'boom 500' }, { status: 500 }));
+    await tick();
+  });
+  await app.until('the failure', () => !!view?.failed);
+  assert.deepEqual(shown(), { loaded: false, failed: true, noCycleYet: false, game: null });
+
+  answer = async () => Response.json([active]);
+  await act(() => app.current().refresh());
+  await app.until('the game', () => !!view?.activeCycle);
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
+
+  answer = async () => Response.json({ message: 'boom 500' }, { status: 500 });
+  await readAgain();
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
+});
+
 test('the Cloudflare app opened offline signs in once the API answers', async () => {
   const app = await openApp(offline);
   await app.resume(online);

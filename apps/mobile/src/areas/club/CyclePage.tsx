@@ -15,6 +15,7 @@ import { ListScreen, PageList, Screen } from '@/ui/screen';
 import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 import { MessageBubble, type BubbleActions } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
+import { CyclesFailed } from './CyclesFailed';
 import { CycleHero } from './CycleHero';
 import { MonthClosingPost } from './MonthClosing';
 import { ClubCard } from './ClubCard';
@@ -177,7 +178,7 @@ function CycleSkeleton() {
 
 export function CyclePage({ month }: { month: string }) {
   const { club, isDemo, userId } = useApp();
-  const { cycles, loaded } = useClubCycle();
+  const { cycles, loaded, failed } = useClubCycle();
   const slug = club?.slug ?? '';
   const shelf = `/c/${slug}?aba=estante`;
   const cycle = cycles.find((item) => item.month === month) ?? null;
@@ -194,6 +195,12 @@ export function CyclePage({ month }: { month: string }) {
   }, [open]);
 
   if (open) return <Screen back={shelf}>{null}</Screen>;
+  if (failed)
+    return (
+      <Screen title="Ciclo" back={shelf}>
+        <CyclesFailed />
+      </Screen>
+    );
   if (!loaded || holding)
     return (
       <Screen back={shelf}>

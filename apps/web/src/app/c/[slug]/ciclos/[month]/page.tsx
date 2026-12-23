@@ -7,6 +7,7 @@ import { CalendarX2 } from "lucide-react";
 import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-provider";
 import { ClubCard } from "@/components/club/club-cards";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { CycleHero } from "@/components/club/cycle-hero";
 import { Conversation } from "@/components/conversation/conversation";
 import { MonthClosingPost } from "@/components/month-closing";
@@ -41,12 +42,14 @@ export default function CyclePage() {
     return (
       <Page>
         <BackLink fallbackHref={shelf} label="Estante" />
-        <EmptyState
-          icon={<CalendarX2 />}
-          title="Ciclo não encontrado"
-          message="Este ciclo não existe neste clube ou ainda não teve um jogo definido."
-          action={<ButtonLink href={shelf}>Ver a estante</ButtonLink>}
-        />
+        <CyclesGate>
+          <EmptyState
+            icon={<CalendarX2 />}
+            title="Ciclo não encontrado"
+            message="Este ciclo não existe neste clube ou ainda não teve um jogo definido."
+            action={<ButtonLink href={shelf}>Ver a estante</ButtonLink>}
+          />
+        </CyclesGate>
       </Page>
     );
 
