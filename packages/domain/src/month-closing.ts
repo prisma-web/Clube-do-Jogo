@@ -1,6 +1,6 @@
 import { dayKey, daysBetween, formatDayMonth, formatMonth, lastDayOfMonth, shiftDay } from './dates';
 import { formatScore, ratingForScale, type RatingScale } from './ratings';
-import { topReactionOf } from './retrospective';
+import { topReactionOf } from './retrospective-basics';
 import type { ClubComment, ClubCycle, CycleGame, Profile, ProgressStatus } from './types';
 
 export interface MonthClosingMember {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gotyCopy, searchGotyCuratedCatalog } from '@clube-do-jogo/domain';
+import { gotyCopy } from '@clube-do-jogo/domain';
+import { searchGotyCuratedCatalog } from '@clube-do-jogo/domain/demo';
 import { GotyDataClient } from './goty';
 import type { ApiTransport } from './api';
 import type { DataSupabaseClient } from './supabase';

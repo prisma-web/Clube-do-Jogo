@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown } from "lucide-react";
-import { motionTokens, prefersReducedMotion } from "@/lib/motion";
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { cn } from "@/lib/utils";
+
+type Phase = "resting" | "opening" | "closing" | "closed";
 
 export function Disclosure({
   summary,
@@ -36,8 +37,13 @@ export function Disclosure({
     if (openProp === undefined) setInner(!open);
     onOpenChange?.(!open);
   };
-  const reduced = prefersReducedMotion();
-  const transition = reduced ? { duration: 0 } : open ? motionTokens.disclose : motionTokens.discloseOut;
+  const [phase, setPhase] = useState<Phase>(open ? "resting" : "closed");
+  const showing = phase === "resting" || phase === "opening";
+  if (open !== showing) {
+    const still = prefersReducedMotion();
+    if (open) setPhase(still ? "resting" : "opening");
+    else if (phase !== "closing") setPhase(still ? "closed" : "closing");
+  }
   return (
     <div className={className}>
       <button
@@ -50,32 +56,24 @@ export function Disclosure({
       >
         <span className="min-w-0 flex-1 whitespace-normal">{summary}</span>
         {meta !== undefined && <span className="shrink-0 text-subhead text-label-2">{meta}</span>}
-        <motion.span
-          aria-hidden
-          className={cn("grid shrink-0 place-items-center text-label-3", chevronClassName)}
-          initial={false}
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={transition}
-        >
+        <span aria-hidden data-open={open} className={cn("ui-disclosure-chevron grid shrink-0 place-items-center text-label-3", chevronClassName)}>
           <ChevronDown className="size-[1.15em]" />
-        </motion.span>
+        </span>
       </button>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            key="content"
-            id={`${id}-content`}
-            role="region"
-            aria-labelledby={`${id}-trigger`}
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6, transition: reduced ? { duration: 0 } : motionTokens.discloseOut }}
-            transition={transition}
-          >
-            <div className={contentClassName}>{children}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {phase !== "closed" && (
+        <div
+          id={`${id}-content`}
+          role="region"
+          aria-labelledby={`${id}-trigger`}
+          data-phase={phase}
+          className="ui-disclosure"
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget && phase === "closing") setPhase("closed");
+          }}
+        >
+          <div className={contentClassName}>{children}</div>
+        </div>
+      )}
     </div>
   );
 }

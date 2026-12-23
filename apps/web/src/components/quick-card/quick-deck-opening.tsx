@@ -31,7 +31,8 @@ import {
   type DeckOpening,
   type DeckShow,
 } from "@clube-do-jogo/domain";
-import { playOpening, type Playing } from "@/lib/brand-sound";
+import type { Playing } from "@/lib/brand-sound";
+import { playOpening } from "@/lib/deck-sound";
 import { CARD_BUBBLE, CARD_BUTTONS } from "./card-back-art";
 import { accentHex, deckLayer, openingEffects, runDeckClock } from "./deck-effects";
 import { QuickCardBack } from "./quick-card";

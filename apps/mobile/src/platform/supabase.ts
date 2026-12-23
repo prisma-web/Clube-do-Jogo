@@ -17,7 +17,7 @@ const clubClients = new Map<string, DataSupabaseClient>();
 
 export function getMobileSupabaseClient(): DataSupabaseClient | null {
   if (mobileClient !== undefined) return mobileClient;
-  const config = getSupabaseConfig();
+  const config = getMobileCf() ? null : getSupabaseConfig();
   if (!config) {
     mobileClient = null;
     return mobileClient;

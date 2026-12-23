@@ -5,12 +5,12 @@ import {
   parseRetrospectiveYear,
   resolveRetrospectivePersonalId,
   retrospectiveCopy,
-  retrospectiveHref,
   retrospectiveShareHref,
   retrospectiveSubtitle,
   retrospectiveSupportVotes,
   RETROSPECTIVE_JOURNEY_STEP_MS,
 } from './retrospective-copy';
+import { retrospectiveHref } from './retrospective-feature';
 import { createDemoRetrospectiveInput } from './retrospective-demo';
 
 const year = buildRetrospectiveYear(createDemoRetrospectiveInput(2026, 'demo-user'));

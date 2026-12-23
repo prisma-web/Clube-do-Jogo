@@ -47,6 +47,14 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   agentRules: false,
+  turbopack: {
+    resolveAlias: cfBackend
+      ? {
+          "@/lib/supabase/legacy-port": "./src/lib/supabase/legacy-port.cloudflare.ts",
+          "@clube-do-jogo/domain/demo": "./src/lib/demo-kit.cloudflare.ts",
+        }
+      : {},
+  },
   transpilePackages: ["@clube-do-jogo/domain", "@clube-do-jogo/data", "@clube-do-jogo/client"],
   env: {
     NEXT_PUBLIC_MEDIA_UPLOADS: mediaConfig() ? "1" : "",

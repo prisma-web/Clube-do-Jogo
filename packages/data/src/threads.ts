@@ -1,5 +1,4 @@
 import {
-  demoComments,
   emptyThread,
   spoilerHint,
   THREAD_PAGE_SIZE,
@@ -11,6 +10,7 @@ import {
   type ThreadNotificationLevel,
   type ThreadState,
 } from '@clube-do-jogo/domain';
+import { demoComments } from '@clube-do-jogo/domain/demo';
 import type { DatabasePort, RealtimePort } from './port';
 import { untypedClient } from './supabase';
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Bookmark, CircleCheck, Gamepad2, Heart, History, ListPlus, NotebookPen } from "lucide-react";
 import { gameMenuItems, registroMenu as registroMenuSpec, type GameMenuKey, type GameRegistros, type GameStatus } from "@clube-do-jogo/domain";
 import { CatalogImage } from "@/components/catalog-image";
@@ -8,41 +8,13 @@ import { useAppPick } from "@/components/app-provider";
 import { useClub } from "@/components/club-context";
 import { actionIcons } from "@/components/diary/game-icons";
 import { registrosHref } from "@/components/diary/parts";
-import { personal } from "@/components/diary/scope";
-import { AddToListSheet } from "@/components/game/add-to-list-sheet";
-import { AddToVoteLayer, useAddToVote } from "@/components/game/add-to-vote";
-import { RegistroSheet } from "@/components/registros/registro-sheet";
+import { openAddToList } from "@/components/game/add-to-list-store";
+import { useAddToVote } from "@/components/game/add-to-vote";
 import { useGameActions } from "@/components/registros/use-game-actions";
 import type { QuickMenu } from "@/components/ui/hold-press";
 import { useNav } from "@/hooks/use-nav-target";
 import { useFavoriteActions, useRegistroActions } from "@clube-do-jogo/client";
 import type { DiaryGame } from "@/lib/diary";
-
-type ListRequest = { game: DiaryGame | null; open: boolean };
-let listRequest: ListRequest = { game: null, open: false };
-const listListeners = new Set<() => void>();
-const setListRequest = (next: ListRequest) => {
-  listRequest = next;
-  listListeners.forEach((listener) => listener());
-};
-const subscribeList = (callback: () => void) => {
-  listListeners.add(callback);
-  return () => void listListeners.delete(callback);
-};
-const getListRequest = () => listRequest;
-
-export const GameSheetsLayer = personal(function GameSheetsLayer() {
-  const { game, open } = useSyncExternalStore(subscribeList, getListRequest, getListRequest);
-  return (
-    <>
-      <RegistroSheet />
-      <AddToVoteLayer />
-      {game && (
-        <AddToListSheet key={game.id} open={open} onOpenChange={(next) => !next && setListRequest({ game, open: false })} game={game} />
-      )}
-    </>
-  );
-});
 
 export interface ExtraGameAction {
   key: string;
@@ -133,7 +105,7 @@ function gameMenu(
         const known = registros.cached(game.id);
         if (known) next(registroMenu(known));
         else loading.then((state) => next(registroMenu(state)), showError);
-      } else if (key === "list") setListRequest({ game, open: true });
+      } else if (key === "list") openAddToList(game);
       else if (key === "favorite") void actions.setFavorite(game, !favorite);
       else if (key === "vote") void addToVote(game);
     },

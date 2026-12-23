@@ -1,6 +1,5 @@
 import {
   computeClubBadges,
-  createDemoClubBadgeInput,
   type ClubBadgeCommentRow,
   type ClubBadgeCycleRow,
   type ClubBadgeGame,
@@ -11,6 +10,7 @@ import {
   type ClubBadgesByMember,
   type ProgressStatus,
 } from '@clube-do-jogo/domain';
+import { createDemoClubBadgeInput } from '@clube-do-jogo/domain/demo';
 import { CLUB_REQUIRED_MESSAGE } from './club-scope';
 import { playedCycleRows, readActiveMemberIds } from './clubs';
 import { DataError, isAbsentFunction, withDataErrors } from './errors';

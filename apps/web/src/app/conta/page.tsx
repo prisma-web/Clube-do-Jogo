@@ -6,7 +6,7 @@ import { Bell, FileText, Gamepad2, HeartHandshake, LifeBuoy, Lock, LogOut, Megap
 import Link from "@/components/app-link";
 import { useAppPick } from "@/components/app-provider";
 import { PlatformsSheet } from "@/components/diary/platforms-sheet";
-import { openProductUpdate } from "@/components/product-update-dialog";
+import { openProductUpdate } from "@/lib/product-update-request";
 import { Avatar } from "@/components/ui/avatar";
 import { ListRow, ListSection } from "@/components/ui/list";
 import { Page, PageHeader } from "@/components/ui/page";

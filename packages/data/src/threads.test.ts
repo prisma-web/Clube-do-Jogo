@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoComments } from '@clube-do-jogo/domain';
+import { demoComments } from '@clube-do-jogo/domain/demo';
 import type { DataSupabaseClient } from './supabase';
 import {
   demoThread,

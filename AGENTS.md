@@ -82,8 +82,8 @@ rule that only tool directives may be comments.
   views). No Supabase, React, Next, Expo or Node built-ins outside `*.test.ts`.
 - `packages/data` (`@clube-do-jogo/data`): club-scoped `DataClient` (`src/client.ts`) and its
   modules, API route contracts (`src/api-contracts.ts`), database types
-  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain` and
-  `@supabase/supabase-js`.
+  (`src/database.types.ts`). It may import only `@clube-do-jogo/domain`,
+  `@supabase/supabase-js` and `@supabase/postgrest-js`.
   `src/port.ts` is the transport boundary: `DataPort` bundles `auth`, `realtime` and the PostgREST
   `database`, and `createSupabaseDataPort` is today's adapter (the web gets one from
   `createDataPort(clubId)`, the app from `getMobileDataPort(clubId)`). Screens, hooks and
@@ -110,6 +110,11 @@ rule that only tool directives may be comments.
   `apps/web/src/styles/themes.generated.css` and the app's `apps/mobile/src/theme/*.generated.*`; never edit
   those by hand (`npm run test:domain` fails when they are stale). Web-only theme art (scenes, keyframes) stays in
   `apps/web/src/styles/themes/<id>.css` and reads tokens.
+
+- JavaScript a page downloads: `apps/web/js-budget.json` holds the limit in brotli KB, and CI fails above it.
+  Load code the first screen does not need with `dynamic(keepLoading(…))` or a layer inside `WhenEngaged`. To raise
+  a limit, build with the env of the `npm run build` step in `workspaces.yml`, run `npm run js-budget -- --update`
+  and say why in the PR.
 
 ### Generated files
 
