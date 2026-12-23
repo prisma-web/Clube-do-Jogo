@@ -19,10 +19,27 @@ test('a page that lost its scripts loads again and works', async ({ page }) => {
   expect(seen.visits).toBe(2);
 });
 
+test('a page that lost one script before its styles arrived loads again and works', async ({ page }) => {
+  let visits = 0;
+  let onLost = () => {};
+  const lost = new Promise<void>(resolve => { onLost = resolve; });
+  page.on('request', request => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) visits += 1; });
+  await page.exposeFunction('scriptLost', () => onLost());
+  await page.addInitScript(() => document.addEventListener('error', event => {
+    if (event.target instanceof HTMLScriptElement) (window as unknown as { scriptLost: () => void }).scriptLost();
+  }, true));
+  await page.route('**/_next/static/chunks/turbopack-*.js*', route => (visits === 1 ? route.abort('aborted') : route.continue()));
+  await page.route('**/_next/static/**/*.css*', async route => { if (visits === 1) await lost; await route.continue(); });
+  await page.goto('/sobre');
+  await expect.poll(() => visits, { timeout: 20_000 }).toBe(2);
+  await hydrated(page.locator('body a').first());
+  expect(visits).toBe(2);
+});
+
 test('a page whose scripts never arrive loads again only once', async ({ page }) => {
   const seen = await visitLosingScripts(page, () => true);
   await expect.poll(() => seen.visits, { timeout: 15_000 }).toBe(2);
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(12_000);
   expect(seen.visits).toBe(2);
 });
 
@@ -36,6 +53,6 @@ test('a running page stays put when a late script is lost', async ({ page }) => 
     script.onerror = resolve;
     document.head.append(script);
   }));
-  await page.waitForTimeout(5_000);
+  await page.waitForTimeout(12_000);
   expect(seen.visits).toBe(1);
 });
