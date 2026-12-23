@@ -415,3 +415,31 @@ test('an empty cycles list is never kept on disk nor restored from an older copy
   restarted.stop();
   assert.equal(next.getQueryData(keys.clubCycles(after, 'club-1')), undefined);
 });
+
+test('a refused reread keeps the saved cycles for every later opening', async () => {
+  const storage = memory();
+  const cycles = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
+  const open = async (epoch: number) => {
+    const scope = session(epoch);
+    const client = new QueryClient();
+    const running = persistQueries({ queryClient: client, storage, scope, buster: 'b' });
+    await running.restored;
+    const close = async () => {
+      running.flush();
+      await settle();
+      running.stop();
+    };
+    return { client, queryKey: keys.clubCycles(scope, 'club-1'), close };
+  };
+  const first = await open(1);
+  first.client.setQueryData(first.queryKey, cycles);
+  await first.close();
+
+  for (const epoch of [2, 3]) {
+    const later = await open(epoch);
+    assert.deepEqual(later.client.getQueryData(later.queryKey), cycles);
+    assert.equal(later.client.getQueryState(later.queryKey)?.status, 'success');
+    await assert.rejects(later.client.fetchQuery({ queryKey: later.queryKey, queryFn: () => Promise.reject(new Error('fora do ar')), retry: false }));
+    await later.close();
+  }
+});

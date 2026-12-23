@@ -125,14 +125,23 @@ function persistedKind(key: QueryKey): boolean {
   return !(head === 'club' && UNPERSISTED_CLUB_PARTS.has(key[4]));
 }
 
+function isCycles(key: QueryKey): boolean {
+  return key[0] === 'club' && key[4] === 'cycles';
+}
+
 function emptyCycles(key: QueryKey, data: unknown): boolean {
-  if (key[0] !== 'club' || key[4] !== 'cycles') return false;
+  if (!isCycles(key)) return false;
   const cycles = (data as { cycles?: unknown } | undefined)?.cycles;
   return Array.isArray(cycles) && cycles.length === 0;
 }
 
+function worthSaving({ queryKey, state }: Pick<Query, 'queryKey' | 'state'>): boolean {
+  if (!persistedKind(queryKey) || emptyCycles(queryKey, state.data)) return false;
+  return state.status === 'success' || (state.status === 'error' && state.data !== undefined && isCycles(queryKey));
+}
+
 export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>): boolean {
-  return query.state.status === 'success' && persistedKind(query.queryKey) && !emptyCycles(query.queryKey, query.state.data) && measured(query.state.data) !== null;
+  return worthSaving(query) && measured(query.state.data) !== null;
 }
 
 export function persistsQuery(query: Pick<Query, 'queryKey' | 'state'>, scope: Scope): boolean {
@@ -141,7 +150,7 @@ export function persistsQuery(query: Pick<Query, 'queryKey' | 'state'>, scope: S
 
 export function selectPersisted(queries: readonly Pick<Query, 'queryKey' | 'queryHash' | 'state'>[], scope: Scope, budget: number = PERSISTED_CACHE.totalBudget): Set<string> {
   const candidates = queries
-    .filter((query) => query.state.status === 'success' && belongsTo(query.queryKey, scope) && persistedKind(query.queryKey) && !emptyCycles(query.queryKey, query.state.data))
+    .filter((query) => belongsTo(query.queryKey, scope) && worthSaving(query))
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
   const picked = new Set<string>();
   let left = budget;
@@ -159,7 +168,7 @@ export function rescope(client: PersistedClient, scope: Scope): PersistedClient 
     const key = query.queryKey;
     if (scope.isDemo || !scope.userId || key[2] !== scope.userId || !persistedKind(key) || emptyCycles(key, query.state.data)) return [];
     const queryKey = [key[0], scope.sessionEpoch, ...key.slice(2)];
-    return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, isInvalidated: true } }];
+    return [{ ...query, queryKey, queryHash: hashKey(queryKey), state: { ...query.state, status: 'success' as const, error: null, fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true } }];
   });
   return { ...client, clientState: { mutations: [], queries } };
 }
