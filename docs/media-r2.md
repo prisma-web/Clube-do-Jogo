@@ -46,6 +46,7 @@ Todas por conteúdo (SHA-256 do arquivo gravado), nunca sobrescritas, com
 | `avatars/<id da conta>/<sha256>.<webp\|jpg\|png>` | `POST /api/media/avatar` e `scripts/media/migrate-avatars.mjs` |
 | `avatars/<id da conta>/<sha256>.w160.webp`, `.w320.webp` | variantes do avatar: os mesmos dois e `scripts/media/catalog-variants.mjs` |
 | `clubs/<id do clube>/<sha256>.<webp\|jpg\|png>` | `POST /api/clubs/<id>/picture` |
+| `games/<id do jogo>/<sha256>.<webp\|jpg\|png>` | capa de jogo personalizado: `POST /api/media/custom-covers`, a cada 6 horas pelo workflow **Custom covers** |
 
 No bucket privado, com `Cache-Control: private, max-age=31536000, immutable`:
 

@@ -339,6 +339,22 @@ ausente uma vez por sessão e seguem na `club_ranking`; por isso a ordem entre a
 - [ ] Se o job avisou que não atualizou o cache, recarregue-o na página Data API do painel do Neon. Sem isso o
       ranking segue na `club_ranking`. Confira na aba de votação: `club_ranking_compact` responde 200, não 404.
 
+### Capas personalizadas em arquivo (`20261223150000_custom_game_cover_files.sql`)
+
+Uma capa de jogo personalizado ia inteira, em base64, dentro de `games.image_url`, e viajava em toda leitura do jogo
+(num ranking de 64 jogos, uma única capa era 70% da resposta). A migração só passa a aceitar também um link
+`…/games/<id do jogo>/<sha256>.<ext>`, que apenas o serviço grava (`link_custom_game_cover`). Nenhuma linha muda na
+migração. O site e os apps instalados seguem enviando a capa em base64; o workflow **Custom covers** a move para o R2
+a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse meio-tempo.
+
+- [ ] Backup do passo 1 de sempre antes do merge: a primeira execução do workflow troca o texto das capas atuais.
+- [ ] Depois do deploy e do `db-migrations.yml`, recarregue o cache da Data API e rode o workflow **Custom covers** à
+      mão. Ele termina com `HTTP 200 {"moved":N,"skipped":0}`; `skipped` é capa que não é PNG, JPEG ou WebP válido, que
+      fica como está, ou capa trocada durante o envio, que vai na execução seguinte. Rodado antes da migração, ele falha sem mudar nada.
+- [ ] Confira: `select count(*) from games where custom_club_id is not null and image_url like 'data:%'` volta 0.
+- [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
+      continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
+
 ## 3. Painel do Supabase
 
 **Authentication → URL Configuration**
