@@ -1,5 +1,6 @@
 import { SESSION_TTL_MS } from "@clube-do-jogo/domain/auth";
-import { isoAt, randomToken, sha256 } from "../crypto";
+import { base64url, deriveHmacKey, isoAt, randomToken, sha256 } from "../crypto";
+import type { Env } from "../env";
 import type { GoogleProfile } from "./google";
 
 export const REFRESH_REUSE_GRACE_MS = 10_000;
@@ -14,7 +15,7 @@ export type OAuthState =
 export type SessionUser = { sessionId: string; userId: string; email: string; expiresAt?: number };
 
 export type RefreshOutcome =
-  | { kind: "rotated"; session: SessionUser; refreshToken: string }
+  | { kind: "renewed"; session: SessionUser; refreshToken: string }
   | { kind: "grace"; session: SessionUser }
   | { kind: "reused" }
   | { kind: "invalid" };
@@ -179,12 +180,18 @@ export async function redeemExchangeCode(
   return row ? { session: toSessionUser(row), refreshToken } : null;
 }
 
-export async function rotateRefreshToken(db: D1Database, refreshToken: string, now: number): Promise<RefreshOutcome> {
+async function successorOf(env: Pick<Env, "JWT_SIGNING_KEY">, refreshToken: string): Promise<string> {
+  const key = await deriveHmacKey(env.JWT_SIGNING_KEY, "clube-do-jogo:refresh-token:v1");
+  return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(refreshToken))));
+}
+
+export async function rotateRefreshToken(env: Pick<Env, "OPS_DB" | "JWT_SIGNING_KEY">, refreshToken: string, now: number): Promise<RefreshOutcome> {
+  const db = env.OPS_DB;
   const oldHash = await sha256(refreshToken);
-  const nextToken = randomToken();
+  const nextToken = await successorOf(env, refreshToken);
   const nextHash = await sha256(nextToken);
   const nowIso = isoAt(now);
-  const [, , rotated] = await db.batch<SessionRow>([
+  const [, , renewed] = await db.batch<SessionRow>([
     db
       .prepare(
         `UPDATE auth_sessions SET refresh_token_hash = ?1, expires_at = ?2
@@ -194,13 +201,14 @@ export async function rotateRefreshToken(db: D1Database, refreshToken: string, n
     db
       .prepare(
         `INSERT INTO auth_used_refresh_tokens (token_hash, session_id, used_at)
-         SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3`,
+         SELECT ?1, id, ?2 FROM auth_sessions WHERE refresh_token_hash = ?3
+         ON CONFLICT (token_hash) DO NOTHING`,
       )
       .bind(oldHash, nowIso, nextHash),
-    db.prepare(SESSION_BY_REFRESH_HASH).bind(nextHash),
+    db.prepare(`${SESSION_BY_REFRESH_HASH} AND s.revoked_at IS NULL AND s.expires_at > ?2`).bind(nextHash, nowIso),
   ]);
-  const row = rotated.results[0];
-  if (row) return { kind: "rotated", session: toSessionUser(row), refreshToken: nextToken };
+  const row = renewed.results[0];
+  if (row) return { kind: "renewed", session: toSessionUser(row), refreshToken: nextToken };
 
   const used = await db
     .prepare(

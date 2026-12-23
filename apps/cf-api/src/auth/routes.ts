@@ -263,7 +263,7 @@ export function authRoutes({ google, fetch, email, now }: AuthDeps) {
   auth.post("/refresh", anonymous, async (c) => {
     const source = refreshTokenFrom(c, await readBody(c));
     if (source instanceof Response) return source;
-    const outcome = await rotateRefreshToken(c.env.OPS_DB, source.token, now());
+    const outcome = await rotateRefreshToken(c.env, source.token, now());
     if (outcome.kind === "invalid" || outcome.kind === "reused") {
       if (source.fromCookie) clearRefreshCookie(c);
       return c.json({ error: outcome.kind === "reused" ? "refresh_token_reused" : "invalid_grant" }, 401);

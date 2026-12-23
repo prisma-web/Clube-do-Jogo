@@ -86,6 +86,18 @@ function tokenBody(raw: unknown, now: number): TokenBody {
   };
 }
 
+async function withinLimit<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new CfAuthError(0, 'timeout')), CF_AUTH_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([answer, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   const request = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
   const now = options.now ?? Date.now;
@@ -103,6 +115,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
   let epoch = 0;
   let resets = 0;
   let inflight: { epoch: number; promise: Promise<AuthSession | null> } | null = null;
+  let lastRefresh: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let storeQueue: Promise<unknown> = Promise.resolve();
   let memoryRefreshToken: string | null = null;
@@ -195,20 +208,19 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     if (event) emit(event, session);
   };
 
-  const drop = async (announce: boolean) => {
+  const drop = async () => {
     signedOut = true;
     epoch += 1;
     inflight = null;
     clearTimer();
-    const previous = current;
     current = null;
     forget();
     if (mobile) await withStore(target => target.clear()).catch(() => null);
-    if (announce && previous) emit('SIGNED_OUT', null);
+    if (loaded) emit('SIGNED_OUT', null);
   };
 
-  async function runRefresh(started: number, announce: boolean): Promise<AuthSession | null> {
-    const stale = () => started !== epoch || closed;
+  async function runRefresh(started: number, signal: AbortSignal): Promise<AuthSession | null> {
+    const stale = () => started !== epoch || closed || signal.aborted;
     const supersedingSession = () => {
       if (!current && !closed && !signedOut) throw new CfAuthError(409, 'superseded');
       return current;
@@ -216,18 +228,19 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     const refreshToken = mobile ? await readRefreshToken() : null;
     if (stale()) return supersedingSession();
     if (mobile && !refreshToken) {
-      await drop(announce);
+      await drop();
       return null;
     }
     const response = await request(`${baseUrl}/v1/auth/refresh`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
+      signal,
       ...(mobile ? {} : { credentials: 'include' as const }),
     });
     if (stale()) return supersedingSession();
     if (response.status === 401) {
-      await drop(announce);
+      await drop();
       return null;
     }
     if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
@@ -238,14 +251,17 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       if (stale()) return supersedingSession();
     }
     const previous = current;
-    commit(body.session, announce ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);
+    commit(body.session, loaded ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);
     return body.session;
   }
 
   const refresh = (): Promise<AuthSession | null> => {
     if (inflight && inflight.epoch === epoch) return inflight.promise;
+    lastRefresh?.abort();
+    const attempt = new AbortController();
+    lastRefresh = attempt;
     const started = epoch;
-    const promise: Promise<AuthSession | null> = runRefresh(started, loaded).finally(() => {
+    const promise: Promise<AuthSession | null> = withinLimit(runRefresh(started, attempt.signal)).finally(() => {
       if (inflight?.promise === promise) inflight = null;
     });
     inflight = { epoch: started, promise };
@@ -317,7 +333,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
         }
       }
       if (response.status === 401) {
-        if (current?.accessToken === token) await drop(true);
+        if (current?.accessToken === token) await drop();
         return null;
       }
       if (!response.ok) throw new CfAuthError(response.status, await errorCode(response));
