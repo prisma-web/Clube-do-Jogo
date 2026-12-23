@@ -114,6 +114,14 @@ test('any number of broken covers does not keep a good one waiting', async () =>
   assert.deepEqual(await run(), [200, { moved: 1, skipped: 60 }]);
 });
 
+test('one run moves at most 50 covers and the next one finishes', async () => {
+  const cover = dataUrl(await image());
+  inline = Array.from({ length: 55 }, (_, index) => ({ id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, image_url: cover }));
+  assert.deepEqual(await run(), [200, { moved: 50, skipped: 0 }]);
+  inline = inline.slice(50);
+  assert.deepEqual(await run(), [200, { moved: 5, skipped: 0 }]);
+});
+
 test('a cover changed meanwhile counts as skipped', async () => {
   inline = [{ id: GAME, image_url: dataUrl(await image()) }];
   linkAnswer = { data: false, error: null };

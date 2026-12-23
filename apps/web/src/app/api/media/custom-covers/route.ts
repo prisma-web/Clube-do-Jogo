@@ -26,7 +26,8 @@ export async function POST(request: Request) {
   let covers: InlineCustomCover[] = [];
   let last = FIRST_ID;
   const next = async () => {
-    if (!covers.length && moved < MOVES_PER_RUN && Date.now() < deadline) covers = await readInlineCustomCovers(admin, last, PAGE);
+    if (moved >= MOVES_PER_RUN || Date.now() >= deadline) return;
+    if (!covers.length) covers = await readInlineCustomCovers(admin, last, PAGE);
     return covers.shift();
   };
   try {

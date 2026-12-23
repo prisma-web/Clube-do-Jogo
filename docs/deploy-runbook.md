@@ -349,8 +349,8 @@ a cada 6 horas, com os mesmos bytes, e só troca o texto se ele não mudou nesse
 
 - [ ] Backup do passo 1 de sempre antes do merge: a primeira execução do workflow troca o texto das capas atuais.
 - [ ] Depois do deploy e do `db-migrations.yml`, recarregue o cache da Data API e rode o workflow **Custom covers** à
-      mão. Ele termina com `HTTP 200 {"moved":N,"skipped":0}`; `skipped` é capa que não é PNG, JPEG ou WebP válido, e ela
-      fica como está. Rodado antes da migração, ele falha sem mudar nada.
+      mão. Ele termina com `HTTP 200 {"moved":N,"skipped":0}`; `skipped` é capa que não é PNG, JPEG ou WebP válido, que
+      fica como está, ou capa trocada durante o envio, que vai na execução seguinte. Rodado antes da migração, ele falha sem mudar nada.
 - [ ] Confira: `select count(*) from games where custom_club_id is not null and image_url like 'data:%'` volta 0.
 - [ ] O arquivo é público para quem tem o endereço (o hash do conteúdo), como a foto do clube; a lista de jogos do clube
       continua só para membros. Trocar ou remover a capa, ou excluir o jogo, não apaga o arquivo antigo do R2.
