@@ -460,6 +460,10 @@ test.describe('the actions of a list on a phone', () => {
       await page.evaluate((id) => (document.documentElement.dataset.theme = id), theme.id);
       for (const width of [390, 360, 320]) {
         await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(async () => {
+          document.body.getBoundingClientRect();
+          await document.fonts.ready;
+        });
         const heading = (await page.getByRole('heading', { name: title }).locator('xpath=ancestor::header').boundingBox())!;
         for (const action of actions) {
           await expect
