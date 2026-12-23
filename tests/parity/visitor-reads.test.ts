@@ -21,6 +21,7 @@ const people = async (name: string) => (await s.call<Page>(`${name}($1)`, [GAME]
 before(async () => {
   await db.connect();
   await s.begin();
+  await db.query('TRUNCATE profiles, staff_posts CASCADE');
   await s.asService();
   for (const who of [OPEN, LOCKED, GONE]) await s.call('ensure_profile($1, $2)', [who.id, 'Pessoa']);
   await s.asOwner();
