@@ -110,9 +110,12 @@ export default function InvitePage() {
               title="Não foi possível abrir o convite"
               message={query.error?.message}
               action={
-                <Button variant="tinted" onClick={() => void query.refetch()}>
-                  Tentar de novo
-                </Button>
+                <div className="flex flex-col items-center gap-2">
+                  {!signedIn && <ButtonLink href={login}>Entrar ou criar conta</ButtonLink>}
+                  <Button variant="tinted" onClick={() => void query.refetch()}>
+                    Tentar de novo
+                  </Button>
+                </div>
               }
             />
           ) : input && input.kind === "code" && !signedIn ? (

@@ -4,6 +4,8 @@ import { View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   personPreview,
+  profileFailure,
+  useClientSession,
   useMyPlatforms,
   usePersonLibrary,
   useProfileCard,
@@ -230,6 +232,7 @@ function Centered({ children }: { children: ReactNode }) {
 
 export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { profileId: string; own: boolean; preview: ProfileAudience | null; onPreviewChange?: (audience: ProfileAudience | null) => void }) {
   const { userId, isDemo } = useApp();
+  const session = useClientSession();
   const signedIn = !!userId || isDemo;
   const card = usePublicProfile(profileId);
   const demo = useProfileCard(profileId);
@@ -277,7 +280,7 @@ export function ProfileScreen({ profileId, own, preview, onPreviewChange }: { pr
   if (person === undefined)
     return loadError ? (
       <Centered>
-        <EmptyState icon="cloud-off" title={profileLabels.loadFailedTitle} message={profileLabels.loadFailedMessage} action={<Button variant="tinted" title={profileLabels.retry} onPress={retry} />} />
+        <EmptyState icon="cloud-off" title={profileLabels.loadFailedTitle} message={profileFailure(session, loadError)} action={<Button variant="tinted" title={profileLabels.retry} onPress={retry} />} />
       </Centered>
     ) : null;
   if (person === null)

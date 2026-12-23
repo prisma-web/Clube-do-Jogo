@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { publicProfileStats, type StatsLog } from '../../packages/data/src/visitor-profile';
 import { issuer, session, URLS, type Person } from './neon-session';
 
 const id = (n: number) => `00000000-0000-4000-d0d0-${String(n).padStart(12, '0')}`;
@@ -150,6 +151,41 @@ test('the rule of the public list page opens to the service role exactly the lis
     if (owner?.can_view && !owner.profile_locked) opened.push(list);
   }
   assert.deepEqual(opened, visitor);
+});
+
+test('the rule of the public profile page opens to the service role exactly the profile anon reads', async () => {
+  await s.asUser(OPEN);
+  for (const [game, rating, status, liked, day] of [[GAMES[1], 5, 'completed', true, '2020-02-01'], [GAMES[2], null, 'abandoned', false, '2026-01-01']])
+    await db.query("INSERT INTO game_logs(game_id, visibility, rating, status_after, liked, played_on) VALUES ($1, 'public', $2, $3, $4, $5)", [game, rating, status, liked, day]);
+  await s.asOwner();
+  const everyone = [OPEN.id, LOCKED.id, GONE.id, id(4), id(99)];
+  const rows = (table: string, owner: string, who: string, where: string) =>
+    db.query(`SELECT t.* FROM ${table} t WHERE t.${owner} = $1 AND ${where} ORDER BY t::text`, [who]).then((answer) => answer.rows);
+  const catalog = 'EXISTS (SELECT 1 FROM games g WHERE g.id = t.game_id AND g.custom_club_id IS NULL)';
+  const read = async (who: string, own: boolean) => ({
+    logs: await rows('game_logs', 'user_id', who, own ? `visibility = 'public' AND ${catalog}` : 'true'),
+    lists: await rows('game_lists', 'owner_id', who, own ? "visibility = 'public'" : 'true'),
+    favorites: await rows('favorite_games', 'user_id', who, own ? `NOT hidden AND ${catalog}` : catalog),
+  });
+  for (const who of everyone) {
+    await s.asAnon();
+    const visitor = await read(who, false);
+    const stats = await s.call<Record<string, unknown> | null>('profile_stats($1)', [who]);
+    await s.asService();
+    const card = await s.call<{ can_view: boolean; profile_locked: boolean } | null>('public_profile($1)', [who]);
+    const open = Boolean(card?.can_view && !card.profile_locked);
+    assert.equal(open, who === OPEN.id, who);
+    if (!open) {
+      assert.deepEqual(visitor, { logs: [], lists: [], favorites: [] }, who);
+      continue;
+    }
+    const site = await read(who, true);
+    assert.deepEqual(site, visitor);
+    const follows = await s.call<{ followers: number; following: number }>('follow_counts($1)', [who]);
+    const logs = site.logs.map((log) => ({ ...log, rating: log.rating === null ? null : Number(log.rating), played_on: log.played_on.toLocaleDateString('en-CA') })) as StatsLog[];
+    const counts = { ...follows, reviews: site.logs.filter((log) => log.review !== null).length, lists: site.lists.length };
+    assert.deepEqual(publicProfileStats(who, logs, counts), stats);
+  }
 });
 
 test('the club card is the same for anon and the service role, and an archived club has none', async () => {

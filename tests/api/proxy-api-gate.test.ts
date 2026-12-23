@@ -106,6 +106,7 @@ test('only a GET or HEAD of a catalog read moves to the instance limit', () => {
   assert.equal(apiGateLimit('HEAD', '/api/discover'), 'instance');
   for (const section of ['lists', 'people']) assert.equal(apiGateLimit('GET', `/api/explore/${section}`), 'instance', section);
   assert.equal(apiGateLimit('GET', '/api/lists/1'), 'instance');
+  for (const page of ['', '/diary', '/people']) assert.equal(apiGateLimit('GET', `/api/profiles/1${page}`), 'instance', page);
   assert.equal(apiGateLimit('OPTIONS', '/api/discover'), 'catalog');
   assert.equal(apiGateLimit('GET', `/api/games/${GAME}/mugshots`), 'catalog');
   assert.equal(apiGateLimit('GET', '/api/goty/search-games/extra'), 'catalog');
