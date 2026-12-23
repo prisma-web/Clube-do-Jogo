@@ -1178,10 +1178,10 @@ describe('the renewal code', () => {
     assert.deepEqual(sent(calls), ['code-1', 'code-2', 'code-3']);
   });
 
-  it('is not replaced by a read that answers after the limit', async () => {
+  it('is not made up by a read that answers after the limit', async () => {
     mock.timers.enable({ apis: ['setTimeout'] });
     const read = deferred<void>();
-    let stored: string | null = 'code-0';
+    let stored: string | null = null;
     const { port, calls } = setup({
       renewalCodes: {
         create: () => 'code-1',
@@ -1197,9 +1197,37 @@ describe('the renewal code', () => {
     await refused;
     read.resolve();
     await flush();
-    assert.equal(stored, 'code-0');
+    assert.deepEqual([stored, calls.length], [null, 0]);
     assert.ok(await port.session());
-    assert.deepEqual(sent(calls), ['code-0']);
+    assert.deepEqual(sent(calls), ['code-1']);
+  });
+
+  it('is read again on the web for each renewal, because another tab may have changed it', async () => {
+    const broken: Broken = {};
+    const { port, calls } = start('web', () => rotatedTokens(1), broken);
+    await port.session();
+    broken.reads = true;
+    await assert.rejects(port.getAccessToken({ forceRefresh: true }), { code: 'renewal_code_unavailable' });
+    assert.equal(calls.length, 1);
+  });
+
+  it('is not erased when it is already the code of another tab', async () => {
+    const world = start('web', () => {
+      world.shared.codes = 'code-of-the-other-tab';
+      return rotatedTokens(1);
+    });
+    await world.port.session();
+    await flush();
+    assert.equal(world.shared.codes, 'code-of-the-other-tab');
+  });
+
+  it('is erased by a new sign-in', async () => {
+    const { port, shared } = start('mobile', down);
+    await assert.rejects(port.session());
+    assert.equal(shared.codes, 'code-1');
+    await port.exchangeCode('code', 'verifier');
+    await flush();
+    assert.equal(shared.codes, '');
   });
 
   it('does not hold the renewal or the sign-out when the device never answers', async () => {
@@ -1217,6 +1245,77 @@ describe('the renewal code', () => {
     await flush();
     assert.equal(calls.at(-1)?.path, '/v1/auth/logout');
     await signedOut;
+  });
+
+  for (const slow of [false, true]) {
+    it(`in the app is the one it sent last, not an older one the device kept through a ${slow ? 'slow' : 'failed'} write`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const store = new MemoryStore('T1');
+      let stored = '';
+      let locked = false;
+      let created = 0;
+      let n = 0;
+      let lost = false;
+      const { port, calls } = setup(
+        {
+          platform: 'mobile',
+          refreshTokenStore: store,
+          renewalCodes: {
+            create: () => `code-${(created += 1)}`,
+            async update(change) {
+              if (locked) return slow ? new Promise(() => undefined) : Promise.reject(new Error('locked'));
+              stored = change(stored) ?? stored;
+            },
+          },
+        },
+        {
+          '/v1/auth/refresh': () => {
+            locked = true;
+            if (lost) throw new TypeError('reset');
+            return tokens((n += 1), `T${n + 1}`);
+          },
+        },
+      );
+      const renew = async () => {
+        const answer = port.getAccessToken({ forceRefresh: true }).catch(() => null);
+        for (let step = 0; step < 3; step += 1) {
+          await flush();
+          mock.timers.tick(CF_AUTH_DEVICE_MS);
+        }
+        await answer;
+      };
+      await renew();
+      assert.equal(stored, 'code-1');
+      lost = true;
+      await renew();
+      locked = false;
+      await renew();
+      assert.deepEqual(sent(calls), ['code-1', 'code-2', 'code-2']);
+    });
+  }
+
+  it('is not needed to renew a session opened while the device could not read it', async () => {
+    const store = new FlakyStore();
+    store.failGet = store.failWrite = true;
+    const { port, calls, clock } = setup({ platform: 'mobile', refreshTokenStore: store, renewalCodes: { create: () => 'code-1', update: async () => Promise.reject(new Error('locked')) } });
+    await port.exchangeCode('code', 'verifier');
+    await flush();
+    clock.now += TTL_S * 1000 + 1;
+    assert.equal(await port.getAccessToken(), 'access-1');
+    assert.deepEqual(sent(calls), ['code-1']);
+  });
+
+  it('is repeated from memory when the browser stops reading it', async () => {
+    let readable = true;
+    let stored: string | null = null;
+    const { port, calls } = setup(
+      { renewalCodes: { create: () => (stored ? 'code-2' : 'code-1'), update: async change => void (stored = change(readable ? stored : null) ?? stored) } },
+      { '/v1/auth/refresh': down },
+    );
+    await assert.rejects(port.session());
+    readable = false;
+    await assert.rejects(port.session());
+    assert.deepEqual(sent(calls), ['code-1', 'code-1']);
   });
 
   it('is the one another tab saved, even after this tab failed to save its own', async () => {

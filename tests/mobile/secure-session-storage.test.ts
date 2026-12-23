@@ -246,6 +246,7 @@ test('Cloudflare: the migrated refresh token renews the session, the rotated one
     const path = new URL(String(input)).pathname;
     if (path === '/v1/auth/refresh') {
       sent.push(JSON.parse(String(init?.body)));
+      assert.ok([...keychain.values()].some(({ value }) => value === sent.at(-1)?.renewal_code), 'the code is saved before the request');
       return tokens(sent.length, `refresh-${sent.length + 1}`);
     }
     return Response.json({});

@@ -20,13 +20,15 @@ afterEach(() => {
   for (const port of ports.splice(0)) port.close();
 });
 
+const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+
 async function world() {
   const h = createHarness();
   const { refreshToken } = await h.signInWeb(ANA);
   let created = 0;
 
   const open = (platform: 'web' | 'mobile', device: Device) => {
-    const net: { state: Network; unreadable?: boolean } = { state: 'up' };
+    const net: { state: Network; unreadable?: boolean; frozen?: Promise<void> } = { state: 'up' };
     const port = createCfAuthPort({
       baseUrl: 'https://api.test',
       platform,
@@ -50,6 +52,7 @@ async function world() {
         if (net.state === 'reply lost') throw new TypeError('connection reset');
         const cookie = COOKIE.exec(reply.headers.get('set-cookie') ?? '')?.[1];
         if (platform === 'web' && cookie !== undefined) device.token = cookie || null;
+        await net.frozen;
         return reply;
       },
     });
@@ -142,6 +145,25 @@ for (const platform of ['web', 'mobile'] as const) {
 }
 
 describe('two tabs of the same browser', () => {
+  it('stay signed in when one freezes with the new cookie and wakes up while the other waits for a lost reply', async () => {
+    const { h, open, active, device } = await world();
+    const [frozen, other] = [open('web', device), open('web', device)];
+    let wake: () => void = () => undefined;
+    frozen.net.frozen = new Promise(resolve => (wake = resolve));
+    const sleeping = frozen.port.session();
+    await settle();
+    h.advance(70_000);
+    other.net.state = 'reply lost';
+    await assert.rejects(other.port.session());
+    wake();
+    assert.ok(await sleeping);
+    await settle();
+    other.net.state = 'up';
+    h.advance(11_000);
+    assert.ok(await other.port.session());
+    assert.equal(active(), 1);
+  });
+
   it('stay signed in through renewals, lost replies and reloads', async () => {
     const { h, open, active, device } = await world();
     let tabs = [open('web', device), open('web', device)];

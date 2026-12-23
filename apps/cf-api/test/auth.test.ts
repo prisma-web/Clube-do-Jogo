@@ -547,6 +547,16 @@ describe("POST /v1/auth/refresh", () => {
       assert.equal(activeSessions(h), 0);
     });
 
+    it("ends the session when the copy comes without the code right after the member recovers a lost reply", async () => {
+      const { h, refreshToken, renew } = await pair();
+      await renew(refreshToken, { renewal_code: CODE });
+      h.advance(24 * 60 * 60_000);
+      await renew(refreshToken, { renewal_code: CODE });
+      h.advance(REFRESH_REUSE_GRACE_MS - 1);
+      assert.equal((await renew(refreshToken, {})).status, 401);
+      assert.equal(activeSessions(h), 0);
+    });
+
     it("ends the session when the copy renews with the code the member used before", async () => {
       const { h, refreshToken, renew } = await pair();
       const member = await renew(refreshToken, { renewal_code: CODE });

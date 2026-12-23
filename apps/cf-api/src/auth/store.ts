@@ -232,7 +232,7 @@ export async function rotateRefreshToken(
 
   const used = await db
     .prepare(
-      `SELECT s.id, s.user_id, i.email_norm, u.used_at,
+      `SELECT s.id, s.user_id, i.email_norm, s.expires_at, u.used_at,
               (SELECT n.used_at FROM auth_used_refresh_tokens n WHERE n.token_hash = ?3 AND n.session_id = u.session_id) AS next_used_at
        FROM auth_used_refresh_tokens u
        JOIN auth_sessions s ON s.id = u.session_id
@@ -240,10 +240,12 @@ export async function rotateRefreshToken(
        WHERE u.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2`,
     )
     .bind(oldHash, nowIso, next.hash)
-    .first<SessionRow & { used_at: string; next_used_at: string | null }>();
+    .first<SessionRow & { expires_at: string; used_at: string; next_used_at: string | null }>();
   if (!used) return { kind: "invalid" };
-  const usedLimit = next.madeByCode ? repeatStart : isoAt(now - REFRESH_REUSE_GRACE_MS);
-  if (used.used_at > usedLimit || (used.next_used_at ?? "") > repeatStart) {
+  const provesCode = (next.madeByCode && used.used_at > repeatStart) || (used.next_used_at ?? "") > repeatStart;
+  const graceStart = now - REFRESH_REUSE_GRACE_MS;
+  const justReplaced = used.used_at > isoAt(graceStart) && used.expires_at > isoAt(graceStart + SESSION_TTL_MS);
+  if (provesCode || justReplaced) {
     return { kind: "grace", session: toSessionUser(used) };
   }
   await db.prepare(`UPDATE auth_sessions SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL`).bind(nowIso, used.id).run();

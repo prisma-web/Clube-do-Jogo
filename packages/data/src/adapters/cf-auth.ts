@@ -142,11 +142,12 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     const run = codeQueue.then(async () => {
       const target = options.renewalCodes;
       if (!target) return '';
+      const remembered = (stored: string | null) => (mobile ? codeUnsaved : !stored && (codeUnsaved || stored === null));
       let changed: string | undefined;
       let late = false;
       const saved = target.update(stored => {
         if (late) return stored;
-        changed = change(stored || (codeUnsaved ? code : ''));
+        changed = change(remembered(stored) ? code : (stored ?? ''));
         return changed;
       });
       const done = await withinLimit(saved, CF_AUTH_DEVICE_MS).then(
@@ -304,6 +305,7 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     }
     const sent = await pendingCode();
     if (stale()) return supersedingSession();
+    const sentAt = now();
     const response = await request(`${baseUrl}/v1/auth/refresh`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -327,7 +329,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
       await remember(body.refreshToken);
       if (stale()) return supersedingSession();
     }
-    if (mobile ? body.refreshToken && !unsaved : body.rotated) finishCode(sent);
+    const answeredInTime = Math.abs(now() - sentAt) < CF_AUTH_ABANDON_MS;
+    if (mobile ? body.refreshToken && !unsaved : body.rotated && answeredInTime) finishCode(sent);
     const previous = current;
     commit(body.session, loaded ? (previous?.userId === body.session.userId ? 'TOKEN_REFRESHED' : 'SIGNED_IN') : null);
     return body.session;
@@ -382,6 +385,8 @@ export function createCfAuthPort(options: CfAuthOptions): CfAuthPort {
     const started = epoch;
     if (mobile && refreshToken) await remember(refreshToken);
     if (closed || started !== epoch) throw new CfAuthError(409, 'superseded');
+    code = '';
+    codeKnown = codeUnsaved = true;
     void takeCode();
     signedOut = false;
     loaded = true;

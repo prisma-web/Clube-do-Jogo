@@ -32,6 +32,7 @@ test('a tab waits for the change another tab is making', async () => {
   await new Promise((resolve) => setTimeout(resolve, 5));
   const change = webRenewalCodes.update((known) => known || 'own');
   await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(stored.has(KEY), false);
   stored.set(KEY, 'of the other tab');
   finish();
   await Promise.all([other, change]);
