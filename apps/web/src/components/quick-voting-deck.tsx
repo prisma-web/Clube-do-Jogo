@@ -81,7 +81,7 @@ import { vibrate } from "@/lib/brand-sound";
 import { playDeckSound, warmDeckSounds } from "@/lib/deck-sound";
 import { preloadDeckChrome } from "@/lib/quick-deck-preload";
 import { coverRatio, measureCovers, useCoverRatiosVersion } from "@/lib/card-art";
-import { useApp } from "./app-provider";
+import { useAppPick } from "./app-provider";
 import { useClub } from "./club-provider";
 import { shiftMonth } from "@/lib/utils";
 import { apiFetch } from "@/lib/api-client";
@@ -177,7 +177,7 @@ export function QuickVotingDeck() {
     isHistorical: chosenIsHistorical,
     activeCycle,
     voteLimit,
-  } = useApp();
+  } = useAppPick("user", "profile", "isDemo", "selectedMonth", "isHistorical", "activeCycle", "voteLimit");
   const selectedMonth = activeCycle?.month ?? chosenMonth;
   const isHistorical = activeCycle ? false : chosenIsHistorical;
   const voteMonth = shiftMonth(selectedMonth, 1);

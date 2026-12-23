@@ -5,6 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useRetrospectiveYear } from '@clube-do-jogo/client';
 import {
+  avatarImageWidth,
   errorLabels,
   buildRetrospectiveKpis,
   gameCoverUrl,
@@ -32,6 +33,7 @@ import { usePref } from '@/lib/prefs';
 import { useRatingScale } from '@/lib/rating-scale';
 import { getMobileSiteUrl, imageUrl } from '@/platform/config';
 import { useBarSpace } from '@/shell/insets';
+import { catalogSource } from '@/ui/catalog-image';
 import { Text, type IconName } from '@/ui/base';
 import { Button, IconButton } from '@/ui/button';
 import { Segmented } from '@/ui/controls';
@@ -44,10 +46,10 @@ import { AffinityDetail, AllAffinities } from './compare';
 import { ClubOverview, PersonalOverview, StageDetail } from './detail';
 import { JourneyDock, useJourney } from './journey';
 import { KpiDetail, KpiStrip } from './kpis';
-import { RetrospectiveMap } from './map';
+import { RetrospectiveMap, MEDALLION_COVER } from './map';
 import { RetrospectiveOnboarding } from './onboarding';
 import { RetrospectivePassport } from './passport';
-import { RetrospectiveNav } from './shared';
+import { MEMBER_FACE, RetrospectiveNav } from './shared';
 
 const VIEW_ICONS: Record<RetrospectiveView, IconName> = { club: 'globe', personal: 'user-round', card: 'id-card' };
 
@@ -329,8 +331,11 @@ export function RetrospectivePage({ year }: { year: number }) {
     const data = query.data;
     if (!data) return [];
     const urls = data.stages.map((stage) => imageUrl(gameCoverUrl(stage.game.image_url)));
-    const avatars = data.members.map((member) => imageUrl(member.avatar_url));
-    return [...urls, ...avatars].filter((url): url is string => Boolean(url));
+    const avatars = data.members.flatMap(({ avatar_url, avatar_crop }) => {
+      const url = imageUrl(avatar_url);
+      return url ? [catalogSource(url, avatarImageWidth(url, MEMBER_FACE, avatar_crop))] : [];
+    });
+    return [...urls.flatMap((url) => (url ? [catalogSource(url, MEDALLION_COVER)] : [])), ...avatars];
   }, [query.data]);
   usePrefetchImages(covers);
 

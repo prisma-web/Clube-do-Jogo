@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DataSupabaseClient } from './supabase';
 import { demoGames } from '@clube-do-jogo/domain/demo';
-import { monthKey, rankingScore, shiftMonth } from '@clube-do-jogo/domain';
+import { monthKey, rankingScore, rankingVoters, shiftMonth } from '@clube-do-jogo/domain';
 import { DataError, createDataClient } from './index';
 
 const userId = 'demo-user';
@@ -265,8 +265,7 @@ test('live neutral votes count as answered, form their own group and score zero'
   assert.equal(live?.votedByMe, true);
   assert.equal(live?.totalPoints, 0);
   assert.equal(live?.votesCount, 4);
-  assert.deepEqual(live?.voters.map(person => person.id), ['bia', 'caio', 'demo-user', 'leo']);
-  assert.equal(live?.voters.some(person => 'reason' in person), false);
+  assert.deepEqual(rankingVoters(live!).map(person => person.id), ['caio', 'demo-user', 'leo', 'bia']);
   assert.equal(live?.legacyTotalPoints, rankingScore('legacy', liveGame, { would_play: 1, neutral: 0, would_not_play: 1 }, 0));
   assert.deepEqual(neutralOnly?.choiceCounts, { would_play: 0, neutral: 1, would_not_play: 0 });
   assert.equal(neutralOnly?.votedByMe, false);

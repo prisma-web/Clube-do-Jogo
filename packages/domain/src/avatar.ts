@@ -1,3 +1,4 @@
+import { isCatalogScreenshot } from './catalog-cover';
 import { coverPanRoom, coverSize, focusAfterZoom, type FrameSize } from './cover-framing';
 import type { AvatarCrop } from './types';
 
@@ -70,6 +71,11 @@ export function avatarImageStyle(crop?: Partial<AvatarCrop> | null) {
     transform: `scale(${next.zoom})`,
     transformOrigin: `${next.x}% ${next.y}%`,
   };
+}
+
+export function avatarImageWidth(url: string | null | undefined, cssSize: number, crop: Partial<AvatarCrop> | null | undefined): number {
+  const wide = url && isCatalogScreenshot(url) ? 16 / 9 : 1;
+  return Math.ceil(cssSize * normalizeAvatarCrop(crop).zoom * wide);
 }
 
 export type AvatarImageSize = { width: number; height: number };

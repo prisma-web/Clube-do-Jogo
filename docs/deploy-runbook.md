@@ -61,11 +61,37 @@ SMTP (passo 3), e os testes com conta do passo 6.
 ## 2. Migrações: o merge aplica
 
 Ninguém roda `supabase db push` nem `migration repair`. No merge na `master`,
-`.github/workflows/db-migrations.yml` (ambiente `Production`, segredo `SUPABASE_DB_URL`) roda
-`scripts/apply-migrations.sh apply`: cada arquivo de `supabase/migrations/` que
-`supabase_migrations.schema_migrations` não registra, em ordem de nome, um por transação, registrado na
-mesma transação. No PR, o mesmo workflow roda o portão (`scripts/migrations-gate.mjs`), aplica tudo num
-Postgres descartável e, com `SUPABASE_DB_READONLY_URL`, mostra o plano contra produção sem escrever.
+`.github/workflows/db-migrations.yml` (ambiente `Production`, segredo `NEON_DB_URL`) roda
+`scripts/apply-migrations.sh apply` no Neon `clube-app`: cada arquivo de `supabase/migrations/` que
+`app_migrations.history` não registra, em ordem de nome, um por transação. Na mesma transação entram a reescrita de
+`infra/neon-app/rewrite.pl`, o `002`, o `003`, o `004` e a linha do histórico. No PR, o mesmo workflow roda o portão
+(`scripts/migrations-gate.mjs`), aplica os arquivos novos num Postgres descartável com o formato do Neon e, com
+`NEON_DB_READONLY_URL`, mostra o plano contra produção sem escrever.
+
+### Ligar o workflow no Neon (uma vez)
+
+O `clube-app` recebeu em 15/12/2026 o schema até `20261214050100`. As quatro migrações seguintes
+(`20261215120000`, `20261221120000`, `20261221130000` e `20261222120000`) podem ou não ter sido aplicadas à mão. Elas
+são idempotentes, então o workflow aplica as quatro de novo. O ensaio num Neon descartável, com e sem elas, terminou
+com as mesmas funções e permissões.
+
+- [ ] Este workflow já está na `master`. Antes disso não o ligue: a versão anterior aplica no Supabase.
+- [ ] Apague o segredo `SUPABASE_DB_URL` do ambiente `Production`: nada mais o lê.
+- [ ] Backup do dia: rode o workflow de backup e confirme o arquivo.
+- [ ] Segredo `NEON_DB_URL` no ambiente `Production`: conexão do `neondb_owner` com o banco `neondb` do `clube-app`,
+      host direto, sem `-pooler`: `gh secret set NEON_DB_URL --env Production` lê o valor sem mostrá-lo.
+- [ ] Opcional: segredo `NEON_API_KEY` (chave restrita ao projeto) no ambiente `Production` e variables
+      `NEON_PROJECT_ID` e `NEON_BRANCH_ID`. Com eles o workflow atualiza o cache de schema da Data API. Sem eles, ele
+      avisa, e alguém clica em **Refresh schema cache** na página Data API do console do Neon.
+- [ ] Opcional: segredo do repositório `NEON_DB_READONLY_URL`, de um papel só de leitura com `pg_read_all_data`, para o PR
+      mostrar o plano contra produção.
+- [ ] `gh workflow enable db-migrations.yml`.
+- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico. O resumo deve dizer
+      103 versões; se disser outro número, pare antes do passo seguinte. Ele também mostra
+      o endpoint: confira que é o mesmo `ep-…` de `NEXT_PUBLIC_NEON_DATA_API_URL` antes de seguir.
+- [ ] `gh workflow run db-migrations.yml`. Aplica as quatro acima. A tabela do resumo deve mostrar as mesmas contagens antes e depois.
+
+### Histórico do Supabase, até o corte de 15/12/2026
 
 **Histórico em 02/12/2026.** Produção registra dez versões: `20260801150000`, `20260829160000`,
 `20260829164500`, `20260910143000`, `20261027090000`, `20261123120000`, `20261123180000`,
@@ -294,11 +320,7 @@ assinaturas). O botão Desfazer passa a receber um id e o banco restaura o retra
 que o pedido manda. Um gatilho novo em `game_logs` também grava a hora do servidor em `created_at` quando o próprio
 membro insere a linha. Nenhuma linha existente muda, e o app e o site não precisam de versão nova.
 
-- [ ] Com o `db-migrations.yml` desligado, aplique à mão no Neon `clube-app`, com a conexão do `neondb_owner`
-      (direta, sem `-pooler`), pelo caminho de `infra/neon-app/README.md`:
-      `perl -p infra/neon-app/rewrite.pl < supabase/migrations/20261222120000_server_side_registro_undo.sql | psql "$NEON_OWNER_URL" -X -v ON_ERROR_STOP=1`.
-      O arquivo é uma transação só: se algo falhar, nada fica. A reescrita não muda nada neste arquivo, e ele não
-      cria tabela em `public` nem função que leia `auth.uid()`, então não pede reaplicar o `003`.
+- [ ] O `db-migrations.yml` aplica o arquivo no Neon `clube-app` (seção 2).
 - [ ] Logo depois, confira: `select to_regclass('private.registro_undos');` não volta nulo, e
       `select count(*) from private.registro_undos;` cresce quando alguém registra um jogo.
 - [ ] Um Desfazer tocado nos segundos da aplicação responde "Este jogo mudou em outro lugar" (o aviso antigo não
@@ -678,7 +700,7 @@ Os novos dados viajam no payload das fichas (`announced_at`, `announced_source`,
 índices parciais: `published_games_announced` (Anúncios) e `published_games_upcoming` (Futuros, com os anunciados
 sem data no fim).
 
-- [ ] No Supabase o CI aplica a migração no merge. No Neon `clube-cgdb`, com a conexão do dono (direta, sem
+- [ ] No `clube-app` o CI aplica a migração no merge (seção 2). No Neon `clube-cgdb`, com a conexão do dono (direta, sem
       `-pooler`): `psql "$TARGET_DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/003_announcements.sql`.
       O arquivo é idempotente.
 - [ ] Mídia das fichas novas: `npm run catalog:publish-media -- --execute` com as `MEDIA_*` de produção.
@@ -980,16 +1002,25 @@ mostra, porque a comparação é exata.
 ## 9. Variantes das imagens do catálogo (v4 desempenho)
 
 Detalhes em `docs/media-r2.md` (Variantes das imagens do catálogo). Só cria objetos novos no R2; originais e
-banco não mudam. Nada disso pode ser feito antes de o código estar publicado.
+banco não mudam. O site e o app usam as variantes por padrão: nenhuma variável precisa ser criada.
 
-- [ ] Depois do merge, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação) e
-      confira `pendingObjects` e as chaves de exemplo.
-- [ ] `npm run media:catalog-variants -- --execute` (opcional `--limit 200` primeiro). Rode de novo até
-      `pendingObjects` ser 0 e `failed` 0.
-- [ ] Abra no navegador uma `<sha256>.w200.webp` e uma `.w400.webp` da mídia pública (`image/webp`, bem menores que o original).
-- [ ] Só então: `NEXT_PUBLIC_CATALOG_VARIANTS=1` na Vercel (Production) e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=1`
-      no próximo build do app.
-- [ ] Reverter: remover a variável e refazer o deploy/build; as variantes ficam no bucket sem custo de uso.
+- [ ] Antes do merge que liga o padrão, com as variáveis `MEDIA_*` de produção: `npm run media:catalog-variants`
+      (simulação, não grava) e confira `pendingObjects` 0. Se faltar alguma, `npm run media:catalog-variants -- --execute`
+      (opcional `--limit 200` primeiro) até `pendingObjects` e `failed` serem 0. Uma variante ausente não quebra a
+      tela, mas custa um pedido 404 antes do original.
+- [ ] Antes do merge que acrescenta `.w960` (capturas) e `.w160`/`.w320` (avatares), rode de novo no branch dele, com as
+      `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação), `-- --execute --limit 50`, confira algumas no
+      navegador e depois `-- --execute` até `pendingObjects` e `failed` serem 0. Só cria objetos.
+- [ ] Logo depois do deploy desse merge, rode `npm run media:catalog-variants -- --execute` mais uma vez: um avatar
+      enviado entre a primeira gravação e o deploy ainda não tem as variantes.
+- [ ] Na Vercel (Production), confira que `NEXT_PUBLIC_CATALOG_VARIANTS` não existe ou não vale `0`.
+- [ ] Depois do deploy, abra `/jogos` e confira no navegador que as capas vêm de `.w200.webp` ou `.w400.webp`.
+- [ ] Reverter: `NEXT_PUBLIC_CATALOG_VARIANTS=0` na Vercel e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=0` no
+      próximo build do app. As variantes ficam no bucket sem custo de uso.
+- [ ] Opcional: a mídia pública responde `cf-cache-status: DYNAMIC` (medido em 22/12/2026), ou seja, a Cloudflare
+      busca no R2 a cada pedido. No painel da Cloudflare, zona do domínio de mídia, Caching, Cache Rules: hostname
+      igual ao da mídia, "Eligible for cache", Edge TTL "Use cache-control header". Confira `cf-cache-status: HIT` no
+      segundo pedido da mesma imagem.
 
 ## 10. Ensaio no Neon `clube-app` (N4a)
 
@@ -1061,8 +1092,8 @@ recusa estas opções.
       chegar a 100.
 - [ ] No branch principal do `clube-app`: `install.sh` aplicado, Data API com o JWKS do `cf-api` e audience
       `authenticated`, zero perfis.
-- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI só aplica as
-      novas no Supabase. Leve-as ao Neon na ordem, com o checkout em `origin/master`:
+- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI ainda aplicava
+      as novas só no Supabase. Depois do corte, quem leva é o workflow (seção 2). Antes dele, leve-as ao Neon na ordem, com o checkout em `origin/master`:
 
       ```sh
       set -o pipefail
@@ -1217,8 +1248,8 @@ login do dono, os contadores do Supabase parados e o dono vendo os próprios dad
 **Limpeza**, comum às duas voltas: no D1, primeiro `DELETE FROM push_outbox; DELETE FROM neon_wakes; DELETE FROM
 push_subscriptions; DELETE FROM native_push_installations; DELETE FROM push_state;` e a contagem do push em 0, senão o Worker
 segue entregando a fila dele e a próxima carga ignora em silêncio as linhas que já existem; depois
-`DELETE FROM auth_identities RETURNING user_id` e contagem 0; `gh workflow enable` em `push-worker.yml`, `trending.yml` e
-`db-migrations.yml`; apague `ops-push.sql`, se ainda existir; apague as duas variables `EXPO_PUBLIC_*` do corte e o
+`DELETE FROM auth_identities RETURNING user_id` e contagem 0; `gh workflow enable` em `push-worker.yml` e `trending.yml`
+(o `db-migrations.yml` aplica no Neon e fica desligado); apague `ops-push.sql`, se ainda existir; apague as duas variables `EXPO_PUBLIC_*` do corte e o
 rascunho do release; desinstale o APK do rascunho dos aparelhos do teste e reinstale o release atual (entrar por ele de novo
 criaria uma linha no D1); avise os membros de que o corte foi adiado e de que o app atual voltou a salvar. O Neon fica com as
 linhas copiadas, e uma nova tentativa usa `--truncate-target` normalmente e a **próxima** versão: a tag já usada não dispara
@@ -1304,7 +1335,7 @@ uma versão menor por cima. O que foi gravado no Neon não volta para o Supabase
 - [ ] O D1 não entra nesse backup. Em hora calma, porque o banco não atende durante a exportação: `npx wrangler d1 export
       OPS_DB --remote --output ops.sql`, guardado com permissão 600 (tem e-mails).
 - [ ] Religue `trending.yml`. `push-worker.yml` fica desligado: o Worker assume.
-- [ ] `db-migrations.yml` fica **desligado**: ele aponta para o Supabase. Até existir o equivalente para o Neon, nenhum PR
+- [ ] `db-migrations.yml` fica **desligado** até os passos de "Ligar o workflow no Neon", na seção 2. Antes deles, nenhum PR
       com migração entra.
 - [ ] Apague `ops-identities.sql`, `ops-push.sql`, `email-map.json` e `report.json` da máquina.
 - [ ] Por 72 h, veja no painel do Neon se o `clube-app` dorme de madrugada e se a projeção do mês fica abaixo de 75 CU-h e

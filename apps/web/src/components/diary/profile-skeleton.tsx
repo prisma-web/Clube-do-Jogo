@@ -20,7 +20,7 @@ export function ProfileSkeleton({ known }: { known?: Omit<PersonPreview, "id"> |
         {person ? (
           <div data-preview className="visible">
             <ProfileIdentity
-              avatar={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} className={profileAvatarClass} />}
+              avatar={<Avatar src={person.avatar_url} crop={person.avatar_crop} name={person.name} width={176} className={profileAvatarClass} />}
               name={profileDisplayName(person.name)}
             />
           </div>

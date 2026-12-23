@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Play, X } from "lucide-react";
 import { gamePageLabels, trailerLabels } from "@clube-do-jogo/domain";
+import { CatalogImage } from "@/components/catalog-image";
 import { FloatingTrailer } from "@/components/floating-trailer";
 import { GalleryImageButton, useGameGallery } from "@/components/game-gallery";
 import { overMediaPill, TrailerUnavailable, useTrailerShot } from "@/components/game-hero";
@@ -73,7 +74,7 @@ export function GameMedia({
         <ul className={cn("game-mosaic", playing && "game-mosaic-strip")} data-count={tiles.length + (trailer && !playing ? 1 : 0)}>
           {trailer && !playing && (
             <li>
-              {still && <img src={still} alt="" aria-hidden decoding="async" className="absolute inset-0 size-full object-cover" {...(still === shot ? guard : {})} />}
+              {still && <CatalogImage src={still} sizes="50vw" alt="" aria-hidden decoding="async" className="absolute inset-0 size-full object-cover" {...(still === shot ? guard : {})} />}
               {stage === "unavailable" ? (
                 <TrailerUnavailable id={id} className="inset-x-4 top-1/2" />
               ) : (
@@ -88,7 +89,7 @@ export function GameMedia({
           )}
           {tiles.map((url, index) => (
             <li key={url} className="group">
-              <GalleryImageButton index={index} title={title} url={url} onShow={show} />
+              <GalleryImageButton index={index} title={title} url={url} sizes={index === 0 && !trailer ? "50vw" : "25vw"} onShow={show} />
               {avatarButton(url)}
             </li>
           ))}

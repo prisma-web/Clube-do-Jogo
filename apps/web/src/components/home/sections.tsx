@@ -68,7 +68,7 @@ export function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
           className={cn("card block overflow-hidden transition-transform press:scale-[0.99]", single ? "w-full max-w-xl" : cardWidth)}
         >
           {post.cover_url && (
-            <GameCover src={post.cover_url} alt="" className={cn("w-full object-cover", single ? "aspect-[2/1]" : "aspect-video")} />
+            <GameCover src={post.cover_url} alt="" sizes="(min-width: 640px) 576px, 100vw" className={cn("w-full object-cover", single ? "aspect-[2/1]" : "aspect-video")} />
           )}
           <span className="block px-4 py-3">
             <span className="line-clamp-2 text-headline text-label">{post.title}</span>

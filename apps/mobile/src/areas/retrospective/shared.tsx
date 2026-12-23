@@ -9,6 +9,7 @@ import { useColor } from '@/theme';
 import { timing } from '@/theme/motion';
 import { Icon, Press, Text } from '@/ui/base';
 import { IconButton } from '@/ui/button';
+import { useCatalogSource } from '@/ui/catalog-image';
 import { Avatar, Poster } from '@/ui/media';
 import { bounded, CLUB_MEMBERS_MAX, FEW_MAX } from '@/ui/bounded';
 import { TrackFill } from '@/ui/track-fill';
@@ -111,6 +112,8 @@ export function StatGrid({ children, columns = 2 }: { children: ReactNode[]; col
   );
 }
 
+export const MEMBER_FACE = 32;
+
 export function MemberPicker({ members, selectedId, onSelect, label }: { members: Profile[]; selectedId: string | null; onSelect: (id: string) => void; label: string }) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} className="flex-row flex-wrap gap-2">
@@ -125,7 +128,7 @@ export function MemberPicker({ members, selectedId, onSelect, label }: { members
             onPress={() => onSelect(member.id)}
             className={`min-h-11 flex-row items-center gap-2 rounded-button py-1 pl-1.5 pr-3.5 ${selected ? 'bg-accent-soft' : 'bg-fill-3'}`}
           >
-            <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={32} />
+            <Avatar src={member.avatar_url} crop={member.avatar_crop} name={member.name} size={MEMBER_FACE} />
             <Text numberOfLines={1} className={`max-w-24 text-subhead ${selected ? 'font-semibold text-accent-text' : 'text-label-2'}`}>
               {retrospectiveMemberName(member)}
             </Text>
@@ -170,9 +173,10 @@ export function GameRowButton({ month, gameId, title, coverUrl, onPress, childre
 export function RoundCover({ src, size, dim }: { src: string | null | undefined; size: number; dim?: boolean }) {
   const [failed, setFailed] = useState(false);
   const url = imageUrl(src);
+  const { source, fallBack } = useCatalogSource(url, size);
   return (
     <View className="overflow-hidden rounded-full bg-fill-3" style={{ width: size, height: size, opacity: dim ? 0.45 : 1 }}>
-      {url && !failed ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => setFailed(true)} style={{ width: size, height: size }} /> : null}
+      {url && !failed ? <Image source={source} cachePolicy="memory-disk" contentFit="cover" transition={timing.fade.duration} onError={() => fallBack() || setFailed(true)} style={{ width: size, height: size }} /> : null}
     </View>
   );
 }

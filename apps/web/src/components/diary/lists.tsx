@@ -28,7 +28,7 @@ export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]
             className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]")}
           >
             {game ? (
-              <Poster src={game.image_url} title={game.title} thumb className="w-full" />
+              <Poster src={game.image_url} title={game.title} thumb sizes="80px" className="w-full" />
             ) : (
               <span className="block aspect-[3/4] w-full rounded-[8px] bg-bg-3 shadow-[inset_0_0_0_0.5px_var(--separator)]" />
             )}

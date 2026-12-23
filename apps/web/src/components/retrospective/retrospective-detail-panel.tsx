@@ -211,7 +211,7 @@ function PersonalOverview({ data, personal, comparison, scale, onSelectStage, on
 function StageHero({ stage }: { stage: RetrospectiveStage }) {
   return (
     <div className="card flex items-center gap-4 p-4 sm:p-5">
-      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} alt={stage.game.title} gameId={stage.game.id} hiddenLink /></span>
+      <span className="block aspect-[3/4] w-20 shrink-0 overflow-hidden rounded-lg sm:w-24"><CoverImage src={gameCoverUrl(stage.game.image_url)} sizes="96px" alt={stage.game.title} gameId={stage.game.id} hiddenLink /></span>
       <div className="min-w-0 flex-1">
         <p className="text-footnote text-label-2">{stage.label}{stage.status === 'active' && <span className="text-accent-text">{retrospectiveCopy.inProgressSuffix}</span>}</p>
         <h2 className="font-display mt-0.5 line-clamp-2 text-title2 text-label">{stage.game.title}</h2>

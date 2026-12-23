@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mediaConfig, mediaPrivateConfig, type MediaConfig, type MediaS3Config } from "./media-config";
 import { checkMediaImage, checkNoteImage, MEDIA_IMAGE_EXTENSION, noteImageKey, noteImageKeyOwnedBy, type MediaImageRule } from "@clube-do-jogo/domain";
 import { createMediaS3Client, PRIVATE_IMMUTABLE_CACHE, validMediaKey, type MediaS3Client } from "./media-s3";
+import { putVariants } from "./media-variants";
 
 let cached: { config: MediaConfig; client: MediaS3Client } | null | undefined;
 
@@ -56,8 +57,12 @@ export async function storePicture(
   if ("problem" in checked) return checked;
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const key = `${folder}/${owner}/${sha256}.${MEDIA_IMAGE_EXTENSION[checked.image.type]}`;
-  if (!(await media.client.head(key)))
+  if (!(await media.client.head(key))) {
+    await putVariants(media.client, key, bytes).catch((error) =>
+      console.error("Image variants failed:", error instanceof Error ? error.message : "unknown error"),
+    );
     await media.client.put(key, bytes, { contentType: checked.image.type, sha256 });
+  }
   return { key, url: publicMediaUrl(media.config, key) };
 }
 
