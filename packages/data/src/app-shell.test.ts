@@ -113,19 +113,17 @@ test('cycles still come when the art of the active one fails', async () => {
   assert.deepEqual(cycles[0].game, lightCycle);
 });
 
-test('cycles stop waiting for art that never answers', async (t) => {
+test('cycles stop waiting for art that never answers, even when the request ignores the abort', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  let aborted = false;
-  const database = unreliableArtDatabase(
-    signal => new Promise(resolve => signal?.addEventListener('abort', () => ((aborted = true), resolve({ data: null, error: { message: 'AbortError' } })))),
-  );
+  let request: AbortSignal | undefined;
+  const database = unreliableArtDatabase(signal => ((request = signal), new Promise(() => {})));
   let cycles: Awaited<ReturnType<typeof readClubCycles>> | undefined;
   void readClubCycles(database, 'club').then(value => (cycles = value));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(cycles, undefined);
   t.mock.timers.tick(2_000);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(aborted, true);
+  assert.equal(request?.aborted, true);
   assert.deepEqual(cycles?.[0].game, lightCycle);
 });
 

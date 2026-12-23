@@ -44,8 +44,14 @@ export async function readClubCycles(database: DatabasePort, clubId: string): Pr
   ).then(({ data }) => (data || []) as unknown as CycleArtRow[], () => []);
   const list = await database.from('club_cycles').select(CYCLE_SELECT).eq('club_id', clubId).order('month', { ascending: false });
   if (list.error) throw list.error;
-  const timer = setTimeout(() => artWait.abort(), ACTIVE_ART_WAIT_MS);
-  const art = await activeArt;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const withoutArt = new Promise<CycleArtRow[]>(resolve => {
+    timer = setTimeout(() => {
+      artWait.abort();
+      resolve([]);
+    }, ACTIVE_ART_WAIT_MS);
+  });
+  const art = await Promise.race([activeArt, withoutArt]);
   clearTimeout(timer);
   return ((list.data || []) as unknown as ClubCycle[]).map(cycle => {
     const own = art.find(row => row.id === cycle.id && row.game_id === cycle.game_id)?.game;
