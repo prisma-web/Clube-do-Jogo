@@ -3,6 +3,7 @@ import type { AuthChangeEvent, AuthPort, AuthSession, SignOutScope } from '../po
 
 export const CF_AUTH_REFRESH_MARGIN_MS = 60_000;
 export const CF_AUTH_RETRY_MS = 10_000;
+export const CF_AUTH_TIMEOUT_MS = 8_000;
 
 export interface RefreshTokenStore {
   get(): Promise<string | null>;

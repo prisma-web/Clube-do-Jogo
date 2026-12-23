@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import type { AuthChangeEvent, AuthSession } from '../port';
-import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
+import { CF_AUTH_REFRESH_MARGIN_MS, CF_AUTH_RETRY_MS, CF_AUTH_TIMEOUT_MS, CfAuthError, createCfAuthPort, type CfAuthOptions, type CfAuthPort, type RefreshTokenStore } from './cf-auth';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const START = Date.parse('2026-12-13T12:00:00Z');
@@ -743,5 +743,129 @@ describe('createCfAuthPort in the app', () => {
       assert.equal(events.some(([event]) => event === 'SIGNED_IN'), false);
       if (overtake === 'signOut') assert.equal(await port.session(), null);
     }
+  });
+});
+
+describe('a refresh the server does not answer in time', () => {
+  const isTimeout = (error: unknown) => error instanceof CfAuthError && error.code === 'timeout';
+  const never = () => new Promise<Response>(() => {});
+
+  for (const platform of ['web', 'mobile'] as const) {
+    const options = (store: MemoryStore) => ({ platform, ...(platform === 'mobile' ? { refreshTokenStore: store } : {}) });
+
+    it(`stops every ${platform} caller at the limit, keeps the session and lets the next call ask again`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const store = new MemoryStore('T1');
+      let reply: () => Reply = never;
+      const { port, calls, events, record } = setup(options(store), { '/v1/auth/refresh': () => reply() });
+      record();
+      const waiting = Promise.allSettled([port.session(), port.getAccessToken(), port.verifiedUserId()]);
+      await flush();
+      mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+      for (const result of await waiting) assert.ok(result.status === 'rejected' && isTimeout(result.reason));
+      assert.equal(store.token, 'T1');
+      assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+
+      reply = () => tokens(2, platform === 'mobile' ? 'T2' : undefined);
+      assert.equal(await port.getAccessToken(), 'access-2');
+      assert.equal(calls.length, 2);
+    });
+
+    it(`signs the ${platform} in by itself when the answer lands after the limit`, async () => {
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const store = new MemoryStore('T1');
+      const slow = deferred<Response>();
+      const { port, calls, events, record } = setup(options(store), { '/v1/auth/refresh': () => slow.promise });
+      record();
+      const first = assert.rejects(port.session(), isTimeout);
+      await flush();
+      mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+      await first;
+      await flush();
+      slow.resolve(tokens(1, platform === 'mobile' ? 'T2' : undefined));
+      await flush();
+      assert.deepEqual(events.map(([event, session]) => [event, session?.userId ?? null]), [['INITIAL_SESSION', null], ['SIGNED_IN', USER]]);
+      assert.equal(await port.getAccessToken(), 'access-1');
+      assert.equal(calls.length, 1);
+      if (platform === 'mobile') assert.equal(store.token, 'T2');
+    });
+  }
+
+  it('stops at the limit when the answer starts and its body never ends', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { port } = setup({}, { '/v1/auth/refresh': () => new Response(new ReadableStream({}), { headers: { 'content-type': 'application/json' } }) });
+    const waiting = assert.rejects(port.session(), isTimeout);
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    await waiting;
+  });
+
+  it('cancels the stuck request when it asks again and ignores what it answers later', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const stuck = deferred<Response>();
+    const signals: Array<AbortSignal | null | undefined> = [];
+    const store = new MemoryStore('T1');
+    const { port, events, record } = setup({
+      platform: 'mobile',
+      refreshTokenStore: store,
+      fetch: async (_input, init) => {
+        signals.push(init?.signal);
+        return signals.length === 1 ? stuck.promise : tokens(2, 'T2');
+      },
+    });
+    record();
+    const first = assert.rejects(port.session(), isTimeout);
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    await first;
+    assert.equal(signals[0]?.aborted, false);
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.equal(signals[0]?.aborted, true);
+    stuck.resolve(Response.json({ error: 'refresh_token_reused' }, { status: 401 }));
+    await flush();
+    assert.equal(await port.getAccessToken(), 'access-2');
+    assert.equal(store.token, 'T2');
+    assert.equal(events.some(([event]) => event === 'SIGNED_OUT'), false);
+  });
+
+  it('announces the sign-out when the server refuses the session after the limit', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const slow = deferred<Response>();
+    const store = new MemoryStore('T1');
+    const { port, events, record } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/refresh': () => slow.promise });
+    record();
+    const first = assert.rejects(port.session(), isTimeout);
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    await first;
+    await flush();
+    slow.resolve(Response.json({ error: 'invalid_grant' }, { status: 401 }));
+    await flush();
+    assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'SIGNED_OUT']);
+    assert.equal(store.token, null);
+  });
+
+  it('keeps using the live access token while its early renewal hangs', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let hang = false;
+    const { port, clock } = setup({}, { '/v1/auth/refresh': () => (hang ? never() : tokens(1)) });
+    await port.session();
+    hang = true;
+    clock.now += TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS;
+    const token = port.getAccessToken();
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    assert.equal(await token, 'access-1');
+  });
+
+  it('leaves no pending timer once the refresh answers', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { port, events, record } = setup();
+    record();
+    assert.equal(await port.getAccessToken(), 'access-1');
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS * 2);
+    await flush();
+    assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
+    assert.equal(await port.getAccessToken(), 'access-1');
   });
 });

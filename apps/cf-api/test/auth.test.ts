@@ -379,27 +379,74 @@ describe("POST /v1/auth/refresh", () => {
     assert.ok(rotated && rotated !== refreshToken);
   });
 
-  it("lets a racing tab reuse the old token for ten seconds without minting a second refresh token", async () => {
+  it("gives a racing tab the same next refresh token instead of minting a second one", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
-    await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
     h.advance(5_000);
     const racing = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
     assert.equal(racing.status, 200);
     const body = await json<TokenResponse>(racing);
     assert.ok(body.access_token);
-    assert.equal(body.refresh_token, undefined);
+    assert.equal(body.refresh_token, next);
   });
 
-  it("revokes the whole session when an old token comes back after the grace window", async () => {
+  it("rotates once when two tabs send the same token at the same moment", async () => {
     const h = createHarness();
     const { refreshToken } = await h.signInWeb(ana);
-    const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    const replies = await Promise.all([1, 2].map(() => h.post("/v1/auth/refresh", undefined, webCookie(refreshToken))));
+    assert.deepEqual(replies.map((reply) => reply.status), [200, 200]);
+    const [first, second] = replies.map((reply) => /__Host-refresh_token=([^;]+)/.exec(reply.headers.get("set-cookie") ?? "")?.[1]);
+    assert.ok(first && first !== refreshToken);
+    assert.equal(second, first);
+  });
+
+  for (const away of [2_000, 60_000, 24 * 60 * 60 * 1000]) {
+    it(`keeps the session of a client that lost the reply and asks again ${away / 1000} s later`, async () => {
+      const h = createHarness();
+      const { refreshToken } = await h.signInWeb(ana);
+      await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
+      h.advance(away);
+      const retried = await h.post("/v1/auth/refresh", undefined, webCookie(refreshToken));
+      assert.equal(retried.status, 200);
+      const recovered = /__Host-refresh_token=([^;]+)/.exec(retried.headers.get("set-cookie") ?? "")?.[1];
+      assert.ok(recovered && recovered !== refreshToken);
+      h.advance(14 * 60_000);
+      assert.equal((await h.post("/v1/auth/refresh", undefined, webCookie(recovered))).status, 200);
+      assert.equal(activeSessions(h), 1);
+    });
+  }
+
+  it("lets a racing tab through for ten seconds even after the next token was used", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    await h.post("/v1/auth/refresh", { refresh_token: next });
+    h.advance(5_000);
+    const racing = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
+    assert.equal(racing.status, 200);
+    assert.equal((await json<TokenResponse>(racing)).refresh_token, undefined);
+  });
+
+  it("revokes the whole session when an old token comes back after its successor was used", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    const { refresh_token: current } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: next }));
     h.advance(10_001);
     const reused = await h.post("/v1/auth/refresh", { refresh_token: refreshToken });
     assert.equal(reused.status, 401);
     assert.deepEqual(await reused.json(), { error: "refresh_token_reused" });
     assert.equal((await h.post("/v1/auth/refresh", { refresh_token: current })).status, 401);
+  });
+
+  it("does not reopen a signed-out session for the token before the last one", async () => {
+    const h = createHarness();
+    const { refreshToken } = await h.signInWeb(ana);
+    const { refresh_token: next } = await json<TokenResponse>(await h.post("/v1/auth/refresh", { refresh_token: refreshToken }));
+    await h.post("/v1/auth/logout", { refresh_token: next });
+    assert.equal((await h.post("/v1/auth/refresh", { refresh_token: refreshToken })).status, 401);
+    assert.equal(activeSessions(h), 0);
   });
 
   it("refuses unknown and expired tokens and clears a stale cookie", async () => {
