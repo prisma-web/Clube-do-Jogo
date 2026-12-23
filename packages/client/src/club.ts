@@ -22,12 +22,13 @@ export function useCycles() {
 
 export async function readSharedCycles(queryClient: QueryClient, scope: ClubScope, isCurrent: () => boolean): Promise<CycleState> {
   const queryKey = keys.cycles(scope);
+  const startedAt = Date.now();
   try {
     const state = await scope.dataClient.readCycles(scope.isDemo);
     if (isCurrent()) queryClient.setQueryData(queryKey, state);
     return state;
   } catch (error) {
-    if (isCurrent()) failQuery(queryClient, queryKey, error);
+    if (isCurrent()) failQuery(queryClient, queryKey, error, startedAt);
     throw error;
   }
 }

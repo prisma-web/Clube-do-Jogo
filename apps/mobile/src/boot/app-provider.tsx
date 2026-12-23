@@ -515,7 +515,10 @@ export function AppProvider({ children }: { children: React.ReactNode }): React.
       if (generation === generationRef.current) setState(previous => ({ ...previous, switchingClubId: null }));
     };
     const loaded = await loadClubSession(userId, clubId).catch((reason: unknown) => {
-      if (generation === generationRef.current) setState(previous => ({ ...previous, ...before, switchingClubId: null }));
+      if (generation === generationRef.current) {
+        generationRef.current = generation - 1;
+        setState(previous => ({ ...previous, ...before, switchingClubId: null }));
+      }
       throw reason;
     });
     if (generation !== generationRef.current || stateRef.current.userId !== userId || stateRef.current.isDemo) return settle();

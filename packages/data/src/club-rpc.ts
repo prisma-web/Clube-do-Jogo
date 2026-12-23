@@ -4,10 +4,12 @@ import type { DatabasePort } from './port';
 
 export class ClubRpcError extends UserFacingError {
   readonly key: string | null;
-  constructor(message: string, key: string | null = null) {
+  readonly cause: unknown;
+  constructor(message: string, key: string | null = null, cause?: unknown) {
     super(message);
     this.name = 'ClubRpcError';
     this.key = key;
+    this.cause = cause;
   }
 }
 
@@ -21,13 +23,13 @@ function forbiddenText(error: BackendErrorLike) {
 
 export function clubRpcError(error: unknown, fallback: string): ClubRpcError {
   if (error instanceof ClubRpcError) return error;
-  if (error instanceof UserFacingError) return new ClubRpcError(error.message);
+  if (error instanceof UserFacingError) return new ClubRpcError(error.message, null, error);
   const backend = (error && typeof error === 'object' ? error : {}) as BackendErrorLike;
   const stable = stableError(backend);
-  if (stable?.kind === 'forbidden') return new ClubRpcError(forbiddenText(backend), stable.key);
-  if (stable) return new ClubRpcError(stable.text, stable.key);
-  if (isNetworkError(error)) return new ClubRpcError(OFFLINE_MESSAGE, 'offline');
-  return new ClubRpcError(clubErrorMessage(error, fallback));
+  if (stable?.kind === 'forbidden') return new ClubRpcError(forbiddenText(backend), stable.key, error);
+  if (stable) return new ClubRpcError(stable.text, stable.key, error);
+  if (isNetworkError(error)) return new ClubRpcError(OFFLINE_MESSAGE, 'offline', error);
+  return new ClubRpcError(clubErrorMessage(error, fallback), null, error);
 }
 
 export async function callRpc<T>(

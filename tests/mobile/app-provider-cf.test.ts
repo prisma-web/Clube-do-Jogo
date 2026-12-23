@@ -291,6 +291,87 @@ test('a failed cycles read is an error in the app, unless a copy with games is s
   assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
 });
 
+test('a club known to have no cycles opens from its copy and shows the error once the read fails, even offline', async (t) => {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms && ms >= 1_000 && ms <= 8_000 ? 1 : ms, ...rest)) as typeof setTimeout);
+  const [{ useAppInternal }, { useClubCycle }] = await Promise.all([appProvider, import('../../apps/mobile/src/areas/club/use-club-cycle')]);
+  const clubId = '33333333-3333-4333-8333-333333333333';
+  let answer: Reply = async () => Response.json([]);
+  let view: ReturnType<typeof useClubCycle> | null = null;
+  const Cycle = () => {
+    view = useClubCycle();
+    return null;
+  };
+  const ClubScreen = () => {
+    const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
+    const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+    return React.createElement(ClientProvider, { value: session }, ready && userId ? React.createElement(Cycle) : null);
+  };
+  const app = await openApp(online, true, {
+    Child: ClubScreen,
+    rest(url) {
+      if (url.pathname.endsWith('/club_memberships')) return [{ role: 'owner', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      return answer();
+    },
+  });
+  t.after(app.close);
+  const shown = () => ({ loaded: view?.loaded, failed: view?.failed, noCycleYet: view?.noCycleYet });
+  await app.until('the empty club', () => !!view?.noCycleYet);
+
+  const pending = Promise.withResolvers<Response>();
+  answer = () => pending.promise;
+  await act(async () => {
+    for (const listener of network) listener({ isConnected: false });
+    await tick();
+  });
+  const refreshed = app.current().refresh().catch((error: unknown) => error);
+  await act(tick);
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: true });
+  await act(async () => {
+    pending.reject(new TypeError('Network request failed'));
+    assert.ok((await refreshed) instanceof Error);
+  });
+  await act(tick);
+  assert.deepEqual(shown(), { loaded: false, failed: true, noCycleYet: false });
+  await act(async () => {
+    for (const listener of network) listener({ isConnected: true });
+    await tick();
+  });
+});
+
+test('a club switch that fails keeps the reread waiting for the connection', async (t) => {
+  const { useAppInternal } = await appProvider;
+  const clubs = ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444'];
+  let answer: Reply = async () => Response.json({ message: 'boom' }, { status: 500 });
+  const Screen = () => {
+    useAppInternal();
+    return null;
+  };
+  const app = await openApp(online, true, {
+    Child: Screen,
+    rest(url) {
+      const asked = url.searchParams.get('club_id');
+      if (url.pathname.endsWith('/club_memberships')) return clubs.filter((id) => !asked || asked === `eq.${id}`).map((id, index) => ({ role: 'owner', joined_at: `2026-01-0${index + 1}`, clubs: { id, name: `Clube ${index + 1}`, slug: `clube-${index + 1}`, archived_at: null, club_settings: null } }));
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      return answer();
+    },
+  });
+  t.after(app.close);
+  await app.until('the open club', () => !!app.current().clubId);
+  const opened = app.current().clubId;
+  const other = clubs.find((id) => id !== opened)!;
+  await act(async () => {
+    await assert.rejects(app.current().selectClub(other));
+  });
+  assert.equal(app.current().clubId, opened);
+
+  answer = async () => Response.json([{ id: 'c1', month: '2026-10', status: 'closed', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }]);
+  await act(async () => app.returnToForeground(online));
+  await app.until('the months of the open club', () => app.current().months.includes('2026-10'));
+  assert.equal(app.current().clubId, opened);
+});
+
 const refusedCycles: Reply = async () => Response.json({ message: 'boom' }, { status: 500 });
 const hungCycles: Reply = () => new Promise(() => undefined);
 

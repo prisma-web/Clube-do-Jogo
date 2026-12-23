@@ -205,8 +205,9 @@ What makes the app feel fast between screens. Measured on the emulator with `EXP
   (`src/boot/query-storage.ts`) plus `PERSISTED_CACHE.version`: bump the version when a persisted query changes its
   data shape. Entries older than 3 days are discarded. Demo mode is never persisted. A query whose reread failed
   keeps its saved copy, and what reaches the disk is the data without the failure; the copy goes only when the server
-  refused the access (`ACCESS_REFUSED`). A read that failed under load, by timeout or by the network is not repeated:
-  `shouldRetryQuery` reads the reason through `cause`, because `DataError` carries the member's message outside.
+  refused the access (`ACCESS_REFUSED`), and a refused copy stays off the disk until the server answers again. A screen
+  shows its error only when it has nothing to show (`isLoadingError`, not `isError`). A read that failed under load, by timeout or by the network is not repeated:
+  `shouldRetryQuery` reads the reason through `cause`, because `DataError` and `ClubRpcError` carry the member's message outside.
 - **Boot.** The member's last session (`src/boot/session-snapshot.ts`, MMKV, checked against member, format version
   and 3 days) ends the splash before the network; memberships, stored club, profile and cycles load in parallel.
   With nothing saved, a cycles read that fails does not fail the session: the account and the club list open, the

@@ -10,8 +10,8 @@ export const QUERY_TIMES = {
   retryDelay: 4_000,
 } as const;
 
-const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|\b(429|5\d\d)\b/i;
-const ACCESS_REFUSED = /\b(42501|P0001|P0002|403|404)\b/;
+const OVERLOAD_ERROR = /57014|PGRST00[0-3]|timeout|timed out|fetch failed|network|(?:\b|_)(429|5\d\d)\b/i;
+const ACCESS_REFUSED = /(?:\b|_)(42501|P0001|P0002|403|404)\b/;
 
 function errorText(error: unknown): string {
   const parts: unknown[] = [];
@@ -134,9 +134,14 @@ function persistedKind(key: QueryKey): boolean {
   return !(head === 'club' && UNPERSISTED_CLUB_PARTS.has(key[4]));
 }
 
-function worthSaving({ queryKey, state }: Pick<Query, 'queryKey' | 'state'>): boolean {
+const refusedCopies = new WeakMap<object, number>();
+
+const isRefused = ({ status, error }: Query['state']) => status === 'error' && ACCESS_REFUSED.test(errorText(error));
+
+function worthSaving(query: Pick<Query, 'queryKey' | 'state'>): boolean {
+  const { queryKey, state } = query;
   if (!persistedKind(queryKey) || state.data === undefined) return false;
-  return state.status === 'success' || !ACCESS_REFUSED.test(errorText(state.error));
+  return !isRefused(state) && refusedCopies.get(query) !== state.dataUpdatedAt;
 }
 
 export function isPersistable(query: Pick<Query, 'queryKey' | 'state'>): boolean {
@@ -265,6 +270,7 @@ export function persistQueries(input: { queryClient: QueryClient; storage: Cache
       if (stopped) return;
       unsubscribe = queryClient.getQueryCache().subscribe((event) => {
         if (event.type !== 'added' && event.type !== 'removed' && event.type !== 'updated') return;
+        if (isRefused(event.query.state)) refusedCopies.set(event.query, event.query.state.dataUpdatedAt);
         dirty = true;
         if (timer === null && cancelIdle === null) timer = setTimeout(later, PERSISTED_CACHE.throttle);
       });
@@ -292,10 +298,10 @@ export function patchQuery<T>(queryClient: QueryClient, queryKey: QueryKey, upda
   return true;
 }
 
-export function failQuery(queryClient: QueryClient, queryKey: QueryKey, error: unknown): void {
+export function failQuery(queryClient: QueryClient, queryKey: QueryKey, error: unknown, startedAt: number): void {
   const query = queryClient.getQueryCache().build(queryClient, { queryKey });
-  const { data, fetchStatus, errorUpdateCount } = query.state;
-  if (data !== undefined || fetchStatus === 'fetching') return;
+  const { dataUpdatedAt, fetchStatus, errorUpdateCount } = query.state;
+  if (dataUpdatedAt >= startedAt || fetchStatus === 'fetching') return;
   query.setState({ status: 'error', error: error as Error, errorUpdatedAt: Date.now(), errorUpdateCount: errorUpdateCount + 1 });
 }
 

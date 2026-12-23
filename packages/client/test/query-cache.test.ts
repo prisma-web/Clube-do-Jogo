@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import { onlineManager, QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
-import { createDataClient, DataError } from '@clube-do-jogo/data';
+import { clubRpcError, createDataClient, DataError } from '@clube-do-jogo/data';
 import { keys } from '../src/keys';
 import {
   belongsTo,
   createQueryCacheKeeper,
   createQueryClient,
+  failQuery,
   isPlainData,
   PERSISTED_CACHE,
   refetchWhenOld,
@@ -400,7 +401,7 @@ async function openings(storage: CacheStorage, epoch: number, userId = 'user-1')
     await settle();
     running.stop();
   };
-  return { client, scope, close };
+  return { client, scope, running, close };
 }
 
 const CYCLES = { cycles: [{ month: '2026-12' }], months: ['2026-12'], activeMonth: '2026-12' };
@@ -439,7 +440,7 @@ test('a failed reread keeps every saved list for the later openings', async () =
 });
 
 test('a list the server no longer lets the member read leaves the disk', async () => {
-  for (const cause of [{ code: '42501', message: 'Membership required' }, { code: 'P0001', message: 'club_not_found' }, { status: 403, message: 'Forbidden' }]) {
+  for (const cause of [{ code: '42501', message: 'Membership required' }, { code: 'P0001', message: 'club_not_found' }, { status: 403, message: 'Forbidden' }, { code: 'http_403', message: 'Forbidden' }]) {
     const storage = memory();
     const first = await openings(storage, 1);
     const members = keys.members(first.scope, false);
@@ -452,6 +453,48 @@ test('a list the server no longer lets the member read leaves the disk', async (
     assert.deepEqual(next.client.getQueryData(keys.game(next.scope, 'g1')), { id: 'g1' });
     await next.close();
   }
+});
+
+test('a list refused by a club action also leaves the disk', async () => {
+  const storage = memory();
+  const first = await openings(storage, 1);
+  const meetings = keys.meetings(first.scope, 'club-1');
+  first.client.setQueryData(meetings, [{ id: 'm1' }]);
+  await reread(first, meetings, clubRpcError({ code: '42501', message: 'Membership required' }, 'Não foi possível carregar os encontros.'));
+  await first.close();
+  const next = await openings(storage, 2);
+  assert.equal(next.client.getQueryData(keys.meetings(next.scope, 'club-1')), undefined);
+  await next.close();
+});
+
+test('a refused list stays off the disk when the network fails next, until the server answers again', async () => {
+  const storage = memory();
+  const app = await openings(storage, 1);
+  const members = keys.members(app.scope, false);
+  const stored = () => storage.getItem(persistedCacheKey('user-1')) ?? '';
+  app.client.setQueryData(members, [{ id: 'bia' }], { updatedAt: Date.now() - 1_000 });
+  await reread(app, members, new DataError('ler membros', 'Não foi possível carregar os membros.', { code: '42501', message: 'Membership required' }));
+  await reread(app, members, new TypeError('Network request failed'));
+  app.running.flush();
+  await settle();
+  assert.doesNotMatch(stored(), /bia/);
+
+  app.client.setQueryData(members, [{ id: 'bia' }, { id: 'caio' }]);
+  await reread(app, members, new TypeError('Network request failed'));
+  await app.close();
+  assert.match(stored(), /caio/);
+});
+
+test('a read made outside the hooks reports its failure over an older copy, never over a newer answer', () => {
+  const client = new QueryClient();
+  const key = keys.clubCycles(session(1), 'club-1');
+  const failure = new Error('timeout');
+  client.setQueryData(key, NO_CYCLES, { updatedAt: 1_000 });
+  failQuery(client, key, failure, 1_000);
+  assert.equal(client.getQueryState(key)?.status, 'success');
+  failQuery(client, key, failure, 1_001);
+  assert.equal(client.getQueryState(key)?.status, 'error');
+  assert.deepEqual(client.getQueryData(key), NO_CYCLES);
 });
 
 test('a copy kept after a failed reread never reaches another member nor outlives the sign-out', async () => {
@@ -493,6 +536,8 @@ test('the reason a read failed decides the retry even when the message shown to 
   const shown = (cause: unknown) => new DataError('ler ciclos', 'Não foi possível carregar os ciclos do clube.', cause);
   assert.equal(shouldRetryQuery(0, shown({ code: '', message: 'Error: timeout' })), false);
   assert.equal(shouldRetryQuery(0, shown({ code: '57014', message: 'canceling statement due to statement timeout' })), false);
+  assert.equal(shouldRetryQuery(0, shown({ code: 'http_503', message: 'Unavailable' })), false);
+  assert.equal(shouldRetryQuery(0, clubRpcError({ code: '', message: 'Error: timeout' }, 'Não foi possível carregar os encontros.')), false);
   assert.equal(shouldRetryQuery(0, shown({ code: 'XX000', message: 'internal error' })), true);
   assert.equal(shouldRetryQuery(1, shown({ code: 'XX000', message: 'internal error' })), false);
   const loop = new Error('unknown') as Error & { cause?: unknown };
