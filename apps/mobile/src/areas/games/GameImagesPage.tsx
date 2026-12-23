@@ -1,10 +1,12 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useGame, useGameMugshots } from '@clube-do-jogo/client';
 import { gameGalleryImages } from '@clube-do-jogo/domain';
 import { useApp } from '@/boot/app-provider';
 import { go, goBack } from '@/lib/nav';
 import { EmptyState } from '@/ui/feedback';
+import { catalogSource } from '@/ui/catalog-image';
 import { imageUrl } from '@/platform/config';
+import { galleryCard } from './GameSections';
 import { resolvedImages, resolvedMugshots } from './images';
 import { ImageViewer } from './ImageViewer';
 import { notesPath } from './paths';
@@ -14,6 +16,7 @@ export type ImageSource = 'midia' | 'capa' | 'personagens' | 'anotacoes';
 
 export function GameImagesPage({ gameId, source, initial }: { gameId: string; source: ImageSource; initial: number }) {
   const { userId } = useApp();
+  const { width } = useWindowDimensions();
   const game = useGame(gameId).data;
   const mugshots = useGameMugshots(gameId, source === 'personagens').data;
   if (source === 'anotacoes') {
@@ -51,6 +54,7 @@ export function GameImagesPage({ gameId, source, initial }: { gameId: string; so
   return (
     <ImageViewer
       images={images}
+      previews={images.map((url) => catalogSource(url, galleryCard(width, images.length).imageWidth))}
       title={game.title}
       initial={initial}
       labelFor={(i) => `Cena ${i + 1} de ${game.title}`}

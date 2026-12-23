@@ -1008,6 +1008,11 @@ banco não mudam. O site e o app usam as variantes por padrão: nenhuma variáve
       (simulação, não grava) e confira `pendingObjects` 0. Se faltar alguma, `npm run media:catalog-variants -- --execute`
       (opcional `--limit 200` primeiro) até `pendingObjects` e `failed` serem 0. Uma variante ausente não quebra a
       tela, mas custa um pedido 404 antes do original.
+- [ ] Antes do merge que acrescenta `.w960` (capturas) e `.w160`/`.w320` (avatares), rode de novo no branch dele, com as
+      `MEDIA_*` de produção: `npm run media:catalog-variants` (simulação), `-- --execute --limit 50`, confira algumas no
+      navegador e depois `-- --execute` até `pendingObjects` e `failed` serem 0. Só cria objetos.
+- [ ] Logo depois do deploy desse merge, rode `npm run media:catalog-variants -- --execute` mais uma vez: um avatar
+      enviado entre a primeira gravação e o deploy ainda não tem as variantes.
 - [ ] Na Vercel (Production), confira que `NEXT_PUBLIC_CATALOG_VARIANTS` não existe ou não vale `0`.
 - [ ] Depois do deploy, abra `/jogos` e confira no navegador que as capas vêm de `.w200.webp` ou `.w400.webp`.
 - [ ] Reverter: `NEXT_PUBLIC_CATALOG_VARIANTS=0` na Vercel e novo deploy; `EXPO_PUBLIC_CATALOG_VARIANTS=0` no

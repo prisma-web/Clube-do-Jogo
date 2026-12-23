@@ -1,36 +1,17 @@
-import sharp from "sharp";
-import { catalogVariantUrl } from "../../packages/domain/src/catalog-cover.ts";
+import { catalogVariantUrl, imageVariantWidths } from "../../packages/domain/src/catalog-cover.ts";
+import { makeVariant, putVariants } from "../../apps/web/src/lib/media-variants.ts";
 
-export const VARIANT_QUALITY = 78;
-export const ORIGINAL_KEY = /^catalog\/(covers|screenshots)\/[0-9a-f]{64}\.webp$/;
+export { makeVariant, putVariants };
 
-export function variantWidths(key) {
-  const match = ORIGINAL_KEY.exec(key);
-  if (!match) return [];
-  return match[1] === "covers" ? [200, 400] : [640];
-}
+export const ORIGINAL_KEY = /^(?:catalog\/(?:covers|screenshots)\/[0-9a-f]{64}\.webp|avatars\/[0-9a-f-]{36}\/[0-9a-f]{64}\.(?:webp|jpg|png))$/;
+
+export const variantWidths = (key) => (ORIGINAL_KEY.test(key) ? [...imageVariantWidths(key)] : []);
 
 export const variantKey = (key, width) => catalogVariantUrl(key, width);
 
-export async function makeVariant(body, width) {
-  return sharp(body, { limitInputPixels: 24_000_000 })
-    .resize({ width, withoutEnlargement: true })
-    .webp({ quality: VARIANT_QUALITY })
-    .toBuffer();
-}
-
-export async function putVariants(client, key, body, { missing } = {}) {
-  const widths = missing ?? variantWidths(key);
-  for (const width of widths) {
-    const image = await makeVariant(body, width);
-    await client.put(variantKey(key, width), image, { contentType: "image/webp" });
-  }
-  return widths.length;
-}
-
 export async function planBackfill(client, { limit } = {}) {
   const keys = [];
-  for (const prefix of ["catalog/covers/", "catalog/screenshots/"]) keys.push(...(await client.list(prefix)));
+  for (const prefix of ["catalog/covers/", "catalog/screenshots/", "avatars/"]) keys.push(...(await client.list(prefix)));
   const originals = keys.filter((key) => ORIGINAL_KEY.test(key));
   const have = new Set(keys);
   const pending = [];
@@ -66,7 +47,7 @@ export async function runBackfill(client, { execute = false, limit, concurrency 
         try {
           const body = await client.get(entry.key);
           if (!body) throw new Error("original vanished");
-          report.created += await putVariants(client, entry.key, body, { missing: entry.missing });
+          report.created += await putVariants(client, entry.key, body, entry.missing);
         } catch (error) {
           report.failed++;
           if (report.failures.length < 20) report.failures.push(`${entry.key}: ${error instanceof Error ? error.message : error}`);

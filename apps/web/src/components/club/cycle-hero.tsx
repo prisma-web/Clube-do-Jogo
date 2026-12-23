@@ -26,6 +26,7 @@ import {
   gameCoverUrl,
   clubProgressAccessibleLabel,
   groupProgress,
+  PHONE_SHOT_SIZES,
   type GameStatus,
 } from "@clube-do-jogo/domain";
 
@@ -128,7 +129,7 @@ export const CycleActions = personal(function CycleActions({ game, onStatus }: {
 
 const GLOW_PX = 32;
 const GLOW_BOX = 1024;
-const ART_SIZES = "(min-width: 720px) max(42vw, 640px), 100vw";
+const ART_SIZES = `${PHONE_SHOT_SIZES}, (min-width: 720px) max(42vw, 640px), 100vw`;
 const POSTER_SIZES = "(min-width: 640px) 144px, 112px";
 
 function ArtGlow({ src, sizes }: { src: string; sizes: string }) {

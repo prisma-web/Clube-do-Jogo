@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useGameRegistros, useNoteTimes } from '@clube-do-jogo/client';
 import { currentRating, cycleGameName, cycleTiming, GAME_STATUS_LABELS, gameCoverUrl, type ClubCycle, type Game, type GameProgress, type GameStatus } from '@clube-do-jogo/domain';
@@ -70,7 +70,9 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
   const posterRadius = usePosterRadius();
   const [broken, setBroken] = useState<string | null>(null);
   const screenshot = imageUrl(game.screenshot_urls?.[0]);
-  const art = screenshot === broken ? null : screenshot;
+  const { width } = useWindowDimensions();
+  const { source: shot, fallBack: shotFallBack } = useCatalogSource(screenshot, width);
+  const art = screenshot === broken ? null : shot;
   const { source: poster, fallBack } = useCatalogSource(game.image_url ? imageUrl(gameCoverUrl(game.image_url)) : null, POSTER_WIDTH);
   const glow = art || poster;
   const name = cycleGameName(cycle, { withYear: past });
@@ -81,7 +83,7 @@ export function CycleHero({ game, cycle, past = false, rows, onOpenProgress, act
       {glow ? <ArtGlow src={glow} onError={art ? undefined : fallBack} /> : null}
       {art ? (
         <Press feedback="none" label={game.title} onPress={open} accessible={false} importantForAccessibility="no-hide-descendants">
-          <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => setBroken(art)} style={styles.art} className="bg-fill-3" />
+          <Image source={art} contentFit="cover" cachePolicy="memory-disk" onError={() => shotFallBack() || setBroken(screenshot)} style={styles.art} className="bg-fill-3" />
         </Press>
       ) : null}
       <View className="gap-4 p-4">

@@ -9,7 +9,7 @@ import { avatarImageStyle, avatarImageWidth } from '@clube-do-jogo/domain';
 
 export { DEFAULT_AVATAR_CROP, normalizeAvatarCrop, avatarImageStyle } from '@clube-do-jogo/domain';
 
-export function Avatar({ src, name, crop, className, width = 96, onImageError }: { src?: string | null; name?: string | null; crop?: AvatarCrop | null; className?: string; width?: number; onImageError?: (src: string) => void }) {
+export function Avatar({ src, name, crop, className, width = 48, onImageError }: { src?: string | null; name?: string | null; crop?: AvatarCrop | null; className?: string; width?: number; onImageError?: (src: string) => void }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = Boolean(src) && src !== failedSrc;
   return (
