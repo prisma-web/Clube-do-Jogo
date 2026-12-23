@@ -319,11 +319,19 @@ loading boundary the old page stays until the server answers (our `proxy.ts` che
   `loading.tsx`, so a `loading.tsx` beside the parent's page would become the fallback of every child route.
 - **Static routes** (no dynamic segment, no `searchParams`) are prefetched whole; `/legal/[page]` is static through
   `generateStaticParams`.
-- **The commit is instant once the route is prefetched**: in production `<Link>` prefetches when it enters the
-  viewport and on touch start, `AppShell` prefetches the sections and the club switcher its clubs. A programmatic
-  `router.push` to a route nobody prefetched still waits for the server's first bytes, so prefetch its target when
-  the control that leads there appears. `unstable_instant` and Cache Components are not used: they are not stable
-  in Next 16.2 and would change caching for every route and API handler.
+- **The commit is instant once the route is prefetched**, so prefetch what the member can tap now and nothing else.
+  `lib/link-prefetch.ts` holds the policy and `AppLink` applies it: a link is prefetched when at least half of it is on
+  screen, after 300 ms if the page was just scrolled, and at once on touch, hover or focus. The query is dropped,
+  because Next serves every query of a page from one prefetch, and a link to the open page is skipped.
+  `<AppLink prefetch={false}>` (footers, legal pages) waits for the touch, and so does every content link with data
+  saving or a 2G connection. A link that stays on screen past the cache lifetime is prefetched again when touched or
+  when it comes back on screen. The tab bar, the rail and the public header use Next's own prefetch through
+  `tabPrefetch`, because they stay mounted while the page changes.
+  A programmatic `router.push` to a route nobody prefetched still waits for the server's first bytes, so prefetch its
+  target when the control that leads there appears. `unstable_instant` and Cache Components are not used: they are not
+  stable in Next 16.2 and would change caching for every route and API handler. Two alternatives were measured and
+  dropped in December 2026: a fixed 300 ms wait on every link, and one link per route type first. Both made an early
+  tap up to 300 ms slower.
 - **Skeletons follow the app's rule:** `RouteSkeleton` and `DelayedSkeleton` (`components/ui/skeleton.tsx`) paint in
   the first frame, and `.ui-skeleton` pulses from its first frame; the content replaces them with no fade.
 - **The phone tab bar prepares at touch-down too** (`useTabPress`, `components/use-tab-press.ts`, on the same

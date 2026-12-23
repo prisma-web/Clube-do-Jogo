@@ -19,7 +19,7 @@ import {
   supportLabels,
   type OAuthProvider,
 } from "@clube-do-jogo/domain";
-import Link from "next/link";
+import Link from "@/components/app-link";
 import { createClient } from "@/lib/supabase/client";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { webCf, type WebCfPorts } from "@/lib/cf-ports";
@@ -64,16 +64,16 @@ export function AuthScreen({ loading = false }: { loading?: boolean }) {
 function LegalFooter() {
   return (
     <>
-      <Link scroll={false} className="hit inline-flex min-h-8 items-center px-4 text-footnote font-medium text-accent-text" href={SUPPORT_PATH}>
+      <Link prefetch={false} scroll={false} className="hit inline-flex min-h-8 items-center px-4 text-footnote font-medium text-accent-text" href={SUPPORT_PATH}>
         {supportLabels.signInHelp}
       </Link>
       <p className="text-footnote text-label-3">
         Ao continuar você aceita os{" "}
-        <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
+        <Link prefetch={false} scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/termos">
           Termos
         </Link>{" "}
         e a{" "}
-        <Link scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
+        <Link prefetch={false} scroll={false} className="text-label-2 underline underline-offset-2" href="/legal/privacidade">
           Privacidade
         </Link>
         .

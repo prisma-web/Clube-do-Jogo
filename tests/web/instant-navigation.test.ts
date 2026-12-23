@@ -99,6 +99,86 @@ test('a game page opens at the tap with its own skeleton or its cached data', as
   await hold.release();
 });
 
+function watchPrefetches(page: Page) {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (isPrefetch(request)) asked.push(new URL(request.url()).pathname);
+  });
+  return asked;
+}
+
+const gameCards = (page: Page) => page.locator('main a[href^="/jogos/"]');
+const shownGames = (page: Page) =>
+  gameCards(page).evaluateAll((links) =>
+    links
+      .filter((link) => {
+        const box = link.getBoundingClientRect();
+        const width = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
+        const height = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+        return width > 0 && height > 0 && width * height >= box.width * box.height * 0.5;
+      })
+      .map((link) => link.getAttribute('href')!),
+  );
+
+async function openSearch(page: Page) {
+  await page.goto('/jogos?em=jogos');
+  await expect(gameCards(page).first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState('networkidle');
+}
+
+test('opening a page prepares the games on screen and never the page itself or what is below', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  const asked = watchPrefetches(page);
+  await openSearch(page);
+  const shown = await shownGames(page);
+  const hrefs = await gameCards(page).evaluateAll((links) => links.map((link) => link.getAttribute('href')!));
+  const below = hrefs.filter((href) => !shown.includes(href));
+  expect(shown.length).toBeGreaterThan(0);
+  expect(below.length).toBeGreaterThan(0);
+  for (const href of shown) await expect.poll(() => asked).toContain(href);
+  expect(asked).not.toContain('/jogos');
+  expect(asked.filter((path) => below.includes(path))).toEqual([]);
+
+  await gameCards(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(() => asked).toContain(hrefs.at(-1)!);
+});
+
+test('games that only pass by during a scroll are not prepared', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openSearch(page);
+  const asked = watchPrefetches(page);
+  const passed = await page.evaluate(async () => {
+    const links = [...document.querySelectorAll('main a[href^="/jogos/"]')];
+    const seen = new Set<string>();
+    while (scrollY + innerHeight < document.documentElement.scrollHeight - 1) {
+      scrollBy(0, 120);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      for (const link of links) {
+        const box = link.getBoundingClientRect();
+        if (box.top > 0 && box.bottom < innerHeight) seen.add(link.getAttribute('href')!);
+      }
+    }
+    return [...seen];
+  });
+  const shown = await shownGames(page);
+  const skipped = passed.filter((href) => !shown.includes(href));
+  await page.waitForTimeout(600);
+  expect(skipped.length).toBeGreaterThan(0);
+  expect(asked.filter((path) => skipped.includes(path))).toEqual([]);
+});
+
+test('with data saving on, a game is prepared only when it is touched', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  const asked = watchPrefetches(page);
+  await openSearch(page);
+  await page.waitForTimeout(500);
+  expect(asked.filter((path) => path.startsWith('/jogos/'))).toEqual([]);
+
+  const card = gameCards(page).first();
+  await card.dispatchEvent('pointerdown');
+  await expect.poll(() => asked).toContain((await card.getAttribute('href'))!);
+});
+
 type Frame = { t: number; path: string; skeletons: number; text: number; title: boolean };
 type Probe = { frames: Frame[]; shifts: { t: number; value: number }[]; click: number };
 type ProbeWindow = Window & { __probe: Probe };
