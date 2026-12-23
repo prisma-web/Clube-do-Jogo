@@ -6,7 +6,8 @@ import { useAppPick } from "@/components/app-provider";
 import { TabBar } from "@/components/ui/segmented";
 import { TabPanel } from "@/components/ui/tab-swipe";
 import { useTabParam } from "@/components/ui/use-tab-param";
-import { DESKTOP_QUERY, useDesktop } from "@/hooks/use-desktop";
+import { useDesktop } from "@/hooks/use-desktop";
+import { DESKTOP_QUERY } from "@/lib/desktop-query";
 import { keepLoading } from "@/lib/keep-loading";
 import { ClubStrip } from "./club-strip";
 import { EveryoneFeed } from "./everyone-feed";
@@ -27,10 +28,12 @@ export function HomeScreen({ seed }: { seed: ExploreHome | null }) {
   if (desktop) return <DesktopHome tab={tab} onTab={setTab} seed={seed} />;
   if (!user)
     return (
-      <div className="mx-auto w-full max-w-5xl min-[900px]:invisible">
-        <h1 className="sr-only">Início</h1>
-        {!sessionKnown && <MemberBoot />}
-        <EveryoneFeed seed={seed} />
+      <div className="min-[900px]:min-h-svh">
+        <div className="mx-auto w-full max-w-5xl min-[900px]:hidden">
+          <h1 className="sr-only">Início</h1>
+          {!sessionKnown && <MemberBoot />}
+          <EveryoneFeed seed={seed} />
+        </div>
       </div>
     );
   return (

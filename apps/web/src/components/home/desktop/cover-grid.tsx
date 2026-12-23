@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { DESKTOP_QUERY } from "@/hooks/use-desktop";
+import { DESKTOP_QUERY } from "@/lib/desktop-query";
 import { keepLoading } from "@/lib/keep-loading";
 import { CoverGridSkeleton } from "./cover-grid-skeleton";
 
