@@ -268,7 +268,7 @@ describe('createCfAuthPort on the web', () => {
     await port.session();
     record();
     await flush();
-    await assert.rejects(port.signOut(), /network down/);
+    await assert.rejects(port.signOut(), { status: 0, code: 'sign_out_unconfirmed' });
     assert.deepEqual(events.at(-1), ['SIGNED_OUT', null]);
     assert.equal(await port.session(), null);
     assert.equal(await port.getAccessToken({ forceRefresh: true }), null);
@@ -487,6 +487,25 @@ describe('the email code sign-in', () => {
     assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION']);
   });
 
+  it('forgets a sign-out the server never confirmed, because the new cookie replaced the old one', async () => {
+    let left: string | null = 'last-code';
+    const { port, calls } = setup(
+      { pendingSignOut: { get: () => left, set: code => void (left = code) } },
+      { '/v1/auth/logout': () => Promise.reject(new TypeError('network down')), '/v1/auth/email/verify': () => tokens(50) },
+    );
+    assert.equal(await port.session(), null);
+    await flush();
+    assert.equal(left, 'last-code');
+    await port.verifyEmailCode(MEMBER_EMAIL, '04251783');
+    assert.equal(left, null);
+    assert.equal(await port.getAccessToken(), 'access-50');
+    assert.deepEqual(calls.map(({ path, body }) => [path, body.renewal_code]), [
+      ['/v1/auth/logout', 'last-code'],
+      ['/v1/auth/logout', 'last-code'],
+      ['/v1/auth/email/verify', undefined],
+    ]);
+  });
+
   it('drops a code confirmed after the member signed out', async () => {
     const gate = deferred<Response>();
     const store = new MemoryStore('old-refresh');
@@ -548,7 +567,7 @@ describe('createCfAuthPort in the app', () => {
     const store = new MemoryStore('stored');
     const { port, calls } = setup({ platform: 'mobile', refreshTokenStore: store }, { '/v1/auth/logout': () => Response.json({ error: 'internal' }, { status: 500 }) });
     await port.session();
-    await assert.rejects(port.signOut('global'), (error: unknown) => error instanceof CfAuthError && error.status === 500);
+    await assert.rejects(port.signOut('global'), (error: unknown) => error instanceof CfAuthError && error.status === 500 && error.code === 'sign_out_unconfirmed');
     assert.deepEqual(calls.at(-1)?.body, { scope: 'all', refresh_token: 'rotated-1' });
     assert.equal(store.token, null);
     assert.equal(await port.session(), null);
@@ -791,7 +810,7 @@ describe('a refresh the server does not answer in time', () => {
       await flush();
       slow.resolve(tokens(1, platform === 'mobile' ? 'T2' : undefined));
       await flush();
-      assert.deepEqual(events.map(([event, session]) => [event, session?.userId ?? null]), [['INITIAL_SESSION', null], ['SIGNED_IN', USER]]);
+      assert.deepEqual(events.map(([event, session]) => [event, session?.userId ?? null]), [['INITIAL_SESSION', null], ['TOKEN_REFRESHED', USER]]);
       assert.equal(await port.getAccessToken(), 'access-1');
       assert.equal(calls.length, 1);
       if (platform === 'mobile') assert.equal(store.token, 'T2');
@@ -868,7 +887,7 @@ describe('a refresh the server does not answer in time', () => {
       await flush();
       assert.equal(await port.getAccessToken(), `access-${winner}`);
       assert.equal(store.token, 'T2');
-      assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'SIGNED_IN']);
+      assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'TOKEN_REFRESHED']);
     });
   }
 
@@ -1182,6 +1201,60 @@ describe('a server that never answers', () => {
     await after(CF_AUTH_TIMEOUT_MS);
     assert.equal(ended.value, 'timeout');
     assert.equal(await port.getAccessToken(), 'access-1');
+  });
+});
+
+describe('an open account whose renewal fails', () => {
+  const opened = async (platform: 'web' | 'mobile' = 'web') => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    let reply: () => Reply = () => tokens(1, platform === 'mobile' ? 'T2' : undefined);
+    const world = setup({ platform, ...(platform === 'mobile' ? { refreshTokenStore: new MemoryStore('T1') } : {}) }, { '/v1/auth/refresh': () => reply() });
+    const failures: unknown[] = [];
+    world.port.onUnavailable(error => failures.push(error instanceof CfAuthError ? error.code : error));
+    world.record();
+    await world.port.session();
+    await flush();
+    const pass = async (ms: number) => {
+      world.clock.now += ms;
+      mock.timers.tick(ms);
+      await flush();
+    };
+    return { ...world, failures, pass, answer: (next: () => Reply) => void (reply = next) };
+  };
+  const down = () => Response.json({ error: 'down' }, { status: 503 });
+
+  it('says so only when no usable token is left', async () => {
+    const { failures, pass, answer } = await opened();
+    answer(down);
+    await pass(TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS);
+    assert.deepEqual(failures, []);
+    for (let turn = 0; turn < 6; turn += 1) await pass(CF_AUTH_RETRY_MS);
+    assert.deepEqual(failures, ['down']);
+  });
+
+  it('keeps trying by itself and announces the session when the server is back', async () => {
+    const { failures, pass, answer, events, port } = await opened('mobile');
+    answer(down);
+    await pass(TTL_S * 1000 - CF_AUTH_REFRESH_MARGIN_MS);
+    for (let turn = 0; turn < 6; turn += 1) await pass(CF_AUTH_RETRY_MS);
+    assert.equal(failures.length, 1);
+    answer(() => tokens(2, 'T3'));
+    await pass(CF_AUTH_ABANDON_MS);
+    assert.deepEqual(events.map(([event]) => event), ['INITIAL_SESSION', 'TOKEN_REFRESHED']);
+    assert.equal(await port.getAccessToken(), 'access-2');
+  });
+
+  it('says so when the renewal hangs, and stops telling whoever left', async () => {
+    const { port, clock, failures, answer } = await opened();
+    const seen: unknown[] = [];
+    port.onUnavailable(error => seen.push(error))();
+    answer(() => new Promise<Response>(() => {}));
+    clock.now += TTL_S * 1000;
+    const asked = assert.rejects(port.getAccessToken(), { code: 'timeout' });
+    await flush();
+    mock.timers.tick(CF_AUTH_TIMEOUT_MS);
+    await asked;
+    assert.deepEqual([failures, seen], [['timeout'], []]);
   });
 });
 

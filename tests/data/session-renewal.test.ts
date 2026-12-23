@@ -10,6 +10,7 @@ const COOKIE = /__Host-refresh_token=([^;]*)/;
 interface Device {
   token: string | null;
   codes: string | null;
+  leaving?: string | null;
 }
 
 type Network = 'up' | 'reply lost' | 'down';
@@ -48,6 +49,7 @@ async function world() {
           device.codes = change(device.codes) ?? device.codes;
         },
       },
+      ...(platform === 'web' ? { pendingSignOut: { get: () => device.leaving ?? null, set: code => void (device.leaving = code) } } : {}),
       fetch: async (input, init) => {
         if (net.state === 'down') throw new TypeError('offline');
         const cookies = platform === 'web' ? { cookie: `__Host-refresh_token=${device.token}`, origin: WEB_ORIGIN } : {};
@@ -146,6 +148,54 @@ for (const platform of ['web', 'mobile'] as const) {
     });
   });
 }
+
+describe('a sign-out the server did not confirm', () => {
+  const unconfirmed = { code: 'sign_out_unconfirmed' };
+  const left = async (state: Network) => {
+    const { h, open, active, device } = await world();
+    const [tab, other] = [open('web', device), open('web', device)];
+    assert.ok(await tab.port.session());
+    assert.ok(await other.port.session());
+    tab.net.state = state;
+    await assert.rejects(tab.port.signOut(), unconfirmed);
+    return { h, open, active, device, tab, other };
+  };
+
+  for (const state of ['down', 'reply lost'] as const) {
+    it(`stays signed out on the web after a reload and ends on the server, here with the network ${state}`, async () => {
+      const { open, active, device, tab } = await left(state);
+      tab.port.close();
+      const offline = open('web', device);
+      offline.net.state = 'down';
+      assert.equal(await offline.port.session(), null);
+      await settle();
+      const reloaded = open('web', device);
+      assert.equal(await reloaded.port.session(), null);
+      await settle();
+      assert.equal(active(), 0);
+      assert.equal(await open('web', device).port.session(), null);
+    });
+  }
+
+  it('reaches the other tabs at their next renewal', async () => {
+    const { h, active, other } = await left('down');
+    h.advance(RENEWAL_MS);
+    assert.equal(await other.port.getAccessToken(), null);
+    await settle();
+    assert.equal(active(), 0);
+  });
+
+  it('is finished before the browser leaves for Google, so the new session stays', async () => {
+    const { h, open, active, device, tab } = await left('down');
+    await assert.rejects(tab.port.finishSignOut(), unconfirmed);
+    tab.net.state = 'up';
+    await tab.port.finishSignOut();
+    assert.equal(active(), 0);
+    device.token = (await h.signInWeb(ANA)).refreshToken;
+    assert.ok(await open('web', device).port.session());
+    assert.equal(active(), 1);
+  });
+});
 
 describe('an app whose device refuses to save the new token', () => {
   const failing = async (renewals: number) => {
