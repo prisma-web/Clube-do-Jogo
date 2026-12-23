@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
+import { Keyboard, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
@@ -209,6 +209,7 @@ export function Conversation({ kind, threadId, readOnly = false, readOnlyNote = 
   const actions: BubbleActions = {
     onOpen: (message) => {
       haptic.lift();
+      Keyboard.dismiss();
       setOpened(message);
     },
     onReact: (message, emoji) => {
