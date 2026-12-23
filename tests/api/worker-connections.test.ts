@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import webpush from 'web-push';
 import { DROPPED, fakeDatabase, type Answer } from '../fixtures/fake-database';
@@ -73,20 +73,55 @@ test('the metrics command fails with its own error when its connection drops', a
   assert.match(output, /not queryable/);
 });
 
-test('mapping a game says what was left undone when the catalog connection drops after the members got the link', async t => {
+async function mapGame(t: TestContext, dropCatalogAt: string) {
   const catalog = await fakeDatabase(t, sql => ({ rows: sql.includes('FROM catalog_index') ? [{ id: CATALOG_ID, title: 'Hades' }] : [] }));
+  const statements: string[] = [];
   const app = await fakeDatabase(t, sql => {
-    if (sql.startsWith('INSERT INTO catalog_game_links')) catalog.state.terminate();
+    statements.push(sql);
+    if (sql.includes(dropCatalogAt)) catalog.state.terminate();
     if (sql.includes('FOR UPDATE') && sql.includes('FROM games')) return { rows: [{ id: GAME_ID, title: 'Hades' }] };
     if (sql.includes('to_jsonb')) return { rows: [{ game: '{}' }] };
     if (sql.startsWith('SELECT game_id FROM catalog_game_links')) return { rows: [{ game_id: GAME_ID }] };
     return {};
   });
-  const { code, output, lost } = await runWorker('operations-worker/src/map-catalog.ts', [CATALOG_ID, GAME_ID, '--apply'], {
+  const ran = await runWorker('operations-worker/src/map-catalog.ts', [CATALOG_ID, GAME_ID, '--apply'], {
     APP_DATABASE_URL: urlOf(app.port),
     CATALOG_DATABASE_URL: urlOf(catalog.port),
   });
+  return { ...ran, statements };
+}
+
+test('mapping a game undoes the members link when the catalog connection drops before the commit', async t => {
+  const { code, lost, statements } = await mapGame(t, 'to_jsonb');
   assert.equal(code, 1);
   assert.deepEqual(lost, [`Catalog connection lost: ${DROPPED}`]);
+  assert.ok(!statements.includes('COMMIT'));
+  assert.equal(statements.at(-1), 'ROLLBACK');
+});
+
+test('mapping a game says what was left undone when the catalog connection drops at the commit', async t => {
+  const { code, output, statements } = await mapGame(t, 'COMMIT');
+  assert.equal(code, 1);
+  assert.ok(statements.includes('COMMIT'));
   assert.match(output, /Members now see the link, but visitors' link was not saved/);
+});
+
+test('a takedown changes nothing when the app connection drops before the commit', async t => {
+  const app = await fakeDatabase(t, () => ({}));
+  const statements: string[] = [];
+  const catalog = await fakeDatabase(t, sql => {
+    statements.push(sql);
+    if (sql.startsWith('UPDATE media_manifests')) app.state.terminate();
+    return { rows: sql.includes('FROM media_manifests') ? [{ object_key: 'cover.webp', game_id: GAME_ID, status: 'active' }] : [] };
+  });
+  const { code, lost } = await runWorker('catalog-worker/src/takedown.ts', ['cover.webp', 'rights', '--apply'], {
+    APP_DATABASE_URL: urlOf(app.port),
+    CATALOG_DATABASE_URL: urlOf(catalog.port),
+    CATALOG_MEDIA_PUBLIC_URL: 'https://media.example.test',
+    CATALOG_CDN_MODE: 'none',
+  });
+  assert.equal(code, 1);
+  assert.deepEqual(lost, [`App connection lost: ${DROPPED}`]);
+  assert.ok(!statements.includes('COMMIT'));
+  assert.equal(statements.at(-1), 'ROLLBACK');
 });

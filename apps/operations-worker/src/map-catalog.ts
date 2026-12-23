@@ -81,6 +81,7 @@ try {
     );
     if (club?.game_id !== legacyId)
       throw Error("Another mapping took this catalog identity; no records were merged");
+    await catalog.query("SELECT 1");
     await app.query("COMMIT");
     let visitors: { catalog_id: string } | undefined;
     try {

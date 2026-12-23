@@ -104,6 +104,7 @@ try {
       "INSERT INTO catalog_audit_events(action,game_id,payload) VALUES('media.takedown',$1,$2)",
       [manifest.game_id, JSON.stringify({ key, reason })],
     );
+    await app.query("SELECT 1");
     await client.query("COMMIT");
     if (currentPayload)
       await app.query("SELECT public.project_catalog_game($1::jsonb)", [
