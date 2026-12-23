@@ -15,6 +15,7 @@ import type {
   ProductUpdate,
   ProductUpdateHistory,
 } from '@clube-do-jogo/domain';
+import type { ListDetail } from './diary';
 
 export type ApiMethod = 'GET' | 'POST' | 'DELETE';
 
@@ -315,6 +316,7 @@ export interface ApiContracts {
   exploreHome: RouteTypes<never, never, ExploreHome, 503>;
   exploreLists: RouteTypes<ExploreListsRequestQuery, never, ExplorePage<CommunityList>, 400 | 503>;
   explorePeople: RouteTypes<ExplorePeopleRequestQuery, never, ExplorePage<CommunityPerson>, 400 | 503>;
+  publicList: RouteTypes<never, never, ListDetail, 404 | 503>;
   searchPlatforms: RouteTypes<PlatformSearchRequestQuery, never, PlatformSearchResult[], 400 | 401 | 500>;
   game: RouteTypes<never, never, Game, 400 | 404>;
   catalogGame: RouteTypes<never, never, Game, 400 | 404 | 503>;
@@ -399,6 +401,7 @@ export const apiRoutes = {
   exploreHome: { method: 'GET', path: '/api/explore' },
   exploreLists: { method: 'GET', path: (query: ExploreListsRequestQuery) => withQuery('/api/explore/lists', query) },
   explorePeople: { method: 'GET', path: (query: ExplorePeopleRequestQuery) => withQuery('/api/explore/people', query) },
+  publicList: { method: 'GET', path: (listId: string) => `/api/lists/${encodeURIComponent(listId)}` },
   searchPlatforms: { method: 'GET', path: (query: PlatformSearchRequestQuery) => withQuery('/api/platforms/search', { q: normalizeSearchQuery(query.q) }) },
   game: { method: 'GET', path: (gameId: string) => `/api/games/${encodeURIComponent(gameId)}` },
   catalogGame: { method: 'GET', path: (gameId: string) => `/api/catalog/games/${encodeURIComponent(gameId)}` },

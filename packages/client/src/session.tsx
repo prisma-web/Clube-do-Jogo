@@ -38,7 +38,7 @@ export function account(session: ClientSession): DatabasePort {
   return port.database;
 }
 
-export function reader(session: ClientSession, message: string = profileLabels.loadFailedMessage): DatabasePort {
+export function reader(session: Pick<ClientSession, 'dataPort'>, message: string = profileLabels.loadFailedMessage): DatabasePort {
   const port = session.dataPort(null);
   if (!port) throw new Error(message);
   return port.database;
