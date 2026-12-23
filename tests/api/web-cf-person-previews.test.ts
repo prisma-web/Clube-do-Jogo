@@ -28,7 +28,7 @@ const lists = [
 ];
 let locked: string[];
 let invite: () => unknown;
-const INVITATION = { club: { name: 'Clube Indie', slug: 'clube-indie' }, member_count: 3, members: [], inviter: { name: 'Ana', avatar_url: null }, expires_at: null, membership: null, requires_email: false };
+const INVITATION = { club: { name: 'Clube Indie', slug: 'clube-indie' }, member_count: 3, members: [{ name: 'Segredo', avatar_url: null }], inviter: { name: 'Segredo', avatar_url: null }, expires_at: null, membership: null, requires_email: false };
 web.state.tables = {
   game_lists: (filters) => lists.filter((row) => filters.get('id') === `eq.${row.id}` && filters.get('visibility') === `eq.${row.visibility}`),
   favorite_games: () => [
@@ -96,7 +96,9 @@ test('a profile that locks loses its card and its picture on the next read', asy
   const url = (await preview('perfil', OPEN)).openGraph?.images[0].url ?? '';
   locked = [OPEN];
   assert.equal((await preview('perfil', OPEN)).title, undefined);
-  assert.equal((await imageAt(url)).status, 307);
+  const picture = await imageAt(url);
+  assert.equal(picture.status, 307);
+  assert.match(picture.headers.get('location') ?? '', /\/api\/og\/site\//);
 });
 
 test('moving inside the site does not spend the visitors’ database time on a card nobody sees', async () => {
@@ -108,13 +110,14 @@ test('moving inside the site does not spend the visitors’ database time on a c
 
 test('with the visitors’ database time spent, the link keeps the site card and the database is left alone', async () => {
   let last = await preview('perfil', OPEN);
+  const url = last.openGraph?.images[0].url ?? '';
   for (let step = 0; step < 200 && last.title; step += 1) {
     mock.timers.setTime((now += 5 * 60_000));
     last = await preview('perfil', OPEN);
   }
   web.state.data = [];
   assert.deepEqual([last, await preview('perfil', MISSING), await preview('lista', LIST)], [{}, {}, {}]);
-  assert.equal((await imageAt(`https://clube.test/api/og/perfil/${OPEN}/1.jpg`)).status, 307);
+  assert.match((await imageAt(url)).headers.get('location') ?? '', /\/api\/og\/site\//);
   assert.deepEqual(web.state.data, []);
 });
 
@@ -122,9 +125,12 @@ const ask = (token: string) => web.call({ route: 'api/invites/[token]', params: 
 const reader = new DataClient({ clubId: null, api: { request: async (path: string) => ask(decodeURIComponent(path.split('/').at(-1)!)) } });
 
 test('someone without an account sees the invite, on the page and in the shared link', async () => {
-  assert.equal((await reader.explore.readPublicInvite(INVITE))?.club.name, 'Clube Indie');
+  const invitation = await reader.explore.readPublicInvite(INVITE);
+  assert.deepEqual([invitation?.club.name, invitation?.member_count], ['Clube Indie', 3]);
+  assert.doesNotMatch(JSON.stringify(invitation), /Segredo/);
   assert.deepEqual(web.state.data, ['service POST rpc/preview_club_invite']);
   const { title, openGraph } = (await inviteMetadata(INVITE)) as Preview;
+  assert.equal(openGraph?.description, 'Você recebeu um convite · 3 membros');
   assert.equal(title, 'Convite para Clube Indie');
   assert.match(openGraph?.images[0].url ?? '', /\/api\/og\/clube\/clube-indie\//);
 });

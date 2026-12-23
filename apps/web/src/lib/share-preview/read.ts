@@ -6,7 +6,7 @@ import {
   ClubRpcError,
   fetchPublicListDetail,
   fetchPublicProfileFront,
-  previewInvite,
+  fetchPublicInvite,
   readPublicClubCard,
 } from "@clube-do-jogo/data";
 import {
@@ -164,7 +164,7 @@ export async function readShareClub(slug: string) {
 export async function readShareInvite(token: string) {
   if (!isInviteToken(token)) return null;
   try {
-    return await withVisitorDatabase((open) => previewInvite(open(), token));
+    return await withVisitorDatabase((open) => fetchPublicInvite(open(), token));
   } catch (error) {
     if (error instanceof ClubRpcError) return null;
     throw error;

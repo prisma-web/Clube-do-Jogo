@@ -1,4 +1,4 @@
-import { ClubRpcError, previewInvite, type DatabasePort } from "@clube-do-jogo/data";
+import { ClubRpcError, fetchPublicInvite, type DatabasePort } from "@clube-do-jogo/data";
 import { visitorLabels } from "@clube-do-jogo/domain";
 import { isInviteToken } from "@clube-do-jogo/domain/invites";
 import { uuidPattern } from "@clube/catalog-contracts";
@@ -22,7 +22,7 @@ export async function answerInvite(request: Request, token: string): Promise<Nex
   const db = await createClient();
   if (!(await requestIdentity(request.headers, db)) && (await anonymousGate(request.headers)) === "limited")
     return NextResponse.json({ error: visitorLabels.tooMany }, { status: 429, headers: { ...PRIVATE, "Retry-After": "60" } });
-  return answer(INVITE_NOT_FOUND, (reader) => previewInvite(reader, token));
+  return answer(INVITE_NOT_FOUND, (reader) => fetchPublicInvite(reader, token));
 }
 
 const missing = (error: string) => NextResponse.json({ error }, { status: 404, headers: PRIVATE });

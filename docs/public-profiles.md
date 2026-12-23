@@ -78,7 +78,7 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
 | Prévia do link de uma lista ou de um perfil (página e imagem) | as mesmas leituras da lista e do perfil, na hora, com `private, no-store` na imagem. Usa o tempo de banco dos visitantes |
 | `/api/games/<id>/reviews`, `/api/games/<id>/lists` | da cópia das páginas de jogo, lida na mesma hora que a da comunidade |
 | Prévia do link de um clube (`/c/<slug>` e a imagem) | `public_club_card`, até duas leituras por clube a cada hora cheia (uma da página, outra da imagem) |
-| `GET /api/invites/<token>` e a prévia do link de convite | `preview_club_invite`, na hora. Conta no limite de visitantes e usa o tempo de banco deles |
+| `GET /api/invites/<token>` e a prévia do link de convite | `preview_club_invite`, na hora, só com o nome do clube e quantos membros tem. A função devolve pessoas sem dizer quem trancou o perfil, então o site tira os nomes e as fotos. Conta no limite de visitantes e usa o tempo de banco deles |
 
 - **Ids.** Um jogo tem o id da ficha, menos os jogos antigos ligados a uma ficha, que mantêm o id do clube. Essas
   ligações estão em `cgdb.production_game_links` (`lib/visitor-catalog.ts`), com as mesmas regras de
