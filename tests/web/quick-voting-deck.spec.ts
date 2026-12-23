@@ -39,6 +39,36 @@ function opening(page: Page) {
   return page.locator('[data-quick-deck-opening]');
 }
 
+async function holdOpening(page: Page) {
+  await page.addInitScript(() => {
+    const state = window as unknown as { openingHeld: boolean };
+    state.openingHeld = true;
+    const frame = window.requestAnimationFrame.bind(window);
+    const cancel = window.cancelAnimationFrame.bind(window);
+    const latest = new Map<number, number>();
+    window.requestAnimationFrame = (callback) => {
+      const step = (time: number) => {
+        if (state.openingHeld && document.querySelector('[data-quick-deck-opening]')) return void latest.set(id, frame(step));
+        latest.delete(id);
+        callback(time);
+      };
+      const id = frame(step);
+      latest.set(id, id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      cancel(latest.get(id) ?? id);
+      latest.delete(id);
+    };
+  });
+}
+
+async function releaseOpening(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { openingHeld: boolean }).openingHeld = false;
+  });
+}
+
 function topFace(page: Page) {
   return deck(page).locator('[data-deck-card="top"] .qc-face');
 }
@@ -438,6 +468,7 @@ test('the card shows the hours alone, without labels', async ({ page }) => {
 });
 
 test('the opening blocks the votes until it ends, and any key skips it', async ({ page }) => {
+  await holdOpening(page);
   await openDeck(page);
   await expect(opening(page)).toBeVisible();
   await expect(page.locator('[inert] [data-choice="neutral"]')).toHaveCount(1);
@@ -451,6 +482,7 @@ test('the opening blocks the votes until it ends, and any key skips it', async (
 });
 
 test('a tap skips the opening without opening the game, and left alone it ends by itself', async ({ page }) => {
+  await holdOpening(page);
   await openDeck(page);
   await expect(opening(page)).toBeVisible();
   const box = (await opening(page).boundingBox())!;
@@ -463,11 +495,13 @@ test('a tap skips the opening without opening the game, and left alone it ends b
   await expect(deck(page)).toBeHidden();
   await page.getByRole('button', { name: 'Votar rápido' }).click();
   await expect(opening(page)).toBeVisible();
+  await releaseOpening(page);
   await expect(opening(page)).toHaveCount(0, { timeout: 6000 });
   await currentTitle(page);
 });
 
 test('holding the button to the end opens the bigger opening, and a plain click the usual one', async ({ page }) => {
+  await holdOpening(page);
   await openDeck(page);
   await expect(opening(page)).toBeVisible();
   await expect(page.locator('.qd-dark')).toHaveCount(0);
@@ -487,6 +521,7 @@ test('holding the button to the end opens the bigger opening, and a plain click 
 });
 
 test('dragging the card shows the sign of the vote it would cast and lights that edge of the screen, and letting it go back hides both', async ({ page }) => {
+  await holdOpening(page);
   await openDeck(page);
   await expect(opening(page)).toBeVisible();
   await page.keyboard.press('a');

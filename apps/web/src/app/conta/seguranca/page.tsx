@@ -19,7 +19,7 @@ import {
   SESSIONS_SHOWN,
   showAllSessionsLabel,
 } from "@clube-do-jogo/domain";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/supabase/browser";
 import { getBrowserSiteUrl } from "@/lib/site-url";
 import { Copy, MonitorSmartphone, ShieldCheck, ShieldPlus } from "lucide-react";
 import { AccountDataControls } from "@/components/account-data-controls";

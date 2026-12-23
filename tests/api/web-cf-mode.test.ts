@@ -76,12 +76,14 @@ test('the web session hydrates from the refresh cookie and signs out through cf-
   await cf.auth.signOut('others');
   await cf.auth.signOut();
   stop();
+  const { renewal_code } = net.calls[0].body as { renewal_code: string };
+  assert.match(renewal_code, /^[\w-]{36}$/);
   assert.deepEqual(
     net.calls.map(({ path, body, credentials }) => ({ path, body, credentials })),
     [
-      { path: '/v1/auth/refresh', body: {}, credentials: 'include' },
-      { path: '/v1/auth/logout', body: { scope: 'others' }, credentials: 'include' },
-      { path: '/v1/auth/logout', body: { scope: 'current' }, credentials: 'include' },
+      { path: '/v1/auth/refresh', body: { renewal_code }, credentials: 'include' },
+      { path: '/v1/auth/logout', body: { scope: 'others', renewal_code }, credentials: 'include' },
+      { path: '/v1/auth/logout', body: { scope: 'current', renewal_code }, credentials: 'include' },
     ],
   );
   assert.deepEqual(seen.at(-1), ['SIGNED_OUT', null]);

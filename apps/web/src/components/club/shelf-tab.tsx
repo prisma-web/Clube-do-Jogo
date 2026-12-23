@@ -11,6 +11,7 @@ import {
   MonthStoryTimeline,
   useMonthClosing,
 } from "@/components/month-closing";
+import { CyclesGate } from "@/components/club/cycles-gate";
 import { useShelfGames } from "@/components/club/use-shelf-games";
 import { GameCollection } from "@/components/game/game-card";
 import { GameDisplayMenu } from "@/components/game/game-display";
@@ -58,7 +59,9 @@ export function ShelfTab({ wide = false }: { wide?: boolean }) {
           </section>
         </>
       ) : (
-        <EmptyState icon={<Library />} title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />
+        <CyclesGate>
+          <EmptyState icon={<Library />} title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />
+        </CyclesGate>
       )}
       {user && <BadgeShelf userId={user.id} own />}
     </div>

@@ -210,10 +210,13 @@ export const GET = identityRoute(async function GET(request: Request) {
               addedAt: item.addedAt,
             }) satisfies DiscoverItem,
         );
-      return NextResponse.json({
-        items: items.slice(offset, offset + limit),
-        hasMore: items.length > offset + limit,
-      });
+      return NextResponse.json(
+        {
+          items: items.slice(offset, offset + limit),
+          hasMore: items.length > offset + limit,
+        },
+        { headers: { "Cache-Control": catalogCacheControl(false) } },
+      );
     }
 
     const month = searchParams.get("month") || "";
@@ -272,10 +275,13 @@ export const GET = identityRoute(async function GET(request: Request) {
             addedAt: item.addedAt,
           }) satisfies DiscoverItem,
       );
-    return NextResponse.json({
-      items: items.slice(offset, offset + limit),
-      hasMore: items.length > offset + limit,
-    });
+    return NextResponse.json(
+      {
+        items: items.slice(offset, offset + limit),
+        hasMore: items.length > offset + limit,
+      },
+      { headers: { "Cache-Control": catalogCacheControl(false) } },
+    );
   } catch (error) {
     console.error("Erro ao explorar jogos:", error);
     return NextResponse.json(

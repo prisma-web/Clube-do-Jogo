@@ -17,6 +17,13 @@ export const AUTH_MESSAGES = {
   recoveryFailed: 'Não foi possível enviar agora. Tente novamente em alguns minutos.',
 } as const;
 
+export const SESSION_RETRY = {
+  title: 'Não foi possível abrir sua conta agora',
+  message: 'Isso não encerra sua sessão. Confira sua internet e tente de novo.',
+  action: 'Tentar de novo',
+  signIn: 'Entrar de novo',
+} as const;
+
 export function confirmationSentMessage(email: string): string {
   return `Enviamos um link de confirmação para ${email}. Abra-o neste ou em outro aparelho para ativar sua conta.`;
 }

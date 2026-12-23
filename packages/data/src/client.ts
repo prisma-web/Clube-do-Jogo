@@ -3,7 +3,6 @@ import { demoCommentsFor } from '@clube-do-jogo/domain/demo';
 import {
   buildMonthClosing,
   byChoice,
-  choiceParticipants,
   compareClassProgress,
   compareRankingItems,
   countChoices,
@@ -67,12 +66,14 @@ import { RetrospectiveDataClient } from './retrospective';
 import { readClubBadges, type ClubBadgesQuery } from './badges';
 import { apiRoutes, normalizeSearchQuery, type ApiResponse, type Unvalidated } from './api-contracts';
 import { DemoStore, type DemoVote } from './demo';
+import { readClubCycles, readCycleArt, readCyclesFrom, type CycleArt } from './club-cycles';
+import { expandRanking, type CompactRanking, type RankingRpcResult } from './ranking-compact';
 import { DEMO_VOTE_LIMIT, readClubVoteLimit } from './vote-limit';
-import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
+import { deleteThreadMessage, editThreadMessage, postThreadMessage, readThreadMessages, readThreadPage, setThreadLevel, setThreadReaction, subscribeThread, type ThreadChange } from './threads';
 import { demoClubMembers, manageClubMember, readClubMembers, type ClubMember, type ClubMemberAction } from './club-members';
 import { voteRow } from './vote-row';
 import { sendQuickVotingPresence, sendVoteSideEffects } from './vote-targets';
-import { CONSTRAINT_MESSAGES, DataError, requireValue, withDataErrors } from './errors';
+import { CONSTRAINT_MESSAGES, DataError, isAbsentFunction, requireValue, withDataErrors } from './errors';
 import { createSupabaseDataPort, type DatabasePort, type DataPort } from './port';
 import type { GameMediaQuery } from './media';
 import {
@@ -276,9 +277,6 @@ export const CATALOG_GAME_COLUMNS =
   'id,igdb_id,title,duration_hours,average_rating,release_year,image_url,description,created_at,screenshot_urls,trailer_url,genres,platforms,platform_ids,custom_club_id';
 
 export const PUBLIC_PROFILE_COLUMNS = 'id, name, avatar_url, avatar_crop, bio, created_at';
-const CYCLE_COLUMNS = 'id, month, game_id, status, started_at, ends_at, closed_at, selected_by';
-const CYCLE_GAME_COLUMNS = `${CATALOG_GAME_COLUMNS},release_date,created_by,merged_into`;
-export const CYCLE_SELECT = `${CYCLE_COLUMNS}, game:games (${CYCLE_GAME_COLUMNS})`;
 
 type RawVote = {
   game_id: string;
@@ -309,30 +307,6 @@ type RawSnapshot = {
   games: Game | null;
 };
 
-type RankingRpcItem = {
-  game: Omit<Game, 'description'>;
-  added_at: string;
-  would_play: VoteParticipant[];
-  neutral?: VoteParticipant[];
-  would_not_play: VoteParticipant[];
-  would_play_count: number;
-  neutral_count?: number;
-  would_not_play_count: number;
-  points: number;
-  completed_by: Profile[];
-  completed_count: number;
-  completed_by_me: boolean;
-  my_choice: VoteChoice | null;
-  in_backlog: boolean;
-  my_reason?: VoteReason | null;
-  my_reason_text?: string | null;
-  voters?: Profile[];
-  vote_count?: number;
-  playtime_points?: number;
-  rating_multiplier?: number;
-  legacy_total_points?: number;
-};
-
 type RawProgress = {
   id: string;
   user_id: string;
@@ -350,7 +324,11 @@ function fallbackProfile(id: string): Profile {
   return { id, name: 'Membro', avatar_url: null };
 }
 
-let clubRankingRpcAvailable = true;
+const RANKING_FORMATS = [
+  { rpc: 'club_ranking_compact', read: (data: unknown) => expandRanking(data as CompactRanking) },
+  { rpc: 'club_ranking', read: (data: unknown) => data as RankingRpcResult },
+] as const;
+let rankingFormat = 0;
 
 function profileMap(profiles: Profile[]) {
   return new Map(profiles.map(profile => [profile.id, profile]));
@@ -568,8 +546,6 @@ function rankingFromRows(
       myReasonText: myVote?.reason_text || null,
       votesCount: gameVotes.length,
       completedCount: gameCompleted.length,
-      voters: gameVotes.map(vote => profilesById.get(vote.user_id) || fallbackProfile(vote.user_id)),
-      completedBy: gameCompleted.map(item => profilesById.get(item.user_id) || fallbackProfile(item.user_id)),
       playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
       totalPoints: rankingScore(formula, game, choiceCounts, gameCompleted.length),
@@ -615,7 +591,6 @@ function snapshotRanking(
       votesCount: Number(row.vote_count),
       completedCount: Number(row.completed_count),
       voters: (row.voter_ids || []).map(id => profilesById.get(id) || fallbackProfile(id)),
-      completedBy: (row.completed_user_ids || []).map(id => profilesById.get(id) || fallbackProfile(id)),
       playtimePoints: Number(row.playtime_points),
       ratingMultiplier: Number(row.rating_multiplier),
       totalPoints: formula === 'legacy' ? legacyTotalPoints : rankingScore(formula, game, choiceCounts, Number(row.completed_count)),
@@ -627,27 +602,21 @@ function snapshotRanking(
   }).sort(compareRankingItems);
 }
 
-function withoutReason(participant: VoteParticipant): Profile {
-  const profile = { ...participant };
-  delete profile.reason;
-  delete profile.reasonText;
-  return profile;
-}
-
 async function rankingFromRpc(
   client: DatabasePort,
+  format: (typeof RANKING_FORMATS)[number],
   clubId: string,
   month: string,
   formula: RankingFormula,
 ): Promise<RankingItem[] | null> {
-  const { data, error } = await client.rpc('club_ranking', {
+  const { data, error } = await client.rpc(format.rpc, {
     target_club: clubId,
     vote_month: shiftMonth(month, 1),
   });
-  if (error?.code === 'PGRST202') return null;
+  if (isAbsentFunction(error)) return null;
   if (error) throw error;
 
-  const result = data as unknown as { mode: 'live' | 'snapshot'; items: RankingRpcItem[] };
+  const result = format.read(data);
   return (result.items || []).map(row => {
     const game = { description: '', ...row.game } as Game;
     const choiceProfiles: Record<VoteChoice, VoteParticipant[]> = {
@@ -666,7 +635,6 @@ async function rankingFromRpc(
       choiceProfiles,
       myChoice: row.my_choice,
       completedCount: Number(row.completed_count),
-      completedBy: row.completed_by || [],
       votedByMe: row.my_choice !== null,
       completedByMe: Boolean(row.completed_by_me),
       inBacklog: Boolean(row.in_backlog),
@@ -688,15 +656,13 @@ async function rankingFromRpc(
       } satisfies RankingItem;
     }
 
-    const voters = choiceParticipants(choiceProfiles).map(withoutReason);
     const legacyTotalPoints = rankingScore('legacy', game, choiceCounts, Number(row.completed_count));
     return {
       ...common,
       addedAt: row.added_at,
       myReason: row.my_reason || null,
       myReasonText: row.my_reason_text || null,
-      votesCount: voters.length,
-      voters,
+      votesCount: voteChoices.reduce((total, choice) => total + choiceProfiles[choice].length, 0),
       playtimePoints: legacyPlaytimePoints(Number(game.duration_hours)),
       ratingMultiplier: Number(game.average_rating ?? 50) / 100,
       totalPoints: formula === 'legacy' ? legacyTotalPoints : Number(row.points),
@@ -823,16 +789,19 @@ export class DataClient {
     }
     return withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', async () => {
       const clubId = this.requireClub('ler ciclos');
-      const { data, error } = await this.client('ler ciclos')
-        .from('club_cycles')
-        .select(CYCLE_SELECT)
-        .eq('club_id', clubId)
-        .order('month', { ascending: false });
-      if (error) throw error;
-      const cycles = (data || []) as unknown as ClubCycle[];
+      const cycles = await readClubCycles(this.client('ler ciclos'), clubId);
       const activeMonth = cycles.find(cycle => cycle.status === 'active')?.month || cycles[0]?.month || '';
       return { cycles, months: cycles.map(cycle => cycle.month), activeMonth };
     });
+  }
+
+  async readCycleArt(month: string, isDemo: boolean): Promise<CycleArt | null> {
+    if (isDemo) {
+      const game = this.demo.readCycles().find(cycle => cycle.month === month)?.game;
+      return game ? { description: game.description ?? null, screenshot_urls: game.screenshot_urls } : null;
+    }
+    return withDataErrors('ler ciclo', 'Não foi possível carregar os ciclos do clube.', () =>
+      readCycleArt(this.client('ler ciclo'), this.requireClub('ler ciclo'), month));
   }
 
   async readVoteLimit(isDemo: boolean): Promise<number | null> {
@@ -900,6 +869,10 @@ export class DataClient {
     return readThreadPage(this.client('ler conversa'), kind, threadId, before);
   }
 
+  readThreadMessages(kind: ThreadKind, threadId: string, ids: readonly string[]): Promise<ThreadMessage[]> {
+    return readThreadMessages(this.client('ler mensagens'), kind, threadId, ids);
+  }
+
   postThreadMessage(kind: ThreadKind, threadId: string, body: string, replyTo: string | null, mentions: readonly string[], spoiler: MessageSpoiler | null = null): Promise<ThreadMessage> {
     return postThreadMessage(this.client('enviar mensagem'), kind, threadId, body, replyTo, mentions, spoiler);
   }
@@ -920,9 +893,9 @@ export class DataClient {
     return setThreadLevel(this.client('mudar notificações da conversa'), kind, threadId, level);
   }
 
-  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void): () => void {
+  subscribeThread(kind: ThreadKind, threadId: string, onChange: (change: ThreadChange) => void, onStatus?: (status: string) => void): () => void {
     if (!this.port || !this.clubId) return () => {};
-    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange);
+    return subscribeThread(this.port.realtime, { kind, threadId, clubId: this.clubId }, onChange, onStatus);
   }
 
   async readClubCards(isDemo: boolean): Promise<ClubCardSummary[]> {
@@ -947,7 +920,8 @@ export class DataClient {
   }
 
   async readMonthClosing(input: MonthClosingQuery): Promise<MonthClosing | null> {
-    const { cycles } = await this.readCycles(input.isDemo);
+    const cycles = input.isDemo ? this.demo.readCycles() : await withDataErrors('ler ciclos', 'Não foi possível carregar os ciclos do clube.', () =>
+      readCyclesFrom(this.client('ler ciclos'), this.requireClub('ler ciclos'), input.month));
     const cycle = cycles.find(item => item.month === input.month);
     if (!cycle?.game || cycle.status !== 'closed') return null;
     const game = cycle.game;
@@ -1036,10 +1010,10 @@ export class DataClient {
     return withDataErrors('ler ranking', 'Não foi possível carregar o ranking.', async () => {
       const client = this.client('ler ranking');
       const clubId = this.requireClub('ler ranking');
-      if (clubRankingRpcAvailable) {
-        const ranking = await rankingFromRpc(client, clubId, input.month, this.rankingFormula);
+      for (let format = rankingFormat; format < RANKING_FORMATS.length; format += 1) {
+        const ranking = await rankingFromRpc(client, RANKING_FORMATS[format], clubId, input.month, this.rankingFormula);
         if (ranking) return ranking;
-        clubRankingRpcAvailable = false;
+        rankingFormat = 1;
       }
       if (input.historical) {
         const { data, error } = await client.from('ranking_snapshots')

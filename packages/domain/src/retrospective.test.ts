@@ -7,14 +7,13 @@ import {
   computeRetrospectiveMapPoints,
   computeRetrospectiveMemberComparison,
   computeRetrospectivePairAffinity,
-  getRetrospectiveAvailability,
   parseRetrospectiveCompareParam,
-  RETROSPECTIVE_FEATURE_END_ISO,
   RETROSPECTIVE_ONBOARDING_STEPS,
   retrospectiveVoteEra,
   type RetrospectiveDatasetInput,
   type RetrospectiveProgressRow,
 } from './retrospective';
+import { getRetrospectiveAvailability, RETROSPECTIVE_FEATURE_END_ISO } from './retrospective-feature';
 import { createDemoRetrospectiveInput } from './retrospective-demo';
 import type { Profile } from './types';
 

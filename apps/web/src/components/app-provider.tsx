@@ -10,7 +10,6 @@ import {
   previewCycleUndo,
   readAccountProfile,
   readClubVoteLimit,
-  readScopedCycles,
   redoCycleChange,
   setScopedClubGame,
   undoCycleChange,
@@ -29,6 +28,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useAccountRatingScale } from "@/hooks/use-rating-scale";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,9 +36,11 @@ import { ClientProvider, keys, publicProfileQuery, resetDemoSession, useClientSe
 import { dropQueries, startQueryPersistence } from "@/lib/query-client";
 import { bootProfileTheme, OWN_PROFILE, profileInPath, profileThemeCookie } from "@/lib/profile-theme";
 import { createDataPort } from "@/lib/supabase/client";
+import { clearAccountCache, readAccountCache, writeAccountCache } from "@/lib/account-cache";
 import { cfBackend } from "@/lib/cf-backend";
-import { rememberMember } from "@/lib/member-hint";
-import { signOutOfWeb, watchWebSession } from "@/lib/web-session";
+import { isRememberedMember, rememberMember } from "@/lib/member-hint";
+import { showsSessionRetry } from "@/lib/session-paths";
+import { retryWebSession, signOutOfWeb, watchWebSession } from "@/lib/web-session";
 import { apiFetch } from "@/lib/api-client";
 import { catalogVisitorEdge, webApiTransport } from "@/lib/catalog-edge";
 import type {
@@ -57,16 +59,21 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/themes";
+import { linksToProductUpdate } from "@/lib/product-update-request";
+import { keepLoading } from "@/lib/keep-loading";
 import { clubErrorMessage } from "@/lib/club-errors";
 import { releaseBrowserPush, syncBrowserPush } from "@/lib/push-client";
-import { RewardCelebration } from "./reward-celebration";
-import { ProductUpdateDialog } from "./product-update-dialog";
 import { fetchProductUpdateHistory, markProductUpdateSeen, readProductUpdateDigest } from "@/lib/product-update-release";
-import { authMessage, demoClubCycles, markRewardGrantSeen, nextUnseenRewardGrant, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { authMessage, markRewardGrantSeen, nextUnseenRewardGrant, SESSION_RETRY, type ProductUpdateDigest } from "@clube-do-jogo/domain";
+import { demoClubCycles } from "@clube-do-jogo/domain/demo";
 import { ACTIVE_RANKING_FORMULA } from "@/lib/ranking";
 import { useClub } from "./club-provider";
 import { useToast } from "./ui/toast";
+import { WhenEngaged } from "./when-engaged";
 import { clientLocalDevelopment } from "@/lib/local-preview";
+
+const RewardCelebration = dynamic(keepLoading(() => import("./reward-celebration").then((module) => module.RewardCelebration)), { ssr: false });
+const ProductUpdateDialog = dynamic(keepLoading(() => import("./product-update-dialog").then((module) => module.ProductUpdateDialog)), { ssr: false });
 
 interface AccountContextValue {
   user: { id: string; email?: string } | null;
@@ -96,6 +103,7 @@ interface AccountContextValue {
   notify: (message: string) => void;
   showError: (error: unknown) => void;
   sessionKnown: boolean;
+  sessionUnavailable: boolean;
   productUpdate: ProductUpdateDigest | null;
 }
 
@@ -108,6 +116,7 @@ interface AppContextValue extends AccountContextValue {
   availableMonths: string[];
   cycles: ClubCycle[];
   activeCycle: ClubCycle | null;
+  cyclesFailed: boolean;
   clubRevision: number;
   isHistorical: boolean;
   voteLimit: number | null;
@@ -276,43 +285,28 @@ function cyclesSignature(cycles: readonly ClubCycle[]) {
     .join("|");
 }
 
-type ClubStateSnapshot = { accountId: string; cycles: ClubCycle[]; voteLimit: number | null };
+type ClubState = { cycles: ClubCycle[]; voteLimit: number | null };
 const CLUB_STATE_CACHE_PREFIX = "clube-do-jogo:club-state:";
-const clubStateCache = new Map<string, ClubStateSnapshot | null>();
+const clubStateCache = new Map<string, { accountId: string; value: ClubState } | null>();
 
-function readClubState(clubId: string, accountId: string): ClubStateSnapshot | null {
-  let snapshot = clubStateCache.get(clubId);
-  if (snapshot === undefined) {
-    try {
-      const value = JSON.parse(
-        sessionStorage.getItem(CLUB_STATE_CACHE_PREFIX + clubId) || "null",
-      ) as ClubStateSnapshot | null;
-      snapshot = value && typeof value.accountId === "string" && Array.isArray(value.cycles) ? value : null;
-    } catch {
-      snapshot = null;
-    }
-    clubStateCache.set(clubId, snapshot);
+function readClubState(clubId: string, accountId: string): ClubState | null {
+  let saved = clubStateCache.get(clubId);
+  if (saved === undefined) {
+    saved = readAccountCache<ClubState>(CLUB_STATE_CACHE_PREFIX + clubId);
+    if (!Array.isArray(saved?.value.cycles)) saved = null;
+    clubStateCache.set(clubId, saved);
   }
-  return snapshot?.accountId === accountId ? snapshot : null;
+  return saved?.accountId === accountId ? saved.value : null;
 }
 
-function writeClubState(clubId: string, snapshot: ClubStateSnapshot) {
-  clubStateCache.set(clubId, snapshot);
-  try {
-    sessionStorage.setItem(CLUB_STATE_CACHE_PREFIX + clubId, JSON.stringify(snapshot));
-  } catch {
-  }
+function writeClubState(clubId: string, accountId: string, value: ClubState) {
+  clubStateCache.set(clubId, { accountId, value });
+  writeAccountCache(CLUB_STATE_CACHE_PREFIX + clubId, accountId, value);
 }
 
 function clearClubStateCache() {
   clubStateCache.clear();
-  try {
-    for (let index = sessionStorage.length - 1; index >= 0; index--) {
-      const key = sessionStorage.key(index);
-      if (key?.startsWith(CLUB_STATE_CACHE_PREFIX)) sessionStorage.removeItem(key);
-    }
-  } catch {
-  }
+  clearAccountCache(CLUB_STATE_CACHE_PREFIX);
 }
 
 function pickMonth(
@@ -344,6 +338,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     isDemo ? { id: "demo-user", email: "artur@clubedojogo.com" } : null,
   );
   const [sessionKnown, setSessionKnown] = useState(isDemo);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [theme, setThemeState] = useState<ThemeId>(DEFAULT_THEME);
   const [rewardGrants, setRewardGrants] = useState<RewardGrant[]>([]);
@@ -456,6 +451,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isDemo]);
 
+  const reportUnavailable = useEffectEvent((error: unknown) => {
+    setSessionKnown(true);
+    setSessionUnavailable(true);
+    if (showsSessionRetry(pathname, isRememberedMember())) return;
+    toast.show({
+      message: authMessage(error, "Não foi possível restaurar sua sessão."),
+      tone: "error",
+      duration: 5000,
+      action: { label: SESSION_RETRY.action, onAction: () => void retryWebSession() },
+    });
+  });
+
   useEffect(() => {
     if (isDemo) return;
     const apply = (event: string, next: AccountContextValue["user"]) => {
@@ -467,6 +474,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       knownIdentity.current = nextId;
       setSessionKnown(true);
+      setSessionUnavailable(false);
       setUser((current) => {
         if (!next) return null;
         if (current?.id === next.id && event !== "USER_UPDATED")
@@ -486,10 +494,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         apply(event, session ? { id: session.userId, ...(session.email ? { email: session.email } : {}) } : null);
         return;
       }
-      setSessionKnown(true);
-      toast.show({ message: authMessage(change.error, "Não foi possível restaurar sua sessão."), tone: "error", duration: 5000 });
+      reportUnavailable(change.error);
     });
-  }, [isDemo, queryClient, toast]);
+  }, [isDemo, queryClient]);
 
   useEffect(() => {
     if (isDemo || !userId) return;
@@ -704,6 +711,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify,
       showError,
       sessionKnown,
+      sessionUnavailable,
       productUpdate,
     }),
     [
@@ -716,6 +724,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       runOperation,
       runOptimistic,
       sessionKnown,
+      sessionUnavailable,
       setTheme,
       showError,
       signOut,
@@ -743,7 +752,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         {children}
       </ClubStateProvider>
       {user && sessionKnown && productUpdate && pathname !== "/verificar" && (
-        <ProductUpdateDialog digest={productUpdate} />
+        <WhenEngaged now={productUpdate.pending || linksToProductUpdate()}>
+          <ProductUpdateDialog digest={productUpdate} />
+        </WhenEngaged>
       )}
       {clubId && pendingReward && (
         <RewardCelebration
@@ -782,7 +793,8 @@ function ClubStateProvider({
     return snapshot && clubId ? { ...snapshot, month: pickMonth(clubId, snapshot.cycles, null, null) } : null;
   });
   const [cycles, setCycles] = useState<ClubCycle[]>(cached?.cycles ?? []);
-  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached));
+  const [clubLoaded, setClubLoaded] = useState(!clubId || Boolean(cached?.cycles.length));
+  const [readFailed, setReadFailed] = useState(false);
   const [selectedMonth, setSelectedMonthState] = useState<string | null>(cached?.month ?? null);
   const [clubRevision, setClubRevision] = useState(0);
   const [voteLimit, setVoteLimit] = useState<number | null>(cached?.voteLimit ?? null);
@@ -818,10 +830,19 @@ function ClubStateProvider({
       activeMonthRef.current = active?.month || null;
       selectedRef.current = nextMonth;
       setCycles(nextCycles);
+      setReadFailed(false);
       setSelectedMonthState(nextMonth);
     },
     [clubId],
   );
+
+  const currentSession = useRef<typeof session | null>(null);
+  useEffect(() => {
+    currentSession.current = session;
+    return () => {
+      currentSession.current = null;
+    };
+  }, [session]);
 
   const fetchClubState = useCallback(async () => {
     if (!clubId) return;
@@ -830,14 +851,20 @@ function ClubStateProvider({
       setVoteLimit(DEMO_VOTE_LIMIT);
       return;
     }
-    const [nextCycles, nextLimit] = await Promise.all([
-      readScopedCycles(port.database),
+    const [cycleState, nextLimit] = await Promise.all([
+      dataClient.readCycles(false).catch((error: unknown) => {
+        if (currentSession.current === session) setReadFailed(true);
+        throw error;
+      }),
       readClubVoteLimit(port.database, clubId).catch(() => null),
     ]);
+    if (currentSession.current !== session) return;
+    const nextCycles = cycleState.cycles;
+    queryClient.setQueryData(keys.cycles(session), cycleState);
     applyCycles(nextCycles);
     setVoteLimit(nextLimit);
-    if (userId) writeClubState(clubId, { accountId: userId, cycles: nextCycles, voteLimit: nextLimit });
-  }, [applyCycles, clubId, isDemo, port, userId]);
+    if (userId) writeClubState(clubId, userId, { cycles: nextCycles, voteLimit: nextLimit });
+  }, [applyCycles, clubId, dataClient, isDemo, port, queryClient, session, userId]);
 
   useEffect(() => {
     if (!clubId || !userId) return;
@@ -897,6 +924,7 @@ function ClubStateProvider({
   }, [clubRevision, queryClient, session]);
 
   const activeCycle = cycles.find((item) => item.status === "active") || null;
+  const cyclesFailed = readFailed && cycles.length === 0;
   const month = selectedMonth || activeCycle?.month || monthKey();
   const availableMonths = useMemo(
     () => (cycles.length ? cycles.map((item) => item.month) : [month]),
@@ -1158,6 +1186,7 @@ function ClubStateProvider({
       availableMonths,
       cycles,
       activeCycle,
+      cyclesFailed,
       clubRevision,
       isHistorical: Boolean(clubId) && month !== activeCycle?.month,
       voteLimit,
@@ -1177,6 +1206,7 @@ function ClubStateProvider({
       dataClient,
       clubRevision,
       cycles,
+      cyclesFailed,
       fetchClubState,
       month,
       previewClubGameUndo,

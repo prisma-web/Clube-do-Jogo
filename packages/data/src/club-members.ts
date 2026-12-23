@@ -1,4 +1,5 @@
-import { demoProfiles, type AvatarCrop } from '@clube-do-jogo/domain';
+import { type AvatarCrop } from '@clube-do-jogo/domain';
+import { demoProfiles } from '@clube-do-jogo/domain/demo';
 import type { ClubRole } from './clubs';
 import { isAbsentFunction } from './errors';
 import type { DatabasePort } from './port';

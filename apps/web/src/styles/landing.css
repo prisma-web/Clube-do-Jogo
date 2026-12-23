@@ -39,7 +39,29 @@
 
   .lp :where(a, button, summary, textarea):focus-visible {
     outline: 3px solid var(--lp-amber);
-    outline-offset: 3px;
+    outline-offset: -3px;
+  }
+
+  .lp :is(.lp-brand, .lp-nav a, .lp-footer a, .lp-hero-copy p a) {
+    margin-inline: -5px;
+    padding-inline: 5px;
+  }
+
+  .lp :is(.lp-nav a, .lp-footer a) {
+    min-width: 54px;
+  }
+
+  .lp .lp-press:focus-visible {
+    outline-offset: -6px;
+  }
+
+  .lp :is(.lp-cta, .lp-press-amber):focus-visible {
+    outline-color: var(--lp-ink);
+    outline-offset: -8px;
+  }
+
+  .lp :is(textarea, .lp-banner-close):focus-visible {
+    outline-color: var(--lp-ink);
   }
 
   .lp-display {

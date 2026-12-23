@@ -34,7 +34,7 @@ import { CustomGameSheet } from "@/components/custom-game/custom-game-sheet";
 import { Confirm } from "@/components/ui/confirm";
 import { deleteCustomGame } from "@clube-do-jogo/data";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { useSignInHref } from "@/components/public-chrome";
+import { useSignInHref } from "@/hooks/use-sign-in-href";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionHeader, useAppBack } from "@/components/ui/page";
 import { ListSection } from "@/components/ui/list";

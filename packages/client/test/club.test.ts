@@ -32,7 +32,7 @@ function liveSession(club: string | null) {
   const requests: string[] = [];
   const network: typeof fetch = async (input) => {
     requests.push(new URL(input instanceof Request ? input.url : String(input)).pathname);
-    return new Response(JSON.stringify({ mode: 'live', items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ mode: 'live', privacy: 'open', me: null, people: [], items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   const supabase: DataSupabaseClient = createClient<Database>('https://project.supabase.co', 'anon-key', {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -70,7 +70,7 @@ test('a prefetched live ranking covers votes saved before it started, so the led
   await queryClient.prefetchQuery(rankingQuery(live, month, false));
   voteLedger.settle(ballot);
 
-  assert.deepEqual(requests, ['/rest/v1/rpc/club_ranking']);
+  assert.deepEqual(requests, ['/rest/v1/rpc/club_ranking_compact']);
   assert.deepEqual(queryClient.getQueryData(keys.ranking(live, month, false)), []);
   assert.notDeepEqual(voteLedger.get(ballot), pending);
   assert.deepEqual(voteLedger.get(ballot), voteLedger.get('none:anonymous:2027-01'));

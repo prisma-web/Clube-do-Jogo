@@ -217,6 +217,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
             crop={person.avatar_crop}
             name={person.name}
             onImageError={setBrokenPhoto}
+            width={176}
             className={profileAvatarClass}
           />
         </ZoomableImage>
@@ -280,6 +281,7 @@ function ProfileScreen({ profileId, own, audience }: { profileId: string; own: b
                 crop={avatarCrop}
                 name={name}
                 onImageError={setBrokenAvatar}
+                width={80}
                 className="size-20 text-title3"
               />
               {typedAvatar && !avatarProblem && !avatarBroken && (

@@ -21,6 +21,8 @@ import { DottedLine, ProgressRing, RoundCover } from './shared';
 import { bounded, FEW_MAX } from '@/ui/bounded';
 
 const MEDALLION = 60;
+const MEDALLION_INSET = Math.round(MEDALLION * 0.09);
+export const MEDALLION_COVER = MEDALLION - MEDALLION_INSET * 2;
 const ROW_GAP = 12;
 const ENTER_STEP = 40;
 const FOLLOW_MARGIN = 120;
@@ -43,14 +45,13 @@ function useFollowRow(active: boolean) {
 }
 
 const Medallion = memo(function Medallion({ node, selected, scope, delay }: { node: RetrospectiveMapNode; selected: boolean; scope: RetrospectiveScope; delay: number }) {
-  const inset = Math.round(MEDALLION * 0.09);
   const dim = node.tone === 'skipped' && scope === 'personal';
   return (
     <View style={{ width: MEDALLION, height: MEDALLION }}>
       {selected ? <View pointerEvents="none" className="absolute rounded-full border-[3px] border-accent" style={{ top: -3, left: -3, right: -3, bottom: -3 }} /> : null}
       <ProgressRing ratio={node.ratio} tone={node.tone} size={MEDALLION} strokeWidth={4} delay={delay} />
-      <View className="absolute" style={{ top: inset, left: inset }}>
-        <RoundCover src={gameCoverUrl(node.stage.game.image_url)} size={MEDALLION - inset * 2} dim={dim} />
+      <View className="absolute" style={{ top: MEDALLION_INSET, left: MEDALLION_INSET }}>
+        <RoundCover src={gameCoverUrl(node.stage.game.image_url)} size={MEDALLION_COVER} dim={dim} />
       </View>
       {node.stage.reward ? (
         <View accessibilityLabel={node.stage.reward.name} className="absolute -right-0.5 -top-0.5 size-6 items-center justify-center rounded-full border-hairline border-separator bg-raised">

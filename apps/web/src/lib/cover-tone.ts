@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { COVER_SAMPLE_READ, coverToneOfPixels, type CoverTone } from "@clube-do-jogo/domain";
+import { COVER_SAMPLE_READ, coverToneOfPixels, smallestCatalogImage, type CoverTone } from "@clube-do-jogo/domain";
+import { CATALOG_VARIANTS_ON } from "@/lib/catalog-variants";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 const STORAGE_KEY = "clube-do-jogo:cover-tones:v2";
@@ -28,6 +29,11 @@ function remember(url: string, tone: CoverTone) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tones));
   } catch {
   }
+}
+
+function sampleSmallest(url: string): Promise<CoverTone | null> {
+  const small = CATALOG_VARIANTS_ON ? smallestCatalogImage(url) : url;
+  return sample(small).then((tone) => (tone || small === url ? tone : sample(url)));
 }
 
 function sample(url: string): Promise<CoverTone | null> {
@@ -59,7 +65,7 @@ export function readCoverTone(url: string): Promise<CoverTone | null> {
   if (known) return Promise.resolve(known);
   let request = pending.get(url);
   if (!request) {
-    request = sample(url).then((tone) => {
+    request = sampleSmallest(url).then((tone) => {
       if (tone) remember(url, tone);
       return tone;
     });

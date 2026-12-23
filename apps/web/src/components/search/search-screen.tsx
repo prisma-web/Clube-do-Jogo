@@ -10,7 +10,7 @@ import { useDesktop } from "@/hooks/use-desktop";
 import { replaceUrlParams, useUrlParams } from "@/hooks/use-url-state";
 import { AllResults } from "./all-results";
 import { SEARCH_KINDS, type SearchKind } from "@clube-do-jogo/domain/catalog-taxonomy";
-import { searchKindLabels } from "@clube-do-jogo/domain";
+import { searchKindLabels, type Game } from "@clube-do-jogo/domain";
 import { DesktopSearch } from "./desktop-search";
 import { GamesResults } from "./games-results";
 import { ListsResults } from "./lists-results";
@@ -21,7 +21,7 @@ import { scrollToPageTop } from "@/lib/scroll-restoration";
 
 const KINDS = searchKindLabels;
 
-export function SearchScreen() {
+export function SearchScreen({ seed }: { seed: readonly Game[] | null }) {
   const [kind] = useTabParam("em", SEARCH_KINDS, "jogos");
   const { text, setText, search } = useSearchText();
   const field = useRef<HTMLInputElement>(null);
@@ -44,10 +44,10 @@ export function SearchScreen() {
   const { field: label, placeholder } = KINDS[kind];
   const desktop = useDesktop();
   if (desktop)
-    return <DesktopSearch field={field} kind={kind} text={text} search={search} onText={setText} onKind={changeKind} openKind={openKind} />;
+    return <DesktopSearch field={field} kind={kind} text={text} search={search} onText={setText} onKind={changeKind} openKind={openKind} seed={seed} />;
 
   return (
-    <Page width="lg" className="space-y-4">
+    <Page width="lg" className="space-y-4 min-[900px]:invisible">
       <h1 className="sr-only">Buscar</h1>
       <div className="flex items-center gap-2">
         <SearchField ref={field} label={label} placeholder={placeholder} value={text} onValueChange={setText} containerClassName="flex-1" />
@@ -57,7 +57,7 @@ export function SearchScreen() {
       <TabPanel id="buscar" tabs={SEARCH_KINDS} value={kind} onChange={changeKind} className="min-h-[60svh] space-y-4">
         {(shown) => (
           <>
-            {shown === "jogos" && <GamesResults search={search} onKind={openKind} />}
+            {shown === "jogos" && <GamesResults search={search} onKind={openKind} seed={seed} />}
             {shown === "tudo" && <AllResults search={search} onKind={openKind} />}
             {shown === "listas" && <ListsResults search={search} />}
             {shown === "pessoas" && <PeopleResults search={search} />}

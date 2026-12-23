@@ -4,6 +4,7 @@ import { beforeEach, mock, test } from 'node:test';
 const seen = { searches: [] as string[], sessions: [] as string[] };
 let claims: { sub: string } | null = { sub: 'member-1' };
 
+mock.module('next/cache', { exports: { unstable_cache: (read: () => Promise<unknown>) => read } });
 mock.module('../../apps/web/src/lib/supabase/server', {
   exports: {
     createClient: async () => { seen.sessions.push('request'); return {}; },

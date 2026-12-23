@@ -6,14 +6,17 @@ import { CommunityPeople } from "@/components/search/community-results";
 import { ActivityCard } from "./activity-card";
 import { GameShelf, HomeSection, ListShelf, StaffPosts } from "./sections";
 
-function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId: string | null }) {
+const FIRST_SHELVES = 2;
+const COVERS_IN_VIEW = 4;
+
+function FeedSection({ section, viewerId, eagerCovers }: { section: HomeSectionData; viewerId: string | null; eagerCovers: number }) {
   switch (section.kind) {
     case "posts":
       return <StaffPosts posts={section.posts} />;
     case "games":
       return (
         <HomeSection title={section.title} href={section.href ?? undefined}>
-          <GameShelf label={section.title} entries={section.games.map(shelfEntry)} />
+          <GameShelf label={section.title} entries={section.games.map(shelfEntry)} eagerCovers={eagerCovers} />
         </HomeSection>
       );
     case "logs":
@@ -42,10 +45,11 @@ function FeedSection({ section, viewerId }: { section: HomeSectionData; viewerId
 }
 
 export function FeedSections({ sections, viewerId }: { sections: readonly HomeSectionData[]; viewerId: string | null }) {
+  const first = sections.filter(({ kind }) => kind === "games").slice(0, FIRST_SHELVES);
   return (
     <div className="space-y-5">
       {sections.map((section) => (
-        <FeedSection key={section.key} section={section} viewerId={viewerId} />
+        <FeedSection key={section.key} section={section} viewerId={viewerId} eagerCovers={first.includes(section) ? COVERS_IN_VIEW : 0} />
       ))}
     </div>
   );

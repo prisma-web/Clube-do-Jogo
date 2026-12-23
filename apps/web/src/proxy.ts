@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { keysUnavailableResponse } from "@/lib/api-route";
 import { anonymousGate, apiGate, apiGateLimit } from "@/lib/rate-limit";
@@ -20,7 +20,7 @@ function catalogResponse(request: NextRequest, response: NextResponse, visitor: 
   return rewrite;
 }
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "waitUntil">) {
   const maintenance = maintenanceResponse(request.nextUrl.pathname);
   if (maintenance) return maintenance;
   if (
@@ -122,6 +122,7 @@ export async function proxy(request: NextRequest) {
     path !== "/api/billing/webhook" &&
     path !== "/api/push/worker" &&
     path !== "/api/explore/trending" &&
+    path !== "/api/media/custom-covers" &&
     !isShareImageApi(request.method, path) &&
     !(path.startsWith("/api/invites/") && request.method === "GET")
   ) {
@@ -146,7 +147,7 @@ export async function proxy(request: NextRequest) {
     if (!identity) {
       if (useBearer || !(localMedia || isPublicCatalogApi(request.method, path))) return unauthorized();
       if (localMedia) return response;
-      const limit = await anonymousGate(request.headers);
+      const limit = await anonymousGate(request.headers, event && ((work) => event.waitUntil(work)));
       if (limit === "limited")
         return NextResponse.json(
           { error: "Muitas solicitações. Tente novamente em um minuto." },

@@ -8,12 +8,13 @@ import { Button } from '@/ui/button';
 import { EmptyState, QueryState } from '@/ui/feedback';
 import { Card } from '@/ui/list';
 import { BadgeShelf, ClubShelfSkeleton, ClubShelfTitle, useClubShelfGames } from '../library/Estante';
+import { CyclesFailed } from './CyclesFailed';
 import { MonthBackCover, MonthClosingSkeleton, MonthStoryTimeline } from './MonthClosing';
 import { useClubCycle } from './use-club-cycle';
 
 export function ShelfTab({ slug, month: requested }: { slug: string; month: string | null }) {
   const { userId, isDemo } = useApp();
-  const { cycles } = useClubCycle();
+  const { cycles, loaded, failed } = useClubCycle();
   const games = useClubShelfGames();
   const closed = buildClubShelf(cycles)
     .filter((box) => box.closed && box.game)
@@ -41,7 +42,9 @@ export function ShelfTab({ slug, month: requested }: { slug: string; month: stri
     </>
   ) : null;
 
-  const empty = !month || games ? (
+  const empty = failed ? (
+    <CyclesFailed />
+  ) : loaded ? (
     <EmptyState icon="library" title="A estante está vazia" message={monthClosingLabels.shelfEmpty} />
   ) : (
     <ClubShelfSkeleton />

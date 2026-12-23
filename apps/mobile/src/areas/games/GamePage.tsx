@@ -23,7 +23,7 @@ import { FollowedRegistroRow, GameTiles, RegistroActions, RegistroRow } from '@/
 import type { RegistroGame } from '@/components/registro-store';
 import { useGameActions } from '@/components/use-game-actions';
 import { GameAdminActions } from './GameAdminActions';
-import { GameHero, heroHeight, OverMedia } from './GameHero';
+import { GameHero, HERO_COVER_WIDTH, heroHeight, OverMedia } from './GameHero';
 import { CustomGameBadge, GameClubRelations, GameGallery, GameInformation, GameMugshots } from './GameSections';
 import { imagesPath } from './paths';
 import { TrailerDock, useTrailer } from './TrailerDock';
@@ -81,8 +81,8 @@ function GameTop({ game, trailer, rating, status, signedIn, badge }: { game: { i
     <>
       <GameHero title={game.title} cover={game.image_url ?? null} trailer={trailer} />
       <View className="-mt-16 flex-row items-end gap-4 px-4">
-        <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="w-[6.5rem] shrink-0 self-start" style={{ elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
-          <Poster src={game.image_url} title={game.title} ratio={2 / 3} hero />
+        <Press feedback="scale" disabled={!cover} label="Ampliar capa" onPress={() => go(imagesPath(game.id, 'capa'))} className="shrink-0 self-start" style={{ width: HERO_COVER_WIDTH, elevation: 10, shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 15, shadowOffset: { width: 0, height: 10 } }}>
+          <Poster src={game.image_url} title={game.title} ratio={2 / 3} width={HERO_COVER_WIDTH} hero />
         </Press>
         <View className="min-w-0 flex-1 pb-0.5">
           <Text accessibilityRole="header" display className="text-title2">

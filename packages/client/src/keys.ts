@@ -2,7 +2,7 @@ import type { ClientSession } from './session';
 import { scopeOf } from './session';
 
 type Scope = Pick<ClientSession, 'sessionEpoch' | 'userId' | 'isDemo'>;
-type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
+export type ClubScope = Scope & Pick<ClientSession, 'dataClient'>;
 
 const clubTag = (s: ClubScope) => s.dataClient.clubId ?? 'none';
 const clubOf = (s: ClubScope) => ['club', ...scopeOf(s), clubTag(s)] as const;
@@ -30,6 +30,7 @@ export const keys = {
   rewards: (s: Scope) => ['rewards', ...scopeOf(s)] as const,
   club: (s: ClubScope) => clubOf(s),
   cycles: (s: ClubScope) => [...clubOf(s), 'cycles'] as const,
+  cycleArt: (s: ClubScope, month: string) => [...clubOf(s), 'cycle-art', month] as const,
   rankings: (s: ClubScope) => [...clubOf(s), 'ranking'] as const,
   ranking: (s: ClubScope, month: string, historical: boolean) => [...clubOf(s), 'ranking', month, historical] as const,
   customGameIds: (s: ClubScope) => [...clubOf(s), 'custom-game-ids'] as const,

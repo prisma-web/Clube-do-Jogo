@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { after, before, beforeEach, test } from 'node:test';
+import { after, before, beforeEach, mock, test, type TestContext } from 'node:test';
 import { inspect } from 'node:util';
 import pg from 'pg';
 import { catalogPoolConfig } from '../../apps/web/src/lib/catalog-pool';
+
+mock.module('server-only', { exports: {} });
 
 const SECRET = 'fictitious-s3cret-pw';
 const NEON_POOLER = 'ep-quiet-forest-a1b2c3d4-pooler.sa-east-1.aws.neon.tech';
@@ -15,6 +17,9 @@ type Startup = { sslRequest: true } | { params: Record<string, string> };
 const server = {
   port: 0,
   rejectRoleOption: false,
+  holdQueries: false,
+  onQuery: () => {},
+  sockets: new Set<net.Socket>(),
   startups: [] as Startup[],
   dialed: [] as string[],
   instance: undefined as net.Server | undefined,
@@ -49,6 +54,8 @@ function serve(socket: net.Socket) {
   let pending = Buffer.alloc(0);
   let user = '';
   let started = false;
+  server.sockets.add(socket);
+  socket.on('close', () => server.sockets.delete(socket));
   socket.on('error', () => {});
   socket.on('data', chunk => {
     pending = Buffer.concat([pending, chunk]);
@@ -87,7 +94,9 @@ function serve(socket: net.Socket) {
       const type = String.fromCharCode(pending[0]);
       pending = pending.subarray(length);
       if (type === 'X') { socket.end(); return; }
-      if (type === 'Q') socket.write(userRow(user));
+      if (type !== 'Q') continue;
+      server.onQuery();
+      if (!server.holdQueries) socket.write(userRow(user));
     }
   });
 }
@@ -131,10 +140,15 @@ before(async () => {
   server.port = (server.instance.address() as net.AddressInfo).port;
 });
 
-after(() => new Promise<void>(resolve => server.instance!.close(() => resolve())));
+after(async () => {
+  await webPool?.end();
+  await new Promise<void>(resolve => server.instance!.close(() => resolve()));
+});
 
 beforeEach(() => {
   server.rejectRoleOption = false;
+  server.holdQueries = false;
+  server.onQuery = () => {};
   server.startups = [];
   server.dialed = [];
 });
@@ -223,4 +237,59 @@ test('a malformed URL is refused without showing its password', () => {
   }
   assert.ok(thrown, 'catalogPoolConfig refuses the URL');
   assertNoCredentials(thrown);
+});
+
+let webPool: pg.Pool | undefined;
+
+async function webCatalogPool(t: TestContext) {
+  process.env.CATALOG_DATABASE_URL = `postgresql://catalog_web:${SECRET}@127.0.0.1:${server.port}/clube-cgdb`;
+  const { catalogDatabase } = await import('../../apps/web/src/lib/catalog');
+  const pool = webPool = await catalogDatabase();
+  const log = t.mock.method(console, 'error', () => {});
+  const logged = () => log.mock.calls.map(call => call.arguments.map(value => inspect(value, { depth: 10, showHidden: true })).join(' '));
+  return { pool, logged };
+}
+
+const currentUser = async (pool: pg.Pool) => (await pool.query('SELECT current_user')).rows[0].current_user;
+
+const terminate = (socket: net.Socket) => socket.end(fatal('57P01', 'terminating connection due to administrator command'));
+
+for (const [label, drop, reason] of [
+  ['terminated by the database', terminate, /57P01.*terminating connection due to administrator command/],
+  ['reset by the network', (socket: net.Socket) => socket.resetAndDestroy(), /ECONNRESET/],
+  ['closed without a message', (socket: net.Socket) => socket.end(), /Connection terminated unexpectedly/],
+] as const) {
+  test(`an idle catalog connection ${label} is logged without credentials and the next query reconnects`, async t => {
+    const { pool, logged } = await webCatalogPool(t);
+    assert.equal(await currentUser(pool), 'catalog_web');
+    assert.equal(pool.idleCount, 1);
+    assert.equal(server.sockets.size, 1);
+
+    const removed = new Promise(resolve => pool.once('remove', resolve));
+    for (const socket of server.sockets) drop(socket);
+    await removed;
+
+    assert.equal(pool.totalCount, 0);
+    assert.equal(logged().length, 1);
+    assert.match(logged()[0], reason);
+    for (const secret of [SECRET, 'catalog_web', '127.0.0.1', String(server.port), 'clube-cgdb'])
+      assert.ok(!logged()[0].includes(secret), `the log does not show ${secret}`);
+
+    const opened = server.startups.length;
+    assert.equal(await currentUser(pool), 'catalog_web');
+    assert.equal(server.startups.length, opened + 1, 'the next query opened another connection');
+  });
+}
+
+test('a catalog query cut off by the database still rejects for its caller', async t => {
+  const { pool, logged } = await webCatalogPool(t);
+  await currentUser(pool);
+  server.holdQueries = true;
+  server.onQuery = () => server.sockets.forEach(terminate);
+  await assert.rejects(currentUser(pool), { code: '57P01' });
+  assert.deepEqual(logged(), []);
+
+  server.holdQueries = false;
+  server.onQuery = () => {};
+  assert.equal(await currentUser(pool), 'catalog_web');
 });

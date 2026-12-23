@@ -1,34 +1,16 @@
 "use client";
 
-import { useId, useState } from "react";
 import { ListOrdered } from "lucide-react";
-import {
-  LIST_DESCRIPTION_MAX_LENGTH,
-  LIST_TITLE_MAX_LENGTH,
-  listLabels,
-  type DiaryVisibility,
-  type GameList,
-} from "@clube-do-jogo/domain";
 import Link from "@/components/app-link";
-import { Button } from "@/components/ui/button";
-import { Notice, TextArea } from "@/components/ui/form";
-import { ListRow, ListSection } from "@/components/ui/list";
 import { CoverRow } from "@/components/ui/cover-card";
 import { Poster } from "@/components/ui/poster";
-import { Sheet, useDiscardGuard } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { TextField } from "@/components/ui/text-field";
-import { diaryErrorMessage } from "@/lib/diary";
-import { useDiaryVisibility, useListActions, useListsOf } from "@clube-do-jogo/client";
+import { useListsOf } from "@clube-do-jogo/client";
 import type { DiaryGame, ListSummary } from "@clube-do-jogo/data";
-import { countGames, listPath } from "@clube-do-jogo/domain";
-import { lastPointerWasTouch } from "@/lib/keyboard";
+import { countGames, listLabels, listPath } from "@clube-do-jogo/domain";
 import { cn } from "@/lib/utils";
-import { VisibilityField, VisibilityTag } from "./parts";
+import { VisibilityTag } from "./parts";
 import { useProfileAudience } from "./profile-audience";
-import { personal } from "./scope";
-import { revealElement } from "@/lib/scroll-restoration";
 
 export function useLists(ownerId: string | null) {
   return useListsOf(ownerId, useProfileAudience());
@@ -46,7 +28,7 @@ export function CoverStrip({ covers, className }: { covers: readonly DiaryGame[]
             className={cn("relative block w-[22%] shrink-0 rounded-[8px] ring-2 ring-[var(--bg-2)]", index > 0 && "-ml-[2.5%]")}
           >
             {game ? (
-              <Poster src={game.image_url} title={game.title} thumb className="w-full" />
+              <Poster src={game.image_url} title={game.title} thumb sizes="80px" className="w-full" />
             ) : (
               <span className="block aspect-[3/4] w-full rounded-[8px] bg-bg-3 shadow-[inset_0_0_0_0.5px_var(--separator)]" />
             )}
@@ -102,112 +84,3 @@ export function ListCardSkeleton() {
 export function ListGrid({ children }: { children: React.ReactNode }) {
   return <ul className="grid gap-3 sm:grid-cols-2 min-[900px]:grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))]! min-[900px]:gap-x-6 min-[900px]:gap-y-8">{children}</ul>;
 }
-
-function ListForm({
-  formId,
-  list,
-  onBusy,
-  onDone,
-}: {
-  formId: string;
-  list?: GameList | null;
-  onBusy: (busy: boolean) => void;
-  onDone: (list: GameList) => void;
-}) {
-  const actions = useListActions();
-  const preferred = useDiaryVisibility(!list);
-  const [title, setTitle] = useState(list?.title || "");
-  const [description, setDescription] = useState(list?.description || "");
-  const [ranked, setRanked] = useState(list?.ranked ?? false);
-  const [visibilityChoice, setVisibilityChoice] = useState<DiaryVisibility | null>(list?.visibility ?? null);
-  const [error, setError] = useState("");
-  useDiscardGuard({ title, description, ranked, visibilityChoice });
-  const visibility = visibilityChoice ?? preferred.data ?? "public";
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const input = { title: title.trim(), description: description.trim() || null, ranked, visibility };
-    if (!input.title) return setError(listLabels.titleRequired);
-    setError("");
-    onBusy(true);
-    try {
-      if (list) {
-        await actions.editList(list, input);
-        onDone({ ...list, ...input });
-      } else onDone(await actions.addList(input));
-    } catch (failure) {
-      setError(diaryErrorMessage(failure, listLabels.saveFailed));
-    } finally {
-      onBusy(false);
-    }
-  }
-
-  return (
-    <form id={formId} onSubmit={submit} className="space-y-5">
-      {error && (
-        <div ref={(node) => revealElement(node, "nearest")}>
-          <Notice tone="error">{error}</Notice>
-        </div>
-      )}
-      <TextField
-        label={listLabels.titleField}
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        maxLength={LIST_TITLE_MAX_LENGTH}
-        placeholder={listLabels.titlePlaceholder}
-        autoFocus={!list && !lastPointerWasTouch()}
-        required
-      />
-      <TextArea
-        label={listLabels.descriptionField}
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-        maxLength={LIST_DESCRIPTION_MAX_LENGTH}
-        placeholder={listLabels.descriptionPlaceholder}
-        className="min-h-20"
-      />
-      <ListSection footer={listLabels.rankedHint}>
-        <ListRow title={listLabels.ranked} trailing={<Switch checked={ranked} onCheckedChange={setRanked} label={listLabels.ranked} />} />
-      </ListSection>
-      <VisibilityField value={visibility} onChange={setVisibilityChoice} />
-    </form>
-  );
-}
-
-export const ListEditorSheet = personal(function ListEditorSheet({
-  open,
-  onOpenChange,
-  list,
-  onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  list?: GameList | null;
-  onSaved?: (list: GameList) => void;
-}) {
-  const formId = useId();
-  const [busy, setBusy] = useState(false);
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => !busy && onOpenChange(next)}
-      title={list ? listLabels.editTitle : listLabels.newTitle}
-      trailing={
-        <Button type="submit" form={formId} size="sm" loading={busy}>
-          {list ? listLabels.saveAction : listLabels.createAction}
-        </Button>
-      }
-    >
-      <ListForm
-        formId={formId}
-        list={list}
-        onBusy={setBusy}
-        onDone={(saved) => {
-          setBusy(false);
-          onOpenChange(false);
-          onSaved?.(saved);
-        }}
-      />
-    </Sheet>
-  );
-});

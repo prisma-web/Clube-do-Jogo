@@ -2,11 +2,16 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Gelasio, Nunito } from "next/font/google";
 import localFont from "next/font/local";
 import { AppFrame } from "@/components/app-frame";
+import { AppStarted } from "@/components/app-started";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { KeyboardState } from "@/hooks/use-keyboard-inset";
 import { ScrollRestoration } from "@/lib/scroll-restoration-client";
+import { coverBootScript } from "@/lib/cover-boot";
 import { profileThemeScript } from "@/lib/profile-theme";
+import { memberBootScript } from "@/lib/member-hint";
 import { railBootScript } from "@/lib/rail";
+import { scriptRecoveryBootScript } from "@/lib/script-recovery";
+import { seededPageBootScript } from "@/lib/seeded-page";
 import { legacyThemeAliases, themes } from "@/lib/themes";
 import "../fonts/fredoka.css";
 import "./globals.css";
@@ -98,7 +103,7 @@ export default function RootLayout({
             id="theme-init"
             suppressHydrationWarning
             dangerouslySetInnerHTML={{
-              __html: `try{var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};var a=${JSON.stringify(legacyThemeAliases)};if(a[t])t=a[t];${forceDefaultTheme ? "" : profileThemeScript};if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true';${railBootScript}}catch(e){}`,
+              __html: `${coverBootScript};${scriptRecoveryBootScript};try{${memberBootScript};var t=${forceDefaultTheme ? "'original'" : "localStorage.getItem('clube-do-jogo:theme')"};var c=${JSON.stringify(themeBootColors)};var a=${JSON.stringify(legacyThemeAliases)};if(a[t])t=a[t];${forceDefaultTheme ? "" : profileThemeScript};if(c[t]){document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=c[t]}if(localStorage.getItem('clube-do-jogo:reduce-motion')==='true')document.documentElement.dataset.reduceMotion='true';${railBootScript};${seededPageBootScript}}catch(e){}`,
             }}
           />
         )}
@@ -109,6 +114,7 @@ export default function RootLayout({
           <>
             <AppFrame>{children}</AppFrame>
             <PwaRegistration />
+            <AppStarted />
           </>
         )}
         <KeyboardState />

@@ -24,6 +24,7 @@ mock.module('expo-crypto', {
     CryptoDigestAlgorithm: { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA384: 'SHA-384', SHA512: 'SHA-512' },
     digest: async () => new ArrayBuffer(0),
     getRandomValues: <T>(array: T) => array,
+    randomUUID: () => crypto.randomUUID(),
   },
 });
 mock.module('@react-native-async-storage/async-storage', {
@@ -130,7 +131,7 @@ test('account and club ports share one realtime connection per topic', async () 
   const { cfBackend } = await platform;
   const storage = { getItem: async () => 'refresh-0', setItem: async () => undefined, removeItem: async () => undefined };
   await assertSharedTopics(USER, () => tokens(1, 'refresh-1'), fetch =>
-    cfBackend.createMobileCfBackend({ apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' }, { storage, fetch }),
+    cfBackend.createMobileCfBackend({ apiUrl: 'https://api.clube.test', dataApiUrl: 'https://neon.test/rest/v1' }, { storage, createCode: () => 'renewal-code-for-tests', fetch }),
   );
 });
 
@@ -274,6 +275,7 @@ test('the Cloudflare auth source refreshes on foreground, never asks for MFA, si
         return () => events.push('unsubscribed');
       },
       session: async () => session,
+      retry: async () => session,
       getAccessToken: async () => {
         events.push('token');
         return 'access-1';
@@ -308,7 +310,7 @@ test('the Cloudflare auth source reports a failed read instead of throwing', asy
   const { cloudflareAuthSource } = await authSource;
   const failure = new Error('offline');
   const source = cloudflareAuthSource(
-    { onChange: () => () => undefined, session: async () => { throw failure; }, getAccessToken: async () => null, signOut: async () => undefined },
+    { onChange: () => () => undefined, session: async () => { throw failure; }, retry: async () => { throw failure; }, getAccessToken: async () => null, signOut: async () => undefined },
     { addEventListener: () => ({ remove: () => undefined }) },
   );
   assert.deepEqual(await source.read(), { session: null, error: failure });

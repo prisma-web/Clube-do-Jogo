@@ -661,6 +661,10 @@ export function pendingVotesCall(count: number): string {
   return count === 1 ? 'Vote em 1 jogo' : `Vote em ${count} jogos`;
 }
 
+export function pendingVotesReminder(count: number): string {
+  return count === 1 ? 'Você tem 1 jogo pendente de votar' : `Você tem ${count} jogos pendentes de votar`;
+}
+
 export const addToVoteLabels = {
   action: 'Adicionar à votação',
   short: 'Votação',
@@ -700,6 +704,11 @@ export function addToVoteToast(outcome: AddToVoteOutcome, gameTitle: string, clu
   return `${addToVoteLabels.outcomes[outcome]} · ${clubName}`;
 }
 
+
+export const visitorLabels = {
+  paused: 'As páginas públicas estão em pausa para quem não entrou. Entre na sua conta ou volte mais tarde.',
+  failed: 'Tente de novo em alguns instantes.',
+} as const;
 
 export const listLabels = {
   create: 'Criar lista',

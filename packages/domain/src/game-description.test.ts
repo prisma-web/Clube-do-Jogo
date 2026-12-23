@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { demoGames } from './demo';
 import {
-  demoGames,
   gameDescriptionPreview,
   gameDescriptionText,
   gameDescriptionFallback,

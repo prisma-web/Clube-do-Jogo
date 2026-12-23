@@ -17,14 +17,36 @@ jobs on D1 `ops`. The web and the app use it only in Cloudflare mode (`NEXT_PUBL
 | `GET /v1/auth/methods` | `{ "methods": ["google", "email_code"] }`; `email_code` is there only while the [email code](#email-code-sign-in) is configured, and the clients hide the option without it |
 | `POST /v1/auth/email/start` | `{ email }` → always `202 { "ok": true }`; emails an eight-digit code when the address has an account |
 | `POST /v1/auth/email/verify` | `{ email, code, platform: "web" \| "mobile" }`. Web: sets the `__Host-refresh_token` cookie and returns `{ access_token, expires_in, user }`. App: the same body as `/exchange` |
-| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; an old token reused after 10 s revokes the session |
-| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, or one rotated in the last 10 s |
+| `POST /v1/auth/refresh` | Refresh token from the body (app) or the cookie (web). Rotates it; the web reply carries `rotated: true` when it set a new cookie. An old token gets only an access token for 10 s and then revokes the session, unless the request repeats the `renewal_code` that replaced it: then a lost reply is recovered, as described below |
+| `POST /v1/auth/logout` | `{ scope: "current" \| "others" \| "all" }` with a live refresh token from the body or the cookie, one replaced less than 10 s ago, or an old one with the `renewal_code` that replaced it, until 60 s after the next token was used |
 | `GET /v1/auth/me` | `Authorization: Bearer <access_token>` → `{ user_id, email, session_id }` |
 | `POST /v1/auth/delete-account` | `Authorization: Bearer <access_token>` of a live session. Runs `delete_user_account_data` with the service role, then removes the account from D1 and closes its sockets → `{ user_id, outcome, kept_for? }` |
 
 Access tokens last 15 minutes and carry `sub`, `email`, `sid`, `role: "authenticated"`, `aud` and `iss`. Sessions
 last 30 days from their last refresh. Refresh and logout with the cookie answer `403` unless `Origin` is `WEB_ORIGIN`.
 D1 keeps only hashes of refresh tokens and exchange codes.
+
+A client creates a random `renewal_code` when it is about to renew, saves it on the device and repeats it until the new
+token arrives. The next refresh token is an HMAC of the current one and that code, under a key derived from
+`JWT_SIGNING_KEY`, plus the hash of the code. So the Worker can:
+
+- return the same next token, without storing it, to a client that lost the reply, however late, while that next token is
+  unused. One request per minute gets it; the others get only an access token.
+- answer with only an access token, for 60 s, a request that was on its way while another tab moved on: one that repeats
+  the code that replaced its token, or the code that made it.
+
+Any other use of a replaced token revokes the session after 10 s. That includes a stolen copy, which has another code,
+whoever renewed first. The code is erased when the new token arrives (on the web, only if it took less
+than 30 s; otherwise the next renewal erases it), so a copy taken between renewals does not hold it; a
+copy of the token and the code taken while a reply is lost renews like the member until the next renewal. Clients that
+send no code (the app up to v4.6.0, a tab opened before the change) keep the 10 s and do not recover a lost reply.
+
+The app until its first read or sign-in, and the web always, do not renew while the read of the saved code hangs: they report an
+error and ask again. A browser that refuses the read counts as having no code, so that blocked storage does not keep a
+member out. If the device refuses to save the code, it lives in the memory of each tab, so a lost reply still ends the
+session when the page closes or another tab renews first.
+
+Rotating `JWT_SIGNING_KEY` ends that recovery for replies lost just before it, and nothing else.
 
 A callback whose `state` is missing, unknown, expired or already used, or whose web state cookie does not match, signs
 nobody in and redirects with `?error=invalid_state`. The `state` of an app sign-in starts with the app's scheme
@@ -141,6 +163,7 @@ the push tickets, and the hourly cron reads the push receipts.
 | `*/5 * * * *` | `runPushCron`: serves the due rows of `neon_wakes`, then leases due deliveries for 2 minutes and sends them: up to 10 Web Push requests and one Expo request of up to 100 messages. With no wake due it reads and writes only D1 `ops`, so Postgres stays asleep. The result carries `wakes`, the number served: `0` means the tick did not touch Neon |
 | `17 * * * *` | Purges expired auth rows, sent, failed, dead and canceled deliveries older than 7 days, targets disabled for 30 days and `push_state` untouched for 90. Also reads Expo receipts (below) |
 | `0 6 * * *` | The sync with Neon, skipped while `POSTGREST_URL` is unset, then `POST TRENDING_CRON_URL` with `Bearer TRENDING_CRON_SECRET`; logs and skips while the URL is unset, and refuses a URL that is not `https` on a public host name (trailing dots ignored) |
+| `0 22 * * *` | 19:00 in Brasília. `remindPendingVotes`: asks Postgres (`pending_vote_reminders`) how many games each member with an active device still has to vote on, and queues one push per device, keyed by the day. Leaves out who turned notifications off. With no active device it does not open Neon. The ticks deliver the queue, so a large one takes several. A failed run is not repeated until the next day |
 
 Expo answers a push with a ticket, and only the receipt, a few minutes later, says whether FCM or APNs took it. The
 tick stores each Expo ticket and the token it went to (`expo_ticket_id`, `expo_push_token`). The hourly job asks
@@ -161,7 +184,8 @@ thousands of rows. A failed `getReceipts` changes nothing, and the next hour ask
 receipt ends as `failed` and that push is lost: the receipt is read 15 to 75 minutes after the send, or later, too late
 to repeat a notification. The same error on the ticket is retried by the tick.
 
-Meeting notices (`urgent` in `push_outbox`) leave before everything else in the queue, chat included. The limit counts
+Meeting notices (`urgent = 1` in `push_outbox`) leave before everything else in the queue, chat included, and the daily
+vote reminders (`urgent = -1`) after everything else. The limit counts
 requests, because the Free plan allows 50 subrequests and 50 D1 queries per invocation. The busiest tick spends 33,
 with each statement of a D1 batch counted as one:
 
@@ -196,8 +220,12 @@ counts report only rows it settled.
 ## Visitor limit
 
 `POST /v1/limits/visitor`, with `VISITOR_LIMIT_SECRET` as the bearer, takes `{ key }` and answers
-`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode before every signed-out catalog read, so the limit
-does not wake Neon (`apps/web/src/lib/rate-limit.ts`). `key` is 32 hexadecimal characters of an HMAC of the visitor's
+`{ verdict, retryAfterSeconds }`. The site calls it in Cloudflare mode for every signed-out catalog read, so the limit
+does not wake Neon (`apps/web/src/lib/rate-limit.ts`). The proxy does not wait for the answer: the read goes out once this
+instance's own count allows it (60 a minute per visitor, 600 together), and the Worker's verdict refuses the visitor's next
+reads on that instance. The shared limit is therefore looser than an exact 60: a visitor whose burst reaches several
+instances gets at most 60 reads from each one before the Worker's refusal arrives. Link previews
+(`lib/share-preview`) still wait for the verdict. `key` is 32 hexadecimal characters of an HMAC of the visitor's
 address (IPv4, or the /64 of an IPv6), made by the site: the Worker never sees the address, and its own
 `cf-connecting-ip` would be Vercel's.
 
@@ -265,8 +293,8 @@ person who asked: that is all the database shows in an archived club, so it is a
 - A membership that ends any other way (SQL by an operator, `manage_club_member` called straight on the Data API, or a
   disconnect that failed three times after the write) is noticed at the next answer that lists the club, or at the first
   renewal after six hours. The last socket then closes with its authorization: at most 6 h 15 min after the last query.
-  Until then that person receives only the structural keys of each event; every read still goes through RLS. To end it
-  at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
+  Until then that person receives only the structural keys of each event, never a message's content, whose readers are
+  looked up at each send; every read still goes through RLS. To end it at once, call `POST /v1/realtime/internal/broadcast` with `disconnectUserId`.
 
 The write routes forward the caller's token to `POSTGREST_URL`, so RLS and the database functions stay the only
 authority, and broadcast after a `2xx` only, from the rows PostgREST returns or reads back with the same token,
@@ -280,6 +308,16 @@ Every event is an invalidation: `sanitizeRealtimeEvent` in `@clube-do-jogo/domai
 client needs to route and refetch under its own RLS (ids, `club_id`, `user_id` on user tables, `cycle_id`,
 `thread_id`, `month`, `edition_year`, reward timestamps), so no message text, author or emoji crosses `user_blocks`.
 It runs in the write routes, in the internal route and again in the object before any frame goes out.
+
+One frame carries more. When a member posts in a thread, the frame of the `INSERT` has a `message` field beside `event`
+with the item `post_thread_message` returned, so the people whose thread is in step do not each ask the database for it. The
+function returns it without RLS, so `messageContent` (`src/realtime/audience.ts`) asks, with the service role and after the
+write, who may read it: the club's active members, except anyone with a row in `user_blocks`, in either direction, with the
+author or with the author of the quoted message. `ClubDO` sends the field only to sockets of those people; everyone else gets the same frame
+without it and reads under RLS. Nobody gets it when the answer is in doubt: a lookup fails, 100 or more block rows come back, the
+author or the person quoted is not an active member, the author cannot read what they quote (a deleted account, for one), the message
+already has reactions, or the object already announced its deletion. Edits, reactions, deletions
+and the internal route never carry it. A client without support for the field ignores it.
 
 `user_notifications` come only from the rows the database created. With the service role, each write reads only the
 notifications belonging to its own entity and kind (`dedupe_key` for messages, `cycle-started:<id>`, and meeting
@@ -296,7 +334,7 @@ cannot take these tokens, and the site and the app keep Supabase Realtime until 
 
 | Path | Actions | Broadcast |
 | --- | --- | --- |
-| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`; on `create`, the notifications the database made |
+| `cycle-comments`, `club-messages` | `create`, `edit`, `delete` (`post_thread_message`, `edit_thread_message`, `delete_thread_message`, kind `cycle` or `meeting`) | the comment or message to its `ClubDO`, on `create` with its content for who may read it; on `create`, the notifications the database made |
 | `comment-reactions`, `club-message-reactions` | `add`, `remove` (`set_thread_reaction_outcome`) | the reaction to the message's `ClubDO`, only when the transaction changed a row |
 | `club-cycles` | `set-game`, `undo`, `redo` | the club's latest `club_cycles` row, or a `DELETE` when none is left; notifications |
 | `club-settings` | `update` (`PATCH club_settings`), `reveal` (`set_club_votes_revealed`) | the returned row; notifications on `reveal` |

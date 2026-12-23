@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { createRequire } from 'node:module';
+import { mock, test, type TestContext } from 'node:test';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { ClientSession } from '@clube-do-jogo/client';
+import { CF_AUTH_SAME_WAKE_MS, CF_AUTH_TIMEOUT_MS } from '@clube-do-jogo/data';
 import type { MobileCfBackend } from '../../apps/mobile/src/platform/cf-backend';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -76,6 +79,7 @@ mock.module('../../apps/mobile/src/platform/index.ts', {
 const doc = { nodeType: 9, addEventListener() {}, removeEventListener() {}, activeElement: null };
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, window: { document: doc, HTMLIFrameElement: class {}, event: undefined } });
 
+const { ClientProvider, useCycles } = createRequire(import.meta.url)('@clube-do-jogo/client') as typeof import('@clube-do-jogo/client');
 const cfBackend = import('../../apps/mobile/src/platform/cf-backend');
 const appProvider = import('../../apps/mobile/src/boot/app-provider');
 
@@ -89,7 +93,7 @@ const revoked: Reply = async () => Response.json({ error: 'invalid_refresh_token
 const online: Reply = async () => tokens('access-online', 'rotated-refresh');
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
-async function openApp(boot: Reply, stored = true) {
+async function openApp(boot: Reply, stored = true, { rest, Child }: { rest?: (url: URL) => unknown[] | Promise<Response>; Child?: React.ComponentType } = {}) {
   const [{ CF_REFRESH_TOKEN_KEY, createMobileCfBackend }, { AppProvider, useAppInternal }] = await Promise.all([cfBackend, appProvider]);
   cache.clear();
   saved.clear();
@@ -102,12 +106,15 @@ async function openApp(boot: Reply, stored = true) {
     { apiUrl: 'https://api.example.com', dataApiUrl: 'https://data.example.com/rest/v1' },
     {
       storage,
+      createCode: () => 'renewal-code-for-tests',
       fetch: async (input) => {
-        const path = new URL(String(input)).pathname;
+        const url = new URL(String(input));
+        const path = url.pathname;
         if (path === '/v1/auth/refresh') return refresh();
         if (path === '/v1/auth/exchange') return tokens('access-signed-in', 'signed-in-refresh');
         if (path === '/v1/auth/logout') return new Response(null, { status: 204 });
-        return Response.json([]);
+        const rows = rest?.(url) ?? [];
+        return rows instanceof Promise ? rows : Response.json(rows);
       },
     },
   );
@@ -115,7 +122,7 @@ async function openApp(boot: Reply, stored = true) {
   let context: ReturnType<typeof useAppInternal> | null = null;
   const Probe = () => {
     context = useAppInternal();
-    return null;
+    return Child ? React.createElement(Child) : null;
   };
   const root = createRoot({ nodeType: 1, tagName: 'DIV', ownerDocument: doc, addEventListener() {}, removeEventListener() {} } as unknown as Element);
   await act(async () => root.render(React.createElement(AppProvider, null, React.createElement(Probe))));
@@ -132,7 +139,10 @@ async function openApp(boot: Reply, stored = true) {
     current,
     until,
     auth: backend.auth,
-    view: () => ({ userId: current().userId, isDemo: current().isDemo, error: current().error, cached: [...cache.keys()].sort(), token: saved.get(CF_REFRESH_TOKEN_KEY) ?? null }),
+    view: () => ({ userId: current().userId, isDemo: current().isDemo, unavailable: current().sessionUnavailable, error: current().error, cached: [...cache.keys()].sort(), token: saved.get(CF_REFRESH_TOKEN_KEY) ?? null }),
+    answer(next: Reply) {
+      refresh = next;
+    },
     reconnect(next: Reply) {
       refresh = next;
       for (const listener of network) listener({ isConnected: false });
@@ -150,14 +160,23 @@ async function openApp(boot: Reply, stored = true) {
       });
     },
     async close() {
+      const queries = context?.queryClient;
       await act(async () => root.unmount());
+      queries?.clear();
       backend.auth.close();
     },
   };
 }
 
-const kept = (error: string | null) => ({ userId: null, isDemo: false, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
-const signedOut = { userId: null, isDemo: false, error: null, cached: [], token: null };
+function shortenLimit(t: TestContext) {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', ((run: () => void, ms?: number, ...rest: []) => real(run, ms === CF_AUTH_TIMEOUT_MS ? 20 : ms, ...rest)) as typeof setTimeout);
+}
+
+const aMomentLater = () => new Promise(resolve => setTimeout(resolve, CF_AUTH_SAME_WAKE_MS + 10));
+
+const kept = (error: string | null) => ({ userId: null, isDemo: false, unavailable: true, error, cached: [QUERIES_KEY, SNAPSHOT_KEY].sort(), token: 'stored-refresh' });
+const signedOut = { userId: null, isDemo: false, unavailable: false, error: null, cached: [], token: null };
 
 for (const [label, failure] of [
   ['offline', offline],
@@ -176,6 +195,101 @@ for (const [label, failure] of [
     await app.close();
   });
 }
+
+test('opening the app reads the club cycles once and the club screen reuses them', async (t) => {
+  const { useAppInternal } = await appProvider;
+  const clubId = '33333333-3333-4333-8333-333333333333';
+  const lists: string[] = [];
+  const shown: (string | undefined)[] = [];
+  let reply: (() => Promise<Response>) | null = null;
+  const Months = () => {
+    shown.push(useCycles().data?.activeMonth);
+    return null;
+  };
+  const ClubScreen = () => {
+    const { ready, userId, isDemo, sessionEpoch, dataClient } = useAppInternal();
+    const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+    return React.createElement(ClientProvider, { value: session }, React.createElement(Months));
+  };
+  const app = await openApp(online, true, {
+    Child: ClubScreen,
+    rest(url) {
+      if (url.pathname.endsWith('/club_memberships')) return [{ role: 'member', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      lists.push(url.searchParams.get('club_id') ?? '');
+      return reply?.() ?? [{ id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } }];
+    },
+  });
+  t.after(app.close);
+  await app.until('the cycles', () => shown.at(-1) === '2026-12');
+  assert.equal(app.current().activeMonth, '2026-12');
+  for (let attempt = 0; attempt < 10; attempt += 1) await act(tick);
+  assert.deepEqual(lists, [`eq.${clubId}`]);
+
+  reply = async () => Response.json({ message: 'boom' }, { status: 500 });
+  lists.length = 0;
+  await act(async () => {
+    await assert.rejects(app.current().refresh());
+  });
+  assert.equal(lists.length, 1);
+  assert.equal(shown.at(-1), '2026-12');
+});
+
+test('a failed cycles read is an error in the app, unless a copy with games is saved', async (t) => {
+  const [{ useAppInternal }, { useClubCycle }] = await Promise.all([appProvider, import('../../apps/mobile/src/areas/club/use-club-cycle')]);
+  const clubId = '33333333-3333-4333-8333-333333333333';
+  const active = { id: 'c1', month: '2026-12', status: 'active', game_id: 'g1', game: { id: 'g1', title: 'Hades' } };
+  let answer: () => Promise<Response> = async () => Response.json([]);
+  let view: ReturnType<typeof useClubCycle> | null = null;
+  const Cycle = () => {
+    view = useClubCycle();
+    return null;
+  };
+  const ClubScreen = () => {
+    const { ready, userId, isDemo, sessionEpoch, dataClient, queryClient } = useAppInternal();
+    queryClient.setDefaultOptions({ queries: { retry: false } });
+    const session: ClientSession = { ready, userId, isDemo, sessionEpoch, dataClient, dataPort: () => null, newId: () => 'id', notify: { show() {}, dismiss() {} } };
+    return React.createElement(ClientProvider, { value: session }, React.createElement(Cycle));
+  };
+  const app = await openApp(online, true, {
+    Child: ClubScreen,
+    rest(url) {
+      if (url.pathname.endsWith('/club_memberships')) return [{ role: 'owner', joined_at: '2026-01-01', clubs: { id: clubId, name: 'Clube', slug: 'clube', archived_at: null, club_settings: null } }];
+      if (!url.pathname.endsWith('/club_cycles') || url.searchParams.get('select')?.includes('description')) return [];
+      return answer();
+    },
+  });
+  t.after(app.close);
+  const shown = () => {
+    assert.ok(view);
+    return { loaded: view.loaded, failed: view.failed, noCycleYet: view.noCycleYet, game: view.activeCycle?.game?.title ?? null };
+  };
+  const readAgain = () => act(async () => void (await app.current().queryClient.refetchQueries({ predicate: (query) => query.queryKey.includes('cycles') })));
+  await app.until('the cycles', () => app.current().clubId === clubId && !!view?.loaded);
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: true, game: null });
+
+  const pending = Promise.withResolvers<Response>();
+  answer = () => pending.promise;
+  await act(async () => {
+    void app.current().queryClient.refetchQueries({ predicate: (query) => query.queryKey.includes('cycles') });
+    await tick();
+  });
+  await act(async () => {
+    pending.resolve(Response.json({ message: 'boom 500' }, { status: 500 }));
+    await tick();
+  });
+  await app.until('the failure', () => !!view?.failed);
+  assert.deepEqual(shown(), { loaded: false, failed: true, noCycleYet: false, game: null });
+
+  answer = async () => Response.json([active]);
+  await act(() => app.current().refresh());
+  await app.until('the game', () => !!view?.activeCycle);
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
+
+  answer = async () => Response.json({ message: 'boom 500' }, { status: 500 });
+  await readAgain();
+  assert.deepEqual(shown(), { loaded: true, failed: false, noCycleYet: false, game: 'Hades' });
+});
 
 test('the Cloudflare app opened offline signs in once the API answers', async () => {
   const app = await openApp(offline);
@@ -304,4 +418,43 @@ test('a sign-in during startup survives the failure of the original refresh', as
   assert.equal(app.view().token, 'signed-in-refresh');
   assert.equal(app.current().error, null);
   await app.close();
+});
+
+test('the Cloudflare app whose renewal hangs keeps the session and opens the account on another try', async (t) => {
+  shortenLimit(t);
+  const app = await openApp(() => new Promise(() => {}));
+  t.after(app.close);
+  assert.deepEqual(app.view(), kept('Não foi possível restaurar sua sessão.'));
+  await act(async () => app.current().recheckSession());
+  assert.deepEqual(app.view(), kept('Não foi possível restaurar sua sessão.'));
+  app.answer(online);
+  await act(aMomentLater);
+  await act(async () => app.current().recheckSession());
+  await app.until('the sign-in', () => app.current().userId === USER);
+  await act(tick);
+  assert.equal(app.current().sessionUnavailable, false);
+  assert.equal(app.current().error, null);
+  assert.equal(app.current().sessionEpoch, 1);
+});
+
+test('the Cloudflare app opens by itself when the slow renewal answers after the limit', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const app = await openApp(() => slow.promise);
+  t.after(app.close);
+  assert.equal(app.current().sessionUnavailable, true);
+  await act(async () => slow.resolve(await online()));
+  await app.until('the sign-in', () => app.current().userId === USER);
+  assert.equal(app.current().sessionUnavailable, false);
+  assert.equal(app.view().token, 'rotated-refresh');
+});
+
+test('the Cloudflare app goes to the login when the slow renewal ends in a refusal', async (t) => {
+  shortenLimit(t);
+  const slow = Promise.withResolvers<Response>();
+  const app = await openApp(() => slow.promise);
+  t.after(app.close);
+  await act(async () => slow.resolve(await revoked()));
+  await app.until('the sign-out', () => !app.current().sessionUnavailable);
+  assert.deepEqual(app.view(), signedOut);
 });

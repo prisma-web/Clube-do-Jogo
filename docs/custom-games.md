@@ -23,8 +23,8 @@ anotações), listas, favoritos e fotografias congeladas do ranking. Colunas nov
 | `merged_at` | Quando o merge aconteceu. |
 
 Restrições: `games_custom_fields` (título 1–120, ano 1950–2100, descrição ≤ 1000, até 4 plataformas,
-sem `igdb_id`, capa só como data URL PNG/JPEG/WebP de até 200 000 caracteres, recodificada no aparelho
-como as fotos de anotações e do clube), `games_custom_merge_shape` e um índice único por (clube, título)
+sem `igdb_id`, capa como data URL PNG/JPEG/WebP de até 200 000 caracteres, recodificada no aparelho como as fotos de
+anotações e do clube, ou como link do arquivo no R2, que só o serviço grava), `games_custom_merge_shape` e um índice único por (clube, título)
 entre os jogos não mesclados. Adicionar um título que o clube já tem devolve o jogo existente.
 
 ## Visibilidade (RLS)
@@ -68,6 +68,7 @@ só as funções abaixo escrevem nelas.
 | `create_custom_game(club, title, year?, platform?, description?, cover?)` | membro ativo | Cria (ou devolve o existente com o mesmo título). Limite `notes` (20/min). Auditoria `custom_game.create`. |
 | `update_custom_game(game, title, year?, platform?, description?, cover?)` | quem criou ou admin do clube | Edita; `cover` `NULL` mantém e `''` remove. Recusa jogo mesclado. |
 | `delete_custom_game(game)` | quem criou ou admin do clube | Apaga só se **nada** o referencia (qualquer FK para `games` e `profiles.backdrop_game_ids`); senão `custom_game_in_use`: o jogo fica como histórico. |
+| `link_custom_game_cover(game, md5, url)` | só o serviço | Troca a capa em data URL pelo link do arquivo, se o texto ainda tem esse md5. Chamada por `POST /api/media/custom-covers`. |
 | `custom_game_suggestions()` | service role | Pedidos agrupados por título normalizado entre clubes, com demanda. |
 | `merge_custom_game(custom, official)` | service role | Substitui o jogo personalizado pelo oficial (abaixo). |
 

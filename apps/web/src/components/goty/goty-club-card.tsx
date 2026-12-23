@@ -2,7 +2,7 @@
 
 import { useGotyCard, useGotyEdition } from "@clube-do-jogo/client";
 import {
-  GOTY_2026_OFFICIAL_CATEGORIES,
+  GOTY_2026_CATEGORY_COUNT,
   GOTY_PATH,
   gotyCardSummary,
   gotyCopy,
@@ -21,7 +21,7 @@ export function GotyClubCard() {
   const data = useGotyCard(event?.edition_year);
   if (!event) return null;
   const phase = gotyPhase(event);
-  const total = GOTY_2026_OFFICIAL_CATEGORIES.length;
+  const total = GOTY_2026_CATEGORY_COUNT;
   const answered = data.data?.answered;
   const summary = gotyCardSummary(phase, answered, total);
   const lineup = data.data?.nominees.slice(0, 6) ?? [];

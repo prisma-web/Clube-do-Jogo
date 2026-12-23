@@ -2,8 +2,8 @@
 
 Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app (o mesmo de
 `supabase/migrations/`) sem nenhuma tabela de `auth.*` do Supabase, autenticado pelos JWTs ES256 do
-`apps/cf-api` via Neon Data API (`pg_session_jwt`). Nada aqui roda em produção do Supabase: o
-`db-migrations.yml` só aplica `supabase/migrations/`.
+`apps/cf-api` via Neon Data API (`pg_session_jwt`). Nada aqui roda no Supabase. O
+`db-migrations.yml` aplica `supabase/migrations/` no `clube-app` passando por estes arquivos.
 
 ## Ordem de aplicação
 
@@ -25,8 +25,10 @@ Estes arquivos preparam um Postgres 17 do Neon para rodar o schema atual do app 
    `auth.mfa_factors`, `auth.role()`, `auth.uid()` e `auth.jwt()` viram `auth_compat.<nome>`, e `FOR ROLE postgres` e
    `TO postgres` viram `CURRENT_USER`, porque o Neon não tem o papel `postgres`.
 
-Para preparar uma migração futura, rode `perl -p infra/neon-app/rewrite.pl < "$MIGRATION_SQL"` na raiz do
-repositório. O comando imprime o mesmo SQL que o instalador enviaria ao Neon. Revise a saída antes de aplicá-la.
+Migrações novas não se aplicam à mão. No merge, `scripts/apply-migrations.sh apply` junta numa transação só o arquivo
+reescrito pelo `rewrite.pl` (com `auth_compat.users` trocado por `public.profiles`, porque o `002` já apagou aquela
+tabela), o `002`, o `003`, o `004` e a linha em `app_migrations.history`. Se o `003` recusar a função nova, a migração
+inteira volta atrás. Uma mudança só no `002`, `003` ou `004` chega à produção junto com a próxima migração. Para ver o SQL reescrito, rode `perl -p infra/neon-app/rewrite.pl < "$MIGRATION_SQL"`.
 
 O `install.sh` exige a extensão e um banco vazio. Os arquivos `001` a `004` são idempotentes e podem ser reaplicados
 sozinhos, cada um numa conexão nova de `psql -v ON_ERROR_STOP=1`:
@@ -166,8 +168,8 @@ Depois rode `npm run db:supabase-to-neon` (veja abaixo).
   `list_club_invites` (quem convidou vira `Membro` sem foto), `private.person_card` (`Conta excluída` sem foto),
   `explore_home` (também para `anon`) e `explore_home_shared`. `public_profile` devolve `NULL`, `can_view_profile`
   devolve `false` e `follow_user` recusa um perfil com `deleted_at`. As funções `SECURITY DEFINER` de ranking e
-  histórico do clube (`club_ranking`, as contagens de `private.club_vote_tallies`, o histórico de ciclos) não passam
-  por essa policy e mantêm o que uma conta copiada como excluída deixou: os votos continuam contados e as mensagens e
+  histórico do clube (`club_ranking`, `club_ranking_compact`, as contagens de `private.club_vote_tallies`, o histórico
+  de ciclos) não passam por essa policy e mantêm o que uma conta copiada como excluída deixou: os votos continuam contados e as mensagens e
   presenças seguem no histórico, com o autor sem perfil.
   `profiles.email` segue sem `SELECT` para `anon` e `authenticated`.
 - **Escritas durante uma exclusão**: `neon_guard_deleted_profile` (`BEFORE INSERT OR UPDATE` em `profiles`) recusa

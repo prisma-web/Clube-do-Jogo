@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useClub } from "@/components/club-provider";
 import { useAppPick } from "@/components/app-provider";
 import { createDataPort } from "@/lib/supabase/client";
-import { keys, patchQuery, useClientSession, useClubModeration } from "@clube-do-jogo/client";
+import { keys, patchQuery, rereadThreads, useClientSession, useClubModeration } from "@clube-do-jogo/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { TextArea } from "@/components/ui/form";
@@ -65,6 +65,7 @@ export default function Moderation() {
     setBusy(true);
     try {
       await blockUser(createDataPort().database, user!.id, target);
+      rereadThreads(queryClient);
       toast.show({ message: "Membro bloqueado para você" });
     } catch (error) {
       showError(error);

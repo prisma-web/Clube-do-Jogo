@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useClassProgress, useThread } from '@clube-do-jogo/client';
+import { useClassProgress, useCycleArt, useThread } from '@clube-do-jogo/client';
 import { spoilerVisibility, threadDayGroups, type ThreadMessage } from '@clube-do-jogo/domain';
 import { formatDayHeading } from '@clube-do-jogo/domain/when';
 import { useApp } from '@/boot/app-provider';
@@ -15,6 +15,7 @@ import { ListScreen, PageList, Screen } from '@/ui/screen';
 import { bounded, CLUB_MEMBERS_MAX } from '@/ui/bounded';
 import { MessageBubble, type BubbleActions } from './conversation/MessageBubble';
 import { cycleThreadId } from './ConversationPage';
+import { CyclesFailed } from './CyclesFailed';
 import { CycleHero } from './CycleHero';
 import { MonthClosingPost } from './MonthClosing';
 import { ClubCard } from './ClubCard';
@@ -177,12 +178,13 @@ function CycleSkeleton() {
 
 export function CyclePage({ month }: { month: string }) {
   const { club, isDemo, userId } = useApp();
-  const { cycles, loaded } = useClubCycle();
+  const { cycles, loaded, failed } = useClubCycle();
   const slug = club?.slug ?? '';
   const shelf = `/c/${slug}?aba=estante`;
   const cycle = cycles.find((item) => item.month === month) ?? null;
   const open = cycle?.status === 'active';
-  const game = cycle?.game ?? null;
+  const art = useCycleArt(month, cycle?.status === 'closed');
+  const game = cycle?.game ? { ...cycle.game, ...art.data } : null;
   const progress = useClassProgress(open ? null : game?.id, month, true);
   const finished = game && progress.data?.some((row) => row.user_id === userId && row.status === 'finished') ? [game.id] : [];
 
@@ -193,6 +195,12 @@ export function CyclePage({ month }: { month: string }) {
   }, [open]);
 
   if (open) return <Screen back={shelf}>{null}</Screen>;
+  if (failed)
+    return (
+      <Screen title="Ciclo" back={shelf}>
+        <CyclesFailed />
+      </Screen>
+    );
   if (!loaded || holding)
     return (
       <Screen back={shelf}>
@@ -213,7 +221,7 @@ export function CyclePage({ month }: { month: string }) {
   const threadId = cycleThreadId(cycle, isDemo);
   const top = (
     <>
-      <CycleHero game={game} cycle={cycle} past rows={progress.data} />
+      <CycleHero game={game} cycle={cycle} past artPending={art.isLoading} rows={progress.data} />
       <MonthClosingPost month={month} slug={slug} />
       <ClubCard label="Progresso final do clube">
         <View className="px-4 pb-2">

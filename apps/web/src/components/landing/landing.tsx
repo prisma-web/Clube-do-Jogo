@@ -423,7 +423,7 @@ function Year() {
               <div
                 key={game.title}
                 title={game.title}
-                className={cn("aspect-[3/4] rounded-lg", game.winner && "outline-3 outline-offset-2 outline-(--lp-amber)")}
+                className={cn("aspect-[3/4] rounded-lg", game.winner && "outline-3 -outline-offset-3 outline-(--lp-amber)")}
                 style={{ background: game.cover }}
               />
             ))}

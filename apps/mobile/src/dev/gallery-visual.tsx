@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { demoGames, demoProfiles, type VoteChoice } from '@clube-do-jogo/domain';
+import { type VoteChoice } from '@clube-do-jogo/domain';
+import { demoGames, demoProfiles } from '@clube-do-jogo/domain/demo';
 import { Press, Text } from '@/ui/base';
 import { Badge, Bubble, Counts, Indicator, type IndicatorBox } from '@/ui/badges';
 import { ClubMark } from '@/ui/club-mark';

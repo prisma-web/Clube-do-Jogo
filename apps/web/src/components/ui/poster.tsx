@@ -8,6 +8,8 @@ import { useGameWarmup } from "@/components/game/game-link";
 import { gameHref } from "@/lib/sections";
 import { cn } from "@/lib/utils";
 
+const GRID_COVER_SIZES = "(max-width: 639px) 46vw, (min-resolution: 1.5dppx) 200px, 224px";
+
 export type CoverLinkProps = Omit<ComponentProps<typeof Link>, "href" | "aria-label" | "draggable"> & {
   gameId: string;
   title: string;
@@ -38,6 +40,9 @@ export function Poster({
   thumb,
   className,
   eager,
+  phoneGrid,
+  exactSizes,
+  sizes = thumb ? "64px" : phoneGrid ? GRID_COVER_SIZES : "130px",
   gameId,
   hiddenLink,
   linkProps,
@@ -47,6 +52,9 @@ export function Poster({
   thumb?: boolean;
   className?: string;
   eager?: boolean;
+  sizes?: string;
+  phoneGrid?: boolean;
+  exactSizes?: boolean;
   gameId?: string | null;
   hiddenLink?: boolean;
   linkProps?: Omit<CoverLinkProps, "gameId" | "title" | "hidden" | "className" | "children">;
@@ -69,7 +77,7 @@ export function Poster({
       </span>
     )
   ) : (
-    <GameCover src={cover} alt={`Capa de ${title}`} loading={eager ? "eager" : "lazy"} className="size-full object-cover" />
+    <GameCover src={cover} alt={`Capa de ${title}`} loading={eager ? "eager" : "lazy"} sizes={sizes} phoneGrid={phoneGrid} exactSizes={exactSizes} className="size-full object-cover" />
   );
   if (gameId)
     return (

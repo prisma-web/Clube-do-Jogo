@@ -11,6 +11,7 @@ import {
   quickDeckEntranceArt,
   rankingGroups,
   rankingPointsUnit,
+  rankingVoters,
   rankingViewsFor,
   shownRankingView,
   takeRankingGroups,
@@ -44,6 +45,7 @@ import { CardRow, useCardRowLook } from '@/ui/card-rows';
 import { Card } from '@/ui/list';
 import { Poster } from '@/ui/media';
 import { box, toast } from '@/ui/overlayStore';
+import { CyclesFailed } from '../club/CyclesFailed';
 import { useClubCycle } from '../club/use-club-cycle';
 import { AddGameSheet } from './AddGameSheet';
 import { Notice } from '@/ui/form';
@@ -152,7 +154,7 @@ const RankingRow = memo(function RankingRow({ item, custom, showPoints, historic
                 <>
                   {showPoints ? <Points id={`points:${item.game.id}`} value={item.totalPoints} className="text-subhead font-semibold" /> : null}
                   <Press feedback="none" label={`${item.votesCount} ${item.votesCount === 1 ? 'voto' : 'votos'}. Ver quem votou`} onPress={() => onSeeVotes(busiest())} className="h-7 min-w-7 justify-center">
-                    <PersonAvatarStack people={item.voters} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
+                    <PersonAvatarStack people={rankingVoters(item)} max={showPoints ? 3 : 5} size={24} ring="surface-card" />
                   </Press>
                 </>
               )}
@@ -216,7 +218,15 @@ function RankingSkeleton() {
   );
 }
 
-export function VotingTab({ active, slug, quickRequested, onQuickHandled }: { active: boolean; slug: string | null; quickRequested: boolean; onQuickHandled: () => void }) {
+type VotingTabProps = { active: boolean; slug: string | null; quickRequested: boolean; onQuickHandled: () => void };
+
+export function VotingTab(props: VotingTabProps) {
+  const { failed } = useClubCycle();
+  if (failed) return <PageList data={[]} renderItem={() => null} ListEmptyComponent={<CyclesFailed />} />;
+  return <LoadedVotingTab {...props} />;
+}
+
+function LoadedVotingTab({ active, slug, quickRequested, onQuickHandled }: VotingTabProps) {
   const { profile, userId, isAdmin, isDemo, clubId } = useApp();
   const tones = useTones();
   const { month, historical, noCycleYet, cycles } = useClubCycle();

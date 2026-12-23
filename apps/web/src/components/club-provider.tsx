@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { DEMO_CLUB, readActiveMembershipRows, sortClubsByName, type ActiveMembershipRow } from "@clube-do-jogo/data";
 import { createDataPort } from "@/lib/supabase/client";
+import { clearAccountCache, readAccountCache, writeAccountCache } from "@/lib/account-cache";
 import { cfBackend } from "@/lib/cf-backend";
 import { watchWebSession } from "@/lib/web-session";
 import { ClubContext, type Club } from "./club-context";
@@ -32,23 +33,15 @@ let cachedSnapshot: ClubsSnapshot | null | undefined;
 
 function readClubsCache(): ClubsSnapshot | null {
   if (cachedSnapshot !== undefined) return cachedSnapshot;
-  try {
-    const value = JSON.parse(sessionStorage.getItem(CLUBS_CACHE_KEY) || "null") as ClubsSnapshot | null;
-    cachedSnapshot =
-      value && typeof value.accountId === "string" && Array.isArray(value.clubs) ? value : null;
-  } catch {
-    cachedSnapshot = null;
-  }
+  const saved = readAccountCache<Club[]>(CLUBS_CACHE_KEY);
+  cachedSnapshot = saved && Array.isArray(saved.value) ? { accountId: saved.accountId, clubs: saved.value } : null;
   return cachedSnapshot;
 }
 
 function writeClubsCache(snapshot: ClubsSnapshot | null) {
   cachedSnapshot = snapshot;
-  try {
-    if (snapshot) sessionStorage.setItem(CLUBS_CACHE_KEY, JSON.stringify(snapshot));
-    else sessionStorage.removeItem(CLUBS_CACHE_KEY);
-  } catch {
-  }
+  if (snapshot) writeAccountCache(CLUBS_CACHE_KEY, snapshot.accountId, snapshot.clubs);
+  else clearAccountCache(CLUBS_CACHE_KEY);
 }
 
 const noSubscription = () => () => {};
@@ -112,9 +105,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
               : cachedSnapshot?.accountId === sessionAccountId
                 ? cachedSnapshot
                 : null;
-          if (previous && JSON.stringify(previous.clubs) === JSON.stringify(next))
-            return previous;
-          const snapshot = { accountId: sessionAccountId, clubs: next };
+          const snapshot =
+            previous && JSON.stringify(previous.clubs) === JSON.stringify(next)
+              ? previous
+              : { accountId: sessionAccountId, clubs: next };
           writeClubsCache(snapshot);
           return snapshot;
         });
@@ -139,8 +133,10 @@ export function ClubProvider({ children }: { children: React.ReactNode }) {
   const failed = unavailable || Boolean(accountId && failure?.accountId === accountId);
   const error =
     failed && !known ? "Não foi possível carregar seus clubes. Tente novamente." : null;
-  const loading = !demo && !known && !failed && (session ? Boolean(session.accountId) : true);
   const club = (slug ? clubs.find((c) => c.slug === slug) : null) || null;
+  const confirmed = fetched?.accountId === accountId;
+  const answered = confirmed || (slug ? Boolean(club) : clubs.length > 0);
+  const loading = !demo && !answered && !failed && (session ? Boolean(session.accountId) : true);
   const value = useMemo(
     () => ({
       clubId: club?.id || null,

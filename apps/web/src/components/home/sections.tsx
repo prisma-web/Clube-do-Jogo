@@ -32,13 +32,14 @@ export function HomeSection({ title, href, children }: { title: string; href?: s
   );
 }
 
-export function GameShelf({ label, entries, showStatus }: { label: string; entries: readonly GameEntry[]; showStatus?: boolean }) {
+export function GameShelf({ label, entries, showStatus, eagerCovers }: { label: string; entries: readonly GameEntry[]; showStatus?: boolean; eagerCovers?: number }) {
   return (
     <HorizontalScroller label={label} className={bleed} scrollerClassName={bleedContent}>
       <GameCollection
         view="grid"
         entries={entries}
         showStatus={showStatus}
+        eagerCovers={eagerCovers}
         className="flex w-max gap-x-3 pt-1 sm:gap-x-4 [&>li]:w-[6.25rem] [&>li]:shrink-0 sm:[&>li]:w-36 [&>li>a>span:nth-child(2)]:pr-0 [&>li>span>button]:hidden"
       />
     </HorizontalScroller>
@@ -68,7 +69,7 @@ export function StaffPosts({ posts }: { posts: readonly StaffPostCard[] }) {
           className={cn("card block overflow-hidden transition-transform press:scale-[0.99]", single ? "w-full max-w-xl" : cardWidth)}
         >
           {post.cover_url && (
-            <GameCover src={post.cover_url} alt="" className={cn("w-full object-cover", single ? "aspect-[2/1]" : "aspect-video")} />
+            <GameCover src={post.cover_url} alt="" sizes="(min-width: 640px) 576px, 100vw" className={cn("w-full object-cover", single ? "aspect-[2/1]" : "aspect-video")} />
           )}
           <span className="block px-4 py-3">
             <span className="line-clamp-2 text-headline text-label">{post.title}</span>

@@ -16,6 +16,7 @@ import {
 } from '@/lib/product-updates';
 import { markProductUpdateSeen } from '@/lib/product-update-release';
 import { cn } from '@/lib/utils';
+import { answerProductUpdateRequests } from '@/lib/product-update-request';
 import { Button, IconButton } from './ui/button';
 import { SheetClose, SheetDescription, SheetFrame, SheetHandle, SheetTitle } from './ui/sheet';
 
@@ -28,11 +29,6 @@ function alreadySeen(storageKey: string) {
 }
 
 const AUTO_OPEN_PRODUCT_UPDATE = process.env.NEXT_PUBLIC_AUTO_OPEN_PRODUCT_UPDATE !== 'false';
-const PRODUCT_UPDATE_EVENT = 'clube-do-jogo:open-product-update';
-
-export function openProductUpdate() {
-  window.dispatchEvent(new Event(PRODUCT_UPDATE_EVENT));
-}
 
 export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest }) {
   const [open, setOpen] = useState(false);
@@ -76,8 +72,7 @@ export function ProductUpdateDialog({ digest }: { digest: ProductUpdateDigest })
     })) {
       queueMicrotask(showUpdate);
     }
-    window.addEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
-    return () => window.removeEventListener(PRODUCT_UPDATE_EVENT, showUpdate);
+    return answerProductUpdateRequests(showUpdate);
   }, [showUpdate, digest.id, digest.pending, firstPageSlides]);
 
   useEffect(() => {

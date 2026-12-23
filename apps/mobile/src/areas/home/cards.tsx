@@ -4,7 +4,7 @@ import { useClubCards, useGotyCard, useGotyEdition, usePendingVotes, useMeetings
 import {
   clubHomeHref,
   GOTY_2026_DEFAULT_EVENT,
-  GOTY_2026_OFFICIAL_CATEGORIES,
+  GOTY_2026_CATEGORY_COUNT,
   GOTY_PATH,
   gameHref,
   gotyCardSummary,
@@ -159,7 +159,7 @@ export function GotyCard() {
   if (!event) return edition.error ? null : <GotyCardSkeleton />;
   if (!card.data && !card.error) return <GotyCardSkeleton />;
   const phase = gotyPhase(event);
-  const total = GOTY_2026_OFFICIAL_CATEGORIES.length;
+  const total = GOTY_2026_CATEGORY_COUNT;
   const summary = gotyCardSummary(phase, card.data?.answered, total);
   const lineup = card.data?.nominees.slice(0, GOTY_CARD_NOMINEES) ?? [];
   return (

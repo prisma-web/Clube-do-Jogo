@@ -36,7 +36,6 @@ import {
   gotyGuessAdvanceTarget,
   gotyPersonName,
   gotySharedPickCount,
-  searchGotyCuratedCatalog,
   normalizeSearchText,
   orderedCategories,
   parseDeadlineText,
@@ -51,12 +50,10 @@ import {
 } from './goty-view';
 import { composeDateTime } from './when';
 import type { GotyCategory, GotyEventConfig, GotyFullState } from './goty';
-import {
-  createDemoGotyState,
-  GOTY_2026_CURATED_CATALOG,
-  GOTY_2026_DEFAULT_EVENT,
-  GOTY_2026_OFFICIAL_CATEGORIES,
-} from './goty-data-2026';
+import { GOTY_2026_CURATED_CATALOG } from './goty-catalog-2026';
+import { GOTY_2026_OFFICIAL_CATEGORIES } from './goty-categories-2026';
+import { GOTY_2026_DEFAULT_EVENT } from './goty-data-2026';
+import { createDemoGotyState, searchGotyCuratedCatalog } from './goty-demo';
 import { gotyCategorySectionLabels, gotyCopy } from './labels';
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute, 0, 0);
