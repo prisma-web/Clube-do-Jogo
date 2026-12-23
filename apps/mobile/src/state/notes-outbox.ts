@@ -14,7 +14,9 @@ import {
   serializeQueue,
   type PendingNotesStore,
 } from './notes-queue';
+import { notesCacheKey } from './notes-offline-cache';
 import { refetchNotesAfterWrite } from './notes-refresh';
+import { addToNotesOfflineCache } from './use-notes-offline-cache';
 
 export type NotesSession = ReturnType<typeof useAppInternal>;
 
@@ -90,15 +92,14 @@ export async function sendPendingNote(session: NotesSession, store: PendingNotes
     try {
       const userId = requireUser(session.userId);
       const note = await offloadNoteImage(entry.note, session.isDemo ? null : getMobileApiTransport());
-      if (entry.origin === 'update') {
-        await client.update({ userId, isDemo: session.isDemo, note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt });
-      } else {
-        await client.create({ userId, isDemo: session.isDemo, note });
-      }
+      const saved = entry.origin === 'update'
+        ? await client.update({ userId, isDemo: session.isDemo, note, expectedUpdatedAt: entry.expectedUpdatedAt || entry.note.updatedAt })
+        : await client.create({ userId, isDemo: session.isDemo, note });
       if (!session.isSessionCurrent(epoch)) return;
+      void addToNotesOfflineCache(notesCacheKey(userId, session.isDemo, epoch, gameId, null), saved);
       store.setQueue(dequeue(store.getSnapshot().queue, noteId));
       store.setConflicts(clearConflict(store.getSnapshot().conflicts, noteId));
-      void refetchNotesAfterWrite(session.queryClient, notesKey(session, gameId, null));
+      void refetchNotesAfterWrite(session.queryClient, notesKey(session, gameId, null), saved);
       countChanged(session, gameId);
     } catch (error) {
       if (!session.isSessionCurrent(epoch)) return;

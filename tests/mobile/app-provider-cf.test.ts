@@ -519,12 +519,12 @@ function pendingNote(id: string, gameId: string, body: string, edit?: { expected
   return { note: { id, userId: USER, gameId, body, createdAt, updatedAt: edit ? '2026-12-20T11:00:00.000Z' : createdAt }, origin: edit ? 'update' : 'create', ...edit, generation: 0 };
 }
 
-async function openWithNotes(t: TestContext, server: ReturnType<typeof noteServer>, queues: Record<string, unknown[]>) {
+async function openWithNotes(t: TestContext, server: ReturnType<typeof noteServer>, queues: Record<string, unknown[]>, stored: Record<string, string> = {}) {
   const { NotesOutbox } = await import('../../apps/mobile/src/state/notes-outbox');
   const app = await openApp(online, true, {
     Child: NotesOutbox,
     rest: server.rest,
-    keep: Object.fromEntries(Object.entries(queues).map(([gameId, notes]) => [queueKey(gameId), JSON.stringify(notes)])),
+    keep: { ...stored, ...Object.fromEntries(Object.entries(queues).map(([gameId, notes]) => [queueKey(gameId), JSON.stringify(notes)])) },
   });
   t.after(app.close);
   await app.until('the sign-in', () => app.current().userId === USER && app.current().ready);
@@ -542,6 +542,18 @@ test('notes left in the queue of any game are sent when the app opens, without t
   await settle();
   assert.deepEqual(server.writes.toSorted(), ['POST dois', 'POST um']);
   assert.equal(saved.has(queueKey(GAME)) || saved.has(queueKey(OTHER_GAME)), false);
+});
+
+test('a note sent from another screen stays in the saved copy the notes screen shows offline', async (t) => {
+  const { notesCacheKey, parseNotesCache, serializeNotesCache } = await import('../../apps/mobile/src/state/notes-offline-cache');
+  const game = `${GAME}-copy`;
+  const copyKey = notesCacheKey(USER, false, 1, game, null);
+  const older = { ...pendingNote('n0', game, 'antiga').note, createdAt: '2026-12-19T10:00:00.000Z' };
+  const server = noteServer();
+  const app = await openWithNotes(t, server, { [game]: [pendingNote('n1', game, 'nova')] }, { [copyKey]: serializeNotesCache([older], '2026-12-19T11:00:00.000Z') });
+  await app.until('the note', () => server.rows.size === 1 && !saved.has(queueKey(game)));
+  await settle();
+  assert.deepEqual(parseNotesCache(saved.get(copyKey) ?? null, { gameId: game, userId: USER })?.notes.map((note) => note.body), ['antiga', 'nova']);
 });
 
 for (const [label, wake] of [
