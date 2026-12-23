@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-test('the address of the site opens Início', async ({ page }) => {
+test('the address of the site shows the landing to a visitor', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/inicio$/);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: /Joguem separados\.\s*Discutam juntos\./ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Criar o clube do meu grupo' })).toHaveAttribute('href', '/entrar?next=%2Fclubes%3Fcriar%3Dclube');
 });
 
-test('shows the page about the product', async ({ page }) => {
+test('/sobre shows the same landing', async ({ page }) => {
   await page.goto('/sobre');
-  await expect(page.getByRole('heading', { name: /Escolham juntos/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Criar meu clube' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Joguem separados\./ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Onde estiver.' })).toBeVisible();
 });
 
 test('opens the demo club page and its voting', async ({ page }) => {

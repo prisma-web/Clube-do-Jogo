@@ -7,32 +7,11 @@ export type {
   RedeemedClubInvite,
 } from "@clube-do-jogo/domain/invites";
 export { expiryOptionLabel, inviteExpiryText, inviteUsesText } from "@clube-do-jogo/domain/invites";
+export { copyText } from "./copy-text";
 export { createInvite, listInvites, previewInvite, redeemInvite, revokeInvite } from "@clube-do-jogo/data";
 
 export function inviteUrl(path: string) {
   return `${window.location.origin}${path}`;
-}
-
-export async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const field = document.createElement("textarea");
-      field.value = text;
-      field.setAttribute("readonly", "");
-      field.style.position = "fixed";
-      field.style.opacity = "0";
-      document.body.appendChild(field);
-      field.select();
-      const copied = document.execCommand("copy");
-      field.remove();
-      return copied;
-    } catch {
-      return false;
-    }
-  }
 }
 
 export function canShare() {

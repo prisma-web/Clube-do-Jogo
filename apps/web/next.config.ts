@@ -64,7 +64,7 @@ const nextConfig: NextConfig = {
     remotePatterns: mediaOrigins().map((origin) => new URL(`${origin}/**`)),
   },
   outputFileTracingIncludes: {
-    "/api/og/**": ["./src/fonts/Geist-600.ttf"],
+    "/api/og/**": ["./src/fonts/Geist-600.ttf", "./src/fonts/Unbounded-800.ttf"],
   },
   experimental: {
     staleTimes: { dynamic: 180 },
@@ -79,7 +79,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     const tabs = { ranking: "votacao", membros: "membros", estante: "estante", ciclos: "estante" };
     return [
-      ...(process.env.LOCAL_CATALOG_MVP === "true" ? [] : [{ source: "/", destination: "/inicio", permanent: false }]),
       ...Object.entries(tabs).map(([route, tab]) => ({
         source: `/c/:slug/${route}`,
         destination: `/c/:slug?aba=${tab}`,

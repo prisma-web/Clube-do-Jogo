@@ -7,6 +7,7 @@ import { bearerToken, createBearerClient } from "@/lib/supabase/bearer";
 import { localDevelopment, loopbackHostHeader, previewDeviceHost } from "@/lib/local-preview";
 import { cfBackend } from "@/lib/cf-backend";
 import { maintenanceResponse } from "@/lib/maintenance";
+import { hasMemberHint, landingRedirect, MEMBER_HINT_COOKIE } from "@/lib/member-hint";
 import { requestDatabase } from "@/lib/neon-server";
 import { isShareImageApi } from "@/lib/share-preview/path";
 import { requestIdentity, type RequestIdentity } from "@/lib/request-identity";
@@ -176,9 +177,11 @@ export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "
         { status: 429, headers: { "Retry-After": "60" } },
       );
   }
+  let member = !isApi && !supabase && hasMemberHint(request.cookies.get(MEMBER_HINT_COOKIE)?.value);
   if (!isApi && supabase && process.env.NEXT_PUBLIC_SUPABASE_URL && authorization === null) {
     const { data: verified } = await supabase.auth.getClaims();
-    if (verified?.claims?.sub && path !== "/verificar" && !path.startsWith("/auth/")) {
+    member = Boolean(verified?.claims?.sub);
+    if (member && path !== "/verificar" && !path.startsWith("/auth/")) {
       (supabase.auth as unknown as { suppressGetSessionWarning: boolean }).suppressGetSessionWarning = true;
       const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (data?.nextLevel === "aal2" && data.currentLevel !== "aal2") {
@@ -194,6 +197,13 @@ export async function proxy(request: NextRequest, event?: Pick<NextFetchEvent, "
         return redirect;
       }
     }
+  }
+  const home = landingRedirect(path, member);
+  if (home) {
+    const redirect = NextResponse.redirect(new URL(home, request.url));
+    redirect.headers.set("Cache-Control", "private, no-store");
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
   return isApi ? catalogResponse(request, response, false) : response;
 }

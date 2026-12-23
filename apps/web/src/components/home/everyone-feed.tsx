@@ -3,7 +3,7 @@
 import { useExploreHome } from "@clube-do-jogo/client";
 import { everyoneSections, type ExploreHome } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
-import { AboutContent } from "@/components/about/about-content";
+import { LandingPitch } from "@/components/landing/landing-pitch";
 import { QueryState } from "@/components/ui/query-state";
 import { cn } from "@/lib/utils";
 import { FeedSections } from "./feed-sections";
@@ -15,7 +15,7 @@ export function EveryoneFeed({ seed }: { seed: ExploreHome | null }) {
   const { data: live, error, refetch, isPending } = useExploreHome();
   const data = live ?? (user && error ? undefined : (seed ?? undefined));
   const onlySeed = isPending && data !== undefined;
-  if (!user && error && data === undefined) return <AboutContent />;
+  if (!user && error && data === undefined) return <LandingPitch />;
   return (
     <div className={cn("space-y-5", onlySeed && "min-h-svh")}>
       <GotyCard />

@@ -141,6 +141,7 @@ export const ROUTE_CASES: RouteCase[] = [
   { route: '.well-known/apple-app-site-association', as: 'visitor', status: 200 },
   { route: 'emojibase/pt/[file]', as: 'visitor', params: { file: 'data.json' }, status: 200 },
   { route: 'auth/callback', as: 'visitor', query: 'code=abc', status: 307 },
+  { route: 'baixar/android', as: 'visitor', status: 307 },
   { route: 'auth/confirm', as: 'visitor', query: 'token_hash=abc&type=signup', status: 307 },
   { route: 'api/account/export', as: 'member', status: 200, calls: uses('service', ...EXPORTED.map((table) => `GET ${table}`)) },
   {

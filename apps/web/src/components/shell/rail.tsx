@@ -86,7 +86,7 @@ export function Rail({ member, signInHref, menus }: { member: boolean; signInHre
           desktop && <RailAccount />
         ) : (
           <>
-            <RailLink href="/sobre" icon={Info} label="Sobre" className="boot-visitor" active={pathname === "/sobre"} />
+            <RailLink href="/sobre" prefetch={false} icon={Info} label="Sobre" className="boot-visitor" active={pathname === "/sobre"} />
             <ButtonLink href={signInHref ?? "/entrar"} size="sm" className="boot-visitor mt-1.5 h-[34px] w-[62px] px-0 text-footnote">
               Entrar
             </ButtonLink>

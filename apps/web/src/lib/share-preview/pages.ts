@@ -13,6 +13,7 @@ import { getServerSiteUrl } from "@/lib/site-url";
 import { neutralSharePage, shareMetadata, withinTime, type SharePage } from "./metadata";
 import { shareImagePath, shareTarget, type ShareKind } from "./path";
 import {
+  LANDING_VERSION,
   NEUTRAL_IMAGE,
   readShareClub,
   readShareGame,
@@ -57,7 +58,7 @@ function entity<T>(kind: ShareKind, raw: string, path: (id: string) => string, r
 }
 
 export function sitePageMetadata(page: keyof typeof sharePages, path: string, tab?: string): Promise<Metadata> {
-  const image = shareImagePath({ kind: "site", id: page === "buscar" ? "buscar" : "inicio" }, SITE_VERSION);
+  const image = shareImagePath({ kind: "site", id: page }, page === "landing" ? LANDING_VERSION : SITE_VERSION);
   return metadataOf(async () => ({ path, text: sharePages[page], image, tab }));
 }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   androidProductUpdate,
+  apkAssetName,
   assembleProductUpdate,
   compareReleaseTags,
   downloadProductUpdate,
@@ -18,6 +19,7 @@ import {
   productUpdateSlides,
   productUpdateStorageKey,
   productUpdateTitle,
+  releaseTagOfPage,
   releaseAssetUrl,
   shouldShowProductUpdate,
   type ProductUpdate,
@@ -402,4 +404,13 @@ test('turning auto-open off stops only the automatic opening', () => {
   assert.equal(shouldShowProductUpdate({ ...atStart, seen: false }), shouldShowProductUpdate({ ...atStart, seen: false, autoOpenEnabled: true }));
   assert.equal(shouldShowProductUpdate({ ...atStart, seen: false, autoOpenEnabled: false }), false);
   assert.equal(shouldShowProductUpdate({ loading: false, seen: true, reopenSignal: 1, closedSignal: 0, autoOpenEnabled: false }), true);
+});
+
+test('the latest release page names the tag whose APK the site hands out', () => {
+  const releases = githubReleasesUrl('prisma-web/Clube-do-Jogo');
+  assert.equal(releaseTagOfPage(`${releases}/tag/v4.5.0`), 'v4.5.0');
+  assert.equal(apkAssetName('v4.5.0'), 'clube-do-jogo-v4.5.0.apk');
+  for (const page of [null, '', releases, `${releases}/latest`, `${releases}/tag/4.5.0`, `${releases}/tag/v4.5`, `${releases}/tag/v4.5.0-rc.1`, `${releases}/tag/v4.5.0/extra`]) {
+    assert.equal(releaseTagOfPage(page), null, String(page));
+  }
 });

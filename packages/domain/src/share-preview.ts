@@ -23,10 +23,10 @@ export const sharePages = {
     description: 'Diga o console e o clima. Os jogos vêm com trailer, sinopse e a opinião de quem já terminou.',
     alt: 'Capas de jogos atrás de uma busca por o que jogar agora',
   },
-  sobre: {
-    title: `Sobre o ${SHARE_SITE_NAME}`,
-    description: 'Crie um clube com seus amigos, indiquem jogos e compartilhem cada descoberta.',
-    alt: 'Capas de jogos atrás da logo do Clube do Jogo',
+  landing: {
+    title: `${SHARE_SITE_NAME}: joguem separados, discutam juntos`,
+    description: 'Seu grupo escolhe um jogo, cada um joga no seu ritmo, e todos se reúnem para discutir. Grátis.',
+    alt: 'Logo do Clube do Jogo com a frase “Joguem separados. Discutam juntos.”',
   },
 } as const satisfies Record<string, ShareText>;
 

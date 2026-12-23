@@ -3,6 +3,7 @@ import { anonymousGate } from "@/lib/rate-limit";
 import { getServerSiteUrl } from "@/lib/site-url";
 import { parseShareImage, shareImagePath, type ShareTarget } from "./path";
 import {
+  LANDING_VERSION,
   NEUTRAL_IMAGE,
   readShareClub,
   readShareGame,
@@ -12,7 +13,7 @@ import {
   shareVersion,
   SITE_VERSION,
 } from "./read";
-import { renderClub, renderGame, renderList, renderProfile, renderWall } from "./render";
+import { renderClub, renderGame, renderLanding, renderList, renderProfile, renderWall } from "./render";
 
 const CATALOG = "public, max-age=86400, s-maxage=2592000";
 const LIVE = "private, no-store";
@@ -26,6 +27,7 @@ interface ShareImage {
 }
 
 async function shareImage({ kind, id }: ShareTarget): Promise<ShareImage | null> {
+  if (kind === "site" && id === "landing") return { version: LANDING_VERSION, cache: CATALOG, render: renderLanding };
   if (kind === "site")
     return { version: SITE_VERSION, cache: CATALOG, render: async () => renderWall(id === "buscar" ? "buscar" : "inicio", await readWallCovers()) };
   if (kind === "jogo") {

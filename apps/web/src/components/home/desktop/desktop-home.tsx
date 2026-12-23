@@ -12,7 +12,7 @@ import {
   type HomeSection,
 } from "@clube-do-jogo/domain";
 import { useAppPick } from "@/components/app-provider";
-import { AboutContent } from "@/components/about/about-content";
+import { LandingPitch } from "@/components/landing/landing-pitch";
 import { QueryState } from "@/components/ui/query-state";
 import { TabBar } from "@/components/ui/segmented";
 import { tabIds } from "@/components/ui/tab-swipe";
@@ -113,7 +113,7 @@ export function DesktopHome({ tab, onTab, seed }: { tab: HomeTab; onTab: (tab: H
   const data = live ?? (user && error ? undefined : (seed ?? undefined));
   const shown = user ? tab : "todos";
   const ids = tabIds("inicio", shown);
-  if (!user && error && data === undefined) return <AboutContent />;
+  if (!user && error && data === undefined) return <LandingPitch />;
   const body =
     shown === "amigos" ? (
       <DesktopFriends />

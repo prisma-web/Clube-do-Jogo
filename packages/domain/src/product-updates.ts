@@ -269,6 +269,15 @@ export function githubReleasesUrl(repo: string) {
   return `https://github.com/${repo}/releases`;
 }
 
+export function apkAssetName(tag: string) {
+  return `clube-do-jogo-${tag}.apk`;
+}
+
+export function releaseTagOfPage(url: string | null): string | null {
+  const tag = url && /\/releases\/tag\/([^/?#]+)$/.exec(url)?.[1];
+  return tag && RELEASE_TAG.test(tag) ? tag : null;
+}
+
 export function releaseAssetUrl(releases: string, tag: string | 'latest', asset: string) {
   return tag === 'latest' ? `${releases}/latest/download/${asset}` : `${releases}/download/${tag}/${asset}`;
 }

@@ -24,6 +24,7 @@ import {
 import type { PublicClubCard } from "@clube-do-jogo/data";
 import { SHARE_WALL_COVERS, shareFan, sharePortrait, sharePortraitFan, shareWall } from "./composition";
 import { loadShareImage, type SourceImage } from "./images";
+import { LANDING_CARD } from "./landing-card";
 import { coverArt, cropped, drawText, fill, grayTone, lightOf, toJpeg, whole } from "./raster";
 import type { ShareCover, ShareGame, ShareList, ShareProfile } from "./read";
 import { blur, box, brandMark, canvas, coverDefs, coverTile, fanDefs, fanOfCovers, linear, picture, posed, radial, type EmbeddedImage } from "./svg";
@@ -90,6 +91,24 @@ async function searchWall(ground: string, defs: string) {
       icon +
       picture(phrase, pill.x + 144, H / 2 - phrase.height / 2 + 5, phrase.width, phrase.height),
     defs + wash,
+  );
+}
+
+export async function renderLanding(): Promise<Buffer> {
+  const { ground, circles, mark, face, size, lineGap, lines } = LANDING_CARD;
+  const drawn = await Promise.all(lines.map((line) => drawText(line.text, size, line.color, undefined, face)));
+  const [first, second] = drawn.filter((line): line is EmbeddedImage => line !== null);
+  const left = mark.inset + mark.size + mark.gap;
+  const top = (H - first.height - second.height - lineGap) / 2;
+  return toJpeg(
+    canvas(
+      box(W, H, `fill="${ground}"`) +
+        circles.map((circle) => `<circle cx="${circle.cx}" cy="${circle.cy}" r="${circle.r}" fill="${circle.fill}"/>`).join("") +
+        brandMark(mark.size, mark.inset + mark.size / 2, H / 2) +
+        picture(first, left, top, first.width, first.height) +
+        picture(second, left, top + first.height + lineGap, second.width, second.height),
+      blur("lift", 18),
+    ),
   );
 }
 

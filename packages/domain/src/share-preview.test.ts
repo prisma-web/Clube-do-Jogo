@@ -17,6 +17,10 @@ test('the site pages carry the phrases the owner chose', () => {
     'Junte os amigos, votem em um jogo por mês e descubram quem chega ao final.',
   ]);
   assert.equal(sharePages.buscar.title, 'O que jogar agora?');
+  assert.deepEqual([sharePages.landing.title, sharePages.landing.description], [
+    'Clube do Jogo: joguem separados, discutam juntos',
+    'Seu grupo escolhe um jogo, cada um joga no seu ritmo, e todos se reúnem para discutir. Grátis.',
+  ]);
 });
 
 test('excerpts keep whole sentences or whole words and never pass the limit', () => {
