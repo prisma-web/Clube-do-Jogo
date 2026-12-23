@@ -115,16 +115,18 @@ jobs:
           NEON_DB_URL: ${{ secrets.NEON_DB_URL }}
         run: scripts/apply-migrations.sh apply --out "$RUNNER_TEMP/db-migrations"
       - name: Refresh the Data API schema cache
-        if: inputs.baseline_through == ''
+        if: ${{ !cancelled() && inputs.baseline_through == '' }}
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-          DATA_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}/branches/${{ vars.NEON_BRANCH_ID }}/data-api/neondb
+          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
         run: |
-          if [[ -z "$NEON_API_KEY" ]]; then
-            echo "::warning::NEON_API_KEY is not set. If a migration changed a table or function the API exposes, press Refresh schema cache on the Data API page of the Neon console."
+          if [[ -z "$NEON_API_KEY" || -z "$PROJECT_ID" || -z "$BRANCH_ID" ]]; then
+            echo "::warning::NEON_API_KEY, NEON_PROJECT_ID or NEON_BRANCH_ID is not set. If a migration changed a table or function the API exposes, press Refresh schema cache on the Data API page of the Neon console."
             exit 0
           fi
-          curl --fail-with-body --silent --show-error --retry 3 -X PATCH "$DATA_API" \
+          curl --fail-with-body --silent --show-error --retry 3 -X PATCH \
+            "https://console.neon.tech/api/v2/projects/$PROJECT_ID/branches/$BRANCH_ID/data-api/neondb" \
             -H "Authorization: Bearer $NEON_API_KEY" -H 'Content-Type: application/json' -d '{}'
       - name: Keep the evidence
         if: always()

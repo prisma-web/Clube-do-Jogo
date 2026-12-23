@@ -438,3 +438,25 @@ test('the CLI prints pending paths and exits 1 on refusal', () => {
   assert.equal(none.stdout, '');
   assert.match(none.stderr, /REFUSED[\s\S]*Baseline it once/);
 });
+
+test('a migration that changes an object the Neon layer owns is refused unless it says the layer was updated', () => {
+  const file = '20270101000000_change.sql';
+  const check = sql => checkMigrations({ files: [{ file, sql }], candidates: [file] });
+  for (const sql of [
+    'CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;',
+    'create function ensure_profile(p uuid) returns void language sql as $$ select $$;',
+    'REVOKE EXECUTE ON FUNCTION "public"."delete_user_account_data"(uuid) FROM service_role;',
+    '-- ci: destructive-approved unused column\nALTER TABLE public.games DROP COLUMN IF EXISTS rawg_id;',
+    'CREATE POLICY "Permitir exclusao de jogo finalizado proprio" ON public.completed_games FOR DELETE USING (true);',
+  ]) {
+    const refused = check(sql);
+    assert.equal(refused.ok, false, sql);
+    assert.match(refused.refusals.join('\n'), /infra\/neon-app/, sql);
+    assert.equal(check(`-- ci: neon-layer-updated 002 carries the same rule\n${sql}`).ok, true, sql);
+  }
+  for (const sql of [
+    'CREATE POLICY own_rows ON public.votes FOR SELECT USING (session_assured());',
+    '-- ALTER FUNCTION session_assured() changes later\nCREATE TABLE public.t (id int);',
+    'CREATE FUNCTION public.ensure_profile_picture() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+  ]) assert.equal(check(sql).ok, true, sql);
+});

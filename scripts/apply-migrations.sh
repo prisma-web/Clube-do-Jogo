@@ -24,6 +24,9 @@ if [[ "$MODE" == baseline ]]; then [[ "$THROUGH" =~ ^[0-9]{14}$ ]] || usage; els
 
 DB_URL="${NEON_DB_URL:-}"
 [[ -n "$DB_URL" ]] || { echo "NEON_DB_URL não está definido." >&2; exit 1; }
+[[ "$DB_URL" =~ ^postgres(ql)?://[^@]*@([^:/?@]+) ]] || { echo "NEON_DB_URL precisa ser uma URL postgresql://usuário:senha@host/banco." >&2; exit 1; }
+ENDPOINT="${BASH_REMATCH[2]%%.*}"
+[[ "$ENDPOINT" != *-pooler ]] || { echo "NEON_DB_URL aponta para o pooler; use o host direto, sem -pooler." >&2; exit 1; }
 while IFS= read -r name; do unset "$name"; done < <(compgen -e | grep -E '^(PG|DATABASE_URL|SUPABASE_|NEON_)' || true)
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,7 +73,10 @@ body() { node "$ROOT/scripts/migrations-gate.mjs" body "$1"; }
 
 neon_migration() {
   cat "$WORK/record.sql"
-  body "$1" | perl -p "$NEON/rewrite.pl" | sed 's/auth_compat\.users/public.profiles/g'
+  body "$1" | perl -p "$NEON/rewrite.pl" | perl -0pe 's/\bREFERENCES\s+auth_compat\.users\b/REFERENCES public.profiles/gi'
+}
+
+neon_layer() {
   body "$NEON/002_detach_auth_users_fks.sql"
   body "$NEON/003_neon_profile_lifecycle.sql"
   body "$NEON/004_live_schema.sql"
@@ -104,6 +110,8 @@ case "$HAS_HISTORY" in
 esac
 
 say "## Migrations ($MODE)"
+say ""
+say "Endpoint: \`$ENDPOINT\`"
 say ""
 
 if [[ "$MODE" == baseline ]]; then
@@ -150,6 +158,7 @@ SET LOCAL lock_timeout = :'lock_timeout';
 INSERT INTO app_migrations.history (version, name) VALUES (:'version', :'name');
 SQL
 
+NEON_LAYER="$(neon_layer)"
 APPLIED=()
 for file in "${PENDING[@]}"; do
   base="$(basename "$file" .sql)"
@@ -157,7 +166,7 @@ for file in "${PENDING[@]}"; do
   echo "> Aplicando $base"
   neon_migration "$file" > "$WORK/$base.sql"
   if ! db --single-transaction -v lock_timeout="$LOCK_TIMEOUT" -v version="$version" -v name="${base#*_}" \
-      -f "$WORK/$base.sql" 2>&1 | tee "$OUT/apply-$version.log"; then
+      -f "$WORK/$base.sql" -c "$NEON_LAYER" 2>&1 | tee "$OUT/apply-$version.log"; then
     say ""
     say "Falhou em \`$base\`; a transação dele foi desfeita. Aplicadas antes da falha: ${APPLIED[*]:-nenhuma}."
     exit 1

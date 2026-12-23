@@ -75,16 +75,20 @@ O `clube-app` recebeu em 15/12/2026 o schema até `20261214050100`. As quatro mi
 são idempotentes, então o workflow aplica as quatro de novo. O ensaio num Neon descartável, com e sem elas, terminou
 com as mesmas funções e permissões.
 
+- [ ] Este workflow já está na `master`. Antes disso não o ligue: a versão anterior aplica no Supabase.
+- [ ] Apague o segredo `SUPABASE_DB_URL` do ambiente `Production`: nada mais o lê.
 - [ ] Backup do dia: rode o workflow de backup e confirme o arquivo.
 - [ ] Segredo `NEON_DB_URL` no ambiente `Production`: conexão do `neondb_owner` com o banco `neondb` do `clube-app`,
       host direto, sem `-pooler`: `gh secret set NEON_DB_URL --env Production` lê o valor sem mostrá-lo.
 - [ ] Opcional: segredo `NEON_API_KEY` (chave restrita ao projeto) no ambiente `Production` e variables
       `NEON_PROJECT_ID` e `NEON_BRANCH_ID`. Com eles o workflow atualiza o cache de schema da Data API. Sem eles, ele
       avisa, e alguém clica em **Refresh schema cache** na página Data API do console do Neon.
+- [ ] Opcional: segredo do repositório `NEON_DB_READONLY_URL`, de um papel só de leitura com `pg_read_all_data`, para o PR
+      mostrar o plano contra produção.
 - [ ] `gh workflow enable db-migrations.yml`.
-- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico, com 103 versões.
+- [ ] `gh workflow run db-migrations.yml -f baseline_through=20261214050100`. Só cria o histórico, com 103 versões. O resumo mostra
+      o endpoint: confira que é o mesmo `ep-…` de `NEXT_PUBLIC_NEON_DATA_API_URL` antes de seguir.
 - [ ] `gh workflow run db-migrations.yml`. Aplica as quatro acima. A tabela do resumo deve mostrar as mesmas contagens antes e depois.
-- [ ] Apague o segredo `SUPABASE_DB_URL` do ambiente `Production`: nada mais o lê.
 
 ### Histórico do Supabase, até o corte de 15/12/2026
 
@@ -695,7 +699,7 @@ Os novos dados viajam no payload das fichas (`announced_at`, `announced_source`,
 índices parciais: `published_games_announced` (Anúncios) e `published_games_upcoming` (Futuros, com os anunciados
 sem data no fim).
 
-- [ ] No Supabase o CI aplica a migração no merge. No Neon `clube-cgdb`, com a conexão do dono (direta, sem
+- [ ] No `clube-app` o CI aplica a migração no merge (seção 2). No Neon `clube-cgdb`, com a conexão do dono (direta, sem
       `-pooler`): `psql "$TARGET_DATABASE_URL" -v ON_ERROR_STOP=1 -f infra/catalog-db/neon/003_announcements.sql`.
       O arquivo é idempotente.
 - [ ] Mídia das fichas novas: `npm run catalog:publish-media -- --execute` com as `MEDIA_*` de produção.
@@ -1078,8 +1082,8 @@ recusa estas opções.
       chegar a 100.
 - [ ] No branch principal do `clube-app`: `install.sh` aplicado, Data API com o JWKS do `cf-api` e audience
       `authenticated`, zero perfis.
-- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI só aplica as
-      novas no Supabase. Leve-as ao Neon na ordem, com o checkout em `origin/master`:
+- [ ] **Migrações que entraram depois.** O `install.sh` rodou em 15/12/2026 com o `master` em `d77d806e`, e o CI ainda aplicava
+      as novas só no Supabase. Depois do corte, quem leva é o workflow (seção 2). Antes dele, leve-as ao Neon na ordem, com o checkout em `origin/master`:
 
       ```sh
       set -o pipefail

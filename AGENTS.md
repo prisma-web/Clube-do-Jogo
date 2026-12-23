@@ -20,7 +20,9 @@ The Supabase project is a live production database with real data that must be p
   applies to the Neon `clube-app` each file in `supabase/migrations/` that `app_migrations.history`
   does not record, one transaction per file: the file rewritten by `infra/neon-app/rewrite.pl`, then
   `infra/neon-app/002`, `003` and `004`, then the history row. Write migrations as before (`auth.uid()`,
-  `auth.users`); never apply one by hand. The frozen Supabase project receives none.
+  `auth.users`); never apply one by hand. The frozen Supabase project receives none. The gate refuses a
+  migration that changes an object those three files define, because CI would restore their version:
+  change the file too and add `-- ci: neon-layer-updated <what changed>` to the migration.
 - The Vercel deploy of the same merge runs at the same time as the migration, in no fixed order.
   Every migration must work with the code that is live before the merge, and the merged code must
   work before the migration lands.

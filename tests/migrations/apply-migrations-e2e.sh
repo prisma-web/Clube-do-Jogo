@@ -83,6 +83,15 @@ URL="$(throwaway_neon_url postgres neondb_owner)" run_apply other-database plan
 expect "outro banco sai com erro" "$STATUS" 1
 grep -q 'não é o Neon clube-app preparado' "$WORK/other-database.log" || fail "outro banco sem mensagem"
 
+echo "> Endereço com pooler ou fora do formato de URL"
+URL="postgresql://neondb_owner:segredo@ep-teste-pooler.example.invalid/neondb" run_apply pooler plan
+expect "pooler sai com erro" "$STATUS" 1
+grep -q 'sem -pooler' "$WORK/pooler.log" || fail "pooler sem mensagem"
+URL="host=ep-teste.example.invalid password=segredo" run_apply not-a-url plan
+expect "endereço que não é URL sai com erro" "$STATUS" 1
+! grep -q 'segredo' "$WORK/pooler.log" "$WORK/not-a-url.log" || fail "a senha apareceu na saída"
+echo "ok - a recusa não mostra a senha"
+
 echo "> Baseline com todas as versões menos ${NEW[*]}"
 LAST="${BASELINE_FILES[-1]}"
 run_apply baseline-unknown baseline --through 20000101000000
@@ -192,5 +201,22 @@ run_apply no-rls apply
 expect "tabela sem RLS sai com erro" "$STATUS" 1
 expect "tabela recusada não ficou" "$(q "SELECT to_regclass('public.e2e_no_rls') IS NULL")" t
 expect "recusada não registrada" "$(version_recorded 20991231000004)" 0
+
+rm "$WORK/migrations/20991231000004_no_rls.sql"
+
+echo "> Leitura de auth.users que o Neon não tem: recusada, nunca trocada por profiles"
+add_migration 20991231000005_reads_auth_users.sql "CREATE FUNCTION public.e2e_reads_users() RETURNS jsonb LANGUAGE plpgsql AS \$\$ BEGIN RETURN (SELECT raw_user_meta_data FROM auth.users LIMIT 1); END \$\$;"
+run_apply auth-users apply
+expect "função que lê auth.users sai com erro" "$STATUS" 1
+expect "função recusada não ficou" "$(q "SELECT to_regproc('public.e2e_reads_users') IS NULL")" t
+expect "leitura de auth.users não registrada" "$(version_recorded 20991231000005)" 0
+rm "$WORK/migrations/20991231000005_reads_auth_users.sql"
+
+echo "> Função que o 002 redefine: recusada antes de aplicar"
+add_migration 20991231000006_session_rule.sql "CREATE OR REPLACE FUNCTION public.session_assured() RETURNS boolean LANGUAGE sql STABLE AS \$\$ SELECT false \$\$;"
+run_apply neon-layer apply
+expect "função da camada do Neon sai com erro" "$STATUS" 1
+grep -q 'neon-layer-updated' "$WORK/neon-layer.log" || fail "recusa sem dizer como seguir"
+expect "função da camada não registrada" "$(version_recorded 20991231000006)" 0
 
 echo "Todos os cenários passaram."

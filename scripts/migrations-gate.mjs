@@ -17,6 +17,9 @@ const MULTI_CLUB_RELEASE = [
 ];
 export const LATE_MIGRATIONS = new Set(['20260910143000', '20261027090000', ...MULTI_CLUB_RELEASE]);
 export const APPROVAL_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*destructive-approved[ \t]+(\S.*?)[ \t]*$/m;
+const NEON_LAYER_MARKER = /^[ \t]*--[ \t]*ci:[ \t]*neon-layer-updated[ \t]+\S/m;
+const NEON_CUTOVER = '20261214050100';
+const NEON_LAYER = ['002_detach_auth_users_fks.sql', '003_neon_profile_lifecycle.sql', '004_live_schema.sql'];
 const BLOCK_START = '\u0001';
 const BLOCK_END = '\u0002';
 const DOLLAR_TAG = /\$(?:[A-Za-z_\u0080-\uFFFF][A-Za-z0-9_\u0080-\uFFFF]*)?\$/y;
@@ -543,11 +546,41 @@ function scanDestructive(migrations) {
   return { refusals, notes };
 }
 
+function neonLayerPatterns() {
+  const layer = NEON_LAYER.map(file => readFileSync(new URL(`../infra/neon-app/${file}`, import.meta.url), 'utf8')).join('\n');
+  const names = pattern => [...new Set([...layer.matchAll(pattern)].map(m => m[1]))].join('|');
+  const functions = names(/^CREATE OR REPLACE FUNCTION \w+\.(\w+)/gm);
+  const columns = names(/\bADD COLUMN IF NOT EXISTS (\w+)/g);
+  const policies = names(/^DROP POLICY IF EXISTS "([^"]+)"/gm);
+  return [
+    new RegExp(String.raw`\bFUNCTION\s+(?:IF\s+EXISTS\s+)?(?:"?\w+"?\s*\.\s*)?"?(${functions})"?(?!\w)`, 'gi'),
+    new RegExp(String.raw`\b(?:DROP|ALTER|RENAME|ADD)\s+(?:COLUMN\s+)?(?:IF\s+(?:NOT\s+)?EXISTS\s+)?"?(${columns})"?(?!\w)`, 'gi'),
+    new RegExp(String.raw`\bPOLICY\s+(?:IF\s+EXISTS\s+)?"(${policies})"`, 'gi'),
+  ];
+}
+
+function scanNeonLayer(migrations) {
+  const patterns = neonLayerPatterns();
+  return migrations.filter(m => m.version > NEON_CUTOVER && !NEON_LAYER_MARKER.test(m.sql)).flatMap(m => {
+    const sql = m.sql.replace(/--[^\n]*/g, '');
+    const owned = [...new Set(patterns.flatMap(pattern => [...sql.matchAll(pattern)].map(match => match[1])))];
+    if (owned.length === 0) return [];
+    return [
+      [
+        `${m.file} changes ${owned.join(', ')}, which infra/neon-app/002, 003 or 004 define.`,
+        'CI reapplies those files after every migration, so production would keep their version.',
+        'Make the same change there in this PR and add a line `-- ci: neon-layer-updated <what changed>` to the migration.',
+      ].join('\n'),
+    ];
+  });
+}
+
 export function checkMigrations({ files, candidates }) {
   const parsed = parseFiles(files);
   const wanted = new Set(candidates);
-  const scan = scanDestructive(parsed.migrations.filter(m => wanted.has(m.file)));
-  const refusals = [...parsed.refusals, ...scan.refusals];
+  const checked = parsed.migrations.filter(m => wanted.has(m.file));
+  const scan = scanDestructive(checked);
+  const refusals = [...parsed.refusals, ...scan.refusals, ...scanNeonLayer(checked)];
   return { ok: refusals.length === 0, refusals, notes: scan.notes };
 }
 
@@ -586,7 +619,7 @@ export function planMigrations({ files, applied }) {
   }
 
   const scan = scanDestructive(pending);
-  refusals.push(...scan.refusals);
+  refusals.push(...scan.refusals, ...scanNeonLayer(pending));
   notes.push(...scan.notes);
   return { ok: refusals.length === 0, pending: refusals.length === 0 ? pending : [], refusals, notes };
 }
