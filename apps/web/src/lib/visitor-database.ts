@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { DatabasePort } from "@clube-do-jogo/data";
 import { unstable_cache } from "next/cache";
 import { cfBackend } from "./cf-backend";
@@ -38,11 +39,12 @@ function windowsOf(budget: VisitorBudget, day: number) {
 const NOT_OPENED = new Error("No visitor opened this window");
 
 function sharedWindow(budget: VisitorBudget, day: number, index: number, openedAt?: number): Promise<number | undefined> {
+  const read = async () => {
+    if (openedAt === undefined) throw NOT_OPENED;
+    return openedAt;
+  };
   return unstable_cache(
-    async () => {
-      if (openedAt === undefined) throw NOT_OPENED;
-      return openedAt;
-    },
+    Object.assign(read, { toString: () => "same key in every bundle" }),
     ["visitor-database", budget, String(day), String(index)],
     { revalidate: KEPT_SECONDS },
   )().catch(() => undefined);
@@ -66,19 +68,20 @@ export async function withVisitorDatabase<T>(work: (open: () => DatabasePort) =>
       }),
     );
 
-  let opened: number | undefined;
+  const outsideCaches = AsyncLocalStorage.snapshot();
+  let shared: Promise<unknown> | undefined;
   const open = () => {
     if (!isOpen()) {
       const [next] = free();
       if (next === undefined) throw new VisitorDatabasePausedError(anotherEveryMs - (now % anotherEveryMs));
       windows[next] = now;
-      opened = next;
+      shared = outsideCaches(() => sharedWindow(budget, day, next, now));
     }
     return serviceReader();
   };
   try {
     return await work(open);
   } finally {
-    if (opened !== undefined) await sharedWindow(budget, day, opened, now);
+    await shared;
   }
 }

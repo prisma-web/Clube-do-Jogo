@@ -93,6 +93,25 @@ test('a server that starts later knows the visits the others already answered', 
   await assert.rejects(withVisitorDatabase(async (open) => open()), { name: 'VisitorDatabasePausedError' });
 });
 
+test('the page and the API, compiled apart, count the same windows', async () => {
+  await list();
+  const windows = [...web.state.dataCache.keys()].filter((key) => key.startsWith('visitor-database,'));
+  assert.ok(windows.length);
+  for (const key of windows) assert.doesNotMatch(key, /=>|function/);
+});
+
+test('a server that freezes in the middle of a read has already told the others, on a page and on a club link', async () => {
+  const load = async (copy: string) => (await import(`../../apps/web/src/lib/visitor-database?${copy}${now}`)) as typeof import('../../apps/web/src/lib/visitor-database');
+  const { unstable_cache } = await import('next/cache');
+  for (const budget of ['page', 'club'] as const) {
+    const before = web.state.dataCache.size;
+    const { withVisitorDatabase } = await load(budget);
+    void withVisitorDatabase((open) => unstable_cache(async () => (open(), new Promise<never>(() => undefined)), [`frozen-${budget}`])(), budget);
+    await new Promise((done) => setImmediate(done));
+    assert.equal(web.state.dataCache.size, before + 1, budget);
+  }
+});
+
 test('without the shared cache each server still pauses visitors by its own count', async () => {
   const kept = mock.method(web.state.dataCache, 'set', () => web.state.dataCache);
   assert.equal((await untilPaused()).status, 429);

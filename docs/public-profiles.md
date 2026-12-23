@@ -104,7 +104,8 @@ do catálogo não consulta esse banco. Um token inválido conta como sem conta. 
   até 29 CU-horas por mês, mesmo com alguém chamando sem parar. Sem isso, uma chamada a cada 5 minutos gastaria 6 CU-horas por dia
   e acabaria com a cota em 17 dias. A prévia de clube tem a própria conta, de janelas de 2 minutos: 4 no início do dia e mais uma por hora, até
   25 CU-horas por mês. Somado às cópias, o pior caso dos visitantes é de cerca de 70 CU-horas por mês. Esgotadas as janelas, a API
-  responde `429` com `visitorLabels.paused` e a página mostra esse texto. Quem entrou lê com o próprio token e não passa por aqui. Só a hora de
+  responde `429` com `visitorLabels.paused` e a página mostra esse texto. Quem entrou lê com o próprio token e não passa por aqui, menos na prévia: ao
+  abrir um link, o servidor ainda não sabe quem é e a lê como visitante. Só a hora de
   abertura de cada janela vai para o cache de dados do Next, que as instâncias dividem; se ele falhar, cada instância conta na própria
   memória. `tests/api/web-cf-visitor-database.test.ts` mede o tempo acordado em um dia de chamadas sem pausa. Uma rota nova que leia o banco do clube
   para quem não tem conta precisa passar por `withVisitorDatabase`.
